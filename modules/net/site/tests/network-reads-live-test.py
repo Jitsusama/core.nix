@@ -137,43 +137,6 @@ WITH_A_T = 5
 # writing the same module a few bytes longer, passes, and a module or a face more doesn't. The
 # elements are 68 in the list of keys and its switch, 24 in the document's head, 24 in the page's
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
-# net's sentence for a switch that stopped answering, as it words one at home.
-SILENT_SWITCH = (
-    "The switch hasn't answered for 5 d 8 h; its pages can stop while it still switches, "
-    "and turning it off and on at its plug mends that."
-)
-
-
-def test_a_switch_that_stopped_answering_is_worth_a_look_on_the_line_in(
-    network_page: Page, net_daemon: StandIn
-) -> None:
-    """Net tells no device for it then: the line in says so in gold, and opened, as a row."""
-    why = "its System Info page didn't answer: the connection failed"
-    source_stopped(net_daemon, "switch", why, minutes=128 * 60)
-    net_daemon.tell("concern", gone=["concern:lost:modem:downstream channel 16"])
-    silent = {"concern": "unanswered", "device": "switch", "rank": 0, "says": SILENT_SWITCH}
-    net_daemon.tell("concern", [{"key": "concern:unanswered:switch", "kind": "concern", **silent}])
-    shut = line(row(network_page, "line"))
-    expect(shut, "the line in didn't say the switch hasn't answered").to_have_text(
-        re.compile(r"Example ISP · The switch hasn't answered for 5 d 8 h"), timeout=PACE_MS
-    )
-    expect(shut.locator(".asks"), "its silence wasn't what the row asks a look for").to_have_text(
-        "The switch hasn't answered for 5 d 8 h"
-    )
-    # The foot keeps net's own reason for it: the row says how long, the foot says why.
-    expect(network_page.locator("#asof")).to_have_text(
-        re.compile(rf"No answer from the switch: {re.escape(why)}\.$")
-    )
-    shut.click()
-    inside = row(network_page, "line").locator(":scope > [role=group]")
-    worth = inside.locator(":scope > .kid.worth")
-    expect(worth, "the silent switch wasn't a row of its own").to_have_count(1)
-    expect(worth.locator(".what")).to_have_text("The switch")
-    expect(worth.locator(".num")).to_have_text("5 d 8 h")
-    said = " ".join(worth.inner_text().split())
-    assert said == "The switch hasn't answered 5 d 8 h", said
-
-
 # The quiet line of game consoles off the network, its watch, drawing and sheet, brought the
 # kilobytes to 495.5 (507,398 bytes) on 14 December 2026, before the few hundred more that draw
 # it only while its feed is live, so they're held at 497, about a kilobyte of room again.
@@ -798,6 +761,55 @@ def source_stopped(net: StandIn, name: str, reason: str, minutes: int = 15) -> N
     since = int(time.time()) - minutes * 60
     stopped = {"state": "unreachable", "read_at": since, "since": since, "reason": reason}
     net.tell("source", [{"key": f"source:{name}", **stopped}])
+
+
+# Both ways net says a switch that stopped answering (net.json's `silent`, which net's own
+# tests hold to what it says), each by words only it holds and the span the page takes from it.
+SILENT_SWITCH = [
+    pytest.param("its pages can stop", "5 d 8 h", id="where its reader looks"),
+    pytest.param("eero lists its hardware address", "2 h", id="at another address"),
+]
+# The switch as its own reader tells it, which net tells no device for while it's silent.
+SWITCH = "mac:00:00:5e:00:53:40"
+
+
+def said_silent(holding: str) -> dict[str, object]:
+    """Give net's concern for a silent switch whose sentence holds `holding`."""
+    silent: list[dict[str, object]] = json.loads((HERE / "net.json").read_text())["silent"]
+    (said,) = [record for record in silent if holding in str(record["says"])]
+    return said
+
+
+@pytest.mark.parametrize(("holding", "span"), SILENT_SWITCH)
+def test_a_switch_that_stopped_answering_is_worth_a_look_on_the_line_in(
+    network_page: Page, net_daemon: StandIn, holding: str, span: str
+) -> None:
+    """Net tells no device for it then: the line in says so in gold, and opened, as a row."""
+    why = "its System Info page didn't answer: the connection failed"
+    source_stopped(net_daemon, "switch", why, minutes=128 * 60)
+    net_daemon.tell("device", gone=[f"device:{SWITCH}"])
+    net_daemon.tell("concern", gone=["concern:lost:modem:downstream channel 16"])
+    net_daemon.tell("concern", [said_silent(holding)])
+    asks = f"The switch hasn't answered for {span}"
+    shut = line(row(network_page, "line"))
+    expect(shut, "the line in didn't say the switch hasn't answered").to_have_text(
+        re.compile(rf"Example ISP · {asks}"), timeout=PACE_MS
+    )
+    expect(shut.locator(".asks"), "its silence wasn't what the row asks a look for").to_have_text(
+        asks
+    )
+    # The foot keeps net's own reason for it: the row says how long, the foot says why.
+    expect(network_page.locator("#asof")).to_have_text(
+        re.compile(rf"No answer from the switch: {re.escape(why)}\.$")
+    )
+    shut.click()
+    inside = row(network_page, "line").locator(":scope > [role=group]")
+    worth = inside.locator(":scope > .kid.worth")
+    expect(worth, "the silent switch wasn't a row of its own").to_have_count(1)
+    expect(worth.locator(".what")).to_have_text("The switch")
+    expect(worth.locator(".num")).to_have_text(span)
+    said = " ".join(worth.inner_text().split())
+    assert said == f"The switch hasn't answered {span}", said
 
 
 def test_while_the_modems_pages_dont_answer_the_line_in_says_so_and_why(
