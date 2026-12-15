@@ -2,7 +2,8 @@
 //! a change GitHub's receptor says was asked through a team alone is
 //! held by no desk, whether one names its author, it would be the
 //! rest's, or a quest claims it with no live cell here, while one
-//! asked directly, or with no way said, still is.
+//! asked directly, or with no way said, still is, and a live cell
+//! whose quest claims a change is fed it however it was asked.
 
 use std::collections::BTreeMap;
 
@@ -139,5 +140,27 @@ async fn a_review_asked_through_a_team_that_a_quest_claims_elsewhere_reaches_no_
         [desks_turn("jsama/tern#13")],
         "a change asked through a team alone that a quest claims with no live cell here \
          is no desk's to pass on, so the desk is told only the change asked of the person"
+    );
+}
+
+#[tokio::test]
+async fn a_review_asked_through_a_team_still_feeds_the_live_cell_whose_quest_claims_it() {
+    let stood = desks_and_claimant();
+    let table = stood.table(&rest_beside_desk(None));
+    let now = jiff::Timestamp::now();
+    kept(&stood, &[(12, "osprey-dev", Some(team()))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "github@skiff",
+            "@OSPREY1",
+            "fyi",
+            claimed("jsama/tern#12, asked of your person through team jsama/reviewers"),
+        )],
+        "a change a live cell here claims is that cell's however its review was asked, \
+         and no desk's"
     );
 }
