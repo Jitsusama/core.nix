@@ -6,7 +6,9 @@ use std::sync::mpsc::TryRecvError;
 
 use super::*;
 use crate::show::AT_ONCE;
-use crate::show::tests::{Does, PATIENCE, answered, full, sockets, window};
+use crate::show::tests::{
+    Does, PATIENCE, answered, full, sockets, takes_a_little_at_a_time, window,
+};
 
 /// A line a launcher says of a press that brought no cell.
 const WORDS: &str = "Reopen brought no cell: its pi ended at once";
@@ -200,14 +202,17 @@ fn words_that_are_no_string_are_passed_as_asked_for_the_window_to_refuse() {
 fn a_window_that_says_nothing_to_a_line_is_too_slow_and_may_yet_say_it() {
     let sockets = sockets("say-silent");
     let _asked = window(&sockets, 46, Does::SaysNothing);
-    let a_moment = Duration::from_millis(200);
+    // A wait short enough to run a case in, and long enough that a
+    // host slow to run this thread on still has the line taken in it:
+    // one that ran out before then would read as a line not taken.
+    let a_second = Duration::from_secs(1);
 
-    let (said, of) = passed(&sockets, &[open(46)], &line_for(46), a_moment);
+    let (said, of) = passed(&sockets, &[open(46)], &line_for(46), a_second);
 
     assert_eq!(code_of(&said), "too-slow", "{said}");
     assert_eq!(
         words_of(&said),
-        "window:46 was passed the line and said nothing for 0 s, so the line may yet be said \
+        "window:46 was passed the line and said nothing for 1 s, so the line may yet be said \
          on its row: say it again where a line said twice does no harm",
         "what a line its window may yet say is told"
     );
@@ -288,6 +293,72 @@ fn a_socket_that_takes_no_connection_is_too_slow_with_nothing_said() {
         })),
         "a socket whose queue is full was waited on for ever, is said to have been passed \
          the line, or has a process named that the kernel named none at"
+    );
+}
+
+#[test]
+fn a_window_that_takes_the_connection_and_not_the_line_is_too_slow_with_nothing_said() {
+    let sockets = sockets("say-untaken");
+    takes_a_little_at_a_time(&sockets, 59);
+    // Words past what a socket holds unread, so the line is written
+    // only as fast as it's taken. A row takes none so long, and the
+    // daemon reads none, so it passes these as it would any.
+    let long = json!({"ask": "say", "window": "window:59", "words": "x".repeat(8 << 20)});
+
+    let came = answered(move || {
+        let a_moment = Duration::from_millis(300);
+        let (said, of) = passed(&sockets, &[open(59)], &long, a_moment);
+        json!({"code": code_of(&said), "words": words_of(&said), "of": of})
+    });
+
+    assert_eq!(
+        came,
+        Some(json!({
+            "code": "too-slow",
+            "words": "window:59 didn't take the line within 0 s, so nothing was said: say it \
+                      again, or name another window from a list of the kind \"window\"",
+            "of": 59,
+        })),
+        "the line was written past its one wait, is said to have been passed whole, or the \
+         process that took its connection goes unsaid"
+    );
+}
+
+#[test]
+fn a_line_goes_only_to_a_socket_the_process_it_is_named_for_listens_on() {
+    let own = std::process::id();
+    let sockets = sockets("say-kernels-word");
+    let its_own = window(&sockets, own, says_it(own));
+    // The machine's first process lives, and isn't what listens here.
+    let posing = window(&sockets, 1, says_it(1));
+    let windows = [open(own), open(1)];
+    let alone = Waiting::default();
+
+    let (taken, of_taken) = said(&sockets, &windows, &line_for(own), WAITS, &alone);
+    let (posed, of_posed) = said(&sockets, &windows, &line_for(1), WAITS, &alone);
+
+    assert_eq!(
+        (taken, of_taken),
+        (
+            json!({"said": {"window": format!("window:{own}")}}),
+            Some(own)
+        ),
+        "a socket its own process listens on wasn't passed the line"
+    );
+    assert_eq!(
+        (code_of(&posed), of_posed),
+        (&json!("no-window"), None),
+        "a socket another process listens on is taken as its window's: {posed}"
+    );
+    assert_eq!(
+        its_own.try_iter().count(),
+        1,
+        "the socket its own process listens on was passed the one line"
+    );
+    // Long enough for what stands in to say it was asked, were it.
+    assert!(
+        posing.recv_timeout(Duration::from_millis(200)).is_err(),
+        "a socket its window's process doesn't listen on was passed a line"
     );
 }
 

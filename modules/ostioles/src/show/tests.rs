@@ -70,6 +70,23 @@ pub(crate) fn full(sockets: &Path, process: u32) -> (UnixListener, UnixStream) {
     (listener, waiting)
 }
 
+/// A socket named for `process` in `sockets` whose window takes what
+/// it is written a little at a time and answers nothing. A little is
+/// taken within any wait a write is given, so no one write of an ask
+/// runs out, and an ask past what a socket holds unread is written
+/// only as fast as it's taken.
+pub(crate) fn takes_a_little_at_a_time(sockets: &Path, process: u32) {
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(socket).expect("its socket is made");
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a connection is taken");
+        let mut some = [0; 4096];
+        while stream.read(&mut some).is_ok_and(|read| read > 0) {
+            thread::sleep(Duration::from_millis(20));
+        }
+    });
+}
+
 /// Waits until `listener` has a connection to take, and takes none.
 fn connected_to(listener: &UnixListener) {
     use rustix::event::{PollFd, PollFlags, poll};
@@ -687,16 +704,7 @@ fn a_socket_that_takes_no_connection_is_too_slow() {
 #[test]
 fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
     let sockets = sockets("slow-taker");
-    let listener = UnixListener::bind(sockets.join("11")).expect("its socket is made");
-    thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("a connection is taken");
-        let mut some = [0; 4096];
-        while stream.read(&mut some).is_ok_and(|read| read > 0) {
-            // Its pace: a little is taken within any wait a write is
-            // given, so no one write of the ask runs out.
-            thread::sleep(Duration::from_millis(20));
-        }
-    });
+    takes_a_little_at_a_time(&sockets, 11);
     // An address past what a socket holds unread, so the ask is
     // written only as fast as it's taken: the better part of a minute.
     // A show names none so long, so the window is asked it here as a

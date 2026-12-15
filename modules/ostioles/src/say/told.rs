@@ -156,14 +156,18 @@ mod tests {
             json!({"error": {"code": "too-slow", "message": "it said nothing"}}),
             json!({"neither": true}),
         ];
+        // Its words where a window is named are its asker's as much.
+        let in_its_window = json!({"ask": "say", "window": "Reopen brought no cell"});
         for said in &answers {
-            for why in [None, Some(a_session_s())] {
-                let line = journalled(&launcher(why), &asked(), said, Some(4242));
+            for by in [launcher(None), launcher(Some(a_session_s()))] {
+                for asked in [&asked(), &in_its_window] {
+                    let line = journalled(&by, asked, said, Some(4242));
 
-                assert!(
-                    !line.contains("Reopen") && !line.contains("brought"),
-                    "the journal is told a line's words, its asker's to choose: {line}"
-                );
+                    assert!(
+                        !line.contains("Reopen") && !line.contains("brought"),
+                        "the journal is told words of {asked}, its asker's to choose: {line}"
+                    );
+                }
             }
         }
     }
@@ -189,13 +193,19 @@ mod tests {
     }
 
     #[test]
-    fn a_line_that_names_no_window_or_no_word_is_said_so() {
+    fn a_line_that_names_no_window_or_what_is_no_key_is_said_so() {
         let refused = json!({"error": {"code": "no-window", "message": "it named none"}});
         let unnamed = json!({"ask": "say", "words": "Reopen brought no cell"});
-        let a_number = json!({"ask": "say", "window": 4242});
+        let no_keys = [
+            json!(4242),
+            json!("window:"),
+            json!("window:4242 "),
+            json!("window:four"),
+            json!("session:4242"),
+            json!(["window:4242"]),
+        ];
 
         let none = journalled(&nobody(), &unnamed, &refused, None);
-        let no_word = journalled(&nobody(), &a_number, &refused, None);
 
         assert_eq!(
             none,
@@ -203,9 +213,81 @@ mod tests {
              \"no-window\"",
             "a line that named no window"
         );
-        assert!(
-            no_word.starts_with("a line for no word asked by"),
-            "a window named by what is no word: {no_word}"
+        for named in no_keys {
+            let asked = json!({"ask": "say", "window": named});
+
+            let line = journalled(&nobody(), &asked, &refused, None);
+
+            assert_eq!(
+                line,
+                "a line for what is no window's key asked by no process the kernel names was \
+                 refused as \"no-window\"",
+                "a window named as {named}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_kind_a_show_and_a_line_are_refused_as_is_paced_apart_at_once() {
+        use std::time::Instant;
+
+        use crate::journal::Pace;
+        use crate::told::paced_as as a_show_s;
+
+        let coded = |code: &str| json!({"error": {"code": code, "message": "refused"}});
+        let unread = Refused::Unread(77);
+        let of_a_show = [
+            NOT_THE_PERSONS,
+            "no-window",
+            "bad-address",
+            "no-cell",
+            "node-silent",
+            "too-slow",
+            "no-answer",
+            "busy",
+            "a code of the window's own",
+        ];
+        let of_a_line = [
+            NOT_THE_PERSONS,
+            "no-window",
+            "bad-words",
+            "busy",
+            "no-answer",
+            "too-slow",
+            "unknown-ask",
+            "a code of the window's own",
+        ];
+        let shows = of_a_show
+            .iter()
+            .map(|code| a_show_s(&coded(code), None, None));
+        let lines = of_a_line
+            .iter()
+            .map(|code| paced_as(&coded(code), None, None));
+        let kinds: Vec<&str> = shows
+            .chain([a_show_s(&coded(NOT_THE_PERSONS), Some(&unread), None)])
+            .chain(lines)
+            .chain([paced_as(&coded(NOT_THE_PERSONS), Some(&unread), None)])
+            .flatten()
+            .collect();
+        let mut pace = Pace::default();
+        let began = Instant::now();
+
+        let said = kinds
+            .iter()
+            .filter(|kind| pace.said(kind, "one".to_owned(), began).is_some())
+            .count();
+        let another = pace.said("no thread", "two".to_owned(), began);
+
+        assert_eq!(
+            (said, kinds.len()),
+            (19, 19),
+            "a refusal's kind shared another's pace, so one a program causes at will holds \
+             it back: {kinds:?}"
+        );
+        assert_eq!(
+            another.as_deref(),
+            Some("two"),
+            "with every refusal said, a line of the daemon's own was held back"
         );
     }
 

@@ -131,13 +131,26 @@ fn a_window_standing_in() {
         .ok()
         .map(|refusal| serde_json::from_str(&refusal).expect("what it refuses with is JSON"));
     let says_nothing = std::env::var_os(SAYS_NOTHING).is_some();
-    // How many shows it took and said nothing to.
+    // How many shows and lines it took and said nothing to.
     let holds = AtomicUsize::new(0);
     // What serves its record, which its own ask reaches once it's made.
     let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
     let own = {
         let (serving, record) = (Arc::clone(&serving), Arc::clone(&record));
         Box::new(move |said: &Value| {
+            // Takes an ask and says nothing to it, ever. It is counted
+            // with its record held, so of two taken at once the later
+            // count is the one its record is left saying.
+            let held_for_ever = || -> Option<Value> {
+                let mut record = record.lock().expect("its record is held");
+                let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
+                laid_over(&mut record, &json!({"holds": holds}));
+                serving.get()?.change(vec![record.clone()], json!({}));
+                drop(record);
+                loop {
+                    std::thread::park();
+                }
+            };
             let answer = match said["ask"].as_str()? {
                 "says" => {
                     let mut record = record.lock().expect("its record is held");
@@ -150,17 +163,7 @@ fn a_window_standing_in() {
                         return Some(json!({"error": refusal}));
                     }
                     if says_nothing {
-                        // Counted with its record held, so of two
-                        // shows taken at once the later count is the
-                        // one its record is left saying.
-                        let mut record = record.lock().expect("its record is held");
-                        let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
-                        laid_over(&mut record, &json!({"holds": holds}));
-                        serving.get()?.change(vec![record.clone()], json!({}));
-                        drop(record);
-                        loop {
-                            std::thread::park();
-                        }
+                        return held_for_ever();
                     }
                     let mut record = record.lock().expect("its record is held");
                     let shown = took(&mut record, &said["address"]);
@@ -172,9 +175,7 @@ fn a_window_standing_in() {
                         return Some(json!({"error": refusal}));
                     }
                     if says_nothing {
-                        loop {
-                            std::thread::park();
-                        }
+                        return held_for_ever();
                     }
                     // The ask whole but its id, which is the
                     // daemon's own, so a case reads what it was
@@ -377,8 +378,8 @@ impl Window {
         said["records"][0]["said"].clone()
     }
 
-    /// How many shows it says it holds unanswered, asked at its own
-    /// socket.
+    /// How many shows and lines it says it holds unanswered, asked at
+    /// its own socket.
     fn holds(&self) -> Value {
         let said =
             Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
@@ -508,6 +509,40 @@ impl Running {
             asked["window"] = json!(named);
         }
         self.asker(&Whose::His).asks(&asked)
+    }
+
+    /// Asks `ask` of the daemon by as many askers of his at once as it
+    /// passes on, each waited out by `silent`, a window that says
+    /// nothing, and once that window holds them all gives what
+    /// `meanwhile` does, and then what each of them was answered.
+    ///
+    /// Every asker is started before any asks, and `meanwhile`'s are
+    /// to be started before this too: an ask holds its place for the
+    /// daemon's own wait and no longer, so on a busy host one asked as
+    /// its asker started would have let its place go before the last
+    /// had started.
+    fn while_as_many_wait<Did>(
+        &self,
+        silent: &Window,
+        ask: &Value,
+        meanwhile: impl FnOnce() -> Did,
+    ) -> (Did, Vec<Value>) {
+        let askers: Vec<_> = (0..AT_ONCE).map(|_| self.asker(&Whose::His)).collect();
+        let passed_on: Vec<_> = askers
+            .into_iter()
+            .map(|mut his| {
+                let ask = ask.clone();
+                std::thread::spawn(move || his.asks(&ask))
+            })
+            .collect();
+        until("the silent window never held every ask passed on", || {
+            silent.holds() == AT_ONCE
+        });
+        let did = meanwhile();
+        let answered = |passed_on: std::thread::JoinHandle<Value>| {
+            passed_on.join().expect("its asker was answered")
+        };
+        (did, passed_on.into_iter().map(answered).collect())
     }
 
     /// The keys of the windows the daemon lists as showing the cell at
@@ -1254,26 +1289,9 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         running.listed() == [window.key()]
     });
     let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
-    // Every asker is started before any asks, the one more among them:
-    // a show holds its place for the daemon's own wait and no longer,
-    // so on a busy host one asked as its asker started would have let
-    // its place go before the last had started.
-    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
     let mut one_more = running.asker(&Whose::His);
-    // As many shows as are passed on at once, each an asker's of its
-    // own and each waited out by the window that says nothing.
-    let passed_on: Vec<_> = askers
-        .into_iter()
-        .map(|mut his| {
-            let show = show.clone();
-            std::thread::spawn(move || his.asks(&show))
-        })
-        .collect();
-    until("the window never held every show passed on", || {
-        window.holds() == AT_ONCE
-    });
 
-    let said = one_more.asks(&show);
+    let (said, passed_on) = running.while_as_many_wait(&window, &show, || one_more.asks(&show));
 
     assert_eq!(
         said["error"]["code"], "busy",
@@ -1284,8 +1302,7 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         AT_ONCE,
         "the window was asked the show that was refused"
     );
-    for passed_on in passed_on {
-        let said = passed_on.join().expect("its asker was answered");
+    for said in passed_on {
         assert_eq!(
             said["error"]["code"], "too-slow",
             "a show passed on beside as many as may be was answered {said}"
@@ -1476,36 +1493,59 @@ fn a_line_is_passed_on_while_as_many_shows_as_may_be_wait_on_a_window() {
         || running.listed() == [silent.key(), says_it.key()],
     );
     let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
-    // Every asker is started before any asks, as where the shows past
-    // as many are counted: a show holds its place for the daemon's own
-    // wait and no longer.
-    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
-    let mut with_a_line = running.asker(&Whose::His);
-    let passed_on: Vec<_> = askers
-        .into_iter()
-        .map(|mut his| {
-            let show = show.clone();
-            std::thread::spawn(move || his.asks(&show))
-        })
-        .collect();
-    until("the silent window never held every show passed on", || {
-        silent.holds() == AT_ONCE
-    });
+    let line = json!({"id": 1, "ask": "say", "window": says_it.key(), "words": A_LINE});
+    let (mut with_a_line, mut with_a_show) =
+        (running.asker(&Whose::His), running.asker(&Whose::His));
 
-    let said = with_a_line.asks(&json!({
-        "id": 1, "ask": "say", "window": says_it.key(), "words": A_LINE,
-    }));
+    // The show after the line says the shows still held every place
+    // of theirs once the line was said, so it was said beside them.
+    let ((said, after), passed_on) = running.while_as_many_wait(&silent, &show, || {
+        (with_a_line.asks(&line), with_a_show.asks(&show))
+    });
 
     assert_eq!(
         said["said"]["window"],
         json!(says_it.key()),
         "a line is counted apart from the shows, so they keep none out: {said}"
     );
-    for passed_on in passed_on {
-        let said = passed_on.join().expect("its asker was answered");
+    assert_eq!(
+        after["error"]["code"], "busy",
+        "the shows had let a place go by the time the line was said, so it was said beside \
+         fewer than keep a show out: {after}"
+    );
+    for said in passed_on {
         assert_eq!(
             said["error"]["code"], "too-slow",
             "a show that held its place as the line was said was answered {said}"
+        );
+    }
+}
+
+#[test]
+fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
+    let running = Running::start("say-busy");
+    let window = Window::silent(&running.windows(), &on("K7QF2M", 5000));
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+    let line = json!({"id": 1, "ask": "say", "window": window.key(), "words": A_LINE});
+    let mut one_more = running.asker(&Whose::His);
+
+    let (said, passed_on) = running.while_as_many_wait(&window, &line, || one_more.asks(&line));
+
+    assert_eq!(
+        said["error"]["code"], "busy",
+        "a line past as many as are passed on at once was answered {said}"
+    );
+    assert_eq!(
+        window.holds(),
+        AT_ONCE,
+        "the window was passed the line that was refused"
+    );
+    for said in passed_on {
+        assert_eq!(
+            said["error"]["code"], "too-slow",
+            "a line passed on beside as many as may be was answered {said}"
         );
     }
 }
