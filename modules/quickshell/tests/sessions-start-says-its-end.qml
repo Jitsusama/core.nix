@@ -58,8 +58,12 @@ ShellRoot {
     property var ends: []
     // Each ask the node was put.
     property var nodeAsked: []
-    // What is held here, as the node's holder lists it: a record a line.
-    property string holdsSaid: ""
+    // What is held here, as the node's holder lists it: a record a line,
+    // or null for a listing that had no answer. While `holdsLater`, a
+    // listing is answered only as the step says (`holdsOwed`).
+    property var holdsSaid: ""
+    property bool holdsLater: false
+    property var holdsOwed: []
     // A hold's line of that list, its pi begun under the session `id`.
     function holding(hold, id) {
         return JSON.stringify({ id: hold, command: ["pi", "--session-id", id], joined: 0 });
@@ -187,12 +191,32 @@ ShellRoot {
         { path: "that one too is said not shown yet in a start's time",
             does: () => root.aged(root.minted[2], Sessions.startsWithin - root.short),
             meant: root.meant(["Keel: heldUnseen"], { due: 2 }) },
+        // A listing with no answer tells neither a pi still coming nor
+        // one that died.
+        { path: "pressed then with what is held listed to no answer, the same start begins nothing",
+            does: () => {
+                root.holdsSaid = null;
+                root.keel();
+            },
+            meant: root.meant(["Keel: heldAlready"], { due: 2 }),
+            after: () => {
+                root.holdsSaid = "";
+            } },
         // A pi that died unseen left every press of its start refused
         // for five minutes. The one passed over is let go as the next is
         // begun: left due, the foot said it never came up, under the
-        // name of the one that did.
-        { path: "pressed then with nothing held for it any more, the same start begins another",
-            does: root.keel, meant: root.meant(["Keel: heldBegun"], { started: 1, due: 2 }) },
+        // name of the one that did. A press that comes while what is
+        // held is still listed begins nothing beside it.
+        { path: "pressed twice with nothing held for it any more, the same start begins one other",
+            does: () => {
+                root.holdsLater = true;
+                root.keel();
+                root.keel();
+                root.holdsLater = false;
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Keel: heldAlready", "Keel: heldBegun"], { started: 1, due: 2 }) },
         { path: "pressed again while that one is fresh, the same start begins nothing",
             does: root.keel, meant: root.meant(["Keel: heldAlready"], { due: 2 }) },
         { path: "the one passed over is shown by no hand of the shell's, the one begun for it is",
@@ -408,6 +432,10 @@ ShellRoot {
                     return;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
+                    if (command.includes("holds") && root.holdsLater) {
+                        root.holdsOwed = root.holdsOwed.concat([then]);
+                        return;
+                    }
                     then(command.includes("start") ? GoToCases.startTook(command)
                         : command.includes("holds") ? root.holdsSaid : "");
                 };

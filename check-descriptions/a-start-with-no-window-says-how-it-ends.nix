@@ -20,7 +20,8 @@
   start, or the same words in the same folder, pressed while the first is due begins nothing
   and says so, a second press at once included, and begins another once the first is due no
   more; pressed once the first was said not shown yet it begins nothing while a hold still
-  runs the first, and another once none does, the first then let go in the journal alone and
+  runs the first, while what is held is listed to no answer, or while that listing is still
+  out, and another once none does, the first then let go in the journal alone and
   shown by no hand of the shell's; one that runs inside a start's time tells the foot
   nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is

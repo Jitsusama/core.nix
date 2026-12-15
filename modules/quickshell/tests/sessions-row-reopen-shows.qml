@@ -646,7 +646,7 @@ ShellRoot {
                 Sessions.portalWords = [];
             },
             meant: () => ({ raised: [], begun: ["a window of its own"],
-                said: ["resumed session s-plain", "joined session s-plain held as h-row"],
+                said: ["resumed session s-plain", "joined session s-plain held as s-plain"],
                 shows: [], due: [] }) }
     ]
     property int step: -1
