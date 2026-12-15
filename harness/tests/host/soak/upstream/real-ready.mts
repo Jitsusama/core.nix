@@ -15,11 +15,22 @@
  * would, their names between commas: a shell that starts the slice as
  * a service holds more than the service is given, and a key it holds
  * under a name it doesn't pass would pass here and be refused there.
+ * A refusal so asked says it was, since the soak's own words name
+ * every place a key may lie, the ones not passed among them. The
+ * stand-in is asked of the whole shell either way: a stand-in it
+ * holds is a slip to mend before anything real is started from it.
  */
 import { ownConfig } from "../../../../lib/internal/workplace/own-config.ts";
 import { STAND_IN_VARIABLE, upstreamOf } from "./soak-upstream.ts";
 
 const PASSED = "--passed=";
+
+/** What follows a refusal asked of the passed names alone. */
+const ASKED_OF_PASSED = `This was asked of the variables ${PASSED} names and no other, as a service passed only those would ask it: put a key this shell holds as a bearer or under another name under PI_PROXY_API_KEY for this command alone, as tests/host/soak/README.md shows, then run again.`;
+
+/** What something thrown says. */
+const saidBy = (thrown: unknown): string =>
+	thrown instanceof Error ? thrown.message : String(thrown);
 
 try {
 	const [word, ...more] = process.argv.slice(2);
@@ -42,9 +53,13 @@ try {
 			`${STAND_IN_VARIABLE} is set, which sends every request to a stand-in on this machine and no model: unset it, then run again`,
 		);
 	}
-	upstreamOf("asked-only", env, ownConfig);
+	try {
+		upstreamOf("asked-only", env, ownConfig);
+	} catch (error) {
+		if (word === undefined) throw error;
+		throw new Error(`${saidBy(error)} ${ASKED_OF_PASSED}`);
+	}
 } catch (error) {
-	const said = error instanceof Error ? error.message : String(error);
-	process.stderr.write(`soak-real: ${said}\n`);
+	process.stderr.write(`soak-real: ${saidBy(error)}\n`);
 	process.exitCode = 2;
 }

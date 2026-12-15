@@ -160,12 +160,15 @@ cost well under a dollar.
 ```sh
 if [ -z "${out-}" ]; then
   echo 'name the folder the run writes to first, as out=FOLDER' >&2
+  false
 elif node --no-warnings tests/host/soak/upstream/real-ready.mts \
   --passed=PATH,HOME,PI_PROXY_API_KEY; then
   systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
     --expand-environment=no --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
     --setenv=PI_PROXY_API_KEY \
     -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+else
+  false
 fi
 ```
 
@@ -175,7 +178,11 @@ refusal going to the journal. So the shell asks first, where the
 person reads the answer, and as one command, so a shell that reads it
 a line at a time starts nothing past a refusal: that the folder is
 named, and what the script asks before it waits, asked of the three
-variables the service is passed and no other (`--passed`). A machine
+variables the service is passed and no other (`--passed`), but for a
+stand-in, which is refused wherever the shell holds one. A refusal
+ends the command other than 0, as a unit that didn't start does, so
+what runs it and reads only how it ended starts nothing after it. A
+refusal so asked says it was asked of those names alone. A machine
 that names no base is refused here, and so is a key the shell holds
 only as a bearer or under another name, or holds blank or as a
 command under `PI_PROXY_API_KEY`. The path and the home are passed as
