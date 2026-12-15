@@ -305,13 +305,13 @@ function letGo(lately, now, stepped) {
     return free.find(place => stepped[place] !== true) ?? free[0] ?? "";
 }
 
-// The place a row's Return steps to, which is watched ahead of that step
+// The place a row's step leads to, which is watched ahead of that step
 // while the selection rests on the row (MyceliumPlaces.qml's `ahead`): what
-// the row `watches`, and "" for one that steps nowhere or whose Return is an
-// act of its own, as a cell's is. Return never opens such a row's page, and
-// each cell rested on would ask the daemon for a whole page nobody stepped to.
+// the row `watches`, and "" for one that steps nowhere. By Return or by l
+// and Tab alike: a cell's Return is an act of its own and its page is the
+// step l takes, which filled as late as any (B3QV1X, d22b478b).
 function rested(row) {
-    return row?.returnsFirst === true ? "" : String(row?.watches ?? "");
+    return String(row?.watches ?? "");
 }
 
 // The places watched: those the steps hold, in the order held, then the one

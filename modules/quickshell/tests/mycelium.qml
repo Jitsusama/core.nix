@@ -172,12 +172,13 @@ QtObject {
                 "cell/TIDE01", "health"].map(place => Mycelium.catalogued(place)),
             ["whole", "list", "list", "", "", ""]);
         // The place watched ahead of a row's step, while the selection rests on it.
-        Expect.same("a row rested on names the place its Return steps to, and none where it"
-            + " steps nowhere, its Return is an act of its own, or no row is selected",
+        Expect.same("a row rested on names the place its step leads to, by Return or by l"
+            + " where Return is an act of its own, and none where it steps nowhere or no row"
+            + " is selected",
             [{ watches: "machines" }, { watches: "cell/TIDE01", returnsFirst: false },
                 { watches: "cell/TIDE01", returnsFirst: true }, { name: "Landed" }, null,
                 undefined].map(row => Mycelium.rested(row)),
-            ["machines", "cell/TIDE01", "", "", "", ""]);
+            ["machines", "cell/TIDE01", "cell/TIDE01", "", "", ""]);
         Expect.same("the places watched are the steps', then the one rested on, once",
             [[""], ["networks"], ["machines"], ["mycelium"]]
                 .map(([ahead]) => Mycelium.watchedWith(["mycelium", "networks"], ahead)),

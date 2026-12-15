@@ -9,8 +9,8 @@
   and a budget are the launcher's own; a place nothing serves is no step; a place's parts are
   written with their colon, slash and percent escaped and read back whole; a mycelium: link
   names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; a row
-  rested on names the place its Return steps to, to be watched ahead of the step, and none
-  where its Return is an act of its own, and that place is watched beside the steps', once; of
+  rested on names the place its step leads to, to be watched ahead of the step, by Return or
+  by l where its Return is an act of its own, and that place is watched beside the steps', once; of
   the places held lately the one let go is never one watched now, and one only watched ahead
   before one stepped into; and
   every step the seam's own rows serve is one of the three

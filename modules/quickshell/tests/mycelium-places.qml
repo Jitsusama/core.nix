@@ -317,6 +317,9 @@ ShellRoot {
     // And each as it was asked, whole.
     readonly property var watchAsks: []
     property var said: []
+    // A place whose watch is asked and never answered, as one whose answer is still being
+    // made: the daemon answers one after another (D6X6P1, 82066097).
+    property string keptBack: ""
     function watching() {
         return watches.slice().sort();
     }
@@ -386,6 +389,8 @@ ShellRoot {
                     } else {
                         root.said = root.said.concat([ask]);
                     }
+                    if (ask.ask === "watch" && !ask.keys && ask.place === root.keptBack)
+                        return;
                     line.write(`${JSON.stringify(answer)}\n`);
                     const after = ask.ask === "watch" ? root.toldAfter(ask) : [];
                     if (after.length > 0)
@@ -609,6 +614,10 @@ ShellRoot {
             passed();
         else if (waiting === "opened, nothing rested on")
             openedMoving();
+        else if (waiting === "asked ahead, its answer kept back")
+            aheadKept();
+        else if (waiting === "a step past an answer kept back")
+            steppedPast();
         else if (waiting === "a place rested on")
             restedOn();
         else if (waiting === "the step, well after its answer")
@@ -1522,6 +1531,52 @@ ShellRoot {
         Expect.same("the row an opening lands on has its place watched ahead once rested on,"
             + " and Cells, rested on with no search standing, tells no change",
             [heard, places.ahead, places.moved], [true, "cells", root.movedAtStep]);
+        // Then on a cell's row in Cells, whose Return is an act of its own and whose page
+        // is the step l or Tab takes: watched ahead as any place a step leads to. The
+        // daemon is still making that page, so its answer is out.
+        const kelp = named(places.rowsOf("cells"), "Kelp Count");
+        root.keptBack = String(kelp?.watches ?? "");
+        Expect.same("a cell's row leads with an act of its own and steps to its page, which"
+            + " nothing has asked for",
+            [kelp?.returnsFirst, root.keptBack.startsWith("cell/"),
+                aheadAsked(root.keptBack)], [true, true, 0]);
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Cells") }];
+        theLauncher.selected = kelp;
+        theLauncher.restsOn = kelp;
+        root.restedAt = Date.now();
+        root.waiting = "asked ahead, its answer kept back";
+    }
+
+    // The page is asked for ahead, by Return's step or l's alike. With its answer out, he
+    // steps back and into Footprint, which nothing has watched.
+    function aheadKept() {
+        const asked = aheadAsked(root.keptBack) > 0;
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("a row whose Return is an act of its own has its page watched ahead",
+            [asked, places.ahead], [true, root.keptBack]);
+        theLauncher.restsOn = null;
+        theLauncher.selected = null;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Footprint") }];
+        root.restedAt = Date.now();
+        root.waiting = "a step past an answer kept back";
+    }
+
+    // The step's watch is asked as the step is taken and its rows come, whatever is asked
+    // ahead and unanswered: each place is asked on a line of its own, so the shell waits
+    // on nothing. What the daemon does with two asks at once is the daemon's to hold.
+    function steppedPast() {
+        const rows = places.rowsOf("footprint").length;
+        if (rows === 0 && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("a step's watch is asked at the step and its rows come, though a place"
+            + " asked ahead has not answered",
+            [aheadAsked("footprint"), rows > 0,
+                (places.watched[root.keptBack]?.keys.length ?? 0)], [1, true, 0]);
+        root.keptBack = "";
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
         // However many rows he rests on in turn, the places kept for it are those held
         // lately and no more: the one rested on last, and the one longest since let go,
         // each only watched ahead going before any place he stepped into. The first may
