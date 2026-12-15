@@ -270,6 +270,107 @@ mod tests {
         );
     }
 
+    // A gate that says, in its own name, what a merge of its gave him
+    // says no writer by it: the line is the remedy for a landing left
+    // unsaid, and named the gate the writer of a change it never wrote
+    // (round 000522, F1, F7, F14, F20).
+    #[test]
+    fn a_gate_that_names_itself_of_a_change_it_merged_says_no_writer() {
+        let wide = mesh("GATE01", "core.nix#11", None, true);
+        let slow = mesh("GATE01", "core.nix#12", None, true);
+        let whose = "WRITER2 landed core.nix#12. For the person: none.";
+        let its_own = "GATE01 landed core.nix#11. For the person: none.";
+        let notes = [
+            note(0, "GATE01", &wide),
+            note(1, "GATE01", &slow),
+            note(2, "GATE01", whose),
+            note(3, "GATE01", its_own),
+        ];
+        assert_eq!(
+            to_see::writers(notes, i64::MIN),
+            wrote(&[("core.nix#12", "WRITER2")]),
+            "a gate that said what its own merge gave him was taken to have written it"
+        );
+        // A session that merges only its own is its writer by the same
+        // line, as it is with no line at all.
+        let own = mesh("WRITER3", "core.nix#13", None, true);
+        let said = "WRITER3 landed core.nix#13. For the person: A page.";
+        let later = mesh("WRITER3", "core.nix#15", None, false);
+        let notes = [
+            note(0, "WRITER3", &own),
+            note(1, "WRITER3", said),
+            note(2, "WRITER3", &later),
+        ];
+        assert_eq!(
+            to_see::writers(notes, i64::MIN),
+            wrote(&[("core.nix#13", "WRITER3"), ("core.nix#15", "WRITER3")]),
+            "a session that named itself of its own merge was taken to merge for others"
+        );
+    }
+
+    // A session merges for others by its own word alone: a note another
+    // session sent ahead of the merge named the writer, and made the
+    // merger a gate for every change it merged itself in the days read
+    // (round 000522, F2, F15).
+    #[test]
+    fn a_merger_is_a_gate_only_by_its_own_word_of_anothers_change() {
+        let ahead = "WRITER1 landed core.nix#11. For the person: A page.";
+        let wide = mesh("MERGER1", "core.nix#11", None, true);
+        let slow = mesh("MERGER1", "core.nix#12", None, true);
+        let notes = [
+            note(0, "WRITER1", ahead),
+            note(1, "MERGER1", &wide),
+            note(2, "MERGER1", &slow),
+        ];
+        assert_eq!(
+            to_see::writers(notes, i64::MIN),
+            wrote(&[("core.nix#11", "WRITER1"), ("core.nix#12", "MERGER1")]),
+            "a writer's own word ahead of a merge made its merger one that merges for \
+             others, and left what it merged itself with no writer"
+        );
+    }
+
+    // A note signed as the mesh's, of a change already merged, joins no
+    // one to those who landed it: by one, any session could then say in
+    // a second note whose the change was, and be believed (round
+    // 000522, F16).
+    #[test]
+    fn a_second_note_signed_as_the_meshs_lets_no_session_name_a_writer() {
+        let merged = mesh("WRITER1", "core.nix#11", None, true);
+        let signed = mesh("STRANGE1", "core.nix#11", None, false);
+        let named = "VICTIM1 landed core.nix#11. For the person: none.";
+        let notes = [
+            note(0, "WRITER1", &merged),
+            note(1, "STRANGE1", &signed),
+            note(2, "STRANGE1", named),
+        ];
+        assert_eq!(
+            to_see::writers(notes, i64::MIN),
+            wrote(&[("core.nix#11", "WRITER1")]),
+            "a session that signed a second note as the mesh's named a change's writer"
+        );
+    }
+
+    // A gate is one by any word of it in the notes read, not only by
+    // one inside the span asked of: its word of another's change the
+    // day before still leaves a bare merge of today's with no writer.
+    #[test]
+    fn a_gates_word_before_the_span_still_makes_it_a_gate_inside_it() {
+        let before = mesh("GATE01", "core.nix#11", None, true);
+        let whose = "WRITER1 landed core.nix#11. For the person: none.";
+        let bare = mesh("GATE01", "core.nix#12", None, true);
+        let notes = [
+            note(0, "GATE01", &before),
+            note(1, "GATE01", whose),
+            note(30, "GATE01", &bare),
+        ];
+        assert_eq!(
+            to_see::writers(notes, TEN + 10 * MINUTE),
+            wrote(&[]),
+            "a gate's word before the span didn't keep it a gate inside the span"
+        );
+    }
+
     #[test]
     fn only_an_hour_that_names_a_change_behind_a_median_has_the_mesh_opened() {
         assert!(
