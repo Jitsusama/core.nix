@@ -26,6 +26,7 @@ use crate::guarded::Guarded;
 use crate::placement::{CORDONED, Loads};
 use crate::record::State;
 
+mod ended;
 mod nearly_full;
 mod set_apart;
 

@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use super::super::{carriable, looks_in};
+use super::ended::stays_ended;
 use super::{carry_of, emptying_beside, first_look, look, marked, stays, worker, would_go};
 use crate::carry::ease::Cell;
 use crate::carry::ease::tests::{a_made, now, short_realm};
@@ -22,7 +23,7 @@ use crate::record::{Session, State};
 
 /// The cells skiff's node hands a look of `sessions`, each fenced, in
 /// the boot b2.
-fn node_hands(sessions: &[Session]) -> Vec<Cell> {
+pub(super) fn node_hands(sessions: &[Session]) -> Vec<Cell> {
     let fenced = |session| (id(session).to_owned(), Kind::Fence);
     let looked = Looked {
         sessions,
@@ -40,18 +41,18 @@ fn node_hands(sessions: &[Session]) -> Vec<Cell> {
 }
 
 /// S2, parked in the boot before this one, b1.
-fn parked_before() -> Session {
+pub(super) fn parked_before() -> Session {
     carriable("s2", &json!({"owner": {"bootId": "b1"}}))
 }
 
 /// A session of skiff's whose process went while it said it was idle,
 /// with no park.
-fn ended(id: &str) -> Session {
+pub(super) fn ended(id: &str) -> Session {
     carriable(id, &json!({"state": "idle"}))
 }
 
 /// S4, which no link reaches.
-fn out_of_reach() -> Session {
+pub(super) fn out_of_reach() -> Session {
     let mut session = ended("s4");
     session.state = State::Unreachable;
     session
@@ -72,15 +73,15 @@ fn a_session_that_neither_runs_nor_is_parked_this_boot_is_named_as_one_that_stay
     assert_eq!(
         line["empties"],
         json!([
-            stays("s1", "S1 isn't running"),
-            stays("s2", "S2 isn't running"),
+            stays_ended("s1", "S1 isn't running"),
+            stays_ended("s2", "S2 isn't running"),
             would_go("s3", "tern"),
             stays("s4", "S4 isn't running"),
         ]),
         "S3, parked this boot, would go; S1, whose process went with no park, S2, \
          parked in the boot before, and S4, out of reach, are each named, and no \
          carry takes one; all four in the order of their addresses, whichever the \
-         look set apart"
+         look set apart; S1 and S2 have ended, and whether S4 has can't be told"
     );
 }
 
@@ -95,14 +96,15 @@ fn a_look_chooses_among_none_that_neither_run_nor_are_parked_this_boot() {
     };
     let said = looks(&[parked_before(), ended("s3"), out_of_reach()]);
     let named = json!([
-        stays("s2", "S2 isn't running"),
-        stays("s3", "S3 isn't running"),
+        stays_ended("s2", "S2 isn't running"),
+        stays_ended("s3", "S3 isn't running"),
         stays("s4", "S4 isn't running"),
     ]);
     assert_eq!(
         said.iter().map(|line| &line["empties"]).collect::<Vec<_>>(),
         vec![&named; 21],
-        "each of the twenty-one looks names the three"
+        "each of the twenty-one looks names the three, and says ended the two \
+         whose state it can tell"
     );
     assert_eq!(
         said.iter().filter_map(|line| line.get("why")).next_back(),
@@ -147,8 +149,8 @@ fn a_session_the_look_would_have_put_to_sleep_whose_process_went_since_stays() {
     let line = look(&mut easing, &realm, &node_hands(&[ended("s3")]));
     assert_eq!(
         line.expect("a look of a machine told to empty gives a line")["empties"],
-        json!([stays("s3", "S3 isn't running")]),
+        json!([stays_ended("s3", "S3 isn't running")]),
         "one a look would have put to sleep counts as asleep only while it waits: \
-         no holder starts again one whose process went with no park"
+         no holder starts again one whose process went with no park, so it has ended"
     );
 }
