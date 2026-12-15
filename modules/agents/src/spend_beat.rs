@@ -192,6 +192,14 @@ impl Watch {
         true
     }
 
+    /// Whether a heartbeat vouches for the collection, as `show` last
+    /// judged it: one beside which no status was ever read is shown
+    /// and vouched for by nothing.
+    #[must_use]
+    pub fn vouched(&self) -> bool {
+        !matches!(self.found, Found::Unlooked | Found::Absent) && !self.stopped
+    }
+
     /// The collection a stopped watch left, held back from `show`:
     /// none while the watch runs, or where there is no collection.
     /// Rent's readers take it as rent that is no reading of now.
@@ -245,6 +253,32 @@ mod tests {
              minute and a half old for the half minute left; one two minutes old is \
              current and one older isn't; one up to five minutes ahead counts from the \
              read, and one further ahead is no clock's"
+        );
+    }
+
+    // A collection shown may still be vouched for by nothing: one no
+    // status was ever read beside. A reader that trusts what the watch
+    // left out needs to tell the two.
+    #[test]
+    fn a_heartbeat_vouches_only_where_a_status_was_read_and_the_watch_runs() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let vouched = |status: Option<Value>, there: bool, later: u64| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(status.as_ref(), there, (started, NOON));
+            let _ = watch.show(&mut shown, started + Duration::from_secs(later));
+            (shown.is_some(), watch.vouched())
+        };
+        assert_eq!(
+            [
+                (Watch::default().vouched(), false),
+                vouched(None, false, 0),
+                vouched(Some(status(0.0)), true, 0),
+                vouched(Some(status(0.0)), true, 121),
+            ],
+            [(false, false), (true, false), (true, true), (false, false)],
+            "none before a look; a look that found no status shows the collection and \
+             vouches for nothing; a heartbeat of now vouches, and one gone silent doesn't"
         );
     }
 

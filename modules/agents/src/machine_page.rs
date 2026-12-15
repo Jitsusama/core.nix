@@ -255,7 +255,7 @@ impl<'s, 'a> Page<'s, 'a> {
             // unread. With no day to say the part is unread, and its
             // mark is kept as any part's is.
             let runs = rent::node_runs(self.survey, self.machine);
-            let today = rent::about(rent.today)
+            let today = rent::at_least_about(rent.today, self.short("today"))
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
             let lone = today.is_none();
             let keep = if rent.marked(runs) && !lone { 0 } else { 3 };
@@ -273,6 +273,13 @@ impl<'s, 'a> Page<'s, 'a> {
             return vec![kept(spoken.unread(), 3)];
         }
         said
+    }
+
+    /// Whether rent counted `span` short of some of its minutes, so
+    /// what this machine cost over it is said as a floor.
+    fn short(&self, span: &str) -> bool {
+        let rent = self.survey.rent.as_ref();
+        rent.is_some_and(|rent| rent.short(span))
     }
 
     /// Rent's figures under AI Spend, each where spend-watch says it:
@@ -306,8 +313,14 @@ impl<'s, 'a> Page<'s, 'a> {
                 (rent.unpriced && !rent.withheld(runs))
                     .then(|| spoken.word("agents:spend:rent/short")),
             ),
-            figure("rent-today", rent::about(rent.today)),
-            figure("rent-month", rent::about(rent.month)),
+            figure(
+                "rent-today",
+                rent::at_least_about(rent.today, self.short("today")),
+            ),
+            figure(
+                "rent-month",
+                rent::at_least_about(rent.month, self.short("month")),
+            ),
             since,
             self.made_for(rent.made_for, &name("made-for")),
         ];
@@ -980,6 +993,58 @@ mod tests {
                 Some(json!([{"said": "some of it has no rate"}]))
             ],
             "a floor said of a stopped machine out of reach wears its Note too"
+        );
+    }
+
+    // B3QV1X, 15 December: most of it is known and some is not, so a
+    // floor, where spend-watch says minutes of the span counted nothing.
+    #[test]
+    fn rent_over_a_span_short_of_minutes_is_said_as_a_floor() {
+        let read = Read::new();
+        let said = |uncounted: Value| {
+            let mut spend = read.spend().clone();
+            spend["rent"]["uncounted"] = uncounted;
+            let survey = Survey {
+                rent: Rent::read(Some(&spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "heron").expect("heron is listed");
+            let under = |id: &str| row(&made, id)["side"][0]["said"].clone();
+            let part = row(&made, "spend")["side"][1]["said"].clone();
+            [under("spend:rent-today"), under("spend:rent-month"), part]
+        };
+        let bare = [
+            json!("about $41"),
+            json!("about $311"),
+            json!("about $41 today"),
+        ];
+        assert_eq!(
+            said(Value::Null),
+            bare,
+            "a watch from before the key says no floor"
+        );
+        assert_eq!(
+            said(json!({"today": 0, "month": 0})),
+            bare,
+            "nor does one that counted every minute"
+        );
+        assert_eq!(
+            said(json!({"today": 1, "month": 0})),
+            [
+                json!("about $41+"),
+                json!("about $311"),
+                json!("about $41+ today")
+            ],
+            "a day short of a minute is a floor on its row and on the part, the month bare"
+        );
+        assert_eq!(
+            said(json!({"today": 0, "month": 4_000})),
+            [
+                json!("about $41"),
+                json!("about $311+"),
+                json!("about $41 today")
+            ],
+            "and a month short of any is a floor, the day bare"
         );
     }
 

@@ -139,6 +139,17 @@ impl<'a> Rent<'a> {
         })
     }
 
+    /// Whether spend-watch says minutes of `span`, `today` or `month`,
+    /// up to its last sample were counted by nothing (`uncounted`):
+    /// what a machine cost over it is then a floor. A key left out
+    /// proves nothing, since a build from before the key writes none.
+    #[must_use]
+    pub fn short(&self, span: &str) -> bool {
+        self.0["uncounted"][span]
+            .as_u64()
+            .is_some_and(|minutes| minutes >= 1)
+    }
+
     /// Whether spend-watch says the whole's rate leaves out something
     /// its table has no rate for, a loose disk's kind too: every rate
     /// summed from it is then a floor.
@@ -291,6 +302,15 @@ pub fn node_runs(survey: &Survey, machine: &Value) -> Option<bool> {
 #[must_use]
 pub fn about(amount: f64) -> Option<String> {
     (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
+}
+
+/// The same as a floor, "about $41+", where the span it was counted
+/// over is `short` of minutes nothing counted: the plus spend-watch's
+/// own words for the whole wear then.
+#[must_use]
+pub fn at_least_about(amount: f64, short: bool) -> Option<String> {
+    let said = about(amount)?;
+    Some(if short { format!("{said}+") } else { said })
 }
 
 impl Rented<'_> {
