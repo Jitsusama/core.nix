@@ -45,7 +45,8 @@ const LOST_TIMES: u64 = 10;
 const FILLS_PCT: f64 = 80.0;
 
 /// Fills in each device's path and the network's concerns, replacing any
-/// worked out before, so the same record gives the same answer.
+/// worked out before, so the same record gives the same answer; a silent
+/// switch, which only collecting hears, is kept as it was.
 pub fn work_out(network: &mut Network) {
     let paths: Vec<Option<Path>> = {
         let toward = toward_the_modem(network);
