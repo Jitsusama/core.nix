@@ -550,6 +550,14 @@ pub trait Hands {
     /// Gives what is waited for next a patience of its own, whatever the
     /// waits before it spent.
     fn wait_afresh(&mut self);
+    /// What the node of `to` says no with, asked whether the arrival
+    /// of `one`, started there, began no session: its own words of
+    /// what it keeps, as only it can say whether the hold that start
+    /// made still runs. Nothing where nothing here can ask that node,
+    /// or it said yes, or nothing.
+    fn arrival_said(&mut self, _to: &str, _one: &Arrived) -> Option<String> {
+        None
+    }
     /// What of `quest` has yet to reach `to`, as this machine last kept
     /// it, where it can tell: its files `to` hasn't said it holds, and
     /// how far those crossing in pieces were asked for. None where it
@@ -3107,9 +3115,10 @@ mod tests {
 
     use super::cell::Brought;
     use super::{
-        Asked, Carried, Crossed, Done, Failed, Hands, Lent, Moved, OWED_SAID_EVERY, Ordered,
-        PI_CARRY, Refused, Saying, Step, Stood, Told, Uncrossed, Untaken, carry, carry_told,
-        ended_said, failed_at, ground, owed_said, runs_on, session_id, unordered_arrival,
+        Arrived, Asked, Carried, Crossed, Done, Failed, Hands, Lent, Moved, OWED_SAID_EVERY,
+        Ordered, PI_CARRY, Refused, Saying, Step, Stood, Told, Uncrossed, Untaken, carry,
+        carry_told, ended_said, failed_at, ground, owed_said, runs_on, session_id,
+        unordered_arrival,
     };
     use crate::mesh::HELD_AS;
     use crate::placement::Need;
@@ -3117,6 +3126,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod arrival_runs;
     mod clock_ahead;
     mod clock_back;
     mod failed_here;
@@ -3180,6 +3190,8 @@ mod tests {
         Stops,
         /// It stops while the carry waits for done files to be held.
         StopsHolding,
+        /// It stops once the carry has asked after an arrival.
+        StopsAsked,
     }
 
     /// A realm as a carry sees it: its machines, its sessions, and what
@@ -3279,6 +3291,12 @@ mod tests {
         /// The sessions, by id, that start there but never run, as one
         /// whose arrival fails after it was held.
         silent: BTreeSet<String>,
+        /// What each ask after a start's arrival is answered no with,
+        /// in turn, the last for every ask after; nothing where there
+        /// is none.
+        arrival_said: Vec<Option<String>>,
+        /// Each start asked after, by its session's id and its hold.
+        asked_arrival: Vec<(String, String)>,
         /// The sessions, by id, whose record once started reads on wren
         /// rather than the machine its start needs.
         astray: BTreeSet<String>,
@@ -3803,6 +3821,15 @@ mod tests {
             self.patience = self.afresh;
             self.waiting = Waiting::ForAnswer;
         }
+        fn arrival_said(&mut self, _to: &str, one: &Arrived) -> Option<String> {
+            let asked = (one.session.clone(), one.held.clone());
+            self.asked_arrival.push(asked);
+            if self.arrival_said.len() > 1 {
+                self.arrival_said.remove(0)
+            } else {
+                self.arrival_said.first().cloned().flatten()
+            }
+        }
         fn owed(&mut self, _quest: &str, _to: &str) -> Option<Uncrossed> {
             if self.owed.len() > 1 {
                 Some(self.owed.remove(0))
@@ -3872,6 +3899,7 @@ mod tests {
                 Node::Stays => false,
                 Node::Stops => self.waiting == Waiting::ForAnswer,
                 Node::StopsHolding => self.holds_afresh > 0,
+                Node::StopsAsked => !self.asked_arrival.is_empty(),
             }
         }
         fn clock(&self) -> Clock {
