@@ -3,9 +3,10 @@
 What `../ease.rs` keeps apart from itself for its length:
 
 - `empties.rs`: what the look of a machine told to empty says of each
-  of its sessions, where a carry would take it or why it stays, and
-  the file that is kept whole in. Its cases go through the whole look
-  and its keeping, so they are among that file's
+  of its sessions, where a carry would take it or why it stays, that
+  one has ended once its looks have read it so for ten minutes on
+  end, and the file that is kept whole in. Its cases go through the
+  whole look and its keeping, so they are among that file's
   (`../easing/tests/empties.rs`).
 
 - `screens.rs`: the last screens of the machines a carried session
