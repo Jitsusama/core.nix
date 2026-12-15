@@ -8,12 +8,13 @@ pragma ComponentBehavior: Bound
 // Else the one raised is the one used last among those the address lists,
 // never the terminal a dead one's file still names, though it was used
 // after them all. With none listed one is opened, once, however often he
-// presses while it is asked for or on its way; once its window is listed
-// a press raises that, and once he has closed it a press asks afresh. An
-// answer that comes after his keys moved raises none and opens none, and
-// nor does one that never comes, each said to the journal; and with no
-// Ostiole installed none is opened. It exits 0 once that holds, and
-// otherwise 1, saying what didn't.
+// presses while it is asked for or on its way, a terminal he already had
+// or another program's window being none of its own; once its window is
+// listed a press raises that, and once he has closed it a press asks
+// afresh. An answer that comes after his keys moved raises none and opens
+// none, and nor does one that never comes, each said to the journal; and
+// with no Ostiole installed none is opened. It exits 0 once that holds,
+// and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -127,7 +128,19 @@ ShellRoot {
             meant: () => ({ raised: [], begun: [root.opens],
                 said: [`opened an ostiole ${root.of}`], lists: 3,
                 coming: "opened true, came null" }) },
-        { path: "pressed again before the one opened has a window", atOnce: true,
+        // Niri tells of a window as it changes too, and of every
+        // program's: a terminal he had at the press that says a new title
+        // and another program's new window are neither the one opened.
+        { path: "pressed again as a terminal he had changes and another program opens",
+            atOnce: true,
+            sets: () => {
+                const other = { id: 62, pid: 900, workspace_id: 40, opened: "firefox",
+                    layout: { pos_in_scrolling_layout: [62, 1] } };
+                Niri.windowOpenedOrChanged(Niri.windows["50"]);
+                Niri.windows = Object.assign({}, Niri.windows, { "62": other });
+                Niri.revision += 1;
+                Niri.windowOpenedOrChanged(other);
+            },
             meant: () => ({ raised: [], begun: [], said: [], lists: 3,
                 coming: "opened true, came null" }) },
         { path: "pressed once the one opened has its window", atOnce: true,
