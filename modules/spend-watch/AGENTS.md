@@ -231,8 +231,11 @@ feed speaks.
   last sample and this pass's table, not of the hours already kept.
   A key left out proves a rate whole only in a collection written by
   a build that holds both keys: before it, the notes' «The table has
-  no rate for» line alone says a rate short. A disk whose size is
-  out of bounds counts as nothing and marks nothing. No bill is
+  no rate for» line alone says a rate short. A disk that counts as
+  nothing by its size, of no GB or out of bounds, takes nothing
+  from a rate whatever the table holds, so it marks nothing and its
+  kind is named in no note, of a kind with a rate or without: a key
+  is true only where something is left out. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
@@ -413,7 +416,8 @@ feed speaks.
   stamped ahead the stamp is let go for the first line that ends
   past the lowered length; under none kept that reads a span
   counted before is counted again if the file holds it past where
-  its reading stopped. The lowered length is kept before the line
+  its reading stopped; and where nothing was ever counted none is
+  counted again. The lowered length is kept before the line
   is said, so a pass that can't keep it says nothing and fails, and
   a watch stopped between the two says it never. Past it, as at a clock put
   right over a file only added to, the line says what follows was

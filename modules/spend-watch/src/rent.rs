@@ -90,6 +90,19 @@ pub struct Disk {
     pub gb: f64,
 }
 
+impl Disk {
+    /// Whether its size is one that costs anything at any rate: above
+    /// nothing and no more than [`MOST_GB`]. A disk of no GB counts as
+    /// nothing whatever its kind's rate and one out of bounds is a line
+    /// gone wrong, so neither is priced and neither is left out for
+    /// want of a rate: asked of its kind alone, such a disk of a kind
+    /// with no rate said a rate short that was whole (round 000463,
+    /// F1, F8, F12, F17).
+    fn counts(&self) -> bool {
+        self.gb > 0.0 && self.gb <= MOST_GB
+    }
+}
+
 /// What one thing cost over a span, in dollars: a machine by its name,
 /// or the loose disks together under no name.
 #[derive(Debug, Clone, PartialEq)]
@@ -131,9 +144,7 @@ impl Renting {
     /// numbers would say a zero below nothing.
     fn held_at(&self, disks: &[Disk]) -> f64 {
         let price = |disk: &Disk| self.disks.get(&disk.kind).copied().unwrap_or(0.0);
-        let sized = disks
-            .iter()
-            .filter(|disk| (0.0..=MOST_GB).contains(&disk.gb));
+        let sized = disks.iter().filter(|disk| disk.counts());
         let held: f64 = sized.map(|disk| disk.gb * price(disk) / MONTH).sum();
         if held > 0.0 { held } else { 0.0 }
     }
@@ -149,15 +160,18 @@ impl Renting {
         self.held_at(&sample.unattached)
     }
 
-    /// The kinds of `disks` the table has no rate for.
+    /// The kinds the table has no rate for among those of `disks` that
+    /// count for anything by their size ([`Disk::counts`]), the ones
+    /// the price asks a rate of.
     fn kinds_unpriced<'a>(&'a self, disks: &'a [Disk]) -> impl Iterator<Item = &'a String> {
-        let kinds = disks.iter().map(|disk| &disk.kind);
+        let sized = disks.iter().filter(|disk| disk.counts());
+        let kinds = sized.map(|disk| &disk.kind);
         kinds.filter(|kind| !self.disks.contains_key(*kind))
     }
 
     /// What of `machine` the table has no rate for and so counts as
-    /// nothing: its shape while it runs, and the kinds of its disks,
-    /// running or not. The one rule both a machine's row and the notes
+    /// nothing: its shape while it runs, and the kinds of its disks of
+    /// a true size, running or not. The one rule both a machine's row and the notes
     /// ask, so neither says a row whole that the other says short.
     fn lacks<'a>(&'a self, machine: &'a Machine) -> impl Iterator<Item = &'a String> {
         let unpriced = machine.runs() && !self.shapes.contains_key(&machine.shape);

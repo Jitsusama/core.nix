@@ -2,12 +2,12 @@
 //! than its reading from the start was held to, and what comes of it
 //! by what of the last sample stands.
 
-use super::odd_tests::{a_line, lines};
+use super::odd_tests::{a_line, lines, month};
 use super::said_tests::{
-    AGAIN, AHEAD_OF, HELD, NEVER, PAST, STANDS, Told, freed, heard, heard_as_stamped,
+    AGAIN, AHEAD_OF, HELD, NEVER, PAST, STANDS, Told, begun, freed, heard, heard_as_stamped,
     heard_under_a_stamp_ahead, held_at, left, let_go, within,
 };
-use super::tests::{NOW, add, renting_at, take};
+use super::tests::{NOW, add, renting_at, take, unknown};
 use super::*;
 
 /// What a pass says as it meets the file holding `to` bytes, fewer
@@ -177,6 +177,49 @@ fn a_file_met_short_with_no_last_sample_that_reads_says_what_comes_where_it_goes
         "a file met short where nothing was counted didn't say none is counted again, \
          or one met short under a last sample that doesn't read said a count that \
          turns on a reading from the file's start, where its reading goes on"
+    );
+}
+
+// What that line says comes, shown: the same cut and growth as
+// under a last sample that stands, with the last sample made one
+// that doesn't read before the cut. The pass that meets the file
+// short says the line; the next takes seventy as a first sample,
+// says it lies past the least the file was met holding, and counts
+// seventy to fifty-five a second time, the month at two counts. The
+// case of the line alone ended at the pass that says it, so it held
+// the words and would have passed whatever they said (round 000463,
+// F2, F7, F20).
+#[test]
+fn a_file_cut_and_grown_again_under_no_last_sample_that_reads_counts_a_span_again() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let (renting, history) = unknown(dir.path());
+    let pass = |most: u64| {
+        heard(&history, &renting, |say| {
+            took(&history, &renting, NOW, most, say)
+        })
+    };
+    let five = lines(&[85.0, 70.0, 55.0, 40.0, 25.0]);
+    std::fs::write(&renting.samples, five).expect("the samples are written anew");
+    let forgot = pass(a_line());
+    history.set_meta(LAST, "no sample").expect("it is kept");
+    std::fs::write(&renting.samples, lines(&[85.0])).expect("the samples are cut");
+    let short = pass(MOST);
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    let again = pass(MOST);
+    assert_eq!(
+        (vec![forgot, short, again], month(&history, &renting)),
+        (
+            vec![
+                (Ok(0), left(AGAIN.0, 2 * a_line(), AGAIN.1, STANDS)),
+                (Ok(0), vec![met_short(5 * a_line(), a_line(), UNREAD_ON)]),
+                (Ok(1), vec![begun(a_line(), PAST)]),
+            ],
+            1.75
+        ),
+        "a file cut and grown again where no last sample counted reads didn't count \
+         the span past where its reading stopped a second time, as the pass that met \
+         it short said it would, or the pass that counted it didn't say its first \
+         sample lies past the least the file was met holding"
     );
 }
 

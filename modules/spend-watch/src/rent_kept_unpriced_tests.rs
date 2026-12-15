@@ -9,15 +9,29 @@ use std::path::Path;
 /// Rent as one pass says it of a list of `machines` read ten minutes
 /// ago under `renting`'s table with its samples in a folder of the
 /// case's own, as the collection's JSON.
-fn said_of(mut renting: Renting, machines: &[serde_json::Value]) -> serde_json::Value {
+fn said_of(renting: Renting, machines: &[serde_json::Value]) -> serde_json::Value {
+    said_at(renting, machines, NOW)
+}
+
+/// The same ([`said_of`]) as a pass at `now` says it, the list read
+/// ten minutes before [`NOW`].
+fn said_at(mut renting: Renting, machines: &[serde_json::Value], now: f64) -> serde_json::Value {
     let dir = tempfile::tempdir().expect("a folder is made");
     renting.samples = dir.path().join("samples.jsonl");
     let (history, zone) = (History::memory(), Zone::utc());
     let listed = sample(&rfc3339(NOW - 600.0), machines, 5000.0);
     let text = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
     add(&renting.samples, text.as_bytes());
-    let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+    let rent = pass(&history, Some(&renting), &zone, now).expect("rent is said");
     serde_json::to_value(&rent).expect("rent is JSON")
+}
+
+/// A running big machine as the list has it, with one disk of `gb` of
+/// `kind` whatever `gb` is, where `machine` writes no disk of nothing.
+fn holding(name: &str, kind: &str, gb: f64) -> serde_json::Value {
+    let mut listed = machine(name, "RUNNING", "big", (kind, 1.0));
+    listed["disks"][0]["gb"] = gb.into();
+    listed
 }
 
 // A machine whose rate leaves out what the table has no rate for read
@@ -78,6 +92,76 @@ fn a_machine_the_table_has_no_rate_for_part_of_says_so_in_its_row() {
          for didn't say so in its row, or a row priced whole, or one whose stopped \
          machine alone is on such a shape, said it, or two of one name didn't say it \
          as one row whichever came first"
+    );
+}
+
+// A key says a rate short of what the table has no rate for, so it
+// is true only where something is left out. A disk of no GB, or of a
+// size out of bounds, counts as nothing whatever its kind's rate, and
+// the rule asked its kind alone: such a disk of a kind with no rate
+// marked its row and the top over a rate that was whole, and the
+// field's doc said it didn't (round 000463, F1, F8, F12, F17). It
+// marks nothing and its kind is named in no note; one of a true size,
+// a million GB the largest, marks as before.
+#[test]
+fn a_disk_that_counts_nothing_by_its_size_marks_no_rate_short() {
+    let machines = [
+        holding("rent-wide", "fast", 2_000_000.0),
+        holding("rent-tape-wide", "tape", 2_000_000.0),
+        holding("rent-tape-under", "tape", -5.0),
+        holding("rent-tape-none", "tape", 0.0),
+        holding("rent-tape-most", "tape", 1_000_000.0),
+        holding("rent-tape-one", "tape", 1.0),
+    ];
+    let read = |machines: &[serde_json::Value]| {
+        let rent = said_of(renting_at(Path::new("/none")), machines);
+        let rows = rent["machines"].as_object().expect("the rows are listed");
+        let marked = rows.iter().filter(|(_, row)| row["unpriced"] == true);
+        let marked: Vec<String> = marked.map(|(name, _)| name.clone()).collect();
+        let named = rent["notes"]
+            .to_string()
+            .contains("The table has no rate for");
+        let rate = rent["rate"].as_f64().map(round);
+        (marked, rent["unpriced"] == true, named, rate)
+    };
+    assert_eq!(
+        read(&machines[..4]),
+        (Vec::new(), false, false, Some(8.5)),
+        "a disk that counts nothing by its size, of a kind with no rate, marked a \
+         rate short that was whole, in its row, at the top or in a note"
+    );
+    let sized = ["rent-tape-most", "rent-tape-one"].map(str::to_owned);
+    assert_eq!(
+        read(&machines),
+        (sized.to_vec(), true, true, Some(12.5)),
+        "a disk of a true size and a kind with no rate didn't mark its row and the top"
+    );
+}
+
+// A list over an hour old says no rate, and still says each row's
+// and the loose disks' as they were listed, so the top says what the
+// table has no rate for there too, as the note beside it does. The
+// top's key was asked of the last sample and the note's set built
+// apart from it, and no case read either past the hour: asked of a
+// list still fresh, the key went with the rate and every case passed
+// (round 000463, F4, F6).
+#[test]
+fn rent_says_its_rate_short_at_its_top_of_a_list_too_old_to_say_a_rate() {
+    let on_tape = [machine("rent-tape", "RUNNING", "big", ("tape", 1000.0))];
+    let rent = said_at(renting_at(Path::new("/none")), &on_tape, NOW + 7200.0);
+    let named = rent["notes"]
+        .to_string()
+        .contains("The table has no rate for");
+    assert_eq!(
+        (
+            rent["rate"].is_null(),
+            rent["unpriced"].as_bool(),
+            rent["machines"]["rent-tape"]["unpriced"].as_bool(),
+            named
+        ),
+        (true, Some(true), Some(true), true),
+        "a list over an hour old said a rate, or didn't say at its top, in its row \
+         and in a note what the table has no rate for"
     );
 }
 

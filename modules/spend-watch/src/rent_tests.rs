@@ -207,6 +207,40 @@ fn what_the_table_doesn_t_price_counts_nothing_and_is_named() {
     );
 }
 
+// A disk that counts as nothing by its size, of no GB or out of
+// bounds, takes nothing from a rate whatever the table holds, so its
+// kind isn't named as left out for want of a rate: named by its kind
+// alone, a rate that was whole was said short (round 000463, F1, F8,
+// F12, F17). One of just a million GB counts and is named, as one of
+// a GB is, on a machine or loose.
+#[test]
+fn a_disk_that_counts_nothing_by_its_size_is_not_named_as_unpriced() {
+    let named = |gb: f64| {
+        let listed: Sample = serde_json::from_value(json!({
+            "at": "2026-10-14T14:00:00Z",
+            "machines": [{
+                "name": "rent-a", "state": "TERMINATED", "shape": "big", "zone": "here",
+                "made": "2026-10-01T05:00:00.250-07:00",
+                "disks": [{"kind": "tape", "gb": gb}],
+            }],
+            "unattached": [{"name": "rent-w", "kind": "reel", "gb": gb}],
+        }))
+        .expect("the sample reads");
+        renting().unpriced(&listed).into_iter().collect::<Vec<_>>()
+    };
+    let none: [&str; 0] = [];
+    assert_eq!(
+        [-10_000.0, 0.0, 1_000_001.0].map(named),
+        [none; 3],
+        "a disk that counts nothing by its size was named as left out for want of a rate"
+    );
+    assert_eq!(
+        [1_000_000.0, 1.0].map(named),
+        [["reel", "tape"]; 2],
+        "a disk of a true size and a kind with no rate wasn't named"
+    );
+}
+
 // A machine's name says who asked for it where it's the mark, the asker
 // and when it was made; under two marks the longer is the one it begins
 // with.
