@@ -6,7 +6,8 @@
 //! only the journal to say when it was done and what it cost.
 
 use super::{
-    BUSIEST, Lapse, Mark, Steps, Used, ended, lock, pass_line, start_line, timed, turned, walked,
+    BUSIEST, Lapse, Mark, Steps, TURN, Used, ended, hold_ended, lock, pass_line, start_line, timed,
+    turn_by, turned, walked,
 };
 use crate::config::Config;
 use crate::history::History;
@@ -309,7 +310,11 @@ fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
     assert!(
         had.is_ok(),
         "a start didn't have the history once its lock was let go: {:?}",
-        had.err()
+        had.as_ref().err()
+    );
+    assert!(
+        had.is_ok_and(|(_, _, held)| held.is_none()),
+        "a start that held for no newer watch's history said when it last said so"
     );
     let spent: Vec<(&str, Duration)> = start
         .spent
@@ -325,5 +330,43 @@ fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
     assert!(
         *turn >= Duration::from_secs(1),
         "the wait for the lock wasn't charged to the turn: turn {turn:?}, history {history:?}"
+    );
+}
+
+// A hold that ends says so, with how long it held: the first pass's
+// silence is counted from the hold's last status, and the journal's
+// one line of a hold was of its beginning. The words alone are held
+// here: no case turns a hold, so that the line is said as one ends
+// is read and not run.
+#[test]
+fn a_hold_that_ends_says_how_long_it_held() {
+    let line = hold_ended(
+        std::path::Path::new("/state/history.sqlite"),
+        Duration::from_millis(10_830_400),
+    );
+    assert_eq!(
+        line,
+        "/state/history.sqlite is at a shape this spend-watch reads again, 10830.4 s after \
+         it was found kept by a newer one, so the start goes on",
+        "a hold that ended didn't say the history reads again, or how long it held"
+    );
+}
+
+// A start that held has a whole turn from the hold's end to open the
+// history in; one that didn't keeps the turn it began with, the wait
+// for the lock within it. Taken once before the hold, a hold past ten
+// minutes left a busy history no wait and the start failed. That the
+// start asks this of the clock after its hold is read, not run.
+#[test]
+fn a_start_that_held_has_a_turn_anew_to_open_its_history_in() {
+    let began = Instant::now();
+    let by = began + TURN;
+    let said = began + 3 * TURN;
+    let now = said + Duration::from_secs(30);
+    assert_eq!(
+        [turn_by(by, Some(said), now), turn_by(by, None, now)],
+        [now + TURN, by],
+        "a start that held didn't have a turn from the hold's end, or one that \
+         didn't had more than the turn it began with"
     );
 }

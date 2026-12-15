@@ -137,23 +137,43 @@ impl Beat {
 /// for as long as an outage lasted (round 000503, F4, F17).
 #[derive(Clone, Copy)]
 pub(super) struct Lapse {
-    /// When a pass last worked: the end of its clearing, or a pass's
-    /// own write while it is at work. The daemon's beginning until
-    /// one has: counted from nothing, no pass after a start told the
-    /// journal until one had worked (F1, F15).
+    /// What the silence is counted from: the end of the clearing of
+    /// a pass that worked, or a pass's own write while it is at
+    /// work. Until one has worked, the daemon's beginning or the
+    /// last status a hold said: counted from nothing, no pass after
+    /// a start told the journal until one had worked (F1, F15).
     worked: Instant,
+    /// Which of those the count began at, for the line to say.
+    from: Origin,
     /// Whether the pass at work has written its own status.
     wrote: bool,
     /// Whether the journal has been told of this silence.
     told: bool,
 }
 
+/// What a silence's count began at. The line said «no pass has
+/// worked for 11 minutes» of every one, and after a start or a hold
+/// none had worked for hours, or ever: the count is of the status
+/// last said, and only after a pass that worked is that the pass
+/// (round 000510, F3, F8, F13).
+#[derive(Clone, Copy)]
+enum Origin {
+    /// A pass that worked: the end of its clearing, or its write.
+    Pass,
+    /// The daemon's beginning, no pass having worked since.
+    Start,
+    /// The last status a start said while it held for a newer
+    /// watch's history, no pass having worked since.
+    Hold,
+}
+
 impl Lapse {
-    /// A silence counted from `at`, of which the journal isn't told:
-    /// the daemon's beginning, or the end of a pass that worked.
+    /// A silence counted from `at`, the end of a pass that worked,
+    /// of which the journal isn't told.
     pub(super) const fn since(at: Instant) -> Self {
         Self {
             worked: at,
+            from: Origin::Pass,
             wrote: false,
             told: false,
         }
@@ -166,7 +186,10 @@ impl Lapse {
     /// first pass after a hold of hours told the journal no status
     /// had been said for as long (round 000506, F1, F13).
     pub(super) fn after_start(began: Instant, held: Option<Instant>) -> Self {
-        Self::since(held.unwrap_or(began))
+        Self {
+            from: held.map_or(Origin::Start, |_| Origin::Hold),
+            ..Self::since(held.unwrap_or(began))
+        }
     }
 
     /// What a pass that failed hands on: what it made of the silence
@@ -194,10 +217,11 @@ impl Lapse {
     }
 
     /// The journal's line as the step `name` ends at `at`, once a
-    /// silence: at the first step to end `FAILING` or more after a
-    /// pass last worked, from where no status is said. It says which
-    /// of the two it is, a pass yet to write or one slow after its
-    /// write.
+    /// silence: at the first step to end `FAILING` or more after
+    /// what the count began at, from where no status is said. It
+    /// says which it is: a pass slow after its write, or one yet to
+    /// write, and then what the count began at, since after a start
+    /// or a hold no pass has worked for longer than the count.
     pub(super) fn line(&mut self, name: &str, at: Instant) -> Option<String> {
         let since = at.saturating_duration_since(self.worked);
         if self.told || since < FAILING {
@@ -205,18 +229,26 @@ impl Lapse {
         }
         self.told = true;
         let minutes = since.as_secs() / 60;
-        Some(if self.wrote {
-            format!(
+        if self.wrote {
+            return Some(format!(
                 "a pass is at work, its {name} step just ended, {minutes} minutes after \
                  it wrote its status, so the status isn't said again until the pass \
                  ends and the watch reads as stopped meanwhile"
-            )
-        } else {
-            format!(
-                "a pass is at work, its {name} step just ended, but no pass has worked \
-                 for {minutes} minutes, so no status is said until one writes it and \
-                 the watch reads as stopped meanwhile"
-            )
-        })
+            ));
+        }
+        let counted = match self.from {
+            Origin::Pass => format!("but no pass has worked for {minutes} minutes"),
+            Origin::Start => {
+                format!("and none has worked in the {minutes} minutes since the watch began")
+            }
+            Origin::Hold => format!(
+                "and none has worked in the {minutes} minutes since the watch last said \
+                 it was on hold for a newer watch's history"
+            ),
+        };
+        Some(format!(
+            "a pass is at work, its {name} step just ended, {counted}, so no status is \
+             said until one writes it and the watch reads as stopped meanwhile"
+        ))
     }
 }
