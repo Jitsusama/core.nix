@@ -10,6 +10,12 @@ apart from it for its length:
   same of a hold, by the start that landed as it: which sessions a
   start keeps is what presences said, and which hold it landed as
   is the book's own word.
+- `ended.rs`: how the hold a start began ended, kept on the hold's
+  newest start where no session named that hold: how long after its
+  holder held it, and the code its program left with or the signal
+  that ended it; the line of its own the book's file says each end
+  by; and the ends held for starts still landing, sixty-four at the
+  most.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.

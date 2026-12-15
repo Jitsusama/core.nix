@@ -23985,7 +23985,7 @@ impl<S: Store> Shared<S> {
             no_echo: resumes,
         };
         let (processes, kept) = (self.processes.clone(), self.kept_holds());
-        let command = self.as_declared(&command);
+        let (command, ends) = (self.as_declared(&command), self.tells_end());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (unkept, begun) = tokio::task::spawn_blocking(move || {
@@ -23995,7 +23995,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let id = hold::new_id();
+            let (id, told) = (hold::new_id(), (within.as_slice(), command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -24005,8 +24005,8 @@ impl<S: Store> Shared<S> {
                     tree.name.escape_debug()
                 ))
             });
-            let told = (within.as_slice(), command.as_slice());
-            let held = starter.start_named(id.clone(), &realm, &begins, told, (true, how), reads);
+            let ends = (reads, Some(ends));
+            let held = starter.start_ending(id.clone(), &realm, &begins, told, (true, how), ends);
             if held.is_err() {
                 kept.unsay_tree(&id);
             }
@@ -27040,6 +27040,7 @@ mod tests {
     use crate::record;
     use crate::record::Intent;
     use crate::share::exchange::Say;
+    use crate::stand_in::HOLDS;
     use crate::store::memory::Memory;
     use crate::wire::Taking;
 
@@ -27617,7 +27618,7 @@ mod tests {
         crate::stand_in::program(
             &holder,
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\necho held\n",
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
                 given.display()
             ),
         );
@@ -57692,7 +57693,7 @@ esac
         crate::stand_in::program(
             &holder,
             &format!(
-                "#!/bin/sh\nprintf %s \"${{{}-unset}}\" > {}\necho held\n",
+                "#!/bin/sh\nprintf %s \"${{{}-unset}}\" > {}\n{HOLDS}",
                 start::WORKER_SOCKET_SAID,
                 told.display()
             ),
@@ -57830,7 +57831,7 @@ esac
             &holder,
             &format!(
                 "#!/bin/sh\necho began >> {began}\n\
-                 while [ ! -e {gate} ]; do sleep 0.01; done\necho held\n",
+                 while [ ! -e {gate} ]; do sleep 0.01; done\n{HOLDS}",
                 began = began.display(),
                 gate = gate.display(),
             ),
@@ -65497,7 +65498,7 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.path().join("holder"),
             &format!(
-                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\necho held\n",
+                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n{HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -65735,7 +65736,7 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.path().join("holder"),
             &format!(
-                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\necho held\n",
+                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n{HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -65790,7 +65791,7 @@ exec sleep 30 >/dev/null 2>&1
             &dir.path().join("holder"),
             &format!(
                 "#!/bin/sh\n: > '{0}'\nwhile [ ! -e '{1}' ] && [ -e '{0}' ]; do sleep 0.01; done\n\
-                 echo held\n",
+                 {HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -66162,10 +66163,9 @@ exec sleep 30 >/dev/null 2>&1
             &format!(
                 "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\n\
-                 until [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
-                 done\necho held\n",
+                 done\n{HOLDS}",
                 dir.join("given").display(),
                 dir.join("held").display()
             ),
