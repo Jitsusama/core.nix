@@ -275,3 +275,110 @@ async fn a_lent_machine_names_one_whose_session_here_has_ended() {
         "the one row here that lists the address has ended"
     );
 }
+
+/// The presence of `session` as [`started`] says it held, said again
+/// with a word more, so its keeping shows ([`kept_again`]).
+fn again(session: &str, started_by: Option<&str>) -> Frame {
+    let mut frame = started(session, true, started_by);
+    if let Frame::Presence { body, .. } = &mut frame {
+        body["again"] = json!(true);
+    }
+    frame
+}
+
+/// Whether `store` keeps the presence of `session` as [`again`] says it.
+fn kept_again(store: &Memory, session: &str) -> bool {
+    let said = |presence: &store::Presence| presence.body.get("again") == Some(&json!(true));
+    (store.presences().iter()).any(|presence| presence.session == session && said(presence))
+}
+
+/// Kestrel's session `far`, going by OAR001, kept on `skiff`.
+fn kestrel_shows_the_address(skiff: &Memory) {
+    let far = json!({"session": "far", "addresses": ["OAR001"], "groups": []});
+    skiff
+        .put_presence("far", "kestrel", &far)
+        .expect("kestrel's presence is kept");
+}
+
+/// The starter `skiff` keeps of tern's lane once tern named `first`
+/// its starter, kestrel came to show OAR001 and tern said the lane
+/// again naming `then`.
+async fn kept_said_again(first: &str, then: &str) -> Value {
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    let lane = started("lane", true, Some(first));
+    tern_says(&mut far_writing, &["lane"], &[lane]).await;
+    until(&skiff, |store| store.presences().len() == 1).await;
+    kestrel_shows_the_address(&skiff);
+    says(&mut far_writing, &[again("lane", Some(then))]).await;
+    until(&skiff, |store| kept_again(store, "lane")).await;
+    starter_kept(&skiff, "lane")
+}
+
+// The row kept of a lane speaks for the starter it names and for no
+// other: a lent machine that named one cell and names another, which
+// another machine shows, has that word judged by the rows as any.
+#[tokio::test]
+async fn a_lent_machine_never_names_another_starter_than_its_lanes_row_keeps() {
+    assert_eq!(
+        kept_said_again("OAR002", "OAR001").await,
+        Value::Null,
+        "the row named OAR002, and kestrel shows OAR001"
+    );
+}
+
+// A row speaks for its own session alone: a lane first said after its
+// starter came to show on another machine reads as started by nobody,
+// though the row of another lane of that machine's names the starter.
+#[tokio::test]
+async fn a_lent_machine_never_names_a_starter_by_the_row_of_another_of_its_lanes() {
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["other", "lane"],
+        &[started("other", true, Some("OAR001"))],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 1).await;
+    kestrel_shows_the_address(&skiff);
+    says(&mut far_writing, &[started("lane", true, Some("OAR001"))]).await;
+    until(&skiff, |store| store.presences().len() == 3).await;
+    assert_eq!(
+        (starter_kept(&skiff, "other"), starter_kept(&skiff, "lane")),
+        (json!("OAR001"), Value::Null),
+        "the row of the other lane keeps its starter and lends it to no other"
+    );
+}
+
+// A row another machine carries is that machine's word: where kestrel,
+// lent too, carries a session of the lane's id naming the starter, as
+// while a lane moves from the one to the other, tern's word of it
+// waits on that move, judged by the rows as any, and is said unkept.
+#[tokio::test]
+async fn a_lent_machine_never_names_a_starter_by_a_row_another_machine_carries() {
+    let skiff = Memory::default();
+    skiff.mark_worker("kestrel", true);
+    let lane = json!({"session": "lane", mesh::STARTED_BY_AS: "OAR001"});
+    skiff
+        .put_presence("lane", "kestrel", &lane)
+        .expect("kestrel's presence is kept");
+    kestrel_shows_the_address(&skiff);
+    let before = crate::lines::said().len();
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["lane", "after"],
+        &[
+            started("lane", true, Some("OAR001")),
+            started("after", true, None),
+        ],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 3).await;
+    assert_eq!(
+        unkept_said(before).len(),
+        1,
+        "kestrel carries the row that names OAR001, so tern's word of it is said unkept"
+    );
+}
