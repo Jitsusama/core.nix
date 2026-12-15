@@ -169,6 +169,15 @@ ShellRoot {
             const stepped = names(Catalogue.leading(house, house.verbs(), ""));
             expect("and second in the step once the launcher leads it with that row",
                 stepped.startsWith("Session, Its Cell QUEUE1, Quest, Command, "), stepped);
+            // A running job's quest most often has its session up, and Quests
+            // then says "go to" of its row, the verb the Session row says
+            // too: the step leads with the first of them, and the cell is
+            // still second.
+            quests.all[0].verb = "go to";
+            const up = names(Catalogue.leading(house, house.verbs(), ""));
+            expect("and second where its quest's row goes to a session too",
+                up.startsWith("Quest, Its Cell QUEUE1, Session, Command, "), up);
+            quests.all[0].verb = "open";
             theLauncher.sources = [quests];
             expect("its quest by its title", parts[0].side === "Make Tea", parts[0].side);
             parts[0].run();

@@ -30,5 +30,7 @@
   nothing weighed before it; and a daemon held as one that can't search leaves the open
   quests matched here, unasked inside its minute and asked by the listing past it, its
   answer ending the refusing; and a key is held for words asked, and asked again past
-  their bound, and for none once that ask is left, which a find is told isn't coming
+  their bound, and for none once that ask is left, which a find is told isn't coming; and a
+  quest hands the doors into Agents its session's address for Its Cell, and none where it
+  has no session
 ''
