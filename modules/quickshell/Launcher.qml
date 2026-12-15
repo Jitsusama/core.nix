@@ -15063,6 +15063,7 @@ Scope {
         fillPresented = false;
         fillUnpresented.stop();
         fillTurning = "";
+        fillTurnsWaited = 0;
         fillTurn.stop();
         openFramesSized = 0;
         openFramesWaited = 0;
@@ -15227,27 +15228,44 @@ Scope {
     // behind a line waited for nothing, so a line from the node for
     // sessions, 11 ms, and the fill ran as one turn of 20 ms and his
     // opening of 06:13:36Z, 15 Dec 2026, was usable 57 ms from its chord.
-    // Said where it waits, with how long the turn had held, so his journal
-    // counts them. A key or a click meanwhile fills at once (filled), and
-    // the turn then finds nothing to fill; the next opening lets none
-    // over (beginOpening).
+    // The turn its wait ends in is asked the same, since a line may have
+    // reached it first, and no fill waits past three. Asked only while a
+    // fill is due: a key or a click meanwhile fills at once (filled), and
+    // an opening filled or shut asks nothing and says nothing. One that
+    // waited says so as it fills, with how long and what the turn that
+    // brought it had held, so his journal counts them and their cost. The
+    // next opening lets none over (beginOpening).
     property string fillTurning: ""
+    property int fillTurnsWaited: 0
+    property real fillWaitedFrom: -1
+    property real fillTurnHeld: 0
     function fillDue(by) {
+        if (!opening || open)
+            return;
         const held = WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));
-        if (!WakeTurns.fillWaits(by, held)) {
-            filled(by);
+        if (WakeTurns.fillWaits(held, fillTurnsWaited)) {
+            if (fillTurnsWaited === 0) {
+                fillWaitedFrom = KeyTimes.now();
+                fillTurnHeld = held;
+            }
+            fillTurnsWaited += 1;
+            fillTurning = by;
+            fillTurn.restart();
             return;
         }
-        fillTurning = by;
-        fillTurn.restart();
-        console.info("launcher: the opening's fill waits a turn of the loop: the turn that"
-            + ` brought it had held the thread ${Math.round(held)} ms`);
+        if (fillTurnsWaited > 0)
+            console.info(`launcher: the opening's fill waited ${fillTurnsWaited} `
+                + `${fillTurnsWaited === 1 ? "turn" : "turns"} of the loop, `
+                + `${Math.round(KeyTimes.now() - fillWaitedFrom)} ms: the turn that brought it`
+                + ` had held the thread ${Math.round(fillTurnHeld)} ms`);
+        fillTurnsWaited = 0;
+        filled(by);
     }
     function fillTurned() {
         const by = fillTurning;
         fillTurning = "";
         if (by !== "")
-            filled(by);
+            fillDue(by);
     }
     // On the loop's own clock, not QML's Timer, which ends only as a frame
     // swaps (key-times/walltimer.h): with no interval it ends once the loop

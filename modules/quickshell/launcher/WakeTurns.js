@@ -2,8 +2,8 @@
 
 // What each turn of a kept opening's waking does, whether a refresh waits
 // for one (Launcher.qml's wakeNext and refreshDue), whether its fill
-// waits a turn behind what its turn already ran (fillWaits), and the mode
-// that fill takes the keys in (takenIn). A source woken
+// waits a turn behind what its turn already ran (turnHeld, fillWaits), and
+// the mode that fill takes the keys in (takenIn). A source woken
 // says it changed, and its refresh was made in the turn its slice ran in:
 // one such turn in his opening ran 22 ms (waking 5, placing the time 4,
 // showing again 4, joining 3) and the stall it made held his keys 35 ms
@@ -53,17 +53,21 @@ function turnHeld(turns) {
     return last === null ? 0 : Math.max(0, last[1] - last[0]);
 }
 
-// Whether a kept opening's fill waits a turn of the loop before it runs
-// (Launcher.qml's fillDue): one its frame brought, as it was presented,
-// as the wait for that gave up or as it was swapped where niri can't say,
-// where the turn that brought it has already `held` the thread
-// (turnHeld), by a daemon's line heard in it or by anything else. The
-// loop let round first, the tick that says the thread is free and a key he
-// typed are heard before the fill, not after both. One he brought
-// himself, by a key, a click or a share, never waits: his key acts on what
-// the fill leaves.
-function fillWaits(by, held) {
-    return held > 0 && by !== "key" && by !== "click" && by !== "share";
+// The most turns a fill waits, so a daemon that speaks in every turn holds
+// none off for good.
+const FILL_TURNS_MOST = 3;
+
+// Whether a kept opening's fill, brought by its frame, waits a turn of the
+// loop before it runs (Launcher.qml's fillDue): where the turn it's asked
+// in has already `held` the thread (turnHeld), by a daemon's line heard in
+// it or by anything else, and it has `waited` fewer turns than the most.
+// The loop let round first, the tick that says the thread is free and a
+// key he typed are heard before the fill, not after both. It's asked
+// again in the turn the wait ends in, which a line may have reached first.
+// A key, a click and a share never ask: they fill at once themselves
+// (Launcher.qml's filled), and a wait then finds nothing left to fill.
+function fillWaits(held, waited) {
+    return held > 0 && waited < FILL_TURNS_MOST;
 }
 
 // The mode an opening takes the keys in (Launcher.qml's open handler):
