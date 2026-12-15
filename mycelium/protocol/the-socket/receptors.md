@@ -353,6 +353,30 @@ holds no `@` and an address always one, so GitHub's receptor can say
 no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
+GitHub's receptor may say how a change came to ask the person's
+review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+asked of the person's own login, or `--asked
+OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in,
+repeated for each change it says it of. It is kept as the item's own
+`asked`, `"directly"` or `{"through": "ORG/SLUG"}`, and an item that
+leaves it out says nothing of how its review was asked. The cell fed
+the change is told it after the change: `, asked of your person
+directly` or `, asked of your person through team ORG/SLUG`, and
+nothing more where it is unsaid. Like `by`, it proves nothing of how
+the review was asked, since whoever writes the file writes it. The
+team is an organisation of a login's shape and a slug of 1 to 100
+letters, digits, `.`, `-` and `_`. A way that is neither, one said of
+a change none of the items names, one change said in two ways, a way
+with no `=`, and a way said by Slack's or the reviews receptor are
+each refused, and so is the whole say, its record too, in words that
+end on the two ways it takes, `directly` and `through:ORG/SLUG`, never
+saying back what was said of a change none of the items names. An
+item of another receptor's file holding `asked`, or any holding an
+`asked` of another shape, `null` counted, is unsound. A node from
+before `asked` reads a file holding one as unsound, and a `mycelium`
+from before it refuses `--asked` whole, so a receptor says it only to
+a node that reads it, laid after the node as `by` is.
+
 A node from before `by` reads a file holding one as unsound, so its
 feeding of GitHub's changes stands as it was until it is restarted as
 one that reads it: a receptor says a login only to a node that does.
