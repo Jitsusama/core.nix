@@ -606,6 +606,26 @@ fn a_read_in_the_midst_of_the_beats_outage_sets_its_own_fill_aside() {
     );
 }
 
+// A beat that read after the step's measure failed says how the disk
+// fills, and the step that takes its word takes that too: left as
+// the failed step blanked it, a disk written as measured had no
+// fill and no forecast until the step after.
+#[test]
+fn a_row_that_takes_a_beats_read_over_its_own_failure_takes_how_it_fills() {
+    let mut mine = row(500, 5, Some((10, 40)));
+    let mut beat = row(400, 50, None);
+    (beat.forecast, beat.fill_per_hour) = (Some(700.0), Some(36.0));
+    (beat.full_at, beat.floor_at) = (Some(800.0), Some(900.0));
+    mine.heeds(&beat, 100.0, None);
+    let fills = (mine.forecast, mine.fill_per_hour);
+    assert_eq!(
+        (mine.unmeasured, fills, mine.full_at, mine.floor_at),
+        (None, (Some(700.0), Some(36.0)), Some(800.0), Some(900.0)),
+        "a row that failed before a beat read doesn't say the disk measured with the \
+         forecast, the fill and the times to full and to Nix's floor the beat said"
+    );
+}
+
 // No clock is weighed: a step's is its tick's and a beat's the
 // wall's, and either may be set back between two measures. A read
 // made later stands over one whose clock said a later time.
