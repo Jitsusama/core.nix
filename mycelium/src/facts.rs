@@ -26,6 +26,7 @@ mod keeps_unattended;
 mod kit;
 mod known_here;
 mod made_by;
+mod reached;
 mod stopped;
 mod talked;
 mod work_disk;
@@ -354,8 +355,11 @@ pub struct Machine {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub declares_nothing: bool,
     /// Whether each network its configuration probes answered when its
-    /// node last probed, by name; a network not in it is unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// node last probed, by name; a network not in it is unknown. As
+    /// another node said it, only what names a network with a yes or
+    /// a no is kept, and no other shape costs the record
+    /// ([`reached::deserialize`]).
+    #[serde(default, with = "reached", skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
     /// The machines that tell it their sessions themselves and are in
     /// reach of it now, by name: those it links, whichever end dialled,

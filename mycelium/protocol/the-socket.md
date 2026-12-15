@@ -3111,7 +3111,12 @@ node tries each probe every 30 seconds, giving each 3 to answer (a
 command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
-network is unknown rather than stale while no node probes.
+network is unknown rather than stale while no node probes. A node
+that hears a machine's `reached` keeps each network said with
+`true` or `false` and leaves out the rest, a network under
+`$serde_json::private::RawValue` among them, since it says the word
+again; a word that is no object is none said. Neither costs the
+record anything else, and the node's log is told.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session

@@ -163,6 +163,12 @@ pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<V
     Ok(Some(word(said)?).filter(|word| !word.is_null() && !names_written(word)))
 }
 
+/// Whether `key` is [`WRITTEN`], the one name a record says again
+/// to no reader.
+pub(crate) fn written(key: &str) -> bool {
+    key == WRITTEN
+}
+
 /// Whether `word` is or holds, however deep, a map keyed by
 /// [`WRITTEN`].
 fn names_written(word: &Value) -> bool {
