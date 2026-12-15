@@ -23,14 +23,18 @@
 //! named as not judged too.
 //!
 //! Two realms may list one machine. The row that knows most words its
-//! line and says whether it is judged: one of now over every other,
-//! and of the rest the later word, a stop by when it was last said
-//! and what a link last carried by when it carried it. So a stop last
-//! said after the link carried the machine leaves it off, and one
-//! last said before doesn't, since the machine ran after it: a
-//! stop's record left standing in one realm doesn't silence another
-//! realm's fresh count (round 000446, F11). A doubt between the two
-//! counts the machine. What a machine holds is another matter: each
+//! line and says whether it is judged: one of now over one of a
+//! machine that is off, that over what a link last carried, and that
+//! over one too old, but that a link known to have carried the
+//! machine after its stop was last said is over the stop, since the
+//! machine ran after it: a stop's record left standing in one realm
+//! doesn't silence another realm's fresh count (round 000446, F11).
+//! Known is a time that reads, not ahead of the hour, and over ten
+//! minutes after the stop's, the two being stamped by two clocks.
+//! Every doubt between the two goes to the stop, the node's own word,
+//! or a far machine's stamp alone could count a machine that is off,
+//! each hour (round 000451, F12, F17). What a machine holds is
+//! another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
 //! that is judged holds nothing only where every row of it says so
 //! but one of a machine that is off, however old the row. A row of now
@@ -130,8 +134,17 @@ enum Knows {
 
 /// How long what a link last carried is judged by, in seconds: the
 /// hour between two reads. A row that says no time, or one ahead of
-/// the hour's, is judged, the doubt counting it.
+/// the hour's, is judged, the doubt counting it, where no row says
+/// its machine is off.
 const CARRIED: i64 = 3600;
+
+/// How long after a stop was last said a link must have carried its
+/// machine to be known to have carried it after, in seconds. The stop
+/// is stamped by the node that noted it, once, seconds after the link
+/// dropped, and the carry by the far machine: with none, a far clock
+/// a few seconds ahead counted a machine just stopped for its last
+/// hour (round 000451, F17).
+const AFTER: i64 = 600;
 
 impl Knows {
     fn of(row: &Crowded, now: i64) -> Self {
@@ -149,20 +162,25 @@ impl Knows {
         matches!(self, Self::Now | Self::Last)
     }
 
-    /// How much `row`, which knows this, knows beside another row of
-    /// its machine: the greater knows more. One of now is over every
-    /// other. Of the rest the later word is: when a stop was last
-    /// said, against when a link carried the machine, within the hour
-    /// or before it. A doubt counts the machine, so what a link last
-    /// carried is over a stop said at the same moment, a stop that
-    /// says no time reads as said at the epoch, as mycelium reads it,
-    /// and a row a link last carried that says no time is over every
-    /// stop.
-    fn beside(self, row: &Crowded) -> (bool, i64, bool) {
+    /// How much `row`, which knows this at the hour `now`, knows
+    /// beside another row of its machine: the greater knows more. One
+    /// of now is over every other and one too old under every other.
+    /// Between them a stop stands over what a link last carried,
+    /// unless the link is known to have carried the machine after it
+    /// ([`AFTER`]): a carry that says no time, or one ahead of the
+    /// hour, is under every stop, and at the bound the stop stands. A
+    /// stop that says no time reads as said at the epoch, as mycelium
+    /// reads one left from before. Of two rows a link last carried,
+    /// the later knows more.
+    fn beside(self, row: &Crowded, now: i64) -> (u8, i64, bool) {
         match self {
-            Self::Now => (true, 0, false),
-            Self::Off => (false, row.stopped.unwrap_or(0), false),
-            Self::Old | Self::Last => (false, row.measured.unwrap_or(i64::MAX), true),
+            Self::Old => (0, 0, false),
+            Self::Last => {
+                let known = row.measured.filter(|at| *at <= now);
+                (1, known.unwrap_or(i64::MIN), false)
+            }
+            Self::Off => (1, row.stopped.unwrap_or(0).saturating_add(AFTER), true),
+            Self::Now => (2, 0, false),
         }
     }
 }
@@ -195,7 +213,7 @@ fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
             continue;
         };
         held.bare &= bare;
-        if knows.beside(&row) > held.knows.beside(&held.row) {
+        if knows.beside(&row, now) > held.knows.beside(&held.row, now) {
             (held.row, held.knows) = (row, knows);
         }
     }

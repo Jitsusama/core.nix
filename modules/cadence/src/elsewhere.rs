@@ -138,7 +138,9 @@ pub struct Crowded {
     /// the epoch, as its stop's record says it (`stopped.said`,
     /// mycelium's `facts::Stopped`); none where it says none as a
     /// whole number. A link that carried the machine later than this
-    /// carried one that ran after the stop was last said.
+    /// carried one that ran after the stop was last said. Of a machine
+    /// held off or whose link rests it would be when the node
+    /// answered, but such a row is none that is off.
     pub stopped: Option<i64>,
 }
 
