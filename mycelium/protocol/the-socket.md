@@ -3541,15 +3541,20 @@ for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
 so asks alike spread rather than herd. Where the first and each within
 0.05 of it are worker machines this node holds for agents that declare
 `costs_money`, the choice is instead among such machines as good but
-for headroom that are fit to fill: the one with the least headroom and
-each within 0.05 above it, so the machine chosen may be the one with
-the least headroom of those and its `chance` one in as many as that
-draw was among. A machine is fit to fill while it is neither over nor
-saturated, no taint it carries would rather not have the work, its
-headroom before this start is 2.0 or more (`KEEPS_WEIGHT`), a quarter
-or more of its memory is available and of its processors idle
-(`KEEPS_PART`), and fewer than four starts this node placed on it are
-ones it doesn't yet show (`PACKS_AT_ONCE`). Such a machine is paid for
+for headroom that are fit to fill: the one that keeps the least and
+each within 0.05 above it, so the machine chosen may be one with less
+headroom than the first and its `chance` one in as many as that draw
+was among. What a machine keeps is its headroom before this start with
+its disk counted as empty, that is, its headroom with the half point a
+disk is worth given whole, whatever its disk holds: a disk filling or
+nearly full is a taint of its own, and weighed here as well it leaves
+a machine nearly idle, three quarters of its disk in use, nothing to
+be filled into. A machine is fit to fill while it is neither over nor
+saturated, no taint it carries would rather not have the work, it
+keeps 2.0 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is
+available and of its processors idle (`KEEPS_PART`), and fewer than
+four starts this node placed on it are ones it doesn't yet show
+(`PACKS_AT_ONCE`). Such a machine is paid for
 while it is up and stopped once it stands empty, so work fills one and
 leaves another to empty. Where none of them is fit to fill, or a
 machine that is none of them is within 0.05 of the first, one is
@@ -3559,7 +3564,7 @@ in the cloud costs money too and is never let go, so it is never
 filled, and a node that holds no worker machine for agents fills
 nothing. A start's decision says what a machine filled keeps in its
 weights, as a `keeps` of 2.0; weights that say more than the 2.5 an
-idle machine's headroom is fill none. A run (`"Run"`) fills nothing
+idle machine keeps fill none. A run (`"Run"`) fills nothing
 either and goes among those with the most: no start is kept for a
 run, so nothing would move a burst of them on from the tightest
 machine, and its decision's weights say no `keeps`. A `"Place"` is
