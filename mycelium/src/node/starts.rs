@@ -43,6 +43,8 @@ mod lives;
 mod named;
 mod new_pi;
 
+#[cfg(test)]
+pub use lives::Began;
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
