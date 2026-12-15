@@ -76,7 +76,9 @@ type ArrivalHome =
 			 * Its `stayedNeeded` counts the needed of what stayed here and
 			 * of what its done file says stayed where it was packed
 			 * (`packed`): while it is above none, the machine it left
-			 * holds what the session has nowhere else.
+			 * may hold what the session has nowhere else. No `scratch`
+			 * is no count, never a count of none: a done file that
+			 * names no archive says nothing of what its scratch held.
 			 */
 			readonly scratch?: ArrivalRecord["scratch"];
 	  }

@@ -68,6 +68,13 @@ export const STAYED_NAMED = 64;
 /** The most of one path that stayed that is said. */
 const PATH_SAID = 200;
 
+/**
+ * The most of a path a done file wrote that an arrival says on:
+ * {@link PATH_SAID} of a name written as codes, eight characters to
+ * each at most, and the dots of a cut.
+ */
+const PATH_WRITTEN = 8 * PATH_SAID + 3;
+
 /** The most of a done file's why that an arrival says on. */
 const WHY_SAID = 120;
 
@@ -80,17 +87,22 @@ const WHY_SAID = 120;
  */
 const NAMES_BYTES = 24 * 1024;
 
-/** A path of the scratch that stayed, a folder's ending `/`, and why. */
+/**
+ * A path of the scratch that stayed, a folder's ending `/`, and why.
+ * Its packing says whether it is needed ({@link isMadeAgain}); one
+ * of which nothing is said is needed.
+ */
 export interface Stayed {
 	readonly path: string;
 	readonly why: string;
+	readonly needed?: boolean;
 }
 
 /**
  * One that stayed, as a record names it. It is needed unless it is
- * the quest's temporary folder, build output or a name the harness
- * keeps: those are made again or were never the session's, and
- * anything else is lost with the machine that holds it.
+ * the quest's temporary folder or build output, and a folder or a
+ * link as such a name stands for: those are made again, and anything
+ * else is lost with the machine that holds it.
  */
 export interface StayedNamed extends Stayed {
 	readonly needed: boolean;
@@ -231,9 +243,15 @@ export function whyNotLaid(path: string): string | undefined {
 	return undefined;
 }
 
-/** Whether what stayed for `why` is needed. */
-function isNeeded(why: string): boolean {
-	return why !== WHY.tmp && why !== WHY.built && why !== WHY.kept;
+/**
+ * Whether what stays for `why` is made again, so not needed: the
+ * quest's temporary folder or build output, where `folderOrLink`
+ * says it is what such a name stands for. A plain file under such a
+ * name is a session's own, and so is what has one of the harness's
+ * names: what the harness keeps there is never named.
+ */
+export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
+	return folderOrLink && (why === WHY.tmp || why === WHY.built);
 }
 
 /** `path` as a record says it: cut, and on one line whatever it holds. */
@@ -241,6 +259,18 @@ function pathSaid(path: string): string {
 	return codesShown(
 		path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
 	);
+}
+
+/**
+ * `path` of a done file as an arrival says it on: cut, and on one
+ * line. A harness wrote it as codes already ({@link pathSaid}), so
+ * its backslashes stand as they are written; codes are shown for the
+ * rest, since a fenced command can write a done file too.
+ */
+function pathSaidOn(path: string): string {
+	return codesShown(
+		path.length <= PATH_WRITTEN ? path : `${path.slice(0, PATH_WRITTEN)}...`,
+	).replaceAll("\\\\", "\\");
 }
 
 /**
@@ -263,7 +293,7 @@ function namesOf(all: readonly StayedNamed[], uncounted = 0): StayedNames {
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
 	const all = stayed
-		.map(({ path, why }) => ({ path, why, needed: isNeeded(why) }))
+		.map(({ path, why, needed }) => ({ path, why, needed: needed !== false }))
 		.sort((a, b) =>
 			a.needed === b.needed ? (a.path < b.path ? -1 : 1) : a.needed ? -1 : 1,
 		);
@@ -287,10 +317,11 @@ function countIn(value: unknown): number | undefined {
  * taken only as far as it is in shape: its names in its own order,
  * each path and why cut and on one line, as many as
  * {@link namesOf} has room for. One it names without saying whether
- * it is needed, as a harness from before this does, one out of
- * shape and those it only counts are each counted needed, since a
- * machine is turned down on that count; a count of its own that is
- * one is taken where it is no fewer than those it names as needed.
+ * it is needed, as a harness from before this does, and one out of
+ * shape are each counted needed, since a machine is turned down on
+ * that count. Those it only counts are counted needed where it says
+ * no count of its own; a count of its own is taken where it is no
+ * fewer than those it names as needed or out of shape.
  */
 export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
 	if (!isRecord(scratch) || !Array.isArray(scratch.stayed)) return undefined;
@@ -300,20 +331,19 @@ export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
 		const { path, why, needed } = one;
 		if (typeof path !== "string" || typeof why !== "string") continue;
 		inShape.push({
-			path: pathSaid(path),
-			why: codesShown(cutWhole(oneLine(why), WHY_SAID)),
+			path: pathSaidOn(path),
+			// Cut before it is folded: a done file may hold 64 MiB of it.
+			why: codesShown(cutWhole(oneLine(why.slice(0, 4 * WHY_SAID)), WHY_SAID)),
 			needed: needed !== false,
 		});
 	}
-	const names = namesOf(
-		inShape,
-		scratch.stayed.length - inShape.length + (countIn(scratch.more) ?? 0),
-	);
-	const named = names.stayed.filter(({ needed }) => needed).length;
+	const outOfShape = scratch.stayed.length - inShape.length;
+	const counted = countIn(scratch.more) ?? 0;
+	const listed = inShape.filter((one) => one.needed).length + outOfShape;
 	const said = countIn(scratch.stayedNeeded);
 	return {
-		...names,
+		...namesOf(inShape, outOfShape + counted),
 		stayedNeeded:
-			said === undefined ? named + (names.more ?? 0) : Math.max(said, named),
+			said === undefined ? listed + counted : Math.max(said, listed),
 	};
 }

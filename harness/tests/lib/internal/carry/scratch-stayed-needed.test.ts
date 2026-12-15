@@ -11,15 +11,16 @@ import {
 	WHY,
 } from "../../../../lib/internal/carry/scratch-goes.ts";
 
-/** A path of 200 control characters, no two alike by `at`. */
+/** A path of 198 control characters and its number, by `at`. */
 const unprintable = (at: number) =>
 	`${String.fromCharCode(1 + (at % 26)).repeat(198)}${String(at).padStart(2, "0")}`;
 
 describe("what of a scratch stayed, as a record says it", () => {
-	it("says of each whether it is needed: all but the temporary folder, build output and a name the harness keeps", () => {
+	it("says of each whether it is needed: all but what its packing found made again", () => {
 		const said = saidOf([
-			{ path: "tmp/", why: WHY.tmp },
-			{ path: "labs/target/", why: WHY.built },
+			{ path: "tmp/", why: WHY.tmp, needed: false },
+			{ path: "labs/target/", why: WHY.built, needed: false },
+			{ path: "labs/result-1.json", why: WHY.built, needed: true },
 			{ path: "handover", why: WHY.kept },
 			{ path: ".env", why: WHY.hidden },
 			{ path: "big.bin", why: WHY.large(BOUNDS) },
@@ -31,17 +32,18 @@ describe("what of a scratch stayed, as a record says it", () => {
 			{ path: ".env", why: "a hidden name", needed: true },
 			{ path: "big.bin", why: "larger than 64 MiB", needed: true },
 			{ path: "clone/", why: "a git checkout", needed: true },
+			{ path: "handover", why: "a name the harness keeps", needed: true },
+			{ path: "labs/result-1.json", why: "build output", needed: true },
 			{ path: "to-a-file", why: "a link", needed: true },
-			{ path: "handover", why: "a name the harness keeps", needed: false },
 			{ path: "labs/target/", why: "build output", needed: false },
 			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
 		]);
-		expect(said).toHaveProperty("stayedNeeded", 4);
+		expect(said).toHaveProperty("stayedNeeded", 6);
 	});
 
 	it("counts none needed where none is, and says the count all the same", () => {
 		expect(saidOf([])).toEqual({ stayed: [], stayedNeeded: 0 });
-		expect(saidOf([{ path: "tmp/", why: WHY.tmp }])).toEqual({
+		expect(saidOf([{ path: "tmp/", why: WHY.tmp, needed: false }])).toEqual({
 			stayed: [
 				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
 			],
@@ -53,6 +55,7 @@ describe("what of a scratch stayed, as a record says it", () => {
 		const built = Array.from({ length: 60 }, (_, at) => ({
 			path: `a/${String(at).padStart(2, "0")}/target/`,
 			why: WHY.built,
+			needed: false,
 		}));
 		const secrets = Array.from({ length: 70 }, (_, at) => ({
 			path: `z/${String(at).padStart(2, "0")}.key`,

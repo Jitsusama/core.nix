@@ -288,7 +288,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 			"no record",
 			{ path: 5, why: "a path that is no text" },
 			{
-				path: `odd\n${"p".repeat(300)}`,
+				path: `odd\n${"p".repeat(2000)}`,
 				why: `why\nforged ${"y".repeat(300)}`,
 			},
 			{ path: "built/", why: "build output", needed: false },
@@ -310,7 +310,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 		expect(packed?.stayed).toHaveLength(64);
 		expect(packed?.stayed.slice(0, 3)).toEqual([
 			{
-				path: `odd\\x0a${"p".repeat(196)}...`,
+				path: `odd\\x0a${"p".repeat(1599)}...`,
 				why: `why forged ${"y".repeat(109)}...`,
 				needed: true,
 			},
