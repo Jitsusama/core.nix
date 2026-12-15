@@ -26,9 +26,12 @@
 //! and says nothing, or nothing that is an answer, is waited on a
 //! little past the five seconds a window itself allows a cell, then
 //! refused as `too-slow`, and no other is tried, for the same reason.
-//! That wait is the whole show's, however many windows it tries, and
-//! bounds the connecting and the asking as it does the
-//! answer, so a socket that takes no connection ends it the same way.
+//! One that answers that it let the ask go unheard (`no-answer`), as a
+//! window that is ending does, moved nothing and is passed over too,
+//! and its words are said back only where no other window took the
+//! show. That wait is the whole show's, however many windows it tries,
+//! and bounds the connecting and the asking as it does the answer, so
+//! a socket that takes no connection ends it the same way.
 //!
 //! A show is asked by a process that waits on its own connection for
 //! the answer. One that hangs up first and runs on has its show passed
@@ -59,6 +62,10 @@ pub const SHOW: &str = "show";
 /// its own refusal heard before this one is said. One tried after
 /// another ended has what the first left.
 pub const WAITS: Duration = Duration::from_secs(6);
+
+/// The code a window refuses a show by that it let go unheard, with
+/// nothing of its moved, as one that is ending does.
+const LET_GO: &str = "no-answer";
 
 /// How much of an address or a window's key a refusal says back, which
 /// is past the longest either is.
@@ -99,6 +106,8 @@ fn passing(
     };
     let named = asked.get("window").filter(|named| !named.is_null());
     let by = Instant::now() + waits;
+    // The first window that let the show go, and what it said.
+    let mut let_go = None;
     for window in taking(windows, address, named) {
         let Some(process) = process_of(window) else {
             continue;
@@ -114,6 +123,10 @@ fn passing(
             its,
         );
         let message = match &came {
+            Passed::Answered(answer) if answer["error"]["code"] == LET_GO => {
+                let_go.get_or_insert((answer.clone(), process));
+                continue;
+            }
             Passed::Answered(answer) => return (answer.clone(), Some(process)),
             Passed::Gone => continue,
             Passed::HungUp => {
@@ -140,6 +153,9 @@ fn passing(
         // kernel named nobody at it.
         let of = (!matches!(came, Passed::Unreached)).then_some(process);
         return (refused("too-slow", &message), of);
+    }
+    if let Some((answer, process)) = let_go {
+        return (answer, Some(process));
     }
     let message = match (named, said_back(address)) {
         (Some(named), _) => format!(
