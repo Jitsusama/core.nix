@@ -7,21 +7,23 @@
 //! were.
 //!
 //! An ask comes on its connection's own thread, and a search reads the
-//! realm, which only the daemon's loop holds. So a search is handed to
-//! the loop, which answers it at its next turn, ahead of anything it
-//! makes, and the connection waits for that, a moment at the most: no
-//! list of every cell is kept ready for a search nobody types. Typing
-//! changes no row, so a search wakes the loop as nobody's doing, where
-//! a star or a going wakes it as his.
+//! realm, which is made from what the daemon's loop holds. The loop
+//! shares that for reading (`watching.rs`'s `holding`), so a search is
+//! answered on the thread that asks it, from a realm made for it there,
+//! and waits on no turn of the loop: handed to the loop, one asked
+//! while the rows were being made waited for that making, half a second
+//! at five thousand cells (measured 2026-12-15). No list of every cell
+//! is kept ready for a search nobody types, and typing changes no row,
+//! so a search wakes nothing, where a star or a going wakes the loop as
+//! his.
 //! Whether a name is a network's (named.rs) is asked of the realm too,
 //! so it goes the same road.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{Own, Shared};
@@ -33,58 +35,58 @@ use crate::named;
 use crate::peered::Answers;
 use crate::sources::Heard;
 
-/// How long a search waits for the loop to answer it. The loop makes
-/// the rows in well under this, and a search answered later would land
-/// under words he has typed past.
-const SEARCH_WAITS: Duration = Duration::from_secs(2);
+/// What answers a search or a name from the realm: the ask, the desk as
+/// it stands and the realm's name; none where what a realm is made from
+/// couldn't be read inside the wait it is handed. Run on the thread
+/// that asks.
+type Finder = Box<dyn Fn(&Value, &Desk, &str, Duration) -> Option<Value> + Send + Sync>;
 
-/// The searches asked and not yet answered, those still waited on, and
-/// the answers not yet taken, by the number each was given.
-#[derive(Default)]
-struct Searching {
-    next: u64,
-    asked: Vec<(u64, Value)>,
-    waited: BTreeSet<u64>,
-    answered: BTreeMap<u64, Value>,
-}
+/// How long a search waits for what answers it: for a daemon still
+/// starting to hold what it finds in, and then for the loop to be done
+/// taking in what it heard. Past either it says it wasn't answered, as
+/// one the loop hadn't answered in this long did, and its asker asks
+/// again.
+pub const SEARCH_WAITS: Duration = Duration::from_secs(2);
 
 /// What the places' own asks keep: the desk and where it's written, the
-/// cells the portals showed when last looked, and the searches under
-/// way.
+/// cells the portals showed when last looked, and what answers a
+/// search.
 pub struct Asks {
     desk: Mutex<Desk>,
     path: PathBuf,
     /// None until the portals were first looked at since the start.
     shown: Mutex<Option<Vec<String>>>,
-    searching: Mutex<Searching>,
-    found: Condvar,
+    /// None until the loop holds what a realm is made from.
+    finder: OnceLock<Finder>,
+    /// Told as the finder is said, to a search that came ahead of it.
+    finding: (Mutex<()>, Condvar),
     /// Whether something the places read of this moved since the loop
     /// last made them.
     moved: AtomicBool,
     /// Whether a star was given or taken since the loop last weighed
     /// what it heard.
     starred: AtomicBool,
-    /// Wakes the loop, told whether what wakes it is his doing.
-    wake: Box<dyn Fn(bool) + Send + Sync>,
+    /// Wakes the loop for something of his doing.
+    wake: Box<dyn Fn() + Send + Sync>,
     /// The realm's name, which nothing but its node's socket says here.
     realm: String,
 }
 
 impl Asks {
     /// The asks of the realm `realm`, with the desk as `path` keeps it,
-    /// `wake` waking the loop: to make what an ask moved, which is his
-    /// doing and told so, or only to answer a search, which is not.
+    /// `wake` waking the loop to make what an ask moved, which is his
+    /// doing.
     pub fn kept(
         path: PathBuf,
         realm: String,
-        wake: impl Fn(bool) + Send + Sync + 'static,
+        wake: impl Fn() + Send + Sync + 'static,
     ) -> Arc<Self> {
         Arc::new(Self {
             desk: Mutex::new(Desk::read(&path)),
             path,
             shown: Mutex::default(),
-            searching: Mutex::default(),
-            found: Condvar::new(),
+            finder: OnceLock::new(),
+            finding: (Mutex::new(()), Condvar::new()),
             moved: AtomicBool::new(false),
             starred: AtomicBool::new(false),
             wake: Box::new(wake),
@@ -123,7 +125,7 @@ impl Asks {
     /// Says something moved, and wakes the loop to make it.
     fn moves(&self) {
         self.moved.store(true, Ordering::SeqCst);
-        (self.wake)(true);
+        (self.wake)();
     }
 
     /// Changes the desk by `change`, writing it where that changed it and
@@ -184,104 +186,74 @@ impl Asks {
         });
     }
 
-    /// The searches asked since they were last taken, each with the
-    /// number its answer goes by. The loop's.
-    pub fn searched(&self) -> Vec<(u64, Value)> {
-        let mut searching = self
-            .searching
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        std::mem::take(&mut searching.asked)
+    /// Has `finder` answer each search and each name asked from here
+    /// on, on the thread that asks it. Said once, as the loop comes to
+    /// hold what a realm is made from; said again it changes nothing.
+    pub fn finds_by(
+        &self,
+        finder: impl Fn(&Value, &Desk, &str, Duration) -> Option<Value> + Send + Sync + 'static,
+    ) {
+        let _ = self.finder.set(Box::new(finder));
+        // Held as it's told, so a search between finding none and
+        // waiting for one isn't told too soon to hear it.
+        let (lock, said) = &self.finding;
+        let _held = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        said.notify_all();
     }
 
-    /// The answer to the search numbered `number`, for whoever waits on
-    /// it; dropped where its asker gave up since the loop took it, or
-    /// nothing would ever take it. The loop's.
-    pub fn found(&self, number: u64, answer: Value) {
-        let mut searching = self
-            .searching
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if searching.waited.contains(&number) {
-            searching.answered.insert(number, answer);
+    /// What answers a search, waited for `waits` at the most where none
+    /// is said yet: the daemon listens before it has read what it
+    /// keeps, and the shell asks a search that stood as soon as a
+    /// daemon says hello, so one refused then would leave the place
+    /// unsearched for the minute the shell leaves a daemon that can't.
+    fn finder(&self, waits: Duration) -> Option<&Finder> {
+        if self.finder.get().is_none() {
+            let (lock, said) = &self.finding;
+            let held = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let unsaid = |(): &mut ()| self.finder.get().is_none();
+            drop(said.wait_timeout_while(held, waits, unsaid));
         }
-        drop(searching);
-        self.found.notify_all();
+        self.finder.get()
     }
 
-    /// Hands the search `said` to the loop, waking it; the number its
-    /// answer goes by. Typing moves no row, so the loop is woken as by
-    /// nobody's doing: woken as his, each letter lifted the floor under
-    /// the makings (floor.rs) and had every row made again at once,
-    /// which the search then waited behind, a third of a second at five
-    /// thousand cells (ZE2DMZ, 2026-12-14).
-    fn asked(&self, said: &Value) -> u64 {
-        let mut searching = self
-            .searching
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let number = searching.next;
-        searching.next += 1;
-        searching.asked.push((number, said.clone()));
-        searching.waited.insert(number);
-        drop(searching);
-        (self.wake)(false);
-        number
-    }
-
-    /// Hands the search `said` to the loop and waits for its answer,
-    /// `at_most`; an error saying so where none came.
-    fn search(&self, said: &Value, at_most: Duration) -> Value {
-        let number = self.asked(said);
-        self.waits(number, said, at_most)
-    }
-
-    /// Waits `at_most` for the loop's answer to the search `said`,
-    /// handed over as `number`; an error saying so where none came.
-    fn waits(&self, number: u64, said: &Value, at_most: Duration) -> Value {
-        let until = Instant::now() + at_most;
-        let mut searching = self
-            .searching
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        loop {
-            if let Some(answer) = searching.answered.remove(&number) {
-                searching.waited.remove(&number);
-                return answer;
-            }
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                // Never answered now, so it isn't kept to be, nor is an
-                // answer the loop finds for it after this.
-                searching.asked.retain(|(asked, _)| *asked != number);
-                searching.waited.remove(&number);
-                // What it asked by rides back, so its asker can tell
-                // which of its asks went unanswered.
-                let (by, what) = if said["ask"] == named::ASK {
-                    ("network", "name")
-                } else {
-                    ("words", "search")
-                };
-                return json!({by: said[by], "error": {"code": "unanswered",
-                    "message": format!("the {what} wasn't answered in time")}});
-            }
-            searching = self
-                .found
-                .wait_timeout(searching, left)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
-        }
+    /// The answer to the search or the name `said`, found here and now
+    /// on the thread that asks: no turn of the loop is waited for, so
+    /// one asked while the rows are being made is answered as soon as
+    /// one asked while nothing is. Typing moves no row, so nothing is
+    /// woken either: woken as his, each letter lifted the floor under
+    /// the makings (floor.rs) and had every row made again at once
+    /// (ZE2DMZ, 2026-12-14). It waits `waits` at the most for a daemon
+    /// still starting to hold anything to find in, and as long again
+    /// for the loop to be done taking in what it heard; past either it
+    /// says it wasn't answered, by what it asked, so its asker can tell
+    /// which of its asks to make again, and the journal says why.
+    fn search(&self, said: &Value, waits: Duration) -> Value {
+        let why = match self.finder(waits) {
+            Some(finder) => match finder(said, &self.desk(), &self.realm, waits) {
+                Some(answer) => return answer,
+                None => "the daemon was still taking in what it heard",
+            },
+            None => "this daemon is still starting",
+        };
+        let (by, what) = if said["ask"] == named::ASK {
+            ("network", "name")
+        } else {
+            ("words", "search")
+        };
+        let message = format!("the {what} wasn't answered: {why}");
+        eprintln!("agents: {message}");
+        json!({by: said[by], "error": {"code": "unanswered", "message": message}})
     }
 
     /// The answer to one of the places' own asks; none for any other.
     fn answer(&self, said: &Value, now_ms: i64) -> Option<Value> {
         let ask = said["ask"].as_str()?;
         // An ask by no name is no network's, which needs no realm to
-        // say, so it neither wakes the loop nor waits on it.
+        // say.
         if ask == named::ASK && named::asked(said).is_none() {
             return Some(json!({ "network": null }));
         }
-        // Both are answered by the loop, from the realm it makes.
+        // Both are answered from a realm made for them, on this thread.
         if ask == "search" || ask == named::ASK {
             return Some(self.search(said, SEARCH_WAITS));
         }
@@ -366,9 +338,9 @@ impl Asks {
 /// What serves `domain`, its own asks answered by the places' and then
 /// by `own`, with what the places' asks keep: the desk in a file beside
 /// `kept`, and the loop that hears `to` woken as an ask of Joel's own
-/// wakes it, since each of these is his doing, but for a search, which
-/// wakes it as word that no file landed does. The realm goes by the
-/// name its node's socket has at `node`, `tide.sock` being tide's.
+/// wakes it, since each that wakes it is his doing; a search wakes
+/// nothing. The realm goes by the name its node's socket has at `node`,
+/// `tide.sock` being tide's.
 pub fn shared(
     domain: Domain,
     own: Own,
@@ -380,12 +352,8 @@ pub fn shared(
         .and_then(Path::file_stem)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move |his| {
-        let _ = to.send(if his {
-            Heard::Asked
-        } else {
-            Heard::Files(Vec::new())
-        });
+    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move || {
+        let _ = to.send(Heard::Asked);
     });
     (Shared::new(domain, asks.answering(own)), asks)
 }
@@ -405,34 +373,37 @@ pub(crate) mod tests {
         let path = folder.join(desk::FILE);
         let woken = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&woken);
-        let asks = Asks::kept(path.clone(), "tide".to_owned(), move |_| {
+        let asks = Asks::kept(path.clone(), "tide".to_owned(), move || {
             count.fetch_add(1, Ordering::SeqCst);
         });
         (asks, path, woken)
     }
 
     #[test]
-    fn a_search_wakes_the_loop_as_nobodys_doing_and_a_star_as_his() {
-        let woken = Arc::new(Mutex::new(Vec::new()));
-        let told = Arc::clone(&woken);
-        let path = std::env::temp_dir().join(format!("agents-asks-whose-{}", std::process::id()));
-        // A star kept by a run that failed would change nothing here.
-        let _ = std::fs::remove_dir_all(&path);
-        let asks = Asks::kept(path.join(desk::FILE), "tide".to_owned(), move |his| {
-            told.lock().expect("nothing holds it").push(his);
-        });
-        let _ = asks.asked(&json!({"ask": "search", "place": "cells", "words": "reef"}));
+    fn a_search_wakes_no_loop_and_a_star_wakes_it() {
+        let (asks, path, woken) = asks("whose");
+        asks.finds_by(|said, _, _, _| Some(json!({"words": said["words"], "found": 0})));
+        let _ = asks.answer(
+            &json!({"ask": "search", "place": "cells", "words": "reef"}),
+            0,
+        );
         assert!(
             !asks.moved(),
             "a search moves nothing the places are made from"
         );
+        assert_eq!(
+            woken.load(Ordering::SeqCst),
+            0,
+            "typing wakes no loop, so it lifts no floor under the makings"
+        );
         let _ = asks.answer(&json!({"ask": "favourite", "address": "REEF02"}), 0);
         assert_eq!(
-            *woken.lock().expect("nothing holds it"),
-            [false, true],
-            "typing lifts no floor under the makings; a star, his doing, does"
+            woken.load(Ordering::SeqCst),
+            1,
+            "a star, his doing, wakes it"
         );
-        let _ = std::fs::remove_dir_all(&path);
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
     }
 
     #[test]
@@ -572,20 +543,25 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_search_is_answered_by_the_loop_or_says_it_was_not() {
+    fn a_search_is_answered_on_its_own_thread_or_says_it_was_not() {
         let (asks, _, woken) = asks("search");
         let said = json!({"ask": "search", "place": "cells", "words": "reef"});
-        let unanswered = asks.search(&said, Duration::from_millis(20));
-        assert_eq!(unanswered["error"]["code"], "unanswered");
+        let brief = Duration::from_millis(20);
+        let unanswered = asks.search(&said, brief);
+        assert_eq!(
+            (&unanswered["words"], &unanswered["error"]["code"]),
+            (&json!("reef"), &json!("unanswered")),
+            "a search the loop holds nothing for by the end of its wait says so, by its words"
+        );
         let name = json!({"ask": "named", "network": "repo.kelp"});
-        let unnamed = asks.search(&name, Duration::from_millis(20));
+        let unnamed = asks.search(&name, brief);
         assert_eq!(
             (&unnamed["network"], &unnamed["error"]["code"]),
             (&json!("repo.kelp"), &json!("unanswered")),
-            "a name asked on the same road says so by its name where no loop answers"
+            "a name asked on the same road says so by its name"
         );
         assert_eq!(
-            unnamed["error"]["message"], "the name wasn't answered in time",
+            unnamed["error"]["message"], "the name wasn't answered: this daemon is still starting",
             "in words of a name, not of a search"
         );
         let before = woken.load(Ordering::SeqCst);
@@ -603,47 +579,73 @@ pub(crate) mod tests {
         assert_eq!(
             woken.load(Ordering::SeqCst),
             before,
-            "and it neither wakes the loop nor waits on it"
+            "and none of them wakes the loop"
         );
-        assert!(
-            asks.searched().is_empty(),
-            "one given up on isn't kept to answer"
-        );
-        // The loop takes one, its asker gives up, and only then is it
-        // answered: each step in turn, so none rests on a thread's luck.
-        let number = asks.asked(&said);
-        let taken = asks.searched();
-        assert_eq!(
-            taken.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
-            [number],
-            "the loop takes the search asked"
-        );
-        let unanswered = asks.waits(number, &said, Duration::ZERO);
-        assert_eq!(unanswered["error"]["code"], "unanswered");
-        asks.found(number, json!({"found": 1}));
-        let held = asks.searching.lock().expect("nothing holds it");
-        assert!(
-            held.answered.is_empty() && held.waited.is_empty(),
-            "an answer found after its asker gave up is kept for nobody"
-        );
-        drop(held);
-        assert_eq!(woken.load(Ordering::SeqCst), 3, "each woke the loop");
-        let looping = Arc::clone(&asks);
-        let the_loop = thread::spawn(move || {
-            let until = Instant::now() + Duration::from_secs(10);
-            while Instant::now() < until {
-                let searched = looping.searched();
-                if !searched.is_empty() {
-                    for (number, said) in searched {
-                        looping.found(number, json!({"words": said["words"], "found": 2}));
-                    }
-                    return;
-                }
-                thread::yield_now();
-            }
+        // The finder is handed the ask, the desk as it stands and the
+        // realm's name, and runs on the thread that asks.
+        let _ = asks.answer(&json!({"ask": "favourite", "address": "REEF02"}), 0);
+        let asking = thread::current().id();
+        asks.finds_by(move |said, desk, realm, waits| {
+            // One that couldn't read what it finds in inside its wait.
+            (said["words"] != "late").then(|| {
+                json!({"words": said["words"], "starred": desk.favourites(), "realm": realm,
+                "here": thread::current().id() == asking, "waits": waits == SEARCH_WAITS})
+            })
         });
-        let answer = asks.search(&said, Duration::from_secs(10));
-        assert_eq!(answer, json!({"words": "reef", "found": 2}));
-        the_loop.join().expect("the loop ends");
+        asks.finds_by(|_, _, _, _| Some(json!({"a second finder": true})));
+        let woke = woken.load(Ordering::SeqCst);
+        assert_eq!(
+            asks.answer(&said, 0),
+            Some(
+                json!({"words": "reef", "starred": ["REEF02"], "realm": "tide", "here": true,
+                "waits": true})
+            ),
+            "a search is found by the first finder said, where it is asked, and handed how \
+             long it may wait"
+        );
+        assert_eq!(woken.load(Ordering::SeqCst), woke, "and it wakes no loop");
+        let late = asks.search(&json!({"ask": "search", "words": "late"}), brief);
+        assert_eq!(
+            (
+                &late["words"],
+                &late["error"]["code"],
+                &late["error"]["message"]
+            ),
+            (
+                &json!("late"),
+                &json!("unanswered"),
+                &json!("the search wasn't answered: the daemon was still taking in what it heard")
+            ),
+            "one whose finder couldn't read in time says so, and why"
+        );
+    }
+
+    /// The daemon listens before it holds anything to find in, and the
+    /// shell asks a standing search as soon as the daemon says hello.
+    #[test]
+    fn a_search_asked_as_the_daemon_starts_waits_for_what_answers_it() {
+        let (asks, _, _) = asks("starting");
+        let asked = Arc::clone(&asks);
+        let (answers, answered) = std::sync::mpsc::channel();
+        let (asking, begun) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = asking.send(());
+            let said = json!({"ask": "search", "place": "cells", "words": "reef"});
+            let _ = answers.send(asked.search(&said, Duration::from_secs(30)));
+        });
+        begun.recv().expect("the search is asked");
+        assert!(
+            answered.recv_timeout(Duration::from_millis(50)).is_err(),
+            "with nothing to answer it yet, it is not refused at once"
+        );
+        asks.finds_by(|said, _, _, _| Some(json!({"words": said["words"], "found": 1})));
+        let found = answered
+            .recv_timeout(Duration::from_secs(20))
+            .expect("it is answered once the loop holds what it finds in");
+        assert_eq!(
+            found,
+            json!({"words": "reef", "found": 1}),
+            "by the finder said after it was asked"
+        );
     }
 }

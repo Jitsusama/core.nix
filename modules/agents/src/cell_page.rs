@@ -29,12 +29,13 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
-use crate::address::{capitals, shaped};
+use crate::address::capitals;
 use crate::cell_spend::{self, Span};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
+use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
@@ -524,73 +525,34 @@ impl<'a> Page<'_, 'a> {
             row["depth"] = json!(1);
             rows.push(row);
         }
-        // As the node reads who started a session: the cell its
-        // record's `started_by` names, the book of its machine's node;
-        // else who the record's `asked_by` says, that node's own
-        // reading of who asked, `"person"` or `{"cell": ADDRESS}`
-        // (mycelium/protocol/the-socket.md, "A session's record says
-        // `asked_by`"); else the orchestrator its presence names. An
-        // address counts only where it has an address's shape and is
-        // none the session itself goes by, as no cell starts itself.
-        // He is read from the node's word alone: `started_by` names a
-        // cell and reads as him in no spelling, and `made_by` and a
-        // presence are a session's own writing.
+        // Who started it is read as the node reads it (started_by.rs).
+        // A cell is said by its row's name; an address no cell goes by
+        // as an address is said, in capitals. The realm finds a cell
+        // by an address it only lists too, which names nobody here:
+        // whoever lists another's address would else be said to have
+        // started. A starter that has since taken up another address
+        // is so said as the address the book holds: the node books a
+        // starter by what it went by as it asked and follows it no
+        // further.
         let session = self.session();
-        // The cell itself is the address it goes by, and no other it
-        // lists: a presence is its session's own writing, so were a
-        // listed address its own it could un-say who started it by
-        // listing them.
-        let own = |by: &str| session.address().eq_ignore_ascii_case(by);
-        let other = |by: &&str| shaped(by) && !own(by);
-        let his = |by: &&str| {
-            ["joel", "person"]
-                .iter()
-                .any(|he| he.eq_ignore_ascii_case(by))
-        };
-        // A cell by its row's name; an address no cell goes by as an
-        // address is said, in capitals. The realm finds a cell by an
-        // address it only lists too, which names nobody here: whoever
-        // lists another's address would else be said to have started.
-        // A starter that has since taken up another address is so said
-        // as the address the book holds: the node books a starter by
-        // what it went by as it asked and follows it no further.
-        let goes_by = |by: &str| {
-            let found = self.realm.cell(by);
-            found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by))
-        };
-        let cell = |by: &str| match goes_by(by) {
-            Some(cell) => {
-                let row = cell_row::row(self.realm, cell, &self.place, None);
-                Says::words(row["name"].as_str().unwrap_or(by))
+        // With the node's carries unread, as a daemon just begun, no
+        // cell can be said to have stayed where it was started.
+        let kept = self.realm.inputs.carries.records();
+        let carried = !self.realm.inputs.answered.carries
+            || started_by::carried(kept.map(|(_, carry)| carry), session);
+        let by = match started_by::of(session, carried) {
+            Starter::Cell(by) => {
+                let found = self.realm.cell(by);
+                match found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by)) {
+                    Some(cell) => {
+                        let row = cell_row::row(self.realm, cell, &self.place, None);
+                        Says::words(row["name"].as_str().unwrap_or(by))
+                    }
+                    None => Says::words(capitals(by)),
+                }
             }
-            None => Says::words(capitals(by)),
-        };
-        let book = &session.0["started_by"];
-        let booked = book.as_str().or_else(|| book["address"].as_str());
-        // The cell itself asking is none, as the node's own record of a
-        // cell drops an asker that names it, and sessions of one quest
-        // share an address, so one may truly start another. Any other
-        // word of the node's the page can name nobody from (an address
-        // past this crate's twelve letters, a shape or a spelling a
-        // later node writes), in its book or in its reading of who
-        // asked, names nobody. The node's own reader takes such a word
-        // as none, which costs it nothing; here none would let the
-        // session's own claim of an orchestrator stand in for a word
-        // of the node's, so each is held apart: the presence is asked
-        // only where the node said nothing, or said the cell itself.
-        let read = &session.0["asked_by"];
-        let he = read.as_str() == Some("person");
-        let asking = (read.as_object().filter(|said| said.len() == 1))
-            .and_then(|said| said.get("cell")?.as_str());
-        let asker = asking.filter(other);
-        let unbooked = !book.is_null() && booked.is_none_or(|by| !by.is_empty() && !shaped(by));
-        let unasked = !read.is_null() && !he && asker.is_none() && !asking.is_some_and(own);
-        let unread = unbooked || unasked;
-        let leads = Some(session.led_by()).filter(|by| !he && !unread && other(by) && !his(by));
-        let by = match booked.filter(other).or(asker).or(leads) {
-            Some(by) => cell(by),
-            None if he => Says::words(words.agents.word("you")),
-            None => Says::Unread,
+            Starter::He => Says::words(words.agents.word("you")),
+            Starter::Unread => Says::Unread,
         };
         rows.push(self.figure(Some(PART), "started-by", "started-by", by));
         rows.extend(self.started(&led, &self.key(PART)));

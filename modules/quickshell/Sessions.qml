@@ -304,9 +304,11 @@ Singleton {
             // its folder's, since one on no quest has no other.
             const said = { address: quest, machine: "", name: String(title ?? "")
                 || (quest ? "" : String(folder || home).split("/").pop()) };
+            // One to orchestrate a quest is another start than one on it.
+            const what = quest ? `on ${quest}${orchestrates === true ? ", to orchestrate it" : ""}`
+                : `in ${folder || home}`;
             root.begunHeld({ quest, cwd: folder || home, orchestrates: orchestrates === true },
-                root.pressSaid("his start of a session",
-                    quest ? `on ${quest}` : `in ${folder || home}`, said),
+                root.pressSaid("his start of a session", what, said),
                 "", () => root.startWindow(quest, folder, orchestrates));
             return;
         }
@@ -344,7 +346,11 @@ Singleton {
     // and that it never was, as it is let go (rowsUnshown). A press of
     // the same start while one is due begins nothing, said, since with
     // no window to tell him the first took, a second Return began a
-    // second session beside it. Where the machine's pi can't be run, or
+    // second session beside it. Once the first is said not shown yet it
+    // has had a start's time, and a press then begins another: a pi
+    // that died unseen left every press of that start refused for five
+    // minutes (a council, 2026-12-15). The first stays due, and is
+    // shown too should it come. Where the machine's pi can't be run, or
     // the folder is gone, nothing begun with no window would ever show,
     // so it opens its window as it did (`windowed`), the journal saying
     // why.
@@ -355,12 +361,16 @@ Singleton {
             windowed();
             return;
         }
-        if (root.startsDue[press.key] !== undefined) {
+        const first = root.startsDue[press.key];
+        if (first !== undefined && root.rowsDue[first.id]?.unseen !== true) {
             console.info(`sessions: began none for ${press.act}: the same was begun a moment `
                 + "ago and isn't shown yet");
             root.unhosted(press.said, "heldAlready");
             return;
         }
+        if (first !== undefined)
+            console.info(`sessions: begins another for ${press.act}: the one begun before `
+                + "was said not shown yet");
         const id = Places.freshId(Date.now(), Math.random);
         root.startsDue = Places.byName(root.startsDue, { [press.key]: { id, begun: false } });
         root.lookFor([one.cwd], there => {
@@ -5104,27 +5114,30 @@ Singleton {
             return;
         root.rowsDue = Reopening.without(due, gone);
         for (const id of gone)
-            root.rowsUnshown(id, due[id], "nothing is begun for it now", false);
+            root.rowsUnshown(id, due[id], "nothing is begun for it now", "lost");
     }
     // Says one due an ostiole let go, shown in none, with why: to the
     // journal, and for a start of his, which has no row to say how it
     // stands, as a warning and at the launcher's foot too. The foot ends
     // on what he can do: with nothing begun for it now, start it again
-    // (heldLost); one let go for its pi being slow (`late`) may run all
-    // the same, so it says to go to it where it is listed (heldLate),
-    // since started again it could be two.
-    function rowsUnshown(id, press, why, late) {
-        const words = `sessions: ${Viewers.idSaid(id, wordsShown)}, begun by ${press.act}, `
-            + `is shown in no ostiole: ${why}`;
+    // (heldLost); one let go for its pi being slow (`how` "late") may
+    // run all the same, so it says to go to it where it is listed
+    // (heldLate), since started again it could be two; and one found
+    // running as it is let go ("up") is said up, to go to (heldUp),
+    // since said never up, as it was across a sleep, his next press
+    // began a second beside it (a council, 2026-12-15). A start's line
+    // ends on its id, which is minted, so a case can want the rest.
+    function rowsUnshown(id, press, why, how) {
+        const named = Viewers.idSaid(id, wordsShown);
         if (press.said === undefined) {
-            console.info(words);
+            console.info(`sessions: ${named}, begun by ${press.act}, is shown in no ostiole: `
+                + why);
             return;
         }
-        console.warn(words);
-        if (late)
-            root.unhosted(press.said, "heldLate");
-        else
-            root.unhosted(press.said, "heldLost");
+        console.warn(`sessions: one begun by ${press.act} is shown in no ostiole, ${why}: `
+            + named);
+        root.unhosted(press.said,
+            how === "up" ? "heldUp" : how === "late" ? "heldLate" : "heldLost");
     }
     // Looks at the starts due an ostiole as any comes or goes, and as the
     // soonest of them has waited the time a start is given (startsWithin):
@@ -5193,8 +5206,12 @@ Singleton {
         if (runs.length + late.length === 0)
             return;
         root.rowsDue = Reopening.without(due, runs.concat(late));
-        for (const id of late)
-            root.rowsUnshown(id, due[id], "its pi didn't say it runs in time", true);
+        for (const id of late) {
+            const one = found[ids.indexOf(id)];
+            const up = one.as === "running" && PiSource.capitals(one.session.address) !== "";
+            root.rowsUnshown(id, due[id], up ? "its pi said it runs too late to show it unasked"
+                : "its pi didn't say it runs in time", up ? "up" : "late");
+        }
         for (const id of runs) {
             // One said not shown yet is said to run after all, in the
             // place of that line.

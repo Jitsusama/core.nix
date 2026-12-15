@@ -1086,11 +1086,11 @@ pub struct Start {
     /// node that counted it at its own socket says to the machine it
     /// relays it to ([`Asked`]). Never the asker's word: a node drops
     /// whatever a client or a worker's session hands it here and says
-    /// its own, and a node it is relayed to keeps it only from the
-    /// machine that made it, over a link whose key proved that one. One
-    /// left out says nothing, as a node from before it says nothing,
-    /// and one this build can't read is read as none, costing the start
-    /// this word alone.
+    /// its own, and a node it is relayed to keeps it whole only from the
+    /// machine that made it, over a link whose key proved that one, and
+    /// of any other proven relay only which session asked. One left out
+    /// says nothing, as a node from before it says nothing, and one this
+    /// build can't read is read as none, costing the start this word alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

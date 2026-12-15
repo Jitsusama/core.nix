@@ -118,6 +118,11 @@ function shellWord(word: string): string {
   return `'${inside}'`;
 }
 
+/** Whether `words` draw as written: nothing unseen, no blank but one space between words. */
+function drawn(words: string): boolean {
+  return DRAWN.test(words);
+}
+
 /** `words` with only its ASCII capitals lowered, as Rust's `eq_ignore_ascii_case` compares. */
 function folded(words: string): string {
   return words.replaceAll(CAPITAL, (capital) => capital.toLowerCase());
@@ -204,6 +209,7 @@ export {
   ageless,
   ageSaid,
   degrees,
+  drawn,
   escaped,
   found,
   fragmentOf,

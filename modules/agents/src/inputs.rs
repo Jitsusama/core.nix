@@ -10,10 +10,9 @@
 //! Long because its cases are near half of it: each feeds several sources
 //! at once to show how they meet in one record, which only this file can.
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use daemon_serve::watch::Held;
@@ -311,15 +310,18 @@ pub struct Inputs {
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
+/// Behind a lock and shared by count, never a cell's own, so the inputs
+/// are read from the thread of a search while the loop makes the rows
+/// (`watching.rs`'s `holding`).
 #[derive(Default)]
-pub struct LandedCache(RefCell<Option<LandedMade>>);
+pub struct LandedCache(Mutex<Option<LandedMade>>);
 
 /// Landed's records as made, and the keys held, kept while what they
 /// were made from reads the same.
 struct LandedMade {
     from: LandedFrom,
-    records: Rc<Vec<Value>>,
-    held: Rc<HashSet<String>>,
+    records: Arc<Vec<Value>>,
+    held: Arc<HashSet<String>>,
     /// When the next landing leaves the day it asks for, to the minute
     /// Landed is weighed in, or none while none is to.
     due: Option<i64>,
@@ -736,14 +738,14 @@ impl Inputs {
     /// node's quest records give it.
     /// Made again only once what they're made from moved (`LandedFrom`),
     /// so the same records are shared until then.
-    pub fn landed(&self) -> (Rc<Vec<Value>>, Rc<HashSet<String>>) {
+    pub fn landed(&self) -> (Arc<Vec<Value>>, Arc<HashSet<String>>) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_millis());
         self.landed_at(i64::try_from(now).unwrap_or(0))
     }
 
-    fn landed_at(&self, now: i64) -> (Rc<Vec<Value>>, Rc<HashSet<String>>) {
+    fn landed_at(&self, now: i64) -> (Arc<Vec<Value>>, Arc<HashSet<String>>) {
         let live: Vec<Session> = self
             .sessions
             .records()
@@ -778,12 +780,16 @@ impl Inputs {
                 .collect(),
             minute: now.div_euclid(60_000),
         };
-        let mut made = self.landed_made.0.borrow_mut();
+        let mut made = self
+            .landed_made
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Some(made) = made.as_ref().filter(|made| made.from == from) {
-            return (Rc::clone(&made.records), Rc::clone(&made.held));
+            return (Arc::clone(&made.records), Arc::clone(&made.held));
         }
         let (records, held) = self.landed_from(&live, now);
-        let (records, held) = (Rc::new(records), Rc::new(held));
+        let (records, held) = (Arc::new(records), Arc::new(held));
         // A live session's own landings leave the day as the node's do.
         let carried = live
             .iter()
@@ -802,8 +808,8 @@ impl Inputs {
             .map(|leaves| leaves.saturating_add(59_999).div_euclid(60_000) * 60_000);
         *made = Some(LandedMade {
             from,
-            records: Rc::clone(&records),
-            held: Rc::clone(&held),
+            records: Arc::clone(&records),
+            held: Arc::clone(&held),
             due,
         });
         (records, held)
@@ -858,7 +864,12 @@ impl Inputs {
     /// A sleep stops the wait's clock, but the loop waits a minute at
     /// most, and each wake weighs it by the wall's ([`Self::came_due`]).
     pub fn landed_due(&self, now: i64) -> Option<Duration> {
-        let due = self.landed_made.0.borrow().as_ref()?.due?;
+        let made = self
+            .landed_made
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let due = made.as_ref()?.due?;
         Some(Duration::from_millis(
             u64::try_from(due.saturating_sub(now)).unwrap_or(0),
         ))
@@ -1153,7 +1164,7 @@ fn orchestrators<'a>(shown: &'a [Shown], into: &mut HashSet<&'a str>) {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use serde_json::json;
 
@@ -1256,7 +1267,7 @@ mod tests {
             .took(&json!({"records": [{"key": "team:O", "lead": "s-o"}]}));
         let (again, _) = inputs.landed_at(now + 1_000);
         assert!(
-            Rc::ptr_eq(&first, &again),
+            Arc::ptr_eq(&first, &again),
             "a session's step and a team moved nothing a landing reads, yet it was made again"
         );
         inputs.landings.took(&json!({"changed": [landing("o#2")]}));
@@ -1269,12 +1280,12 @@ mod tests {
                          "orchestratedBy": "O", "questInfo": {"title": "Mend the reef"}}}]}));
         let (renamed, _) = inputs.landed_at(now);
         assert!(
-            !Rc::ptr_eq(&second, &renamed),
+            !Arc::ptr_eq(&second, &renamed),
             "a session named anew names its landings anew, yet they were kept"
         );
         let (later, _) = inputs.landed_at(now + 60_000);
         assert!(
-            !Rc::ptr_eq(&renamed, &later),
+            !Arc::ptr_eq(&renamed, &later),
             "a minute on, To Try's day is weighed again, yet they were kept"
         );
     }
@@ -1548,10 +1559,10 @@ mod tests {
              "at": "2026-11-11T01:00:00Z", "what": "One"}]}));
         let now = 1_763_000_000_000;
         let mut was = inputs.landed_at(now).0;
-        let remade = |was: &mut Rc<Vec<Value>>, inputs: &Inputs, what: &str| {
+        let remade = |was: &mut Arc<Vec<Value>>, inputs: &Inputs, what: &str| {
             let made = inputs.landed_at(now).0;
             assert!(
-                !Rc::ptr_eq(was, &made),
+                !Arc::ptr_eq(was, &made),
                 "{what} moved, yet the landings were kept"
             );
             *was = made;
@@ -1602,7 +1613,7 @@ mod tests {
             .talks
             .took(&json!({"changed": [{"key": "talk:t-2", "id": "t-2", "stage": "sent"}]}));
         assert!(
-            Rc::ptr_eq(&was, &inputs.landed_at(now).0),
+            Arc::ptr_eq(&was, &inputs.landed_at(now).0),
             "with nothing fed back no landing reads a talk, yet one moving made them again"
         );
         let fed =
