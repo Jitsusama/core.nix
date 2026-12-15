@@ -9,7 +9,13 @@
   late, one with nothing begun for it and one found running by then each in words of its own,
   the last said up and shown by no hand of the shell's; a press that asks to hear
   its end is told it once, by one word, for one raised, left where it is, opened without the
-  focus or with it; a key is since a press only past the letting go of the press's own; the same
+  focus or with it; a key is since a press only past the letting go of the press's own, and a
+  stretch of use the press was made in only once it has outlasted the press by a second and a
+  half; nothing ever heard of his keys is read as keys in use from before the press, so one
+  shown at its press is raised and one that comes later opens without the focus, said; a
+  raise's line says the word of his keys it went by; one that says a start's id and was
+  running before the press is not shown as the session it began, said once, and stays due for
+  its own, which is shown though its start reads as a moment before the press; the same
   start, or the same words in the same folder, pressed while the first is due begins nothing
   and says so, a second press at once included, and begins another once the first is due no
   more or was said not shown yet; one that runs inside a start's time tells the foot nothing; a
