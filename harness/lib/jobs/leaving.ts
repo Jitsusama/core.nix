@@ -20,6 +20,8 @@
  * each result not yet said, as a move's record holds them. The
  * session's start where it lands says each under its job's own id,
  * which begins a turn there, and the session lays its wait again.
+ * Only a carry ordered of the session asks (ordered-carry.ts): the
+ * person's own Carry leaves nothing yet.
  *
  * The carry and the jobs' keeper live in extensions that may not
  * import each other, so the ask goes on the bus, answered before

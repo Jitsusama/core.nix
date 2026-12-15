@@ -74,7 +74,14 @@ export function waitsInPresence(
 	const said =
 		waits ?? (m.pi.events ? waitsOf(m.pi.events, peer.session) : undefined);
 	if (!said) return;
-	peer.setWaits(said);
+	const judged = new Set(m.waitingCalls.values());
+	peer.setWaits(
+		said.map(({ laidAgain, ...wait }) =>
+			laidAgain === true && judged.has(wait.job)
+				? { ...wait, laidAgain }
+				: wait,
+		),
+	);
 }
 
 /** What telling of an ordered carry needs of the session's place on the mesh. */

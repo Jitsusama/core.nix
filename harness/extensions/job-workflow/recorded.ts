@@ -122,14 +122,20 @@ function waitOf(
 
 /**
  * Whether a carry to another machine loses nothing of `job`: a command
- * whose label reads whole as a wait. Such a carry goes on past it,
- * its close stops it, and the session is told where it lands, in a
- * turn of its own, to lay it again (lib/jobs/leaving.ts). A label cut
- * short is not one, since what it leaves out can't be read, and no
- * fleet or round is, whatever its label reads as.
+ * whose label reads whole as a wait and whose work can be handed on
+ * now. Such a carry goes on past it, its close stops it, and the
+ * session is told where it lands, in a turn of its own, to lay it
+ * again (lib/jobs/leaving.ts). A label cut short is not one, since what
+ * it leaves out can't be read, and no fleet or round is, whatever its
+ * label reads as; nor is a command with no work to hand on, which
+ * holds a carry until it ends (jobs.ts's `holds`).
  */
 function losesNothing(job: JobEntry): boolean {
-	return job.spec.kind === "shell" && wholeWait(job.spec.label);
+	return (
+		job.spec.kind === "shell" &&
+		wholeWait(job.spec.label) &&
+		isCarriedShell(job.spec.carry?.what())
+	);
 }
 
 /**
@@ -267,7 +273,9 @@ export function recordJobs(
 			noted = undefined;
 			return;
 		}
-		const said = JSON.stringify(running);
+		// With those a carry loses nothing of, which change as a command's
+		// work comes to be handed on, though the note says none of it.
+		const said = JSON.stringify([running, [...laid]]);
 		if (noted?.said === said) return;
 		note(id, {
 			owner,

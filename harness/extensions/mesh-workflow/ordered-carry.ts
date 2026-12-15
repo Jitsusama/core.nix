@@ -392,6 +392,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	let owed:
 		| { readonly ordered: OrderedCarry; readonly why: string }
 		| undefined;
+	// What takes back the ends the last carry left in the log, for one
+	// that fails or is found never to have left.
+	let unleave: (() => void) | undefined;
 	// Whether a refusal stamped as it was asked is being written, while
 	// which a carry is said on screen alone, since its node may read that
 	// refusal as its own. One stamped from its steer's name is older than
@@ -599,7 +602,6 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		);
 		const stopping = waits.map((job) => job.label);
 		let noted: readonly string[] = [];
-		let unleave: (() => void) | undefined;
 		try {
 			if (stopping.length > 0) {
 				await host.note?.(
@@ -738,6 +740,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		},
 		neverLeft() {
 			carried = false;
+			unleave?.();
 			closing?.neverLeft();
 			closing = undefined;
 		},
