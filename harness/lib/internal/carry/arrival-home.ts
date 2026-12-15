@@ -73,6 +73,10 @@ type ArrivalHome =
 			 * What of its quest's scratch was laid and what stayed, where
 			 * its done file named an archive: where this says it wasn't
 			 * laid, what wasn't is on the machine it left and nowhere else.
+			 * Its `stayedNeeded` counts the needed of what stayed here and
+			 * of what its done file says stayed where it was packed
+			 * (`packed`): while it is above none, the machine it left
+			 * holds what the session has nowhere else.
 			 */
 			readonly scratch?: ArrivalRecord["scratch"];
 	  }

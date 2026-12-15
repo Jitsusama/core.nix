@@ -41,6 +41,21 @@ function left(): string {
 	return scratch;
 }
 
+/** What a done file says stayed where {@link left}'s scratch was packed. */
+const HIDDEN = {
+	stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+};
+
+/** What an arrival is told of {@link left}'s scratch, laid whole. */
+const LAID = {
+	laid: true,
+	files: 1,
+	bytes: 4,
+	stayed: [],
+	stayedNeeded: 1,
+	packed: HIDDEN,
+};
+
 /** What the done file in `from` says, as it was written. */
 const doneIn = (from: string) =>
 	JSON.parse(readFileSync(doneFileOf(from, SESSION), "utf8"));
@@ -66,7 +81,8 @@ describe("a quest's scratch, going with a carried session", () => {
 			file: ARCHIVE,
 			files: 1,
 			bytes: 4,
-			stayed: [{ path: ".env", why: "a hidden name" }],
+			stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			stayedNeeded: 1,
 		});
 		expect(heldIn(join(from, ARCHIVE))).toEqual({
 			labs: "/",
@@ -93,7 +109,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told).toEqual([{ laid: true, files: 1, bytes: 4, stayed: [] }]);
+		expect(told).toEqual([LAID]);
 		expect(readFileSync(join(scratchOf(from), "labs", "out.txt"), "utf8")).toBe(
 			"ran\n",
 		);
@@ -111,7 +127,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told).toEqual([{ laid: true, files: 1, bytes: 4, stayed: [] }]);
+		expect(told).toEqual([LAID]);
 	});
 
 	it("is waited for as its done file sizes it, then told as not laid, the arrival still whole, where the archive never comes", async () => {
@@ -135,7 +151,11 @@ describe("a quest's scratch, going with a carried session", () => {
 				laid: false,
 				files: 0,
 				bytes: 0,
-				stayed: [{ path: ARCHIVE, why: "the archive isn't here" }],
+				stayed: [
+					{ path: ARCHIVE, why: "the archive isn't here", needed: true },
+				],
+				stayedNeeded: 2,
+				packed: HIDDEN,
 			},
 		]);
 	});
@@ -176,18 +196,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 
 		const { told } = await arriving(from);
 
-		expect(told).toEqual([
-			{
-				laid: true,
-				files: 1,
-				bytes: 4,
-				stayed: [],
-				stayedNeeded: 1,
-				packed: {
-					stayed: [{ path: ".env", why: "a hidden name", needed: true }],
-				},
-			},
-		]);
+		expect(told).toEqual([LAID]);
 	});
 
 	it("counts the archive that never came with what its packing left", async () => {
