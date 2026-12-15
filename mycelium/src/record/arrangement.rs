@@ -46,7 +46,7 @@ pub struct Arrangement {
     #[serde(deserialize_with = "author")]
     pub author: String,
     /// The one repository it covers, as its host names it and as the
-    /// newest write said it. None stands for every repository.
+    /// newest write said it. No arrangement covers every repository.
     #[serde(deserialize_with = "repository")]
     pub repository: String,
     /// The paths it narrows the repository to, each as its repository
@@ -115,8 +115,9 @@ impl Arrangement {
     /// Whether this one takes the place of `held`, an arrangement by
     /// the same key: where it was made later, and of two made at the
     /// same instant, where it is ended, then where it holds more back,
-    /// a show over a post, then by the greater `by`, `surface`, `paths`
-    /// and names as said, by their bytes. One that is none of these
+    /// a show over a post and one narrowed to paths over the whole
+    /// repository's, then by the greater `by`, `surface`, `paths` and
+    /// names as said, by their bytes. One that is none of these
     /// writes over nothing, so whatever order arrangements reach a node
     /// in, it ends holding the same one.
     #[must_use]
@@ -128,13 +129,13 @@ impl Arrangement {
     /// only where it stands and they bid a post.
     #[must_use]
     pub fn posts(&self) -> bool {
-        todo!()
+        self.state == State::Stands && self.mode == Mode::Post
     }
 
     /// What two arrangements by one key are told apart by, the
     /// weightiest first.
     fn order(&self) -> impl PartialOrd + '_ {
-        let made = (self.at, self.state, self.mode);
+        let made = (self.at, self.state, self.mode, !self.paths.is_empty());
         let said = (&self.host, &self.author, &self.repository);
         (made, &self.by, &self.surface, &self.paths, said)
     }
@@ -145,19 +146,38 @@ fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
     within(String::deserialize(said)?, NAME_MOST, "person")
 }
 
-/// The host, where it is 1 to [`NAME_MOST`] letters.
+/// The host, where it is a name of 1 to [`NAME_MOST`] letters that
+/// ends with no dot: with one it would be keyed apart from itself.
 fn host<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, NAME_MOST, "host")
+    let host = name(String::deserialize(said)?, NAME_MOST, "host")?;
+    if host.ends_with('.') {
+        return Err(de::Error::custom("`host` ends with a dot"));
+    }
+    Ok(host)
 }
 
-/// The author, where it is 1 to [`NAME_MOST`] letters.
+/// The author, where it is a name of 1 to [`NAME_MOST`] letters.
 fn author<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, NAME_MOST, "author")
+    name(String::deserialize(said)?, NAME_MOST, "author")
 }
 
-/// The repository, where it is 1 to [`REPOSITORY_MOST`] letters.
+/// The repository, where it is a name of 1 to [`REPOSITORY_MOST`]
+/// letters.
 fn repository<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, REPOSITORY_MOST, "repository")
+    name(String::deserialize(said)?, REPOSITORY_MOST, "repository")
+}
+
+/// `said`, where it is a name on a host of 1 to `most` letters, each
+/// an ASCII letter that shows: the key folds ASCII case alone, so a
+/// name in any other letters could be two here and one on its host.
+fn name<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
+    let said = within(said, most, what)?;
+    if !said.chars().all(|letter| letter.is_ascii_graphic()) {
+        return Err(E::custom(format_args!(
+            "`{what}` holds a letter no name on a host does; a name is ASCII letters that show"
+        )));
+    }
+    Ok(said)
 }
 
 /// How it was made, where it is 1 to [`WORD_MOST`] letters.
@@ -171,9 +191,7 @@ fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
 }
 
 /// The paths, where they are [`PATHS_MOST`] at the most and each is a
-/// path from its repository's top: 1 to [`PATH_MOST`] letters, begun
-/// by no slash and with no step `..`, which would name what lies
-/// outside the repository.
+/// path from its repository's top ([`path`]).
 fn paths<'de, D: Deserializer<'de>>(said: D) -> Result<Vec<String>, D::Error> {
     let said = Vec::<String>::deserialize(said)?;
     if said.len() > PATHS_MOST {
@@ -182,14 +200,37 @@ fn paths<'de, D: Deserializer<'de>>(said: D) -> Result<Vec<String>, D::Error> {
         )));
     }
     said.into_iter()
-        .map(|path| {
-            let path = within(path, PATH_MOST, "a path")?;
-            if path.starts_with('/') || path.split('/').any(|step| step == "..") {
-                return Err(de::Error::custom(
-                    "a path is said from its repository's top",
-                ));
-            }
-            Ok(path)
-        })
+        .enumerate()
+        .map(|(before, said)| path(before + 1, said))
         .collect()
+}
+
+/// `said`, the path at `place` in its list counted from 1, where it is
+/// said from its repository's top: 1 to [`PATH_MOST`] letters, none of
+/// them one that draws nothing, in steps a slash parts, none empty,
+/// `.` or `..`, which would name what lies outside the repository or
+/// one path twice, and none begun by `-` or `:`, which a tool that is
+/// handed a path reads as other than one. A refusal names the path by
+/// its place, never by its letters, which may run past what a refusal
+/// holds.
+fn path<E: de::Error>(place: usize, said: String) -> Result<String, E> {
+    let letters = said.chars().count();
+    if letters == 0 || letters > PATH_MOST {
+        return Err(E::custom(format_args!(
+            "path {place} of `paths` is 1 to {PATH_MOST} letters"
+        )));
+    }
+    if said.chars().any(crate::declared::escaped) {
+        return Err(E::custom(format_args!(
+            "path {place} of `paths` holds a letter that draws nothing"
+        )));
+    }
+    let apart = |step: &str| matches!(step, "" | "." | "..") || step.starts_with(['-', ':']);
+    if said.split('/').any(apart) {
+        return Err(E::custom(format_args!(
+            "path {place} of `paths` isn't said from its repository's top: a path is steps a \
+             slash parts, none of them empty, `.` or `..` and none begun by `-` or `:`"
+        )));
+    }
+    Ok(said)
 }

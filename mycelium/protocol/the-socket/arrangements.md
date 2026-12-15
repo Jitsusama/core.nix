@@ -1,0 +1,135 @@
+### Arrangements
+
+An arrangement is what the person arranges with one author for one
+repository of a host: that author's requests for their review there
+are answered in their name, `post`, each goes, or `show`, each review
+is done whole and held for one press of theirs. The node keeps one
+for each author and repository, and posts nothing itself: an
+arrangement is the person's say, kept for whatever answers a request
+to read. No arrangement covers every repository.
+
+A surface of theirs asks the node to keep one with
+`{"Arrange": {"host", "author", "repository", "paths", "mode",
+"state", "by", "surface"}}`, each field required and no other read:
+
+| Field | What it is |
+| --- | --- |
+| `host` | the host the author asks on, by its name, such as `harbour.example`: 1 to 100 letters, each an ASCII letter that shows, the last no dot |
+| `author` | the author's login there: 1 to 100 such letters |
+| `repository` | the one repository, as its host names it, such as `wren/oars`: 1 to 200 such letters |
+| `paths` | the paths it is narrowed to, a list of 32 at the most, empty for the whole repository |
+| `mode` | `post` or `show` |
+| `state` | `stands`, or `ended` to end the one kept |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
+
+A path is said from its repository's top, as `docs/guide`: 1 to 300
+letters, in steps a slash parts, none of them empty, `.` or `..`,
+none begun by `-` or `:`, and no letter that draws nothing. It
+covers itself and what lies under it by whole steps, so `docs`
+covers `docs/guide` and never `docs-old`; no letter in it stands for
+any other. Whether a request falls under an arrangement's paths is
+for whatever reads it to judge.
+
+The ask names no person and no instant. The node writes `person` as
+the word `person`, its realm having the one person, and `at` by its
+own clock, or the
+millisecond past the arrangement it holds for that author and
+repository where that one says it was made later. It answers
+`{"Arrangement": {"person", "host", "author", "repository", "paths",
+"mode", "state", "by", "surface", "at"}}`, the arrangement as kept,
+`at` as an RFC 3339 instant.
+
+The node keeps one arrangement of the person with an author for a
+repository of a host, and holds those three names blind to ASCII
+case: `Wren/Oars` and `wren/oars` are one, kept as the newest write
+said it. An arrangement is ended by an ask that says
+`ended` of the same three; what else that ask says is kept with it
+and covers nothing.
+
+An arrangement is the person's proved say, so the node keeps one only
+of an ask whose `surface` it proves, as it proves a sprout's
+(`"Sprout"`'s `surface`, [The Socket](../the-socket.md#the-socket)).
+Every other ask is refused, each refusal opening `no arrangement is
+kept` where the ask was read, and nothing is kept:
+
+- of an asker that isn't the person's own login, as any ask of theirs
+  alone is refused, ending `so it can't arrange a post in their name:
+  only the person's own login does`;
+- `no arrangement is kept: the surface launcher isn't proved: WHY; an
+  arrangement is kept only of a press at a surface this node proves`,
+  WHY being why a sprout's word would be dropped;
+- `no arrangement is kept: an arrangement names the surface that asks
+  it in one word of lowercase letters, 32 at most`;
+- ``no arrangement is kept: `host` is 1 to 100 letters``, and so for
+  `author` and its 100, `repository` and its 200 and `by` and its 64;
+- ``no arrangement is kept: `host` holds a letter no name on a host
+  does; a name is ASCII letters that show``, and so for `author` and
+  `repository`;
+- ``no arrangement is kept: `host` ends with a dot``;
+- ``no arrangement is kept: `paths` are 32 at the most``;
+- ``no arrangement is kept: path 3 of `paths` is 1 to 300 letters``,
+  the 3 being its place in the list, counted from 1;
+- ``no arrangement is kept: path 3 of `paths` isn't said from its
+  repository's top: a path is steps a slash parts, none of them
+  empty, `.` or `..` and none begun by `-` or `:` ``;
+- ``no arrangement is kept: path 3 of `paths` holds a letter that
+  draws nothing``;
+- `no arrangement is kept: 1024 are kept and none of them is ended;
+  end one this node keeps, then ask again`;
+- `no arrangement is kept: this node's file of arrangements couldn't
+  be written (WHY), so what it held stands; ask again once it can
+  be`, WHY being the system's own word for what failed;
+- `no arrangement is kept: this node couldn't read its file of
+  arrangements when it started and has left it as it is; its log
+  says why, and it keeps an arrangement once the file is put right
+  and it starts again`.
+
+A `mode` or a `state` that is no word of theirs is refused as any
+ask that doesn't read is, by the socket's own words.
+
+The node keeps its arrangements in `arrangements-<realm>.json` beside
+`carries.jsonl`, written whole and flushed to the disk with its
+folder before the ask is answered. An ask the file can't take is
+refused and what the node held stands, in memory as in the file, so
+what it answers as kept is what its next start reads. Where the
+folder alone can't be flushed the arrangement is kept all the same
+and the node's log says so; a power loss before the disk settles may
+then bring back what stood there. An arrangement that stands never
+lapses: it stands until the person ends it. At most 1024 are kept,
+standing and ended together; a new one past that takes the place of
+the one ended longest ago, and where none is ended it is refused. A
+file that doesn't parse is moved aside as the node starts, as
+`arrangements-<realm>.json.bad.<millis>`; one that can't be opened,
+or moved, is left as it is and never written, and every ask is
+refused until it is put right and the node starts again. An entry
+that reads as no arrangement is left out by itself, and the log says
+how many were: an arrangement that can't be read whole covers
+nothing.
+
+Of two arrangements for one author and repository the later `at`
+stands. Of two made at the same instant the ended one stands, then
+the one that holds more back, a `show` over a `post`, then the
+narrowed one over the whole repository's, then the greater `by`,
+`surface`, `paths` and names as said, by their bytes: whatever order
+they reach a node in, it ends holding the same one. An ended one
+stands as a record, which is how it holds off an earlier arrangement
+that reaches the node after it; it does so only while it is kept,
+and one let go at 1024 holds off nothing more.
+
+A reader lists or watches the kind `arrangement`
+([The Daemon Interface](the-daemon-interface.md#the-daemon-interface)):
+one record for each arrangement kept, ended ones among them, the
+arrangement's ten fields beside the interface's own, heard at `at`.
+A reader finds an author's by the `host`, `author` and `person`
+fields, folding ASCII case, and parses no key; it posts under one
+only where `state` is `stands` and `mode` is `post`. No record for an
+author's repository, one that is ended, and a node that knows no
+such kind, all read as no arrangement: the request is held for the
+person.
+
+An arrangement is written at a socket alone. No link carries one,
+and a worker machine's node keeps none of its own asking: nothing an
+agent runs is a surface the node proves. So a session on a worker
+machine that reads for an arrangement finds none today, and every
+request there is held for the person.

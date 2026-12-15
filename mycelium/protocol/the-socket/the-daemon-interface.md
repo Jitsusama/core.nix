@@ -291,7 +291,13 @@ node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
 person as one JSON list's text: the bidding's six fields, heard at
 its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. A tree
+fields and parses no key. The `arrangement` kind holds each
+arrangement kept, ended ones among them
+([Arrangements](arrangements.md#arrangements)), keyed by its person
+and its host, author and repository in small ASCII letters as one
+JSON list's text: the arrangement's ten fields, heard at its `at`. A
+reader finds an author's by its `host`, `author` and `person` fields
+and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
 the living ones. A network is heard when the latest of its cells was,
 or its team where its cells say nothing. Its records change as the
@@ -1945,7 +1951,8 @@ which is no trouble, and a folder not there is looked for again each
 minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
-`message`, `team`, `network`, `formed`, `bidding`, `cell`,
+`message`, `team`, `network`, `formed`, `bidding`,
+`arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
 `wanted` or `hypha`, can't be served, and a node told to serve one
