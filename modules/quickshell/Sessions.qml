@@ -287,13 +287,40 @@ Singleton {
     // asked first, and one it hosts opens only a viewer (startAsked),
     // titled by the quest's name, `title`, where the launcher knows it,
     // since Joel never sees its id.
+    // Else, where sessions are held and an Ostiole is installed, it is
+    // begun with no window and shown in an ostiole he has once its pi
+    // says it runs, as a row's Reopen is (begunHeld): he asked that the
+    // launcher "bring things up in ostiole instead of a new pi window"
+    // (Joel, 2026-12-14). With no folder named it begins in his home,
+    // where kitty opened one given none.
     function start(quest, folder, orchestrates, title) {
         if (startsHosted) {
             startAsked.createObject(root, { quest, folder, orchestrates,
                 title: String(title ?? "") });
             return;
         }
+        if (root.showsHeld()) {
+            root.begunHeld({ quest, cwd: folder || home, orchestrates: orchestrates === true },
+                "his start of a session");
+            return;
+        }
         startWindow(quest, folder, orchestrates);
+    }
+    // Whether what the launcher begins is begun with no window of its own
+    // and shown in an ostiole: where sessions are held, so one begun so
+    // lives on with no window, and an Ostiole is installed to show it.
+    function showsHeld() {
+        return holds && portalRuns().length > 0;
+    }
+    // Begins a session afresh with no window, under an id minted here as
+    // the harness mints one, since its ostiole is found by that id once
+    // its pi says it runs (rowReopened): `one` says its folder, and the
+    // quest it loads and whether it orchestrates it where it has one;
+    // `act` names his press in the journal, and `told` is its first
+    // prompt where it has one.
+    function begunHeld(one, act, told) {
+        const id = Places.freshId(Date.now(), Math.random);
+        root.rowReopened(Object.assign({ id, fresh: true }, one), act, told);
     }
     // The pi every session started on this machine runs, as a shell's
     // word (SessionStarts.js's program): the one its account names, which
@@ -334,8 +361,15 @@ Singleton {
     // own, in `folder`, through a login shell for the same reason. Each
     // runs the machine's pi unless told a `program` of its own, one said
     // empty being none. The words go as the shell's $0, so nothing in
-    // them is read as the shell's own.
+    // them is read as the shell's own. One that runs the machine's pi is
+    // begun with no window and shown in an ostiole where a start is
+    // (showsHeld); a program of its own can't be begun under an id
+    // minted here, so it opens its window as before.
     function tell(words, folder, program) {
+        if (!program && root.showsHeld()) {
+            root.begunHeld({ cwd: folder }, "his words to a new session", words);
+            return;
+        }
         root.inSessions("pi-session", ["--directory", folder,
             "zsh", "-lic", held(`${program || piWord} -- "$0"`), words]);
     }
@@ -551,8 +585,12 @@ Singleton {
             root.lookedFor(asked.id);
             if (there[0]) {
                 const one = { id: asked.id, env: asked.kept?.env ?? null };
+                // One resumed for itself, as a closed orchestrator's
+                // Reopen, comes up in an ostiole where a start does.
                 if (asked.kept?.held === true)
                     reopenedHeld(one, cwd, "");
+                else if (asked.kept === null && root.showsHeld())
+                    root.rowReopened(Object.assign({ cwd }, one), "his reopening of it");
                 else
                     reopened(one, cwd);
                 asked.kept?.done?.(cwd);
@@ -1234,9 +1272,12 @@ Singleton {
         const fresh = one.fresh === true;
         const quest = fresh && typeof one.quest === "string" && one.quest !== ""
             ? [`QUEST_WORKFLOW_AUTOLOAD_ID=${one.quest}`] : [];
+        // One begun afresh to orchestrate its quest is told so as a
+        // start in a window tells it (startWindow).
+        const leads = fresh && one.orchestrates === true ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
-        const assigned = quest.concat(root.startedWith(one), stayed);
+        const assigned = quest.concat(leads, root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
             pi: SessionStarts.resuming(piWord, one.id, fresh, named),
@@ -4894,12 +4935,20 @@ Singleton {
     // begun held with no window of its own, as his Reopen Them All begins
     // each (reopenedHeld), and shown in an ostiole once its pi says it
     // runs (rowsShown). Until then it is due one, by its id, with when he
-    // pressed and where his keys were.
+    // pressed, where his keys were, and which press of his it was for
+    // (`act`, a row's Reopen where none is named): a start, his words to
+    // a new session (`told`, its first prompt) and a resume take this
+    // road too (begunHeld, resumed), and each end names its act. That
+    // it was begun so is said as it is, since nothing shows of it until
+    // its pi runs.
     property var rowsDue: Places.byName()
-    function rowReopened(lost) {
+    function rowReopened(lost, act, told) {
+        const by = act ?? "its row's Reopen";
         root.rowsDue = Places.byName(root.rowsDue,
-            { [lost.id]: { at: Date.now(), from: root.keysAt() } });
-        root.reopenedHeld(lost, lost.cwd);
+            { [lost.id]: { at: Date.now(), from: root.keysAt(), act: by } });
+        console.info(`sessions: began one with no window for ${by}, to show it in an ostiole `
+            + `once it runs: ${Viewers.idSaid(lost.id, wordsShown)}`);
+        root.reopenedHeld(lost, lost.cwd, told);
     }
     // Shows each one a row's Reopen began that runs by now and says its
     // address, and lets go of each that didn't come to run for as long as
@@ -4921,13 +4970,14 @@ Singleton {
             return;
         root.rowsDue = Reopening.without(due, runs.concat(late));
         for (const id of late)
-            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, begun by its row's `
-                + "Reopen, is shown in no ostiole: its pi didn't say it runs in time");
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, begun by ${due[id].act}, `
+                + "is shown in no ostiole: its pi didn't say it runs in time");
         for (const id of runs)
-            root.rowShown(found[ids.indexOf(id)].session, due[id].from);
+            root.rowShown(found[ids.indexOf(id)].session, due[id].from, due[id].act);
     }
-    // Shows `session`, which a row's Reopen began with no window, his
-    // keys at `from` as he pressed: in the ostiole the desk can tell among
+    // Shows `session`, which a row's Reopen or another press of his
+    // (`act`) began with no window, his keys at `from` as he pressed: in
+    // the ostiole the desk can tell among
     // those the one address lists, one on its cell already ahead of the
     // one he used last (Ostioles.chosen), asked by its name to show the
     // cell (modules/portal/contract, Show), and raised once it says it
@@ -4941,12 +4991,12 @@ Singleton {
     // answer in an ask's patience or a refusal, it opens as a Go To with
     // no ostiole to turn does (openedOwn), without the focus where his
     // keys moved, and a refusal is said with its code.
-    function rowShown(session, from) {
+    function rowShown(session, from, act) {
         const address = PiSource.capitals(session.address);
         const moved = () => root.keysWent(from) ? "the focus moved since the press" : "";
         const own = why => {
             if (why !== "")
-                root.rowSaid(`showed ${address} in no ostiole`, why);
+                root.rowSaid(`showed ${address} in no ostiole`, why, act);
             root.openedOwn(session, moved());
         };
         if (root.windowHere(session) || moved() !== "") {
@@ -4954,7 +5004,7 @@ Singleton {
             return;
         }
         const waits = () => root.rowSaid(`waits to show ${address}`,
-            "the one address is not answering");
+            "the one address is not answering", act);
         root.ostiolesAnswer({ ask: "list", kind: "window" }, waits, answer => {
             const unlisted = Ostioles.unlisted(answer);
             if (answer === undefined || unlisted !== "") {
@@ -4978,11 +5028,11 @@ Singleton {
                 const did = `${told.state === "shown" ? "showed" : "began to show"} ${address} `
                     + `in the ostiole in window ${one.window}`;
                 if (moved() !== "") {
-                    root.rowSaid(`${did} and left it where it is`, moved());
+                    root.rowSaid(`${did} and left it where it is`, moved(), act);
                     return;
                 }
                 Niri.act({ FocusWindow: { id: one.window } });
-                root.rowSaid(`${did} and raised it`, "");
+                root.rowSaid(`${did} and raised it`, "", act);
             });
         });
     }
@@ -5001,11 +5051,13 @@ Singleton {
         root.ostiolesAsked(said, asked);
         ostioleLapse.createObject(root, { ask: { lapsed: () => asked.settle(undefined) } });
     }
-    // What a row's Reopen came to in an ostiole, and why where it came
-    // to none, said to the journal whatever the reports option says, as
-    // his Reopen Them All's ends are (ostioleSaid).
-    function rowSaid(did, why) {
-        const words = `${did}, for its row's Reopen${why === "" ? "" : `: ${why}`}`;
+    // What a row's Reopen, or the press `act` names, came to in an
+    // ostiole, and why where it came to none, said to the journal
+    // whatever the reports option says, as his Reopen Them All's ends
+    // are (ostioleSaid).
+    function rowSaid(did, why, act) {
+        const by = act ?? "its row's Reopen";
+        const words = `${did}, for ${by}${why === "" ? "" : `: ${why}`}`;
         console.info(`sessions: ${words}`);
         Report.say(words);
     }
