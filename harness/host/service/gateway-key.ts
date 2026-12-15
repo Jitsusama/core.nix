@@ -166,9 +166,10 @@ async function readStamp(file: string): Promise<string | undefined> {
 /**
  * The launcher's inherited key, in its order: the harness's own
  * variable, the bearer in its header variable, then the launcher's own
- * variables, as the host was told them.
+ * variables, as the host was told them. A value that is blank, or opens
+ * with `!` as a command for a key does, is no key.
  */
-function inheritedKey(
+export function inheritedKey(
 	env: NodeJS.ProcessEnv,
 	keyVariables: readonly string[],
 ): string | undefined {

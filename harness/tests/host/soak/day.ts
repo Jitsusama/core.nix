@@ -120,10 +120,10 @@ function reloadWaveOf(wave: unknown): Record<string, unknown> {
 	return { checkpoint, ...recordOf(figures) };
 }
 
-/** A real-model slice's model, how many requests it refused, and each side's tokens. */
+/** A real-model slice's model, where its requests went, how many were refused, and each side's tokens. */
 function realOf(real: unknown): Record<string, unknown> {
-	const { model, refusals, usage } = recordOf(real);
-	return { model, refusals: listOf(refusals).length, usage };
+	const { model, base, refusals, usage } = recordOf(real);
+	return { model, base, refusals: listOf(refusals).length, usage };
 }
 
 /** A restart's times, its wakes summed to their spread. */
