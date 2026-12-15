@@ -2949,29 +2949,47 @@ record.
 A machine told to empty says where its sessions would go. It is told
 by the mark `cordoned` among the taints it declares of itself,
 whatever that mark's effect and whatever else marks it. Each look of
-its node then says `empties`: for each session there that runs or is
-parked this boot, in the order of their addresses, its `session` and
+its node then says `empties`: for each session its node lists
+there, in the order of their addresses, its `session` and
 `address` with either
 `would_carry_to`, the machine a carry would take it to, or `stays`,
 why it stays. The node carries none by it, though it be run with
 `--eases-carry`: it carries still only to ease itself. What a look
 says of it is kept whole in `emptying.json`, in the folder the look's
 lines are kept in, as `at`, when it looked, and `empties`, in the
-place of what the look before said. A line kept that says no
+place of what the look before said. The file is its node's
+account's alone, of mode 0600 in a folder of mode 0700, so only what
+runs as that account or as root writes or reads it, a session its
+node starts as itself among them, and a program that can't read it
+must not take that as a machine not told to empty. A line kept that
+says no
 `empties` takes the file away: one of a machine not told to empty,
 and the line a node keeps of looks it can't begin. One that says
 `empties` and names no session is kept as any, its list empty. So
 the file says how the machine stood
 at its `at`, which each look kept moves on. One whose `at` is more
-than a few looks old, or that doesn't read, says nothing of how the
+than 180 seconds old, three looks at one a minute, or that doesn't
+read, says nothing of how the
 machine stands now, as where its node stopped; and a machine with no
 such file isn't told to empty as its node reads it, or its node isn't
 looking, or what it says can't be written there, which its node's log
 says. A session is parked this boot where it isn't running, its
 presence says `parked`, and that presence names the machine's boot or
-either names no boot. One that neither runs nor is so parked is
-handed to no look, so `empties` names none such, and one that names
-none doesn't say the machine holds none. A line kept
+either names no boot. One that neither runs nor is so parked
+stays, as one that isn't running: no carry takes it, no look
+chooses it, and it is named for as long as its node lists it there,
+which no carry ends. A session a carry is taking from the machine is
+listed there still until the machine it goes to says it, so it is
+named until then: by its carry, where that is this node's own, and
+else as its node lists it. So an `empties` that names none says its
+node lists no session there; one from a node built before
+15 December 2026 says only that none there runs or is parked this
+boot. A node looks first only once it has read the sessions it
+lists. One built before 16 December 2026 may look before that, and
+names none then whatever the machine holds, so of such a node a
+program that would stop a machine reads none named of two looks
+running. It says nothing of a log left on the machine by a session
+the node no longer lists there. A line kept
 in a day's file for the look's own choice holds `empties` too. A
 session stays that is in a turn; is
 parked where nothing would wake it, or asleep in a holder's keeping
@@ -2990,7 +3008,11 @@ look says `driven`, `on_screen` and `orchestrates` as it knows them,
 `joined` as the session's holder counts the terminals joined to it,
 and `spoken_at`, when its presence says the person last wrote in it,
 where that reads as a time no later than the look's; each is `null`
-where it can't be told. In what order the sessions are carried, and
+where it can't be told. `driven` and `spoken_at` are the session's
+own word, so one whose harness says neither reads `null` under
+both, which doesn't say the person never wrote in it: a program
+that orders by them takes such a session with the last. In what
+order the sessions are carried, and
 how fast, is for the program that asks the carries. A session would go
 only to a machine with room, by facts fresh enough to place by: a
 peer, or a worker the node names that says it takes carries, where a
