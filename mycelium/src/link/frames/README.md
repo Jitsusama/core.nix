@@ -31,7 +31,8 @@ to the machine that keeps copies, and what is counted of them.
   ahead of them or of a run kept behind them, and what asks
   something of the end that hears it.
 - `unread.rs`: the frames this end can't read but the link carries
-  on past. What such a line is, the kinds an enum reads, and what a
+  on past. What such a line is, the kinds an enum reads, the two
+  known kinds let go where their body can't be read, and what a
   link says of those it skips, each kind once.
 - `with_copies.rs`: the frames an end lets cross its link with the
   machine that keeps copies. Which end of such a link this is, what
