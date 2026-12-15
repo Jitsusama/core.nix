@@ -599,29 +599,35 @@ echo "merge-gate: no count that only falls has risen at $sha"
 # runs. A test goes rightly with the code it tested, so its going isn't
 # refused outright: a commit of the head owns up to each file by a line
 # of its message, `Test-Gone:` and the file's path from the package's
-# top, and the gate says them here for whoever merges. The merge is read,
-# not the head, so a file main took out since the cut is none of the
-# head's, and git's own reading of a rename is taken, so a test that only
-# moved is the same test. The messages are those of the head's own
+# top, and the gate says them in its own lines, which whoever reads the
+# run reads. The merge is read, not the head, so a file main took out
+# since the cut is none of the head's. A test is what the lanes run,
+# tests/**/*.test.ts, and git's own reading of a rename is taken among
+# those alone: a test moved to another such path is the same test, and
+# one moved to a name or a place no lane runs is a test taken out. That
+# reading is by likeness, so a file split in three is one taken out, and
+# one rewritten by half as it moves is the same test, as a file
+# rewritten where it stands is. The messages are those of the head's own
 # commits, the ones main doesn't hold, read from the repository whole
 # where the package is a folder of it. It comes after the counts, whose
 # rules are tests themselves: a head that drops one is judged by main's
 # copy first, and told of the file here once the counts pass.
-tests=('*.test.ts' '*.test.mts' '*.test.cts' '*.test.tsx'
-  '*.test.js' '*.test.mjs' '*.test.cjs' '*.test.jsx')
 unattributed diff -z --name-only -M --diff-filter=D "$main_id" "${merged%%$'\n'*}" -- \
-  "${tests[@]}" > "$scratch/tests-gone"
+  ':(glob)tests/**/*.test.ts' > "$scratch/tests-gone"
 mapfile -d '' -t gone < "$scratch/tests-gone"
 if [[ ${#gone[@]} -gt 0 ]]; then
+  own=$(gate_own)
   set +e
-  unattributed log --format=%B "$asked_main..$asked_id" > "$scratch/messages"
+  unattributed log --format=%B "$own" > "$scratch/said"
   read_messages=$?
   set -e
   if [[ $read_messages != 0 ]]; then
     echo "merge-gate: git can't read the messages of $sha's commits, so whether one owns up to a test file it takes out can't be told." >&2
     exit 1
   fi
-  sed -i 's/[[:space:]]*$//' "$scratch/messages"
+  # A line counts as the gate prints it below, indented, and however its
+  # end was typed.
+  sed 's/^[[:space:]]*//; s/[[:space:]]*$//' "$scratch/said" > "$scratch/messages"
   owned=()
   unowned=()
   for file in "${gone[@]}"; do

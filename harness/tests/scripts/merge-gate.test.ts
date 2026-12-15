@@ -2506,6 +2506,100 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.said).toContain("takes out 1 test file(s) main holds");
 	});
 
+	it("takes the line that owns up as the gate prints it, indented", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes with its code\n\n  Test-Gone: ${KEPT_TEST}  `,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("refuses the one test file of two out that no commit owns up to", async () => {
+		const other = "tests/other.test.ts";
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest(), [other]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST, other],
+			`two checks go\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+		expect(answered.said).toContain(`Test-Gone: ${other}`);
+		expect(answered.said).not.toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	it("reads the line that owns up from an earlier commit of the head", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "work", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "rm", "-q", KEPT_TEST);
+		await git(checkout, "commit", "-q", "-m", "and goes");
+		const sha = await git(checkout, "rev-parse", "HEAD");
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("reads no line that owns up from a commit main holds", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "said", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`Test-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		await git(checkout, "fetch", "-q", "origin");
+		const sha = await reshaped(checkout, ["rm", "-q", KEPT_TEST]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	// The lanes run tests/**/*.test.ts and nothing else, so a test moved
+	// to another name or another place has stopped running as surely as
+	// one deleted.
+	it.each([
+		["a name no lane runs", "tests/kept.spec.ts"],
+		["a place no lane reads", "kept.test.ts"],
+	])("refuses a test file renamed to %s as one taken out", async (_, to) => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, ["mv", KEPT_TEST, to]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
 	it("says nothing of a test file the head only renames", async () => {
 		const checkout = await harness();
 		await landed(checkout, { [KEPT_TEST]: keptTest() });
