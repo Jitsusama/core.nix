@@ -582,26 +582,40 @@ mod tests {
     // Start under it, for as long as it stayed so.
     #[test]
     fn a_node_that_stops_answering_is_told_after_a_second_ask_and_heard_again_after() {
+        use crate::contract;
         let (to, heard) = std::sync::mpsc::channel();
         let told = Told::new(to);
-        let mut missed = 0;
+        let (mut missed, mut said, mut served) = (0, Vec::new(), Vec::new());
+        let mut inputs = contract::inputs();
         let stopped = || Some(stood(true, json!([])));
         for answer in [stopped(), None, stopped(), None, None, None, stopped()] {
             assert!(told.took(answer, &mut missed), "something hears");
+            // What the loop does with each word (`sources.rs`'s `hear`).
+            for heard in heard.try_iter() {
+                inputs.stood = match heard {
+                    Heard::Starts(stood) => Some(stood),
+                    _ => None,
+                };
+                said.push(inputs.stood.as_ref().map(|stood| stood.stopped));
+            }
+            let made = contract::made_of(&inputs, "health", &[DRAWER]);
+            let steps = made["row:health:starts"]["row"]["acts"] != json!([]);
+            let lifts = made.contains_key("row:health:starts:stopped");
+            served.push((steps, lifts, made.contains_key(DRAWER)));
         }
-        let said: Vec<Option<bool>> = heard
-            .try_iter()
-            .filter_map(|heard| match heard {
-                Heard::Starts(stood) => Some(Some(stood.stopped)),
-                Heard::StartsUnheard => Some(None),
-                _ => None,
-            })
-            .collect();
         assert_eq!(
             said,
             vec![Some(true), None, Some(true)],
             "one ask missed holds what was last heard, a second tells it is no reading, \
              once, and the same answer after is told again"
+        );
+        let (there, gone) = ((true, true, true), (false, false, false));
+        assert_eq!(
+            served,
+            [there, there, there, there, gone, gone, there],
+            "Starts keeps its step, the row that lifts the stop and its drawer through \
+             one ask missed, loses all three at the second, and has them back with the \
+             first answer after"
         );
     }
 

@@ -1082,7 +1082,8 @@ a watch yet to answer, which would say none stuck and none today.
 Starts is asked of the node each five seconds: what it last said is
 held through one ask it fails and is no reading after a second in a
 row, so a node that is up and not answering leaves Starts unread, with
-no step and no row under it, though its watches still stand.
+no step and no row under it, though its watches still stand, until
+its first answer after says it anew.
 Cells is worth a look while a cell is stuck. Queue sums the heavy work
 the reached machines have in hand and is worth a look while work waits
 on a machine short of memory. Starts is worth a look while Joel has
