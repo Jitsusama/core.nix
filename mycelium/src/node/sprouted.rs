@@ -222,10 +222,16 @@ impl<S: Store> Shared<S> {
         // says them. One carrying a zone waits for a machine to cut its
         // tree too.
         let patience = cut::waits_for(&start, patience);
-        // Asked as this client, saying how its hold stood and the
-        // surface proved to ask it.
+        // Asked as this client, saying how its hold stood, the
+        // surface proved to ask it and, of a cell's, which session
+        // the node proves asks.
+        let session = self.asking_cell(by).await;
         let mut asking = self.clone();
-        asking.sprout_asking = Some(Arc::new(asking_hold::Asking { stood, surface }));
+        asking.sprout_asking = Some(Arc::new(asking_hold::Asking {
+            stood,
+            surface,
+            session,
+        }));
         let named = once.is_some();
         let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
