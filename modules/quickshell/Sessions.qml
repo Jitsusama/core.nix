@@ -287,12 +287,12 @@ Singleton {
     // asked first, and one it hosts opens only a viewer (startAsked),
     // titled by the quest's name, `title`, where the launcher knows it,
     // since Joel never sees its id.
-    // Else, where sessions are held and an Ostiole is installed, it is
-    // begun with no window and shown in an ostiole he has once its pi
-    // says it runs, as a row's Reopen is (begunHeld): he asked that the
-    // launcher "bring things up in ostiole instead of a new pi window"
-    // (Joel, 2026-12-14). With no folder named it begins in his home,
-    // where kitty opened one given none.
+    // Else, where what the launcher begins is shown in an ostiole
+    // (showsHeld), it is begun with no window and shown in an ostiole he
+    // has once its pi says it runs, as a row's Reopen is (begunHeld): he
+    // asked that the launcher "bring things up in ostiole instead of a
+    // new pi window" (Joel, 2026-12-14). With no folder named it begins
+    // in his home, where kitty opened one given none.
     function start(quest, folder, orchestrates, title) {
         if (startsHosted) {
             startAsked.createObject(root, { quest, folder, orchestrates,
@@ -319,15 +319,16 @@ Singleton {
     function showsHeld() {
         return ostioleStarts && holds && portalRuns().length > 0;
     }
-    // The switch of that road, off until three faults of it are cured: one
-    // it shows is raised over a window he types in that is no ostiole, a
-    // start whose pi never runs says nothing for five minutes, and a
-    // second press inside the seconds a pi takes begins a second session
-    // (a council, 2026-12-15). He doesn't want anything stopping his
-    // typing (Joel, 2026-12-14), so until then a start, his words to a
-    // new session, a resume and a row's own Reopen each open a window of
-    // their own, as they did. His Go To and his Reopen Them All ask
-    // nothing of it, and end in an ostiole as they do.
+    // The switch of that road, off until the last of three faults of it
+    // is cured: one it shows is raised over a window he types in that is
+    // no ostiole (a council, 2026-12-15). The other two are cured: a
+    // start whose pi never runs says so (startsLooked), and a second
+    // press of one that is due begins nothing (begunHeld). He doesn't
+    // want anything stopping his typing (Joel, 2026-12-14), so until
+    // then a start, his words to a new session, a resume and a row's own
+    // Reopen each open a window of their own, as they did. His Go To and
+    // his Reopen Them All ask nothing of it, and end in an ostiole as
+    // they do.
     property bool ostioleStarts: false
     // Begins a session afresh with no window, under an id minted here as
     // the harness mints one, since its ostiole is found by that id once
@@ -677,7 +678,8 @@ Singleton {
             if (there[0]) {
                 const one = { id: asked.id, env: asked.kept?.env ?? null };
                 // One resumed for itself, as a closed orchestrator's
-                // Reopen, comes up in an ostiole where a start does.
+                // Reopen, comes up in an ostiole where a start does
+                // (showsHeld).
                 if (asked.kept?.held === true)
                     reopenedHeld(one, cwd, "");
                 else if (asked.kept === null && root.showsHeld())
@@ -1784,9 +1786,10 @@ Singleton {
             unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id]), "opening");
         if (may !== "begins")
             return;
-        // Where sessions are held and an Ostiole is installed it is begun
-        // with no window of its own and shown in an ostiole once it runs
-        // (rowReopened); else in a window of its own, as it was.
+        // Where what the launcher begins is shown in an ostiole
+        // (showsHeld) it is begun with no window of its own and shown in
+        // one once it runs (rowReopened); else in a window of its own, as
+        // it was.
         const press = root.pressOf("its row's Reopen");
         lookFor([lost.cwd], there => {
             root.lookedFor(lost.id);
@@ -5066,9 +5069,9 @@ Singleton {
         console.info(`sessions: ${words}`);
         Report.say(words);
     }
-    // A row's own Reopen where sessions are held and an Ostiole is
-    // installed: he asked that the launcher "bring things up in ostiole
-    // instead of a new pi window" (Joel, 2026-12-14), so the session is
+    // A row's own Reopen where what the launcher begins is shown in an
+    // ostiole (showsHeld): he asked that the launcher "bring things up in
+    // ostiole instead of a new pi window" (Joel, 2026-12-14), so the session is
     // begun held with no window of its own, as his Reopen Them All begins
     // each (reopenedHeld), and shown in an ostiole once its pi says it
     // runs (rowsShown). Until then it is due one, by its id, with the
