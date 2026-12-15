@@ -607,6 +607,9 @@ areas sharing one would hide one from a reader:
   as each look reads it: a start refused outright, and one a room
   answered began none, among them; and a carry failing between two
   looks of one node holds its machine from the next.
+  `eased_where/after_the_read.rs` holds when those looks begin: a
+  node keeps none while its first reading of its sessions is held,
+  and its first once that is let go.
   A failure at its push, its share or its close, one longer ago,
   one at another machine and another asker's hold nothing.
   By the word its line keeps of where the failure arose, a share
