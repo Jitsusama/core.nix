@@ -127,6 +127,30 @@ fn a_session_of_another_address_or_still_standing_takes_nothing() {
 }
 
 #[test]
+fn a_session_of_another_address_leaves_the_records_to_the_one_rolled_from_it() {
+    let (tray, seq, before) = gone();
+    let other = cells(&[("bbbbbb", rolled(cell("BBBBBB", &[TERN]), "aaaaaa"))]);
+    tray.stand(&other, 3_000);
+
+    let both = cells(&[
+        ("bbbbbb", rolled(cell("BBBBBB", &[TERN]), "aaaaaa")),
+        ("aaaaaa#2", rolled(cell("AAAAAA", &[TERN]), "aaaaaa")),
+    ]);
+    tray.stand(&both, 4_000);
+
+    assert_eq!(
+        tray.seq(),
+        seq + 1,
+        "only the other cell's sense is newly taken, so the record wasn't let go"
+    );
+    assert_eq!(
+        read_by(&tray, "aaaaaa#2", 0),
+        before,
+        "and the one rolled from the gone session keeps its record as it stood"
+    );
+}
+
+#[test]
 fn a_session_gone_hands_on_once() {
     let (tray, seq, _) = gone();
     let two = cells(&[

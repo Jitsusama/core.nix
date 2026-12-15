@@ -62,7 +62,8 @@ impl Gone {
     /// The record the session `from` left of `id`, taken out for the
     /// session `to`, where it is of the cell at `cell` and of `sense`
     /// ([`aside::back`]); none where it left none so, or handed what it
-    /// left to another session.
+    /// left to another session. A record of another cell or sense is
+    /// left where it is, for the session that may take it.
     pub(super) fn taken(
         &mut self,
         (from, id): (&str, &str),
@@ -76,6 +77,10 @@ impl Gone {
             .get(from)
             .is_some_and(|(handed, _)| handed != to);
         let went = self.went.get_mut(from).filter(|_| !other)?;
+        let (left, _) = went.records.get(id)?;
+        if !aside::stands(left, cell, sense) {
+            return None;
+        }
         let (record, since) = went.records.remove(id)?;
         let back = aside::back(record, since, cell, sense, units)?;
         let handed = self.handed.entry(from.to_owned());
