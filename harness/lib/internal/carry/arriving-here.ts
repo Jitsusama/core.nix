@@ -20,6 +20,7 @@
 import { treeTeller } from "./arrival-tells.ts";
 import type { ArrivalLine, Arriving } from "./arrive.ts";
 import { runsByRecord } from "./quest-here.ts";
+import { laidSaid, type ScratchLaid } from "./scratch-laid.ts";
 
 /** The machine's folders an arrival is made from, and how its lines are said. */
 export interface ArrivingHere {
@@ -34,14 +35,25 @@ export interface ArrivingHere {
 	readonly room: Arriving["room"];
 	/** Says a line where the arrival's lines go. */
 	readonly say: (line: ArrivalLine) => void;
-	/** Hears of a telling that couldn't be written. */
+	/**
+	 * Hears of a telling that couldn't be written, and of what of the
+	 * quest's scratch stayed.
+	 */
 	readonly warn: (line: string) => void;
 }
 
 /** What {@link arrivingHere} makes for an arrival. */
 export interface ArrivesHere {
 	/** What `arrive` is handed of this machine. */
-	readonly arriving: Pick<Arriving, "room" | "runsHere" | "moved" | "say">;
+	readonly arriving: Pick<
+		Arriving,
+		"room" | "runsHere" | "moved" | "say" | "scratchLaid"
+	>;
+	/**
+	 * What of the quest's scratch the arrival laid, as its records say
+	 * it; nothing of it where its done file named no archive.
+	 */
+	readonly laid: () => { readonly scratch?: ScratchLaid };
 	/** Every line the arrival said, in order. */
 	readonly said: ArrivalLine[];
 	/**
@@ -65,6 +77,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const said: ArrivalLine[] = [];
 	const { steers, session, records, warn } = here;
 	const trees = treeTeller(steers, session, records, warn);
+	let scratch: ScratchLaid | undefined;
 	return {
 		arriving: {
 			room: here.room,
@@ -76,8 +89,14 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 				said.push(line);
 				here.say(line);
 			},
+			scratchLaid: (laid, from) => {
+				scratch = laid;
+				const line = laidSaid(laid, from);
+				if (line !== undefined) warn(line);
+			},
 		},
 		said,
+		laid: () => (scratch === undefined ? {} : { scratch }),
 		ended: () => trees.ended(said),
 	};
 }

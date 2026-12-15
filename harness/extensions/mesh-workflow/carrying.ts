@@ -760,6 +760,7 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
+		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),

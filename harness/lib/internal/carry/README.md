@@ -17,8 +17,10 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `quest-trees-along.ts` for the trees a quest holds that go with
 its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
-`stays-unsaid.ts`, `stays-scratch.ts` for what its quest's
-scratch folder holds that no carry takes, `above-left.ts`,
+`stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
+scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
+`scratch-tar.ts` for the archive a carry takes of that folder,
+`above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,
 `closed-here.ts` for whether a carry closed a session on this
@@ -45,6 +47,7 @@ at every quest's handover and at what is staged), arriving
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`scratch-laid.ts` for the archive laid where its session lands,
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
