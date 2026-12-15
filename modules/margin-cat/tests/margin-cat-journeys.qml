@@ -84,6 +84,23 @@ QtObject {
             && y + at.tall > box.top + 0.5;
         const wrong = [];
         const climbs = [];
+        const corners = [];
+        const strode = { off: 0, up: 0, wrong: [] };
+        // Where her nose points in a frame, in degrees round from level to her right:
+        // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, and
+        // a quarter on for each quarter she's turned onto a side.
+        const leans = { leaping: 20, falling: -35 };
+        const nose = one => {
+            const lean = (leans[one.pose] ?? 0) * Math.PI / 180;
+            const level = [one.facing * Math.cos(lean), -Math.sin(lean)];
+            const [x, y] = one.turn > 0 ? [-level[1], level[0]]
+                : one.turn < 0 ? [level[1], -level[0]] : level;
+            return Math.atan2(y, x) * 180 / Math.PI;
+        };
+        const swung = (one, other) => Math.abs((nose(one) - nose(other) + 540) % 360 - 180);
+        const rounding = ["goes", "climbs", "crouches", "leaps", "over", "tips", "mantles",
+            "hops", "lands"];
+        const leapt = ["leaps", "over", "tips", "mantles", "hops"];
         // No drawing alone (RSCH-20261113-24R2QV, finding 4): outside a
         // ride, each pose it's seen in holds two frames at 60 Hz or more,
         // but its first and its last, which go on from and into what's
@@ -182,6 +199,35 @@ QtObject {
                 if (Math.abs(beat.to.x - beat.from.x) > 0.01)
                     wrong.push(`${said} falls from ${Math.round(beat.from.x)} `
                         + `to ${Math.round(beat.to.x)}`);
+            // No leap darts: none goes faster over its way than a run does, 120 cells a
+            // second (Joel, 2026-12-15: "consistent animation speeds, particularly when
+            // traveling over distances").
+            for (const beat of journey.beats.filter(one => leapt.includes(one.name)))
+                if (pace(beat) > 120.5)
+                    corners.push(`${said} ${beat.name} at ${Math.round(pace(beat))} cells a `
+                        + `second at ${Math.round(beat.begins)} ms`);
+            // Walked off a top's end and down its side she keeps her pace: the walk goes
+            // out over the edge with no easing to a stop, the step out is at its pace,
+            // and the climb sets off at it from her dive. Climbed up a side to its top
+            // the same: over it at her pace and walking on, with no landing between
+            // (Joel, 2026-12-15, as above). Each where she came her own length or more,
+            // so at her pace; from less she's as good as stood, and gathers first.
+            journey.beats.forEach((beat, i) => {
+                const [was, next, third] = [-1, 1, 2].map(by => journey.beats[i + by]);
+                const off = beat.name === "over" && was?.kind === "goes" && next?.name === "tips";
+                const up = beat.name === "mantles" && was?.kind === "climbs";
+                if (!(off || up) || !seenOn(beat) || !seenOn(was) || Math.abs(was.to.x - was.from.x)
+                    + Math.abs(was.to.y - was.from.y) < at.wide)
+                    return;
+                strode[off ? "off" : "up"] += 1;
+                const on = off ? third : next;
+                const halts = on?.kind === "holds" && journey.beats[i + 2]?.kind === "goes";
+                if (was.ramps[1] > 0 || halts || (striding.includes(on?.kind) && on.ramps[0] > 0)
+                    || Math.abs(pace(beat) - cruises(was)) > cruises(was) / 5)
+                    strode.wrong.push(`${said} ${beat.name} at ${Math.round(pace(beat))} cells a `
+                        + `second from ${Math.round(cruises(was))} at ${Math.round(beat.begins)} `
+                        + `ms, eased ${was.ramps[1]} and ${on?.ramps?.[0]}, on to ${on?.name}`);
+            });
             let before = null;
             for (let t = 0; t <= journey.ends && wrong.length < 5; t += 1000 / 120) {
                 const one = Paths.frame(journey, t);
@@ -199,6 +245,15 @@ QtObject {
                 else if (shown && before !== null && before.beat !== "rides"
                     && Math.hypot(one.x - before.x, one.y - before.y) > at.tall / 2 + 1e-6)
                     wrong.push(`${said} jumps at ${t} ms, ${before.beat} to ${one.beat}`);
+                // Round a corner nose first, a part of the way in each drawing: between
+                // a top and a side, either way up, from either way she faced (Joel,
+                // 2026-12-15: "profiles for walking up and down the screens from various
+                // mirrored positions"; "her animation to jump on to the sides of windows
+                // looks very awkward"). So a crouch on a side is drawn as the climb was.
+                if (shown && before !== null && rounding.includes(one.beat)
+                    && rounding.includes(before.beat) && swung(one, before) > 60)
+                    corners.push(`${said} swings her nose ${Math.round(swung(one, before))} `
+                        + `degrees at ${Math.round(t)} ms, ${before.beat} to ${one.beat}`);
                 before = shown ? one : null;
             }
         };
@@ -240,6 +295,10 @@ QtObject {
         expect("each ends on its seat, every frame of it a cat's", wrong.slice(0, 5), []);
         expect("it climbs a side at about its walking pace, within a fifth",
             climbs.slice(0, 5), []);
+        expect("round each corner her nose leads, no drawing 60 degrees on, no leap past a run",
+            corners.slice(0, 5), []);
+        expect("off a top's end and down its side, or up one and over its top, she keeps her pace",
+            [strode.off > 0, strode.up > 0, strode.wrong.slice(0, 5)], [true, true, []]);
     }
 
     // `tiles` changed as niri changes them: a column grown or shrunk, a

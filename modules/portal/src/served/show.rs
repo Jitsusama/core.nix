@@ -19,8 +19,17 @@
 //! journal is one thing whichever socket the ask came by. Each
 //! show is answered on a thread of its own, so one that waits on a
 //! busy window holds up no other ask of its caller's.
+//!
+//! What the window can't take as asked is told at once, each by a
+//! code of its own: an address longer than a cell's is none, and
+//! the window hears nothing of it; one show more than the window
+//! holds at once is `busy`, so what asks without end holds no
+//! more of its threads; and an ask the window lets go unheard, as
+//! one that is ending does, is `no-answer`, where its five
+//! seconds of silence are `too-slow`.
 
-use std::sync::mpsc;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use daemon_serve::asks::error;
@@ -28,9 +37,8 @@ use serde_json::{Value, json};
 use who_asked::{Asker, Refused};
 
 use super::KIND;
-use crate::door::{Asked, Came, Code};
+use crate::door::{self, Asked, Came, Code};
 use crate::journal::Journal;
-use crate::node;
 
 /// The most letters of an address a refusal says back: a cell's
 /// is a few, and one far longer is said by its start, so the words
@@ -38,11 +46,54 @@ use crate::node;
 const NAMED: usize = 24;
 
 /// What an ask that names no one address is told an address is.
-const NO_ADDRESS: &str = "show takes one cell's address, of letters, figures, - and _ alone; \
+const NO_ADDRESS: &str = "show takes one cell's address, of at most 64 letters, figures, - and _; \
     `mycelium sessions` lists them";
+
+/// The code of an ask the window let go unheard.
+const NO_ANSWER: &str = "no-answer";
+
+/// The code of a show past the most the window holds at once.
+const BUSY: &str = "busy";
 
 /// The asks of a window's own.
 pub(super) const ASKS: &[&str] = &["show"];
+
+/// The most shows a window holds at once, each waiting on what
+/// the window says came of it. A launcher's row asks one and the
+/// one address passes one on; each held is a thread of the
+/// window's, so what asks without end is told to ask again and
+/// holds no more of them.
+pub(super) const MOST: usize = 8;
+
+/// How many shows a window holds unanswered, counted so that it
+/// holds no more than [`MOST`].
+#[derive(Clone, Debug, Default)]
+pub(super) struct Held(Arc<Mutex<usize>>);
+
+impl Held {
+    /// Room for one show more, kept until what is given is
+    /// dropped; none where the window holds all it takes.
+    fn room(&self) -> Option<Room> {
+        // A count is whole whatever thread died holding it.
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if *held >= MOST {
+            return None;
+        }
+        *held += 1;
+        Some(Room(Arc::clone(&self.0)))
+    }
+}
+
+/// One show's place among those a window holds, given back as it
+/// is dropped.
+struct Room(Arc<Mutex<usize>>);
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        *held = held.saturating_sub(1);
+    }
+}
 
 /// What a window answers a show by, beside what came of it: its
 /// terminal's process, and how long it is given to say.
@@ -59,11 +110,7 @@ pub(super) struct Window {
 /// a way its asker can take and stay short however long the
 /// address, said by its start where it is long.
 pub(super) fn words(code: Code, address: &str) -> String {
-    // A plain address is letters of one byte each.
-    let cell = match address.get(..NAMED) {
-        Some(start) if address.len() > NAMED => format!("{start}\u{2026}"),
-        _ => address.to_owned(),
-    };
+    let cell = named(address);
     match code {
         Code::NoCell => format!(
             "this window's node holds no cell at {cell}; `mycelium sessions` lists the cells it \
@@ -81,14 +128,46 @@ pub(super) fn words(code: Code, address: &str) -> String {
     }
 }
 
+/// The cell at `address` as a refusal says it back: whole, or by
+/// its start where it is long.
+fn named(address: &str) -> String {
+    // A plain address is letters of one byte each.
+    match address.get(..NAMED) {
+        Some(start) if address.len() > NAMED => format!("{start}\u{2026}"),
+        _ => address.to_owned(),
+    }
+}
+
+/// Why a show of the cell at `address` that the window let go
+/// unheard is refused, for whoever reads the answer.
+fn unheard(address: &str) -> String {
+    let cell = named(address);
+    format!(
+        "this window let the show of {cell} go unanswered, as one that is ending does; list \
+         the kind \"window\" to find one that runs, or ask again"
+    )
+}
+
+/// Why a show of the cell at `address` past the most the window
+/// holds is refused, for whoever reads the answer.
+fn full(address: &str) -> String {
+    let cell = named(address);
+    format!(
+        "this window holds as many shows as it takes at once, so the show of {cell} was not \
+         taken; ask again in a moment"
+    )
+}
+
 /// What `said`, a show refused for who asked it, is answered,
 /// without its id: `by` asked it and `why` says what it is refused
 /// for. The journal is told the cell it named, where it named one
-/// as a cell is named, with the process that asked and why it was
-/// refused: anything else it said is a refused session's to choose
-/// and would read as the window's own words.
+/// as a cell is named and no longer, with the process that asked
+/// and why it was refused: anything else it said is a refused
+/// session's to choose, its length too, and would read as the
+/// window's own words.
 pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused) -> Value {
-    let named = said["address"].as_str().filter(|named| node::plain(named));
+    let named = said["address"].as_str();
+    let named = named.filter(|named| door::names_a_cell(named));
     let process = by.caller.as_ref().map(|caller| caller.process);
     journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
     who_asked::refusal(why)
@@ -113,12 +192,24 @@ fn carried(why: &Refused) -> String {
 
 /// What `said`, a show the process `by` asked, is answered, without
 /// its id: the window is told of it through `tell` where it names
-/// one cell's address, and what the window says came of it is said.
-pub(super) fn answer(said: &Value, by: Option<u32>, window: Window, tell: &dyn Fn(Asked)) -> Value {
+/// one cell's address and the window, which holds those in `held`,
+/// has room for one more, and what the window says came of it is
+/// said.
+pub(super) fn answer(
+    said: &Value,
+    by: Option<u32>,
+    window: Window,
+    held: &Held,
+    tell: &dyn Fn(Asked),
+) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
     let named = said["address"].as_str();
-    let Some(address) = named.filter(|address| node::plain(address)) else {
+    let Some(address) = named.filter(|address| door::names_a_cell(address)) else {
         return refused("bad-address", NO_ADDRESS);
+    };
+    // Kept until this show is answered, whatever it is answered.
+    let Some(_room) = held.room() else {
+        return refused(BUSY, &full(address));
     };
     let (answer, answered) = mpsc::channel();
     tell(Asked {
@@ -127,14 +218,18 @@ pub(super) fn answer(said: &Value, by: Option<u32>, window: Window, tell: &dyn F
         at: Instant::now(),
         answer,
     });
-    // A window that ends before it says anything says nothing in
-    // time either: what asked is told the same.
     let came = match answered.recv_timeout(window.patience) {
         Ok(Ok(came)) => came,
         Ok(Err(refusal)) => {
             return refused(refusal.code.word(), &words(refusal.code, address));
         }
-        Err(_) => return refused(Code::TooLate.word(), &words(Code::TooLate, address)),
+        // The window let the ask go and will say nothing of it: it
+        // is ending, or waits on no cell yet. Told at once, and
+        // apart from one it took and was slow on.
+        Err(RecvTimeoutError::Disconnected) => return refused(NO_ANSWER, &unheard(address)),
+        Err(RecvTimeoutError::Timeout) => {
+            return refused(Code::TooLate.word(), &words(Code::TooLate, address));
+        }
     };
     let state = match came {
         Came::Shown => "shown",

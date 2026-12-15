@@ -85,18 +85,21 @@ impl Drop for Asked {
     }
 }
 
-/// What the file `environ` of a process holds, a name to a line, or
-/// none where the kernel won't give it.
+/// What the file `environ` of a process holds, as the kernel gives
+/// it, each name and its value ended by a NUL, or none where the
+/// kernel won't give it.
 fn read(environ: &Path) -> Option<String> {
     let environment = std::fs::read(environ).ok()?;
-    Some(String::from_utf8_lossy(&environment).replace('\0', "\n"))
+    Some(String::from_utf8_lossy(&environment).into_owned())
 }
 
-/// Each of a session's names that `environment` sets.
+/// Each of a session's names that `environment` sets, read as what
+/// answers a show reads it: by its entries, each ended by a NUL,
+/// so a value that holds a line break is no name of its own.
 fn marks(environment: &str) -> Vec<&'static str> {
     let sets = |mark: &&str| {
         let set = format!("{mark}=");
-        environment.lines().any(|line| line.starts_with(&set))
+        environment.split('\0').any(|entry| entry.starts_with(&set))
     };
     A_SESSION_S.into_iter().filter(sets).collect()
 }

@@ -106,6 +106,10 @@ fn nowhere() -> mycelium::facts::Sources {
         taken: "/nowhere".into(),
         procs: "/nowhere/proc".into(),
         cgroups: "/nowhere/cgroup".into(),
+        system: mycelium::facts::SystemFiles {
+            commit: "/nowhere/system.json".into(),
+            since: "/nowhere/since".into(),
+        },
         busy: false,
     }
 }

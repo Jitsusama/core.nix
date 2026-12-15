@@ -14,7 +14,7 @@ fn run(dir: &std::path::Path, words: &str) -> Output {
         .env("XDG_RUNTIME_DIR", dir)
         .env("XDG_STATE_HOME", dir)
         // No worker socket of the session running the tests, as one on a
-        // room is told: with no node here, a cell asked for would be
+        // worker is told: with no node here, a cell asked for would be
         // read from the node the tests run under, and a machine too
         // where that session's realm is the one asked. Nor the agents'
         // runtime folder a session at home is told, which is read ahead

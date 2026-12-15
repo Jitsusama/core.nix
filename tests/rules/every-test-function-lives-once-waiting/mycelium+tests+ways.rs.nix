@@ -1,1 +1,1 @@
-{ "mycelium/tests/ways.rs" = 2; }
+{ "mycelium/tests/ways.rs" = 1; }

@@ -266,8 +266,9 @@ pub struct Guard {
     /// one isn't told again at every step until it changes or ends.
     save_refused: Option<String>,
     written: Option<(f64, Status)>,
-    /// The status last written, which each beat writes again fresh.
-    beaten: Arc<Mutex<Option<Status>>>,
+    /// The status last written, which each beat writes again fresh,
+    /// with what its beats couldn't measure since.
+    beaten: Arc<Mutex<status::Beaten>>,
     /// Whether what an earlier run left moved aside has been seen to.
     resumed: bool,
     /// When this step began, as its tick was read, so what a step does

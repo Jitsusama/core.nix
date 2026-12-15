@@ -28,11 +28,14 @@ const FIELDS: [&str; 11] = [
 
 /// What else a line may say is so, each with the refusal it brings:
 /// by its code, and at the line door by the word its answer begins
-/// with, which holds no session out and so has none for one.
-const WHEN: [(&str, &str, Option<&str>); 4] = [
+/// with, which holds no session out and counts no shows, and so
+/// has none for either.
+const WHEN: [(&str, &str, Option<&str>); 6] = [
     ("no-cell", "no-cell", Some("refused:")),
     ("node-silent", "node-silent", Some("refused:")),
     ("window-slow", "too-slow", Some("unanswered:")),
+    ("window-unheard", "no-answer", Some("unanswered:")),
+    ("window-busy", "busy", None),
     ("asker-a-session", "not-the-persons", None),
 ];
 

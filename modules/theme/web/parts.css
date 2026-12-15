@@ -26,6 +26,12 @@
   margin-inline: auto;
 }
 
+/* A drawing fills its figure, whatever width it was exported at: one
+   that names its own would end short of the label over it. */
+.paired > figure > :is(svg, img) {
+  inline-size: 100%;
+}
+
 .paired > figure > .label {
   display: block;
   margin-block-end: var(--mark);

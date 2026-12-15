@@ -3327,7 +3327,7 @@ fn a_receptor_cells_since_is_drawn_as_the_time_it_names() {
     );
 }
 
-// A room lane reads another lane's record cut, with no id: its folder
+// A worker's lane reads another lane's record cut, with no id: its folder
 // under its presence and when it began in its place
 // (`node::worker::cells`). The cell still says both.
 #[test]
@@ -3564,7 +3564,7 @@ fn the_oldest_addresses_a_session_says_past_sixty_four_find_no_cell() {
     }
 }
 
-// A room lane reads another lane's record cut (`node::worker::cells`):
+// A worker's lane reads another lane's record cut (`node::worker::cells`):
 // no id, and of its presence its folder alone. So there a cell is
 // named by its name or its title's words, and by nothing else it
 // said before the cut.

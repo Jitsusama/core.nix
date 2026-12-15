@@ -628,10 +628,17 @@ log, and is said again, newer than the worker's.
 A worker's copy of a record's file that holds nothing is never taken
 over one here that holds something, whatever it was built on, as its
 deletion never is: a file cut to nothing loses what a deleted one
-does. It is put beside as a copy written apart is, so it is neither
-written nor told where anything that opens already stands beside the
-file under a name of that worker's copies, whatever it holds; this
-machine's stands and is said newer, and the worker takes it back. On
+does. It is let be: nothing is written here, no copy is laid beside,
+this machine's version doesn't move and its copy is not said newer,
+so nothing is laid over the worker's file either, and the node's log
+says so once a link a file. A command whose output goes into a file
+empties it as it begins and holds it open until it ends; a copy laid
+over that name meanwhile would be renamed into its place, and what
+the command then wrote would go into a file no name reaches. So the
+worker's file stays as its own writer left it, empty for as long as
+nothing there writes it, and what is written into it next crosses as
+any write does: taken where it was built on this machine's copy, put
+beside where this machine's changed meanwhile. On
 10 December 2026 a worker machine held copies cut to nothing there after it had
 said it held this machine's: once it was given the quest to write 58
 of them were taken, four more of its copies went beside, and each

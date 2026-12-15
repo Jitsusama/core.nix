@@ -268,13 +268,20 @@ Joel, 2026-11-13, by WCJQSG: "the cat should always be moving from where it
 is to where my focus shifts, in a believable and adorable way. the windows
 are the walls and roofs it is climbing or jumping off of"
 
-A gap's leap is an arc that reads at 60 Hz: a cat in flight holds each pose for a third
-of the way, and the arc is what moves (VKCF3Z, 2026-11-15, 5f8bf9e9 and 69bb37d0).
+A gap's leap is an arc that reads at 60 Hz, and the arc is what moves (VKCF3Z, 2026-11-15,
+5f8bf9e9 and 69bb37d0). It held each pose for a third of the way and was over in 160 ms;
+since Joel's words of 2026-12-15 (What He Saw on the Page of Her Every Move) it is a thrown
+thing's arc, as long in the air as its height takes. And a gap she walks up to she bounds
+in her stride: she stopped to crouch before each and to land after it, twice a gap, which
+over a way of several windows was most of what read as choppy.
 
-- Held by `margin-cat.qml`: "across a gap between columns it crouches, leaps and lands"
-- Held by `margin-cat.qml`: "seen in at least 7 frames at 60 Hz, and quick as a leap"
-- Held by `margin-cat.qml`: "rising as it stretches, held at the top tucked, falling as it
-  reaches"
+- Held by `margin-cat.qml`: "across a gap she walks up to she leaps in her stride, and
+  walks on from it"
+- Held by `margin-cat.qml`: "from a stand at its edge it crouches, leaps and lands"
+- Held by `margin-cat.qml`: "in the air as long as falling the 8 it rises takes, twice over:
+  400 ms"
+- Held by `margin-cat.qml`: "rising as it stretches, within a cell of its top tucked, falling
+  as it reaches"
 - Held by `margin-cat.qml`: "on a ledge under a row, no higher than the row's bottom"
 - Held by `margin-cat.qml`: "to a window under another it goes down a side and leaps the gap to it"
 - Held by `margin-cat.qml`: "windows come, it climbs to its seat by an edge, never up a face"
@@ -471,10 +478,10 @@ animals."
 - Held by `margin-cat-pets.qml`: "never one that stopped on it, never twice within 20 s, never
   asleep"
 - Held by `margin-cat-pets.qml`: "its paw is back down within 250 ms"
-- Held by `margin-cat-pets.qml`: "a paw raised by its ear on its tail's side, clear over its
-  tail, the rest unmoved"
-- Held by `margin-cat-pets.qml`: "or reached out low from its chest on its other side, under its
-  head"
+- Held by `margin-cat-pets.qml`: "toward its tail its right fore paw is up by that cheek, off
+  the ground, joined to it"
+- Held by `margin-cat-pets.qml`: "or its left reached out low from its chest, under its head,
+  as much its own leg"
 - Held by `margin-cat-games.qml`: "a click on the cat rolls its yarn in, noticed and eyed"
 - Held by `margin-cat-games.qml`: "from just behind its column's edge, its thread held there"
 - Held by `margin-cat-games.qml`: "a click on the yarn's near side rolls it four to eight cells
@@ -625,8 +632,8 @@ top next door as well (the next heading).
 - Held by `margin-cat-pets.qml`: "and each drawing of it, its yarn and the puppy in those alone,
   32 pixels square"
 - Held by `margin-cat-on-niri-test.py`: "def test_the_cat_is_drawn_in_whole_pixels"
-- Held by `margin-cat-chases.qml`: "it licks its paw, its tongue out on it, and scratches in
-  quick strokes"
+- Held by `margin-cat-chases.qml`: "it lifts its paw and licks it, its tongue out on it, and
+  scratches in quick strokes"
 - Held by `margin-cat-chases.qml`: "hops' beats, in order, three of them"
 - Held by `margin-cat-chases.qml`: "a dash's beats, in order"
 - Held by `margin-cat-chases.qml`: "the butterfly's beats, in order, three rounds of it"
@@ -932,10 +939,87 @@ turns about only where the play is the other way.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings not yet gone over: a walk's last stride into its stop, a groom's strokes, her
-  turn of the head to her yarn, each play's way back to her sit, and her gallop, whose
-  head swings six rows between two of its drawings; and "evaluate all of the frames" for
-  the drawings this pass and the last didn't redraw.
+  drawings not yet gone over: a walk's last stride into its stop, her turn of the head to
+  her yarn, a moving play's way back to her sit, and her gallop, whose head swings six rows
+  between two of its drawings; and "evaluate all of the frames" for the drawings this pass
+  and the last didn't redraw.
+
+### What He Saw on the Page of Her Every Move
+
+Joel, 2026-12-15 03:22Z, having watched each of her motions on a page that runs her own
+scripts: "so, the self cleaning looks bizarre, the batting does not look like her paw is
+attached to her. the butterflies resting state look like a beetle. her hop across window
+boundaries looks choppy and weird and not very natural. the speed is also off. her
+animation to jump on to the sides of windows looks very awkward. i do over all like it
+though. i want to make sure we have a good amount of frames and consistent animation
+speeds, particularly when traveling over distances." And ~03:50Z: "we need to make sure
+the kitten has profiles for walking up and down the screens from various mirrored
+positions and that it looks natural. we need to make sure that jumping on to any surface
+makes sense too."
+
+Her cleaning and her bat were a paw drawn over her sit: all four feet stayed on the ground
+and a fifth paw hung by her face, joined to nothing. Each is her own leg now. The fore leg
+she lifts is gone from the ground, her belly in shadow where it stood, and runs unbroken
+from her side to the paw; a scratch lifts a hind leg the same way. A paw is lifted and set
+down by a drawing between (`pawRaised`, `hindRaised`), her head goes down to her paw and
+comes up a pixel or two at a time, a wash draws the paw down from her ear (`washingUp`,
+`washing`) with a lick to wet it, and a bat is a swipe down one side of her, up by her
+cheek, through the middle (`battingMid`) and out low. A swat at the pointer toward her
+tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
+drawn once for the whole of it, where each drawing's time was drawn apart.
+
+The butterfly at rest was seen from behind with its wings laid flat, a wide low oval with
+two feelers: a beetle. It rests seen from above with four wings open, the upper pair wide
+and the lower small, the notch between them the shape a butterfly is known by.
+
+Her leap over a gap was a dart: over in 160 ms at most whatever it rose, a third of it in
+each of three drawings, across ground she walks at a fifth of that pace. It is a thrown
+thing's arc now (`MarginCatWays.js`'s `lasts()`): as long in the air as its height takes,
+a third of a second over his laptop's top row, and never faster over the ground than her
+run; she is stretched as she rises, tucked over the top and reaching as she comes down.
+
+Onto a side and off one she was slid across level in one drawing and then drawn a quarter
+turned, all at once, and a crouch at the top of a wall drew her flipped head down. She
+rounds each corner nose first now, a part of the way in each of two drawings between her
+stand and her climb (`MarginCatPosed.js`'s `rounds()`): stretched and then reared to go
+up a side, tipped and then diving to go down one, and the same two the other way about to
+come off it. Each is drawn facing as she does level, so a window's left side and its right
+are one motion mirrored, from either way she faced. Over a top's edge she goes out level,
+clear of the window, then dives head first until her hind paws are on its side
+(`MarginCatPaths.js`'s `ontoSide()`), and a crouch on a side is drawn as her climb was.
+
+- Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
+  her other feet on it"
+- Held by `margin-cat-pets.qml`: "and to scratch it's a hind leg that leaves it, both her
+  fore paws down"
+- Held by `margin-cat-chases.qml`: "a wash wets its paw, wipes down from its ear twice, wets
+  it and wipes again"
+- Held by `margin-cat-chases.qml`: "a lick, a wash and a bat each end setting the paw down,
+  and a scratch her hind leg"
+- Held by `margin-cat-chases.qml`: "a bat is a swipe: up by its cheek, down through the
+  middle, out low, and back up"
+- Held by `margin-cat-chases.qml`: "a play in place keeps one pace: each lick, wipe and
+  stroke as long as the last"
+- Held by `margin-cat-chases.qml`: "resting, each side of its body shows two wings, an upper
+  and a lower"
+- Held by `margin-cat-chases.qml`: "and a paw raised, fore and hind, a wash's top, a bat's
+  middle and a swat to her tail"
+- Held by `margin-cat.qml`: "in the air as long as falling the 8 it rises takes, twice over:
+  400 ms"
+- Held by `margin-cat.qml`: "an arc, as high a frame from its end as that frame from its
+  start, within a cell"
+- Held by `margin-cat.qml`: "held low by a row over it, it still takes as long as a run
+  across would"
+- Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
+  on, no leap past a run"
+- Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
+  its top, she keeps her pace"
+- Owed since 2026-12-15: "jumping on to any surface makes sense": her landing from a fall,
+  and a window that floats, whose corners she still rounds in her old drawings.
+- Owed since 2026-12-15: "a good amount of frames and consistent animation speeds,
+  particularly when traveling over distances": one pace whatever the way's length, where a
+  long walk goes faster than a short one; no stride cut short at a walk's end; and a leap
+  to the side of the window next door, which she still stops to crouch for.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

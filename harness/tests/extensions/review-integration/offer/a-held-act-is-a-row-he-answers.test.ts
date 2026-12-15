@@ -12,48 +12,19 @@
  * leaves it undone. A row nobody of his answered does nothing.
  */
 
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	forgetNoPerson,
-	learnNoPerson,
-} from "../../../../lib/internal/session/no-person.ts";
+import { describe, expect, it } from "vitest";
+import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
-import {
-	answerWant,
-	forgetWants,
-	onWants,
-	sessionWants,
-	showWants,
-	type WantEvent,
-	wantId,
-} from "../../../../lib/internal/session/wants.ts";
+import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
 import { session, told, WINDOW } from "../../support/asked-review.ts";
+import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
 import { HEADLESS } from "../../support/review-extension.ts";
 
 const UNASKED =
 	/^⊘ morgan wrote this change, and no line the person typed in this session's window asks for this of it/;
 const ON_A_ROW = "on a row in their launcher";
 
-let home: string;
-
-beforeEach(() => {
-	home = realpathSync(mkdtempSync(join(tmpdir(), "held-rows-")));
-	vi.stubEnv("HOME", home);
-	vi.stubEnv("XDG_STATE_HOME", join(home, ".local", "state"));
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", "");
-	forgetWants();
-	told.length = 0;
-});
-
-afterEach(() => {
-	forgetNoPerson();
-	forgetWants();
-	rmSync(home, { recursive: true, force: true });
-});
+aHomeEachCase("held-rows-");
 
 /**
  * A started session over morgan's changes, and the rows it raises,
@@ -61,21 +32,13 @@ afterEach(() => {
  */
 const over = async (pulls: number[], ctx: object = WINDOW, shown = true) => {
 	const made = session(pulls);
-	if (shown) showWants();
-	const heard: WantEvent[] = [];
-	const bus = createEventBus();
-	onWants(bus, (want) => heard.push(want));
-	sessionWants().bind(bus);
+	const { row } = rowsHeard(shown);
 	await made.stub.lifecycle.get("session_start")?.(
 		{ type: "session_start", reason: "startup" },
 		ctx,
 	);
 	const offer = (pull: number, action: string) =>
 		made.call("review_offer", pull, { action }, ctx);
-	const row = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
 	const picks = (label: string) => {
 		const standing = row();
 		const choice = standing?.ask?.choices.find((one) => one.label === label);

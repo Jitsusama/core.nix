@@ -91,6 +91,12 @@ let
   # before it runs.
   goToCase =
     name: case: laid:
+    goToCaseHeard name case laid [ ];
+  # The same, with `wrote` the lines the shell itself must have written
+  # by the time it has run, each without the "sessions: " it opens with
+  # (modules/quickshell/tests/sessions-wrote.sh).
+  goToCaseHeard =
+    name: case: laid: wrote:
     # Kept in Nix because each line copies a file Nix gives it beside the
     # case, or sets what Quickshell runs it with.
     pkgs.runCommandLocal name { } ''
@@ -126,6 +132,8 @@ let
       # Each end the check wants told to the journal whatever the reports
       # option, one a line of `ended` where `laid` wrote it.
       ${lib.getExe pkgs.bash} ${../tests/go-to-ends-heard.sh} said ended || failed=1
+      ${lib.getExe pkgs.bash} ${../tests/sessions-wrote.sh} said \
+        ${lib.escapeShellArgs wrote} || failed=1
       ${verdict}
       touch $out
     '';
@@ -658,9 +666,12 @@ in
 
   # The ostiole his Reopen Them All ends in is one the one address lists,
   # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),
-  # with niri and that address stood in.
+  # with niri and that address stood in. The case reads what the press
+  # said from Report's stand-in, which a machine with reports off has
+  # none of, so each end is looked for in what the shell itself wrote.
   his-reopen-ends-in-an-ostiole-that-answers =
-    goToCase "his-reopen-ends-in-an-ostiole-that-answers" ../tests/sessions-reopen-asks-ostioles.qml
+    goToCaseHeard "his-reopen-ends-in-an-ostiole-that-answers"
+      ../tests/sessions-reopen-asks-ostioles.qml
       ''
         # The files two ostioles that run and a third killed outright would
         # have left, the third's terminal the one used last: read, they put
@@ -670,7 +681,19 @@ in
         echo "500 LATELY" > $open/9001
         echo "600 -" > $open/9002
         echo "650 STALE" > $open/9008
-      '';
+      ''
+      (
+        map (end: "${end} for those his press reopens") [
+          "raised the ostiole in window 51"
+          "raised the ostiole opened in window 61"
+          "opened an ostiole"
+          "opened no ostiole"
+          "left the ostiole in window 51 where it is"
+          "asked nothing again"
+          "waits to list those open"
+          "let an answer go"
+        ]
+      );
 
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with

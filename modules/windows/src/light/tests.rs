@@ -32,7 +32,7 @@ fn sensor() -> Value {
 
 /// What the backlight program settled, as steered.rs says it, with its
 /// curve.
-fn settled(level: f64, lux: &Value, asks: &Value, following: bool) -> Value {
+pub(super) fn settled(level: f64, lux: &Value, asks: &Value, following: bool) -> Value {
     json!({"key": "brightness:built-in", "kind": "brightness", "level_ratio": level,
         "lux": lux, "asks_ratio": asks, "following": following,
         "curve": [{"lux": 6, "level_ratio": 0.377}, {"lux": 28, "level_ratio": 0.95},
@@ -57,6 +57,7 @@ fn facts_of(records: &[Value], reading: Reading, in_the_room: bool) -> Vec<Value
     let seen = Seen {
         light: &light,
         reading,
+        early: reading == Reading::Waiting,
         now: 1500,
         looked: true,
     };
@@ -372,7 +373,7 @@ fn a_look_waits_a_second_unread_and_hangs_up_once_it_ends() {
         Some(Duration::from_millis(1)),
         "a lapsed second waits none, which a socket refuses"
     );
-    held.lapsed(false);
+    held.late(held.awaited());
     assert_eq!(
         held.reading,
         Reading::Unread,
@@ -404,6 +405,28 @@ fn a_look_waits_a_second_unread_and_hangs_up_once_it_ends() {
         held.wait(Duration::ZERO, 400),
         Some(Duration::from_millis(600)),
         "the sunset isn't waited for"
+    );
+}
+
+#[test]
+fn a_looks_first_second_is_waited_out_though_its_light_is_read() {
+    // A watch's first answer says no lux, which follows in a change:
+    // what is still unsaid as the second ends is said then, so the
+    // second is waited out whether or not an answer came inside it.
+    let mut held = Held::default();
+    held.look(true);
+    held.heard(&json!({"id": "light", "records": [backlight(), sensor()]}).to_string());
+    assert_eq!(held.reading, Reading::Read, "the answer left it unread");
+    assert_eq!(
+        held.wait(Duration::from_millis(300), 0),
+        Some(Duration::from_millis(700)),
+        "a light read inside its first second isn't said again as that second ends"
+    );
+    held.late(held.awaited());
+    assert_eq!(
+        held.wait(Duration::from_millis(1100), 0),
+        None,
+        "past its first second a light read is still waited on"
     );
 }
 
@@ -582,6 +605,31 @@ fn a_connections_first_second_is_said_of_its_own_look_alone() {
         held.reading,
         Reading::Unread,
         "a look whose own first second passed unheard was left waiting"
+    );
+}
+
+#[test]
+fn a_connection_made_again_inside_a_look_has_a_first_second_of_its_own() {
+    // The machine daemon hangs up and answers again while the screen is
+    // still looked at: its first answer says no lux again, so what is
+    // unsaid is on its way for that connection's first second too.
+    let (old, _far) = UnixStream::pair().expect("no pair of sockets");
+    let (new, _other) = UnixStream::pair().expect("no pair of sockets");
+    let mut held = Held::default();
+    held.look(true);
+    let look = held
+        .attached(old)
+        .expect("a connection made while a screen is looked at wasn't attached");
+    assert!(held.ended(look), "the connection's end wasn't its look's");
+    assert!(
+        !held.early,
+        "a look the machine daemon hung up on is still in its first second"
+    );
+    held.attached(new)
+        .expect("a connection made again while the screen is looked at wasn't attached");
+    assert!(
+        held.early,
+        "a connection made again inside a look isn't in a first second of its own"
     );
 }
 

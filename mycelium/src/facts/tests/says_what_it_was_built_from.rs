@@ -1,0 +1,422 @@
+//! The tests of what a machine says its system was built from: the
+//! commit its system's file names and since when, what it says and
+//! tells its log where either file is not read, and how such a word
+//! is read when another node says it.
+
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::super::{Machine, Sources, SystemFiles, measure};
+
+/// A commit, whole.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// Another.
+const OTHER: &str = "76543210fedcba9876543210fedcba9876543210";
+
+/// What a system built from [`COMMIT`] lays to name it.
+const NAMED: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n";
+
+/// What its switch wrote: the second it first ran [`COMMIT`], counted
+/// since 1970 began.
+const SINCE: &str = "0123456789abcdef0123456789abcdef01234567 1797180485\n";
+
+/// What a system built from [`COMMIT`] lays to name it, spaced out
+/// to `bytes` bytes.
+fn named_in(bytes: usize) -> String {
+    let spaces = " ".repeat(bytes - NAMED.len());
+    format!("{{\"commit\":\"{COMMIT}\"{spaces}}}\n")
+}
+
+/// The file under `home` that names a system's commit.
+fn names(home: &Path) -> std::path::PathBuf {
+    home.join("system.json")
+}
+
+/// The file under `home` that says since when.
+fn moment(home: &Path) -> std::path::PathBuf {
+    home.join("since")
+}
+
+/// What is measured of a machine whose system's two files are the
+/// ones under `home`.
+fn a_system_under(home: &Path) -> Sources {
+    Sources {
+        system: SystemFiles {
+            commit: names(home),
+            since: moment(home),
+        },
+        ..Sources::nowhere()
+    }
+}
+
+/// What a machine measured `times` over says it was built from, as
+/// its record holds it, null where it says nothing; and each line its
+/// log was told that names a file under `home`. It is measured on a
+/// thread of its own, which has told its log nothing yet, as a
+/// process just begun.
+fn measured(home: &Path, times: usize) -> (Value, Vec<String>) {
+    let sources = a_system_under(home);
+    let under = home.display().to_string();
+    std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            let mut says = Value::Null;
+            for _ in 0..times {
+                let machine = serde_json::to_value(measure("tern", &sources));
+                says = machine.expect("a machine's record")["built_from"].clone();
+            }
+            let told = crate::lines::said();
+            (
+                says,
+                told.into_iter()
+                    .filter(|line| line.contains(&under))
+                    .collect(),
+            )
+        });
+        measuring.join().expect("the measuring ended")
+    })
+}
+
+/// As [`measured`] once, of a system that lays `commit` in the file
+/// that names its commit and `since` in the one that says since when,
+/// each laid only where one is given.
+fn laying(commit: Option<&str>, since: Option<&str>) -> (Value, Vec<String>, tempfile::TempDir) {
+    let home = tempfile::tempdir().expect("a folder");
+    if let Some(commit) = commit {
+        std::fs::write(names(home.path()), commit).expect("the file that names its commit");
+    }
+    if let Some(since) = since {
+        std::fs::write(moment(home.path()), since).expect("the file that says since when");
+    }
+    let (says, told) = measured(home.path(), 1);
+    (says, told, home)
+}
+
+// A machine says the commit its system's file names and the second
+// its switch wrote for that commit; a key the file holds beside its
+// commit is read past, and a file that is a link into another folder
+// is followed, as a system lays it.
+#[test]
+fn a_machine_says_the_commit_its_system_was_built_from_and_since_when() {
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    let (says, told, _home) = laying(Some(NAMED), Some(SINCE));
+    assert_eq!(says, whole, "the commit, and the switch's second");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
+    let wider = format!("{{\"dirty\":false,\"commit\":\"{COMMIT}\",\"made\":7}}");
+    let (says, _, _home) = laying(Some(&wider), Some(SINCE.trim_end()));
+    assert_eq!(
+        says, whole,
+        "other keys are read past, and a line's end is not needed"
+    );
+
+    let (says, told, _home) = laying(Some(&named_in(4096)), Some(SINCE));
+    assert_eq!(says, whole, "a file of 4096 bytes is read");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
+    let home = tempfile::tempdir().expect("a folder");
+    let store = home.path().join("store");
+    std::fs::create_dir(&store).expect("the folder a link leads into");
+    std::fs::write(store.join("named"), NAMED).expect("what the link leads to");
+    std::os::unix::fs::symlink(store.join("named"), names(home.path())).expect("a link");
+    std::fs::write(moment(home.path()), SINCE).expect("the file that says since when");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, whole, "a link is followed to what names the commit");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+}
+
+// A system that lays no file naming a commit says nothing of what it
+// was built from, whatever its other file says, and one that lays no
+// moment says its commit alone: neither is a fault, so the log is
+// told of neither.
+#[test]
+fn a_system_that_names_no_commit_says_nothing_and_one_with_no_moment_says_its_commit_alone() {
+    let (says, told, _home) = laying(Some(NAMED), None);
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "the commit, and no `since`"
+    );
+    assert_eq!(told, [""; 0], "no moment laid is no fault");
+
+    let (says, told, _home) = laying(None, Some(SINCE));
+    assert_eq!(says, Value::Null, "no commit named, so nothing is said");
+    assert_eq!(told, [""; 0], "no commit laid is no fault");
+}
+
+// A moment that is another commit's, or in no shape a switch writes,
+// is left out: the machine says its commit alone and its log is told
+// why, in one line.
+#[test]
+fn a_moment_of_another_commit_or_in_no_shape_is_left_out_and_the_log_is_told_why() {
+    const SHAPE: &str = "is no one line of a commit and a count of seconds";
+    let others = format!("{OTHER} 1797180485\n");
+    let capitals = format!("{} 1797180485\n", COMMIT.to_uppercase());
+    let twice = format!("{SINCE}{SINCE}");
+    let long = format!("{COMMIT} 1797180485{}\n", " ".repeat(4096));
+    let rows = [
+        (others.as_str(), "is of another commit than the system's"),
+        (capitals.as_str(), SHAPE),
+        (twice.as_str(), SHAPE),
+        ("", SHAPE),
+        ("1797180485\n", SHAPE),
+        ("0123456789abcdef0123456789abcdef01234567\n", SHAPE),
+        ("0123456789abcdef0123456789abcdef01234567 \n", SHAPE),
+        ("0123456789abcdef0123456789abcdef01234567 0\n", SHAPE),
+        ("0123456789abcdef0123456789abcdef01234567 -5\n", SHAPE),
+        (
+            "0123456789abcdef0123456789abcdef01234567 +1797180485\n",
+            SHAPE,
+        ),
+        (
+            "0123456789abcdef0123456789abcdef01234567  1797180485\n",
+            SHAPE,
+        ),
+        (
+            "0123456789abcdef0123456789abcdef01234567 1797180485 \n",
+            SHAPE,
+        ),
+        (
+            "0123456789abcdef0123456789abcdef01234567\t1797180485\n",
+            SHAPE,
+        ),
+        ("0123456 1797180485\n", SHAPE),
+        (
+            "0123456789abcdef0123456789abcdef01234567 99999999999999999999999\n",
+            SHAPE,
+        ),
+        (long.as_str(), "holds more than 4096 bytes"),
+    ];
+    for (since, why) in rows {
+        let (says, told, home) = laying(Some(NAMED), Some(since));
+        assert_eq!(
+            says,
+            json!({"commit": COMMIT}),
+            "{since:?} says no moment of this commit"
+        );
+        let line = format!(
+            "{} {why}, so this machine says the commit its system was built from \
+             and not since when",
+            moment(home.path()).display()
+        );
+        assert_eq!(told, [line], "of {since:?}");
+    }
+}
+
+// A file that names no commit whole, or is not read at all, is no
+// fact: the machine says nothing of what it was built from, though
+// its moment is laid, and its log is told why, in one line.
+#[test]
+fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
+    const NO_COMMIT: &str = "names no commit";
+    const NOT_WHOLE: &str = "names a commit that is not forty of 0-9 and a-f";
+    let named = |commit: &str| format!("{{\"commit\":\"{commit}\"}}\n");
+    let (short, long) = (named(&COMMIT[..39]), named(&format!("{COMMIT}0")));
+    let (capitals, other_letters) = (
+        named(&COMMIT.to_uppercase()),
+        named(&COMMIT.replace('f', "g")),
+    );
+    let (spaced, padded) = (
+        named(&format!(" {}", &COMMIT[..39])),
+        format!("{}{NAMED}", " ".repeat(4096)),
+    );
+    let a_byte_past = named_in(4097);
+    let rows = [
+        ("", "is no JSON"),
+        (COMMIT, "is no JSON"),
+        ("{\"commit\":", "is no JSON"),
+        ("[]", NO_COMMIT),
+        ("{}", NO_COMMIT),
+        ("{\"commit\":null}", NO_COMMIT),
+        ("{\"commit\":7}", NO_COMMIT),
+        (
+            "{\"Commit\":\"0123456789abcdef0123456789abcdef01234567\"}",
+            NO_COMMIT,
+        ),
+        ("{\"commit\":\"\"}", NOT_WHOLE),
+        ("{\"commit\":\"0123456\"}", NOT_WHOLE),
+        (short.as_str(), NOT_WHOLE),
+        (long.as_str(), NOT_WHOLE),
+        (capitals.as_str(), NOT_WHOLE),
+        (other_letters.as_str(), NOT_WHOLE),
+        (spaced.as_str(), NOT_WHOLE),
+        (padded.as_str(), "holds more than 4096 bytes"),
+        (a_byte_past.as_str(), "holds more than 4096 bytes"),
+    ];
+    let told_of = |home: &Path, why: &str| {
+        format!(
+            "{} {why}, so this machine says nothing of the commit its system was built from",
+            names(home).display()
+        )
+    };
+    for (commit, why) in rows {
+        let (says, told, home) = laying(Some(commit), Some(SINCE));
+        assert_eq!(says, Value::Null, "{commit:?} names no commit whole");
+        assert_eq!(told, [told_of(home.path(), why)], "of {commit:?}");
+    }
+
+    let home = tempfile::tempdir().expect("a folder");
+    std::fs::write(names(home.path()), [b'{', 0xff, b'}']).expect("bytes that are no text");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "bytes that are no text name no commit");
+    assert_eq!(
+        told,
+        [told_of(home.path(), "holds bytes that are no UTF-8")],
+        "the log is told the file holds no text"
+    );
+
+    let home = tempfile::tempdir().expect("a folder");
+    std::fs::create_dir(names(home.path())).expect("a folder where the file is looked for");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "a folder in its place names no commit");
+    assert_eq!(
+        told,
+        [told_of(home.path(), "can't be read: it isn't a plain file")],
+        "the log is told a folder is no file to read"
+    );
+}
+
+// A fault of either file is told to the log once, however often the
+// machine is measured within the hour: a node measures its machine
+// each time one is asked of it.
+#[test]
+fn a_fault_of_either_file_is_told_to_the_log_once_however_often_it_is_measured() {
+    let home = tempfile::tempdir().expect("a folder");
+    std::fs::write(names(home.path()), "{}").expect("a file that names no commit");
+    let (says, told) = measured(home.path(), 5);
+    assert_eq!(says, Value::Null, "no commit named, so nothing is said");
+    assert_eq!(told.len(), 1, "one line for five measures: {told:?}");
+
+    let home = tempfile::tempdir().expect("a folder");
+    std::fs::write(names(home.path()), NAMED).expect("the file that names its commit");
+    std::fs::write(moment(home.path()), "soon\n").expect("a moment in no shape");
+    let (says, told) = measured(home.path(), 5);
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "the commit is said without its moment"
+    );
+    assert_eq!(told.len(), 1, "one line for five measures: {told:?}");
+}
+
+// The log is told eight such lines within the hour and no ninth, so
+// files written wrong over and over fill no log.
+#[test]
+fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
+    let homes: Vec<_> = (0..9)
+        .map(|_| tempfile::tempdir().expect("a folder"))
+        .collect();
+    for home in &homes {
+        std::fs::write(names(home.path()), "{}").expect("a file that names no commit");
+    }
+    let told = std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            for home in &homes {
+                let _ = measure("tern", &a_system_under(home.path()));
+            }
+            crate::lines::said()
+        });
+        measuring.join().expect("the measuring ended")
+    });
+    let told_of = |home: &tempfile::TempDir| {
+        let under = home.path().display().to_string();
+        told.iter().filter(|line| line.contains(&under)).count()
+    };
+    for home in &homes[..8] {
+        assert_eq!(
+            told_of(home),
+            1,
+            "each of the first eight is told: {told:?}"
+        );
+    }
+    assert_eq!(told_of(&homes[8]), 0, "the ninth is not told: {told:?}");
+}
+
+// A record read from the text a node sends keeps the rest of a
+// machine whose word of what built it can't be read at all: a number
+// past any counted, or a word nested deeper than is read, is none
+// said, as a word in no shape is.
+#[test]
+fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let kept = |word: &str| {
+        let text = format!("{{\"built_from\":{word},{rest}");
+        let machine: Machine = serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("{word:.60} costs the whole record: {error}"));
+        assert_eq!(machine.name, "tern", "and the rest of its record with it");
+        serde_json::to_value(machine).expect("a record")["built_from"].clone()
+    };
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    assert_eq!(
+        kept(&whole.to_string()),
+        whole,
+        "a word said whole is kept from text too"
+    );
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in [
+        "1e999".to_owned(),
+        format!("{{\"commit\":\"{COMMIT}\",\"since\":1e999}}"),
+        format!("{{\"commit\":\"{COMMIT}\",\"by\":{deep}}}"),
+        deep,
+    ] {
+        assert_eq!(kept(&word), Value::Null, "{word:.60} is none said");
+    }
+}
+
+// A record keeps what another node said a machine's system was built
+// from, and writes no such key where none was said. A moment that
+// counts no seconds is left out alone; a word that names no commit
+// whole is none said, and costs the record nothing else.
+#[test]
+fn a_record_keeps_the_commit_another_node_said_and_reads_any_other_word_as_none_said() {
+    let heard = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
+    assert_eq!(
+        heard.get("built_from"),
+        None,
+        "a machine that says nothing of it writes no such key"
+    );
+    let kept = |word: Value| {
+        let mut heard = heard.clone();
+        heard["built_from"] = word;
+        let machine: Machine = serde_json::from_value(heard).expect("the machine is still read");
+        assert_eq!(machine.name, "tern", "and the rest of its record with it");
+        serde_json::to_value(machine).expect("a record")["built_from"].clone()
+    };
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    assert_eq!(kept(whole.clone()), whole, "the word as it was said");
+    let alone = json!({"commit": COMMIT});
+    assert_eq!(kept(alone.clone()), alone, "a commit said alone");
+    for since in [
+        json!(0),
+        json!(-7),
+        json!(1.5),
+        json!("1797180485"),
+        Value::Null,
+    ] {
+        assert_eq!(
+            kept(json!({"commit": COMMIT, "since": since})),
+            alone,
+            "a moment said as {since} counts no seconds"
+        );
+    }
+    let newer = json!({"commit": COMMIT, "since": 1_797_180_485_u64, "by": "a newer node"});
+    assert_eq!(kept(newer), whole, "a key not known here is read past");
+    for word in [
+        json!({"commit": &COMMIT[..7], "since": 1_797_180_485_u64}),
+        json!({"commit": COMMIT.to_uppercase()}),
+        json!({"since": 1_797_180_485_u64}),
+        json!({"commit": 7}),
+        json!(COMMIT),
+        json!([COMMIT]),
+        json!(7),
+        Value::Null,
+    ] {
+        assert_eq!(
+            kept(word.clone()),
+            Value::Null,
+            "{word} names no commit whole"
+        );
+    }
+}

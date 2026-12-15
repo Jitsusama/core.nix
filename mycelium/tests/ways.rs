@@ -19,8 +19,10 @@ use std::time::{Duration, Instant};
 use jiff::{SignedDuration, Timestamp};
 use process::{made, mycelium};
 use serde_json::{Value, json};
+use standing::a_worker;
 
 mod process;
+mod standing;
 
 /// How long the node has to start, and then to write.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -177,8 +179,8 @@ fn a_node_writes_the_ways_it_holds_where_it_is_told() {
     );
 }
 
-// What a room lets in is bounded by what its node holds, so a machine
-// that says ways without end fills no room's keys.
+// What a worker lets in is bounded by what its node holds, so a machine
+// that says ways without end fills no worker's keys.
 #[test]
 fn a_node_holds_no_more_than_256_ways() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -412,19 +414,6 @@ fn kestrel(home: &Path) -> (Running, PathBuf) {
     (node, ways)
 }
 
-/// Declares `home`'s machine a worker, as a room is: one paid for.
-fn a_worker(home: &Path) {
-    let config = home.join("c").join("mycelium");
-    fs::create_dir_all(&config).expect("its configuration's folder is made");
-    let fence = json!({"builders": [], "forges": [], "secrets": []});
-    let declared = json!({
-        "reach": [], "outlives": [], "costs_money": true, "taints": [],
-        "fence": {"none": fence, "fence": fence, "strict": fence},
-    });
-    fs::write(config.join("declared.json"), declared.to_string())
-        .expect("what it declares is written");
-}
-
 // A room made while the others can't reach home is linked by none of
 // them: home's writer is the one thing that tells a room its siblings.
 // The machine that made a room is the one it believes of every other,
@@ -456,7 +445,7 @@ fn a_link_keeps_the_ways_the_machine_that_made_its_own_says() {
     );
 }
 
-// What one room holds reaches the next by whichever link stands, its
+// What one worker holds reaches the next by whichever link stands, its
 // own way first, since that is what lets the other's passing on be
 // believed; a way is never said back to the end it came from.
 #[test]
@@ -481,7 +470,7 @@ fn a_link_says_the_ways_its_machine_holds_its_own_first() {
 }
 
 // A way heard is written over by no other machine's word of it, so one
-// room can't point its siblings' links for another at itself; and none
+// worker can't point its siblings' links for another at itself; and none
 // is kept that this node would refuse on reading it.
 #[test]
 fn a_link_keeps_no_way_passed_on_over_one_it_holds() {
@@ -528,7 +517,7 @@ fn a_link_keeps_no_way_passed_on_over_one_it_holds() {
     }
 }
 
-// Two rooms link each other, and neither made the other. What a
+// Two workers link each other, and neither made the other. What a
 // sibling passes on is believed once it has said its own way over its
 // own link, which is what home's writer let in, and not before.
 #[test]
@@ -631,8 +620,8 @@ fn an_end_let_in_by_a_key_from_a_way_a_sibling_passed_on_takes_no_record_that_si
 // A pin beside it, which holds with the rule and without: where the
 // line of the file of keys names the machine that made this one as
 // the one that passed the way on, that maker's word held the far end
-// to its name before it spoke, as the maker's own dial of a room
-// does, so the room's word of its own way is kept as its own.
+// to its name before it spoke, as the maker's own dial of a worker
+// does, so the worker's word of its own way is kept as its own.
 #[test]
 fn an_end_let_in_by_a_key_from_a_way_its_maker_passed_on_says_its_way_as_its_own_word() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -718,7 +707,7 @@ fn an_end_no_maker_passed_on_still_takes_the_very_way_its_maker_said_three_hours
 // in, the line saying the way was heard from the machine itself.
 // Nothing held such an end to its name ahead, and its word keeps the
 // very way alive; the record that vouches for it is the one its key
-// was pinned from, so what it passes on is kept, as two rooms that
+// was pinned from, so what it passes on is kept, as two workers that
 // kept each other by their own word pass ways on through their
 // maker's silence.
 #[test]
@@ -1078,7 +1067,7 @@ fn an_end_a_ways_key_naming_no_passer_let_in_passes_no_way_on() {
 }
 
 // And the reach of that: a maker kept by a record laid as the
-// machine was made vouches for such an end as it did, so rooms
+// machine was made vouches for such an end as it did, so workers
 // whose keys were written before a line named its passer still
 // pass ways on among themselves.
 #[test]

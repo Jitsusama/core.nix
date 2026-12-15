@@ -1,8 +1,8 @@
-//! A room's node dialling the lines of its SSH file, where it keeps
+//! A worker's node dialling the lines of its SSH file, where it keeps
 //! ways: what the far end of a line says it is, is held to the way kept
 //! for that name, so a line written from a way another machine passed on
 //! proves no more than that way says, for as long as the ways kept say
-//! it. And a home's dial of a room by its provider's program, which is
+//! it. And a home's dial of a worker by its provider's program, which is
 //! no such line and is held to no way. And what a file of SSH links
 //! says of the machine a line of it reaches, on a line of its own:
 //! the name its far end is held to before it says one.
@@ -206,7 +206,7 @@ fn answered_in(home: &Path, kept: &str, ask: u64) -> String {
     said["Started"]["reply"].to_string()
 }
 
-/// Kestrel's node, a room's, kept in `home`: it keeps tern's way at
+/// Kestrel's node, a worker's, kept in `home`: it keeps tern's way at
 /// one address and wren's at another, and its file of SSH links names
 /// four machines, each a stand-in.
 fn worker_machine(home: &Path) -> Running {
@@ -234,7 +234,7 @@ fn worker_machine(home: &Path) -> Running {
     started(home)
 }
 
-/// Furnishes `home` for kestrel's node, a room's: it keeps a way for
+/// Furnishes `home` for kestrel's node, a worker's: it keeps a way for
 /// each machine of `kept` at the address beside it, and its file of
 /// SSH links names each address of `there`, where a stand-in says it
 /// is the machine beside it.
@@ -603,7 +603,7 @@ fn a_machine_dialled_before_its_way_is_kept_is_held_once_it_is() {
         "one no way is kept for, at an address none is kept at, is its line's word: {unkept}"
     );
 
-    // The machine that made this one says the new room's way.
+    // The machine that made this one says the new worker's way.
     let mut maker = Maker::linked(home);
     maker.says(&[way("skiff", "192.0.2.8")]);
     let held = later(home, "192.0.2.8");
@@ -1150,12 +1150,12 @@ fn made_by(home: &Path, maker: &str) {
     fs::write(state.join("made-by"), format!("{maker}\n")).expect("the record is laid");
 }
 
-/// What a room's log says of a line its file names as its far end
+/// What a worker's log says of a line its file names as its far end
 /// says, as the link opens.
 const HELD_AHEAD: &str = "wren is reached by a line of this node's SSH file that its file names \
                           so: it is held to that name before its hello";
 
-// A room is given two files of SSH links: one written from its
+// A worker is given two files of SSH links: one written from its
 // maker's list, and one written from the ways it holds, which lies
 // in the folder of the file its node writes those ways to. A name
 // the second gives a line is its maker's word where the way it was
@@ -1586,7 +1586,7 @@ fn a_machine_says_that_no_file_of_ssh_links_lies_beside_the_ways_it_writes() {
     );
 }
 
-/// Stands in for a provider's program, and for the room it reaches:
+/// Stands in for a provider's program, and for the worker it reaches:
 /// asked for a link, it says the node's own hello back as skiff, a
 /// machine that releases none, and declares what the node's machine
 /// does once that is said. It then says the way a file beside it
@@ -1621,7 +1621,7 @@ done
 "#;
 
 /// Kestrel's node, a home's, kept in `home`: it keeps skiff's way at
-/// one address and tern's at another, and dials skiff, a room it
+/// one address and tern's at another, and dials skiff, a worker it
 /// made, by a provider's program at a place that is a host's name.
 fn maker(home: &Path) -> Running {
     fs::DirBuilder::new()
@@ -1779,10 +1779,10 @@ fn a_machine_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_kee
     }
 }
 
-// What a room is asked of how its take went is read as its
+// What a worker is asked of how its take went is read as its
 // machine's own word, so it is asked only where something held it
 // to its name before it said one. The file of SSH links that names
-// the machine a line reaches does: so a room asks it of the far end
+// the machine a line reaches does: so a worker asks it of the far end
 // of a line its file names as it says, and of none it names
 // otherwise.
 #[test]
@@ -1864,7 +1864,7 @@ while IFS= read -r line; do
 done
 "#;
 
-/// Kestrel's node, a home's, kept in `home`: it made neither room,
+/// Kestrel's node, a home's, kept in `home`: it made neither worker,
 /// and dials each by a provider's program at a place it was told of,
 /// skiff at the place named skiff and tern at a place that is a
 /// host's name.
@@ -1872,7 +1872,7 @@ fn keeper(home: &Path) -> Running {
     keeping(home, &[])
 }
 
-/// Kestrel's node as [`keeper`] starts it, each room of `own` saying
+/// Kestrel's node as [`keeper`] starts it, each worker of `own` saying
 /// its own way, at the address beside it, once it is linked.
 fn keeping(home: &Path, own: &[(&str, &str)]) -> Running {
     fs::DirBuilder::new()
@@ -2083,7 +2083,7 @@ fn a_machine_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_f
 // What the cut must spare: a maker laid as the machine was made
 // vouches for the far end of such a line as before, whether a way
 // kept bore its name out or its file names nothing for it, so the
-// rooms of a laid maker go on passing ways among themselves.
+// workers of a laid maker go on passing ways among themselves.
 #[test]
 fn a_machine_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_word() {
     for names in [true, false] {
@@ -2358,7 +2358,7 @@ fn a_quest_refused_until_a_way_bears_a_name_out_says_to_ask_again() {
 // apart from the ways is a hand's, at a place whoever wrote it
 // chose, named or not, and its far end is proved by that hand's
 // word. Said of every line, the count the line is for would be
-// the count of all a room dials. The whole log is read, which the
+// the count of all a worker dials. The whole log is read, which the
 // line it says of the file its ways are written to shows.
 #[test]
 fn a_machine_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
