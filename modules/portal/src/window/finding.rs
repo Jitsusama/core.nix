@@ -708,11 +708,13 @@ impl<Out: Write> Window<Out> {
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("couldn't join {}", cut(&cell.name, NAMED));
-                self.modes.stand(&[&failed, &why.to_string()]);
+                let why = why.to_string();
+                let said = [failed.as_str(), why.as_str()];
+                self.modes.stand(&said);
                 self.pass(&cell.address);
                 // A window that was turning from a session that
                 // ended has its other buffers still.
-                self.turns_on(&cell.address, &failed);
+                self.turns_on(&cell.address, &said);
             }
         }
         Ok(())
