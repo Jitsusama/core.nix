@@ -213,8 +213,9 @@ impl Kept {
     /// round heard of here, so none is said green. A test the settler
     /// still searches for failed twice at its head, and has no hold
     /// until the search settles, so it is kept as broken there; as is
-    /// a test a hold stands on, at the head it last failed at, since
-    /// a run at main's newer head may clear the hold mid-round.
+    /// a test a hold stands on, at the head it last failed at or,
+    /// where the hold names none, at the merge it blames, since a
+    /// run at main's newer head may clear the hold mid-round.
     fn begun(state: &State) -> Self {
         let mut kept = Self::default();
         let mut broken: Vec<Broken> = Vec::new();
@@ -228,7 +229,7 @@ impl Kept {
             }
         };
         for hold in state.holds() {
-            let at = ["fails_at", "failed_at", "head"];
+            let at = ["fails_at", "failed_at", "head", "bad"];
             let at = at.iter().find_map(|key| hold[*key].as_str());
             if let (Some(test), Some(head)) = (hold["test"].as_str(), at) {
                 failed(test, head);
@@ -277,6 +278,39 @@ impl Kept {
             (Some(one), Some(other)) => one > other,
             (None, Some(_)) => false,
             (_, None) => true,
+        }
+    }
+
+    /// The tests behind the round at `at` that ended there and didn't
+    /// break: one that broke has its result there too, which is no
+    /// pass for the round's end to mend by.
+    fn ended(&self, at: usize) -> Vec<String> {
+        let wait = &self.waits[at];
+        let broke = |test: &String| {
+            let here = |broken: &Broken| &broken.test == test && broken.head == wait.head;
+            self.broken.iter().any(here)
+        };
+        let heard = wait.heard().into_iter();
+        heard.filter(|test| !broke(test)).collect()
+    }
+
+    /// Keep `test` as unheard at `head`, as `how`. An entry that says
+    /// the same of an earlier head moves to this one: the later run
+    /// is the later word, and a pass heard at the earlier head says
+    /// nothing of it. A break kept for the test stands as it is.
+    fn unheard(&mut self, test: &str, head: &str, how: &str) {
+        let Some(at) = self.broken.iter().position(|broken| broken.test == test) else {
+            self.broken.push(Broken {
+                test: test.to_owned(),
+                head: head.to_owned(),
+                how: how.to_owned(),
+            });
+            return;
+        };
+        let unsure = [UNHEARD, ASIDE].contains(&self.broken[at].how.as_str());
+        if unsure && self.after(head, &self.broken[at].head) {
+            head.clone_into(&mut self.broken[at].head);
+            how.clone_into(&mut self.broken[at].how);
         }
     }
 
@@ -395,14 +429,9 @@ impl Kept {
             let old = self.waits.remove(0);
             let since = |test: &String| self.waits.iter().any(|wait| wait.judged(test));
             let unheard: Vec<&String> = old.left.iter().filter(|test| !since(test)).collect();
+            let unheard: Vec<String> = unheard.into_iter().cloned().collect();
             for test in &unheard {
-                if !self.broken.iter().any(|broken| &&broken.test == test) {
-                    self.broken.push(Broken {
-                        test: (*test).clone(),
-                        head: old.head.clone(),
-                        how: if old.chain { UNHEARD } else { ASIDE }.to_owned(),
-                    });
-                }
+                self.unheard(test, &old.head, if old.chain { UNHEARD } else { ASIDE });
             }
             let ran = |wait: &Wait, test: &String| wait.chain && wait.ran(test);
             let ran = |test: &String| self.waits.iter().position(|wait| ran(wait, test));
@@ -592,7 +621,7 @@ pub fn passed_round(
     change(state, |kept| {
         let at = kept.at(head);
         kept.waits[at].chain = true;
-        let ended = kept.waits[at].heard();
+        let ended = kept.ended(at);
         let ended = |test: &str| ended.iter().any(|ended| ended == test);
         kept.forget(head, &|broken| {
             in_round(broken) || gone(broken) || ended(broken)
@@ -686,19 +715,13 @@ fn failed(state: &State, head: &str, passed: Option<&[String]>, unsent: &[String
         let at = kept.at(head);
         if let Some(passed) = passed {
             kept.waits[at].chain = true;
-            let ended = kept.waits[at].heard();
+            let ended = kept.ended(at);
             let mended = |test: &str| passed.iter().chain(&ended).any(|passed| passed == test);
             kept.forget(head, &mended);
         }
         let how = if passed.is_some() { UNHEARD } else { ASIDE };
         for test in unsent {
-            if !kept.broken.iter().any(|broken| &broken.test == test) {
-                kept.broken.push(Broken {
-                    test: test.clone(),
-                    head: head.to_owned(),
-                    how: how.to_owned(),
-                });
-            }
+            kept.unheard(test, head, how);
         }
         if kept.waits[at].dead {
             return Vec::new();

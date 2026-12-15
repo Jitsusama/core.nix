@@ -59,6 +59,33 @@ fn a_test_unheard_at_two_heads_let_go_is_kept_at_the_later() {
 }
 
 #[test]
+fn a_test_unheard_at_a_later_head_stays_there_as_an_older_head_is_let_go() {
+    // No builder took vm-0 in h3's round, which is the later word of
+    // it: h0, let go after with its own run unheard, takes nothing
+    // back to itself, and a pass heard at h0 frees no head.
+    let state = Scratch::named("green-unheard-later-stays");
+    round(&state, "h0", "vm-0", "vm-a");
+    for at in 1..=KEPT {
+        let head = format!("h{at}");
+        if at == 3 {
+            begins(&state, &head, "");
+            failed_round(&state, &head, (&[], &names("vm-0")));
+        } else {
+            round(&state, &head, "", "vm-a");
+        }
+    }
+    heard(&state, "h0", "vm-0", Came::Passed);
+    round(&state, "h9", "", "vm-b");
+    let log = said(&state);
+    let line = unmoved("h9", "vm-0 (nothing was heard of it at h3)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (None, true),
+        "a test unheard at a later head was kept at an older one let go after: {log}"
+    );
+}
+
+#[test]
 fn a_hold_that_names_no_head_it_failed_at_is_kept_at_the_merge_it_blames() {
     let state = Scratch::named("green-begun-held-bare");
     state

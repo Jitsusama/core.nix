@@ -1168,7 +1168,7 @@ A net that finds no file, as the first build that keeps one does, or one it
 can't read, which is said, begins from the runs behind rounds the settler
 still keeps, each waited on at its head, and from the failures it still
 searches for and the tests a hold stands on, each kept as broken at the head
-it failed at. The rest of what had broken
+it failed at or, where a hold names none, at the merge it blames. The rest of what had broken
 with no hold made is forgotten with the file: a stall, a test kept as
 unheard, and a check that no longer evaluates. So the first green after the
 net begins so, which only an unread file has a line for, is of what ran
