@@ -28,6 +28,11 @@ pub(super) const HOLDS_KEPT_SAID: &str = "MYCELIUM_HOLDS_KEPT";
 /// reason ([`QUEUE_RECORD_SAID`]).
 const BOOT_BEGINS_NONE_SAID: &str = "MYCELIUM_BOOT_BEGINS_NONE";
 
+/// The variable a node's unit names the link to the harness its
+/// sessions start under in, as `--harness-link` names it, for the
+/// same reason ([`QUEUE_RECORD_SAID`]).
+pub(super) const HARNESS_LINK_SAID: &str = "MYCELIUM_HARNESS_LINK";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -49,7 +54,9 @@ const BOOT_BEGINS_NONE_SAID: &str = "MYCELIUM_BOOT_BEGINS_NONE";
 /// and that it begins no session again after a boot
 /// ([`BOOT_BEGINS_NONE_SAID`]), which said as nothing is unsaid,
 /// and where its sessions' harness keeps its state
-/// ([`HARNESS_STATE`]), passed on as the folder of its holds' lines is.
+/// ([`HARNESS_STATE`]), passed on as the folder of its holds' lines is,
+/// and the link to the harness its sessions start under
+/// ([`HARNESS_LINK_SAID`]), passed on the same way.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
@@ -74,9 +81,10 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     let holds = std::env::var_os(HOLDS_KEPT_SAID);
     let begins = std::env::var_os(BOOT_BEGINS_NONE_SAID);
     let harness = std::env::var_os(HARNESS_STATE);
+    let link = std::env::var_os(HARNESS_LINK_SAID);
     let unsaid = key.is_none() && also.is_none() && counted.is_none() && stops.is_none();
     let unsaid = unsaid && holds.is_none() && begins.is_none() && harness.is_none();
-    if unsaid && own.is_none() && record.is_none() {
+    if unsaid && own.is_none() && record.is_none() && link.is_none() {
         return Ok(());
     }
     let mut again = std::process::Command::new(std::env::current_exe()?);
@@ -90,8 +98,9 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(STOPS_SAID)
         .env_remove(HOLDS_KEPT_SAID)
         .env_remove(BOOT_BEGINS_NONE_SAID)
-        .env_remove(HARNESS_STATE);
-    again.args(harness_told(harness, node));
+        .env_remove(HARNESS_STATE)
+        .env_remove(HARNESS_LINK_SAID);
+    harness_told(&mut again, harness, link, node);
     if begins.is_some_and(|said| !said.is_empty()) && !node.after_boot.boot_begins_none {
         again.arg("--boot-begins-none");
     }
@@ -179,14 +188,34 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     Err(again.exec())
 }
 
-/// The word that tells the node started again where its sessions'
-/// harness keeps its state, as its unit `said` it: none where it said
-/// nothing, or `node` was given the flag too. A name not whole from
-/// the root is passed on as it is said, and the node it starts says
-/// so of it, as of one typed after the flag.
-fn harness_told(said: Option<std::ffi::OsString>, node: &Node) -> Option<std::ffi::OsString> {
-    let said = said.filter(|said| !said.is_empty() && node.harness_state.is_none())?;
-    let mut word = std::ffi::OsString::from("--harness-state=");
+/// Tells `again`, the node started again, what its unit said of its
+/// sessions' harness: where it keeps its `state`, and the `link` that
+/// names it, each by its flag unless `node` was given that flag too.
+fn harness_told(
+    again: &mut std::process::Command,
+    state: Option<std::ffi::OsString>,
+    link: Option<std::ffi::OsString>,
+    node: &Node,
+) {
+    let told = &node.harness;
+    let (stated, linked) = (told.harness_state.is_some(), told.harness_link.is_some());
+    again.args(passed_on("--harness-state=", state, stated));
+    again.args(passed_on("--harness-link=", link, linked));
+}
+
+/// The word that tells the node started again, by `flag`, what its
+/// unit `said` of its sessions' harness: where it keeps its state, or
+/// the link that names it. None where the unit said nothing, or the
+/// node was `given` the flag too. A name not whole from the root is
+/// passed on as it is said, and the node it starts says so of it, as
+/// of one typed after the flag.
+fn passed_on(
+    flag: &str,
+    said: Option<std::ffi::OsString>,
+    given: bool,
+) -> Option<std::ffi::OsString> {
+    let said = said.filter(|said| !said.is_empty() && !given)?;
+    let mut word = std::ffi::OsString::from(flag);
     word.push(said);
     Some(word)
 }

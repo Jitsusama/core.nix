@@ -296,7 +296,7 @@ impl Measured {
                     (_, Some(heads::Stands::Never) | None) => {}
                     (_, Some(_)) => *lapsed = None,
                 }
-                *kept = head;
+                *kept = head.or_else(|| kept.take().filter(heads::Headline::spanned));
             }
             // A watch that answers again holds nothing until its answer
             // comes. One that still stands is counted above, which is

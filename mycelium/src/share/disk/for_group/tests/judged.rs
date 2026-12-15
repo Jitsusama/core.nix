@@ -15,10 +15,10 @@ use super::super::{Gave, Walked, gave};
 const WORKED: u32 = 0o2770;
 
 /// The quest a walk's line names.
-const QUEST: &str = "QEST-20261013-4UHC5Q";
+pub(super) const QUEST: &str = "QEST-20261013-4UHC5Q";
 
 /// A file named `name` under `dir`, at `mode`.
-fn file_at(dir: &Path, name: &str, mode: u32) -> PathBuf {
+pub(super) fn file_at(dir: &Path, name: &str, mode: u32) -> PathBuf {
     let path = dir.join(name);
     fs::write(&path, "words").expect("the file written");
     fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("its mode set");
@@ -27,7 +27,7 @@ fn file_at(dir: &Path, name: &str, mode: u32) -> PathBuf {
 
 /// The mode the file at `path` stands at, every bit of it, read by
 /// its name and never through a link.
-fn mode_at(path: &Path) -> u32 {
+pub(super) fn mode_at(path: &Path) -> u32 {
     let held = fs::symlink_metadata(path).expect("the file read");
     held.permissions().mode() & 0o7777
 }
@@ -68,7 +68,7 @@ fn refused(words: &str) -> io::Error {
 /// Says on the standard error itself, which a test's run holds
 /// nothing back of, that the case given, named as its build names
 /// it, judged nothing, and `why`.
-fn judged_nothing<C: Fn() + Copy>(_case: C, why: &str) {
+pub(super) fn judged_nothing<C: Fn() + Copy>(_case: C, why: &str) {
     let case = std::any::type_name::<C>();
     let mut aloud = io::stderr().lock();
     writeln!(aloud, "{case} judged nothing: {why}").expect("said aloud");

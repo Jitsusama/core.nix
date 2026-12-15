@@ -280,6 +280,9 @@ pub struct Inputs {
     pub unsent: HashMap<String, Vec<Talk>>,
     /// The wants Joel put off, each for an hour (wants.rs).
     pub put_off: wants::PutOff,
+    /// What each session asks him, kept so it stands while its session
+    /// is unheard, with his answers to those (wants/kept.rs).
+    pub kept_wants: wants::kept::Kept,
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,
@@ -836,7 +839,9 @@ impl Inputs {
 
     /// Whether a time the rows wait for came due by `ms` on the wall's
     /// clock: the day they were made on ended, a landing left its day, a
-    /// want's hour put off ended, or a minute passed since they were made.
+    /// want's hour put off ended, an ask kept through its session's
+    /// silence is let go (wants/kept.rs), or a minute passed since they
+    /// were made.
     /// Reopen and Closed read whether a folder is still there, and a
     /// window its terminal's pid, from the disk, which no source says
     /// moved, so those are at most a minute old.
@@ -846,6 +851,7 @@ impl Inputs {
         clock::date_of(ms) != self.made_on
             || self.landed_due(ms) == Some(Duration::ZERO)
             || self.put_off.ended_between(wall(self.made_at), wall(ms))
+            || self.kept_wants.wait(ms) == Some(Duration::ZERO)
             || self.ride_ended(ms)
             || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
     }
@@ -1097,7 +1103,11 @@ impl Inputs {
                     .map(|(_, one)| Session(one))
                     .collect::<Vec<_>>(),
             ))
-            .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
+            .with_wants(self.kept_wants.standing(wants::records(
+                &sessions,
+                joel_can,
+                (&self.put_off, now_ms),
+            )))
             .with_talks(self.talks_served())
             .with_starts(self.starts.records())
     }

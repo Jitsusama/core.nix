@@ -164,8 +164,9 @@ impl Served {
     /// A thermostat an act set since the round read it is served as the act
     /// left it, answering as the round found, until a round reads it after.
     /// It's kept through a round that lists no such device, as one that
-    /// couldn't read eero's record lists none, and given up on a round
-    /// that lists the device with no thermostat, as after a forget. A TV
+    /// couldn't read eero's record lists none and one where eero lists the
+    /// thermostat off the network, and given up on a round that lists the
+    /// device with no thermostat, as after a forget. A TV
     /// an act changed after the round `asked` its TVs, in seconds, is
     /// served as the act left its power, answering and app, until a round
     /// asks after; it's kept through a round that lists no such TV, but
@@ -217,14 +218,20 @@ impl Served {
     /// with it, before the act is answered. A thermostat is said answering,
     /// since it just answered the act. A TV the act changed is kept as it
     /// left it, with the second it ended, and one it changed nothing of
-    /// keeps nothing. Where the house served now holds no such device, or
-    /// none of the act's kind on it, nothing is served or kept, though the
-    /// act is still answered done, since its write landed.
+    /// keeps nothing. Where the house served now holds no such device, as
+    /// after a round that couldn't read eero's record, nothing is served,
+    /// but a thermostat's reading is kept for the next round that lists it
+    /// to judge, as one kept before. Where it holds the device with none of
+    /// the act's kind on it, nothing is served or kept. Either way the act
+    /// is still answered done, since its write landed.
     pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
         let mut devices = network.iter_mut().flat_map(|house| &mut house.devices);
         let Some(device) = devices.find(|device| device.id == id) else {
+            if let Mend::Thermostat(reading) = mend {
+                held.set.insert(id.to_owned(), *reading);
+            }
             return;
         };
         match mend {

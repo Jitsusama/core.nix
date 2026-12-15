@@ -1901,17 +1901,23 @@ whose node and worker share that data home; two volumes that share
 one pool's room are numbered so too. It is absent, never `null` and
 never a disk of no size, where one disk holds both, where either
 can't be read, as while a disk mounted above the data home isn't
-mounted, and from a node built before 15 December 2026; a node or
-a program older than that leaves it out of a record it passes on.
+mounted, where the read of it isn't done within a second, and for
+as long after as that read is out, so a disk that doesn't answer
+holds one measure that second and no measure after it, and from a
+node built before 15 December 2026; a node or a program older than
+that leaves it out of a record it passes on.
 So a reader that holds a machine to how full its work disk is takes
 none said as not known, never as one disk, wherever it knows the
-machine to have one. A data home that is itself where a disk
-mounts is read, while that disk isn't mounted, as the disk beneath.
-It says nothing of where a session's tree lies, which the node
-isn't told: a machine whose sessions work on a third disk says
-nothing of that one. A reader takes a `work_disk` in another shape,
-of no size, or with more free than its size, as none said, and its
-log is told,
+machine to have one. On a worker machine the worker's group may
+write the folder that holds the data home's name, so the figure is
+one that account can shape: a reader holds it as the machine's own
+word of itself, and as nothing surer. A data home that is itself
+where a disk mounts is read, while that disk isn't mounted, as the
+disk beneath. It says nothing of where a session's tree lies, which
+the node isn't told: a machine whose sessions work on a third disk
+says nothing of that one. A reader takes a `work_disk` in another
+shape, of no size, or with more free than its size, as none said,
+and its log is told,
 `stops_and_starts`, said only by a node that looks at what it would
 stop or start, which today is one a hand gave the word `dry` and
 which acts on nothing, and is to be one that holds its provider's
@@ -1920,7 +1926,9 @@ when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s
 as the judging node saw it, and of those it heard change, the first
 by name acts, names held byte against byte, itself among them; while
-it has met one it has not yet seen change, it acts on nothing. A
+it has met one it has not yet seen change, it acts on nothing, as
+it does for 180 s from its own first look, when a link may not yet
+have spoken of a machine that looks. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
 stood since it was first met, and said again changed it is heard. A
@@ -2019,14 +2027,18 @@ profile was pointed at that build, in whole seconds since 1970
 began. It says what the next session on that machine starts under,
 never what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
-reads them then, the commit from `share/agentic-harness/commit` in
-the build the profile `node-harness` names, forty of 0-9 and a-f
-and no more than a line's end after them, and the second from the
-profile's own time, the link's and never its build's. `since` is
-absent where the link's time can't be read. `starts_under` itself
-is absent where no profile stands, where its build is gone, and
-where its build names no commit, as every build does until what
-packages the harness writes that file; where the file names no
+reads them then of one link: the link its node was told its
+sessions' harness stands at (`--harness-link`), and that link
+alone; or, told of none, the profile `node-harness` its takes of
+the harness move. The commit is read from
+`share/agentic-harness/commit` in the build that link names where
+that file stands, forty of 0-9 and a-f and no more than a line's
+end after them, and otherwise from the last part of that build's
+own name where it is such a forty; the second is the link's own
+time, never its build's. `since` is absent where the link's time
+can't be read. `starts_under` itself is absent where no such link
+stands, where its build is gone, and where its build names no
+commit by its file or by its name; where the file names no
 commit whole, which the node's log is told as it is of the system's
 files; from a node built before the word; and where a node hears a
 word that names no commit whole. A reader takes its absence as not
@@ -2714,7 +2726,7 @@ worker home does;
 `lends_with_sessions`, the share of its cores it lends to runs while
 it holds sessions, a number from 0, none of them, to 1, all of them,
 read as no share in any other shape, which spoils nothing else
-declared, and a machine that says none lends all; and
+declared, and a machine that declares no share lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -3478,11 +3490,13 @@ it prefers weren't counts none. Two runs placed on one machine at one
 instant are forgotten together, as either ends. Where a machine
 declares the share of its cores it lends to runs while it holds
 sessions (`lends_with_sessions`), the rest of its cores, the share
-rounded down, are read as taken too while a session runs there, where
-a run that names cores is sent first and counted. That only ranks the
-machine: a run that needs cores is never refused for them. A session
-parked there is not counted, so a machine whose sessions are all
-parked is ranked as lending all. The GiB of memory a
+rounded down, are read as taken too while a session runs there, in
+two places: where the machine is ranked for a run that names cores,
+and where such a run sent there is counted, which counts the cores
+it prefers only if they were free of those as well. That only ranks
+the machine: a run that needs cores is never refused for them. A
+session parked there is not counted, so a machine whose sessions
+are all parked is ranked as lending all. The GiB of memory a
 run names are counted against its machine the same way and for as
 long (the `memory` of its `loads`), by the same rule: the most it
 needs, else the most it prefers that its machine was read to have
@@ -3641,7 +3655,15 @@ nothing else: a machine heard with room that would rather not by
 another key, as one on its battery, goes before it. It refuses no
 work, so work only it fits goes to it, placed and not past room, and
 no machine is made for the taint; said as `never`, the key refuses as
-any taint does. Work tolerating `cordoned` ranks it as any machine.
+any taint does. Work asked on a cloud machine that says it so, naming
+no machine, is held to the cloud machines in place of that one, which
+refuses it among them: pinned there it would be refused, so it lands
+on another by the order above and never on the person's own, and is
+refused only where no other cloud machine takes it. A worker that
+costs nothing keeps what is asked on it while it is emptied, since
+what was lent with it may be reached from no cloud machine. Work
+tolerating `cordoned` ranks it as any machine and stays where it was
+asked.
 The mark is advice to placement and no guard. A machine says it of
 itself among what it declares, or its maker's marks give it on the
 node that holds them and no other, so two nodes may order one
@@ -4289,9 +4311,12 @@ mend, and a start that names no machine goes wherever one takes it: a
 session that meets this tells its orchestrator, as a finding`. No flag
 is told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
-work is put to sleep or fails to write; a toleration does lift
-those, so where they alone refuse the refusal says nothing of flags
-and ends `; work that names no machine goes wherever one takes it`.
+work is put to sleep or fails to write, nor for a machine being
+emptied, one that says `cordoned` as `never`, since a session told
+one would begin where every session is being moved off; a toleration
+does lift those, so where they alone refuse the refusal says nothing
+of flags and ends
+`; work that names no machine goes wherever one takes it`.
 Nor is one told for a taint whose key is more than letters, digits
 and hyphens or opens with a hyphen, which after the flag would read
 as more of the call than a key: its refusal ends

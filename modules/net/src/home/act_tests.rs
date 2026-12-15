@@ -450,16 +450,24 @@ fn set_power(to: &str) -> Value {
 
 #[test]
 fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
-    // The TV holds apps.txt's browser, the id with dots in it that an app
-    // row's ask must carry, and has it on screen, so it closes too.
+    // The TV holds every id the page's case reads too, those the act takes
+    // and those it refuses, and has apps.txt's browser on screen, the id
+    // with dots in it, so it closes too. Exactly the taken ones are offered.
+    let ids: std::collections::HashMap<String, Vec<String>> =
+        serde_json::from_str(include_str!("../../home-site/tests/app-ids.json")).expect("ids");
     let mut house = golden();
     for device in &mut house.devices {
         if let Some(television) = device.television.as_mut() {
-            television.apps = vec![ScreenApp {
+            let every = ids["taken"].iter().chain(&ids["refused"]);
+            let apps = every.map(|id| ScreenApp {
+                id: id.clone(),
+                name: "Some App".to_owned(),
+            });
+            television.apps = apps.collect();
+            television.app = Some(ScreenApp {
                 id: "org.tizen.browser".to_owned(),
                 name: "Internet".to_owned(),
-            }];
-            television.app = television.apps.first().cloned();
+            });
         }
     }
     let rows = crate::home::rows::rows(&house, &Words::launchers());
@@ -473,12 +481,16 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         asks.len() > 20,
         "too few of Home's asks were found to hold: {asks:#?}"
     );
-    for act in ["open", "close"] {
-        assert!(
-            asks.iter().any(|ask| ask["do"] == act),
-            "no row offers an app's {act}: {asks:#?}"
-        );
-    }
+    let offered = |act: &str| -> Vec<&str> {
+        let asked = asks.iter().filter(|ask| ask["do"] == act);
+        asked.filter_map(|ask| ask["app"].as_str()).collect()
+    };
+    let taken: Vec<&str> = ids["taken"].iter().map(String::as_str).collect();
+    assert_eq!(
+        (offered("open"), offered("close")),
+        (taken, vec!["org.tizen.browser"]),
+        "the apps offered aren't exactly those the act takes"
+    );
     for ask in asks {
         assert!(
             parsed(ask).is_some(),

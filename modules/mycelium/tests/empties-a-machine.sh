@@ -8,7 +8,7 @@
 # next is asked, however many refuse, a carry the
 # node refuses for a turn it keeps stops the run short at 75,
 # each is judged again from a list read just before its asking, and no
-# run asks a session a third time inside an hour. Whom it asks and
+# run asks a session past thirty times in thirty minutes. Whom it asks and
 # where it lands them is held in empties-a-machine-asks.sh.
 #
 # Usage: tests/empties-a-machine.sh EMPTIES [NODE [KIT]]
@@ -170,7 +170,7 @@ asked_nothing "a dry run"
 [[ ! -e "$WORK/state/asked.tsv" ]] || fail "a dry run: it kept an asking"
 
 # A carry never read back on the landing machine stops the run at 1:
-# the list is read once each five seconds for as long as was said, and
+# the list is read once each second for as long as was said, and
 # the session after it is never asked.
 fresh
 other=$(session tern kestrel Q-TWO)
@@ -182,7 +182,10 @@ says "STOPS: skiff isn't read on osprey alone" "a carry not read back"
 says "the list has it on kestrel" "a carry not read back"
 ordered "share Q-ONE carry Q-ONE" "a carry not read back"
 waits=$(wc -l <"$WORK/sleeps")
-((waits == 4)) || fail "a carry not read back: it waited $waits times five seconds, not four"
+((waits == 20)) || fail "a carry not read back: it waited $waits times a second, not twenty"
+if grep -qvx 1 "$WORK/sleeps"; then
+	fail "a carry not read back: a wait inside two minutes was longer than a second"
+fi
 says "left: skiff (Q-ONE): asked at" "a carry not read back"
 # The end counts the one asked whose carry stopped the run, and the
 # one after it as not asked.
@@ -345,7 +348,7 @@ waited_out() {
 	closes "${4:-the list has it on kestrel}" "$1"
 	ordered "share Q-ONE carry Q-ONE" "$1"
 	waits=$(wc -l <"$WORK/sleeps")
-	((waits == 2)) || fail "$1: it waited $waits times five seconds, not twice"
+	((waits == 10)) || fail "$1: it waited $waits times a second, not ten"
 }
 lays=$(carry_said refused heron)
 waited_out "a refusal of a carry to another machine" "$lays"
@@ -693,26 +696,29 @@ asked_once() {
 asked_once carry-unheard-of heron "a gift unheard of another machine"
 asked_once carry-unheard-in Q-ONE-MORE "a gift unheard of another quest"
 
-# A session this program asked twice inside the hour isn't asked a
-# third time; one asked twice before that is.
-fresh
-listing "$one"
-mkdir -p "$WORK/state"
-recent=$(($(date -u +%s) - 600))
-printf '%s\tid-skiff\tskiff\tosprey\n' "$recent" "$recent" >"$WORK/state/asked.tsv"
-run --all
-ends 0 "asked twice inside the hour"
-says "passes over skiff: this program asked it 2 times inside the hour" \
-	"asked twice inside the hour"
-asked_nothing "asked twice inside the hour"
-fresh
-listing "$one"
-mkdir -p "$WORK/state"
-old=$(($(date -u +%s) - 7200))
-printf '%s\tid-skiff\tskiff\tosprey\n' "$old" "$old" >"$WORK/state/asked.tsv"
-run --all
-ends 0 "asked twice two hours ago"
-says "moved skiff to osprey" "asked twice two hours ago"
+# A session this program asked thirty times inside thirty minutes
+# isn't asked again; one asked once fewer is, and so is one asked as
+# often before that.
+asked_before() {
+	local at n
+	fresh
+	listing "$one"
+	mkdir -p "$WORK/state"
+	at=$(($(date -u +%s) - $2))
+	for ((n = 0; n < $1; n++)); do
+		printf '%s\tid-skiff\tskiff\tosprey\n' "$at"
+	done >"$WORK/state/asked.tsv"
+	run --all
+	ends 0 "asked $1 times $2 s ago"
+}
+asked_before 30 600
+closes "passes over skiff: this program asked it 30 times inside thirty minutes" \
+	"asked 30 times 600 s ago"
+asked_nothing "asked 30 times 600 s ago"
+asked_before 29 600
+says "moved skiff to osprey" "asked 29 times 600 s ago"
+asked_before 30 1860
+says "moved skiff to osprey" "asked 30 times 1860 s ago"
 
 # A list the node doesn't give, or answers with no list in it, ends the
 # run at 69 with nothing asked and its count said, whichever read of

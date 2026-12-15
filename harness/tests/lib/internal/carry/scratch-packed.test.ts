@@ -4,9 +4,16 @@
  * goes in it, and what stays and is named with why.
  */
 
-import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { writeHandover } from "../../../../lib/internal/carry/handover.ts";
 import {
 	packedBeside,
 	packScratch,
@@ -44,14 +51,45 @@ interface Bounds {
 	readonly entries: number;
 }
 
-/** Why a folder of the quest that no carry takes is said to stay. */
-const APART = "outside the scratch a carry takes";
+/**
+ * Why an entry of the quest's folder apart stays where the scratch
+ * holds its name.
+ */
+const TWICE = "a name the scratch holds too";
+
+const TMP = "the quest's temporary folder";
 
 const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
 
 describe("the archive a carry packs of its quest's scratch", () => {
 	it("is named for its session, beside the done file", () => {
 		expect(scratchArchiveOf(SESSION)).toBe(NAME);
+	});
+
+	it("is read by whoever reads the done file written beside it", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const readBy = (file: string): string =>
+			(statSync(file).mode & 0o777).toString(8);
+		// The umask is set here, to one that leaves a group everything: one
+		// of 077 would have every mode read alike, the owner's alone.
+		const umask = process.umask(0o007);
+		try {
+			const done = writeHandover(at.into, {
+				session: SESSION,
+				quest: "QEST-20261215-SCRTCH",
+				cwd: "~/src/app",
+				sessionFile: `${SESSION}.jsonl`,
+				trees: [],
+			});
+
+			await packed(at);
+
+			expect(readBy(done)).toBe("660");
+			expect(readBy(join(at.into, NAME))).toBe(readBy(done));
+		} finally {
+			process.umask(umask);
+		}
 	});
 
 	it("holds each plain file and each folder, an empty one too", async () => {
@@ -392,23 +430,142 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		});
 	});
 
-	it("names the quest's folder under another root as staying whole, and needed, beside what it packs", async () => {
+	it("packs what the quest's folder under another root holds as the scratch's own", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md", "what was read\n");
 		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
 		wrote(apart, "clone/README.md", "work a session kept here\n");
-		const both = { ...at, apart };
+		mkdirSync(join(apart, "runs"));
 
-		expect(await packed(both)).toEqual({
+		expect(await packed({ ...at, apart })).toEqual({
 			file: NAME,
-			files: 1,
-			bytes: 14,
-			stayed: [{ path: `${apart}/`, why: APART, needed: true }],
-			stayedNeeded: 1,
+			files: 2,
+			bytes: 39,
+			stayed: [],
+			stayedNeeded: 0,
+		});
+		expect(heldIn(join(at.into, NAME))).toEqual({
+			clone: "/",
+			"clone/README.md": "work a session kept here\n",
+			"notes.md": "what was read\n",
+			runs: "/",
 		});
 	});
 
-	it("names that folder where the scratch itself isn't there", async () => {
+	it("names under that folder what stays of it, and leaves there a name the scratch holds too", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		wrote(at.scratch, "labs/one.txt", "ran\n");
+		wrote(at.scratch, "Data/raw.txt", "read\n");
+		wrote(at.scratch, "tmp/pad.txt");
+		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
+		wrote(apart, "notes.md", "another hand's\n");
+		wrote(apart, "Labs/two.txt", "ran again\n");
+		wrote(apart, "data/more.txt", "read again\n");
+		wrote(apart, "runs/out.txt", "read\n");
+		wrote(apart, "runs/.env");
+		wrote(apart, "tmp/pad.txt");
+		wrote(apart, "handover/kept.json");
+
+		expect(await packed({ ...at, apart })).toMatchObject({
+			files: 4,
+			stayed: [
+				{ path: `${apart}/Labs/`, why: TWICE, needed: true },
+				{ path: `${apart}/data/`, why: TWICE, needed: true },
+				{
+					path: `${apart}/handover/`,
+					why: "a name the harness keeps",
+					needed: true,
+				},
+				{ path: `${apart}/notes.md`, why: TWICE, needed: true },
+				{ path: `${apart}/runs/.env`, why: "a hidden name", needed: true },
+				{ path: `${apart}/tmp/`, why: TMP, needed: false },
+				{ path: "tmp/", why: TMP, needed: false },
+			],
+			stayedNeeded: 5,
+		});
+		expect(heldIn(join(at.into, NAME))).toEqual({
+			Data: "/",
+			"Data/raw.txt": "read\n",
+			labs: "/",
+			"labs/one.txt": "ran\n",
+			"notes.md": "what was read\n",
+			runs: "/",
+			"runs/out.txt": "read\n",
+		});
+	});
+
+	it("names what lies in that folder under one of the harness's names as staying, and needed", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
+		wrote(apart, "Cache/built.bin");
+		wrote(apart, "handover/kept.json");
+		wrote(apart, "outside-writes.jsonl");
+		const kept = "a name the harness keeps";
+
+		expect(await packed({ ...at, apart })).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: `${apart}/Cache/`, why: kept, needed: true },
+				{ path: `${apart}/handover/`, why: kept, needed: true },
+				{ path: `${apart}/outside-writes.jsonl`, why: kept, needed: true },
+			],
+			stayedNeeded: 3,
+		});
+	});
+
+	it("holds that folder's entries to the bounds the scratch's own left room in", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
+		wrote(apart, "many/one.txt");
+		wrote(apart, "many/two.txt");
+		wrote(apart, "wide.txt", "x".repeat(3000));
+		const few = { ...WIDE, entries: 3 };
+		const small = { ...WIDE, archiveBytes: 5120 };
+
+		const ofFew = await packed({ ...at, apart }, { bounds: few });
+		const into = places().into;
+		const ofSmall = await packed({ ...at, into, apart }, { bounds: small });
+
+		expect(ofFew?.stayed).toEqual([
+			{ path: `${apart}/many/`, why: "past 3 entries in all", needed: true },
+		]);
+		expect(ofFew?.files, "the scratch's own, and the one with room").toBe(2);
+		expect(ofSmall?.stayed).toEqual([
+			{
+				path: `${apart}/wide.txt`,
+				why: "past 5120 bytes in all",
+				needed: true,
+			},
+		]);
+	});
+
+	it("follows no link standing as that folder, and walks none that is no folder", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const cache = join(at.into, "cache");
+		wrote(cache, "elsewhere/held.txt", "another's\n");
+		wrote(cache, "file", "no folder\n");
+		symlinkSync(join(cache, "elsewhere"), join(cache, "linked"));
+		const link = join(cache, "linked");
+
+		const ofLink = await packed({ ...at, apart: link });
+		const into = places().into;
+		const ofFile = await packed({ ...at, into, apart: join(cache, "file") });
+
+		expect(ofLink).toMatchObject({
+			files: 1,
+			stayed: [{ path: link, why: "a link", needed: true }],
+		});
+		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual(["notes.md"]);
+		expect(ofFile?.stayed).toEqual([
+			{ path: join(cache, "file"), why: "not a folder", needed: true },
+		]);
+	});
+
+	it("packs that folder's where the scratch itself isn't there", async () => {
 		const at = places();
 		const apart = join(at.into, "cache", "QEST-20261215-GONE");
 		wrote(apart, "clone/README.md", "work a session kept here\n");
@@ -416,17 +573,18 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		const only = { ...at, scratch: gone, apart };
 
 		expect(await packed(only)).toMatchObject({
-			files: 0,
-			stayed: [{ path: `${apart}/`, why: APART, needed: true }],
-			stayedNeeded: 1,
+			file: NAME,
+			files: 1,
+			stayed: [],
+			stayedNeeded: 0,
 		});
 		wrote(at.scratch, "notes.md", "what was read\n");
 		const file = join(at.scratch, "notes.md");
 		const beside = { into: places().into, scratch: file, apart };
-		expect((await packed(beside))?.stayed).toEqual([
-			{ path: "./", why: "not a folder", needed: true },
-			{ path: `${apart}/`, why: APART, needed: true },
-		]);
+		expect(await packed(beside)).toMatchObject({
+			files: 1,
+			stayed: [{ path: "./", why: "not a folder", needed: true }],
+		});
 	});
 
 	it("finds that folder by the scratch's name under the cache's own workspaces", async () => {
@@ -435,8 +593,10 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		made.push(apart);
 		wrote(apart, "clone/README.md", "work a session kept here\n");
 
-		expect((await packed(at))?.stayed).toEqual([
-			{ path: `${apart}/`, why: APART, needed: true },
+		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
+		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
+			"clone",
+			"clone/README.md",
 		]);
 	});
 

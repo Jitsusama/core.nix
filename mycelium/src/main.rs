@@ -138,6 +138,9 @@ use receptor_saying::{ReceptorSaid, receptor_said};
 #[path = "main/unit_said.rs"]
 mod unit_said;
 use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
+#[path = "main/harness_flags.rs"]
+mod harness_flags;
+use harness_flags::HarnessFlags;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -1728,23 +1731,8 @@ struct Node {
         )
     )]
     holds_kept: Option<PathBuf>,
-    /// The harness's own folder of this machine's sessions, the one
-    /// that holds its `work` and its `quest-workflow`, named whole
-    /// from the root. It is for a machine whose node's own account
-    /// holds no work tree of a session, as a worker machine's, whose
-    /// node runs as one account and its sessions as another: told
-    /// it, the node seeks the harness's work trees, its records of
-    /// the sessions holding each and pi's records of their quests
-    /// under it and not under its own state home, and judges by them a run
-    /// another machine's agent asks in one: such a run is refused
-    /// where a quest of the tree isn't shared with that machine, and
-    /// none is spared its fence on their word, nor is a run asked at
-    /// the node's own socket named a quest by them. A unit says it
-    /// as `MYCELIUM_HARNESS_STATE` in the node's environment, which a
-    /// build from before this flag reads past. Told of none, the
-    /// node reads its own state home.
-    #[arg(long, value_name = "DIR")]
-    harness_state: Option<PathBuf>,
+    #[command(flatten)]
+    harness: HarnessFlags,
     #[command(flatten)]
     after_boot: AfterBootAsked,
     /// The socket this machine's own health daemon answers on in the
@@ -5034,7 +5022,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // the one written from them: its names are weighed by the ways.
     let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
     builds.linked = linked_by(&store, &membership.machine);
-    let trees = place::trees(node.harness_state.as_deref(), &machine);
+    let trees = place::trees(node.harness.harness_state.as_deref(), &machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
         scratch: Some(shares.scratch.clone()),
@@ -5131,6 +5119,7 @@ fn builds_given(node: &Node, state: &Path, realm: &str, machine: &str) -> myceli
     builds.keys = keys_given(&node.take_key);
     builds.counted = node.start_counted;
     builds.own.clone_from(&node.own_build);
+    builds.starts_under = node.harness.link(machine);
     builds
 }
 

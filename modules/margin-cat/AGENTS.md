@@ -530,13 +530,28 @@ Joel, 2026-12-15 19:39Z: "he just starees at me". Sat by her it faced out of the
 him all through her answer. It now sits turned three quarters her way (`puppySettling`),
 and no drawing of its visit has it square on to him.
 
+Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
+drawing held and then swapped for the next: it stood, held one bow most of a second, was
+sat a frame later and sat frozen a second more, then faced the other way mid-trot. Now it's
+brought from each into the next, as he asked of everything on 14 Dec ("things don't ever
+just pop into view, I want them to be brought in"): it goes down into the bow through two
+drawings and wags in it, comes up through a stand to sit, looks up after her as she hops,
+wags where it sits as she flicks an ear, then gets up, turns about in a drawing of its own
+shown each way, and trots off. By her no drawing of it shows a third of a second, and none
+under two frames.
+
 - Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
   facing the cat"
-- Held by `margin-cat-puppy.qml`: "it bows as the cat eyes it, as long as the cat thinks
-  besides"
-- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits, the puppy sitting"
-- Held by `margin-cat-puppy.qml`: "then it turns and trots back behind the edge as the cat
-  watches"
+- Held by `margin-cat-puppy.qml`: "it goes down into its bow as the cat eyes it and wags
+  there, as long as she thinks"
+- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits; it gets up, sits
+  and looks up after her"
+- Held by `margin-cat-puppy.qml`: "and flicks an ear after, the puppy wagging where it sits"
+- Held by `margin-cat-puppy.qml`: "by the cat no drawing of it is held a third of a second,
+  nor under two frames"
+- Held by `margin-cat-puppy.qml`: "then it gets up, turns about and trots back behind the
+  edge as the cat watches"
+- Held by `margin-cat-puppy.qml`: "turning where it stood, moved not a cell until it trots"
 - Held by `margin-cat-puppy.qml`: "the cat never leaves its seat"
 - Held by `margin-cat-puppy.qml`: "all its visit it's side on or turned her way, never sat
   square on to Joel"
@@ -883,7 +898,13 @@ does: turned about for two frames, half round for four, then her stand or the st
 goes on from. On a window's side too: set off again the other way along it, she was
 mirrored head for tail as she climbed; she holds there a turn's time now
 (`MarginCatFalls.js`'s `turnsBack()`), turned about with her feet to the window, then half
-round, then climbs. Only between a side and the level does she still twist, as she comes
+round, then climbs. At the foot of a side over a ledge, where there's no climb left and
+she goes straight into her step down off it, she was still mirrored into it, head up to
+head down; she turns about there first now. And in a lane as wide as she is, as his
+laptop's are, she hangs by a side of each window along it: set off again there she was
+taken for a cat on the other window's side, flipped belly for back in the one frame, and
+climbed that. She keeps the side she's drawn turned to (`MarginCatFalls.js`'s
+`holding()`). Only between a side and the level does she still twist, as she comes
 onto it or off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
 gets off began on her feet in the one frame, with no getting up: she turns there first,
 as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
@@ -977,6 +998,10 @@ before she walks along it (`lands()`).
   she climbs on"
 - Held by `margin-cat-journeys.qml`: "as in every journey thrown at it that's turned back
   on a side"
+- Held by `margin-cat-journeys.qml`: "set off again up a lane her width she keeps her side
+  of it, turning about there"
+- Held by `margin-cat-journeys.qml`: "and at a side's foot, head up, she turns about before
+  she steps down off it"
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
@@ -1400,6 +1425,24 @@ her pace, and the walk or climb either side of it doesn't ease to a stop.
 A drawing set against a corner has her square over the window's, so a case that keeps her
 out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
 
+Down a side she went on past where it ends, on the air beside the gap under its window,
+then let go stiff, slid level through the air and walked on. She now climbs down only as
+far as the side goes. From there to the ledge under it, her own height below, or from
+beside a ledge level with her across a lane no wider than she is, she steps down onto it in
+three drawings she had, each planted where it's drawn and never slid (`Posed.alights`): she
+dives off the side, reaches for the ledge with her forepaws and lands on it crouched.
+Climbed down to in her stride, it takes her as long as that much ground at her pace and
+she walks on; from a stand she lands first.
+
+The same way taken up was as stiff: off the end of a ledge in a gap she slid out level
+through the air, snapped upright beside the gap with nothing to cling to and climbed from
+there. She now reaches up onto the side over the ledge in four drawings she had, each
+planted (`Posed.boards`): stretched out past the ledge's end, upright with her belly to
+the side and never her back, reaching for it, then on it in a stride of her climb. She
+goes out and comes upright before she goes up, so nothing of her crosses the corner of the
+window over her, and walked up to in her stride it's at her pace. Only a gap no taller
+than she is, as his laptop has, is taken so.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
@@ -1409,10 +1452,14 @@ out of a window's face judges those frames by her ink (`tests/Seated.js`'s `face
 - Owed since 2026-12-15: a floating window's sides, a corner she's set off again from
   midway round, a corner grabbed as she falls and a top's end with less than her length of
   side under it are still gone round in the old turned drawings.
-- Owed since 2026-12-15: "when she climbs down the side of something and drops to a window
-  below, it looks very sloppy": she lets go of the side stiff, slides level through the air
-  and walks on with no landing. She's to gather on the side, reach across to the window
-  below and land on it, in drawings of their own.
+- Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
+  it, planted, at her pace"
+- Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches
+  up, planted, at her pace"
+- Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
+  to from a crouch on it, and a side with less than her height of it over a ledge, or over
+  a gap taller than she is, she still leaps onto level. Whether her step down and her reach
+  up look right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
   puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she

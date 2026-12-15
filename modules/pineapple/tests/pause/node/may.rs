@@ -41,7 +41,7 @@ fn a_machine_asked_before_and_then_out_of_reach_may_hold_the_stop_from_the_ask_b
 }
 
 #[test]
-fn a_first_ask_that_never_ran_and_went_unnoted_says_nothing_of_the_machine_holding_the_stop() {
+fn a_first_ask_that_never_ran_and_went_unnoted_is_told_flat_and_as_one_that_may_hold_it_after() {
     let state = scratch("node-may-first-unnoted");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["macbook"]);
@@ -147,7 +147,11 @@ fn two_machines_behind_a_lock_that_cant_be_opened_are_each_journalled_once_withi
         })
         .collect();
     assert_eq!(
-        (told, after),
+        (
+            told,
+            after,
+            (runs_on(&here, "alpha"), runs_on(&here, "bare"))
+        ),
         (
             vec![
                 (format!("<4>couldn't give alpha {stop}"), true),
@@ -157,11 +161,14 @@ fn two_machines_behind_a_lock_that_cant_be_opened_are_each_journalled_once_withi
                 ),
             ],
             Vec::<String>::new(),
+            (1, 1),
         ),
-        "a lock that can't be opened is journalled once for each machine owed, each \
-         with what the record says of it, though the two fail in the same words: a \
-         machine's lines are rationed apart from another's. Asked again a minute \
-         on and failing so again, neither is told more within its hour"
+        "a lock that can't be opened is journalled once for each machine owed, none \
+         of them asked, each with what the record says of it alone, though the two \
+         fail in the same words: the one no ask reached flat, and the one an ask may \
+         have reached as a machine that may hold the stop from it. A machine's lines \
+         are rationed apart from another's, and the look a minute on tells neither \
+         more within its hour"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -194,60 +201,19 @@ fn a_machine_out_of_reach_again_after_an_ask_that_may_have_landed_is_held_back_a
         opens.to_owned()
     };
     assert_eq!(
-        (opens(&first), opens(&second), third),
+        (opens(&first), opens(&second), third, runs_on(&here, "bare")),
         (
             stop.clone(),
             format!("{stop}, which it may hold from this ask"),
             Vec::<String>::new(),
+            3,
         ),
         "a machine no run reaches is told flat; one whose run dropped once it began \
          as one that may hold the stop from that ask; and one no run reaches again \
          is told nothing more within the hour, its reason being the first line's: \
          a failure's lines are rationed by its reason alone, and the line before \
-         already said the machine may hold the stop"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_lock_that_cant_be_opened_is_told_of_each_machine_with_what_the_record_says_of_it() {
-    let state = scratch("node-may-shut-each");
-    let (mut here, mut carrier) = pressed_alone(&state, 1);
-    let named = naming(&["alpha", "bare"]);
-    // The first is asked by a run that never runs, and the other by
-    // one whose link drops once it began.
-    here.unreached = Some("machine=alpha");
-    here.dropped = Some("machine=bare");
-    let asked = look(&mut carrier, &named, &state, 1_000, &mut here);
-    shut(&state);
-
-    let unopened = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
-
-    let told: Vec<(&str, bool)> = unopened
-        .iter()
-        .map(|one| {
-            let why = one.failed.as_deref().unwrap_or_default();
-            let shut = why.starts_with("couldn't hold the pause's folder to ask it to stop: ");
-            (one.machine.as_str(), shut)
-        })
-        .collect();
-    assert_eq!(
-        (
-            landed(&asked),
-            told,
-            landed(&unopened),
-            (runs_on(&here, "alpha"), runs_on(&here, "bare")),
-        ),
-        (
-            vec![Landed::No, Landed::MayThis],
-            vec![("alpha", true), ("bare", true)],
-            vec![Landed::No, Landed::MayBefore],
-            (1, 1),
-        ),
-        "a lock that can't be opened is told of each machine owed the stop, none \
-         of them asked, and each with what the record says of it alone: the one \
-         no ask reached flat, and the one an ask may have reached as a machine \
-         that may hold the stop from it"
+         already said the machine may hold the stop. Each look sent its run, so it \
+         is the third's line that was held back and not its ask"
     );
     let _ = fs::remove_dir_all(&state);
 }

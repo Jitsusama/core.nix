@@ -13715,11 +13715,10 @@ impl<S: Store> Shared<S> {
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
-            taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             found_queue: self.found_queue.file.clone(),
-            ..facts::Sources::here()
+            ..facts::Sources::taking(&self.builds)
         };
         // Its room's minute is read from the kernel easing reads, so the
         // two judge this machine by the same pressure.
@@ -28220,6 +28219,7 @@ mod tests {
             linked: Arc::new(|_| false),
             own: None,
             counted: false,
+            starts_under: None,
             harness: crate::take::harness::Places {
                 profile: &crate::take::harness::HARNESS,
                 asks: beside("asks"),

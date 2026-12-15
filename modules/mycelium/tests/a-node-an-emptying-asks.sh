@@ -9,6 +9,9 @@
 # carry marked `carry-slow.QUEST` is taken and lands no session: it
 # writes only the file an arrival writes as it starts, saying it is
 # under way, as an arrival said `arriving` does of a session it moves.
+# One marked `carry-refuses.QUEST` is taken and lands none either: its
+# session says in the list that it refused it, since a time of its own
+# at each asking, as a session in a turn does.
 # A share refused says why on stderr, after a line it printed, and one
 # marked `share-noted.QUEST`
 # says on stderr, after its answer, what of the scratch stays home. A
@@ -121,6 +124,18 @@ carry)
 		exit 1
 	fi
 	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -e "$WORK/carry-refuses.$quest" ]]; then
+		echo asked >>"$WORK/carry-refuses.$quest"
+		nth=$(wc -l <"$WORK/carry-refuses.$quest")
+		jq -c --arg quest "$quest" --arg to "$to" --argjson nth "$nth" '
+			.Ok.Sessions |= map(if .quest == $quest
+				then .presence.carry = {to: $to, at: "2026-01-02T03:04:05.000Z",
+					state: "refused", since: "2026-01-02T03:\($nth + 10):06.000Z",
+					why: "it is in a turn"}
+				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		exit 0
+	fi
 	if [[ -e "$WORK/carry-lost.$quest" ]]; then
 		exit 0
 	fi

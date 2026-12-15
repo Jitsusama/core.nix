@@ -186,6 +186,33 @@ fn golden_with(change: impl Fn(Thermostat) -> Option<Thermostat>) -> Network {
     network
 }
 
+/// The golden record as a round says it when its thermostat stays silent,
+/// carrying the last reading it had, from before any act.
+fn silent() -> Network {
+    golden_with(|said| {
+        Some(Thermostat {
+            answering: false,
+            ..said
+        })
+    })
+}
+
+/// The golden record as rounds list no thermostat device: one that
+/// couldn't read eero's record, listing only the modem and the switch, and
+/// one where eero lists the thermostat off the network.
+fn unlisted() -> [Network; 2] {
+    let [mut unread, mut away] = [golden(), golden()];
+    unread
+        .devices
+        .retain(|device| device.source != crate::sources::eero::NAME);
+    away.devices.retain(|device| device.id != THERMOSTAT);
+    assert!(
+        !unread.devices.is_empty() && away.devices.len() > unread.devices.len(),
+        "an unread round lists its modem and switch, and one off the network its other devices"
+    );
+    [unread, away]
+}
+
 /// Whether the served thermostat answers, and the heat it's said to hold.
 fn thermostat_now(served: &Served) -> Option<(bool, Option<f64>)> {
     served
@@ -203,6 +230,15 @@ fn thermostat_now(served: &Served) -> Option<(bool, Option<f64>)> {
 fn a_change_is_kept_over_a_round_in_its_own_second() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
+    // A tie only while the golden record read its thermostat at READ_AT.
+    assert_eq!(
+        served.house().and_then(|house| {
+            let mut devices = house.devices.into_iter();
+            devices.find_map(|device| device.thermostat?.read_at)
+        }),
+        Some(READ_AT),
+        "the golden record no longer reads its thermostat at READ_AT"
+    );
     served.mended(
         THERMOSTAT,
         Mend::Thermostat(Box::new(heat_set(21.5, READ_AT))),
@@ -211,7 +247,7 @@ fn a_change_is_kept_over_a_round_in_its_own_second() {
     assert_eq!(
         thermostat_now(&served),
         Some((true, Some(21.5))),
-        "a round in the change's own second served the old heat, or as not answering"
+        "a round in the change's own second served the old heat"
     );
 }
 
@@ -223,15 +259,8 @@ fn a_change_is_kept_said_not_answering_while_the_thermostat_stays_silent() {
         THERMOSTAT,
         Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
     );
-    // A silent round carries the last reading it had, from before the act.
-    let silent = golden_with(|said| {
-        Some(Thermostat {
-            answering: false,
-            ..said
-        })
-    });
     for round in ["first", "second"] {
-        served.network(&silent);
+        served.network(&silent());
         assert_eq!(
             thermostat_now(&served),
             Some((false, Some(21.5))),
@@ -241,14 +270,9 @@ fn a_change_is_kept_said_not_answering_while_the_thermostat_stays_silent() {
 }
 
 #[test]
-fn a_change_says_a_silent_thermostat_answers_until_the_next_round() {
+fn a_change_says_a_silent_thermostat_answers_at_once() {
     let served = serving(Some(Words::launchers()));
-    served.network(&golden_with(|said| {
-        Some(Thermostat {
-            answering: false,
-            ..said
-        })
-    }));
+    served.network(&silent());
     served.mended(
         THERMOSTAT,
         Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
@@ -262,27 +286,43 @@ fn a_change_says_a_silent_thermostat_answers_until_the_next_round() {
 
 #[test]
 fn a_change_is_kept_through_a_round_that_lists_no_such_device() {
-    let served = serving(Some(Words::launchers()));
-    served.network(&golden());
-    served.mended(
-        THERMOSTAT,
-        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
-    );
-    // A round that couldn't read eero's record lists no devices at all.
-    let mut unread = golden();
-    unread.devices.clear();
-    served.network(&unread);
-    served.network(&golden_with(|said| {
-        Some(Thermostat {
-            answering: false,
-            ..said
-        })
-    }));
-    assert_eq!(
-        thermostat_now(&served),
-        Some((false, Some(21.5))),
-        "a round that listed no devices lost the change"
-    );
+    for round in unlisted() {
+        let served = serving(Some(Words::launchers()));
+        served.network(&golden());
+        served.mended(
+            THERMOSTAT,
+            Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+        );
+        served.network(&round);
+        served.network(&silent());
+        assert_eq!(
+            thermostat_now(&served),
+            Some((false, Some(21.5))),
+            "a round that didn't list the thermostat lost the change"
+        );
+    }
+}
+
+// The act's write can take seconds, so a round that lists no thermostat
+// may be served while it runs: the change it ends with is kept for the
+// next round that lists the thermostat, not lost.
+#[test]
+fn a_change_done_while_no_such_device_is_listed_is_kept_for_its_return() {
+    for round in unlisted() {
+        let served = serving(Some(Words::launchers()));
+        served.network(&round);
+        served.mended(
+            THERMOSTAT,
+            Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+        );
+        let meanwhile = thermostat_now(&served);
+        served.network(&silent());
+        assert_eq!(
+            (meanwhile, thermostat_now(&served)),
+            (None, Some((false, Some(21.5)))),
+            "a change done while the thermostat went unlisted was served unlisted, or lost"
+        );
+    }
 }
 
 #[test]

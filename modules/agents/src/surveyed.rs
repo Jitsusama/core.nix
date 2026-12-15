@@ -955,6 +955,54 @@ mod tests {
         );
     }
 
+    // A watch let go took both headlines with it, so the first answer
+    // after a rest said Health unread until cadence answered again.
+    #[test]
+    fn a_headline_read_by_cadences_span_is_said_through_it_with_the_watch_let_go() {
+        let unread = (["\u{2026}"; 3].map(str::to_owned), json!("muted"));
+        let now = u64::try_from(contract::now_ms() / 1000).expect("a clock past 1970");
+        let hears = |inputs: &mut crate::inputs::Inputs, stands: Option<Stands>| {
+            for (place, count) in [("spec", "out"), ("asked", "off")] {
+                let head = json!({"key": format!("head:{place}"), "unread": false, count: 3});
+                let head = stands.map(|stands| Headline { head, stands });
+                let told = Told::Cadence(Said::Head(place, head));
+                inputs.measured.hear(told, Instant::now());
+            }
+        };
+        let (made, until) = (now - 60, now + 320);
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(2));
+        hears(&mut inputs, Some(Stands::Span { made, until }));
+        let watched = healths_lines(&inputs);
+        assert_ne!(watched, unread, "both headlines read, Health says them");
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            watched,
+            "the watch let go, the next ask's first answer says what the last watch's did"
+        );
+        let (made, until) = (now - 400, now - 20);
+        hears(&mut inputs, Some(Stands::Span { made, until }));
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "past the second cadence let its reading stand until, it is no reading"
+        );
+        hears(&mut inputs, Some(Stands::Watched));
+        assert_ne!(
+            healths_lines(&inputs),
+            unread,
+            "one with no span is read while watched"
+        );
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "and is no reading once its watch is let go, having stood only by it"
+        );
+    }
+
     #[test]
     fn past_the_wait_a_cadence_unread_leaves_open_works_count_a_floor() {
         let mut inputs = well_but_for_cadence();
