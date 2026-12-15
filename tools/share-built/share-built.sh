@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# What this store built of a kept main's checks that other checks build
-# on, handed to a command that puts it where other machines fetch it.
+# What this store built of all that a kept main's checks build on, handed
+# to a command that puts it where other machines fetch it.
 #
 # A gate on a machine that holds none of its base's outputs builds them
 # before its own: on 13 December a head that moved nothing of mycelium
@@ -12,16 +12,23 @@
 #   bash tools/share-built/share-built.sh --build MAIN -- PUSH [WORD...]
 #
 # MAIN is a commit whose checks changed-checks kept here, as a gate's base
-# or a keeper's main. Of the derivations that record names, this takes
-# those another of them builds on, itself or through what it builds on,
+# or a keeper's main. This takes every derivation one that record names
+# builds on, itself or through what it builds on, named there or not,
 # which is what a later gate would build before its own: a package a
-# check builds on, never a check nothing reads. With --build it first
-# builds those of them the store lacks, as a keeper does for the newest
-# main. It then runs PUSH with, as its last words, each of their outputs
-# this store built itself and hasn't handed on before, a few at once.
+# check builds on, a crate built apart or a unit's file beneath it, never
+# a check nothing reads. Until 15 December it took only those the record
+# names, and of 202 derivations one gate built on a lent machine 61 were
+# its base's own, 43 of them such unnamed ones no machine ever handed on.
+# With --build it first builds those the record names that the store
+# lacks, as a keeper does for the newest main, whose builds make what
+# lies beneath them. It then runs PUSH with, as its last words, each of
+# their outputs this store built itself and hasn't handed on before, a
+# few at once, leaving out one past 256 MiB, which a system's image or
+# closure is and a package isn't.
 #
 # It ends 0 whatever PUSH or the store does, and says one line of what
-# was handed on or why nothing was: no gate waits on it and none fails
+# was handed on or why nothing was, and how many it left out for their
+# size where any: no gate waits on it and none fails
 # by it. A path PUSH carried is kept in a file under the state folder
 # and never handed on twice; one it didn't carry goes again at a later
 # run. Its help and failures take the shape every command of ours does
@@ -65,12 +72,14 @@ push=("$@")
 short=${main:0:12}
 
 # How long the pushes of one run and a keeper's build may take, in
-# seconds, and how many outputs PUSH is handed at once, which a caller
-# sets otherwise in its environment.
+# seconds, how many outputs PUSH is handed at once, and the largest
+# output handed on, in MiB, which a caller sets otherwise in its
+# environment.
 within=${SHARE_BUILT_WITHIN:-120}
 builds_within=${SHARE_BUILT_BUILDS_WITHIN:-1800}
 at_once=${SHARE_BUILT_AT_ONCE:-8}
-for bound in "$within" "$builds_within" "$at_once"; do
+largest=${SHARE_BUILT_LARGEST:-256}
+for bound in "$within" "$builds_within" "$at_once" "$largest"; do
   [[ $bound =~ ^[1-9][0-9]*$ ]] ||
     usage "takes whole numbers above 0 as its SHARE_BUILT_ bounds, not $bound"
 done
@@ -120,17 +129,20 @@ named=$(
 [ -n "$named" ] ||
   said "handed on nothing: this store holds none of the derivations $short's record names"
 
-# Those another of them builds on: what they refer to, all that builds
-# on, and of that the ones the record names. Three asks of the store
+# All that one of them builds on: what they refer to, and all that
+# builds on, the record's own among it or not. Three asks of the store
 # for them all, where asking each who refers to it took 90 ms apiece.
 referred=$(asked nix-store --query --references <<< "$named")
 inputs=$(grep '\.drv$' <<< "$referred" | sort -u || true)
-beneath=$(asked nix-store --query --requisites <<< "$inputs")
-built_on=$(grep -xFf <(printf '%s\n' "$named") <<< "$beneath" | sort -u || true)
-[ -n "$built_on" ] ||
+beneath=$(asked nix-store --query --requisites <<< "$inputs" | grep '\.drv$' | sort -u || true)
+[ -n "$beneath" ] ||
   said "handed on nothing: none of the derivations $short's record names builds on another"
 
-if [ -n "$build" ]; then
+# A keeper builds those of them the record names, whose builds make
+# what lies beneath them as they go: one beneath that no named one
+# reaches is a named one's own, which is no input of a later gate.
+built_on=$(grep -xFf <(printf '%s\n' "$named") <<< "$beneath" || true)
+if [ -n "$build" ] && [ -n "$built_on" ]; then
   # A keeper builds the newest main alone, so a build is given half an
   # hour, past which a newer main is likelier to be asked for than this
   # one; mycelium, the longest, built in 922 s beside six others.
@@ -142,15 +154,25 @@ if [ -n "$build" ]; then
 fi
 
 # Their outputs the store holds, and of those the ones it built itself:
-# what it fetched lies where it was fetched from already.
-outputs=$(asked nix-store --query --outputs <<< "$built_on" | sort -u)
+# what it fetched lies where it was fetched from already. Nix says each
+# path, its bytes, and then how it is signed.
+outputs=$(asked nix-store --query --outputs <<< "$beneath" | sort -u)
 lacked=$(asked nix-store --check-validity --print-invalid -- <<< "$outputs")
 held=$(grep -vxFf <(printf '%s\n' "$lacked") <<< "$outputs" || true)
-built=$(asked nix path-info --sigs <<< "$held" |
-  awk '{ for (word = 2; word <= NF; word++) if ($word == "ultimate") print $1 }')
+sized=$(asked nix path-info --size --sigs <<< "$held" |
+  awk '{ for (word = 3; word <= NF; word++) if ($word == "ultimate") print $2, $1 }')
+# One past the largest size is left out and counted: the checks build on
+# a whole system's closure and on disk images too, which no gate fetches
+# and which would fill the place other machines fetch from.
+most=$((largest * 1024 * 1024))
+built=$(awk -v most="$most" '$1 <= most { print $2 }' <<< "$sized")
+over=$(awk -v most="$most" '$1 > most' <<< "$sized" | wc -l)
+left_out=''
+if [ "$over" -gt 0 ]; then left_out=", leaving out $over past $largest MiB"; fi
 unsent=$(grep -vxFf "$handed" <<< "$built" | grep . || true)
 [ -n "$unsent" ] ||
-  said "handed on nothing: this store built nothing of $short's that it hasn't handed on"
+  said "handed on nothing: this store built nothing of $short's that it hasn't" \
+    "handed on$left_out"
 mapfile -t shared <<< "$unsent"
 count=${#shared[@]}
 
@@ -185,6 +207,6 @@ while [ "$offered" -lt "$count" ]; do
     why="${push[0]} didn't end within $within s"
   fi
 done
-[ -n "$why" ] || said "handed on $count of $short's outputs this store built"
+[ -n "$why" ] || said "handed on $count of $short's outputs this store built$left_out"
 said "handed on $carried of $short's $count outputs this store built; $why, so the rest are" \
-  "dropped until a later run"
+  "dropped until a later run$left_out"

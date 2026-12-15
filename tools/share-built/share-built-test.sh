@@ -284,4 +284,4 @@ run main -- push
 SHARE_BUILT_AT_ONCE=0 run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to hand on none at once"
 SHARE_BUILT_LARGEST=large run "$main" -- push
-[ "$status" = 64 ] || fail "share-built exited $status, not 64, given a largest size that is no number"
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, given a largest size no number"
