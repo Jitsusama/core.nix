@@ -1,11 +1,11 @@
 //! A presence file that names a machine, under a name that is not
 //! its session's own, in a presence folder of the account's alone.
 //! The store finds a carried presence again by its session's name
-//! alone, so one under another name, read as a presence, is one
-//! nothing ends, and holds the name it sits under against that
-//! name's own session. No end of a link writes one so: it stands for
-//! no session and holds no place, in the folder's reading and where
-//! the store asks for a presence by its name.
+//! alone, so one under another name, were it read as a presence,
+//! would be one nothing ends, and would hold the name it sits under
+//! against that name's own session. No end of a link writes one so:
+//! it stands for no session and holds no place, in the folder's
+//! reading and where the store asks for a presence by its name.
 //!
 //! Each case lays such files by hand, saying a session of skiff's:
 //!

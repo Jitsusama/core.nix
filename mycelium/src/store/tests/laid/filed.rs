@@ -181,7 +181,8 @@ fn a_message_held_already_is_filed_no_second_time_and_one_held_nowhere_is() {
 
 // What says a line was filed is a word only a node writes: in a
 // closed folder a line another account lays at the top saying so is
-// no message and is not listed; the same line without it is listed.
+// no message, and once read as none is not listed; the same line
+// without it, of a sender held here, is listed still.
 #[test]
 fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
     let (_dir, store, messages, _own) = worker_store();
@@ -206,9 +207,9 @@ fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
 // was filed as the filing said, and nothing is written into its
 // day's folder.
 //
-// The file that stands is one of a sender no presence holds here,
-// so it is no message before the filing; with its copy kept it
-// reads as the line filed.
+// The file that stands is another account's, of a sender no
+// presence holds here, so it is no message before the filing; with
+// its copy kept it reads as the line filed.
 #[test]
 fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_still() {
     let (_dir, store, messages, own) = worker_store();
@@ -237,9 +238,10 @@ fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_sti
     );
 }
 
-// A pin of what the folders keep of a line filed anew, in a closed
-// folder and in one of the account's alone: it reads back saying it
-// was filed, by its id and in its day's file, and is listed.
+// A pin of what the folders keep of a line filed anew that says it
+// was filed, in a closed folder and in one of the account's alone:
+// it reads back as it was given, by its id and in its day's file,
+// and is listed.
 #[test]
 fn a_line_filed_anew_reads_back_as_filed_and_is_listed() {
     let (_dir, closed, messages, _own) = worker_store();
