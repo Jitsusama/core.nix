@@ -36,6 +36,10 @@ area, each a module of `tests.rs` that shares its helpers:
 - `cells.rs`: a read of this machine's cells refused for who asks
   it, as the node's log tells of it: that it was refused and why, in
   the node's own fixed words, which name no hold.
+- `client.rs`: no cases of its own: the client every file here asks
+  the worker socket through, as a worker's session does. It connects
+  once the node has bound the socket, waiting ten seconds at most,
+  says a line and reads the next.
 - `elsewhere.rs`: which machine a quest was read from, said to a
   room's session. On the quest's own answer where another machine
   answered it, by the name the link knows that machine by; and in the
