@@ -300,7 +300,7 @@ mod tests {
     impl Processes {
         fn new(case: &str) -> Processes {
             let folder =
-                std::env::temp_dir().join(format!("ostioles-{case}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("ostioles-c-{case}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&folder);
             std::fs::create_dir_all(&folder).expect("the processes' folder is made");
             Processes(folder)

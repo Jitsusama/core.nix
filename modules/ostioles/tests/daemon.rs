@@ -1205,6 +1205,12 @@ fn a_show_naming_a_window_goes_to_it() {
     until("the window named never said the cell alone", || {
         running.showing("R8ZT4C") == [earlier.key()]
     });
+    running.shows("R8ZT4C", Some(&earlier.key()));
+    assert_eq!(
+        running.told(&format!(" in \"{}\"", earlier.key())),
+        2,
+        "each show passed on is a line of the journal, a second in the minute too"
+    );
 }
 
 #[test]

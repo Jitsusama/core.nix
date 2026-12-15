@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
+use test_pace::Timed;
+
 use super::*;
 
 /// What a window standing in does with an ask.
@@ -25,9 +27,10 @@ enum Does {
     HangsUpAfter(Duration),
 }
 
-/// A folder of windows' sockets, a case's own.
+/// A folder of windows' sockets, a case's own: the name is this
+/// file's, so no case of another's in the same process shares it.
 fn sockets(case: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("ostioles-{case}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("ostioles-p-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("the windows' folder is made");
     folder
@@ -127,15 +130,18 @@ fn answered(show: impl FnOnce() -> Value + Send + 'static) -> Option<Value> {
 #[test]
 fn with_no_window_open_a_show_is_refused_at_once() {
     let sockets = sockets("none-open");
+    let asked = json!({"ask": "show", "address": "K7QF2M"});
+    // A wait no case's patience outlasts, so one that waited it out
+    // before it refused is none answered.
+    let an_hour = Duration::from_secs(3600);
 
-    let said = shown(
-        &sockets,
-        &[],
-        &json!({"ask": "show", "address": "K7QF2M"}),
-        WAITS,
+    let said = answered(move || shown(&sockets, &[], &asked, an_hour));
+
+    assert_eq!(
+        said.as_ref().map(code_of),
+        Some(&json!("no-window")),
+        "with no window to wait on, the show waited: {said:?}"
     );
-
-    assert_eq!(code_of(&said), "no-window", "{said}");
 }
 
 #[test]
@@ -405,6 +411,34 @@ fn a_window_that_says_what_is_no_answer_is_too_slow_and_no_other_is_tried() {
 }
 
 #[test]
+fn a_line_that_is_no_answer_is_read_past_for_the_one_that_is() {
+    let answer = "{\"id\":1,\"shown\":{\"window\":\"window:11\",\"state\":\"shown\"}}\n";
+    let before = [
+        ("past-unread", "\u{0}\u{1}\n"),
+        (
+            "past-anothers",
+            "{\"id\":7,\"shown\":{\"window\":\"window:7\"}}\n",
+        ),
+        ("past-no-id", "{\"shown\":{\"window\":\"window:7\"}}\n"),
+        ("past-no-object", "[1]\n"),
+    ];
+    for (case, first) in before {
+        let sockets = sockets(case);
+        let said = format!("{first}{answer}").into_bytes();
+        let _first = window(&sockets, 11, Does::SaysRaw(said));
+        let asked = json!({"ask": "show", "address": "K7QF2M"});
+
+        let said = answered(move || shown(&sockets, &[on(11, "B3QV1X")], &asked, WAITS));
+
+        assert_eq!(
+            said,
+            Some(json!({"shown": {"window": "window:11", "state": "shown"}})),
+            "{case}: the line before its answer was taken for it, or as its end"
+        );
+    }
+}
+
+#[test]
 fn a_socket_that_takes_no_connection_is_too_slow() {
     use std::os::fd::AsRawFd;
 
@@ -428,6 +462,11 @@ fn a_socket_that_takes_no_connection_is_too_slow() {
         Some(&json!("too-slow")),
         "a socket whose queue is full was waited on for ever: {said:?}"
     );
+    let words = said.as_ref().map(words_of).unwrap_or_default();
+    assert!(
+        words.contains("window:11 didn't take the show of K7QF2M"),
+        "a window that took no connection is said to have taken the show: {words}"
+    );
 }
 
 #[test]
@@ -440,15 +479,16 @@ fn every_window_tried_shares_the_one_wait() {
     let _second = window(&sockets, 12, Does::SaysNothing);
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
-    let began = Instant::now();
+    let one_wait = Duration::from_millis(1500);
+    let step = Timed::start().short_of(Duration::from_millis(2500));
 
-    let said = shown(&sockets, &windows, &asked, Duration::from_millis(1500));
+    let said = shown(&sockets, &windows, &asked, one_wait);
 
     assert_eq!(code_of(&said), "too-slow", "{said}");
     assert!(
-        began.elapsed() < Duration::from_millis(2200),
-        "the second window was given a wait of its own: {} ms in all",
-        began.elapsed().as_millis()
+        step.within(one_wait),
+        "the second window was given a wait of its own: it {}",
+        step.said(one_wait)
     );
 }
 
