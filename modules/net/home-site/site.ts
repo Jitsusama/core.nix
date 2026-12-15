@@ -46,16 +46,26 @@ const heard = new Heard();
 const away = new Away();
 
 /**
- * Whether the house holds no device the page draws, as in net's first minute, when it tells
- * every kind empty, or a round before eero has written: what is open is kept through it.
+ * Whether what is open is kept though its row isn't drawn. It is while the house holds no
+ * device the page draws, as in net's first minute, when it tells every kind empty, or a round
+ * before eero has written. It is too while the consoles away aren't drawn, their watch stale or
+ * not yet told whole again, for a device open that isn't among the places, which may be one of
+ * them: it opens again with its address kept once they are, and shuts if they come without it.
  */
-function placeless(): boolean {
-  return house === undefined || house.places.length === 0;
+function hides(): boolean {
+  if (house === undefined || house.places.length === 0) {
+    return true;
+  }
+  const [open] = walk.path;
+  return away.holds(
+    open,
+    house.places.map((each) => each.id),
+  );
 }
 
 // The row the reader is on and the rows opened in place are the walk's, as every outline's
 // are; it asks the page only how its rows are written and what the address says.
-const walk = new Walk(tree, { draw: drawRows, hides: placeless, follows });
+const walk = new Walk(tree, { draw: drawRows, hides, follows });
 
 /** Says at the foot whether the house is live and since when, then what the page did. */
 function sayWhen(): void {
@@ -257,13 +267,26 @@ addEventListener("hashchange", () => {
 // watch in how the page stands, saying of the consoles away only that they aren't shown.
 let devices: Held | undefined;
 
-/** The house again from what both watches hold, drawn. */
+// The frame the house is next drawn in, once both watches have spoken, or none asked for.
+let drawing = 0;
+
+/**
+ * The house again from what both watches hold, drawn once in the next frame however many of
+ * them moved before it, as the network page draws: a console crossing from the devices to the
+ * consoles away comes as a change on each watch, and where both come inside one frame it is
+ * drawn in one place or the other, never gone between, so what is open in it stays open.
+ */
 function told(): void {
-  if (devices === undefined) {
+  if (devices === undefined || drawing !== 0) {
     return;
   }
-  house = houseOf(devices.all(), away.now(awayWatch.held.all()));
-  draw();
+  drawing = requestAnimationFrame(() => {
+    drawing = 0;
+    if (devices !== undefined) {
+      house = houseOf(devices.all(), away.now(awayWatch.held.all()));
+      draw();
+    }
+  });
 }
 
 const awayWatch = follow(

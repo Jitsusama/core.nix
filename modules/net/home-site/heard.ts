@@ -104,6 +104,15 @@ class Away {
     return this.drawn() ? held : [];
   }
 
+  /**
+   * Whether a device open, `open` of the places drawn, `ids`, is kept open though its row isn't
+   * drawn: only while what the watch holds isn't drawn, as the device may be a console away
+   * that comes back once it is. Once it is drawn, a device it doesn't hold either is gone.
+   */
+  holds(open: string | undefined, ids: readonly string[]): boolean {
+    return !this.drawn() && open !== undefined && !ids.includes(open);
+  }
+
   /** Whether what the watch holds has been drawn once since the page opened. */
   told(): boolean {
     return this.#told;
