@@ -7,10 +7,15 @@
 //! happened to read the rate. A list should be within the hour, so the
 //! target is none stale.
 //!
-//! The measure is made only where spend-watch's collection holds rent:
-//! a config that rents nothing has no list to go stale, and a line
-//! unjudged every hour there would leave the hour's fall measure
-//! unjudged for the week after it first showed (round 000526, F14, F22).
+//! No measure is made where spend-watch's collection reads and says it
+//! rents nothing: a config that rents nothing has no list to go stale,
+//! and a line unjudged every hour there would leave the hour's fall
+//! measure unjudged for the week after it first showed (round 000526,
+//! F14, F22). A collection that didn't read says no such thing, and
+//! neither does a hold that writes no rent and doesn't say it rents
+//! nothing: there the measure is made, unjudged, so a miss whose check
+//! names it stays held and an ask about it stays open until a list is
+//! read within the hour (round 000541, F1, F6, F16).
 
 use serde_json::{Map, Value};
 
@@ -50,9 +55,9 @@ const UNDATED: &str = "spend-watch dates no list of the rented machines";
 /// over an hour old at `now`, in seconds, by the line that says how old,
 /// or can't be dated. `collection` and `status` are spend-watch's
 /// `collection.json` and `status.json`. None, no measure at all, where
-/// the collection doesn't read or holds no rent. A heartbeat stale or
-/// missing, a watch on hold and rent unread leave it unjudged rather
-/// than in.
+/// the collection reads and says it rents nothing. A collection that
+/// doesn't read, a heartbeat stale or missing, a watch on hold and rent
+/// unread leave it unjudged rather than in.
 #[must_use]
 pub fn listed(
     collection: Option<&str>,
@@ -60,18 +65,39 @@ pub fn listed(
     now: i64,
     owner: &str,
 ) -> Option<Measure> {
-    let read = serde_json::from_str::<Value>(collection?).ok()?;
-    let rent = read.get("rent")?.as_object()?;
-    let judged = beating(status, now) && !held(&read) && summed(rent);
-    let behind = judged.then(|| match age(rent, now) {
-        Age::Undated => vec![UNDATED.to_owned()],
-        Age::Seconds(age) if age > WITHIN => vec![format!(
-            "the rented machines were last listed {} ago",
-            span(age / 60)
-        )],
-        Age::Seconds(_) => Vec::new(),
-    });
+    let read = collection.and_then(|text| serde_json::from_str::<Value>(text).ok());
+    let read = read.filter(Value::is_object);
+    let behind = match read.as_ref().map(|read| (read, rent_of(read))) {
+        Some((read, None)) if !unsaid(read) => return None,
+        Some((read, Some(rent))) if beating(status, now) && !held(read) && summed(rent) => {
+            Some(match age(rent, now) {
+                Age::Undated => vec![UNDATED.to_owned()],
+                Age::Seconds(age) if age > WITHIN => vec![format!(
+                    "the rented machines were last listed {} ago",
+                    span(age / 60)
+                )],
+                Age::Seconds(_) => Vec::new(),
+            })
+        }
+        _ => None,
+    };
     Some(of_watch(KEY, (SAYS, UNREAD), owner, behind))
+}
+
+/// The rent a collection holds, none where it holds none.
+fn rent_of(read: &Value) -> Option<&Map<String, Value>> {
+    let rent = read.get("rent")?.as_object()?;
+    Some(rent)
+}
+
+/// Whether a collection that holds no rent leaves unsaid whether its
+/// config rents: a hold's that doesn't say `rents` false. A watch built
+/// before unread rent writes no rent on hold and says no `rents`, which
+/// nothing tells from a hold over a config that rents nothing
+/// (spend-watch's guide), so rent is said unread there, as the agents
+/// daemon's reader says it.
+fn unsaid(read: &Value) -> bool {
+    held(read) && read.get("rents").and_then(Value::as_bool) != Some(false)
 }
 
 /// Whether a collection is a watch on hold's: by the key of its own, or
@@ -117,12 +143,17 @@ fn age(rent: &Map<String, Value>, now: i64) -> Age {
 
 /// `minutes` as a person reads them: minutes alone under two hours, and
 /// hours with what is left past them, since «4320 minutes» places
-/// nothing (round 000526, F26).
+/// nothing (round 000526, F26). No minutes are said where none are
+/// left, and one is said as one.
 fn span(minutes: i64) -> String {
-    if minutes < 120 {
-        format!("{minutes} minutes")
-    } else {
-        format!("{} hours {} minutes", minutes / 60, minutes % 60)
+    let said = |count: i64, of: &str| match count {
+        1 => format!("1 {of}"),
+        _ => format!("{count} {of}s"),
+    };
+    match (minutes / 60, minutes % 60) {
+        _ if minutes < 120 => said(minutes, "minute"),
+        (hours, 0) => said(hours, "hour"),
+        (hours, left) => format!("{} {}", said(hours, "hour"), said(left, "minute")),
     }
 }
 

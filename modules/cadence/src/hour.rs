@@ -1352,8 +1352,8 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-/// And, where it holds rent, whether the list of rented machines it prices rent from is over an
-/// hour old.
+/// And, unless it reads and says it rents nothing, whether the list of rented machines it prices
+/// rent from is over an hour old.
 fn spend_watch_measures() -> Vec<Measure> {
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
@@ -1362,7 +1362,8 @@ fn spend_watch_measures() -> Vec<Measure> {
 
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
 /// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
-/// budgets, and the one of the machines' list where the collection holds rent.
+/// budgets, and the one of the machines' list, left out only where the collection reads and says
+/// it rents nothing.
 fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
     let mut judged = vec![

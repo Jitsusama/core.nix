@@ -197,6 +197,11 @@ line "$listed" '    let hours = rent.get("hours").and_then(Value::as_array);'
 within "$collection" Collection '    pub hold: bool,' \
   '#[serde(skip_serializing_if = "std::ops::Not::not")];'
 line "$listed" '    read.get("hold").and_then(Value::as_bool) == Some(true)'
+# Whether a hold's config rents: one that doesn't say it rents nothing
+# and writes no rent leaves the measure unjudged, not unmade.
+within "$collection" Collection '    pub rents: Option<bool>,' \
+  '#[serde(skip_serializing_if = "Option::is_none")];'
+line "$listed" '    held(read) && read.get("rents").and_then(Value::as_bool) != Some(false)'
 within "$collection" Collection '    pub findings: Vec<Line>,'
 line "$listed" '    let findings = read.get("findings").and_then(Value::as_array);'
 derived "$collection" Line
