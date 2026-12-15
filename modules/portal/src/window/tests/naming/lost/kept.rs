@@ -1,0 +1,137 @@
+//! What he types while the session shown is waited for: it is
+//! kept, sent once a join made again shows something, and said
+//! unsent where the wait ends with none.
+
+use super::super::super::*;
+use super::super::{WAITING, its_join_ends, journalled, until_its_join_ends};
+use super::{
+    AGAIN, alone_on_a_gate_that_ends_with, its_join_is_lost, joined_by_a_way_that_shows_nothing,
+};
+
+/// What the line says first of what a wait keeps.
+const KEPT: &str = "kept to send";
+
+// What he types while a session's end or a join lost is waited out
+// went to a join that was gone with nothing said, and then was
+// said to go nowhere: a session that takes up newer tools is gone
+// for seconds, and he lost what he typed in them each time. It is
+// kept, and the line says so and then what it says of the wait.
+#[test]
+fn a_key_typed_while_an_end_is_waited_out_is_kept_and_said_so() {
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    opened.window.leaves = crate::chords::leaving(true);
+    opened.type_in("i");
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    opened.type_in("x");
+    let ended = "Gate on a Room ended";
+    let closes = "Esc, then :q closes";
+    notes(&opened, &[KEPT, ended, WAITING, closes]);
+    assert!(!in_normal(&opened), "a key kept took the keys");
+    // And so over a join lost, which no session's end explains.
+    let mut opened = alone_on_a_gate_that_ends_with(1);
+    opened.type_in("i");
+    its_join_is_lost(&mut opened, "Gate on a Room");
+    opened.type_in("x");
+    let lost = "the join to Gate on a Room ended";
+    notes(&opened, &[KEPT, lost, AGAIN]);
+}
+
+#[test]
+fn what_a_wait_keeps_is_sent_once_its_session_shows_again() {
+    let (heard, journal, folder) = crate::journal::tests::listening("kept");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    opened.type_in("i");
+    its_join_ends(&mut opened);
+    opened.type_in("on");
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+    let ended = Instant::now();
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait ended the window");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined(
+        "ROOMS1",
+        "echo rooms begun; read -r word; echo heard $word; sleep 30",
+    );
+    // A key typed once the join is made goes behind those kept,
+    // or after them once it shows: in his order either way.
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    opened.until("rooms begun");
+    let soon = ended + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
+    opened.until("heard on");
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].contains(" its join was sent ") && said[1].contains(" bytes typed in its wait\n"),
+        "what was kept and sent was journalled as {said:?}"
+    );
+    // The session began again as any does, and nothing is kept on.
+    let lasted = soon + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
+    notes(&opened, &["Rooms Link to Rooms began again"]);
+    opened.type_in("x");
+    notes(&opened, &["Rooms Link to Rooms began again"]);
+    crate::journal::tests::gone(&folder);
+}
+
+// A join that shows nothing has joined nothing, and what he types
+// to it went into a way that hung: it is kept as with no join,
+// and the turn at the wait's end says that none of it was sent.
+#[test]
+fn what_a_wait_keeps_for_a_join_that_shows_nothing_is_said_unsent_as_it_turns() {
+    let (heard, journal, folder) = crate::journal::tests::listening("unsent");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    opened.type_in("i");
+    its_join_ends(&mut opened);
+    joined_by_a_way_that_shows_nothing(&mut opened, "ROOMS1");
+    opened.type_in("xy");
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+    let passed = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, passed), None, "it ended the window");
+    assert_eq!(opened.asked(), ["join GATE01"], "it stayed on a blank join");
+    opened.hears_joined("GATE01", "echo the gate now; sleep 30");
+    opened.until("the gate now");
+    let unsent = "nothing kept was sent";
+    notes(
+        &opened,
+        &["Rooms Link to Rooms ended", unsent, ":bd 2 unlists it"],
+    );
+    let said: Vec<String> = (0..3).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[2].contains(" its join was sent none of 2 bytes typed in its wait\n"),
+        "what was kept and never sent was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// A wait keeps so much and no more: what is typed past it is said
+// to go nowhere, as all of it was before, and what is kept stays.
+#[test]
+fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
+    let (heard, journal, folder) = crate::journal::tests::listening("past");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    opened.type_in("i");
+    its_join_ends(&mut opened);
+    opened.type_in(&"x".repeat(1024));
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+    opened.type_in("y");
+    let sent = "nothing sent";
+    notes(&opened, &[sent, "Rooms Link to Rooms ended", WAITING]);
+    let ended = Instant::now();
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait ended the window");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined("ROOMS1", "echo rooms begun; sleep 30");
+    opened.until("rooms begun");
+    let soon = ended + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].contains(" its join was sent 1024 bytes typed in its wait\n"),
+        "what was kept and sent was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
