@@ -22,7 +22,7 @@ use carried::carried;
 pub use device::device;
 #[cfg(test)]
 pub use finding::find;
-pub use finding::find_at;
+pub use finding::{find_at, naming};
 #[cfg(target_os = "linux")]
 pub use uplink::uplink;
 
@@ -351,7 +351,7 @@ pub fn device_json(network: &Network, device: &Device) -> Value {
         "collected_at": network.collected_at,
         "device": device,
         "links": links,
-        "home": crate::home::line(device),
+        "home": crate::home::line(network, device),
     }))
 }
 
@@ -673,9 +673,11 @@ mod tests {
             Some(10),
             "{answer}"
         );
+        // Present and null, not left out, so a reader tells a device
+        // only on the network from an answer of a net without the field.
         assert_eq!(
-            answer["home"],
-            Value::Null,
+            answer.get("home"),
+            Some(&Value::Null),
             "an eero, only on the network, named a place in the house"
         );
         let thermostat = find(&network, "thermostat 1").expect("the thermostat");
