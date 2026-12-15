@@ -3397,10 +3397,10 @@ ShellRoot {
         // his keys were is read ahead of the telling: that launcher is
         // taken since the press, not there at it.
         const layersBeforeUntook = Sessions.layersTaken;
-        root.atUnhosted = () => Sessions.layerTook();
+        root.atUnhosted = () => Sessions.layerTook("the launcher");
         Sessions.goTo(untookSession);
         root.atUnhosted = null;
-        Sessions.layerLeft();
+        Sessions.layerLeft("the launcher");
         const untookPressFrom = Sessions.goingTo?.from?.layers;
         const untookPressTook = Sessions.goingTo?.app === untook;
         // A give-up none of the ask's ends no refusal, nor lets the press's

@@ -601,9 +601,9 @@ in
   go-to-brings-a-windowless-session-forward =
     goToCase "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
       ''
-        # The two surfaces he types in, read as text for where each tells
-        # the sessions it took the keys and gave them back.
-        cp ${../Launcher.qml} launcher-view.txt
+        # The talk line, read as text for where it tells the sessions it
+        # took the keys and gave them back; the pacing case reads the
+        # launcher's card for the same.
         cp ${../TalkLine.qml} talk-line-view.txt
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1

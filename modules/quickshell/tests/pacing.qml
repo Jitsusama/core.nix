@@ -790,9 +790,9 @@ QtObject {
         const wired = ["traces.began(\"act\", { key: choice.key ?? \"\", depth: held.length });"
                 + " if (feltTicking.running) feltWatch = Felt.picked(feltWatch,"
                 + " KeyTimes.lastInputHeard(), KeyTimes.now());",
-            "onCardUpChanged: { if (cardUp) { Sessions.layerTook();"
-                + " primeEnd(\"cut short by an opening\"); } else { Sessions.layerLeft();"
-                + " feltHeard(KeyTimes.now()); } }",
+            "onCardUpChanged: { if (cardUp) { Sessions.layerTook(\"the launcher\");"
+                + " primeEnd(\"cut short by an opening\"); } else {"
+                + " Sessions.layerLeft(\"the launcher\"); feltHeard(KeyTimes.now()); } }",
             "onOpenChanged: { let lapped = KeyTimes.now(); if (!open) feltHeard(lapped);",
             "function feltHeard(otherwise) { if (feltTicking.running) feltWatch ="
                 + " Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise); }"
