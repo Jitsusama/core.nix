@@ -1,0 +1,76 @@
+//! How often a show refused for who asked it is journalled: what
+//! is refused can ask without end, a pi session's command above
+//! all, and each ask was a line.
+
+use std::os::unix::net::UnixStream;
+use std::time::Instant;
+
+use super::super::pace::Pace;
+use super::super::show;
+use super::whose::{a_session_s, show as gate, unread, window};
+use super::*;
+use crate::journal::tests::{gone, listening, next};
+
+#[test]
+fn a_session_s_shows_asked_without_end_are_journalled_once_and_each_still_refused() {
+    let (heard, journal, folder) = listening("pa");
+    let state = State::of("pa");
+    let (_served, asks) = window(&state, a_session_s, journal);
+    let mut caller = caller(&state);
+    for ask in 0..20 {
+        let said = caller.ask(&gate());
+        let (code, _) = refusal(&said);
+        assert_eq!(code, "not-the-persons", "ask {ask} was answered {said}");
+    }
+    let first = next(&heard).unwrap_or_default();
+    let said = " to show GATE01: refused, it carries PI_BASH_CALL\n";
+    assert!(
+        first.contains(said),
+        "the first was journalled as {first:?}"
+    );
+    assert_eq!(next(&heard), None, "a second was journalled in its minute");
+    let told = asks.try_iter().count();
+    assert_eq!(told, 0, "the window was told of a session's show");
+    gone(&folder);
+}
+
+#[test]
+fn the_refusal_journalled_a_minute_on_says_how_many_went_unsaid_since() {
+    let (heard, journal, folder) = listening("pb");
+    let (near, _far) = UnixStream::pair().expect("two ends of a socket");
+    let pace = Pace::default();
+    let began = Instant::now();
+    let refuse = |whose: whose::Whose, seconds: u64| {
+        let by = whose(&near);
+        let why = by.refused.as_ref().expect("an asker that is refused");
+        let now = began + Duration::from_secs(seconds);
+        show::refused(&journal, &pace, &gate(), &by, why, now)
+    };
+    let _ = refuse(a_session_s, 0);
+    let first = next(&heard).unwrap_or_default();
+    let said = "GATE01: refused, it carries PI_BASH_CALL\n";
+    assert!(
+        first.contains(said),
+        "the first was journalled as {first:?}"
+    );
+    for second in 1..=7 {
+        let answer = refuse(a_session_s, second);
+        let code = &answer["error"]["code"];
+        assert_eq!(*code, "not-the-persons", "one unsaid was answered {answer}");
+    }
+    assert_eq!(next(&heard), None, "one was journalled within the minute");
+    // Another kind of refusal is held back by none of those.
+    let _ = refuse(unread, 8);
+    let other = next(&heard).unwrap_or_default();
+    let said = "GATE01: refused, it ended or can't be read\n";
+    assert!(
+        other.contains(said),
+        "another kind was journalled as {other:?}"
+    );
+    let _ = refuse(a_session_s, 60);
+    let next_said = next(&heard).unwrap_or_default();
+    let said = "GATE01: refused, it carries PI_BASH_CALL; \
+        7 more like it went unsaid since the last\n";
+    assert!(next_said.contains(said), "a minute on: {next_said:?}");
+    gone(&folder);
+}

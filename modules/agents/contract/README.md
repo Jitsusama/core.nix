@@ -755,14 +755,16 @@ says "…" while one of them is unread; Health says how many of its cells are st
 many of its machines are out of reach, and "…" with neither to say
 where the node has said no machine, or the network names any cell and
 the node's watch of its sessions has yet to answer or is away beside a
-node that answers, as Health's Cells reads that list; its names are Name, Shape and
+node that answers, as Health's Cells reads that list, or the node is
+away and that list was no reading as its watch went; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 as does one rent lists, or last listed, with no figure to say, whatever
-the node's record says of it,
+the node's record says of it, and any machine while rent says nothing
+of which are rented, the one rule Idle's amount reads its fold by,
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
 no `sessionsOver` that is an object: none is
@@ -770,7 +772,9 @@ a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
-only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
+only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
+(`spend:rent-note`) under it only where that rate is a floor, saying
+some of it has no rate, Rent
 Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then its costliest cells.
@@ -943,16 +947,26 @@ of what the cloud lists, which a lent machine rent doesn't list is no
 part of, and no sum over Machines' rows. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. Idle's fold says, after how many it holds and their cores, the sum
+way. Where spend-watch marks a rate as leaving out something its table
+has no rate for (`rent.unpriced` true for the whole, a machine's own
+`unpriced` for its row), the figure is a floor and wears a plus,
+"about $153+ an hour", never the bare figure: the headline's, built
+then from `rent.rate`, a machine's on its row, its page and its Rent,
+and Footprint's loose disks under the whole's mark. A key left out
+changes nothing said, since a build from before the keys writes none.
+Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
-list, or any machine there is one rent lists as stopped or with a rate
-that doesn't read, the sum would be short of it and is not said, and
+list, or any machine there is one rent lists as stopped, with a rate
+that doesn't read or with one marked `unpriced`, the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
-rent then lists no machine at all, as a watch on hold writes it: which
-of the fold is rented is not known there. That mark gives way first when the
+rent then says nothing of which machines are rented: written unread
+or with no hour and listing none, as a watch on hold writes it, or left
+out by a hold that doesn't say it rents nothing. Which of the fold is
+rented is not known there. Rent that summed its hours and listed no
+machine is a list of none however old, and rules out his own. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
 alone it would read as the fold unread. Where no rent is held, or none
 there is lent or was listed while rent is unread, or the sum comes to
@@ -986,12 +1000,15 @@ no word of rent is said either, and that row's side says nothing. A
 spend-watch on hold says so by `hold` at its collection's top, or, in a
 build from before that key, by its one finding keyed `held`; the
 daemon reads either. One whose config rents nothing writes no rent and
-says `rents` false, and reads as renting nothing. A hold that writes no
-rent and says no `rents` is a build's from before unread rent was
-written at all, which wrote none on hold whatever it rented: whether
-there is rent to read isn't known there, so Machines gives the fact
-Rent saying "…" with no note under it, rather than nothing as of an
-account that rents none. That older build wrote none either on a pass
+says `rents` false, and reads as renting nothing. Any other hold that
+writes no rent doesn't say whether there is rent to read: a build from
+before unread rent was written wrote none on hold whatever it rented,
+one from before the keys wrote none where it rented nothing, the two
+alike to a reader, and one that says `rents` true owes rent it left
+out. So Machines gives the fact Rent saying "…" with no note under it,
+the side chosen over nothing as of an account that rents none: a
+machine that rents nothing and comes up beside such a file reads so
+until the new watch writes. The oldest build wrote none either on a pass
 whose hours it couldn't sum, which nothing in its collection tells, so
 that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the
@@ -1010,8 +1027,10 @@ never its disks' part, so Idle's sum is more than a stop would save.
 Two more follow from reading a sample: a machine stopped or made since
 the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
-doesn't price is said at its disks' rate alone, which only a note in
-Machines' drawer tells. Rent Today and Rent This Month are
+doesn't price is said at its disks' rate alone, as a floor where
+spend-watch marks it and bare where an older build wrote the
+collection, which only a note in
+Machines' drawer tells then. Rent Today and Rent This Month are
 spend-watch's sums as of its last pass, so for the two minutes a
 stopped watch's rent still stands, past midnight they are yesterday's
 and last month's. When spend-watch itself stops, Rent is unread over
@@ -1061,7 +1080,10 @@ start from inside Starts land him back on Health. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold. One stopped is
 said as one out of reach wherever a machine is said, so it is judged as
-one.
+one. Well, Machines says "all in reach" only where none is out of
+reach: with some that hold no cell it keeps its tick and says how many,
+"2 out of reach hold no cell", so the check and Machines' own row never
+say two things of them.
 
 Links is no check. The node says a link's state by its machine's
 readiness and nothing else, so a link down is a machine out of reach,
@@ -1091,7 +1113,10 @@ node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today. An
 answer whose records don't each say a string `key` is outside the
 interface and leaves its list unread, one read before too, until that
-watch says its records again.
+watch says its records again; the receptors' list is held to the same,
+and the journal says each refusal once, by its list's name, until a
+reading between. Records that are no list say nothing of one, as the
+watch itself takes them.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a
@@ -1164,14 +1189,21 @@ is today's is the status written beside it (`status.json`), whose
 `heartbeat` moves at each write: as a pass ends, and every half minute
 between passes. The watch runs while a status with another heartbeat
 has landed within two minutes, counted on the machine's running time
-from the read that heard it, as the shell counts it: a sleep stops
-that clock as it stops the watch, and a step of the wall's clock moves
-nothing. The stamp is weighed against the daemon's clock once, at the
-first status the daemon reads: over two minutes old or over five
-ahead, the watch is not known to run until it writes again. A pass
-writes no status until it ends, so a pass over a minute and a half
-reads as a stop until it does, and so does a watch starting, until
-its first pass.
+from the read that heard it: a sleep stops that clock as it stops the
+watch, and a step of the wall's clock moves nothing. The shell's piece
+weighs every stamp against the wall's clock instead, so the two can
+say otherwise after a long pass, until the next heartbeat. The daemon
+weighs the stamp against its clock only while it holds no heartbeat
+and no look of its own has found the status absent, since such a
+status may have lain there before it started: over two minutes old or
+over five ahead, the watch is not known to run until it writes again.
+One that lands after a look found none was written since and counts
+from its read. A pass writes no status until it ends, and the
+heartbeat before it may be most of a minute old as it begins, so a
+pass of much over a minute can read as a stop until it does, and so
+does a watch starting, until its first pass. A watch whose passes fail
+goes on beating, and its last collection is vouched for as long. The
+journal says each judgement, stopped and running again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent
@@ -1196,7 +1228,35 @@ read, one it kept over a read that failed, and one nobody watched as
 its rows went stale. Spec says all in spec only where cadence read
 each of his readings that has a source (`read` equal to `of`, where it
 says them): one whose source failed has no figure and would drop out
-of `out` unsaid.
+of `out` unsaid. Where each was read, none is out and cadence says
+some readings are counted by nothing yet (`uncounted` above 0; it
+writes 0 too), Spec says "3 not counted yet" and no more: uncoloured,
+under cadence's own mark `pending` in `muted` and never the tick,
+which would vouch for what nothing counted, and still `good` in
+`held.health`, so it is no worry on the top. It is then the one check
+with a drawer, served in its row, its one fact Spec saying the
+headline's own phrase whole ("all counted in spec, 3 not counted
+yet"), and Peek its second act. What is out is said first, and one
+that couldn't be read leaves Spec unread, as cadence's headline has
+them.
+
+A check short of a source for good is no dead end. Past the wait for
+cadence, Spec while unread, and Asked For while unread or said as a
+floor, serve a drawer and Peek whose facts say which source is short,
+one fact for each, named by the source. Cadence says "not answering"
+where no headline of that place is in hand, and "not read yet" where
+cadence answers and says the place unread or its reading ran out,
+with cadence's own `why` after a dot where it gives one ("not read
+yet · failed") and, once a reading's last second has passed, a fact
+Since with that second as `{"as": "moment", "at": ms}`. Open Work,
+where its count was once heard on this machine and is no reading
+now, says "record stopped coming" where its pass says so, "count
+stopped coming" where its file went or its pass last ran over forty
+minutes ago, with Since and that pass's time, and "not read yet" for
+any other. No cause is said within the wait, of a source that isn't
+on this machine, or of a check read whole, which then has no drawer.
+When cadence stopped answering is not known to the daemon, so that
+fact has no Since; the journal says each cause as it happens.
 
 The two headlines are watched on cadence-spec's socket, on one watch
 of both, only while Health or Agents' top is on screen, since a watch

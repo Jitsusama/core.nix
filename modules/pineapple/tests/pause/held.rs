@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use pineapple::pause;
 use pineapple::pause::Plan;
 use pineapple::pause::carry::{
-    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, Looking, unreached,
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, Looking, Noted, unreached,
 };
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
@@ -17,11 +17,11 @@ use super::carry::{carry, gave, heard, keep, runs_on_mac};
 use super::{Machine, machine, plan, scratch};
 
 /// What a look answers of the note of the stop kept under `name`
-/// once what was kept in mind of it is noted as it stands, at a look
-/// that gave, or would have given, `gift`.
-fn minded_no_longer(name: &str, gift: Gift) -> Carried {
+/// once what was kept in mind of it is so no longer, and `how`, at
+/// a look that gave, or would have given, `gift`.
+fn minded_no_longer(name: &str, gift: Gift, how: Noted) -> Carried {
     Carried {
-        unnoted: true,
+        of_note: Some(how),
         ..gave(name, "", gift)
     }
 }
@@ -40,7 +40,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     assert!(
         first.len() == 3
             && first[0] == gave(C1, "mac", Gift::Stop)
-            && first[1].unnoted
+            && first[1].of_note == Some(Noted::Unwritten)
             && first[1].failed.is_some()
             && first[2] == gave(C2, "mac", Gift::Stop),
         "the Mac takes the first stop, what it holds can't be noted, and the next stop \
@@ -60,7 +60,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
         assert!(
             runs_on_mac(&here) == asked
                 && later.len() == 1
-                && later[0].unnoted
+                && later[0].of_note == Some(Noted::Unwritten)
                 && later[0].failed.is_some(),
             "the Mac took both, so neither is given again at {at} ms while the first's note \
              can't be written, which is tried again: {later:?}"
@@ -70,7 +70,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     fs::remove_dir(&blocked).expect("the way cleared");
     let noted = carry(&mut carrier, &state, 2 * AGAIN_MS + 5_000, &mut here);
     assert!(
-        noted == [minded_no_longer(C1, Gift::Stop)] && runs_on_mac(&here) == asked,
+        noted == [minded_no_longer(C1, Gift::Stop, Noted::Written)] && runs_on_mac(&here) == asked,
         "once it can be written, nothing is given, and the note is said to stand: {noted:?}"
     );
     assert!(
@@ -128,7 +128,7 @@ fn a_resume_given_while_the_note_cant_be_written_is_given_once() {
         assert!(
             runs_on_mac(&here) == asked
                 && later.len() == 1
-                && later[0].unnoted
+                && later[0].of_note == Some(Noted::Unwritten)
                 && later[0].failed.is_some(),
             "memory holds that it took the resume too, so it isn't given again at {at} ms \
              while the note can't be written: {later:?}"
@@ -167,7 +167,7 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
         ended,
         vec![
             gave(C1, "mac", Gift::Removal),
-            minded_no_longer(C1, Gift::Removal)
+            minded_no_longer(C1, Gift::Removal, Noted::Forgotten)
         ],
         "memory holds that the Mac took it, so it is taken away there, and with nothing \
          left to note, what was kept in mind is said to be so no longer"
@@ -203,7 +203,7 @@ fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
         seen,
         vec![
             gave(C1, "mac", Gift::Removal),
-            minded_no_longer(C1, Gift::Removal)
+            minded_no_longer(C1, Gift::Removal, Noted::Forgotten)
         ],
         "and what is owed is kept through it: once the stops can be seen and hold no \
          record of it, the Mac's copy is taken away, and nothing is kept in mind"
@@ -241,17 +241,20 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     assert!(
         ended.len() == 2
             && ended[0] == gave(C1, "mac", Gift::Removal)
-            && ended[1].unnoted
+            && ended[1].of_note == Some(Noted::Unwritten)
             && ended[1].failed.is_some(),
         "the Mac takes the end, and its note can't be forgotten: {ended:?}"
     );
     assert!(
-        later_asked == asked && later.len() == 1 && later[0].unnoted && later[0].failed.is_some(),
+        later_asked == asked
+            && later.len() == 1
+            && later[0].of_note == Some(Noted::Unwritten)
+            && later[0].failed.is_some(),
         "memory holds that no machine is left, so the Mac isn't given the end again while \
          the note stands, which is tried again: {later:?}"
     );
     assert!(
-        cleared == [minded_no_longer(C1, Gift::Removal)]
+        cleared == [minded_no_longer(C1, Gift::Removal, Noted::Forgotten)]
             && runs_on_mac(&here) == asked
             && !notes.join(format!("{C1}.json")).exists(),
         "once the folder takes a write the note is forgotten, which is said, and nothing \
@@ -279,7 +282,9 @@ fn an_end_that_cant_be_noted_isnt_given_again_while_it_cant_be() {
     let (ended, _) = carrier.carry(&named, &state, "here", 10, &mut here);
     assert!(
         ended.contains(&gave(C1, "mac", Gift::Removal))
-            && ended.iter().any(|one| one.unnoted && one.failed.is_some()),
+            && ended
+                .iter()
+                .any(|one| one.of_note == Some(Noted::Unwritten) && one.failed.is_some()),
         "the Mac takes the end, and what is left can't be noted: {ended:?}"
     );
     let asked = runs_on_mac(&here);

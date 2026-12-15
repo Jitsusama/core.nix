@@ -22,12 +22,14 @@
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
-//! The starting weights keep more headroom than any machine has
-//! ([`KEEPS_WEIGHT`]), so a start goes among those near the best whoever
-//! pays for them. Weights that keep less, as a replay may say, draw
-//! instead among machines that cost money, where the best and each near
-//! it do: the tightest fit to fill that still keeps it, and those near
-//! that one.
+//! Where the best and each machine near it cost money, the draw is
+//! among machines that cost money instead, tightest first: the one with
+//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it and is
+//! fit to fill, and those near that one. Such a machine is paid for
+//! while it is up and stopped once it stands empty, so filling one
+//! leaves another to empty. Where none is fit to fill, the draw is
+//! among those near the best, as among the person's own machines, and
+//! one of the person's own near the best keeps its share of it.
 //!
 //! Where no machine of the realm takes work, an offer may
 //! ([`to_make`]): each is judged by the facts its provider promises, the
@@ -569,13 +571,13 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
-/// How much headroom a machine that costs money keeps to be the tightest
-/// one taken: more than any has, an idle one weighing 2.5 ([`CPU_WEIGHT`],
-/// [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`] together), so none is filled.
-/// Filling one saves nothing while nothing lets the machine it empties
-/// go, and a start on the fuller is slow to begin. It comes under 2.5
-/// where something lets an empty machine go.
-pub const KEEPS_WEIGHT: f64 = 3.0;
+/// How much headroom a machine that costs money still has when it is the
+/// tightest one taken: 2.0 of the 2.5 an idle one weighs ([`CPU_WEIGHT`],
+/// [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`] together), since a start on one
+/// filled further is slow to begin. Filling one saves what the machine
+/// it empties costs, an empty one being stopped. Past 2.5 none is
+/// filled, which is the value to set where nothing stops an empty one.
+pub const KEEPS_WEIGHT: f64 = 2.0;
 
 /// The least share of its memory, and of its processors, a machine that
 /// costs money has free when it is the tightest one taken: a quarter of
@@ -5633,24 +5635,21 @@ pub(crate) mod tests {
             Some("wren"),
             "and take the machine with the most room, as placing did then"
         );
-        assert!(
-            Weights::STARTING.keeps > Some(CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT),
-            "the starting weights keep more than an idle machine weighs, so they fill none"
-        );
         assert_eq!(
             chosen(&Weights::STARTING).as_deref(),
-            Some("wren"),
-            "so they take the machine with the most headroom too, though each costs money"
+            Some("tern"),
+            "where the starting weights take the tightest that keeps 2.0, and pass skiff, \
+             which keeps less"
         );
-        for (keeps, takes) in [(2.0, "tern"), (2.1, "wren")] {
+        for keeps in [2.1, CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT + 0.5] {
             let asking = Weights {
                 keeps: Some(keeps),
                 ..Weights::STARTING
             };
             assert_eq!(
                 chosen(&asking).as_deref(),
-                Some(takes),
-                "weights keeping {keeps} take the tightest that keeps it, and pass one keeping less"
+                Some("wren"),
+                "weights keeping {keeps} pass each machine that keeps less, so fill none"
             );
         }
         let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
@@ -6029,8 +6028,8 @@ pub(crate) mod tests {
         );
         assert_eq!(
             (placed(&start.placement), start.weights.keeps),
-            (Some("wren"), Some(KEEPS_WEIGHT)),
-            "a start fills none either, and its record says what a machine filled would keep"
+            (Some("tern"), Some(KEEPS_WEIGHT)),
+            "a start fills the tightest machine, and its record says what that one keeps"
         );
         let now = jiff::Timestamp::now();
         let run = decide_run_as_of(
