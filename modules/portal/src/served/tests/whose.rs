@@ -14,9 +14,12 @@
 
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver};
+use std::time::Instant;
 
 use who_asked::{Asker, Caller, Refused, other_end};
 
+use super::super::pace::Pace;
+use super::super::show::refused;
 use super::*;
 use crate::door::Came;
 use crate::journal::tests::{gone, listening, next};
@@ -71,7 +74,7 @@ fn started_by_a_session_s(caller: &UnixStream) -> Asker {
 }
 
 /// One that ended, or whose environment can't be read.
-fn unread(caller: &UnixStream) -> Asker {
+pub(super) fn unread(caller: &UnixStream) -> Asker {
     asker(caller, Some(Refused::Unread))
 }
 
@@ -86,7 +89,7 @@ fn unnamed(_: &UnixStream) -> Asker {
 /// A window standing in, served under `state` with who asked read
 /// by `whose` and what it says of itself said to `journal`: it
 /// shows whatever it is told to, and gives each address it was.
-fn window(state: &State, whose: Whose, journal: Journal) -> (Served, Receiver<String>) {
+pub(super) fn window(state: &State, whose: Whose, journal: Journal) -> (Served, Receiver<String>) {
     let (heard, asks) = mpsc::channel();
     let tell = move |asked: Asked| {
         let _ = heard.send(asked.address);
@@ -98,7 +101,7 @@ fn window(state: &State, whose: Whose, journal: Journal) -> (Served, Receiver<St
 }
 
 /// A show of the gate, as any asker asks it.
-fn show() -> Value {
+pub(super) fn show() -> Value {
     json!({"id": 3, "ask": "show", "address": "GATE01"})
 }
 
@@ -192,6 +195,7 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
             None => "by a process the door didn't name to show".to_owned(),
         };
         let (heard, journal, folder) = listening(name);
+        let again = Journal::login(Some(folder.join("socket").into_os_string()));
         let state = State::of(name);
         let (_served, _asks) = window(&state, whose, journal);
         let mut caller = caller(&state);
@@ -216,7 +220,14 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
         // said is a refused session's to choose, and would read as
         // the window's. Nor is one longer than a cell's said, of
         // whatever letters: the journal holds no address of a
-        // length a refused session chose.
+        // length a refused session chose. The field a program
+        // reads as an address is left empty, the words being none.
+        // Each is the first of a pace of its own, as the first a
+        // window is asked is: that the line is paced is the pace's
+        // cases' to hold.
+        let (near, _far) = UnixStream::pair().expect("two ends of a socket");
+        let asker = whose(&near);
+        let why_not = asker.refused.as_ref().expect("an asker that is refused");
         let prose = json!("GATE01: shown, then asked");
         let long = json!("K".repeat(door::LETTERS + 1));
         for none in [
@@ -226,10 +237,14 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
             prose,
             long,
         ] {
-            let _ = caller.ask(&json!({"id": 4, "ask": "show", "address": none}));
+            let asked = json!({"id": 4, "ask": "show", "address": none});
+            let first = Pace::default();
+            let _ = refused(&again, &first, &asked, &asker, why_not, Instant::now());
             let entry = next(&heard).unwrap_or_default();
             let said = format!("{by} no cell: refused, {why}\n");
             assert!(entry.contains(&said), "{name}: {said:?} unsaid: {entry:?}");
+            let empty = entry.contains("\nPORTAL_ASKED=\n");
+            assert!(empty, "{name}: a cell was named in its field: {entry:?}");
         }
         assert_eq!(next(&heard), None, "{name} was journalled once too often");
         gone(&folder);
