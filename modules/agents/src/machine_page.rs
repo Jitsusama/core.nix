@@ -245,7 +245,7 @@ impl<'s, 'a> Page<'s, 'a> {
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
-            let rate = rent::an_hour(spoken, rent.rate).map(|rate| kept(rate, 3));
+            let rate = rent.an_hour(spoken).map(|rate| kept(rate, 3));
             let today = rent::about(rent.today)
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
             rate.into_iter().chain(today)
@@ -263,7 +263,8 @@ impl<'s, 'a> Page<'s, 'a> {
     }
 
     /// Rent's figures under AI Spend, each where spend-watch says it:
-    /// its rate as its row in Machines says it, what it cost today and
+    /// its rate as its row in Machines says it, a floor where it leaves
+    /// something out with a note under it saying so, what it cost today and
     /// this month, since when it is rented and whom it was made for.
     fn rented(&self) -> Vec<Row> {
         let Some(rent) = self.rent() else {
@@ -282,7 +283,13 @@ impl<'s, 'a> Page<'s, 'a> {
                 .under(&ready::key(&self.place, "spend"))
         });
         let figures = [
-            figure("rent", rent::an_hour(spoken, rent.rate)),
+            figure("rent", rent.an_hour(spoken)),
+            // Why its rate wears a plus, where spend-watch marks it.
+            figure(
+                "rent-note",
+                rent.unpriced
+                    .then(|| spoken.word("agents:spend:rent/short")),
+            ),
             figure("rent-today", rent::about(rent.today)),
             figure("rent-month", rent::about(rent.month)),
             since,
@@ -721,6 +728,7 @@ mod tests {
     fn rent_rows(made: &Made) -> Vec<(&str, &Value)> {
         let ids = [
             "rent",
+            "rent-note",
             "rent-today",
             "rent-month",
             "rented-since",
@@ -731,6 +739,48 @@ mod tests {
             ids.contains(&id).then_some((id, row))
         });
         rows.collect()
+    }
+
+    #[test]
+    fn a_machine_whose_rate_leaves_something_out_says_a_floor_and_why_under_it() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
+        let short = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let made = place(&short, "heron").expect("heron is listed");
+        assert_eq!(
+            row(&made, "spend")["side"][0],
+            json!({"said": "about $2.05+ an hour", "keep": 3}),
+            "a rate spend-watch marks short is a floor, never the bare figure"
+        );
+        let rows = rent_rows(&made);
+        let said: Vec<(&str, &Value, &Value)> = rows
+            .iter()
+            .take(2)
+            .map(|(id, row)| (*id, &row["name"], &row["side"]))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (
+                    "rent",
+                    &json!("Rent"),
+                    &json!([{"said": "about $2.05+ an hour"}])
+                ),
+                (
+                    "rent-note",
+                    &json!("Note"),
+                    &json!([{"said": "some of it has no rate"}])
+                ),
+            ],
+            "and the figure under it says why, in the launcher's word"
+        );
+        let whole = place(&read.survey(), "heron").expect("heron is listed");
+        let noted = rent_rows(&whole).iter().any(|(id, _)| *id == "rent-note");
+        assert!(!noted, "a rate not marked has no note");
     }
 
     #[test]

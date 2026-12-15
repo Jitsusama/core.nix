@@ -138,6 +138,8 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
+  a rate spend-watch marks as leaving something out said as a floor with a plus
+  and never bare, a machine's with a note under it saying why,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
   or one rent last listed or any at all where it lists none while rent is unread, a
@@ -152,7 +154,11 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, the row
+  headlines say, watched only while Health or Agents' top is on screen, Spec saying
+  how many readings nothing counts yet under no tick with cadence's phrase in its
+  drawer where all it counted are in spec, Spec and Asked For saying in a drawer
+  which source is short once the wait for cadence is over, Machines saying all in
+  reach only where none is out of reach, the row
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read
