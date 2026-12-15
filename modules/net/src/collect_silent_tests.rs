@@ -22,6 +22,7 @@ fn reported(age: u64) -> Said {
         (report.state, report.status) = (SourceState::Unreachable, None);
         report.reason = Some("its System Info page didn't answer: it timed out".into());
         report.since = Some(NOW - switch::SILENT_FOR);
+        report.silent_for = Some(switch::SILENT_FOR);
         report.hardware = Some("02:00:00:00:00:21".into());
     }
     said.switch_age = Some(age);

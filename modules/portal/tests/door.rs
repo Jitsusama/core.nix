@@ -514,6 +514,18 @@ fn a_portal_that_runs_refuses_a_show_a_pi_session_s_command_asks_and_stays_on_it
         let opening = &stands["opening"];
         assert_eq!(*opening, Value::Null, "{mark} opened a cell: {stands}");
     }
+    // What a session's command started carries none itself, and is
+    // refused for what its starter carries: taking the names off
+    // what one starts is not enough to pass for his press.
+    let mark = "SUBAGENT_RUN_ID";
+    let mut child = Asker::started(&socket, &runtime, &Whose::StartedByASessionS(mark));
+    let said = child.asks(&show_the_mirror());
+    let code = &said["error"]["code"];
+    assert_eq!(*code, "not-the-persons", "one a session started: {said}");
+    let words = said["error"]["message"].as_str().unwrap_or_default();
+    let starter = child.started_as();
+    let why = format!("{mark} is set for process {starter}, which started");
+    assert!(words.contains(&why), "one a session started: {said}");
     let drew = drawn(&portal);
     let spoke = drew.contains("from outside");
     assert!(!spoke, "its line spoke of a show it refused:\n{drew}");

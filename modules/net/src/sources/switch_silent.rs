@@ -54,8 +54,8 @@ fn moved(report: &Report, devices: &[Device]) -> Option<String> {
 }
 
 /// What net says of the switch where its reader's `report`, one net's
-/// daemon took and written within `FRESH` of `now`, says its pages haven't
-/// answered for `SILENT_FOR` or more, `home` with the modem answering:
+/// daemon took and written within `FRESH` of `now`, says it heard its pages
+/// unanswered for `SILENT_FOR` or more, `home` with the modem answering:
 /// away, every switch at home is silent and nothing is wrong. No report,
 /// or one net couldn't read or that stopped being written, says nothing
 /// here, nor a stranger at its address or a password held back, since no
@@ -73,7 +73,7 @@ pub fn unanswered(
     let report = report.filter(|report| {
         home && quiet(report) && report.read_at <= now && now - report.read_at <= FRESH
     })?;
-    let silent = now.saturating_sub(report.since?);
+    let silent = report.silent_for?;
     let cure = moved(report, devices).unwrap_or_else(|| {
         "its pages can stop while it still switches, and turning it off and on at its plug \
          mends that"

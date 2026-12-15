@@ -535,12 +535,7 @@ fn light_rows(
     if !in_the_room {
         return rows;
     }
-    rows.extend(light::room::row(
-        seen.light,
-        &inside,
-        seen.reading,
-        &words.light,
-    ));
+    rows.extend(light::room::row(seen, &inside, &words.light));
     rows
 }
 

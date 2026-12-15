@@ -183,6 +183,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
     let (spec, asked, unsure) = asked_and_spec(realm);
+    // The node's receptors are a list by a watch of its own too: until
+    // it answers, a receptor failing is not ruled out. Once it has, a
+    // node that says no receptor leaves the check unread and holds
+    // nothing back.
+    let unsure = unsure || measured.receptors.is_none();
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: crate::starts_stopped::said(inputs).map(|stood| stood.stopped),
@@ -1017,6 +1022,19 @@ mod tests {
              and nothing ill is not all well"
         );
         inputs.stood = stood;
+        let receptors = inputs.measured.receptors.take();
+        assert_eq!(
+            fact(&inputs),
+            json!("\u{2026}"),
+            "the node's watch of its receptors yet to answer, one failing is not ruled out"
+        );
+        inputs.measured.receptors = Some(daemon_serve::watch::Held::default());
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "answered with no receptor, Receptors is unread and holds nothing back"
+        );
+        inputs.measured.receptors = receptors;
         inputs
             .measured
             .hear(Told::Shows(shown, true), Instant::now());
@@ -1554,6 +1572,34 @@ mod tests {
             machines(&inputs).0,
             Value::Null,
             "and on a shared screen nothing of rent is said, as of a watch that runs"
+        );
+    }
+
+    // Made as the daemon makes it: what rent last listed reaches Idle
+    // from the collection itself, where each place's own cases hand a
+    // survey the list ready made.
+    #[test]
+    fn idle_reads_what_rent_last_listed_from_the_collection_itself() {
+        let idle = |listed: bool| {
+            let inputs = contract::inputs_but(|realm| {
+                let machines = realm["machine"].as_object_mut().expect("machines");
+                machines.retain(|name, _| name == "harbour");
+                let own = json!({"name": "shag", "state": "ready", "worker": false,
+                    "cpu": {"cores": 8, "busy": 0.0}});
+                machines.insert("shag".to_owned(), own);
+                realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                if listed {
+                    realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.02});
+                }
+            });
+            let records = made(&inputs, &["machines"]);
+            keyed(&records, "row:machines:fold:idle")["row"]["side"][2].clone()
+        };
+        assert_eq!(
+            [idle(true), idle(false)],
+            [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
+            "rent gone stale, a machine of his own by the node's word that rent last \
+             listed costs what can't be said; one it never listed costs none to say"
         );
     }
 

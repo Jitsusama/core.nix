@@ -28,6 +28,7 @@ fn served_while(reading: crate::light::Reading) -> (Value, String) {
     let seen = Seen {
         light: &light,
         reading,
+        early: false,
         now: 500,
         looked: false,
     };

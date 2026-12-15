@@ -419,7 +419,7 @@ impl Inputs {
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
-        let read = says_records(answer) && took(&mut self.answered.sessions, true);
+        let read = reads(answer).is_some_and(|read| took(&mut self.answered.sessions, read));
         let moved = self.sessions.took_moving(answer);
         let heard = || self.sessions.records().map(|(_, one)| Session(one));
         self.joined = crate::joels::joined_still(&self.joined, heard());
@@ -456,7 +456,7 @@ impl Inputs {
     /// Carried: an answer of none moves no record and is a reading all
     /// the same.
     fn hear_carries(&mut self, answer: &Value) -> bool {
-        let read = says_records(answer) && took(&mut self.answered.carries, true);
+        let read = reads(answer).is_some_and(|read| took(&mut self.answered.carries, read));
         !self.carries.took(answer).is_empty() || read
     }
 
@@ -489,7 +489,9 @@ impl Inputs {
             Heard::Networks(answer) => {
                 // One that says no records tells nothing of whether
                 // there are any.
-                self.networks_read |= says_records(&answer);
+                if let Some(read) = reads(&answer) {
+                    self.networks_read = read;
+                }
                 return watched(&mut self.networks, &answer);
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
@@ -792,6 +794,22 @@ impl Inputs {
 fn says_records(answer: &Value) -> bool {
     let records = answer.get("records").and_then(Value::as_array);
     records.is_some_and(|records| records.iter().all(|record| record["key"].is_string()))
+}
+
+/// How a watch's `answer` leaves its list: read, where it says its
+/// records within the interface; unread, where it says records outside
+/// it, which empty the list held of every key they don't name, a list
+/// read before as much as one never read; and none where it says only
+/// what moved, which leaves the list as it read. A refusal is said to
+/// the journal, the list then staying unread until its watch is asked
+/// again.
+fn reads(answer: &Value) -> Option<bool> {
+    answer.get("records")?;
+    let read = says_records(answer);
+    if !read {
+        eprintln!("agents: a watch's records don't each say a key; its list is unread");
+    }
+    Some(read)
 }
 
 /// Holds `now` in place of what `held` was, saying whether it reads
@@ -1452,6 +1470,11 @@ pub(crate) mod tests {
         );
         inputs.hear(Heard::Networks(json!({"changed": []})), &paths);
         assert!(inputs.networks_read, "and once read they stay read");
+        inputs.hear(Heard::Networks(json!({"records": [{"name": "x"}]})), &paths);
+        assert!(
+            !inputs.networks_read,
+            "until records that say no key empty the list: that is no reading of it"
+        );
     }
 
     // Health says none stuck and none today only of a list its own
@@ -1491,7 +1514,22 @@ pub(crate) mod tests {
             inputs.hear(Heard::Carries(none()), &paths) && inputs.answered.carries,
             "and its next records are a reading again"
         );
+        let keyless = || json!({"records": [{"state": "refused"}, {"key": 7}]});
+        assert!(
+            inputs.hear(Heard::Carries(keyless()), &paths) && !inputs.answered.carries,
+            "records that don't each say a key are outside the interface: the list \
+             they leave, read before, is no reading"
+        );
+        assert!(
+            !inputs.hear(Heard::Carries(keyless()), &paths) && !inputs.answered.carries,
+            "nor do they make an unread list read"
+        );
+        inputs.hear(Heard::Carries(none()), &paths);
         assert!(!inputs.answered.sessions, "each list by its own watch");
+        assert!(
+            !inputs.hear(Heard::Sessions(keyless()), &paths) && !inputs.answered.sessions,
+            "the sessions' the same: keyless records, no reading"
+        );
         inputs.hear(Heard::Sessions(json!({"changed": []})), &paths);
         assert!(
             !inputs.answered.sessions,

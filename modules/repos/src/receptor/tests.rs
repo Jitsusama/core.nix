@@ -64,6 +64,7 @@ fn seen(changes: &[(&str, Vec<Change>)], unread: &[&str]) -> Seen {
             .collect::<BTreeMap<_, _>>(),
         unread: unread.iter().copied().map(str::to_owned).collect(),
         through: BTreeMap::new(),
+        unread_since: BTreeMap::new(),
     }
 }
 
@@ -694,3 +695,5 @@ fn with_none_of_its_repositories_read_one_it_cant_see_fails_the_refresh() {
         "it named changes with none read, clearing those mycelium kept: {said:?}"
     );
 }
+
+mod unread;
