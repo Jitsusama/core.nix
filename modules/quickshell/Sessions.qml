@@ -5465,6 +5465,21 @@ Singleton {
             + (why === "" ? "" : `, left where it opened: ${why}`));
         return true;
     }
+    // Where his keys are, for a guard on the focus: the window they
+    // were in (Niri.current, which a layer taking the keys leaves as it
+    // was), and whether a layer has them over it, which niri says as no
+    // window focused.
+    function keysIn() {
+        return { window: Niri.current,
+            layered: Niri.focused === null && Niri.current !== null };
+    }
+    // Whether his keys have moved since `from`: to another window, or
+    // into a layer taken since, as the launcher or the talk line he
+    // types in. A layer that had them and gave them back moved nothing.
+    function keysMoved(from) {
+        const now = keysIn();
+        return now.window !== from.window || (now.layered && !from.layered);
+    }
     // `into` with the focus left where it is; with no place, the
     // workspace he is on, since niri opens a window it is told no place
     // for with the focus.
@@ -7681,10 +7696,10 @@ Singleton {
     // unasked as the wake is sent, an earlier ask of it too, so no window
     // of its own opens beside, whichever the node tells first, its answer
     // or the cell running; a wake refused puts that ask back. The ostiole
-    // takes the focus only where it is still where it was at the press,
-    // read as the window the keys were in (Niri.current), which a layer
-    // taking the keys and giving them back, as the talk line does, leaves
-    // as it was,
+    // takes the focus only where his keys have not moved since the press
+    // (keysMoved): a layer that had them and gave them back, as the talk
+    // line does, moved nothing, and one taken since, which he types in,
+    // did,
     // and the answer came within a Go To's wait (goToPatience): else it
     // opens without the focus, said to the journal, since he went on to
     // other work and a press is never met with nothing. One no
@@ -7743,7 +7758,7 @@ Singleton {
         if (askedBefore)
             marks(false);
         const sent = Date.now();
-        const from = Niri.current;
+        const from = root.keysIn();
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (reopensUnwoken(session, answer) || !steered(upper, answer, "wake")) {
                 if (askedBefore && keptPlaces[id] !== undefined)
@@ -7755,7 +7770,7 @@ Singleton {
             const waited = Date.now() - sent;
             portalOn(session, waited >= goToPatience
                 ? `its wake answered ${Math.round(waited / 1000)} s after the press`
-                : Niri.current !== from ? "the focus moved since the press" : "");
+                : root.keysMoved(from) ? "the focus moved since the press" : "");
         });
     }
     // Reopens where it left off one parked here that the node says no
