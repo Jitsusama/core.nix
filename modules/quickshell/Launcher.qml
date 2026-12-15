@@ -14537,11 +14537,17 @@ Scope {
 
     // An opening while priming ends it, since the card is then drawn
     // anyway, and its closing must fall all the way to clear.
+    // The sessions are told first, as the card takes the keys and as
+    // it gives them back, for a guard on where his keys are
+    // (Sessions.keysWent).
     onCardUpChanged: {
-        if (cardUp)
+        if (cardUp) {
+            Sessions.layerTook("the launcher");
             primeEnd("cut short by an opening");
-        else
+        } else {
+            Sessions.layerLeft("the launcher");
             feltHeard(KeyTimes.now());
+        }
     }
 
     // Priming ends after three seconds even with no frame swapped, as when
