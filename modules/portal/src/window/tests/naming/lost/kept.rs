@@ -113,6 +113,9 @@ fn what_a_wait_keeps_for_a_join_that_shows_nothing_is_said_unsent_as_it_turns() 
 
 // A wait keeps so much and no more: what is typed past it is said
 // to go nowhere, as all of it was before, and what is kept stays.
+// It keeps nothing after a piece it had no room for, however
+// short: what is sent is what he typed up to there, whole, and
+// never that with a piece gone from its middle.
 #[test]
 fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     let (heard, journal, folder) = crate::journal::tests::listening("past");
@@ -120,11 +123,13 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     opened.window.journal = journal;
     opened.type_in("i");
     its_join_ends(&mut opened);
-    opened.type_in(&"x".repeat(1024));
+    opened.type_in(&"x".repeat(1023));
     notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
-    opened.type_in("y");
     let sent = "nothing sent";
-    notes(&opened, &[sent, "Rooms Link to Rooms ended", WAITING]);
+    for past in ["\u{e9}", "y"] {
+        opened.type_in(past);
+        notes(&opened, &[sent, "Rooms Link to Rooms ended", WAITING]);
+    }
     let ended = Instant::now();
     let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
     assert_eq!(asks, None, "the wait ended the window");
@@ -135,8 +140,32 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
     let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
     assert!(
-        said[1].contains(" its join was sent 1024 bytes typed in its wait\n"),
+        said[1].contains(" its join was sent 1023 bytes typed in its wait\n"),
         "what was kept and sent was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// A wait he left for another buffer is over, and what it kept
+// went with it unsaid: the journal is told that none was sent.
+#[test]
+fn what_a_wait_he_left_kept_is_journalled_as_unsent() {
+    let (heard, journal, folder) = crate::journal::tests::listening("left");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    opened.type_in("i");
+    its_join_ends(&mut opened);
+    opened.type_in("on");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "b 1");
+    asked_for_and_shown(&mut opened, "GATE01");
+    let later = Instant::now() + Duration::from_secs(1);
+    assert_eq!(woken_at(&mut opened, later), None, "it ended where he went");
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    let unsent = "over ROOMS1 (Rooms Link to Rooms) its join was sent none of 2 bytes";
+    assert!(
+        said[1].starts_with(&format!("MESSAGE={unsent} typed in its wait\n")),
+        "what a wait he left kept was journalled as {said:?}"
     );
     crate::journal::tests::gone(&folder);
 }
