@@ -14,7 +14,9 @@ ended, or neither names a pi still running in this boot. One that neither knows 
 ended once its log has been quiet a day, and so has one whose presence came from another
 machine, unless that presence says so sooner. Dormancy isn't an end, so a parked session is
 left alone. A session resumed and ended again gets a newer line, which names the one
-before it as `earlier`, and a reader takes the newest for a session. A log already read at its
+before it as `earlier`, and a reader takes the newest for a session. A line is a session's:
+the cell it names may be its quest's, which a later session carries on, so a line under a
+cell's name never says that cell is gone. A log already read at its
 size isn't read again, so a sweep after the first is cheap.
 A session forked from another counts only its own entries, not the parent's it began with,
 and names the parent as `before`.
