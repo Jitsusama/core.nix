@@ -14,7 +14,7 @@ fn silent(why: &str) -> Sweep {
     }
 }
 
-/// A list in which the TV said it has YouTube.
+/// A list in which the TV said it has one app.
 fn heard() -> Sweep {
     Sweep {
         apps: vec![App {
