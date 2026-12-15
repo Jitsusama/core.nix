@@ -200,7 +200,13 @@ impl FilesystemStatus {
                 let read_since = beaten.read.after(mine.began);
                 match beat {
                     Some(beat) => {
-                        if read_since || mine.began.after(beat.began) {
+                        // After that read the first failure is the
+                        // beats' first, or this row's last where it
+                        // came between the two.
+                        let own = mine.last.after(beaten.read) && beat.began.after(mine.last);
+                        if read_since && own {
+                            (mine.since, mine.began) = (mine.last.wall, mine.last);
+                        } else if read_since || mine.began.after(beat.began) {
                             (mine.since, mine.began) = (beat.since, beat.began);
                         }
                         mine.aside.clone_from(&beat.aside);

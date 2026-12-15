@@ -78,6 +78,8 @@ fn a_steps_word_and_a_beats_are_weighed_by_the_order_of_their_measures() {
             weighed(row(500, 5, Some((20, 60))), row(400, 5, Some((30, 70)))),
             // A step's read from before the beats' outage began.
             weighed(row(500, 55, None), failing()),
+            // A step's failure between a beat's read and its next failure.
+            weighed(row(500, 5, Some((10, 70))), row(400, 50, Some((75, 80)))),
         ],
         [
             (500, None, true),
@@ -92,6 +94,7 @@ fn a_steps_word_and_a_beats_are_weighed_by_the_order_of_their_measures() {
             (500, None, false),
             (500, Some((20.0, why(70))), false),
             (500, Some((60.0, why(90))), false),
+            (400, Some((70.0, why(80))), false),
         ],
         "a step's word and a beat's aren't weighed by the order of the measures that \
          read each row's room and of those that failed: its free room, since when and \
@@ -263,6 +266,33 @@ fn a_clock_set_back_between_two_measures_misorders_nothing() {
     );
 }
 
+// Nor does a clock date an outage both found: it is as old as the
+// first to find it by the order of the measures, whatever time a
+// clock set back since gave the other's.
+#[test]
+fn a_clock_set_back_between_two_failures_dates_an_outage_by_the_first_to_find_it() {
+    let since = |mut row: FilesystemStatus, wall: f64| {
+        if let Some(said) = row.unmeasured.as_mut() {
+            said.since = wall;
+        }
+        row
+    };
+    let dated = |mut mine: FilesystemStatus, beat: FilesystemStatus| {
+        mine.heeds(&beat, 100.0, None);
+        mine.unmeasured.map(|said| said.since)
+    };
+    let (first, second) = (Some((20, 60)), Some((30, 70)));
+    assert_eq!(
+        [
+            dated(row(500, 5, second), since(row(400, 5, first), 900.0)),
+            dated(since(row(500, 5, first), 900.0), row(400, 5, second)),
+        ],
+        [Some(900.0), Some(900.0)],
+        "an outage a step and the beats both found isn't dated by the one whose \
+         measure failed first, where its clock said a later time than the other's"
+    );
+}
+
 // A row that takes a beat's worse band says no longer that its last
 // pass found nothing left: that pass ran in the milder band. Nor
 // does it say its passes wait for the writers' hold, which a nearly
@@ -286,5 +316,14 @@ fn a_row_that_takes_a_beats_worse_band_no_longer_says_its_pass_found_nothing_lef
         "a row didn't take the band and the room a beat read after its own, or says \
          still that a pass found nothing left or waits for a hold in a worse band, or \
          no longer in its own"
+    );
+    // And the other way: nearly full, no pass waits for the hold.
+    let mut mine = row(500, 5, None);
+    (mine.band, mine.held) = (Band::NearlyFull, true);
+    mine.heeds(&row(400, 50, None), 100.0, None);
+    assert!(
+        mine.waiting,
+        "a held row that took a beat's milder band, healthy after nearly full, doesn't \
+         say its passes wait for the hold"
     );
 }

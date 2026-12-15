@@ -157,17 +157,17 @@ pub struct Passing {
 impl Status {
     /// Takes what the beats since the last step's write left in
     /// `beaten` of each disk this one says, as
-    /// [`FilesystemStatus::heeds`] does for a step that began at
-    /// `stepped`, and answers whether any differs on whether it can be
-    /// measured. The machine's sentence follows its disks'.
-    fn heeds(&mut self, beaten: &Status, stepped: f64, home: Option<&Path>) -> bool {
+    /// [`FilesystemStatus::heeds`] does for a step to write at `now`,
+    /// and answers whether any differs on whether it can be measured.
+    /// The machine's sentence follows its disks'.
+    fn heeds(&mut self, beaten: &Status, now: f64, home: Option<&Path>) -> bool {
         let mut differs = false;
         for filesystem in &mut self.filesystems {
             let beat = (beaten.filesystems.iter()).find(|beat| beat.path == filesystem.path);
-            differs |= beat.is_some_and(|beat| filesystem.heeds(beat, stepped, home));
+            differs |= beat.is_some_and(|beat| filesystem.heeds(beat, now, home));
         }
         let rooms: Vec<_> = (self.filesystems.iter())
-            .map(|filesystem| filesystem.told(stepped))
+            .map(|filesystem| filesystem.told(now))
             .collect();
         self.says = crate::words::machine(&rooms, home);
         // Worked out from each disk's band, which a beat's word moves.
