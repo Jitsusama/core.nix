@@ -78,3 +78,42 @@ impl<S: Store> Shared<S> {
         Err(why)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::super::began_nothing_here;
+    use crate::hold::start::{Needs, begins_strictly};
+
+    // A machine that won't begin a start at home ends its refusal on
+    // the command that names a folder, and a node of an older kit
+    // ends it a clause sooner. Whoever asked reads either as nothing
+    // begun there, and reads neither of another machine nor where
+    // words only quote it.
+    #[test]
+    fn a_start_refused_home_began_nothing_whether_or_not_it_names_the_command() {
+        let bare = "wren would begin this start at home, which its strict fence won't let it \
+                    write, so the start must name the folder of the work it's for";
+        let naming = format!("{bare}: `mycelium start --folder DIR -- COMMAND`");
+        let home = Path::new("/home/wren");
+        let said = begins_strictly(None, Needs::AwayFromHome, home, "wren");
+        let said = said.expect_err("it names no folder, so it would begin at home");
+        for (why, case) in [
+            (bare, "bare"),
+            (&*naming, "naming"),
+            (&*said, "as it is said"),
+        ] {
+            assert!(began_nothing_here(why, "wren", None), "{case}: {why}");
+            assert!(
+                !began_nothing_here(why, "tern", None),
+                "{case}, of another machine"
+            );
+            let quoting = format!("couldn't hold pi why: {why}");
+            assert!(
+                !began_nothing_here(&quoting, "wren", None),
+                "{case}, only quoted"
+            );
+        }
+    }
+}

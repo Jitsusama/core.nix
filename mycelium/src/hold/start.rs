@@ -1951,13 +1951,11 @@ mod tests {
         let home = home.path();
         let src = home.join("src").join("core.nix");
         fs::create_dir_all(&src).expect("a checkout is made");
-        let begun =
-            |folder: Option<&Path>| begins_strictly(folder, Needs::AwayFromHome, home, "tern");
-        let at_home = Err(
-            "tern would begin this start at home, which its strict fence won't let \
-                           it write, so the start must name the folder of the work it's for"
-                .to_owned(),
-        );
+        let begun = |dir: Option<&Path>| begins_strictly(dir, Needs::AwayFromHome, home, "tern");
+        let at_home = "tern would begin this start at home, which its strict fence won't let \
+                       it write, so the start must name the folder of the work it's for: \
+                       `mycelium start --folder DIR -- COMMAND`";
+        let at_home = Err(at_home.to_owned());
         assert_eq!(begun(Some(Path::new("src/core.nix"))), Ok(src));
         assert_eq!(begun(None), at_home, "none named would begin at home");
         assert_eq!(begun(Some(home)), at_home, "so would home named");

@@ -142,7 +142,10 @@ reader.
   node as one that would begin at home in the strict fence, ending
   255 with the node's words whole; and the call those words name, run
   as they write it, asking a run in the folder it names and answered
-  as run
+  as run; `mycelium start` naming none, refused so in the node's own
+  words, printing them whole; and the call they name, run as they
+  write it, asking a start in the folder it names and answered as
+  held
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
