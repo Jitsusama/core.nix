@@ -475,6 +475,8 @@
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt runs them with.
     pkgs.runCommandLocal "a-press-says-a-key-made-it-only-where-his-did" { } ''
       cp ${../tests/pressed.qml} pressed.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
