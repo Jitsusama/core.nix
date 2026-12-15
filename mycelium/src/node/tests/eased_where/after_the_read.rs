@@ -20,13 +20,15 @@ use crate::store::memory::ReadsHeld;
 const HELD: Duration = Duration::from_secs(1);
 
 /// How many of the two reads waited for `begins` was told of, each
-/// within [`PATIENCE`], and whether a look is kept in the file `day`
-/// within [`HELD`] of the second, letting `reads` go once a look is
-/// kept or that long has passed. A read is waited for as long as a
-/// loaded machine may need, and the look's absence alone is read of
-/// a short clock, which load can't turn red. Asked off the test's
-/// thread, which is the node's and has to run for a look to be kept.
-fn kept_while_held(day: &Path, reads: ReadsHeld, begins: &Receiver<()>) -> (usize, bool) {
+/// within [`PATIENCE`], and whether a look is kept in `folder` within
+/// [`HELD`] of the second, letting `reads` go once a look is kept or
+/// that long has passed. A look kept is any file there, whatever day
+/// names it, so a wait that crosses midnight reads no absence in a
+/// file no look writes. A read is waited for as long as a loaded
+/// machine may need, and the look's absence alone is read of a short
+/// clock, which load can't turn red. Asked off the test's thread,
+/// which is the node's and has to run for a look to be kept.
+fn kept_while_held(folder: &Path, reads: ReadsHeld, begins: &Receiver<()>) -> (usize, bool) {
     let told = (0..2)
         .filter(|_| begins.recv_timeout(PATIENCE).is_ok())
         .count();
@@ -34,7 +36,7 @@ fn kept_while_held(day: &Path, reads: ReadsHeld, begins: &Receiver<()>) -> (usiz
     let mut kept = false;
     while !kept && Instant::now() < until {
         std::thread::park_timeout(Duration::from_millis(5));
-        kept = day.exists();
+        kept = fs::read_dir(folder).is_ok_and(|mut files| files.next().is_some());
     }
     drop(reads);
     (told, kept)
@@ -74,9 +76,8 @@ async fn a_node_begins_no_look_to_ease_before_it_has_read_its_sessions() {
     };
     let (stop, node) = alone_with(&store, &socket, given);
 
-    let today = jiff::Timestamp::now().strftime("%Y-%m-%d");
-    let day = folder.join(format!("{today}.jsonl"));
-    let early = tokio::task::spawn_blocking(move || kept_while_held(&day, reads, &begins));
+    let eases = folder.clone();
+    let early = tokio::task::spawn_blocking(move || kept_while_held(&eases, reads, &begins));
     let (told, kept) = early.await.expect("the wait runs to its end");
     assert_eq!(
         told, 2,
