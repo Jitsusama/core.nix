@@ -1,0 +1,117 @@
+"""The column probe's lines (skill/column.js): a button, a chip, and the page left as found.
+
+A button or a chip is one line and no block of a column: it may begin on
+the column's left edge, end on its right or sit on its axis, as one line
+of words may, and alone in a line of a grid it may stand on an edge of
+what stands side by side there. Each case is what a council's round on
+the probe found it misread, from 15 December 2026 on: a link drawn as a
+button taken for a block, a framed note passed as a chip, a button whose
+label sits in a box of its own, a control set to a width, a chip's mark
+and its least width, buttons that wrap one to a line, and the page not
+left as it was found once the probe had asked how wide a box would be
+left to itself. The page each case opens comes from column_page.py, and
+its browser and tab from probe_browser.py, loaded as a plugin.
+"""
+
+from typing import TYPE_CHECKING
+
+from column_page import CARD, WORDS, drawing, read
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
+
+BUTTON = "gap: 8px; padding: 8px 16px; border: 1px solid"
+
+
+def test_a_button_or_a_chip_set_in_a_line_is_no_block_of_the_page(desk: Page) -> None:
+    """A link drawn as a button lays out its own insides and is still a run of words."""
+    button = "display: inline-flex; gap: 8px; padding: 8px 16px; border: 1px solid"
+    plain = f'<div><a href="/next" style="{button}">Read on</a></div>'
+    assert read(desk, f"<p>{WORDS}</p>{plain}") == []
+    mark = '<svg width="16" height="16"><rect width="9" height="9"/></svg>'
+    marked = f'<div><a href="/next" style="{button}">{mark}<span>Read on</span></a></div>'
+    assert read(desk, f"<p>{WORDS}</p>{marked}") == []
+
+
+def test_a_link_alone_in_a_row_and_a_bands_own_line_are_no_blocks(desk: Page) -> None:
+    """A link set at a row's end and a line a band says itself are no second widths."""
+    link = '<div style="display: flex; justify-content: flex-end"><a href="/next">Read on</a></div>'
+    assert read(desk, f"<p>{WORDS}</p>{link}") == []
+    band = "max-inline-size: none; margin-inline: -16px; background: #eee; text-align: center"
+    assert read(desk, f'<p>{WORDS}</p><div style="{band}">Read on 15 December.</div>') == []
+
+
+def test_a_button_alone_in_a_row_is_a_line_on_the_columns_edge(desk: Page) -> None:
+    """A frame holding one line and no block is a control: on an edge of the column it passes."""
+    button = '<a href="/next" style="padding: 8px 16px; border: 1px solid">Read on</a>'
+    for where in ("flex-start", "center", "flex-end"):
+        row = f'<div style="display: flex; justify-content: {where}">{button}</div>'
+        assert read(desk, f"<p>{WORDS}</p>{row}") == [], where
+    # Set 40 px in from the column's edge it is a second edge, as a line of words is.
+    inset = f'<div style="display: flex; padding-inline-start: 40px">{button}</div>'
+    found = read(desk, f"<p>{WORDS}</p>{inset}")
+    assert len(found) == 1, found
+    assert found[0].startswith('a frame ("Read on") is '), found
+    # A frame that holds a paragraph is a block of the page however short its line.
+    note = f'<div style="display: flex"><div style="border: 1px solid"><p>{CARD}</p></div></div>'
+    assert [line.split(" (")[0] for line in read(desk, f"<p>{WORDS}</p>{note}")] == ["a frame"]
+
+
+def test_a_framed_note_set_to_a_width_of_its_own_is_no_chip(desk: Page) -> None:
+    """A chip is as wide as what it holds: a note 480 px wide is a frame, however short its line."""
+    note = '<div style="background: #eee; max-inline-size: 480px; padding: 8px">A short note.</div>'
+    found = read(desk, f"<p>{WORDS}</p>{note}")
+    assert len(found) == 1, found
+    assert found[0].startswith('a frame ("A short note.") is 480 px wide, 480 px in'), found
+    chip = '<div style="background: #eee; inline-size: fit-content; padding: 4px 12px">Draft</div>'
+    assert read(desk, f"<p>{WORDS}</p><div>{chip}</div>") == []
+
+
+def test_a_button_whose_label_sits_in_a_box_of_its_own_is_a_line(desk: Page) -> None:
+    """A button that lays out a mark and a label holds no block: on the column's edge it passes."""
+    for mark in ("", drawing("16px", 16)):
+        button = f'<a href="/next" style="display: flex; {BUTTON}">{mark}<span>Read on</span></a>'
+        assert read(desk, f'<p>{WORDS}</p><div style="display: flex">{button}</div>') == [], mark
+
+
+def test_a_control_is_one_line_at_whatever_width_it_is_set(desk: Page) -> None:
+    """A link drawn as a button 240 px wide is a control; one with no frame is read by its words."""
+    wide = "display: block; inline-size: 240px; background: #eee; padding: 8px"
+    over = "display: block; margin-inline: -8px; padding-inline: 8px"
+    link = '<p>{}</p><div><a href="/next" style="{}">Read on.</a></div>'
+    for style in (wide, over):
+        assert read(desk, link.format(WORDS, style)) == [], style
+
+
+def test_a_chip_is_measured_with_its_mark_and_no_least_width(desk: Page) -> None:
+    """A chip's drawn mark is part of its width; a note kept at a least width is a frame."""
+    drawn = 'content: ""; display: inline-block; inline-size: 12px; margin-inline-end: 8px;'
+    mark = f" .chip::before {{ {drawn} }}"
+    chip = "background: #eee; inline-size: fit-content; padding: 4px 12px"
+    marked = f'<div><div class="chip" style="{chip}">Draft</div></div>'
+    assert read(desk, f"<p>{WORDS}</p>{marked}", mark) == []
+    least = f'<div><div style="{chip}; min-inline-size: 160px; transition: 1s">Draft</div></div>'
+    found = read(desk, f"<p>{WORDS}</p>{least}")
+    assert [line[:17] for line in found] == ['a frame ("Draft")'], found
+
+
+def test_buttons_that_wrap_one_to_a_line_stagger_no_column(desk: Page) -> None:
+    """A lone button in a row's line is a line of the row, whatever the widths of the others."""
+    link = f'<a href="/" style="flex: none; inline-size: {{}}px; {BUTTON}">Go</a>'
+    links = "".join(link.format(wide) for wide in (300, 300, 400, 500))
+    row = f'<div style="display: flex; flex-wrap: wrap; gap: 8px">{links}</div>'
+    assert read(desk, f"<p>{WORDS}</p>{row}") == []
+    pushed = row.replace("inline-size: 500px", "inline-size: 500px; margin-inline-start: 40px")
+    found = read(desk, f"<p>{WORDS}</p>{pushed}")
+    assert [line[:14] for line in found] == ['a frame ("Go")'], found
+
+
+def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
+    """Asking how wide a box would be left to itself writes on its style, and puts it back."""
+    styled = '<div style="background-color: #eee; inline-size: 300px">Draft</div>'
+    note = " .note { background-color: #eee; inline-size: 300px; }"
+    found = read(desk, f'<p>{WORDS}</p><div>{styled}<div class="note">Draft</div></div>', note)
+    assert [line[-21:] for line in found] == [" (and 1 more like it)"], found
+    kept = "(one) => [one.getAttribute('style'), one.style.length]"
+    seen = desk.evaluate(f"[...document.querySelectorAll('main div')].map({kept})")
+    assert seen == [[None, 0], ["background-color: #eee; inline-size: 300px", 2], [None, 0]], seen
