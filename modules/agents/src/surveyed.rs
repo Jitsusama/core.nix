@@ -587,20 +587,26 @@ mod tests {
     #[test]
     fn a_node_away_keeps_a_networks_health_only_of_cells_read_as_their_watch_went() {
         let mut inputs = contract::inputs();
-        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
-        inputs.measured.hear(away, Instant::now());
-        let mut health = |sessions: bool, sessions_left: bool| {
+        let health = |inputs: &mut crate::inputs::Inputs, sessions: bool, left: bool| {
             inputs.answered.sessions = sessions;
-            inputs.answered.sessions_left = sessions_left;
-            let records = made(&inputs, &["network/outside.mail"]);
+            inputs.answered.sessions_left = left;
+            let records = made(inputs, &["network/outside.mail"]);
             let row = keyed(&records, "row:network/outside.mail:health");
             row["row"]["side"][0]["said"].clone()
         };
         assert_eq!(
+            health(&mut inputs, false, true),
+            json!("\u{2026}"),
+            "a list kept as its own watch went is no last word beside a node that \
+             answers: only the node's going keeps it"
+        );
+        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
+        inputs.measured.hear(away, Instant::now());
+        assert_eq!(
             [
-                health(false, true),
-                health(false, false),
-                health(true, false)
+                health(&mut inputs, false, true),
+                health(&mut inputs, false, false),
+                health(&mut inputs, true, false)
             ],
             [json!("all well"), json!("\u{2026}"), json!("all well")],
             "read as its watch went, the row keeps all well; never read, there is no \
