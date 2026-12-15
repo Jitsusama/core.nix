@@ -201,7 +201,7 @@ mod tests {
     use super::*;
     use crate::modes::tests::{letter, normal, noted};
     use crate::modes::{Does, Mode, Motion, Move};
-    use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, heard, key, pressed};
 
     /// What the line says of a selection the screen ended.
     const WHY: &str = "the screen changed under what was selected";
@@ -315,6 +315,45 @@ mod tests {
         assert_eq!(typed, [vec![], vec![]], "g i typed");
         assert_eq!(modes.mode, Mode::Normal, "g i got the keys");
         assert_eq!(noted(&modes), ["g i once more", WHY], "what g i says");
+    }
+
+    /// A spent `i` or `a` was an object's first key, so the put
+    /// after it was pressed for the selection too, however late
+    /// it comes: the `p` of `ip` typed across the half second
+    /// puts nothing. Another key after it ends that, and so does
+    /// the put spent, after which a put is his.
+    #[test]
+    fn the_put_after_an_object_s_key_spent_is_spent_however_late() {
+        let chord = key(KeyCode::Char('v'), CONTROL);
+        let (spent, puts) = (Some(vec![]), Some(vec![Does::Puts(1)]));
+        for (way, put, said) in [
+            ('i', letter('p'), "p once more"),
+            ('a', letter('P'), "P once more"),
+            ('i', chord, "Ctrl+v once more"),
+        ] {
+            let (mut modes, took) = shown();
+            let at = |after| took + Duration::from_millis(after);
+            let first = heard(&mut modes, &letter(way), at(480));
+            assert_eq!(first, spent, "{way} typed");
+            let second = heard(&mut modes, &put, at(520));
+            assert_eq!(second, spent, "{said}: it was put after {way}");
+            assert_eq!(noted(&modes), [said, WHY], "the put after {way}");
+            let anew = heard(&mut modes, &put, at(1100));
+            assert_eq!(anew, puts, "{said}: anew, once he has seen it go");
+            let (mut modes, took) = shown();
+            let at = |after| took + Duration::from_millis(after);
+            heard(&mut modes, &letter(way), at(480));
+            heard(&mut modes, &letter('j'), at(490));
+            let after = heard(&mut modes, &put, at(520));
+            assert_eq!(after, puts, "{said}: after {way} and then j");
+        }
+        // No other key waits on it: `i` pressed anew types.
+        let (mut modes, took) = shown();
+        let at = |after| took + Duration::from_millis(after);
+        heard(&mut modes, &letter('i'), at(480));
+        let anew = heard(&mut modes, &letter('i'), at(1100));
+        assert_eq!(anew, Some(vec![Does::Scroll(Move::Bottom)]), "i anew");
+        assert_eq!(modes.mode, Mode::Cell, "i anew kept the keys");
     }
 
     /// No key of his ends it: one that moves the cursor moves it,

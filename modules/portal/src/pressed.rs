@@ -18,6 +18,13 @@ pub fn key(code: KeyCode, modifiers: KeyModifiers) -> Event {
     Event::Key(KeyEvent::new(code, modifiers))
 }
 
+/// Hears a key at `at` as the window does, on a cell that asked its
+/// terminal for nothing: one still held is nobody's, which is none,
+/// and any other is taken, which gives what it did.
+pub fn heard(modes: &mut Modes, key: &Event, at: Instant) -> Option<Vec<Does>> {
+    (!modes.still_held(key, at)).then(|| modes.take(key, TermMode::empty(), at))
+}
+
 /// Presses each key in turn, all at one instant, on a cell that asked
 /// its terminal for nothing, and gives what they did.
 pub fn pressed(modes: &mut Modes, keys: &[Event]) -> Vec<Does> {
