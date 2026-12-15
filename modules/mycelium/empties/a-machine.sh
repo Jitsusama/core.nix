@@ -26,12 +26,19 @@
 #
 # A session is passed over, with a line saying why, and never forced:
 # one in a turn, one that holds a lease or has a command out, one a
-# terminal is joined to, one the person spoke to inside a day, one with
-# no quest, one whose quest has another session on the machine or on a
-# second machine, and one this program asked twice inside the hour,
-# which it keeps in `asked.tsv` under its state folder. Sessions the
-# person doesn't drive are asked first. A later run asks a session
-# passed over; no run asks one twice.
+# terminal is joined to, one the person spoke to inside a day, one
+# whose presence the list doesn't hold, one with no quest, one whose
+# quest has another session on the machine or on a second machine, and
+# one this program asked twice inside the hour, which it keeps in
+# `asked.tsv` under its state folder. Asked for every session, it
+# passes over one the person wrote in that can't say when, since that
+# may be inside the day; such a one moves only where it is named.
+# Each is judged so twice: from the list the run first reads, and
+# again from a list read just before its own asking, since a carry
+# takes minutes and a session may take up work, or the person sit down
+# at it, while the ones before it move. Sessions the person doesn't
+# drive are asked first. A later run asks a session passed over; no
+# run asks one twice.
 #
 # Neither machine is taken on trust. The one left and the landing one
 # must both be ready and say `arrives_fenced`, and the landing one must
@@ -41,7 +48,9 @@
 #
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
-# ends 77, and where the node's lists can't be read, 69.
+# ends 77, and where the node's lists can't be read, 69. Its last
+# lines count the sessions moved, those read back whole by an
+# arrival's file apart from those read back by the list alone.
 #
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
@@ -71,8 +80,10 @@ OPTIONS
   --from MACHINE     the machine whose sessions are moved
   --to MACHINE       the machine they are moved to
   --only ADDRESS     a session to move; said once for each
-  --all              every session on the machine
-  --dry              say what would be asked, and ask nothing
+  --all              every session on the machine but one
+                     that can't say when the person last
+                     wrote in it
+  --dry              say what would be asked; ask nothing
   --realm REALM      the realm whose node is asked
   --why WORDS        the reason each carry is asked with
   --within SECONDS   how long a session may take to stand
@@ -96,7 +107,7 @@ EXIT
   64    asked wrongly: an unknown word, or no machines or
         sessions named
   69    the node's list of sessions or machines can't be
-        read
+        read; what moved before that is said
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
 EOF
@@ -216,10 +227,13 @@ listed() {
 unready() {
 	listed machines | jq -r --arg from "$from" '
 		[.Ok.Machines[] | select(.name == $from)] as $found
-		| if ($found | length) == 0 then "no machine of that name is listed"
-			elif $found[0].state != "ready" then "it is \($found[0].state), not ready"
+		| if ($found | length) == 0
+			then "no machine of that name is listed; `mycelium machines` names each"
+			elif $found[0].state != "ready"
+			then "it is \($found[0].state), not ready; "
+				+ "ask again once `mycelium machines` says it is"
 			elif ($found[0].declared.arrives_fenced // false) != true
-			then "it doesn'"'"'t say `arrives_fenced`, so its build is older than the carry asked here"
+			then "it doesn'"'"'t say `arrives_fenced`; lay a build that says it there first"
 			else "" end'
 }
 
@@ -227,15 +241,19 @@ unready() {
 unfit() {
 	listed machines | jq -r --arg to "$to" '
 		[.Ok.Machines[] | select(.name == $to)] as $found
-		| if ($found | length) == 0 then "no machine of that name is listed"
+		| if ($found | length) == 0
+			then "no machine of that name is listed; `mycelium machines` names each"
 			else $found[0] as $m
-			| if $m.state != "ready" then "it is \($m.state), not ready"
+			| if $m.state != "ready"
+				then "it is \($m.state), not ready; ask again once it is, or name another"
 				elif ($m.declared.arrives_fenced // false) != true
-				then "it doesn'"'"'t say `arrives_fenced`"
+				then "it doesn'"'"'t say `arrives_fenced`; "
+					+ "lay a build that says it there first, or name another"
 				elif (($m.room.lacks // []) | length) > 0
-				then "a session there would lack \($m.room.lacks | join(", "))"
+				then "a session there would lack \($m.room.lacks | join(", ")); "
+					+ "name a machine that lacks nothing"
 				elif (($m.room.over // []) | length) > 0 or ($m.room.saturated // false)
-				then "it is over or saturated"
+				then "it is over or saturated; name another, or ask again once it isn'"'"'t"
 				else "" end
 			end'
 }
@@ -243,6 +261,11 @@ unfit() {
 # Each session on the machine left, a line each: whether it is asked,
 # its id, address, quest, whether the person drives it, and why it is
 # passed over; those asked first, and of them those not driven first.
+# When the person spoke to one is its presence's own word, which only
+# a newer build says, so one they wrote in that says no time may have
+# been spoken to inside the day. What a session says of its own
+# command is said with no control character in it, since a session's
+# words must reach nobody's terminal as they came.
 judged() {
 	local chosen day
 	chosen=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
@@ -252,6 +275,10 @@ judged() {
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
 		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
+		| (.presence.spoken_at // null) as $said
+		| (if $said == null then null
+			else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
+			end) as $spoke
 		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
 			then "not named"
 			elif .quest == null then "it has no quest, and a carry names a quest"
@@ -259,16 +286,21 @@ judged() {
 			then "its quest has another session on this machine"
 			elif ([$kin[] | .machine] | unique | length) > 1
 			then "its quest has a session on a second machine"
+			elif .presence == null
+			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif (.state == "busy") or (.presence.busy // false)
 			then "it is in a turn"
 			elif .window != null then "a terminal is joined to it"
-			elif ((.presence.spoken_at // null) != null)
-				and ((.presence.spoken_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) > $day)
-			then "the person spoke to it inside a day"
-			elif ([(.presence.leases // {}) | .[]? | select(. != null and . != false)] | length) > 0
+			elif $spoke == "unread" then "when the person spoke to it can'"'"'t be read"
+			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
+			elif $all == 1 and $spoke == null and .presence.driven != false
+			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
+			elif ([(.presence.leases // {}) | .[]? | select(. != null and . != false)]
+				| length) > 0
 			then "it holds a lease: \(.presence.leases | tostring | .[0:120])"
 			elif $waits == 0 and ((.presence.waits // []) | length) > 0
-			then "it has a command out: \(.presence.waits[0].label // "" | .[0:80])"
+			then "it has a command out: " + (.presence.waits[0].label // "" | tostring
+				| gsub("\\p{Cc}"; " ") | .[0:80])
 			else "" end) as $why
 		| [(if $why == "" then "ask" else "pass" end), .id, .address, (.quest // "-"),
 			((.presence.driven // false) | tostring), $why]
@@ -299,22 +331,27 @@ stands_on() {
 }
 
 # Whether a session's arrival, its carry asked at a second, came whole,
-# by its file here: `whole`, `unwhole`, or `unread` where no file
-# written since is found.
+# by its file here: `whole`, or what the file is otherwise, in words
+# that end a line of this program's. A file older than the asking is
+# an earlier carry's.
 came_whole() {
 	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
 	if [[ ! -f "$file" ]]; then
-		echo unread
+		echo "isn't there"
 		return
 	fi
 	jq -r --argjson began "$3" '
-		if ((.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + 5) < $began then "unread"
-		elif .whole == true then "whole" else "unwhole" end' "$file" 2>/dev/null || echo unread
+		if ((.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + 5) < $began
+		then "is older than the asking"
+		elif .whole == true then "whole"
+		else "says it didn'"'"'t come whole" end' "$file" 2>/dev/null ||
+		echo "holds no record that reads"
 }
 
-# The last line a command said, short enough for one line of this.
+# The last line a command said, short enough for one line of this and
+# with no control character in it.
 last_of() {
-	printf '%s\n' "$1" | tail -n 1 | cut -c1-300
+	printf '%s\n' "$1" | tail -n 1 | LC_ALL=C sed 's/[[:cntrl:]]/ /g' | cut -c1-300
 }
 
 if ((dry == 1)); then
@@ -338,12 +375,17 @@ if [[ -z "$list" ]]; then
 	say "no session stands on $from by the list"
 	exit 0
 fi
-moved=0 passed=0 stopped=0 left=()
+moved=0 by_file=0 passed=0 stopped=0 unlisted=0 left=()
 pass() {
 	passed=$((passed + 1))
 	left+=("$1 ($2): $3")
 	say "passes over $1: $3"
 }
+for one in "${only[@]+"${only[@]}"}"; do
+	if ! cut -f3 <<<"$list" | grep -qxF -- "$one"; then
+		pass "$one" "-" "no session of that address stands on $from by the list"
+	fi
+done
 # Read on a descriptor of its own, so nothing asked in the loop can
 # read the sessions still to come as its own input.
 while IFS=$tab read -r verdict id address quest driven reason <&3; do
@@ -362,6 +404,24 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		say "would give $quest to $to, then carry $address there (driven: $driven)"
 		continue
 	fi
+	# Judged again, from a list read now: the first read may be many
+	# carries old.
+	anew=$("${asks[@]}" sessions -o json </dev/null) || anew=""
+	if [[ -z "$anew" ]]; then
+		say "stops asking: the node's list of sessions can't be read"
+		left+=("$address ($quest): not asked, the list of sessions wasn't read")
+		unlisted=1
+		break
+	fi
+	again=$(judged <<<"$anew" | awk -F '\t' -v id="$id" '$2 == id { print $1 "\t" $6 }')
+	if [[ -z "$again" ]]; then
+		pass "$address" "$quest" "it no longer stands on $from by the list"
+		continue
+	fi
+	if [[ "${again%%"$tab"*}" != ask ]]; then
+		pass "$address" "$quest" "${again#*"$tab"}, read again before its asking"
+		continue
+	fi
 	taken=$(unfit)
 	if [[ -n "$taken" ]]; then
 		say "stops asking: $to takes no arrival now: $taken"
@@ -370,8 +430,8 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	fi
 	say "gives $quest to $to for $address"
 	gave=0
-	given=$("${asks[@]}" share "$quest" --to "$to" --for-a-session --wait --within 120 2>&1 </dev/null) ||
-		gave=$?
+	given=$("${asks[@]}" share "$quest" --to "$to" --for-a-session --wait --within 120 \
+		2>&1 </dev/null) || gave=$?
 	said=$(last_of "$given")
 	if ((gave != 0)); then
 		pass "$address" "$quest" "its quest wasn't given to $to: $said"
@@ -403,7 +463,8 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	done
 	took=$(($(date -u +%s) - began))
 	if [[ "$stood" != "$to" ]]; then
-		say "STOPS: $address isn't read on $to alone after $took s: the list has it on ${stood:-no machine}"
+		say "STOPS: $address isn't read on $to alone after $took s:" \
+			"the list has it on ${stood:-no machine}"
 		asked=$(date -u -d "@$began" +%H:%M:%SZ)
 		left+=("$address ($quest): asked at $asked, not read back on $to")
 		stopped=1
@@ -412,25 +473,29 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	whole="not read, since no folder of arrivals was named"
 	if [[ -n "$arrivals" ]]; then
 		whole=$(came_whole "$quest" "$id" "$began")
+		# A file that says whether it came whole is the answer; any
+		# other may be one still being written.
 		for ((waited = 0; waited < 60; waited += 5)); do
-			if [[ "$whole" != unread ]]; then
+			if [[ "$whole" == whole || "$whole" == says* ]]; then
 				break
 			fi
 			sleep 5
 			whole=$(came_whole "$quest" "$id" "$began")
 		done
 		if [[ "$whole" != whole ]]; then
-			say "STOPS: $address stands on $to after $took s, and its arrival's file reads $whole"
+			say "STOPS: $address stands on $to after $took s, and its arrival's file $whole"
 			left+=("$address ($quest): on $to, its arrival's file $whole")
 			stopped=1
 			break
 		fi
+		by_file=$((by_file + 1))
 	fi
 	moved=$((moved + 1))
 	say "moved $address to $to in $took s; its arrival's file: $whole"
 done 3<<<"$list"
 
-say "moved $moved; passed over $passed"
+say "moved $moved, $by_file read back whole by an arrival's file and" \
+	"$((moved - by_file)) by the list alone; passed over $passed"
 remain=$(listed sessions | jq -r --arg from "$from" \
 	'[.Ok.Sessions[] | select(.machine == $from) | .address] | join(" ")')
 say "still on $from by the list: ${remain:-none}"
@@ -439,4 +504,10 @@ for one in "${left[@]+"${left[@]}"}"; do
 done
 say "no machine was stopped or unmarked, and no tree on $from was looked at:" \
 	"a tree of no living session may hold work that was never pushed"
-exit "$stopped"
+if ((stopped == 1)); then
+	exit 1
+fi
+if ((unlisted == 1)); then
+	exit 69
+fi
+exit 0
