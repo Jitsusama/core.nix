@@ -237,13 +237,28 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 
 /// Every game console away from the network, in the record's order, each
 /// with when it was last on, so one put away reads as away rather than
-/// gone (src/model/offline.rs).
+/// gone (src/model/offline.rs). One a device on the network holds, by its
+/// id or a hardware address, is on, whatever eero's list of those off
+/// still says, and one listed twice is away once, as the home page takes
+/// them: each place is one row of one key in the launcher, which would
+/// keep only the last of two.
 #[must_use]
 pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
+    let mut listed: Vec<&str> = Vec::new();
     network
         .offline
         .iter()
         .filter(|off| off.roles.contains(&Role::GameConsole))
+        .filter(|off| {
+            !network.devices.iter().any(|device| {
+                device.id == off.id || device.macs.iter().any(|mac| off.macs.contains(mac))
+            })
+        })
+        .filter(|off| {
+            let first = !listed.contains(&off.id.as_str());
+            listed.push(&off.id);
+            first
+        })
         .map(|off| {
             let place = Place {
                 device: &off.id,

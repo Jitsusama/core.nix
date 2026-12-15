@@ -300,7 +300,7 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
 
 /// The names of net's own times, which an answer says in RFC 3339
 /// (docs/commands.md, The Answer), where the record keeps seconds.
-const TIMES: [&str; 4] = ["collected_at", "read_at", "since", "at"];
+const TIMES: [&str; 5] = ["collected_at", "read_at", "since", "at", "last_on"];
 
 /// A value as an answer says it: each of net's times in RFC 3339. What a
 /// source said, under `detail`, stays in its own words.
