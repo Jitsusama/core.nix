@@ -18,7 +18,7 @@ const LEAPS_AT_LEAST = 160;
 // rise does and is never a dart (Joel, 2026-12-15: "her hop across window boundaries looks
 // choppy and weird and not very natural. the speed is also off").
 const ACROSS = { rises: 2, flies: 120 };
-// The least each drawing she goes through onto or off a side is shown, in ms (Posed.rounds).
+// The least each drawing onto or off a side is shown, in ms, but walked through at her pace.
 const ROUNDS = 110;
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
@@ -252,8 +252,9 @@ function lasts(one, pace, at) {
     if (one.kind === "leaps") {
         const fall = from => Math.sqrt((2 * Math.max(0, from - one.apex)) / at.cell / GRAVITY);
         const ms = (fall(one.from.y) + fall(one.to.y)) * MarginCat.MS;
-        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / ACROSS.flies) * MarginCat.MS,
-            (one.stages?.length ?? 0) * ROUNDS);
+        const flies = one.paced ? pace : ACROSS.flies;
+        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / flies) * MarginCat.MS,
+            (one.paced ? 0 : one.stages?.length ?? 0) * ROUNDS);
     }
     const ground = Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y);
     return (ground / at.cell / pace) * MarginCat.MS;
@@ -307,8 +308,8 @@ function timed(way) {
             return [0, 0];
         }
         const ramp = Math.min(stride, ground / 2) / ground;
-        const on = joined(way.legs[i - 1], one) || (i === 0 && going);
-        return [on ? 0 : ramp, joined(one, way.legs[i + 1]) ? 0 : ramp];
+        const on = joined(way.legs[i - 1], one) || (i === 0 && going) || way.legs[i - 1]?.flows;
+        return [on ? 0 : ramp, joined(one, way.legs[i + 1]) || way.legs[i + 1]?.flows ? 0 : ramp];
     });
     const natural = way.legs.map((one, i) => one.kind === "rides" ? 0
         : lasts(one, pace, at) * (1 + ramps[i][0] + ramps[i][1]));
