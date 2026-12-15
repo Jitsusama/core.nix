@@ -7,6 +7,7 @@
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatPaths.js" as Paths
+import "Seated.js" as Seated
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -79,19 +80,19 @@ QtObject {
             return MarginCat.sits({ column: tile, across: at.across, corner: null,
                 wide: at.wide, tall: at.tall, air: at.air });
         };
-        const inside = (x, y, box) => x < box.left + box.width - 0.5
-            && x + at.wide > box.left + 0.5 && y < box.top + box.height - 0.5
-            && y + at.tall > box.top + 0.5;
         const wrong = [];
         const climbs = [];
         const corners = [];
         const strode = { off: 0, up: 0, wrong: [] };
         const sided = { strode: 0, stood: 0, wrong: [] };
         const turnedBack = { seen: 0, wrong: [] };
+        const bent = { seen: {}, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
-        // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, and
-        // a quarter on for each quarter she's turned onto a side.
-        const leans = { leaping: 20, falling: -35 };
+        // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, a
+        // third of a quarter turn more in each drawing bent over a corner, and a quarter
+        // on for each quarter she's turned onto a side.
+        const leans = { leaping: 20, falling: -35, roundingA: -30, roundingB: -60,
+            roundingC: -90 };
         const nose = one => {
             const lean = (leans[one.pose] ?? 0) * Math.PI / 180;
             const level = [one.facing * Math.cos(lean), -Math.sin(lean)];
@@ -216,17 +217,23 @@ QtObject {
             // so at her pace; from less she's as good as stood, and gathers first.
             journey.beats.forEach((beat, i) => {
                 const [was, next, third] = [-1, 1, 2].map(by => journey.beats[i + by]);
-                const off = beat.name === "over" && was?.kind === "goes" && next?.name === "tips";
+                // Bent over the corner she covers her own length of ground, however far her
+                // square goes as each drawing is set against the corner.
+                const bends = beat.stages?.[0]?.x !== undefined;
+                const off = beat.name === "over" && was?.kind === "goes"
+                    && (bends || next?.name === "tips");
                 const up = beat.name === "mantles" && was?.kind === "climbs";
+                const went = bends ? at.wide / at.cell / ((beat.ends - beat.begins) / 1000)
+                    : pace(beat);
                 if (!(off || up) || !seenOn(beat) || !seenOn(was) || Math.abs(was.to.x - was.from.x)
                     + Math.abs(was.to.y - was.from.y) < at.wide)
                     return;
                 strode[off ? "off" : "up"] += 1;
-                const on = off ? third : next;
+                const on = off && !bends ? third : next;
                 const halts = on?.kind === "holds" && journey.beats[i + 2]?.kind === "goes";
                 if (was.ramps[1] > 0 || halts || (striding.includes(on?.kind) && on.ramps[0] > 0)
-                    || Math.abs(pace(beat) - cruises(was)) > cruises(was) / 5)
-                    strode.wrong.push(`${said} ${beat.name} at ${Math.round(pace(beat))} cells a `
+                    || Math.abs(went - cruises(was)) > cruises(was) / 5)
+                    strode.wrong.push(`${said} ${beat.name} at ${Math.round(went)} cells a `
                         + `second from ${Math.round(cruises(was))} at ${Math.round(beat.begins)} `
                         + `ms, eased ${was.ramps[1]} and ${on?.ramps?.[0]}, on to ${on?.name}`);
             });
@@ -266,7 +273,7 @@ QtObject {
                 if (!shown)
                     wrong.push(`${said} is off the screen at ${t} ms, ${one.beat}`);
                 else if (one.beat !== "rides" && one.beat !== "shoved"
-                    && solid.some(tile => inside(one.x, one.y, tile)))
+                    && solid.some(tile => Seated.faced(one, tile, at.wide)))
                     wrong.push(`${said} is inside a window at ${t} ms, ${one.beat}`);
                 else if (shown && (one.x < -0.01 || one.x + at.wide > at.across + 0.01))
                     wrong.push(`${said} is off the screen's side at ${t} ms, ${one.beat}`);
@@ -282,6 +289,15 @@ QtObject {
                     && rounding.includes(before.beat) && swung(one, before) > 60)
                     corners.push(`${said} swings her nose ${Math.round(swung(one, before))} `
                         + `degrees at ${Math.round(t)} ms, ${before.beat} to ${one.beat}`);
+                // Bent over a corner she's planted: a drawing of it never slides, and each
+                // end of a top is seen gone down over and come up over.
+                if (shown && Seated.cornered(one) && one.pose.startsWith("rounding")) {
+                    const down = one.turn === 0;
+                    bent.seen[`${down ? "down" : "up"} ${down ? one.facing : one.turn}`] = true;
+                    if (before?.drawing === one.drawing && before.beat === one.beat
+                        && Math.hypot(one.x - before.x, one.y - before.y) > 0.01)
+                        bent.wrong.push(`${said} slides in ${one.drawing} at ${Math.round(t)} ms`);
+                }
                 before = shown ? one : null;
             }
         };
@@ -342,7 +358,9 @@ QtObject {
             Paths.setOffFrom(drawn));
         const up = Paths.walk(seatOf(three[2]), seatOf(three[1]), world);
         const climb = up.beats.find(beat => beat.name === "climbs");
-        const partway = Paths.frame(up, (climb.begins + climb.ends) / 2);
+        // Partway up it, where she's drawn in the stride she stands in.
+        const partway = Array.from({ length: 400 }, (_one, ms) => Paths.frame(up,
+            (climb.begins + climb.ends) / 2 + ms)).find(one => one.pose === "walkingB");
         const down = Paths.walk({ x: partway.x, y: partway.y }, seatOf(three[2]),
             setOff(partway));
         const drawnAt = ms => {
@@ -367,6 +385,9 @@ QtObject {
             corners.slice(0, 5), []);
         expect("off a top's end and down its side, or up one and over its top, she keeps her pace",
             [strode.off > 0, strode.up > 0, strode.wrong.slice(0, 5)], [true, true, []]);
+        expect("over each end of a top, down it and up it, she's bent over its corner and planted",
+            [Object.keys(bent.seen).sort(), bent.wrong.slice(0, 5)],
+            [["down -1", "down 1", "up -1", "up 1"], []]);
         expect("across a gap onto a side she leaps in her stride, rearing to it as she reaches it",
             [sided.strode > 0, sided.stood > 0, sided.wrong.slice(0, 5)], [true, true, []]);
     }

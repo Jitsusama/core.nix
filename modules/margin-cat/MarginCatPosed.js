@@ -200,6 +200,62 @@ function rounds(faces, clung, onto) {
     return onto ? [level, sided] : [sided, level];
 }
 
+// The drawings she goes over the end of a window's top and down its side in, head first, each
+// by the theme's name with where the window's corner is in its square, across and down in the
+// drawing's own pixels, as it's drawn at a top's left end: crouched at the edge, then her
+// body bent over the corner a part more in each, till all of her but a hind paw is on the side
+// (Joel, 2026-12-15: "i do fine her wrapping around window corners looking stupid").
+const ROUNDS = [["pouncing", 10, 32], ["roundingA", 20, 28], ["roundingB", 21, 17],
+    ["roundingC", 24, 8]];
+// How many pixels square each of her drawings is.
+const DRAWN = 32;
+
+// The drawings she rounds a window's `corner` ({ x, y } on the screen) in, in turn, each with
+// its facing and turn and where her square is while she's in it, so the corner stays where
+// it's drawn and she's never slid along in a drawing: `side` says which end of the top it is,
+// -1 its left, and `wide` how wide her square is. `down` over it she's as she's drawn,
+// mirrored at a right end; up over it she's in the same three bent ones turned over the
+// corner's diagonal, her head first onto the top and her hind paw last off the side.
+function rounding(corner, side, down, wide) {
+    const px = wide / DRAWN;
+    return ROUNDS.slice(down ? 0 : 1).map(([pose, across, under]) => {
+        const [cx, cy] = down ? [across, under] : [under, across];
+        return { pose, facing: down ? side : -side, turn: down ? 0 : side,
+            x: corner.x - (side < 0 ? cx : DRAWN - cx) * px, y: corner.y - cy * px };
+    });
+}
+
+// How far short of the place level with a top she stops climbing up to it, `tall` as she is,
+// to come up over it: her head as far past its corner as she leans out over one going down.
+function reaches(tall) {
+    return tall * (1 - ROUNDS[0][1] / DRAWN);
+}
+
+// The leg a way was last given is drawn in each of `stages` in turn, if there are any, and is
+// whatever `more` says of it: that it `flows`, the walk or climb before it going into it at
+// its own pace with no easing to a stop, and the one after it setting off at its pace; and
+// that it's `paced`, over the ground as fast as she walks and no faster, so she goes round
+// a corner at one speed (Joel, 2026-12-15: "consistent animation speeds, particularly when
+// traveling over distances").
+function staged(way, stages, more) {
+    Object.assign(way.legs[way.legs.length - 1], stages.length > 0 ? { stages } : {}, more);
+}
+
+// The leg `way` was last given is her way round the corner at the top of `stop`, the place
+// on a window's side level with its top: `down` over it onto the side or up over it onto the
+// top, in the drawings bent over it (rounding). Come up to `inStride` she rounds it at
+// her pace, her own length of ground, and the walk or climb before goes into it and the one
+// after sets off from it with no easing (Joel, 2026-12-15: "consistent animation speeds").
+// It's no leap, so it lasts as her drawings need and not as a fall of its height would.
+function bends(way, stop, down, inStride) {
+    const { wide, tall, cell } = way.at;
+    const leg = way.legs[way.legs.length - 1];
+    const corner = { x: stop.x + (stop.side < 0 ? wide : 0), y: stop.y + tall };
+    Object.assign(leg, { stages: rounding(corner, stop.side, down, wide),
+        apex: Math.max(leg.from.y, leg.to.y) },
+    inStride ? { flows: true, paced: true, crossed: wide / cell } : {});
+}
+
 // A leap's pose `ms` into it, `whole` ms long, `peak` its share of the way at the top: the
 // stretched drawing rising, tucked about the top for a fifth of it, then reaching down, each
 // pose seen at least `shown` ms or folded into the tuck (RSCH-20261113-24R2QV, finding 3). A hop
