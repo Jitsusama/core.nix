@@ -1,0 +1,455 @@
+/**
+ * A quest the person asked for closes with something open only on
+ * their word.
+ *
+ * Until 15 December a session could conclude its own quest with
+ * items of its plan unchecked, child quests live and changes open:
+ * each was said as a warning and the quest was "concluded anyway".
+ * What it had waiting on the person went with it, and minutes later
+ * the session ended itself. Quests they had asked for closed that
+ * way on a merge, with nothing of it on their machines. So a quest
+ * says who asked for it as it is made, and one of theirs that a
+ * session means to close with something open, or to retire, is held
+ * on a row of the session's own: their yes closes it, leaving it
+ * keeps it open, and closing what was open needs no word of theirs.
+ */
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
+import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { tellHeldThrough } from "../../../../lib/guardian/wanted.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
+import {
+	forgetNoPerson,
+	learnNoPerson,
+} from "../../../../lib/internal/session/no-person.ts";
+import { questAddress } from "../../../../lib/mesh/address.ts";
+import {
+	keepProposed,
+	ownChangesBeside,
+} from "../../../../lib/mesh/looks/own-changes.ts";
+import { addWaiting, waitingFolder } from "../../../../lib/mesh/waiting.ts";
+import { fakePi } from "../../../support/fake-pi.ts";
+import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
+import { succeeded } from "../_helpers.ts";
+
+type Asked = Parameters<typeof handle>[3];
+
+/** What a verb answered, as a refusal says it: nothing where it went. */
+const refusal = (result: Awaited<ReturnType<typeof handle>>) =>
+	result.ok ? "" : result.guidance;
+
+aHomeEachCase("quest-word-");
+afterEach(() => {
+	forgetNoPerson();
+	vi.restoreAllMocks();
+});
+
+let root: string;
+
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "quest-word-quests-"));
+	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
+});
+
+afterEach(() => {
+	rmSync(root, { recursive: true, force: true });
+});
+
+/** Who a quest's README says asked for it, or nothing where it says none. */
+const askerIn = (readme: string) =>
+	/^asker: "?([^"\n]+)"?$/mu.exec(readme)?.[1];
+
+/** Take the line that says who asked out of the README at `path`. */
+const forgetsItsAsker = (path: string) =>
+	writeFileSync(path, readFileSync(path, "utf8").replace(/^asker: .*\n/mu, ""));
+
+/** Half a day, the time an act left on its row waits to be asked anew. */
+const HALF_A_DAY_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * A quest made and loaded in a session whose log holds `lines` as
+ * the person's own, its rows `shown` to them as the mesh shows them,
+ * or not, and what the session is told of a pick.
+ */
+const quest = async (lines: string[] = ["make it so"], shown = true) => {
+	const sessionManager = SessionManager.inMemory(root);
+	for (const content of lines) {
+		sessionManager.appendMessage({
+			role: "user",
+			content,
+			timestamp: Date.now(),
+		});
+	}
+	const ctx = {
+		cwd: root,
+		hasUI: false,
+		sessionManager,
+	} as unknown as Parameters<typeof handle>[2];
+	const state = createQuestState({ questsRoot: join(root, "quests") });
+	const { row, picks } = rowsHeard(shown);
+	const heard: string[] = [];
+	tellHeldThrough(ctx, (text) => heard.push(text));
+	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
+	succeeded(await act({ action: "create", title: "Calm Water" }));
+	const readme = () =>
+		readFileSync(join(state.questDir ?? "", "README.md"), "utf8");
+	/** Give the loaded quest a plan whose work is `items`, a line each. */
+	const plans = async (...items: string[]) => {
+		await act({ action: "think", kind: "plan", note: "scope" });
+		await act({ action: "draft", title: "The plan" });
+		const path = state.documentPath ?? "";
+		const write = (...lines: string[]) =>
+			writeFileSync(path, `# The plan\n\n## Work\n${lines.join("\n")}\n`);
+		write(...items);
+		return write;
+	};
+	const concludes = () => act({ action: "conclude", id: state.questId ?? "" });
+	const retires = () =>
+		act({
+			action: "retire",
+			id: state.questId ?? "",
+			reason: "no longer wanted",
+		});
+	return { state, act, readme, plans, concludes, retires, row, picks, heard };
+};
+
+describe("who asked for a quest, as it is made", () => {
+	it("is the person where a line of theirs stands in the session that makes it", async () => {
+		const { readme } = await quest();
+
+		expect(askerIn(readme())).toBe("person");
+	});
+
+	it("is the quest of the session that makes it where no line of theirs stands there", async () => {
+		const { state, act } = await quest([]);
+		const above = state.questId ?? "";
+
+		const made = succeeded(
+			await act({ action: "create", title: "Under It", parent: above }),
+		);
+
+		const path = (made.details as { path: string }).path;
+		expect(askerIn(readFileSync(path, "utf8"))).toBe(questAddress(above));
+	});
+
+	it("is left unsaid where no line of theirs stands and the session is on no quest", async () => {
+		const { readme } = await quest([]);
+
+		expect(askerIn(readme())).toBeUndefined();
+	});
+});
+
+describe("a quest the person asked for, closed by its own session", () => {
+	it("is held on a row where its plan has items unchecked, and concludes on their yes", async () => {
+		const { state, plans, concludes, row, picks, heard } = await quest();
+		await plans("- [x] done item", "- [ ] open item");
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain("on a row in their launcher");
+		expect(held).toContain("1 item of its plan unchecked");
+		expect(held).toContain(
+			"so this session's word alone doesn't conclude it. The conclude is held on a row",
+		);
+		expect(held).toContain("on their yes, conclude by the same call.");
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: concluding the quest Calm Water, with 1 item of its plan unchecked",
+		});
+		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
+			"Conclude It",
+			"Keep It Open",
+		]);
+		expect(row()?.asked).toContain(
+			"A session holds this for your word, since you asked for this quest: concluding",
+		);
+
+		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+
+		expect(heard.at(-1)).toContain("Conclude It");
+		expect(await concludes()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("concluded");
+	});
+
+	it("stays open where they answer Keep It Open, and the session is told so", async () => {
+		const { state, plans, concludes, picks, heard } = await quest();
+		await plans("- [ ] open item");
+		await concludes();
+
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+
+		expect(heard.at(-1)).toContain("Keep It Open");
+		const again = refusal(await concludes());
+		expect(again).toContain("Keep It Open");
+		expect(again, "a row was promised again").not.toContain(
+			"on a row in their launcher",
+		);
+		expect(state.questStatus).toBe("active");
+	});
+
+	it("concludes on no word once what was open is closed, and its row is lowered", async () => {
+		const { state, plans, concludes, row } = await quest();
+		const write = await plans("- [ ] open item");
+		await concludes();
+		expect(row(), "no row was raised").toBeDefined();
+		write("- [x] open item");
+
+		expect(await concludes()).toMatchObject({ ok: true });
+
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "the row stood on over a quest concluded").toBeUndefined();
+	});
+
+	it("is asked anew half a day after they answered Keep It Open", async () => {
+		const { state, retires, row, picks } = await quest();
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		expect(refusal(await retires())).toContain("Keep It Open");
+		const later = Date.now() + HALF_A_DAY_MS + 1;
+		vi.spyOn(Date, "now").mockReturnValue(later);
+
+		const held = refusal(await retires());
+
+		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
+			"Retire It",
+			"Keep It Open",
+		]);
+		expect(state.questStatus).toBe("active");
+	});
+
+	it("lowers the row of a retire once the quest concludes with nothing open", async () => {
+		const { state, retires, concludes, row } = await quest();
+		await retires();
+		expect(row(), "no row was raised").toBeDefined();
+
+		expect(await concludes()).toMatchObject({ ok: true });
+
+		expect(state.questStatus).toBe("concluded");
+		expect(
+			row(),
+			"a retire's row stood on over a quest concluded",
+		).toBeUndefined();
+	});
+
+	it("lowers the row of a conclude once the quest retires on their yes", async () => {
+		const { state, plans, concludes, retires, row, picks } = await quest();
+		await plans("- [ ] open item");
+		await concludes();
+		await retires();
+		expect(picks("Retire It"), "the pick was taken").toBe(true);
+
+		expect(await retires()).toMatchObject({ ok: true });
+
+		expect(state.questStatus).toBe("retired");
+		expect(
+			row(),
+			"a conclude's row stood on over a quest retired",
+		).toBeUndefined();
+	});
+
+	it("is held on a row at a retire, whatever stands open", async () => {
+		const { state, retires, row, picks } = await quest();
+
+		const held = refusal(await retires());
+
+		expect(held).toContain(
+			"so this session's word alone doesn't retire it. The retire is held on a row in their launcher",
+		);
+		expect(held).toContain("on their yes, retire by the same call.");
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: retiring the quest Calm Water: no longer wanted",
+		});
+		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
+			"Retire It",
+			"Keep It Open",
+		]);
+		expect(picks("Retire It"), "the pick was taken").toBe(true);
+		expect(await retires()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("retired");
+	});
+
+	it("is held where a child quest of it is still live", async () => {
+		const { state, act, concludes, row } = await quest();
+		const above = state.questId ?? "";
+		succeeded(await act({ action: "create", title: "Under", parent: above }));
+
+		await concludes();
+
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: concluding the quest Calm Water, with 1 child quest still live",
+		});
+	});
+
+	it("is held where a thing of it waits on them", async () => {
+		const { state, concludes, row } = await quest();
+		addWaiting(waitingFolder(), {
+			id: "sign-in",
+			title: "Sign in to the host",
+			why: "Only they hold the key.",
+			minutes: 2,
+			window: null,
+			quest: state.questId ?? "",
+			ready: true,
+			doneWhen: { by: "person" },
+		});
+
+		await concludes();
+
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: concluding the quest Calm Water, with 1 thing waiting on you",
+		});
+	});
+
+	it("is held where a change it proposed may still be open", async () => {
+		const { state, concludes, row } = await quest();
+		keepProposed(ownChangesBeside(stateDir("looks")), state.questId ?? "", [
+			"https://github.com/acme/widgets/pull/51",
+		]);
+
+		await concludes();
+
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: concluding the quest Calm Water, with 1 change it proposed that may be open",
+		});
+	});
+
+	it("is held the same where a list of ids names it", async () => {
+		const { state, act, plans, row } = await quest();
+		await plans("- [ ] open item");
+
+		await act({ action: "conclude", id: `${state.questId ?? ""},` });
+
+		expect(state.questStatus).toBe("active");
+		expect(row(), "no row was raised").toBeDefined();
+	});
+
+	it("is theirs where it says no asker and the quest above it says the person", async () => {
+		const { state, act, plans, concludes, row } = await quest();
+		const made = succeeded(
+			await act({
+				action: "create",
+				title: "Under It",
+				parent: state.questId ?? "",
+			}),
+		);
+		const { id, path } = made.details as { id: string; path: string };
+		forgetsItsAsker(path);
+		await act({ action: "load", id });
+		await plans("- [ ] open item");
+
+		await concludes();
+
+		expect(state.questStatus).toBe("active");
+		expect(row(), "no row was raised").toBeDefined();
+	});
+
+	it("is theirs where it says no asker and has no quest above it", async () => {
+		const { state, plans, concludes, row } = await quest([]);
+		await plans("- [ ] open item");
+
+		await concludes();
+
+		expect(state.questStatus).toBe("active");
+		expect(row(), "no row was raised").toBeDefined();
+	});
+
+	it("concludes as before with nothing open", async () => {
+		const { state, plans, concludes, row } = await quest();
+		await plans("- [x] done item");
+
+		expect(await concludes()).toMatchObject({ ok: true });
+
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "a row was raised with nothing open").toBeUndefined();
+	});
+
+	it("raises no row where its record is not whole, and is refused as before", async () => {
+		const { state, plans, concludes, row } = await quest();
+		await plans("- [ ] open item");
+		writeFileSync(join(state.questDir ?? "", "stray.txt"), "left here");
+
+		expect(refusal(await concludes())).toContain("record is not whole");
+
+		expect(row(), "a row was raised for a call that can't go").toBeUndefined();
+	});
+
+	it("concludes as before where nothing shows its rows to them", async () => {
+		const { state, plans, concludes } = await quest(["make it so"], false);
+		await plans("- [ ] open item");
+
+		const sealed = succeeded(await concludes());
+
+		expect(sealed.message).toContain("concluded anyway");
+		expect(state.questStatus).toBe("concluded");
+	});
+
+	it("concludes as before in a session its node says has no person", async () => {
+		const { state, plans, concludes, row } = await quest();
+		await plans("- [ ] open item");
+		await learnNoPerson(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+
+		const sealed = succeeded(await concludes());
+
+		expect(sealed.message).toContain("concluded anyway");
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "a row was raised that nobody reads").toBeUndefined();
+	});
+});
+
+describe("a quest a session asked for, closed by its own session", () => {
+	it("concludes as before with items of its plan unchecked, and raises no row", async () => {
+		const { state, act, plans, concludes, row } = await quest([]);
+		const made = succeeded(
+			await act({
+				action: "create",
+				title: "Under It",
+				parent: state.questId ?? "",
+			}),
+		);
+		await act({ action: "load", id: (made.details as { id: string }).id });
+		await plans("- [ ] open item");
+
+		const sealed = succeeded(await concludes());
+
+		expect(sealed.message).toContain("concluded anyway");
+		expect(row(), "a row was raised for a session's quest").toBeUndefined();
+	});
+
+	it("concludes as before where it says no asker and the quest above it names a session's", async () => {
+		const { state, act, plans, concludes, row } = await quest([]);
+		const under = succeeded(
+			await act({
+				action: "create",
+				title: "Under It",
+				parent: state.questId ?? "",
+			}),
+		);
+		const above = (under.details as { id: string }).id;
+		await act({ action: "load", id: above });
+		const made = succeeded(
+			await act({ action: "create", title: "Deeper", parent: above }),
+		);
+		const { id, path } = made.details as { id: string; path: string };
+		forgetsItsAsker(path);
+		await act({ action: "load", id });
+		await plans("- [ ] open item");
+
+		const sealed = succeeded(await concludes());
+
+		expect(sealed.message).toContain("concluded anyway");
+		expect(row(), "a row was raised for a session's quest").toBeUndefined();
+	});
+});

@@ -1,4 +1,4 @@
-//! What a session on a room lists of every cell, as its own process
+//! What a session on a worker lists of every cell, as its own process
 //! with no node's socket to open: `mycelium cells` asked of the worker
 //! socket its node named to it, whose list past thirty folds for a
 //! person unless every cell is asked for with `--all`.

@@ -685,11 +685,16 @@ mod tests {
         );
         assert_eq!(device.ports[1].link, Some(LinkState::Down));
         assert!(device.detail.get(NAME).is_some(), "the status stays whole");
+    }
+
+    #[test]
+    fn an_answer_read_ahead_of_the_clock_is_said_as_read_now() {
         let status = parse(&contract()).expect("the contract reads");
-        let (ahead, _) = read(Ok(answering(status)), 1_794_699_990, Some(0));
+        let (ahead, device) = read(Ok(answering(status)), 1_794_699_990, Some(0));
+        let device = device.expect("a switch");
         assert_eq!(
-            ahead.read_at,
-            Some(1_794_699_990),
+            (ahead.read_at, device.read_at),
+            (Some(1_794_699_990), Some(1_794_699_990)),
             "an answer was said from the future"
         );
     }

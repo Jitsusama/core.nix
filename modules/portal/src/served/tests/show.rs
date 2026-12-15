@@ -7,7 +7,7 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
-use super::super::show::{Window, answer, words};
+use super::super::show::{Held, Window, answer, words};
 use super::*;
 use crate::door::{Came, Code, Refusal};
 
@@ -36,15 +36,9 @@ fn window(state: &State) -> (Served, Receiver<(String, Option<u32>)>) {
         let _ = heard.send((asked.address, asked.by));
         let _ = asked.answer.send(came);
     };
-    let served = Served::open(Some(&state.0), Some(4100)).taking_by(tell, whose::his);
+    let served = quiet(Some(&state.0), Some(4100));
+    let served = served.taking_by(tell, whose::his, crate::door::PATIENCE);
     (served, asks)
-}
-
-/// The code and the words `said` refuses by.
-fn refusal(said: &Value) -> (&str, &str) {
-    assert_eq!(said["shown"], Value::Null, "it was shown: {said}");
-    let of = |part: &str| said["error"][part].as_str().unwrap_or_default();
-    (of("code"), of("message"))
 }
 
 #[test]
@@ -104,7 +98,7 @@ fn a_show_that_names_no_one_address_is_refused_and_the_window_told_nothing() {
         let said = caller.ask(&ask);
         let (code, words) = refusal(&said);
         assert_eq!(code, "bad-address", "{ask} was answered {said}");
-        let how = words.contains("letters, figures, - and _ alone");
+        let how = words.contains("of at most 64 letters, figures, - and _");
         assert!(how, "{ask} wasn't told what an address is: {said}");
     }
     let told = asks.try_iter().count();
@@ -144,7 +138,8 @@ fn a_show_the_window_is_slow_to_answer_holds_up_no_other_ask_of_its_caller_s() {
     let state = State::of("sh-d");
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
-    let _served = Served::open(Some(&state.0), None).taking_by(tell, whose::his);
+    let served = quiet(Some(&state.0), None);
+    let _served = served.taking_by(tell, whose::his, crate::door::PATIENCE);
     let mut caller = caller(&state);
     caller.send(&json!({"id": 1, "ask": "show", "address": "MIRROR"}));
     let asked = kept.recv_timeout(SOON).expect("the window is told");
@@ -171,7 +166,7 @@ fn a_window_that_says_nothing_in_time_is_said_as_too_slow_and_shows_nothing_for_
     };
     let began = Instant::now();
     let said = json!({"ask": "show", "address": "MIRROR"});
-    let answer = answer(&said, None, window, &tell);
+    let answer = answer(&said, None, window, &Held::default(), &tell);
     let waited = began.elapsed() >= window.patience;
     assert!(waited, "it gave the window no time: {answer}");
     let (code, words) = refusal(&answer);

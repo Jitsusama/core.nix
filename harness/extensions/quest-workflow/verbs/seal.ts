@@ -79,7 +79,7 @@ import {
  * primary plan, it is unreadable, has no checkboxes, or is fully
  * checked.
  */
-function primaryPlanDrift(
+export function primaryPlanDrift(
 	state: QuestState,
 ): { planId: string; done: number; total: number } | undefined {
 	if (!state.questDir) return undefined;

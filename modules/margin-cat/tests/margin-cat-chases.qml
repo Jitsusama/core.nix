@@ -380,6 +380,20 @@ QtObject {
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",
             [...gallop, "licking", "washing", "scratchingA", "scratchingB", "yawning"]
                 .map(name => whole(Drawings.poses[name])), Array(9).fill(true));
+        expect("and a paw raised, fore and hind, a wash's top, a bat's middle and a swat to her tail",
+            ["pawRaised", "hindRaised", "washingUp", "battingMid", "battingRight"]
+                .map(name => whole(Drawings.poses[name])), Array(5).fill(true));
+        // At rest it's a butterfly and no beetle (Joel, 2026-12-15: "the
+        // butterflies resting state look like a beetle"): down some column
+        // on each side of its body its pale wing is drawn twice, an upper
+        // and a lower with its outline between them.
+        const wings = (rows, x) => rows.map(row => "w'".includes(row[x]) ? "w" : row[x])
+            .join("").split(/[^w]+/).filter(run => run !== "").length;
+        const rests = Drawings.pixels.butterfly;
+        const middle = rests.find(row => row.includes("o")).indexOf("o");
+        expect("resting, each side of its body shows two wings, an upper and a lower",
+            [-1, 1].map(side => [3, 4, 5, 6].some(off => wings(rests, middle + side * off) === 2)),
+            [true, true]);
     }
 
     // When each comes: only once he's left the keys, each walking it back
@@ -428,11 +442,33 @@ QtObject {
         expect("and never two of them running, so it sits still between",
             quiet.map(name => Plays.scene("typing", draws(0.99, 0), name).beats.length),
             [1, 1, 1, 1]);
-        expect("it licks its paw, its tongue out on it, and scratches in quick strokes",
-            [typed[0].beats.map(beat => beat.pose).slice(0, 3),
-                typed[2].beats.map(beat => beat.pose).slice(0, 3)],
-            [["grooming", "licking", "grooming"],
-                ["scratchingA", "scratchingB", "scratchingA"]]);
+        const poses = played => played.beats.map(beat => beat.pose);
+        expect("it lifts its paw and licks it, its tongue out on it, and scratches in quick strokes",
+            [poses(typed[0]).slice(0, 4), poses(typed[2]).slice(0, 4)],
+            [["pawRaised", "grooming", "licking", "grooming"],
+                ["hindRaised", "scratchingA", "scratchingB", "scratchingA"]]);
+        // A paw is lifted and set down, and her head goes down to it and comes
+        // up by drawings between (Joel, 2026-12-15: "the self cleaning looks
+        // bizarre").
+        expect("a wash wets its paw, wipes down from its ear twice, wets it and wipes again",
+            poses(typed[1]),
+            ["pawRaised", "licking", "washingUp", "washing", "washingUp", "washing", "licking",
+                "washingUp", "washing", "grooming", "pawRaised"]);
+        expect("a lick, a wash and a bat each end setting the paw down, and a scratch her hind leg",
+            [typed[0], typed[1], Plays.scene("paused", draws(0.5), "", { asked: "batting" }),
+                typed[2]].map(played => poses(played).pop()),
+            ["pawRaised", "pawRaised", "pawRaised", "hindRaised"]);
+        expect("a bat is a swipe: up by its cheek, down through the middle, out low, and back up",
+            poses(Plays.scene("paused", draws(0.5), "", { asked: "batting" })).slice(0, 6),
+            ["pawRaised", "batting", "battingMid", "battingLeft", "battingMid", "batting"]);
+        // One pace through a play ("consistent animation speeds"): its draws
+        // differ here, 0.67 and another by turns, and each beat still lasts
+        // as long as its like.
+        const lasts = (played, pose) => new Set(played.beats.filter(beat => beat.pose === pose)
+            .map(beat => beat.ms)).size;
+        expect("a play in place keeps one pace: each lick, wipe and stroke as long as the last",
+            [lasts(typed[0], "licking"), lasts(typed[1], "washing"),
+                lasts(typed[2], "scratchingA"), lasts(typed[2], "scratchingB")], [1, 1, 1, 1]);
         expect("each pose held an eighth of a second or more, the whole under two and a half seconds",
             typed.map(played => played.beats.every(beat => beat.ms >= 125)
                 && played.beats.reduce((all, beat) => all + beat.ms, 0) < 2500),
