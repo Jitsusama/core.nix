@@ -127,7 +127,11 @@ pub(super) fn notes(
     if dropped > 0 {
         // Each holder once, as the list first has it, wherever its
         // disks are listed: the count is of disks, the names say
-        // where to look. One already named is found by a set: a scan
+        // where to look, and «held by» parts the two, so that «and 2
+        // more» past the first eight reads of holders: after a count
+        // and names in brackets it read of disks, of which the count
+        // already told (round 000486, F11, F18). One already named
+        // is found by a set: a scan
         // of those named for each made a line of many holders the
         // square of its length to read (round 000486, F13, F17).
         let mut seen = BTreeSet::new();
@@ -137,7 +141,7 @@ pub(super) fn notes(
             .collect();
         notes.push(format!(
             "Disks listed at a size below nothing or over a million GB, which count as \
-             nothing: {dropped} ({}).",
+             nothing: {dropped}, held by {}.",
             named(holders.into_iter())
         ));
     }

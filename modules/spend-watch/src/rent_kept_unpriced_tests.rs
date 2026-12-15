@@ -49,15 +49,33 @@ fn holding(name: &str, kind: &str, gb: f64) -> serde_json::Value {
 }
 
 /// How many disks rent's note of sizes out of bounds counts and what
-/// it names as holding them, or none where it says no such note.
+/// it names as holding them, or none where it says no such note. The
+/// note is read whole, from its first word to its full stop, and is
+/// said once: read by its middle alone, a note reworded, said twice
+/// or left open passed (round 000486, F8).
 fn counted(rent: &serde_json::Value) -> Option<(u64, String)> {
+    const LEAD: &str = "Disks listed at a size below nothing or over a million GB, which \
+                        count as nothing: ";
     let notes = rent["notes"].as_array()?;
     let notes = notes.iter().filter_map(|note| note.as_str());
-    let mut counts = notes.filter_map(|note| note.split_once("GB, which count as nothing: "));
-    let (_, said) = counts.next()?;
-    let said = said.trim_end_matches('.');
-    let (count, names) = said.split_once(" (").unwrap_or((said, ""));
-    Some((count.parse().ok()?, names.trim_end_matches(')').to_owned()))
+    let counts: Vec<&str> = notes.filter_map(|note| note.strip_prefix(LEAD)).collect();
+    let &[said] = counts.as_slice() else {
+        assert!(
+            counts.is_empty(),
+            "the note was said more than once: {counts:?}"
+        );
+        return None;
+    };
+    let said = said
+        .strip_suffix('.')
+        .expect("the note ends in a full stop");
+    let (count, names) = said
+        .split_once(", held by ")
+        .expect("the note names holders");
+    Some((
+        count.parse().expect("the note counts disks"),
+        names.to_owned(),
+    ))
 }
 
 /// What [`counted`] answers of `count` disks held by `names`, where
