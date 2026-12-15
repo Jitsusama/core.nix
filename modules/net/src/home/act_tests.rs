@@ -1,5 +1,6 @@
-//! The tests of the asks Home's rows send back: which are changes, and
-//! what one is answered where nothing can be changed.
+//! The tests of the asks Home's rows send back: which are changes or
+//! presses, and what one is answered where nothing can be changed. None
+//! reaches a device: what's asked of a TV that would is refused first.
 
 use super::*;
 
@@ -11,13 +12,41 @@ fn set(control: &str, to: &str) -> Value {
     })
 }
 
+/// A key pressed on the TV in the golden record.
+fn press(key: &str) -> Value {
+    json!({"ask": "home", "do": "press", "device": TELEVISION, "key": key})
+}
+
+const TELEVISION: &str = "mac:02:00:00:00:00:90";
+
 #[test]
 fn a_change_a_row_offers_is_read_and_any_other_is_not() {
     let device = "mac:02:00:00:00:00:0d";
+    let changed = |control, to| {
+        Some(Asked::Set {
+            device,
+            control,
+            to,
+        })
+    };
+    let pressed = |key| {
+        Some(Asked::Press {
+            device: TELEVISION,
+            key,
+        })
+    };
     for (asked, taken) in [
-        (set("mode", "cool"), Some((device, "mode", "cool"))),
-        (set("heat", "21.5"), Some((device, "heat", "21.5"))),
-        (set("cool", "25"), Some((device, "cool", "25"))),
+        (set("mode", "cool"), changed("mode", "cool")),
+        (set("heat", "21.5"), changed("heat", "21.5")),
+        (set("cool", "25"), changed("cool", "25")),
+        (set("power", "standby"), changed("power", "standby")),
+        (press("volume-up"), pressed("volume-up")),
+        (press("pause"), pressed("pause")),
+        // A key no row presses, the power key above all, is no ask of a
+        // row's: power is set, as on or standby.
+        (press("power"), None),
+        (press("up"), None),
+        (press(""), None),
         (set("fan", "on"), None),
         (set("heat", ""), None),
         (json!({"ask": "home", "do": "wake", "device": device}), None),
@@ -59,7 +88,7 @@ fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
 }
 
 #[test]
-fn a_device_that_is_no_thermostat_is_refused_before_anything_is_sent() {
+fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_is_sent() {
     let folder = std::env::temp_dir().join(format!("net-home-act-tv-{}", std::process::id()));
     fs::create_dir_all(&folder).expect("a folder for the record");
     let record = folder.join("network.json");
@@ -76,6 +105,69 @@ fn a_device_that_is_no_thermostat_is_refused_before_anything_is_sent() {
             "said": "net knows no thermostat mac:02:00:00:00:00:90",
         }}),
         "a change asked of the TV wasn't refused as no thermostat"
+    );
+    let refused = |asked: &Value, code: &str, said: &str| {
+        assert_eq!(
+            answered(&record, asked),
+            json!({"error": {"code": code, "message": said, "said": said}}),
+            "{asked} wasn't refused before anything was sent"
+        );
+    };
+    let thermostat = "mac:02:00:00:00:00:0d";
+    refused(
+        &json!({
+            "ask": "home", "do": "press", "device": thermostat, "key": "volume-up",
+        }),
+        "no-device",
+        &format!("net knows no TV {thermostat}"),
+    );
+    refused(
+        &json!({
+            "ask": "home", "do": "set", "device": thermostat, "control": "power",
+            "to": "on",
+        }),
+        "no-device",
+        &format!("net knows no TV {thermostat}"),
+    );
+    refused(
+        &json!({
+            "ask": "home", "do": "set", "device": TELEVISION, "control": "power",
+            "to": "off",
+        }),
+        "bad-ask",
+        "a TV's power is on or standby, not off",
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_tv_in_standby_already_is_left_as_it_is() {
+    let folder = std::env::temp_dir().join(format!("net-home-act-off-{}", std::process::id()));
+    fs::create_dir_all(&folder).expect("a folder for the record");
+    let record = folder.join("network.json");
+    let mut network: Network =
+        serde_json::from_str(include_str!("../../tests/network.json")).expect("the record");
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.power = Some("standby".into());
+        }
+    }
+    fs::write(
+        &record,
+        serde_json::to_string(&network).expect("the record written"),
+    )
+    .expect("the record");
+    // Pressed, its power key would turn it on, which no case may do.
+    assert_eq!(
+        answered(
+            &record,
+            &json!({
+                "ask": "home", "do": "set", "device": TELEVISION, "control": "power",
+                "to": "standby",
+            }),
+        ),
+        json!({"done": true}),
+        "a TV already in standby wasn't left as it is"
     );
     let _ = fs::remove_dir_all(&folder);
 }
