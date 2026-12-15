@@ -142,9 +142,11 @@ function makingBound(within) {
 // list of many sources' rows, as home's is.
 // A step below its own is its place too where the row stepped into
 // watches a place as it's held (`watches`, as each of Agents' places is
-// watched only while a step holds it): the rows it held from the last
-// time stand until the watch answers, a frame after the step, and that
-// answer is the place being made as an opening's catch-up is. Held
+// watched while a step holds it, and ahead of the step only once the
+// selection has rested on its row): stepped into sooner, the rows it held
+// from the last time stand until the watch answers, a frame after the
+// step, and that answer is the place being made as an opening's catch-up
+// is. Held
 // still, the carries of an hour ago stood dimmed above today's.
 function shownPlace(steps, source) {
     const last = steps.length - 1;

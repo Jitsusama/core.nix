@@ -295,6 +295,16 @@ function opened(rows) {
     return places;
 }
 
+// Which of the places held lately is let go once they're too many, "" for
+// none: never one watched `now`, and one only ever watched ahead before one
+// he stepped into (`stepped`, by place), the longest since held first. So a
+// run of rows rested on costs him no place he was in while one he never
+// entered is still kept.
+function letGo(lately, now, stepped) {
+    const free = lately.filter(place => !now.includes(place));
+    return free.find(place => stepped[place] !== true) ?? free[0] ?? "";
+}
+
 // The place a row's Return steps to, which is watched ahead of that step
 // while the selection rests on the row (MyceliumPlaces.qml's `ahead`): what
 // the row `watches`, and "" for one that steps nowhere or whose Return is an

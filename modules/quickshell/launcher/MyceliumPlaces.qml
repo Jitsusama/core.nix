@@ -31,8 +31,10 @@ Scope {
     // drawers of the cells last found for a search nobody is making (a council,
     // 2026-12-14).
     onOpenChanged: {
-        if (!open)
-            searchRests();
+        if (open)
+            return;
+        searchRests();
+        ahead = "";
     }
     // Agents' own make of an act, `(ready, key, act, row)` to its row, else null: Go To,
     // Talk and an answer are the shell's to do, which no served act form says.
@@ -192,8 +194,9 @@ Scope {
             answer => then(Mycelium.named(answer, name)));
     }
 
-    // A place a step holds, watched while it's held. Its rows stay held once it's left, so a
-    // step back draws them at once, and the least lately held is let go past `keptMost`.
+    // A place a step holds, watched while it's held, or the one the selection rests on,
+    // watched ahead of its step (`ahead`). Its rows stay held once it's left, so a step back
+    // draws them at once, and past `keptMost` one is let go (`follow`).
     Component {
         id: stepped
 
@@ -205,8 +208,7 @@ Scope {
             // Cells is watched while a search stands too: its rows count the cells by
             // how they stand, so they move as any cell does, which is what asks again
             // for the cells found (ReadyRows' `findsApart`).
-            live: places.open && (places.watchedNow.includes(one.place)
-                || (one.findsApart && places.searchedLast !== ""))
+            live: places.open && (places.shows(one) || places.ahead === one.place)
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
             stamp: (key, ask) => places.sent(ask)
@@ -216,10 +218,12 @@ Scope {
             maker: places.maker
             drawn: places.maker.launcherOpen
             onHeard: {
-                places.doorNamed(one);
                 // A place watched ahead of its step holds what it hears and tells nothing:
                 // no step shows its rows, and the step into it reads them as it's taken.
-                if (places.wanted.includes(one.place) || one.findsApart)
+                // But a door a held part lists is named by its page's head, so one that
+                // head names anew is told, whoever watches the page.
+                const named = places.doorNamed(one);
+                if (named || places.shows(one))
                     places.moved += 1;
             }
             onSearched: words => places.answered(one, words)
@@ -231,6 +235,8 @@ Scope {
     readonly property var watched: ({})
     readonly property var heldLately: []
     readonly property int keptMost: 8
+    // Which of them a step has held, by place: the rest were only watched ahead.
+    readonly property var steppedInto: ({})
     property int moved: 0
 
     // Cells is kept from the start, since a cell is found from home by its search, which
@@ -442,29 +448,31 @@ Scope {
     // finds its rows held and draws them in the step's own frame. Watched only once held,
     // a place's first answer came a round trip after that frame and was told as a second
     // change for the key, presented 72 to 83 ms from it on his laptop, past his 50 ms bar
-    // (his journal, 2026-12-15; B3QV1X, c52e911a). Only once the selection has rested, so
-    // an arrow held down a list begins no watch for a row its repeats pass; and the place
-    // before stays watched until the next has rested, so the step itself lets nothing go.
-    // It holds records and makes no row of them, asks what a step's watch would, so reads
-    // nothing a shared screen withholds, and is kept and let go among the places held
-    // lately (`keptMost`), one watched ahead at a time.
+    // (his journal, 2026-12-15; B3QV1X, c52e911a). The rest is the launcher's own, one for
+    // every place (its `restsOn`, Pacing.selectionRest), so an arrow tapped or held down a
+    // list begins no watch for a row it passes, and a Return sooner after its arrow than
+    // that rest and the daemon's answer fills late still (B3QV1X, 46894b01). The place
+    // rested on last stays watched while the selection moves, until the next has rested:
+    // the step into it moves the selection too, and a watch let go then would be asked
+    // anew as the step holds it, and answered a second time. It holds records and makes no
+    // row of them, asks what a step's watch would, so reads nothing a shared screen
+    // withholds, and is kept and let go among the places held lately (`keptMost`), one
+    // watched ahead at a time and let go before any he stepped into (`steppedInto`).
     property string ahead: ""
-    readonly property string restsOn: open ? Mycelium.rested(maker.launcher?.selected) : ""
-    onRestsOnChanged: rested.restart()
-    // How long a selection stands before it has rested: longer than a held key's repeats
-    // are apart (modules/keyboard/repeat.nix), with room for a late one, and shorter than
-    // a Return follows the arrow before it, as far as a guess goes: nothing has timed his.
-    readonly property int restLong: 100
-    Timer {
-        id: rested
-
-        interval: places.restLong
-        onTriggered: {
-            places.ahead = places.restsOn;
-            places.follow();
-        }
+    readonly property var restsOn: open ? maker.launcher?.restsOn ?? null : null
+    onRestsOnChanged: {
+        const rested = restsOn === null ? ahead : Mycelium.rested(restsOn);
+        if (rested === ahead)
+            return;
+        ahead = rested;
+        follow();
     }
-    readonly property var watchedNow: Mycelium.watchedWith(wanted, ahead)
+    // Whether a place's rows are shown: a step holds it, or it is Cells while a search
+    // stands, whose rows count the cells by how they stand, so they move as any cell does,
+    // which is what asks again for the cells found (ReadyRows' `findsApart`).
+    function shows(one) {
+        return wanted.includes(one.place) || (one.findsApart && searchedLast !== "");
+    }
 
     // What the field says in its ask's place while he stands in a place whose headline has
     // a side, which it has only while the node doesn't answer: that side as words, so the
@@ -508,6 +516,8 @@ Scope {
             if (at >= 0)
                 heldLately.splice(at, 1);
             heldLately.push(place);
+            if (wanted.includes(place))
+                steppedInto[place] = true;
         }
         actsSoon();
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
@@ -520,15 +530,17 @@ Scope {
             else if (!walked[part] && !held.includes(partRow(part)?.key ?? ""))
                 delete doors[part];
         }
+        // Cells is kept whatever is held, as its search is asked on its connection.
+        const kept = now.concat(["cells"]);
         while (heldLately.length > keptMost) {
-            const at = heldLately.findIndex(place => !now.includes(place)
-                && place !== "cells");
-            if (at < 0)
+            const left = Mycelium.letGo(heldLately, kept, steppedInto);
+            if (left === "")
                 break;
-            const [left] = heldLately.splice(at, 1);
+            heldLately.splice(heldLately.indexOf(left), 1);
             watched[left].destroy();
             delete watched[left];
             delete actsHeld[left];
+            delete steppedInto[left];
         }
     }
 
@@ -1043,11 +1055,15 @@ Scope {
     // the page of a row found is, so the daemon says what it's called, never the walk.
     function doorNamed(ready) {
         const name = headName(ready);
+        let named = false;
         for (const part of Object.keys(doors)) {
             const door = doors[part];
-            if (door.watches === ready.place && name !== "" && door.name !== name)
+            if (door.watches === ready.place && name !== "" && door.name !== name) {
                 doors[part] = Object.assign({}, door, { name: name });
+                named = true;
+            }
         }
+        return named;
     }
 
     // What a place watched is called in the head it was served, "" before one is read.

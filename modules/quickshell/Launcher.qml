@@ -7003,9 +7003,10 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        // A step into a row that watches a place only while it's held opens
-        // that place of its source's the same way, since its watch answers
-        // a frame later with what changed since it was last held.
+        // A step into a row that watches a place while it's held opens that
+        // place of its source's the same way, since its watch, where the
+        // selection hadn't rested on the row to begin it sooner, answers a
+        // frame later with what changed since it was last held.
         const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
         if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());

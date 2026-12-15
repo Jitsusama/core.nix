@@ -184,6 +184,19 @@ QtObject {
             [["mycelium", "networks"], ["mycelium", "networks"],
                 ["mycelium", "networks", "machines"], ["mycelium", "networks"]]);
 
+        // Which place held lately is let go: never one watched now, one only watched ahead
+        // before one stepped into, the longest since held first.
+        const lately = ["networks", "machines", "cell/TIDE01", "health"];
+        const stepped = { networks: true, machines: true, health: true };
+        Expect.same("one only watched ahead goes before any stepped into; with none, the"
+            + " longest since held; never one watched now; and none where all are",
+            [Mycelium.letGo(lately, [], stepped),
+                Mycelium.letGo(lately, ["cell/TIDE01"], stepped),
+                Mycelium.letGo(lately, ["networks", "cell/TIDE01"], stepped),
+                Mycelium.letGo(lately, ["cell/TIDE01"], {}),
+                Mycelium.letGo(lately, lately, stepped)],
+            ["cell/TIDE01", "networks", "machines", "networks", ""]);
+
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });
         Expect.same("Footprint by its", Mycelium.linked("footprint"), { place: "footprint" });

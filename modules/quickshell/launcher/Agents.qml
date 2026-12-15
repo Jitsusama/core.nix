@@ -84,7 +84,8 @@ Provider {
 
 
     // Agents as the daemon serves it: eight parts at its top, each stepping
-    // to a place watched while it's held, a cell's page among them
+    // to a place watched while it's held, and ahead of the step once the
+    // selection has rested on its row, a cell's page among them
     // (MyceliumPlaces.qml, modules/agents/contract/README.md). Nothing
     // here sorts, words or lays out a cell (Joel, 2026-11-10: "the daemons
     // need to be the data layer, and they need to serve the launcher").

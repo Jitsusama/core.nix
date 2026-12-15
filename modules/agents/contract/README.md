@@ -1503,8 +1503,13 @@ finds itself doing one of those asks for the row instead.
 
 - **One place watched a step.** `mycelium` is watched while Agents is in
   reach; each place stepped in to is watched as it opens and let go as it
-  is left. A drawer is read from the thing's own record, never from a
-  second watch.
+  is left. One more is watched ahead of its step: the place the selected
+  row's Return steps to, once the launcher says the selection has rested
+  on that row (its one rest, kept for every place), so the step finds its
+  rows held. It is the watch the step would ask, made
+  sooner; nothing is drawn or told of it until the step is taken, and a
+  row whose Return is an act of its own has none. A drawer is read from
+  the thing's own record, never from a second watch.
 - **A step follows `to`.** A `to` this page lists under The Places opens
   under the row. Where the row is another thing's own (a cell in a
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,

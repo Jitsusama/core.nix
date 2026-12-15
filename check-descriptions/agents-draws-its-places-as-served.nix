@@ -6,10 +6,14 @@
   the daemon serves of it, and one the launcher holds no row for steps nowhere, a line whose
   Return holds still where the step was its only act; a place is
   watched once its step is held, and its rows fill the step as they come, or ahead of the step
-  once the selection has rested on its row, asked for once, never for a row only passed nor
-  while the launcher is shut, holding records that make no row and tell no change, so the
-  step finds its rows as it's taken, a row long unread saying its mark at once, and the places
-  kept for it are the eight held lately and no more; a cell's Return
+  once the launcher says the selection rests on its row, by the ask a step's watch is and
+  once, kept through the step's own move of the selection, never for a row only selected,
+  one of the launcher's own, nor while the launcher is shut or opened and not yet rested,
+  holding records that make no row and tell no change until a step holds the place, Cells
+  rested on with no search standing among them, so the step finds its rows as it's taken, a
+  row unread seconds before saying its mark at once, and
+  the places kept for it are the eight held lately and no more, one only watched ahead let go
+  before any he stepped into; a cell's Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which
