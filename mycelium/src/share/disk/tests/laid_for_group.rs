@@ -48,3 +48,39 @@ fn a_file_laid_in_a_folder_its_group_doesnt_work_in_lands_at_the_mode_given() {
         );
     }
 }
+
+// The mode the other machine said is of its own accounts: here the
+// node lays the file and a session of the folder's group writes it.
+#[test]
+fn a_file_laid_in_a_folder_its_group_works_in_gives_the_group_what_its_owner_has() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let quest = quest_in(dir.path(), 0o2770);
+    for (said, wanted) in [
+        (0o644, 0o664),
+        (0o600, 0o660),
+        (0o755, 0o775),
+        (0o400, 0o440),
+    ] {
+        assert_eq!(
+            laid_at(&quest, "notes.md", Some(said)),
+            Some(wanted),
+            "wanted a file said at {said:o} laid at {wanted:o}"
+        );
+    }
+}
+
+// A write that gives no mode keeps the file's own, and a file laid
+// with its group given nothing is given it by that write.
+#[test]
+fn a_write_that_gives_no_mode_gives_the_group_what_the_files_owner_has() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let quest = quest_in(dir.path(), 0o2770);
+    let held = quest.record.join("notes.md");
+    fs::write(&held, "laid before").expect("a file laid");
+    fs::set_permissions(&held, fs::Permissions::from_mode(0o644)).expect("its mode set");
+    assert_eq!(
+        laid_at(&quest, "notes.md", None),
+        Some(0o664),
+        "wanted the file's own mode kept, with its group given what its owner has"
+    );
+}
