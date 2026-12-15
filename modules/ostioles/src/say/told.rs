@@ -6,9 +6,10 @@
 //! session's among them, and a window's own journal keeps them out the
 //! same way (../../portal/src/served/say.rs): what he reads of a line
 //! is on the row and in `:messages`, and the journal says only that
-//! one was asked. The window named is said between quotes as an
-//! address is in a show's line, each letter that isn't plain as its
-//! escape (told.rs).
+//! one was asked. The window named is said only where it reads as a
+//! window's key, the kind and a process's number: anything else
+//! there is its asker's words as much as the line's are, and is said
+//! to be no key and no more.
 //!
 //! A line that was said is a line of the journal each time, and so is
 //! one whose window may yet say it. Refusals are paced by their code,
@@ -18,6 +19,8 @@
 use serde_json::Value;
 
 use crate::caller::{Asker, NOT_THE_PERSONS, Refused};
+use crate::folder;
+use crate::interface::WINDOW;
 use crate::journal::Journal;
 use crate::told::{asked_by, word};
 
@@ -65,6 +68,16 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
     })
 }
 
+/// Whether `named` reads as a window's key, which is its kind and the
+/// number of its process.
+fn keyed(named: &Value) -> bool {
+    let process = |named: &str| {
+        let number = named.strip_prefix(WINDOW)?.strip_prefix(':')?;
+        folder::process_of(number)
+    };
+    named.as_str().and_then(process).is_some()
+}
+
 /// What the journal is told of one line to say: the window `asked`
 /// names, who asked it, as `by` reads, and why it was refused for who
 /// asked, where it was, how it was answered, as `said` says, and the
@@ -74,7 +87,8 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
 pub fn journalled(by: &Asker, asked: &Value, said: &Value, of: Option<u32>) -> String {
     let named = match &asked["window"] {
         Value::Null => "no window".to_owned(),
-        named => word(named),
+        named if keyed(named) => word(named),
+        _ => "what is no window's key".to_owned(),
     };
     let who = asked_by(by.caller.as_ref());
     let how = if let Some(said) = said.get("said") {
