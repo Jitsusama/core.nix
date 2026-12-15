@@ -59,7 +59,7 @@ const BUSY: &str = "busy";
 
 /// Why such a show was refused, as the journal says it beside
 /// the process that asked: the page's own words for the code.
-const HOLDS_ALL: &str = "this window holds eight shows unanswered already";
+pub(super) const HOLDS_ALL: &str = "this window holds eight shows unanswered already";
 
 /// The asks of a window's own.
 pub(super) const ASKS: &[&str] = &["show"];

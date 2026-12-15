@@ -42,9 +42,11 @@ is made, and the socket goes as the window ends by itself.
 No caller is heard until the window takes shows: one that comes sooner
 waits, and is answered as any other is. As a window ends by itself it
 holds no record, and each watch of it is sent that its key is gone. A
-window may end before a watch has read that, and one the system ends
-sends nothing: a watch whose connection ends has lost its window either
-way, and that is the one sure sign of it.
+window may end before a watch has read that, and one that is killed
+sends nothing. A watch whose connection ends has not been told its
+window is gone either: a window that runs hangs up on a watch that stops
+reading. It asks again at the window's socket, where a window that runs
+answers and one that is gone takes no connection.
 
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
