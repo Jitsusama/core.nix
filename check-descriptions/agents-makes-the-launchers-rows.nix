@@ -154,8 +154,9 @@
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped, unpriced or running at a rate
   too small to say, which its own row and page say as unread too beside a day
-  that is said, its Note kept where spend-watch marks it short and a stopped
-  machine's small rate not said at all, and of a lent one
+  that is said, its Note kept where spend-watch marks it short, a stopped
+  machine's small rate said as unread only where it is marked short and not at
+  all where priced whole, and of a lent one
   or one rent last listed or any at all where rent says nothing of which are rented,
   a stale list of none still ruling out his own, rent that says no moment it was
   sampled listing nothing, a machine's own page saying its
