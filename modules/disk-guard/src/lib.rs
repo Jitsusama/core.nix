@@ -24,11 +24,28 @@ pub fn quoted(path: &std::path::Path) -> String {
 }
 
 /// Whether a line can say `path` as it is: one that is UTF-8 and
-/// holds no control character, so a name another process chose
-/// can't break the line it is said on.
+/// of which `quoted` would escape nothing but a quote or a
+/// backslash, so a name another process chose can't break the line
+/// it is said on, nor turn it about. Held to what `quoted` escapes
+/// and not to control characters alone: a line separator and a
+/// mark that turns the text's direction are neither.
 pub fn sayable(path: &std::path::Path) -> bool {
-    let name = path.to_str();
-    name.is_some_and(|name| !name.chars().any(char::is_control))
+    path.to_str().is_some_and(|name| {
+        let plain = name.replace(['\'', '"', '\\'], "");
+        plain.escape_debug().eq(plain.chars())
+    })
+}
+
+/// A path as a line says one the guard asks a disk of: as it is
+/// where a line can say it so, as every folder its settings name
+/// is said, and quoted where it can't, since a folder another
+/// process named is asked of its disk too.
+pub fn said(path: &std::path::Path) -> String {
+    if sayable(path) {
+        path.display().to_string()
+    } else {
+        quoted(path)
+    }
 }
 
 /// What marks a line on the error stream as a warning for systemd's
@@ -152,3 +169,39 @@ pub mod words;
 pub mod workspaces;
 pub mod writers;
 pub mod written;
+
+#[cfg(test)]
+mod tests {
+    use super::{said, sayable};
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    // A folder another process named is said in the guard's own
+    // lines as the guard asks its disk. Said as it is, one holding
+    // a line break wrote a line that read as the guard's own, one
+    // holding a line separator read as two, and one holding a mark
+    // that turns the text about read with the guard's words moved.
+    #[test]
+    fn a_path_is_said_as_it_is_only_where_a_line_can_say_it_so() {
+        let odd = Path::new(OsStr::from_bytes(b"/data/caf\xe9"));
+        let names = [
+            ("/data/Joel's \"files\" \\ here", None),
+            ("/data/cafe\u{301}", None),
+            ("/data/one\ntwo", Some(r#""/data/one\ntwo""#)),
+            ("/data/one\u{7f}two", Some(r#""/data/one\u{7f}two""#)),
+            ("/data/one\u{2028}two", Some(r#""/data/one\u{2028}two""#)),
+            ("/data/one\u{202e}two", Some(r#""/data/one\u{202e}two""#)),
+        ];
+        let read = names.map(|(name, _)| (sayable(Path::new(name)), said(Path::new(name))));
+        let meant =
+            names.map(|(name, quoted)| (quoted.is_none(), quoted.unwrap_or(name).to_owned()));
+        assert_eq!(
+            (read, sayable(odd), said(odd)),
+            (meant, false, "\"/data/caf\u{fffd}\"".to_owned()),
+            "a name of quotes, a backslash or an accent set on its letter wasn't said \
+             as it is; or one holding a line break, a delete, a line separator or a \
+             mark that turns the text about was; or one that isn't UTF-8 was"
+        );
+    }
+}

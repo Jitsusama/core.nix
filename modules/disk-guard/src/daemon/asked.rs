@@ -524,10 +524,15 @@ impl Guard {
         }
         let device = self
             .lies(path)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+            .map_err(|error| format!("{}: {error}", crate::quoted(path)))?;
         let mount = match (self.store(), self.watched.get(&device)) {
             (Some((_, store)), Some(watched)) if store == device => watched.path.clone(),
-            _ => return Err(format!("no garbage is collected on {}", path.display())),
+            _ => {
+                return Err(format!(
+                    "no garbage is collected on {}",
+                    crate::quoted(path)
+                ));
+            }
         };
         let space = self.space(&mount).map_err(|error| error.to_string())?;
         let thresholds = Thresholds::new(&self.config.bands, space.total);
@@ -584,6 +589,7 @@ fn lies_in(path: &Path, tree: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::band::Band;
     use crate::clock::Tick;
     use crate::daemon::Guard;
     use crate::daemon::Why;
@@ -633,6 +639,38 @@ mod tests {
              first folder's once watched, or a folder's disk wasn't looked for up \
              to that one and no further, or was with the step held as out by \
              nothing"
+        );
+    }
+
+    // A collect's refusal is answered to its asker, whose pass says
+    // it as why the ask failed. The folder is the asker's to name:
+    // said as it is, one holding a line break wrote a line of that
+    // guard's own.
+    #[test]
+    fn a_collect_refused_names_its_folder_quoted() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let (here, gone) = (home.path().join("one\ntwo"), home.path().join("no\none"));
+        std::fs::create_dir(&here).unwrap();
+        let refused = [&here, &gone].map(|folder| {
+            let refused = guard.collect(&tick, folder, Band::Filling).err();
+            let named = refused
+                .as_ref()
+                .map(|why| why.contains(&crate::quoted(folder)));
+            (named, refused.is_some_and(|why| why.contains('\n')))
+        });
+        assert_eq!(
+            refused,
+            [(Some(true), false); 2],
+            "a collect for a folder that holds no store, or for one that isn't \
+             there, wasn't refused; or its refusal named a folder whose name holds \
+             a line break as it is, the break with it"
         );
     }
 }
