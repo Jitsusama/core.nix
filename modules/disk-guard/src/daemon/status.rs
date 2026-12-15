@@ -21,10 +21,12 @@ use std::sync::{Arc, PoisonError, TryLockError};
 use std::time::Duration;
 use std::{fs, io};
 
+mod beaten;
 mod filesystem;
 #[cfg(test)]
 mod weighed;
 
+pub(super) use beaten::Beaten;
 pub use filesystem::FilesystemStatus;
 
 /// How often the status file is written when nothing in it has changed,
@@ -152,29 +154,20 @@ pub struct Passing {
     pub why: String,
 }
 
-/// The status a step last wrote, none until this guard has written
-/// one, which each beat writes again fresh; and what those beats
-/// couldn't measure since, for the next step's write to tell.
-#[derive(Default)]
-pub(super) struct Beaten {
-    pub(super) status: Option<Status>,
-    pub(super) missed: super::unmeasured::Missing,
-}
-
 impl Status {
     /// Takes what the beats since the last step's write left in
     /// `beaten` of each disk this one says, as
-    /// [`FilesystemStatus::heeds`] does for a step that began at
-    /// `stepped`, and answers whether any differs on whether it can be
-    /// measured. The machine's sentence follows its disks'.
-    fn heeds(&mut self, beaten: &Status, stepped: f64, home: Option<&Path>) -> bool {
+    /// [`FilesystemStatus::heeds`] does for a step to write at `now`,
+    /// and answers whether any differs on whether it can be measured.
+    /// The machine's sentence follows its disks'.
+    fn heeds(&mut self, beaten: &Status, now: f64, home: Option<&Path>) -> bool {
         let mut differs = false;
         for filesystem in &mut self.filesystems {
             let beat = (beaten.filesystems.iter()).find(|beat| beat.path == filesystem.path);
-            differs |= beat.is_some_and(|beat| filesystem.heeds(beat, stepped, home));
+            differs |= beat.is_some_and(|beat| filesystem.heeds(beat, now, home));
         }
         let rooms: Vec<_> = (self.filesystems.iter())
-            .map(|filesystem| filesystem.told(stepped))
+            .map(|filesystem| filesystem.told(now))
             .collect();
         self.says = crate::words::machine(&rooms, home);
         // Worked out from each disk's band, which a beat's word moves.
@@ -477,7 +470,13 @@ impl Guard {
                 // Nix's store's disk counts to the floor Nix keeps while
                 // above it: a straight line to empty told a Mac's builds
                 // filled it in a day while Nix collected at 50 GiB.
-                let ahead = watched.fill.forecast(space.free, device, nix_floor, now);
+                // Each is counted from the measure that read the room
+                // said, and not from `now`, when the step began: a
+                // pass's own last read of its disk comes hours after
+                // that, and of a disk the step can't measure the room
+                // is as old as its last measure.
+                let at = watched.read.wall;
+                let ahead = watched.fill.forecast(space.free, device, nix_floor, at);
                 let mut status = FilesystemStatus {
                     path: watched.path.clone(),
                     band,
@@ -513,17 +512,21 @@ impl Guard {
                     unmeasured: None,
                     read: watched.read,
                 };
-                if let Some(unmeasured) = unmeasured {
+                if let Some(mut unmeasured) = unmeasured {
+                    // A pass on another disk keeps the next step hours
+                    // away, and a beat that measures this one before
+                    // then has no fill of its own to say.
+                    unmeasured.aside = Some(status.ahead_at(at));
                     status.last_seen(unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
-                status.says = crate::words::filesystem(&status.told(now), home);
+                status.says = crate::words::filesystem(&status.written(now), home);
                 Some(status)
             })
             .collect::<Vec<_>>();
         // The machine's sentence is its worst filesystem's, so the store's
         // counts to Nix's floor there too.
-        let rooms: Vec<_> = filesystems.iter().map(|status| status.told(now)).collect();
+        let rooms: Vec<_> = (filesystems.iter().map(|status| status.written(now))).collect();
         let says = crate::words::machine(&rooms, home);
         let cleared = self
             .journal
@@ -618,12 +621,9 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        let found = measure(&filesystem.path);
-                        missed.beat(&filesystem.path, found.as_ref().err(), now);
-                        match found {
-                            Ok(space) => filesystem.measured(&space, &bands, now, home.as_deref()),
-                            Err(error) => filesystem.unread(&error, now, home.as_deref()),
-                        }
+                        let (found, judged) =
+                            (measure(&filesystem.path), (&bands, home.as_deref()));
+                        Beaten::takes(missed, filesystem, &found, judged, now);
                     }
                     let rooms: Vec<_> = status
                         .filesystems

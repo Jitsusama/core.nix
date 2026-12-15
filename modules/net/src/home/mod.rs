@@ -1,0 +1,198 @@
+//! Home: each device in the house by what it is, with the controls made
+//! for it and the figures it gives, drawn from net's record alone, as the
+//! network's views are (../views). The network keeps what is about the
+//! network: links, addresses and traffic. Home keeps what a device is for:
+//! a thermostat's mode and set points, a TV's power and apps. Each place
+//! names its device's id, its entry on the network, so the two link both
+//! ways.
+//!
+//! A control is declared rather than drawn by hand: its kind, its bounds
+//! or its choices, and where it stands now, so the command line, the
+//! launcher and the page each draw it alike from the one declaration.
+//!
+//! ```text
+//! home devices [NAME]              each device in the house, or one in full
+//! home devices NAME mode WORD      set a thermostat's mode (homekit/)
+//! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
+//! home devices NAME read           ask a thermostat now (homekit/)
+//! home devices NAME pair|forget    pair a HomeKit accessory, or unpair it
+//! home devices NAME press KEY      press a key on a TV's remote (television/)
+//! home devices NAME apps ...       a TV's apps, or open or close one
+//! home devices NAME wake           wake a TV from standby
+//! ```
+//!
+//! The same commands answer as `net home`, so the network's help leads
+//! here, and as `home`, the name net is installed under beside its own.
+
+mod commands;
+mod views;
+
+pub use commands::help;
+pub use views::{device, devices};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::homekit::thermostat::Mode;
+use crate::homekit::{COLDEST, HOTTEST};
+use crate::model::{Device, Network};
+use crate::views::answered;
+
+/// How far a set point moves at a step, in °C: half a degree, as a
+/// thermostat's own buttons move it. A tenth typed is taken too.
+pub const DEGREE_STEP: f64 = 0.5;
+
+/// What a device in the house is, which decides the controls it's given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Thermostat,
+    Television,
+}
+
+impl Kind {
+    /// What a person calls it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Thermostat => "thermostat",
+            Self::Television => "TV",
+        }
+    }
+}
+
+/// One control of a device, declared: its name, what it takes, and where
+/// it stands now, none where the device didn't say.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Control {
+    /// One of a few words, as a thermostat's mode is.
+    Choice {
+        name: &'static str,
+        choices: Vec<&'static str>,
+        now: Option<String>,
+    },
+    /// A number from `least` to `most`, moved by `step`, in `unit`.
+    Number {
+        name: &'static str,
+        least: f64,
+        most: f64,
+        step: f64,
+        unit: &'static str,
+        now: Option<f64>,
+    },
+}
+
+/// A device in the house, as Home shows it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Place<'a> {
+    /// The device's id in net's record, its entry on the network.
+    pub device: &'a str,
+    pub name: &'a str,
+    pub kind: Kind,
+    /// Whether it answered this minute; one silent keeps what it last said.
+    pub answering: bool,
+    /// When what it says was read.
+    pub read_at: Option<u64>,
+    pub controls: Vec<Control>,
+}
+
+/// The device as a place in the house, or none for one that is only on
+/// the network, as an eero or a laptop is.
+#[must_use]
+pub fn place(device: &Device) -> Option<Place<'_>> {
+    let (kind, answering, read_at, controls) = if let Some(thermostat) = &device.thermostat {
+        // A set point is the auto range's end, or the one target while the
+        // mode is its own, as homekit's writes put it.
+        let point = |name, end: Option<f64>| Control::Number {
+            name,
+            least: COLDEST,
+            most: HOTTEST,
+            step: DEGREE_STEP,
+            unit: "°C",
+            now: thermostat
+                .target_c
+                .filter(|_| thermostat.mode.as_deref() == Some(name))
+                .or(end),
+        };
+        let controls = vec![
+            Control::Choice {
+                name: "mode",
+                choices: Mode::ALL.map(Mode::word).to_vec(),
+                now: thermostat.mode.clone(),
+            },
+            point("heat", thermostat.heat_below_c),
+            point("cool", thermostat.cool_above_c),
+        ];
+        (
+            Kind::Thermostat,
+            thermostat.answering,
+            thermostat.read_at,
+            controls,
+        )
+    } else {
+        let television = device.television.as_ref()?;
+        (
+            Kind::Television,
+            television.answering,
+            device.read_at,
+            Vec::new(),
+        )
+    };
+    Some(Place {
+        device: &device.id,
+        name: &device.name,
+        kind,
+        answering,
+        read_at,
+        controls,
+    })
+}
+
+/// Every device in the house, in the record's order.
+#[must_use]
+pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
+    network
+        .devices
+        .iter()
+        .filter_map(|device| place(device).map(|place| (place, device)))
+        .collect()
+}
+
+/// A place as an answer says it: the place, then the figures its device
+/// gives in the record's own shape, under the name of its kind.
+fn said(place: &Place, device: &Device) -> Value {
+    let mut answer = json!(place);
+    let figures = match place.kind {
+        Kind::Thermostat => json!(device.thermostat),
+        Kind::Television => json!(device.television),
+    };
+    answer["figures"] = figures;
+    answer
+}
+
+/// `home devices --json`, as `net.home/1`.
+pub fn devices_json(network: &Network) -> Value {
+    let places: Vec<Value> = places(network)
+        .iter()
+        .map(|(place, device)| said(place, device))
+        .collect();
+    answered(json!({
+        "schema": "net.home/1",
+        "collected_at": network.collected_at,
+        "devices": places,
+    }))
+}
+
+/// `home devices NAME --json`, as `net.home-device/1`.
+pub fn device_json(network: &Network, place: &Place, device: &Device) -> Value {
+    answered(json!({
+        "schema": "net.home-device/1",
+        "collected_at": network.collected_at,
+        "device": said(place, device),
+    }))
+}
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

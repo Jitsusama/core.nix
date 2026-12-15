@@ -271,9 +271,13 @@ are the walls and roofs it is climbing or jumping off of"
 A gap's leap is an arc that reads at 60 Hz, and the arc is what moves (VKCF3Z, 2026-11-15,
 5f8bf9e9 and 69bb37d0). It held each pose for a third of the way and was over in 160 ms;
 since Joel's words of 2026-12-15 (What He Saw on the Page of Her Every Move) it is a thrown
-thing's arc, as long in the air as its height takes.
+thing's arc, as long in the air as its height takes. And a gap she walks up to she bounds
+in her stride: she stopped to crouch before each and to land after it, twice a gap, which
+over a way of several windows was most of what read as choppy.
 
-- Held by `margin-cat.qml`: "across a gap between columns it crouches, leaps and lands"
+- Held by `margin-cat.qml`: "across a gap she walks up to she leaps in her stride, and
+  walks on from it"
+- Held by `margin-cat.qml`: "from a stand at its edge it crouches, leaps and lands"
 - Held by `margin-cat.qml`: "in the air as long as falling the 8 it rises takes, twice over:
   400 ms"
 - Held by `margin-cat.qml`: "rising as it stretches, within a cell of its top tucked, falling
@@ -983,6 +987,25 @@ come off it. Each is drawn facing as she does level, so a window's left side and
 are one motion mirrored, from either way she faced. Over a top's edge she goes out level,
 clear of the window, then dives head first until her hind paws are on its side
 (`MarginCatPaths.js`'s `ontoSide()`), and a crouch on a side is drawn as her climb was.
+Across a gap onto the side facing her she reared half way over and slid the rest upright,
+her paws on nothing. She's stretched for two thirds of it now and rears only as she
+reaches the side; and walked up to the gap she leaps it in her stride, with no crouch, and
+climbs on at her pace. Leapt off a side across a gap she gathers first, since she turns to
+do it, and lands only where she stops: with her own length or more to walk she walks on.
+
+Her walk was stepped a whole cell at a time, two of her drawing's pixels, at whatever pace
+its length gave between 24 cells a second and 60. His laptop's own record of 15 December
+(256 walks and hops on a panel at 120 Hz, each frame drawn in under 3 ms and one in all
+never shown) says no frame was dropped: she was stepped that slowly. At an amble she was in
+a new place every fifth frame, 24 times a second, and at her trot every other frame; a
+pace between the two can't fall on whole frames, so its steps come two frames apart and
+then three, by turns, which is seen as a shudder. She steps by her
+drawing's own pixels now, half a cell (`MarginCatScreen.qml`'s `pixel`, a way's `grain`),
+and walks at one of two gaits and nothing between (`MarginCat.js`'s `pace()`): an amble
+of 30 cells a second over a way of up to five of her lengths, a pixel on every other frame
+of 120 Hz, and a trot of 60 past that, a pixel on every frame. So she's in twice as many
+places a second as she was at her trot and two and a half times as many at her amble, each
+held as long as the last. Her yarn, her butterfly and the puppy step by the same pixels.
 
 - Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
   her other feet on it"
@@ -1008,11 +1031,26 @@ clear of the window, then dives head first until her hind paws are on its side
   across would"
 - Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
   on, no leap past a run"
+- Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
+  its top, she keeps her pace"
+- Held by `margin-cat-journeys.qml`: "across a gap onto a side she leaps in her stride,
+  rearing to it as she reaches it"
 - Owed since 2026-12-15: "jumping on to any surface makes sense": her landing from a fall,
   and a window that floats, whose corners she still rounds in her old drawings.
+- Held by `margin-cat.qml`: "up to five of her lengths she ambles, 30 cells a second, and
+  past it trots at 60"
+- Held by `margin-cat.qml`: "at a trot she's a pixel of her drawing on each frame of 120 Hz,
+  half a cell"
+- Held by `margin-cat.qml`: "at an amble a pixel on every other frame of 120 Hz, which is
+  each of 60"
+- Held by `margin-cat-games.qml`: "and by her drawing's pixels, half a cell, where her screen
+  says them"
+- Held by `margin-cat-puppy.qml`: "and by the cat's own pixels, half a cell, where her screen
+  says them"
 - Owed since 2026-12-15: "a good amount of frames and consistent animation speeds,
-  particularly when traveling over distances": one pace along a whole walk or run, where a
-  long walk goes faster than a short one, with no stride cut short at its end.
+  particularly when traveling over distances": a case of the view's wiring, that her
+  screen says her drawing's pixel to each way and play; no stride cut short at a walk's
+  end; and his own eye on his own screen, which no case stands in for.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

@@ -30,7 +30,8 @@ What the theme module gives a website, on every machine:
   published, naming each part it lacks and each fault in its words, and
   `layout.js` the one after it, naming each row and fold that doesn't hold;
   `column.js` names each block of a page to read that leaves its one
-  column, and a last row left part empty;
+  column, or the column of the box it is in, and a last row left part
+  empty;
   `map.js` walks a map or graph by its keys, naming each arrow that breaks
   the one rule and each drawn name over a line or another name; and
   `homes.js` reads every site's `homes.json`, naming each mention of a thing
@@ -76,8 +77,9 @@ What the theme module gives a website, on every machine:
   those windows, and the page they open, from `probe_browser.py`.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
-- `column-test.py` holds `column.js` to a page's one column, with the
-  page of 15 December 2026 as its first case, as
+- `column-test.py` holds `column.js` to a page's one column, and to the
+  column inside each frame, card and part that scrolls, with the page of
+  15 December 2026 as its first case, as
   `column-probe-holds-a-page-to-one-column` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`

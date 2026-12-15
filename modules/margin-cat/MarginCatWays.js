@@ -18,7 +18,7 @@ const LEAPS_AT_LEAST = 160;
 // rise does and is never a dart (Joel, 2026-12-15: "her hop across window boundaries looks
 // choppy and weird and not very natural. the speed is also off").
 const ACROSS = { rises: 2, flies: 120 };
-// The least each drawing she goes through onto or off a side is shown, in ms (Posed.rounds).
+// The least each drawing onto or off a side is shown, in ms, but walked through at her pace.
 const ROUNDS = 110;
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
@@ -252,8 +252,9 @@ function lasts(one, pace, at) {
     if (one.kind === "leaps") {
         const fall = from => Math.sqrt((2 * Math.max(0, from - one.apex)) / at.cell / GRAVITY);
         const ms = (fall(one.from.y) + fall(one.to.y)) * MarginCat.MS;
-        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / ACROSS.flies) * MarginCat.MS,
-            (one.stages?.length ?? 0) * ROUNDS);
+        const flies = one.paced ? pace : ACROSS.flies;
+        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / flies) * MarginCat.MS,
+            (one.paced ? 0 : new Set(one.stages).size) * ROUNDS);
     }
     const ground = Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y);
     return (ground / at.cell / pace) * MarginCat.MS;
@@ -279,17 +280,18 @@ function joined(was, beat) {
             + (was.to.y - was.from.y) * (beat.to.y - beat.from.y) >= 0;
 }
 
-// A way's legs as beats in time: its pace by all the ground it walks, as a walk's is, about CRUISES
-// ms where it can and never past HURRIES; its stride by that pace; the theme's slowdown on all of
-// it but the ride, which niri's own clock already slows.
+// A way's legs as beats in time: its pace by all the ground it walks, an amble or a trot
+// (MarginCat.pace()); its stride by that pace; the theme's slowdown on all of it but the ride,
+// which niri's own clock already slows.
 function timed(way) {
     const at = way.at;
     const slow = at.slowdown ?? 1;
     const walked = way.legs.filter(one => one.kind === "goes" || one.kind === "climbs")
         .reduce((all, one) =>
         all + Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y), 0) / at.cell;
-    const pace = Math.min(Math.max(walked / (MarginCat.CRUISES / MarginCat.MS), MarginCat.AMBLES),
-        MarginCat.HURRIES);
+    const pace = MarginCat.pace(walked);
+    // What its place steps by: its drawing's own pixels where the screen says them, else cells.
+    const grain = at.grain ?? at.cell;
     // Whole cells, as it's drawn on them: a stride part of a cell long
     // would end some drawings a cell early, held for two cells' time.
     const stride = Math.min(Math.max(Math.ceil(pace * MarginCat.STRIDE_SECONDS - 1e-6),
@@ -307,8 +309,8 @@ function timed(way) {
             return [0, 0];
         }
         const ramp = Math.min(stride, ground / 2) / ground;
-        const on = joined(way.legs[i - 1], one) || (i === 0 && going);
-        return [on ? 0 : ramp, joined(one, way.legs[i + 1]) ? 0 : ramp];
+        const on = joined(way.legs[i - 1], one) || (i === 0 && going) || way.legs[i - 1]?.flows;
+        return [on ? 0 : ramp, joined(one, way.legs[i + 1]) || way.legs[i + 1]?.flows ? 0 : ramp];
     });
     const natural = way.legs.map((one, i) => one.kind === "rides" ? 0
         : lasts(one, pace, at) * (1 + ramps[i][0] + ramps[i][1]));
@@ -320,14 +322,14 @@ function timed(way) {
     // past where it was drawn (frame()'s past), so a walk begun again every frame, after a
     // seat that moves each one, keeps its pace where it covers less than a cell a frame,
     // rather than losing that part each time and standing still until its seat does. Never
-    // as far as its first step, which its art takes whole cells short of where the leg ends
+    // as far as its first step, which its art takes whole steps short of where the leg ends
     // (Posed.onCells()), so its first frame is drawn where the last one was; and only a walk's,
     // whose ground is even in time where a climb's surges.
     const opens = way.legs[0];
     const over = opens ? (Math.abs(opens.to.x - opens.from.x)
-        + Math.abs(opens.to.y - opens.from.y)) / at.cell % 1 : 0;
-    const part = going && opens.kind === "goes"
-        ? Math.max(0, Math.min((at.drawnPast ?? 0) / at.cell, (over > PART ? over : 1) - PART)) : 0;
+        + Math.abs(opens.to.y - opens.from.y)) / grain % 1 : 0;
+    const part = !going || opens.kind !== "goes" ? 0 : (grain / at.cell)
+        * Math.max(0, Math.min((at.drawnPast ?? 0) / grain, (over > PART ? over : 1) - PART));
     const lead = (part / pace) * MarginCat.MS * slow * (part > 0 && !seen(opens, at) ? hurries : 1);
     let ends = -lead;
     for (const [i, one] of way.legs.entries()) {
@@ -346,7 +348,7 @@ function timed(way) {
     Posed.standsFrom(beats, at.drawnIn, STRIDING.goes, SHOWN);
     const from = way.legs[0]?.from ?? { x: way.x, y: way.y };
     const route = { from, to: { x: way.x, y: way.y }, facing: way.facing, stride, beats, ends,
-        cell: at.cell, drawnIn: at.drawnIn ?? null, facedIn: at.facedIn ?? null };
+        cell: at.cell, grain, drawnIn: at.drawnIn ?? null, facedIn: at.facedIn ?? null };
     // Striding beats joined, a walk onto a climb or a climb onto a walk, stride on as one
     // round the corner, rather than each starting its strides over or holding a drawing
     // across a short one (joined()). One set off mid-stride holds the drawn stride for the
@@ -491,8 +493,8 @@ function placed(route, beat, t) {
     if (beat.kind === "rides" || beat.pushed) {
         return { x, y, p, leaps, past: 0 };
     }
-    // And how far `past` where it's drawn it has gone, the part of a cell its art waits on.
-    const on = { x: Posed.onCells(x, from.x, to.x, route.cell),
-        y: Posed.onCells(y, from.y, to.y, route.cell) };
+    // And how far `past` where it's drawn it has gone, the part of a step its art waits on.
+    const on = { x: Posed.onCells(x, from.x, to.x, route.grain ?? route.cell),
+        y: Posed.onCells(y, from.y, to.y, route.grain ?? route.cell) };
     return { x: on.x, y: on.y, p, leaps, past: Math.abs(x - on.x) + Math.abs(y - on.y) };
 }

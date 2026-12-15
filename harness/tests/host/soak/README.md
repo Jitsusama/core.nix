@@ -152,8 +152,16 @@ once the machine's memory isn't under pressure, its lines to
 cost well under a dollar.
 
 ```sh
-systemd-run --user --scope -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
+  --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=PI_PROXY_API_KEY \
+  -- scripts/soak-real.sh claude-haiku-5-5 "$out"
 ```
+
+The service starts with the user manager's environment and not the
+shell's, so the path and the home are passed as they are here, and the
+key by its name alone: its value is read from the shell that runs
+this, where it must be exported, and never typed on the line.
+`journalctl --user -u NAME` says how the run ended.
 
 ## Running at a Real Pace
 

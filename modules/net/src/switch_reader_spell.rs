@@ -7,9 +7,12 @@
 
 use std::cmp::Reverse;
 use std::fs;
+use std::io;
 use std::net::Ipv4Addr;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use serde_json::error::Category;
 use terminal_kit::time::span;
 
 use super::Kept;
@@ -36,8 +39,27 @@ pub(super) const GAP: u64 = 5 * 60;
 const ROUTES: &str = "/proc/self/net/route";
 
 /// The kind of link the kernel gives Ethernet and Wi-Fi alike in each
-/// link's `type` (`ARPHRD_ETHER`); a tunnel's or a modem's is another.
+/// link's `type` (`ARPHRD_ETHER`), and bridges, bonds, VLANs, macvlans,
+/// veths and taps beside them; a tunnel's or a modem's is another.
 const WIRED_OR_WIFI: u32 = 1;
+
+/// Where the service reads each link: its `type`, its `device` and the
+/// links it stands on.
+const LINKS: &str = "/sys/class/net";
+
+/// How many links deep one may stand on another, as a VLAN on a bond on
+/// two cards does: the kernel's own bound on nesting them.
+const NESTED: usize = 8;
+
+/// The kinds of link, as a link's `uevent` names them (`DEVTYPE`), that
+/// carry another network than any card they stand on, a tunnel's: a VXLAN.
+/// Every other link is looked under, since the kernel names only some
+/// kinds, and a kind not named here is taken as one that carries its
+/// card's network, as every link was taken before. A `MACsec` link is
+/// looked under too: it carries its card's own network, sealed, which a
+/// switch on that network may be reached over, and home is the side a
+/// link can't be told on.
+const TUNNELS: [&str; 1] = ["vxlan"];
 
 /// A route the kernel refuses traffic by (`RTF_REJECT`), listed with no
 /// gateway as a link's own network is.
@@ -80,15 +102,33 @@ impl Place {
     }
 }
 
+/// Where the last round was made, as the journal was last told it.
+#[derive(Debug, Default)]
+pub(super) struct Placed(Option<Place>);
+
+impl Placed {
+    /// Takes a round read `before` and `after` it as made where either
+    /// says, answering whether it counts toward the switch's silence and
+    /// what to journal: where it's made, at the first round and at each
+    /// change, so a count that doesn't grow at home can be told why.
+    pub(super) fn after(&mut self, before: Place, after: Place) -> (bool, Option<String>) {
+        let place = before.either(after);
+        let near = place.near();
+        let said = (self.0.as_ref() != Some(&place)).then(|| place.said().to_owned());
+        self.0 = Some(place);
+        (near, said)
+    }
+}
+
 /// Where the routes `table`, as the kernel lists them, put a round to
 /// `address`, reading a link's kind with `kind`. The route the kernel
 /// would take is the narrowest holding the address, the lowest metric
 /// among those as wide. It's home where that reaches the address directly,
-/// with no gateway between, over a wired or Wi-Fi link, and not as a
-/// default, a refusal or a route with no link, as a blackhole's: a
-/// tunnel's or a modem's routes have no gateway either. None, as with no
-/// network at all, is away.
-fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<u32>) -> Place {
+/// with no gateway between, over a wired or Wi-Fi card or a link standing
+/// on one, and not as a default, a refusal or a route with no link, as a
+/// blackhole's: a tunnel's, a modem's or a container's bridge's routes have
+/// no gateway either. None, as with no network at all, is away.
+fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> Place {
     let host = address.split(':').next().unwrap_or(address);
     let Ok(ip) = host.parse::<Ipv4Addr>() else {
         return Place::Untold(format!(
@@ -128,9 +168,14 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<u32>) -> Pl
         Some((_, _, _, flags, _)) if flags & REFUSES != 0 => {
             away(format!("the routes refuse {host}"))
         }
-        // The kernel lists a route that sends nowhere, as a blackhole or a
-        // throw does, on no link, as `*`.
-        Some((.., "*")) => away(format!("the routes send what's for {host} nowhere")),
+        // The kernel lists a route on no link as `*`: a blackhole, which
+        // drops what's sent, or a throw, which hands it to a later rule's
+        // table. The reader reads the main table alone and can't tell the
+        // two apart, so it takes the commoner, as nothing core lays a throw
+        // or a rule after main.
+        Some((.., "*")) => away(format!(
+            "the routes list {host} on no link, as a blackhole is"
+        )),
         Some((_, _, gateway, ..)) if gateway != 0 => {
             away(format!("the routes reach {host} through a gateway"))
         }
@@ -138,34 +183,198 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<u32>) -> Pl
             away(format!("the routes reach {host} only by {link}'s default"))
         }
         Some((.., link)) => match kind(link) {
-            Some(WIRED_OR_WIFI) => Place::Home(format!(
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Card,
+            }) => Place::Home(format!(
                 "rounds count toward the switch's silence: the routes reach {host} directly over \
                  {link}"
             )),
-            Some(_) => away(format!(
-                "the routes reach {host} over {link}, which isn't a wired or Wi-Fi link"
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Over(card),
+            }) => Place::Home(format!(
+                "rounds count toward the switch's silence: the routes reach {host} directly over \
+                 {link}, which stands on {card}"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Made,
+            }) => away(format!(
+                "the routes reach {host} over {link}, with no card among the links the kernel \
+                 lists beneath it, as a container's bridge, a veth or a tap has"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Tunnel(sort),
+            }) => away(format!(
+                "the routes reach {host} over {link}, which carries a {sort} tunnel's network \
+                 rather than a card's"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Unread(what),
+            }) => Place::Untold(format!(
+                "what {link}, the link the routes reach {host} over, stands on can't be read \
+                 ({what}), so every round counts toward the switch's silence as if made at home"
             )),
             None => Place::Untold(format!(
                 "the kind of {link}, the link the routes reach {host} over, can't be read, so \
                  every round counts toward the switch's silence as if made at home"
             )),
+            Some(_) => away(format!(
+                "the routes reach {host} over {link}, which isn't a wired or Wi-Fi link"
+            )),
         },
     }
+}
+
+/// A link as the kernel says it: its `type`, and what it stands on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Link {
+    kind: u32,
+    under: Under,
+}
+
+/// What a link stands on. A wired or Wi-Fi card has a device of its own;
+/// a bridge, a bond, a VLAN or a macvlan has none, but stands on the links
+/// the kernel lists beside it as its lowers, a card among them where it
+/// carries a card's traffic; a container's bridge, a veth or a tap stands
+/// on no card, and a VXLAN carries a tunnel's network rather than one of
+/// a card it stands on, as does a link over tunnels alone, though their
+/// type is the same.
+/// A link whose card the kernel doesn't list, as a macvlan whose card is
+/// in another namespace or an Open vSwitch bridge's own port, reads as one
+/// on none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Under {
+    Card,
+    /// The card beneath it, by name.
+    Over(String),
+    Made,
+    /// A tunnel, or a link over tunnels alone, by the kind the tunnel's
+    /// uevent names.
+    Tunnel(String),
+    /// What couldn't be read, and why.
+    Unread(String),
+}
+
+/// The link `link` among the links under `root`, as `/sys/class/net`
+/// lists them; none where its kind can't be read, as for one gone since
+/// the routes were.
+fn link_in(root: &Path, link: &str) -> Option<Link> {
+    // A kind that can't be read tells nothing, which the place says as
+    // untold.
+    let kind = fs::read_to_string(root.join(link).join("type"))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(Link {
+        kind,
+        under: under(root, link, NESTED),
+    })
+}
+
+/// What the link `link` under `root` stands on, looking `depth` links down
+/// at most: a card where it has a device, a tunnel where its uevent names
+/// it one, the first card by name among its lowers where one is, a tunnel
+/// where tunnels alone are beneath it, and none where nothing is.
+/// What can't be read is said rather than guessed, since a link gone
+/// between two reads leaves its folder gone too; but a lower gone since
+/// the listing is no lower, as it can no longer be a card beneath.
+fn under(root: &Path, link: &str, depth: usize) -> Under {
+    let folder = root.join(link);
+    match fs::symlink_metadata(folder.join("device")) {
+        Ok(_) => return Under::Card,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Under::Unread(format!("{link}'s device, {}", error.kind())),
+    }
+    match fs::read_to_string(folder.join("uevent")) {
+        Ok(uevent) => {
+            if let Some(sort) = tunnel(&uevent) {
+                return Under::Tunnel(sort.to_owned());
+            }
+        }
+        Err(error) => return Under::Unread(format!("{link}'s uevent, {}", error.kind())),
+    }
+    let listed = match lowers(&folder) {
+        Ok(listed) => listed,
+        Err(why) => return Under::Unread(format!("{link}'s {why}")),
+    };
+    let (mut unread, mut tunneled) = (None, None);
+    for lower in listed {
+        let beneath = if depth == 0 {
+            Under::Unread(format!("the links beneath {link}, nested past {NESTED}"))
+        } else if fs::symlink_metadata(root.join(&lower))
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+        {
+            continue;
+        } else {
+            under(root, &lower, depth - 1)
+        };
+        match beneath {
+            Under::Card => return Under::Over(lower),
+            Under::Over(card) => return Under::Over(card),
+            Under::Made => {}
+            // A tunnel beneath carries no card's network up, so a bridge
+            // over tunnels alone carries a tunnel's, said as the tunnel.
+            Under::Tunnel(sort) => tunneled = tunneled.or(Some(sort)),
+            Under::Unread(why) => unread = unread.or(Some(why)),
+        }
+    }
+    match (unread, tunneled) {
+        (Some(why), _) => Under::Unread(why),
+        (None, Some(sort)) => Under::Tunnel(sort),
+        (None, None) => Under::Made,
+    }
+}
+
+/// The tunnel a link's `uevent` names it, a VXLAN, or none.
+fn tunnel(uevent: &str) -> Option<&str> {
+    uevent
+        .lines()
+        .filter_map(|line| line.strip_prefix("DEVTYPE="))
+        .map(str::trim)
+        .find(|sort| TUNNELS.contains(sort))
+}
+
+/// The links the kernel lists beneath the link whose folder is `folder`,
+/// as its `lower_` entries, sorted by name; or what of the folder can't be
+/// read, and why, as one of its entries or a name that isn't UTF-8, which
+/// could be the card's.
+fn lowers(folder: &Path) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(folder).map_err(|error| format!("folder, {}", error.kind()))?;
+    let mut names = Vec::new();
+    for entry in entries {
+        let name = entry
+            .map_err(|error| format!("entries, {}", error.kind()))?
+            .file_name();
+        match name.to_str() {
+            Some(name) => names.extend(name.strip_prefix("lower_").map(str::to_owned)),
+            None if name.as_encoded_bytes().starts_with(b"lower_") => {
+                return Err("entries, a link beneath named in bytes that aren't UTF-8".to_owned());
+            }
+            None => {}
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// Where a round to `address` is made now, as the service's routes and
 /// links say.
 pub(super) fn place(address: &str) -> Place {
-    match fs::read_to_string(ROUTES) {
-        Ok(table) => on_link(&table, address, |link| {
-            // A link whose kind can't be read, as one gone since the table
-            // was, tells nothing, which the place says as untold.
-            fs::read_to_string(format!("/sys/class/net/{link}/type"))
-                .ok()?
-                .trim()
-                .parse()
-                .ok()
-        }),
+    placed(fs::read_to_string(ROUTES), address, |link| {
+        link_in(Path::new(LINKS), link)
+    })
+}
+
+/// Where the routes `read`, or why they couldn't be, put a round to
+/// `address`, reading each link with `link`.
+fn placed(read: io::Result<String>, address: &str, link: impl Fn(&str) -> Option<Link>) -> Place {
+    match read {
+        Ok(table) => on_link(&table, address, link),
         Err(error) => Place::Untold(format!(
             "the kernel's routes can't be read ({}), so every round counts toward the switch's \
              silence as if made at home",
@@ -296,25 +505,22 @@ pub(super) struct Spelled {
     spell: Spell,
     file: Option<Record>,
     written: Option<Spell>,
+    unread: Option<String>,
 }
 
 impl Spelled {
-    /// What `file` keeps now: one missing or unreadable keeps nothing, so
-    /// the reader begins the silence it finds at its first round. Run with
-    /// no state folder, by hand, it keeps nothing past the run.
+    /// What `file` keeps now, as `spell_in` reads it, so the reader begins
+    /// the silence it finds at its first round. Run with no state folder,
+    /// by hand, it keeps nothing past the run.
     pub(super) fn read(file: Option<Record>) -> Self {
-        let spell = file
+        let (spell, unread) = file
             .as_ref()
-            // Not there, or unreadable, it holds no silence: the worst that
-            // costs is one said as begun at the first round, which no
-            // password or status rides on, and the journal dates anyway.
-            .and_then(|file| fs::read_to_string(file.file()).ok())
-            .and_then(|said| serde_json::from_str(&said).ok())
-            .unwrap_or_default();
+            .map_or((Spell::default(), None), |file| spell_in(file.file()));
         Self {
             spell,
             file,
             written: None,
+            unread,
         }
     }
 
@@ -329,7 +535,7 @@ impl Spelled {
         // nothing of one made as the network comes up at home, whose
         // report it may take a moment later with the modem answering.
         said.silent_for = spell.since.filter(|_| near).map(|_| spell.silent_for);
-        let mut journal: Vec<String> = line.into_iter().collect();
+        let mut journal: Vec<String> = self.unread.take().into_iter().chain(line).collect();
         if let Some(file) = self.file.as_mut()
             && self.written.map(Spell::kept) != Some(Spell::kept(spell))
         {
@@ -344,9 +550,52 @@ impl Spelled {
     }
 }
 
+/// The spell kept at `path`, and what to say once of a file there that
+/// holds none. Missing, it holds no silence and says nothing, as at a first
+/// run. There but unreadable or not a spell, as a power cut can leave it,
+/// it holds none either, and is said at the first round with why, so
+/// whoever reads why a silence began anew learns it: serde's kind of
+/// failure and where, never the file's words, which could carry lines of
+/// their own into the journal.
+fn spell_in(path: &Path) -> (Spell, Option<String>) {
+    let anew = |why: String| {
+        let said = format!(
+            "{} can't be read as a spell ({why}), so the switch's silence is counted anew \
+             from this round",
+            path.display()
+        );
+        (Spell::default(), Some(said))
+    };
+    match fs::read_to_string(path) {
+        // No file is a first run's, which has no silence to go on with.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => (Spell::default(), None),
+        Err(error) => anew(error.kind().to_string()),
+        Ok(said) => serde_json::from_str(&said).map_or_else(
+            |error| {
+                let kind = match error.classify() {
+                    Category::Eof => "it ends short",
+                    Category::Syntax => "it isn't JSON",
+                    Category::Data => "it isn't a spell's shape",
+                    Category::Io => "it can't be read",
+                };
+                anew(format!(
+                    "{kind} at line {}, column {}",
+                    error.line(),
+                    error.column()
+                ))
+            },
+            |spell| (spell, None),
+        ),
+    }
+}
+
 #[cfg(test)]
 #[path = "switch_reader_spell_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "switch_reader_spell_file_tests.rs"]
+mod file_tests;
 
 #[cfg(test)]
 #[path = "switch_reader_place_tests.rs"]

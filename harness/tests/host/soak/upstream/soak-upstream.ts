@@ -39,6 +39,7 @@ import {
 	readHostSection,
 } from "../../../../host/service/settings.ts";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { isRecord } from "../../../../lib/internal/record.ts";
 import {
 	STRAYED,
 	strayed,
@@ -129,16 +130,40 @@ function baseOf(loaded: ConfigLoadResult): string {
 }
 
 /**
+ * How many key variables `section` names past those the host `took`,
+ * or that it names them in no shape the host reads: a section or a
+ * list that is none, or a name the host refuses. Told by counting
+ * alone, never by the host's own words for each, which quote the name
+ * written, and the slip that leaves a slice with no key is a key
+ * written where its variable's name goes.
+ */
+function untaken(section: unknown, took: readonly string[]): string {
+	if (section === undefined) return "";
+	const named = isRecord(section) ? section.keyVariables : null;
+	if (named === undefined) return "";
+	if (!Array.isArray(named)) {
+		return "names its keyVariables in no shape the host reads, a list of variables' names";
+	}
+	const written = new Set(
+		named.filter((name: unknown) => name !== OWN_KEY_VARIABLE),
+	);
+	const refused = written.size - took.length;
+	return refused > 0
+		? `names ${written.size} in keyVariables, of which the host takes ${took.length}: each is a variable's name that says it holds a credential, as one ending _KEY or TOKEN does, never a key itself`
+		: "";
+}
+
+/**
  * The key `env` holds for the machine `loaded` describes, as its host
- * reads one, or the refusal naming where it looked and any variable the
- * host section named that the host won't take.
+ * reads one, or the refusal naming where it looked and that the host
+ * section names variables the host won't take, where it does.
  */
 function keyOf(
 	env: Readonly<Record<string, string | undefined>>,
 	loaded: ConfigLoadResult,
 ): string {
 	const section = loaded.ok ? loaded.config.sections[HOST_SECTION] : undefined;
-	const { settings, refused } = readHostSection(section);
+	const { settings } = readHostSection(section);
 	const key = inheritedKey(env, settings.keyVariables);
 	if (key !== undefined) return key;
 	const names = [
@@ -146,15 +171,21 @@ function keyOf(
 		`a bearer in ${AUTH_HEADER_VARIABLE}`,
 		...settings.keyVariables,
 	].join(" or ");
-	const unread = refused
-		.filter((why) => why.includes("keyVariables"))
-		.map(
-			(why) =>
-				` The ${HOST_SECTION} section of ${loaded.path} ${why}, so it isn't looked in: mend it there.`,
-		)
-		.join("");
+	const slip = untaken(section, settings.keyVariables);
+	const unread =
+		slip === ""
+			? ""
+			: ` The ${HOST_SECTION} section of ${loaded.path} ${slip}, so the rest aren't looked in: mend it there.`;
+	// A host with no key in its environment runs the launcher's command
+	// for one, which a test's gate doesn't: where the machine names
+	// one, the refusal says where a key comes from, never the command.
+	const workplace = loaded.ok ? loaded.config.sections.workplace : undefined;
+	const byCommand =
+		isRecord(workplace) && workplace.tokenCommand !== undefined
+			? ` A host on this machine gets one by the command sections.workplace.tokenCommand names in ${loaded.path}.`
+			: "";
 	throw usage(
-		`--real needs the key its requests carry, in ${names}, as the key itself and not a command for one: release it to this command, never to a file.${unread}`,
+		`--real needs the key its requests carry, in ${names}, as the key itself and not a command for one: release it to this command, never to a file.${byCommand}${unread}`,
 	);
 }
 

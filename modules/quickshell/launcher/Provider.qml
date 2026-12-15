@@ -224,6 +224,15 @@ Scope {
     // Super+L's "Lock the screen".
     property var draws: []
     signal answered
+    // A thing it holds says something new beside it: its key, its name and
+    // its acts stand, and `row` is that thing made anew, saying it. The
+    // launcher draws it in place of the one a held step lists, and joins
+    // nothing (Launcher.qml's sidedBy): a row whose side moves each second,
+    // as Machine's Cells says how busy this machine is, had the launcher
+    // join all its choices again at each move while its `things` changed
+    // for it (Y2YBTS, 652011ac). The thing in `things` is written in place
+    // by its source too, since the launcher's index holds that one.
+    signal sided(var row)
     // Its search found more after it was asked, as People's does once the
     // people daemon answers, so what's typed is searched again: ranked as
     // a key's search is when `fresh`, come so soon after the key that it

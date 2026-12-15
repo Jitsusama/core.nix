@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { filesOf, printed, sendersIn } from "../../scripts/void-owner.ts";
 
 let scratch: string | null = null;
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	if (scratch) rmSync(scratch, { recursive: true, force: true });
 	scratch = null;
 });
@@ -115,6 +116,33 @@ describe("the files a pull request touches", () => {
 				"quay/world",
 				"/api/v3/repos/quay/world/pulls/2431000/files?per_page=100",
 			],
+		]);
+	});
+
+	// The join the cases above step round by saying their host: told
+	// nothing, the script asks the host the home folder's own config
+	// names.
+	it("asks the host the home folder's own config names, told no other", () => {
+		scratch = mkdtempSync(join(tmpdir(), "void-owner-"));
+		const config = join(scratch, ".config", "pi", "agentic-harness.pi");
+		mkdirSync(config, { recursive: true });
+		writeFileSync(
+			join(config, "config.json"),
+			JSON.stringify({
+				sections: { workplace: { changeHost: "changes.shoal.example" } },
+			}),
+		);
+		vi.stubEnv("HOME", scratch);
+		const asked: string[][] = [];
+		filesOf(
+			{ host: "changes.shoal.example", repo: "quay/world", number: "7" },
+			(command, args) => {
+				asked.push([command, ...args]);
+				return listing;
+			},
+		);
+		expect(asked.map((ask) => ask.slice(0, 4))).toEqual([
+			["dt", "api", "--host", "https://changes.shoal.example"],
 		]);
 	});
 

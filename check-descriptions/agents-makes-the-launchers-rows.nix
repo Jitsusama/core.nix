@@ -138,9 +138,13 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
+  a rate spend-watch marks as leaving something out said as a floor with a plus
+  and never bare, a machine's with a note under it saying why,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
-  or one rent last listed or any at all where it lists none while rent is unread, a
+  or one rent last listed or any at all where rent says nothing of which are rented,
+  a stale list of none still ruling out his own, a machine's own page saying its
+  rent unread wherever Idle withholds over it, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,
@@ -152,7 +156,11 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, the row
+  headlines say, watched only while Health or Agents' top is on screen, Spec saying
+  how many readings nothing counts yet under no tick with cadence's phrase in its
+  drawer where all it counted are in spec, Spec and Asked For saying in a drawer
+  which source is short once the wait for cadence is over, Machines saying all in
+  reach only where none is out of reach, the row
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read
@@ -162,8 +170,9 @@
   never as the sum, no all well said while a cadence on this machine hasn't said
   both its headlines or while a source of Asked For is here and unread or the node
   has yet to answer its cells or its carries or its receptors or how its starts
-  stand, a network's own Health held to the cells' watch the same, a list unread
-  after records that don't each say a key, a wait that
+  stand, a network's own Health held to the cells' watch the same and keeping its
+  last word through a node away only of a list that read, a list unread
+  after records that don't each say a key, the receptors' too, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well

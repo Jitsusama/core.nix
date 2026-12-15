@@ -23,14 +23,22 @@
 //! takes it and answers as that window did (show.rs). Each is answered on
 //! a thread of its own from the windows as last listed, so a window slow
 //! to answer holds up neither the loop nor the next ask, and with no
-//! window open it's refused without waiting on anything.
+//! window open it's refused without waiting on anything. No more than
+//! a few are passed on at once, and one past as many is refused at
+//! once, so a program that asks them as fast as it can spends no more
+//! threads than that.
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
 //! for a pi session is refused (../who-asked). The journal is told who
 //! asked a show and how it was answered: each one passed on, and the
-//! refused ones paced by their code. What is open is anyone's of his
-//! account to read, as its socket's mode has it.
+//! refused ones paced by their kind (told.rs). What is open is
+//! anyone's of his account to read, as its socket's mode has it.
+//!
+//! A window reads who passed it a show in the same way, and that is
+//! this daemon. Started by a session's command it carries what one
+//! does, and every show it passes on is refused, so as it starts it
+//! reads itself and says so to the journal once.
 //!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
@@ -60,7 +68,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -68,93 +76,25 @@ use std::sync::{Arc, Mutex, PoisonError};
 use daemon_serve::serve::{self, Shared};
 use ostioles::caller;
 use ostioles::follows::{self, Stop, Window};
+use ostioles::handed::{self, Asked};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
 use ostioles::show::{self, SHOW};
 use ostioles::{Heard, MOST, UNTAKEN, told};
+use rustix::process::getuid;
 use serde_json::{Value, json};
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Exit, Failure};
 
 /// The priorities of what the loop tells the journal, as systemd reads
 /// them off a line's start.
 const ERROR: u8 = 3;
 const WARNING: u8 = 4;
 
-/// What `ostioles --help` says: how its unit runs it, and how it ends.
-fn help() -> Help {
-    Help::new(
-        "ostioles",
-        "the one address a program asks about ostiole windows",
-    )
-    .example(
-        "ostioles SOCKET",
-        "the windows of the login's runtime folder",
-    )
-    .example(
-        "ostioles SOCKET --windows FOLDER",
-        "as its unit runs it, the windows' sockets in FOLDER",
-    )
-    .argument("<socket>", "where programs ask, unless systemd hands one")
-    .option(
-        "--windows FOLDER",
-        "where each window's own socket is, named for its process",
-    )
-    .exit(Exit::Failed, "its socket couldn't be listened on")
-    .exit(Exit::Config, "no folder of windows was named or found")
-}
-
-/// What its unit hands it.
-struct Asked {
-    socket: PathBuf,
-    windows: PathBuf,
-}
-
-/// Its socket and the windows' folder, from what its unit hands it; the
-/// folder is the login's own where none is named.
-fn asked(args: &[String], runtime: Option<PathBuf>) -> Result<Asked, Failure> {
-    let mut args = args.iter().cloned();
-    let (mut socket, mut windows) = (None, None);
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--windows" => {
-                let folder = args.next().ok_or_else(|| {
-                    Failure::new(
-                        Exit::Usage,
-                        "--windows takes the folder of windows after it",
-                    )
-                    .try_this("ostioles SOCKET --windows FOLDER")
-                })?;
-                windows = Some(PathBuf::from(folder));
-            }
-            _ if socket.is_none() => socket = Some(PathBuf::from(arg)),
-            _ => {
-                return Err(Failure::new(
-                    Exit::Usage,
-                    "ostioles takes one socket, and a second word came after it",
-                )
-                .try_this("ostioles SOCKET --windows FOLDER"));
-            }
-        }
-    }
-    let socket = socket.ok_or_else(|| {
-        Failure::new(Exit::Usage, "ostioles takes a socket to answer on")
-            .try_this("ostioles --help")
-    })?;
-    let windows = windows
-        .or_else(|| runtime.map(|runtime| runtime.join("portal/windows")))
-        .ok_or_else(|| {
-            Failure::new(Exit::Config, "it was told no folder of windows")
-                .because("XDG_RUNTIME_DIR names no runtime folder")
-                .try_this("ostioles SOCKET --windows FOLDER")
-        })?;
-    Ok(Asked { socket, windows })
-}
-
 fn main() -> ExitCode {
-    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+    terminal_kit::main(&handed::help(), env!("CARGO_PKG_VERSION"), |context| {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-        hold(asked(&context.args, runtime)?)
+        hold(handed::asked(&context.args, runtime)?)
     })
 }
 
@@ -384,9 +324,20 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     // The windows as last listed, which a show is answered from.
     let listed: Arc<Mutex<Vec<Value>>> = Arc::default();
     let journal: Arc<Journal> = Arc::default();
+    // Read as a window will read it, each time it passes a show on.
+    let own = caller::judged(
+        Path::new(caller::PROCESSES),
+        getuid().as_raw(),
+        std::process::id(),
+    );
+    if let Some(a_sessions) = told::started(own.as_ref().err()) {
+        journal.tell(WARNING, &a_sessions);
+    }
     let show = {
         let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
         let journal = Arc::clone(&journal);
+        // The shows passed on now, over every asker's.
+        let waiting = show::Waiting::default();
         Box::new(move |asked: &Value, stream: &UnixStream| {
             let by = caller::asker(stream);
             let (said, of) = if let Some(why) = &by.refused {
@@ -396,7 +347,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
-                show::shown(&sockets, &windows, asked, show::WAITS)
+                show::shown(&sockets, &windows, asked, show::WAITS, &waiting)
             };
             told::tell(&journal, &by, asked, &said, of);
             Some(said)
@@ -444,80 +395,6 @@ fn hold(asked: Asked) -> Result<(), Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn words(args: &[&str]) -> Vec<String> {
-        args.iter().map(|&arg| arg.to_owned()).collect()
-    }
-
-    #[test]
-    fn the_windows_are_the_logins_own_where_none_is_named() {
-        let asked = asked(
-            &words(&["/run/daemons/ostioles.sock"]),
-            Some("/run/user/1000".into()),
-        )
-        .expect("a socket and a runtime folder are enough");
-
-        assert_eq!(asked.socket, PathBuf::from("/run/daemons/ostioles.sock"));
-        assert_eq!(
-            asked.windows,
-            PathBuf::from("/run/user/1000/portal/windows")
-        );
-    }
-
-    #[test]
-    fn a_folder_named_is_taken_over_the_logins() {
-        let asked = asked(
-            &words(&["socket", "--windows", "/tmp/windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .expect("a socket and a folder are enough");
-
-        assert_eq!(asked.windows, PathBuf::from("/tmp/windows"));
-    }
-
-    #[test]
-    fn no_socket_is_asked_wrongly() {
-        let refused = asked(&[], Some("/run/user/1000".into())).err();
-
-        assert_eq!(refused.map(|failure| failure.exit), Some(Exit::Usage));
-    }
-
-    #[test]
-    fn no_folder_named_or_found_is_a_wrong_configuration() {
-        let refused = asked(&words(&["socket"]), None).err();
-
-        assert_eq!(refused.map(|failure| failure.exit), Some(Exit::Config));
-    }
-
-    #[test]
-    fn the_windows_flag_with_no_folder_after_it_is_asked_wrongly() {
-        let refused = asked(
-            &words(&["socket", "--windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .err();
-
-        assert_eq!(
-            refused.map(|failure| failure.exit),
-            Some(Exit::Usage),
-            "the login's folder was followed in place of the one meant"
-        );
-    }
-
-    #[test]
-    fn a_word_past_the_socket_is_asked_wrongly() {
-        let refused = asked(
-            &words(&["socket", "/tmp/windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .err();
-
-        assert_eq!(
-            refused.map(|failure| failure.exit),
-            Some(Exit::Usage),
-            "a word it takes nothing by was passed over"
-        );
-    }
 
     /// A daemon that has heard nothing yet, over a folder no socket is
     /// in, so each window it's told of is found and its following ends

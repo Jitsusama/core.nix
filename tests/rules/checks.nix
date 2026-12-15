@@ -407,7 +407,13 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mpv-stopped = script "mpv-stopped" ../../modules/mpv/stopped.sh { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
-        mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells-paid.sh { };
+        mycelium-system-since =
+          script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
+            { };
+        mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
+        mycelium-tells-unneeded =
+          script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
+            { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
           python = pkgs.python3.withPackages (python: [ python.mypy ]);

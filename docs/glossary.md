@@ -282,7 +282,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
 | rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
-| Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
+| Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec, or not counted yet where nothing counts it | | `agents:spec`, cadence-spec |
 | reading | what cadence read at a moment: of an axis, one figure from one source, in spec or out of spec; of the headline of Spec or of Asked For, when it was read and until when that stands, served beside a headline read so what judges by one can tell it stale | | cadence's `Reading`, cadence-spec's `read:<place>` |
 | Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
 | order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by and Asked For lists its sessions by; no date ranks anything | | `jitsusama.cadence.order` |
@@ -565,7 +565,7 @@ off.
 | charger | the power cable, and what it's plugged into | mains | AC |
 | Keep Awake | the setting that keeps the machine from sleeping or locking while it's on | Caffeinate | |
 | sleep | the machine paused with its memory kept, until it wakes | suspend | `systemctl suspend`, s2idle |
-| wake | coming back from sleep, as the machine does, from a park, as a session does, or from standby, as a television does when net wakes it | | `net devices NAME wake` |
+| wake | coming back from sleep, as the machine does, from a park, as a session does, or from standby, as a television does when net wakes it | | `home devices NAME wake` |
 | idle | of the machine, every session left untouched past the screens going off, and nothing holding it awake | inactive | logind's `IdleHint` |
 | idle sleep | the sleep a laptop falls into left idle on battery, never on the charger | autosuspend | `idle-sleep`, logind's `IdleAction` |
 | hibernate | the machine off with its memory written to the swap file, until it starts again from it | | `systemctl hibernate` |
