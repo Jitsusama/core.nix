@@ -811,8 +811,9 @@ it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
-(`spend:rent-note`) under it only where that rate is said as a floor,
-saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
+(`spend:rent-note`) under it only where spend-watch marks that rate
+short and it isn't withheld, so under a floor or under "…" for one too
+small to say, saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
 This Month (`spend:rent-month`), each as rent sums it and bare, so
 short by what the rate leaves out where the Note stands,
 Rented Since (`spend:rented-since`, the cloud's making time as a
@@ -1011,7 +1012,8 @@ daemon's own first hearing, kept in memory: one started since the stop
 counts it from its start. Of one
 out of reach the node says neither, and rent's word stands. What it
 cost today and this month stay as rent says them, and on its page the
-withheld mark gives way first where the row is short of room. Where
+withheld mark gives way first where the row is short of room beside a
+day that is said, and is kept where it stands alone. Where
 spend-watch marks a rate as leaving out something its table has no
 rate for (`rent.unpriced` true for the whole, a machine's own
 `unpriced` for its row), the figure is a floor and wears a plus,
@@ -1086,7 +1088,7 @@ AI Spend's own day holds none of rent: spend-watch sums rent beside the
 bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
 under half a cent is not said, but for the rate of a machine rent
-lists as running, which says "…" (below).
+lists as running or marks `unpriced`, which says "…" (below).
 
 A machine is matched to rent by its name, letter for letter, which is
 the cloud's name for it. Three things are known wrong in every figure
