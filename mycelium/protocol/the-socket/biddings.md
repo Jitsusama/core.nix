@@ -100,7 +100,10 @@ told them. It is answered `{"Bidding": {…}}`, the bidding the node
 then holds for that change and person: the one handed where it stands
 over the one held by the order above, written to the file first, and
 else the one held, which stays. The node keeps the person and the `at`
-it was told with.
+it was told with, and the machine that told it: its file lays that one
+out with `from` beside the bidding's six fields, and one with no `from`
+was bid at this node. A node built before `from` reads such an entry as
+no bidding and leaves it out, the review held for the person.
 
 The node takes it only from its own process, where it keeps its links,
 and refuses any other asker `no bidding is kept: a bidding a link heard
@@ -123,9 +126,11 @@ its socket`, its log saying so once a run. It refuses, each opening
   bid at the socket is refused.
 
 A link's end the node keeps asks it, of each bidding the other end
-told that it takes, and tells the other end each bidding the node
-keeps (A Link, frame 37). The end that hears those is one the other
-machine dialled, which gives its node none yet, so no bidding crosses
-from one node to another until it does. A worker machine's node keeps
+told that it takes, and tells the other end each bidding bid at the
+node (A Link, frame 37): one a link brought is told to no machine, so a
+bidding goes one link from the node it was bid at and no further, and
+nothing a machine tells wakes a link. The end that hears those is one
+the other machine dialled, which gives its node none yet, so no bidding
+crosses from one node to another until it does. A worker machine's node keeps
 none of its own asking: nothing an agent runs is a surface the node
 proves.
