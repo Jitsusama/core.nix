@@ -76,7 +76,7 @@ Item {
     // goes out by the other, after her.
     property var trail: ({ x: 0, way: 0 })
     property int came: 0
-    property var left: null
+    property var wentBy: null
     // How the ledge stands (Mail.bare), whole for what's planned from it,
     // and by its parts for what's drawn, each set only as it changes, so
     // a puppy stepping lays no letter out again.
@@ -178,14 +178,14 @@ Item {
         if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
             drawnAt = lay.drawn;
         if (lay.here || !up)
-            left = null;
-        else if (left === null && Letters.off(lies, now, wide))
-            left = trail.way;
+            wentBy = null;
+        else if (wentBy === null && Letters.off(lies, now, wide))
+            wentBy = trail.way;
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
         const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now),
-            left, came }, { held: lies, free });
+            left: wentBy, came }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;
