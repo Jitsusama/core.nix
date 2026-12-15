@@ -30,7 +30,9 @@ pragma ComponentBehavior: Bound
 // answer opens its own window, never its address as a program; and one
 // pressed with no wake of the press's gets its new ostiole at once, the
 // one used last not asked. It exits 0 once that holds, and otherwise 1,
-// saying what didn't.
+// saying what didn't. Long because its cases are steps of one run over
+// the one stood-in node, desk and address, each standing on what the
+// step before left.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -170,9 +172,8 @@ ShellRoot {
     // cell's address.
     property var told: []
     // How the one address answers a show of the cell at `address`, by its
-    // name, and whether it answers at all.
+    // name, where one is asked.
     function answersFor(address) {
-        ostioles.keeps = address.endsWith("NEVER");
         ostioles.showing = address.endsWith("NONE") ? "no-answer"
             : address.endsWith("REFUSED") ? "refused" : "shown";
     }
@@ -183,6 +184,21 @@ ShellRoot {
     }
     // How long an ask of the one address is waited for, as the shell began with.
     property int asksFor: 0
+    // His keys as still and never used, as each step that uses them ends.
+    function keysStill() {
+        Sessions.keysInUse = false;
+        Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
+    }
+    // The press standing laid as made five seconds ago, with a key of his
+    // come now, so no clock is waited on for the key to read as since it.
+    function keyedSince() {
+        Sessions.ostiolePress.at = Date.now() - 5000;
+        Sessions.keysInUse = true;
+    }
+    // An ask the address kept back, held here while the rest are answered,
+    // and how the shell shows a cell, kept while a step stands in for it.
+    property var heldBack: []
+    property var shows: null
 
     function raises(since) {
         return Niri.acts.slice(since).filter(act => act.FocusWindow)
@@ -206,7 +222,7 @@ ShellRoot {
                 && ostioles.shows.slice(root.pressed.shows).join()
                     === "LATELYSHOWN window:9001" },
         { address: "LATELYSHOWN",
-            path: "that cell again, the focus moved before its ostiole answered",
+            path: "that cell again, the focus moved before its ostioles were listed",
             then: () => GoToCases.keys(Niri, 52, 52),
             clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
@@ -220,6 +236,80 @@ ShellRoot {
             then: () => GoToCases.keys(Niri, 52, 52),
             clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
+        // His keys stayed where they were, so the focus tells nothing of
+        // them: the press's own time does, and a second press renews it.
+        { address: "LATELYSHOWN", path: "that cell, a key of his come since in the same window",
+            then: root.keyedSince,
+            clears: root.keysStill,
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && Report.said.includes("found LATELYSHOWN in the ostiole in window 50 and left "
+                    + "it where it is, for his Go To: his keys or pointer were used since the "
+                    + "press") },
+        { address: "LATELYSHOWN", path: "that cell, pressed again after that key",
+            twice: true,
+            then: root.keyedSince,
+            clears: root.keysStill,
+            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
+        // A road that threw would never let its cell go: one asked for
+        // longer than its two asks can wait is asked afresh.
+        { address: "TURNSHOWN", path: "the first cell, its road never ended, pressed long after",
+            sets: () => {
+                root.shows = Sessions.ostioleShows;
+                Sessions.ostioleShows = () => {};
+            },
+            then: () => {
+                Sessions.ostioleShows = root.shows;
+                Sessions.ostiolePress.began -= 2 * Sessions.ostiolePatience + Sessions.goToPatience;
+                Sessions.goTo(root.find("TURNSHOWN"));
+            },
+            ends: (raised, spawned) => raised.join() === "51" && spawned.length === 0
+                && ostioles.shows.slice(root.pressed.shows).join() === "TURNSHOWN window:9002" },
+        // Two cells asked at once, the first's ostioles slow to be listed:
+        // its end, come after the second's press, lets the second go on.
+        { address: "TURNSHOWN", path: "the first cell's ostioles slow, another pressed meanwhile",
+            sets: () => {
+                ostioles.keeps = true;
+            },
+            then: () => Sessions.goTo(root.find("LATELYSHOWN")),
+            ends: () => ostioles.kept.length === 2 && Sessions.ostioleTurning === "LATELYSHOWN" },
+        { address: "TURNSHOWN", path: "the first cell's ostioles listed, the other's still slow",
+            unpressed: true,
+            sets: () => {
+                root.heldBack = ostioles.kept.slice(1);
+                ostioles.kept = ostioles.kept.slice(0, 1);
+                ostioles.keeps = false;
+                ostioles.answers();
+            },
+            ends: raised => raised.join() === "51" && Sessions.ostioleTurning === "LATELYSHOWN"
+                && Sessions.ostiolePress !== null },
+        { address: "LATELYSHOWN", path: "the other cell's ostioles listed at last", unpressed: true,
+            sets: () => {
+                ostioles.kept = root.heldBack;
+                ostioles.answers();
+            },
+            ends: raised => raised.join() === "50" && Sessions.ostioleTurning === "" },
+        // Read once as the list came, a focus that moved while the show
+        // was out was raised over.
+        { address: "TURNSHOWN", path: "the first cell, its ostioles slow to be listed",
+            sets: () => {
+                ostioles.keeps = true;
+            },
+            ends: () => ostioles.kept.length === 1 },
+        { address: "TURNSHOWN", path: "its ostioles listed, the one asked to show it slow too",
+            unpressed: true,
+            sets: () => ostioles.answers(),
+            ends: () => ostioles.kept.some(one => one.show !== undefined) },
+        { address: "TURNSHOWN", path: "its show answered after the focus moved", unpressed: true,
+            sets: () => {
+                GoToCases.keys(Niri, 52, 52);
+                ostioles.keeps = false;
+                ostioles.answers();
+            },
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && Report.said.includes("showed TURNSHOWN in the ostiole in window 51 and left it "
+                    + "where it is, for his Go To: the focus moved since the press")
+                && root.told.slice(root.pressed.told).join() === "unhosted TURNSHOWN heldBehind" },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
             sets: () => {
                 root.slept("s-napped");
@@ -314,7 +404,7 @@ ShellRoot {
                 && Report.said.includes("showed HELDNONE in no ostiole, for his Go To: the "
                     + "ostiole of process 9002 said no-answer") },
         { address: "MOVEDNONE",
-            path: "a cell held here that no ostiole answered for, the focus moved before that",
+            path: "a cell held here, the focus moved before its ostioles were listed",
             then: () => GoToCases.keys(Niri, 52, 52),
             clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("MOVEDNONE", raised, spawned, named)
@@ -324,17 +414,17 @@ ShellRoot {
                 && root.told.slice(root.pressed.told).join() === "unhosted MOVEDNONE heldBehind"
                 && ostioles.shows.length === root.pressed.shows },
         { address: "MOVEDREFUSED",
-            path: "a cell pi's host runs here that the ostiole refused, the focus moved "
-                + "before that",
+            path: "a cell pi's host runs here, the focus moved before its ostioles were listed",
             then: () => GoToCases.keys(Niri, 52, 52),
             clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("MOVEDREFUSED", raised, spawned, named)
                 && root.behind(spawned, named)
                 && root.journal("MOVEDREFUSED") === "opened an ostiole on MOVEDREFUSED, held "
-                + "here, left where it opened: the focus moved since the press" },
+                + "here, left where it opened: the focus moved since the press"
+                && ostioles.shows.length === root.pressed.shows },
         { address: "SEENREFUSED",
-            path: "a cell pi's host runs here that the ostiole refused, its own viewer "
-                + "listed and the focus moved before that",
+            path: "a cell pi's host runs here, its own viewer listed and the focus moved "
+                + "before its ostioles were listed",
             then: () => {
                 GoToCases.keys(Niri, 52, 52);
                 root.lists(62, Sessions.viewerOf(root.find("SEENREFUSED").presence));
@@ -342,7 +432,8 @@ ShellRoot {
             clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && Report.said.includes("left the viewer of SEENREFUSED where it is, "
-                + "window 62: the focus moved since the press") },
+                + "window 62: the focus moved since the press")
+                && ostioles.shows.length === root.pressed.shows },
         { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
             ends: (raised, spawned, named) =>
                 root.opened("HOSTREFUSED", raised, spawned, named) },
@@ -362,6 +453,7 @@ ShellRoot {
         { address: "HUNGNEVER", path: "a cell held here that the one address never answers for",
             sets: () => {
                 Sessions.ostiolePatience = 1000;
+                ostioles.keeps = true;
             },
             twice: true,
             clears: () => {
@@ -582,8 +674,8 @@ ShellRoot {
     }
 
     function press(one) {
-        (one.sets ?? (() => {}))();
         answersFor(one.address);
+        (one.sets ?? (() => {}))();
         pressed = { acts: Niri.acts.length, spawns: Niri.spawns.length, at: Date.now(),
             lists: ostioles.lists, shows: ostioles.shows.length, told: told.length };
         if (one.unpressed === true)
