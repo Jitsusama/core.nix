@@ -14,8 +14,8 @@ const KEPT: &str = "kept to send";
 // What he types while a session's end or a join lost is waited out
 // went to a join that was gone with nothing said, and then was
 // said to go nowhere: a session that takes up newer tools is gone
-// for seconds, and he lost what he typed in them each time. It is
-// kept, and the line says so and then what it says of the wait.
+// for seconds, and what he typed in them went nowhere. It is kept,
+// and the line says so and then what it says of the wait.
 #[test]
 fn a_key_typed_while_an_end_is_waited_out_is_kept_and_said_so() {
     let mut opened = alone_on_a_gate_that_ends_with(0);
@@ -61,6 +61,8 @@ fn what_a_wait_keeps_is_sent_once_its_session_shows_again() {
     let soon = ended + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
     opened.until("heard on");
+    // Nothing is kept now, and the line says the wait alone.
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
     let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
     assert!(
         said[1].contains(" its join was sent ") && said[1].contains(" bytes typed in its wait\n"),
