@@ -1912,7 +1912,9 @@ isn't told: a machine whose sessions work on a third disk says
 nothing of that one. A reader takes a `work_disk` in another shape,
 of no size, or with more free than its size, as none said, and its
 log is told,
-`stops_and_starts`, said only by a node that holds its provider's
+`stops_and_starts`, said only by a node that looks at what it would
+stop or start, which today is one a hand gave the word `dry` and
+which acts on nothing, and is to be one that holds its provider's
 sign-in and has the stopping and starting of machines on: `looked`,
 when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s

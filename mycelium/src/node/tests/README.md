@@ -1729,6 +1729,18 @@ areas sharing one would hide one from a reader:
   written ends none and is written over; and the look is over only
   once the rows were judged, so a node that never judged its
   sessions says it with their rows there.
+- `link_fared.rs`: how this node's link with each other machine
+  fared, as that machine's record says under `link` where the
+  `machine` kind is served. One the store keeps no drop and no
+  refusal of says none dropped and no refusal, this machine's own
+  record says no such word, and the machines as the node holds them
+  say none; a refusal kept and a drop marked make no network or
+  cell anew, and no record made says a word of them; only the links
+  that dropped in the last day are counted, each machine's its own;
+  a refusal is said by when it was kept, the last over any before
+  it, and by none of its words, until a link is admitted; and one
+  kept at a time no instant says is said with no time, one before
+  the epoch as the instant it is, each on the record served.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
   process counted present and a link end's asks of what its node

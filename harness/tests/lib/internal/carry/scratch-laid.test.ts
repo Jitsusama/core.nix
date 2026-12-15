@@ -86,6 +86,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			files: 2,
 			bytes: 18,
 			stayed: [],
+			stayedNeeded: 0,
 		});
 		expect(readFileSync(join(at.scratch, "notes.md"), "utf8")).toBe(
 			"what was read\n",
@@ -98,15 +99,14 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 
 	it("says on the arrival's own streams what stayed, and nothing where all of it was laid", () => {
 		const stayed = [
-			{ path: "notes.md", why: "newer here" },
-			{ path: "labs/", why: "a link stands in its way here" },
+			{ path: "notes.md", why: "newer here", needed: true },
+			{ path: "labs/", why: "a link stands in its way here", needed: true },
 		];
+		const all = { laid: true, files: 3, bytes: 9, stayed: [], stayedNeeded: 0 };
 
+		expect(laidSaid(all, "skiff")).toBeUndefined();
 		expect(
-			laidSaid({ laid: true, files: 3, bytes: 9, stayed: [] }, "skiff"),
-		).toBeUndefined();
-		expect(
-			laidSaid({ laid: true, files: 3, bytes: 9, stayed, more: 2 }, "skiff"),
+			laidSaid({ ...all, stayed, more: 2, stayedNeeded: 4 }, "skiff"),
 		).toBe(
 			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
 		);
@@ -116,7 +116,8 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 					laid: false,
 					files: 0,
 					bytes: 0,
-					stayed: [{ path: NAME, why: "the archive isn't here" }],
+					stayed: [{ path: NAME, why: "the archive isn't here", needed: true }],
+					stayedNeeded: 1,
 				},
 				"skiff",
 			),
@@ -132,7 +133,8 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			laid: false,
 			files: 0,
 			bytes: 0,
-			stayed: [{ path: NAME, why: "the archive isn't here" }],
+			stayed: [{ path: NAME, why: "the archive isn't here", needed: true }],
+			stayedNeeded: 1,
 		});
 	});
 
@@ -251,9 +253,14 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			files: 1,
 			bytes: 5,
 			stayed: [
-				{ path: "labs/", why: "a link stands in its way here" },
-				{ path: "notes.md", why: "a link stands at its name here" },
+				{ path: "labs/", why: "a link stands in its way here", needed: true },
+				{
+					path: "notes.md",
+					why: "a link stands at its name here",
+					needed: true,
+				},
 			],
+			stayedNeeded: 2,
 		});
 		expect(readdirSync(outside)).toEqual(["target.txt"]);
 		expect(readFileSync(join(outside, "target.txt"), "utf8")).toBe("theirs\n");
@@ -273,8 +280,10 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 				{
 					path: "run.log",
 					why: "what stands at its name here is neither a plain file nor a folder",
+					needed: true,
 				},
 			],
+			stayedNeeded: 1,
 		});
 	});
 
@@ -296,7 +305,8 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			laid: true,
 			files: 2,
 			bytes: 10,
-			stayed: [{ path: "fresh.txt", why: "newer here" }],
+			stayed: [{ path: "fresh.txt", why: "newer here", needed: true }],
+			stayedNeeded: 1,
 		});
 		expect(readFileSync(join(scratch, "stale.txt"), "utf8")).toBe("came\n");
 		expect(readFileSync(join(scratch, "fresh.txt"), "utf8")).toBe("stood\n");
@@ -323,7 +333,10 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			laid: true,
 			files: 0,
 			bytes: 0,
-			stayed: [{ path: "Makefile", why: "dated ahead of this clock" }],
+			stayed: [
+				{ path: "Makefile", why: "dated ahead of this clock", needed: true },
+			],
+			stayedNeeded: 1,
 		});
 		expect(readFileSync(join(scratch, "Makefile"), "utf8")).toBe("stood\n");
 	});

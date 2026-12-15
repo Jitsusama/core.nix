@@ -9,7 +9,9 @@
  * (scratch-packed.ts) and the arrival lays it where it lands
  * (scratch-laid.ts).
  *
- * Not all of it goes. What stays is named, once at its top, with why:
+ * Not all of it goes. What stays is named, once at its top, with why
+ * and with whether it is needed ({@link StayedNamed}), since a
+ * machine is turned down on a count of what it alone still holds:
  *
  * - the quest's temporary folder, `tmp`, which is never shared;
  * - build output, which is made again: a `target` or `node_modules`,
@@ -37,7 +39,8 @@
  * `handover`.
  */
 
-import { codesShown } from "../../mesh/one-line.ts";
+import { codesShown, cutWhole, oneLine } from "../../mesh/one-line.ts";
+import { isRecord } from "../record.ts";
 import { ARRIVALS } from "./arrival-record.ts";
 import { HANDOVER } from "./handover.ts";
 import { TAKEN_FROM } from "./runs-outbox.ts";
@@ -65,16 +68,58 @@ export const STAYED_NAMED = 64;
 /** The most of one path that stayed that is said. */
 const PATH_SAID = 200;
 
-/** A path of the scratch that stayed, a folder's ending `/`, and why. */
+/**
+ * The most of a path a done file wrote that an arrival says on:
+ * {@link PATH_SAID} of a name written as codes, eight characters to
+ * each at most, and the dots of a cut.
+ */
+const PATH_WRITTEN = 8 * PATH_SAID + 3;
+
+/** The most of a done file's why that an arrival says on. */
+const WHY_SAID = 120;
+
+/**
+ * The most bytes the names that stayed take as a record writes them.
+ * An arrival's word holds two such lists, what its laying left and
+ * what its packing did, and home reads 64 KiB of it at most
+ * (arrival-home.ts): a name of control characters is written as
+ * codes, five bytes to each, so sixty-four such pass that alone.
+ */
+const NAMES_BYTES = 24 * 1024;
+
+/**
+ * A path of the scratch that stayed, a folder's ending `/`, and why.
+ * Its packing says whether it is needed ({@link isMadeAgain}); one
+ * of which nothing is said is needed.
+ */
 export interface Stayed {
 	readonly path: string;
 	readonly why: string;
+	readonly needed?: boolean;
 }
 
-/** What stayed, as a record says it: the first named, the rest counted. */
-export interface StayedSaid {
-	readonly stayed: readonly Stayed[];
+/**
+ * One that stayed, as a record names it. It is needed unless it is
+ * the quest's temporary folder or build output, and a folder or a
+ * link as such a name stands for: those are made again, and anything
+ * else is lost with the machine that holds it.
+ */
+export interface StayedNamed extends Stayed {
+	readonly needed: boolean;
+}
+
+/** Those that stayed, as a record names them: the first, the rest counted. */
+export interface StayedNames {
+	readonly stayed: readonly StayedNamed[];
 	readonly more?: number;
+}
+
+/**
+ * What stayed, as a record says it: the needed named first, and
+ * `stayedNeeded` how many are needed, those only counted among them.
+ */
+export interface StayedSaid extends StayedNames {
+	readonly stayedNeeded: number;
 }
 
 /** Why each kind stays, as a record says it. */
@@ -199,18 +244,106 @@ export function whyNotLaid(path: string): string | undefined {
 }
 
 /**
- * `stayed` as a record says it: by path, the first
- * {@link STAYED_NAMED} named, each path cut and said on one line,
- * whatever its name holds, the rest counted.
+ * Whether what stays for `why` is made again, so not needed: the
+ * quest's temporary folder or build output, where `folderOrLink`
+ * says it is what such a name stands for. A plain file under such a
+ * name is a session's own, and so is what has one of the harness's
+ * names: what the harness keeps there is never named.
+ */
+export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
+	return folderOrLink && (why === WHY.tmp || why === WHY.built);
+}
+
+/** `path` as a record says it: cut, and on one line whatever it holds. */
+function pathSaid(path: string): string {
+	return codesShown(
+		path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
+	);
+}
+
+/**
+ * `path` of a done file as an arrival says it on: cut, and on one
+ * line. A harness wrote it as codes already ({@link pathSaid}), so
+ * its backslashes stand as they are written; codes are shown for the
+ * rest, since a fenced command can write a done file too.
+ */
+function pathSaidOn(path: string): string {
+	return codesShown(
+		path.length <= PATH_WRITTEN ? path : `${path.slice(0, PATH_WRITTEN)}...`,
+	).replaceAll("\\\\", "\\");
+}
+
+/**
+ * The first of `all` a record has room to name, `uncounted` more
+ * counted with those it has none for: {@link STAYED_NAMED} at most,
+ * and fewer where their names would take more than
+ * {@link NAMES_BYTES} as they are written.
+ */
+function namesOf(all: readonly StayedNamed[], uncounted = 0): StayedNames {
+	const stayed = all.slice(0, STAYED_NAMED);
+	while (Buffer.byteLength(JSON.stringify(stayed)) > NAMES_BYTES) stayed.pop();
+	const more = all.length - stayed.length + uncounted;
+	return more === 0 ? { stayed } : { stayed, more };
+}
+
+/**
+ * `stayed` as a record says it: the needed first, then by path, each
+ * path cut and said on one line, whatever its name holds, as many
+ * named as {@link namesOf} has room for and the rest counted.
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
-	const sorted = [...stayed].sort((a, b) => (a.path < b.path ? -1 : 1));
-	const named = sorted.slice(0, STAYED_NAMED).map(({ path, why }) => ({
-		path: codesShown(
-			path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
-		),
-		why,
-	}));
-	const more = sorted.length - named.length;
-	return more === 0 ? { stayed: named } : { stayed: named, more };
+	const all = stayed
+		.map(({ path, why, needed }) => ({ path, why, needed: needed !== false }))
+		.sort((a, b) =>
+			a.needed === b.needed ? (a.path < b.path ? -1 : 1) : a.needed ? -1 : 1,
+		);
+	return {
+		...namesOf(all.map((one) => ({ ...one, path: pathSaid(one.path) }))),
+		stayedNeeded: all.filter(({ needed }) => needed).length,
+	};
+}
+
+/** `value` where it is a count, a whole number from none up. */
+function countIn(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+		? value
+		: undefined;
+}
+
+/**
+ * What a done file's `scratch` says stayed where it was packed, as
+ * an arrival says it on, or nothing where it names no list. A done
+ * file lies where a fenced command can write one, so its word is
+ * taken only as far as it is in shape: its names in its own order,
+ * each path and why cut and on one line, as many as
+ * {@link namesOf} has room for. One it names without saying whether
+ * it is needed, as a harness from before this does, and one out of
+ * shape are each counted needed, since a machine is turned down on
+ * that count. Those it only counts are counted needed where it says
+ * no count of its own; a count of its own is taken where it is no
+ * fewer than those it names as needed or out of shape.
+ */
+export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
+	if (!isRecord(scratch) || !Array.isArray(scratch.stayed)) return undefined;
+	const inShape: StayedNamed[] = [];
+	for (const one of scratch.stayed) {
+		if (!isRecord(one)) continue;
+		const { path, why, needed } = one;
+		if (typeof path !== "string" || typeof why !== "string") continue;
+		inShape.push({
+			path: pathSaidOn(path),
+			// Cut before it is folded: a done file may hold 64 MiB of it.
+			why: codesShown(cutWhole(oneLine(why.slice(0, 4 * WHY_SAID)), WHY_SAID)),
+			needed: needed !== false,
+		});
+	}
+	const outOfShape = scratch.stayed.length - inShape.length;
+	const counted = countIn(scratch.more) ?? 0;
+	const listed = inShape.filter((one) => one.needed).length + outOfShape;
+	const said = countIn(scratch.stayedNeeded);
+	return {
+		...namesOf(inShape, outOfShape + counted),
+		stayedNeeded:
+			said === undefined ? listed + counted : Math.max(said, listed),
+	};
 }

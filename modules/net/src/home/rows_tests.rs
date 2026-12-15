@@ -482,6 +482,35 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     );
 }
 
+/// The act refuses an app id that isn't plain, so a record written by
+/// hand with one gets no row offering to open it; the plain ones beside
+/// it keep theirs.
+#[test]
+fn an_app_the_act_would_refuse_gets_no_row() {
+    let mut network = with_apps(true);
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            for id in ["../api/v2", "a:b"] {
+                television.apps.push(ScreenApp {
+                    id: id.to_owned(),
+                    name: "Odd".to_owned(),
+                });
+            }
+        }
+    }
+    let rows = rows_of(&network);
+    let named: Vec<&str> = rows
+        .iter()
+        .filter(|one| one["kind"] == "app")
+        .filter_map(|one| one["name"].as_str())
+        .collect();
+    assert_eq!(
+        named,
+        ["Netflix", "YouTube"],
+        "an app the act refuses was offered"
+    );
+}
+
 /// The launcher keys each row it makes by its thing, so a house of two
 /// thermostats, its TV's apps and keys among it, holds no thing twice;
 /// what's done leads with its verb and what's read with the place.
@@ -535,7 +564,7 @@ fn every_row_is_its_own_thing_two_thermostats_or_not() {
 }
 
 #[test]
-fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
+fn a_tv_not_answering_in_standby_or_owning_to_no_app_says_so_and_offers_none() {
     let silent = rows_of(&with_apps(false));
     let apps = format!("{TELEVISION}:apps");
     assert_eq!(
@@ -551,5 +580,16 @@ fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
         side(&row(&made(), &apps)),
         vec!["not known yet"],
         "a TV owning to no app yet didn't say its apps aren't known"
+    );
+    let mut standby = network();
+    for device in &mut standby.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.power = Some("standby".to_owned());
+        }
+    }
+    assert_eq!(
+        side(&row(&rows_of(&standby), &apps)),
+        vec!["known once it's on"],
+        "a TV in standby said its apps aren't known, as if net never learned them"
     );
 }

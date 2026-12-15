@@ -52,6 +52,22 @@ bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "USAGE" "its help"
 says "the person wrote in that can't say" "its help"
 
+# Kept without a part of its own, it ends 69 naming the part and asks
+# the node nothing; its help needs none.
+fresh
+mkdir "$WORK/alone"
+cp "$empties" "$WORK/alone/a-machine.sh"
+ended=0
+bash "$WORK/alone/a-machine.sh" --from kestrel --to osprey --all \
+	>"$WORK/out" 2>"$WORK/err" || ended=$?
+ends 69 "kept without its parts"
+lacks="empties-a-machine: its part $WORK/alone/judges.sh can't be read; take its folder whole"
+grep -qxF "$lacks" "$WORK/err" || fail "kept without its parts: it never said «$lacks»"
+[[ ! -e "$WORK/calls" ]] || fail "kept without its parts: the node was asked"
+bash "$WORK/alone/a-machine.sh" --help >"$WORK/out" ||
+	fail "kept without its parts: its help ended $?"
+says "USAGE" "kept without its parts: its help"
+
 # One session is given its quest, carried, read back and said moved.
 fresh
 one=$(session skiff kestrel Q-ONE)

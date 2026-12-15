@@ -4,7 +4,8 @@
 # that writes each call's words to a file the cases read and answers
 # what the case set in the folder WORK names: the lists from files, a
 # share and a carry by marks a case lays, a carry that lands moving
-# its quest's sessions in the list and writing their arrival files. A
+# its quest's sessions in the list and writing their arrival files,
+# each saying of the quest's scratch what `scratch.QUEST` holds. A
 # share refused says why on stderr, after a line it printed, and one
 # marked `share-noted.QUEST`
 # says on stderr, after its answer, what of the scratch stays home. A
@@ -138,7 +139,12 @@ carry)
 	for id in $ids; do
 		case "$arrival" in
 		whole | stale)
-			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
+			record="{\"at\":\"$at\",\"whole\":true}"
+			if [[ -e "$WORK/scratch.$quest" ]]; then
+				record=$(jq -c --slurpfile said "$WORK/scratch.$quest" \
+					'.scratch = $said[0]' <<<"$record")
+			fi
+			echo "$record" >"$into/$id.arrival.json"
 			;;
 		unwhole)
 			echo "{\"at\":\"$at\",\"whole\":false}" >"$into/$id.arrival.json"

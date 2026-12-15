@@ -414,13 +414,16 @@ their answers carry the same lines, `network` in a place and `home` in
 the device by its name only where that name finds it again and no
 other and draws as written: one two devices share in any case, one
 spelling another device's id or address, one opening with a hyphen,
-one holding a control, a character of no width or a blank but the
-space, or one past 32 cells quoted, is named by its id
+one holding a control, a character of no width, a private one or a
+blank but the space (braille's empty pattern and the Hangul fillers
+among them), or one past 32 cells quoted, is named by its id
 (`views::naming`), never a leased address, so a line an agent keeps and
 runs whole later reaches the device it was read beside. A combining
 mark counts as a character of no width, so a name in a script written
 with them (Thai, Hindi, an accent typed apart from its letter) is named
-by its id on both the command line and the page. Each act is a leaf
+by its id. The refusal of a name two devices share offers the first
+one's id the same way, and a mistyped name nearest one several share
+offers that name, so its refusal tells them apart. Each act is a leaf
 under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
@@ -481,12 +484,16 @@ another device's don't wait on them. A TV's power set runs `home devices
 ID power`, which asks the TV now and presses its power key only while it
 says it's on, since the key turns it either way; a standby the act before
 left runs nothing, since a TV going dark can still say it's on for a
-moment. A TV that a power set sent anything to is said to answer. What a done act
+moment. A TV that a power set was heard by is said to answer; one sent a
+wake with no address to hear it at keeps what the round said. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
-second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set or an app opened or
+second, answering as each such round found it, kept through a round that
+lists no such device, as one that couldn't read eero's record lists none,
+and given up once a round lists the device with no thermostat; an act
+that ends on a device the house no longer holds a thermostat on serves
+nothing, though it answers done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
@@ -557,7 +564,9 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
 act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
-`net.powered/1` (`device`, `power`, `sent`) under `--json`. Power sets
+`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
+was heard taking it, which a wake to a TV with no address can't be)
+under `--json`. Power sets
 where the power key only toggles: on is a wake, and standby presses the
 key only while the TV's page says now that it's on, never by what the
 record last said, which is up to a minute old; a TV not saying it's on
@@ -596,8 +605,11 @@ is left in standby with nothing sent.
   about a second on the home network. A name with a control in it, or
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, fails the list as a TV in
-  standby, offering `wake`; one that says some lists them, and
+  first ask of each four with none answered, is listed again, with a
+  wait shown, for up to 45 seconds, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says it's on; one
+  that refused or answered otherwise is not. Still silent, it fails the
+  list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.

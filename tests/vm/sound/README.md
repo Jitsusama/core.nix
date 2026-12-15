@@ -9,7 +9,8 @@ hardware, so each test's opening comment says what stands in for it.
 | ---------------------------------------- | --------------------------------------------------------- |
 | `calls.nix`, `-vm-test.py`               | root telling whether an account's PipeWire holds a call   |
 | `call-transcripts.nix`, `-vm-test.py`    | a call heard and written down, each side in its turn      |
-| `stand-in-summarizer.py`                 | that test's stand-in for the model that sums a call up    |
+| `call-summaries.nix`, `-vm-test.py`      | calls owed a summary, summed up by the model with memory  |
+| `stand-in-summarizer.py`                 | those tests' stand-in for a model that sums a call up     |
 | `summarizer-room.nix`, `-vm-test.py`     | root making the summarizer's room out of idle cache       |
 | `dictation-chord.nix`, `-vm-test.py`     | dictation's chord heard held and tapped, and nothing else |
 | `dictation-listening.nix`, `-vm-test.py` | dictation saying it listens only once sound arrives       |

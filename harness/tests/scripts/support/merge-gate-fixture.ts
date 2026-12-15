@@ -31,6 +31,7 @@ export const CODE_RULES = "tests/package/code";
 export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
+	"tests-stay-on.test.ts",
 	"package-files.ts",
 ];
 /** The long-file rule's list on main: nothing waits. */
@@ -42,6 +43,13 @@ export const OLD = "scripts/old.sh";
 /** A script that turns shellcheck off once. */
 export const LOOSE =
 	"#!/usr/bin/env bash\n# shellcheck disable=SC2086\necho $1\n";
+/** A test file a main holds, with one case that passes. */
+export const KEPT_TEST = "tests/kept.test.ts";
+/** KEPT_TEST's text, its one case written by `call`, as `it` runs one. */
+export const keptTest = (call = "it"): string =>
+	`import { expect, it } from "vitest";\n\n${call}("holds", () => {\n\texpect(1).toBe(1);\n});\n`;
+/** The skip rule's list on main: nothing waits. */
+export const SKIP_LIST = `${CODE_RULES}/skips-waiting.txt`;
 /** The suppression list holding `lines`, under its comment. */
 export const suppressionList = (...lines: string[]): string =>
 	["# Waiting.", ...lines, ""].join("\n");
@@ -81,6 +89,7 @@ export function judgedOnMain(): Record<string, string> {
 		"package.json": packageJson(PINNED),
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
+		[SKIP_LIST]: "# Nothing waits.\n",
 		[SUPPRESSION_LIST]: suppressionList(`${OLD} 1`),
 		[OLD]: LOOSE,
 	};

@@ -7,6 +7,10 @@
 //! command lists them all; the daemon looks each minute for the one on
 //! screen (`Screens`), asking first after those it saw last, then only
 //! those the TV said it has.
+//!
+//! Long because the asks, what each answer says, the minute's looks and
+//! the command's list all read the same per-app page, and kept apart they
+//! would each need the page's rules said again.
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
@@ -35,6 +39,14 @@ const AT_ONCE: usize = 4;
 /// How long the command's list may take in all: a TV that's on says every
 /// app net knows in about a second.
 const LISTED: Duration = Duration::from_secs(10);
+
+/// How long the command asks again a TV that says nothing of any app: one
+/// just woken said nothing of its apps for ten to forty seconds after its
+/// page said it was on, then answered each in under a second.
+const WARMS: Duration = Duration::from_secs(45);
+
+/// How long the command waits between lists of a TV saying nothing yet.
+const RELISTED: Duration = Duration::from_millis(500);
 
 /// How long a minute's look may take in all, so whatever answers slowly
 /// at a TV's address holds the daemon's minute no longer than a source's
@@ -753,12 +765,7 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     if off_home_now(network) {
         return Err(away(format!("{} can't be asked", device.name)));
     }
-    let agent = agent();
-    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-    // About a second on the home network, so no wait is shown for it.
-    let sweep = found(&ids, Instant::now() + LISTED, |id| {
-        asked(&agent, address, id)
-    });
+    let sweep = listed(context, device, &agent(), address);
     if let Some(why) = sweep.silence(LISTED) {
         return Err(unanswered(device, &why));
     }
@@ -770,6 +777,54 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
         &answer(device, &apps, unsaid),
         &view(device, &apps, unsaid, &context.out, context.room),
     )
+}
+
+/// The apps of the TV at `address` as `found` hears them, the command's
+/// way: listed again until `WARMS` while it says nothing of any and may
+/// yet, a wait shown from the second list on, since the first takes about
+/// a second and a TV just woken says its apps only some seconds later.
+pub fn listed(context: &Context, device: &Device, agent: &ureq::Agent, address: IpAddr) -> Sweep {
+    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
+    let mut waiting = None;
+    let sweep = heard_by(
+        Instant::now() + WARMS,
+        || {
+            found(&ids, Instant::now() + LISTED, |id| {
+                asked(agent, address, id)
+            })
+        },
+        || {
+            if waiting.is_none() {
+                let words = format!("asking {} for its apps until it says them", device.name);
+                waiting = context.wait(&words).ok();
+            }
+            thread::sleep(RELISTED);
+        },
+    );
+    if let Some(waiting) = waiting {
+        let _ = match sweep.silence(LISTED) {
+            None => waiting.done(&format!("{} said its apps", device.name)),
+            Some(_) => waiting.failed(&format!("{} didn't say its apps", device.name)),
+        };
+    }
+    sweep
+}
+
+/// `sweep`'s list, listed again while the TV says nothing of any app for
+/// a reason that may pass, as a timeout does, until `by`, `again` called
+/// before each list again. A TV that refused or answered otherwise than a
+/// TV does would say the same again, so it's listed once.
+fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut()) -> Sweep {
+    loop {
+        let heard = sweep();
+        let passing = heard
+            .silence(LISTED)
+            .is_some_and(|why| !why.starts_with(REFUSED) && why != OTHERWISE);
+        if !passing || Instant::now() >= by {
+            return heard;
+        }
+        again();
+    }
 }
 
 #[path = "apps_said.rs"]
@@ -790,3 +845,7 @@ mod screen_tests;
 #[cfg(test)]
 #[path = "names_tests.rs"]
 mod names_tests;
+
+#[cfg(test)]
+#[path = "listed_tests.rs"]
+mod listed_tests;

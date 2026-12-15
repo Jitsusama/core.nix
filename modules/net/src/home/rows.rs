@@ -16,6 +16,7 @@ use super::act::{ASK, PRESSED};
 use super::words::Words;
 use super::{Control, Kind, POWER, Place, away, places};
 use crate::model::{Device, Network, Offline, ScreenApp};
+use crate::television::apps::plain_id;
 
 /// The place Home's rows are in, as the launcher watches it.
 pub const PLACE: &str = "home";
@@ -385,8 +386,9 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
 }
 
 /// What a TV's Apps row says: the app on its screen; that the TV isn't
-/// answering, as its apps aren't then offered; or that which it has isn't
-/// known yet, before it owned to any.
+/// answering, as its apps aren't then offered; that they're known once
+/// it's on, as a TV in standby isn't looked at; or that which it has
+/// isn't known yet, before it owned to any.
 fn apps_side(
     place: &Place,
     apps: &[ScreenApp],
@@ -396,11 +398,23 @@ fn apps_side(
     if !place.answering {
         return Some(words.said(APPS, "silent", &[]));
     }
+    if apps.is_empty() && standing_by(place) {
+        return Some(words.said(APPS, "standby", &[]));
+    }
     let shown = now.map(|id| {
         let app = apps.iter().find(|app| app.id == id);
         app.map_or_else(|| id.to_owned(), |app| app.name.clone())
     });
     shown.or_else(|| apps.is_empty().then(|| words.said(APPS, "unknown", &[])))
+}
+
+/// Whether `place` is a TV whose power stands at standby.
+fn standing_by(place: &Place) -> bool {
+    let standby = |control: &Control| match control {
+        Control::Choice { name, now, .. } => *name == "power" && now.as_deref() == Some("standby"),
+        _ => false,
+    };
+    place.controls.iter().any(standby)
 }
 
 /// A row for each app a TV owned to having, a step into its Apps row,
@@ -410,12 +424,16 @@ fn apps_side(
 /// by Return. It's a kind of its own, `app`, since it's a thing opened
 /// or closed, not a control's value, and the launcher makes its acts its
 /// verbs. Its note is its device alone, as a key's is, and it's found by
-/// its device's name too.
+/// its device's name too. An app whose id the act refuses (`plain_id`)
+/// gets no row, since every act on it would come back refused; net's
+/// own looks ask only plain ids, so only a record written by hand holds
+/// one.
 fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words) -> Vec<Value> {
     if !place.answering {
         return Vec::new();
     }
     apps.iter()
+        .filter(|app| plain_id(&app.id))
         .map(|app| {
             let on_screen = now == Some(app.id.as_str());
             let asked = |verb: &str, act: &str| {

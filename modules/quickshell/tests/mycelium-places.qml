@@ -47,9 +47,10 @@ ShellRoot {
                 { key: "verb:agents:starts:let", ask: { ask: "let-them-start" } }] } })
     // A closed orchestrator at rest whose folder and quest's start folder are both gone, as
     // the daemon serves it under Networks: no act, since there is nowhere to reopen it,
-    // and its drawer in the row, saying each folder that went (closed_orchestrators.rs).
+    // and its drawer in the row, saying each folder that went (modules/agents/src's
+    // closed_row.rs).
     readonly property var moorings: ({
-            key: "row:networks/rest/orchestrations:closed:MOOR01", kind: "row", row: {
+            key: "row:networks/rest/orchestration:closed:MOOR01", kind: "row", row: {
                 kind: "closed-orchestrator", name: "Moorings", acts: [],
                 side: [{ said: "~/trees/moorings is gone" }],
                 held: { address: "MOOR01", closed: { address: "MOOR01",
@@ -542,6 +543,12 @@ ShellRoot {
     // AI Spend's row for the plan's budget, which it holds none of until a case has it so:
     // while the screen is shared Spend reads its quiet place, which holds no budget.
     property var budget: null
+    // AI Spend's own row, whole, which the launcher holds none of until Spend is known: none
+    // until a case has it so.
+    property var spend: null
+    // The collection the places are given for AI Spend, none until the top is read: Agents
+    // is made before the launcher holds its sources, so each comes after the asking.
+    property var lender: null
     // The talks Agents lists under a closed orchestrator, which it holds none of until a
     // case has it so.
     property var talks: []
@@ -586,9 +593,10 @@ ShellRoot {
             return ours.own === "landed" ? root.landed
                 : ours.own === "spec" && root.waits?.lent === true ? root.spec
                 : ours.repository === "github:joel/kelp" ? root.repository
-                : ours.budget === "plan" ? root.budget : null;
+                : ours.budget === "plan" ? root.budget
+                : ours.collection === "spend" && ours.budget === undefined ? root.spend : null;
         }
-        lenderOf: name => name === "spend" ? theSpend : null
+        lenderOf: name => name === "spend" ? root.lender : null
         under: row => row.held?.closed ? { rows: acts => acts.concat(root.talks),
                 none: () => root.talks.length === 0 } : null
         leads: row => row.held?.act === root.reopensAll
@@ -599,11 +607,18 @@ ShellRoot {
     }
 
     // AI Spend, stood in: the collection that holds a budget's place, which says its things
-    // changed as the launcher's does.
+    // changed as the launcher's does, and whose served rows say each change they hear
+    // (ReadyRows.qml's heard).
     QtObject {
         id: theSpend
 
         signal changed
+        readonly property QtObject served: spendRows
+    }
+    QtObject {
+        id: spendRows
+
+        signal heard(var changed, var gone)
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -667,6 +682,8 @@ ShellRoot {
             budgetWanting();
         else if (waiting === "a collection saying its things changed")
             budgetCame();
+        else if (waiting === "a collection's rows heard")
+            spendHeard();
         else if (waiting === "a closed orchestrator with nothing under it")
             mooredBare();
         else if (waiting === "a closed orchestrator served no more")
@@ -693,6 +710,7 @@ ShellRoot {
         const rows = places.rows();
         if (!places.served || rows.length < 8 || places.summary === null)
             return;
+        root.lender = theSpend;
         Expect.same("the top's eight parts, in the daemon's order", names(rows), ["Cells",
             "Networks", "Machines", "AI Spend", "Footprint", "Health", "Landed", "Start New Work"]);
         Expect.same("their names are read from the daemon's records, as Home lists them",
@@ -1335,9 +1353,14 @@ ShellRoot {
                 names(held.verbs?.() ?? []), named(places.rowsOf("health"), "Spec") === beside,
                 places.lentCame()],
             [true, "nothing more here", 0, 1, undefined, ["Raise"], true, 0]);
-        // Spend holds none again, as every case after this reads Budgets.
+        // Spend holds none again, as while a share runs: the step was into nothing, so the
+        // row is a line again, as every case after this reads Budgets.
         root.budget = null;
-        places.lentMoved();
+        const went = places.lentCame();
+        const back = named(places.rowsOf("health"), "Budgets");
+        Expect.same("and is a line again once that collection holds its own no more",
+            [went, back?.still, back?.stillWhy, places.lentCame()],
+            [1, true, "nothing more here", 0]);
         const lifts = named(places.rowsOf("health"), "Starts").verbs();
         // Let Them Start stood on a row at the old top, a place nothing watches since the
         // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
@@ -1354,6 +1377,7 @@ ShellRoot {
         theLauncher.walking = false;
         Expect.same("a walk from outside sends no lift of his stop, and he is told so",
             theLauncher.told, [["Starts Stopped", "start"]]);
+        root.backBefore = theLauncher.notBecome.length;
         lifts[0].run();
         root.waiting = "a lift refused";
     }
@@ -1366,9 +1390,13 @@ ShellRoot {
     // Stopped again.
     readonly property string nodeRefused: "the node refused, so the stop stands"
     property string refusing: ""
+    // How many rows had been taken back as the case began, so its waits count its own
+    // alone, as its reads take the last two: counted whole, a row an earlier case took
+    // back had the second ask sent before the first was answered.
+    property int backBefore: 0
     function liftRefused() {
         const sent = said.filter(one => one.ask === "let-them-start").length;
-        const back = theLauncher.notBecome.length;
+        const back = theLauncher.notBecome.length - root.backBefore;
         const next = refusing === "" ? "said" : refusing === "said" ? "bare" : "";
         if (sent < 1 || (refusing === "said" && back < 1) || (refusing === "bare" && back < 2))
             return;
@@ -1519,9 +1547,13 @@ ShellRoot {
         root.steppedAt = Date.now();
         root.waiting = "a watch answered as its rows were kept";
     }
-    // Well past the wait from that answer, tern is told unread.
+    // Well past the wait from that answer, tern is told unread. The wait runs from the
+    // place hearing its answer, so that is what is waited on: counted from the stand-in
+    // taking the watch, a stalled turn before the place heard left the telling inside the
+    // wait, and the records were compared before any answer had come.
     function sameAnswered() {
-        if (!watches.some(one => one.endsWith(" of machines")))
+        if (!watches.some(one => one.endsWith(" of machines"))
+            || places.watched.machines?.link?.answeredThisWatch !== true)
             root.steppedAt = Date.now();
         if (Date.now() - steppedAt < settled)
             return;
@@ -1582,6 +1614,33 @@ ShellRoot {
         Expect.same("a collection saying its things changed has the row left a line for want"
             + " of its own made again, stepping into that row's",
             names(held?.verbs?.() ?? []), ["Raise"]);
+        // Spend's rows say a change, and it says nothing itself, as Code says of no
+        // repository arriving: the budget is gone and Spend's own row has come. The top's
+        // AI Spend is read first, so it stands made a line as the change is heard: unmade,
+        // the next read would make it of the row come, with nothing heard.
+        Expect.same("the top's AI Spend stands a line while the launcher holds no row for it",
+            !named(places.rows(), "AI Spend")?.verbs, true);
+        root.budget = null;
+        root.spend = theAgents.member({
+            key: "spend",
+            name: "AI Spend",
+            verbs: () => [theAgents.thing({ key: "by-model", name: "By Model" })]
+        });
+        spendRows.heard([], []);
+        root.waiting = "a collection's rows heard";
+    }
+    // Both ways, and at the top as in a place stepped into: a step whose own went is a line
+    // again, where it stepped into nothing, and the top's AI Spend, a line while the
+    // launcher held no row for it, is that row.
+    function spendHeard() {
+        const budgets = named(places.rowsOf("health"), "Budgets");
+        const spend = named(places.rows(), "AI Spend");
+        if (budgets?.still !== true || !spend?.verbs)
+            return;
+        Expect.same("a collection's rows saying a change are heard as it is: a step whose own"
+            + " went is a line again, and a line of the top whose own came steps into it",
+            [budgets.stillWhy, names(spend.verbs()), spend.side],
+            ["nothing more here", ["By Model"], "$612 today \u00b7 as usual \u00b7 Week 84%"]);
         // The closed orchestrator neither folder is left for, served on Health's watch as
         // the daemon tells any row that came, placed after every row the seam has there.
         const moored = Object.assign({}, moorings, { row: Object.assign({}, moorings.row,
