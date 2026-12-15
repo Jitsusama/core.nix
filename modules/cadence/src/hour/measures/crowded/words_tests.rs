@@ -284,6 +284,82 @@ fn a_counted_machine_whose_name_cant_be_said_says_so() {
     );
 }
 
+/// A row that says no name is no other row's machine. Two were one
+/// by the name neither said, in a realm and across two: two machines
+/// read as one, a stop said of one stood over another realm's that a
+/// link carried before it, and what one node held kept in a machine
+/// another's node holds nothing on (round 000513, F2, F5, F11, F17).
+/// Two rows of one name that is said are one machine still, as two
+/// realms' rows of a machine are.
+#[test]
+fn rows_that_say_no_name_are_each_a_machine() {
+    let read = |realms: &[&[String]]| {
+        let answers: Vec<_> = realms.iter().map(|rows| machines(rows)).collect();
+        let m = crowded(&answers, &personal(NONE), &QUIET, "OWNER");
+        (m.now, m.says, m.behind)
+    };
+    let held = |name: &str| row(name, "ready").replace(r#""holds":0,"#, r#""holds":1,"#);
+    let line = |how: &str| format!("{UNNAMED} is over its room (cpu){how} while mac has room");
+    let left = |what: &str| format!("{SAYS} ({what})");
+    assert_eq!(
+        [
+            read(&[&[off(""), off("")]]),
+            read(&[&[row("a", "ready"), row("", "ready"), row("", "ready")]]),
+            read(&[&[held(""), held("")]]),
+        ],
+        [
+            (
+                0.0,
+                left("2 whose names can't be said are off, not judged"),
+                vec![]
+            ),
+            (
+                0.0,
+                left("a and 2 more are over with no session on them, not counted"),
+                vec![]
+            ),
+            (2.0, SAYS.to_owned(), vec![line(""), line("")]),
+        ],
+        "two rows of one realm that say no name were read as one machine"
+    );
+    let last = carried("", 60, 2);
+    assert_eq!(
+        [
+            read(&[&[off("")], std::slice::from_ref(&last)]),
+            read(&[std::slice::from_ref(&last), &[off("")]]),
+            read(&[&[held("")], &[row("", "ready")]]),
+            read(&[&[held("shared")], &[row("shared", "ready")]]),
+        ],
+        [
+            (
+                1.0,
+                left(&format!("{UNNAMED} is off, not judged")),
+                vec![line(" as a link last carried it,")]
+            ),
+            (
+                1.0,
+                left(&format!("{UNNAMED} is off, not judged")),
+                vec![line(" as a link last carried it,")]
+            ),
+            (
+                1.0,
+                left(&format!(
+                    "{UNNAMED} is over with no session on it, not counted"
+                )),
+                vec![line("")]
+            ),
+            (
+                1.0,
+                SAYS.to_owned(),
+                vec!["shared is over its room (cpu) while mac has room".to_owned()]
+            ),
+        ],
+        "a stop one realm's unnamed row says stood over another realm's unnamed row, \
+         or what one realm's node holds on an unnamed machine kept another's in, or \
+         two realms' rows of one name that is said were two machines"
+    );
+}
+
 /// The widest line a row can word still says its stop, and that
 /// another realm's row counted it, inside what an ask quotes of a
 /// line: a name of 63 letters, three things of twelve and a count, a
