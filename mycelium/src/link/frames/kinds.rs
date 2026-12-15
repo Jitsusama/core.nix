@@ -657,6 +657,39 @@ mod tests {
         );
     }
 
+    // A presence that says no such word is written with no key for it,
+    // nor any other beside its body, so the line an end older than the
+    // key reads is the line it read before.
+    #[test]
+    fn a_presence_that_says_no_stuck_is_written_with_no_such_key() {
+        let alone = json!({"Presence": {"session": "tern01", "body": {"session": "tern01"}}});
+
+        assert_eq!(
+            written(&read(&alone)),
+            alone,
+            "a presence of a body alone, written back"
+        );
+    }
+
+    // No end keeps what a presence says its session is stuck on, so one
+    // that bears it is weighed as one that says its body alone: a
+    // worker's word of a session elsewhere stands with it or without.
+    #[test]
+    fn a_presence_that_says_its_session_stuck_is_weighed_as_one_that_says_none() {
+        let alone = json!({"Presence": {"session": "tern01", "body": {"session": "tern01"}}});
+        let mut stuck = alone.clone();
+        stuck["Presence"]["stuck"] = json!({"why": "waits", "since": 1_000, "by": "node"});
+
+        assert!(
+            says_its_body_alone(&read(&alone)),
+            "one that says its body and no more"
+        );
+        assert!(
+            says_its_body_alone(&read(&stuck)),
+            "one that says it is stuck besides"
+        );
+    }
+
     // An end whose node answers it no more says so with when it found
     // the node gone and which sessions that node's process kept, and
     // says when the node answers again. Neither reads with a word left
