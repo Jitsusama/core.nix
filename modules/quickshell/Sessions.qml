@@ -308,10 +308,21 @@ Singleton {
     }
     // Whether what the launcher begins is begun with no window of its own
     // and shown in an ostiole: where sessions are held, so one begun so
-    // lives on with no window, and an Ostiole is installed to show it.
+    // lives on with no window, an Ostiole is installed to show it, and
+    // the road's switch is on (ostioleStarts).
     function showsHeld() {
-        return holds && portalRuns().length > 0;
+        return ostioleStarts && holds && portalRuns().length > 0;
     }
+    // The switch of that road, off until three faults of it are cured: one
+    // it shows is raised over a window he types in that is no ostiole, a
+    // start whose pi never runs says nothing for five minutes, and a
+    // second press inside the seconds a pi takes begins a second session
+    // (a council, 2026-12-15). He doesn't want anything stopping his
+    // typing (Joel, 2026-12-14), so until then a start, his words to a
+    // new session, a resume and a row's own Reopen each open a window of
+    // their own, as they did. His Go To and his Reopen Them All ask
+    // nothing of it, and end in an ostiole as they do.
+    property bool ostioleStarts: false
     // Begins a session afresh with no window, under an id minted here as
     // the harness mints one, since its ostiole is found by that id once
     // its pi says it runs (rowReopened): `one` says its folder, and the

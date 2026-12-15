@@ -15,7 +15,9 @@
   until the address is back; two due at once are each shown as it runs, and one
   told of with no address stays due; one nothing came to begin is let go at once, and one
   that runs long after the press or never is shown nowhere, the last by a clock of the
-  shell's own; with no Ostiole installed it opens in a window of its own; each end is a line
+  shell's own; with no Ostiole installed it opens in a window of its own; the road waits for a
+  switch of the shell's that is off as it begins, and until the case turns it on a row's
+  Reopen and a start each open a window of their own, an Ostiole installed; each end is a line
   the shell itself wrote, naming the press it was for, read to its end with its why; and no
   line of the shell threw while the case ran
 ''
