@@ -36,7 +36,7 @@ impl Journal {
     /// The entry of an ask from outside: what `came` of it in one
     /// word a program reads, and why where it wasn't shown; of no
     /// cell where it named no `address`.
-    fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
+    pub(super) fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
         let address = address.map(kept);
         let cell = address.as_deref().unwrap_or("no cell");
         let name = by.and_then(door::called).unwrap_or_default();

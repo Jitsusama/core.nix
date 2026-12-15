@@ -8,6 +8,8 @@
 #[path = "support/kept.rs"]
 mod kept;
 mod support;
+#[path = "door/waited.rs"]
+mod waited;
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixDatagram, UnixListener};
