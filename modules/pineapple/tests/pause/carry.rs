@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed, script, taken_away};
 use serde_json::{Value, json};
 
 use super::{DROPPED, FORKS, Machine, asked_with, json, machine, plan, scratch};
@@ -64,7 +64,7 @@ pub(super) fn gave(name: &str, machine: &str, gift: Gift) -> Carried {
         failed: None,
         by_hand: None,
         of_note: None,
-        landed: false,
+        landed: Landed::No,
     }
 }
 

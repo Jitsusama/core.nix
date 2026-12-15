@@ -19,15 +19,12 @@
  * reading never says nothing is open of a quest the seal would hold.
  * Where a record can't be read, the count leans the way the seal's
  * does (extensions/quest-workflow/verbs/seal-asked.ts): a quest that
- * can't be read names nobody, which is read as the person, and a
- * record of proposed changes that is there and can't be read counts
- * as one thing open, never as none.
+ * can't be read names nobody, which is read as the person, and each
+ * of the four things counted as open that is there and can't be read
+ * counts as one thing open, never as none.
  */
 
-import {
-	discoverQuests,
-	type QuestIndex,
-} from "../internal/quest/discovery/discovery.ts";
+import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
@@ -39,7 +36,7 @@ import {
 	ownChanges,
 } from "./looks/own-landed.ts";
 import type { Message } from "./message.ts";
-import { openCount, openOnQuest } from "./open-on-quest.ts";
+import { openCount, openOnQuest, questsListed } from "./open-on-quest.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -88,7 +85,8 @@ function questHeld(
 	readonly index?: QuestIndex;
 } {
 	try {
-		const { index } = discoverQuests(questsRoot);
+		const index = questsListed(questsRoot);
+		if (!index) return { asker: { by: "nobody" } };
 		const entry = index.quests.get(id);
 		return {
 			index,

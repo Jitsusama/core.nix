@@ -32,7 +32,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, Noted, left, unseen};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, Landed, Noted, left, unseen};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR, spent_said};
 use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
@@ -503,9 +503,12 @@ impl Told {
 /// it stands, or forgotten with no note of the stop kept, no
 /// machine being left to name, whether one stood until then or not.
 /// A machine that took the stop, where only how it took it
-/// couldn't be noted (`landed` in `carry.rs`), is said as given
-/// it, with why it is asked again, and never as one that couldn't
-/// be given it.
+/// couldn't be noted ([`Landed::Now`]), is said as given it and
+/// asked again while its note fails, and never as one that
+/// couldn't be given it; one that couldn't be, where that ask or
+/// one before it may have landed, is said as one that may hold it
+/// ([`Landed::Maybe`]). Either is rationed as the failure it
+/// tells of ([`Told::tells`]).
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let asked = one.realm.as_deref();
@@ -517,6 +520,10 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         None => (one_line(&one.name, " "), bare(&one.machine, asked)),
     };
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
+    let before = match one.landed {
+        Landed::Maybe => ", which it may hold from this ask or one before",
+        Landed::No | Landed::Now => "",
+    };
     match (why, one.of_note) {
         (None, Some(Noted::Forgotten)) => format!(
             "what was given or tried of {what} {name} is kept in mind no longer: no machine \
@@ -531,14 +538,14 @@ fn carried_line(one: &Carried, wait: u64) -> String {
             "<4>couldn't note what was given or tried of {what} {name}: {}",
             why.unwrap_or_else(|| UNSAID.to_owned())
         ),
-        (Some(why), None) if one.landed => format!(
+        (Some(why), None) if one.landed == Landed::Now => format!(
             "<4>gave {machine} {what} {name}, yet it is asked again in {}, told again \
-             hourly while it fails the same way: {why}",
+             hourly while its note fails the same way: {why}",
             waited(wait),
         ),
         (Some(why), None) => format!(
-            "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails the same way{}: {why}",
+            "<4>couldn't give {machine} {what} {name}{before}, tried again in {}, told \
+             again hourly while it fails the same way{}: {why}",
             waited(wait),
             one.by_hand
                 .as_ref()

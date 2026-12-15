@@ -11,7 +11,7 @@ use super::super::exchange::Places;
 use super::super::settle::State;
 use super::{Counted, MOST_NAMED, lacking, unspent};
 
-/// The files of a quest's record that a worker cut to nothing from
+/// The files of a quest that a worker cut to nothing from
 /// the very copy this end holds: its own writer emptied each, and
 /// what it writes there next is taken, so a wait counts each as held.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
