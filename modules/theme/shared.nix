@@ -15,7 +15,10 @@ in
     table: key: default:
     (theme.${table} or { }).${key} or default;
 
-  number = lib.types.strMatching "[0-9]+(\\.[0-9]+)?";
+  # A number as JSON writes one, since that's how it's read (colour.nix,
+  # home.nix): no zero leads its whole part, so "00.92" is refused here by
+  # its option's name rather than later by a parser that names nothing.
+  number = lib.types.strMatching "(0|[1-9][0-9]*)(\\.[0-9]+)?";
 
   # The colour roles, by what each means.
   colours = {

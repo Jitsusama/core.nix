@@ -786,18 +786,34 @@ blur never spills past a corner. Two light shadows lift it
 `floating.selection`, an inset inside the border.
 
 **A terminal's page**, the ground its text is typed on, is the terminal's
-background at `window.opacity`, 0.92: clear by so little that the picture
-behind the desktop shows through as shapes, a hillside against the sky, and
-never as something to read round. Nothing blurs it, since a blur turns the
-shapes into a smudge and the hint is the shapes. Only the page clears: its
-text, its cursor and any cell a program colours are drawn whole, and so is
-every other window. A check holds the terminal's words to Lc 75 through the
-page over white and over black, so they read whatever the picture is. What
-is made to just hold on the page itself gives a little up over the
-picture's brightest part and isn't held through it: muted text one or two
-Lc; a program's blue, yellow and bright black, 4.5:1 to 4.8:1 on the page,
-about 4:1 there; and the words on the page another machine is drawn on,
-lighter by its tint, Lc 73.9 where a picture is white. Where a theme has no
+background at `window.opacity`, 0.88 in Osaka Jade: clear by so little that
+the picture behind the desktop shows through as shapes, spruce against the
+mist, and never as something to read round. Nothing blurs it, since a blur
+turns the shapes into a smudge and the hint is the shapes. Only the page
+clears: its text, its cursor and any cell a program colours are drawn
+whole, and so is every other window. A theme says the lightest and the
+darkest its picture gets (`wallpaper.lightest`, `wallpaper.darkest`: the
+most and the least red, green and blue anywhere in it), a check reads the
+picture to see that it's so, and the terminal's words are held to Lc 75
+through the page over both, so they read over every part of it. A theme
+that doesn't say is held over white and black, and by default clears 8%,
+the most that holds there; a machine that names a picture other than its
+theme's is held so too until it says that picture's own ends, which nothing
+reads. The picture is what lies behind a page in a column. A terminal
+lifted to float lets the window under it through instead, and that isn't
+held: over a white one Osaka Jade's words read Lc 73.8. The page another machine is drawn on, the
+terminal's own a little towards the machine's hue and so lighter, is held
+the same way: its words are drawn a little towards the
+strong text, which keeps them at Lc 75.1 over the lightest the woods get,
+where the terminal's own read 73.2. What is made to just hold on the page
+itself gives a little up over the picture's brightest part and isn't held
+through it at its own bar, which no page that clears at all could keep.
+The hold on the words bounds it: in Osaka Jade over the lightest its woods
+get, muted text, Lc 60.8 on the page, reads 57.4, and a program's blue,
+yellow and bright black, 4.5:1 to 4.8:1 on the page, 3.5:1 to 3.8:1, and a
+page any lighter would be refused for its words. Holding those four at
+their own bars would mean lightening Omarchy's jade and pine and our reed
+and sage across the whole desktop, for the moon and one lit window. Where a theme has no
 picture behind the desktop the page is opaque, and on a Mac, whose
 terminals draw their own tile inside the window, it's as it was.
 
@@ -3595,12 +3611,16 @@ opacity = "0.9"
 
 # How opaque a terminal's page is, over the picture behind the desktop.
 [window]
-opacity = "0.92"
+opacity = "0.88"
 
 # The pictures behind the desktop and the lock screen, by their path in the
-# wallpapers input, and the shadows that lift text set on them.
+# wallpapers input, the lightest and the darkest the desktop's gets, which
+# a terminal's words are held over, and the shadows that lift text set on
+# them.
 [wallpaper]
 desktop = "landscapes/moonlit-woods-green.png"
+lightest = "#dcc58a"
+darkest = "#090f0d"
 lock = "landscapes/mountain-woods-green.png"
 
 # Still to come: the console's font.
@@ -4535,6 +4555,48 @@ What each studio round settled, newest first, with the reason.
   scatter of points behind text is noise. The city stays in the input, one
   line of the theme away.
 
+- **The woods drawn nearer, the page a shade clearer** (2026-12-14). Both
+  of the day's changes reached Joel's laptop unseen by anyone, and a
+  screenshot of his screen showed what the mock-ups hadn't: he keeps one
+  full-width window to a workspace, so the picture shows bare only in the
+  margins and otherwise through his terminal's page, and behind most of
+  his words lay empty sky and far trees, the page 8 levels of 255 from
+  end to end. Shown that screen beside a drawing of it, he picked the
+  drawing: tall spruce across the frame, wooded hills to a higher
+  horizon, the cabin larger in a glade, and the page clear by 12%. The
+  cabin's window has four panes, since one lit oblong read through the
+  page as a cell of the terminal's, and the sky is drawn down to night at
+  the top, where the corner's pictures stand. 12% is the clearest that
+  keeps his words at Lc 75 over the lightest the woods get, 75.6; over
+  white it would be 73.8, so the theme now says how light and how dark
+  its picture gets, a check reads the picture to see it, and the words
+  are held over that rather than over anything a screen can show. A
+  theme that doesn't say is held over white and black as before. A page
+  already open keeps the opacity it started with, which is kitty's: the
+  change shows in the next terminal opened.
+
+- **The woods' ends are the woods' alone, and a floated page isn't held**
+  (2026-12-14). A review found two places the hold over a picture's ends
+  said more than it held. A machine that named its own picture kept the
+  woods' ends, and so was held over a picture it didn't show: it's now
+  held over white and black until it says its picture's own. And a
+  terminal lifted to float lies over a window, not the picture, where a
+  page clear by 12% keeps Lc 73.8 over white. That one stays, said with
+  its figure: Joel picked 12% over his woods, his terminals stand in
+  columns, and holding a floated page would put the page back at 8%. The
+  check that reads the picture is now watched to refuse: a picture a
+  level past either end, and a measurement short of six levels.
+
+- **Another machine's page holds its words** (2026-12-14). A terminal on
+  another machine is told by its page, tinted 7% towards the machine's
+  hue, which lightens it; through a page clear by 12% its words fell to Lc
+  73.2 over the lightest the woods get. Less tint didn't mend it, 74.5 at
+  3%, and would have said "elsewhere" more quietly, so the words there go
+  15% towards the strong text instead, the least that holds, 75.1, and the
+  theme refuses a page of either kind whose words don't. Muted text and a
+  program's blue, yellow and bright black stay as they are, bounded by
+  that hold and said with their figures (Colour, a terminal's page).
+
 - **A terminal's page hints at the picture** (2026-12-14). Joel asked for
   his terminal windows "to have the slightest amount of transparency, to
   just vaguely hint at my wallpaper". The page is clear by 8%, and only the
@@ -4543,7 +4605,8 @@ What each studio round settled, newest first, with the reason.
   to 0.96, the hint is all but gone at 0.96, a hillside 2 to 4 levels of
   255 from the sky, and at 0.90 text over a white picture falls under Lc
   75; at 0.92 a hillside stands 4 to 7 levels from the sky, enough to
-  notice, and text holds 76.0 over anything. Blurred, as a
+  notice, and text holds 76.0 over anything (the page went to 12% the same
+  day, once he had seen it: the record above). Blurred, as a
   floating surface is, the same picture read as a smudge, and the hint Joel
   asked for is of the wallpaper, so nothing blurs it. niri no longer draws
   a window's border as a slab behind it, which would have tinted the page
