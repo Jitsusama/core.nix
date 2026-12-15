@@ -23,14 +23,16 @@ use crate::surveyed::spend_seen;
 /// days' spenders.
 const NAMED: &str = "month";
 
-/// How long ago a cell must have begun for a book that doesn't name it
-/// to say it spent nothing: past the oldest a collection can be under
-/// a heartbeat that vouches for it. The watch beats no more once a
-/// pass is at work eleven minutes after the last that worked, and is
-/// taken as running for two minutes after its last beat
-/// (`spend_beat.rs`), so the last pass that worked began within
-/// thirteen; two more are a pass's own length.
-const SETTLED_MS: i64 = 15 * 60 * 1000;
+/// How long ago the watch's last whole read of the logs may have begun
+/// (`logsReadAt`) for a cell begun before it to be trusted: the oldest
+/// a collection can be under a heartbeat that vouches for it. The
+/// watch beats no more once a pass is at work eleven minutes after the
+/// last that worked, and is taken as running for two minutes after its
+/// last beat (`spend_beat.rs`), so the last pass that worked began
+/// within thirteen; two more are a pass's own length. A read older
+/// than that passed over a log since, and what the cells it did read
+/// have spent since is as unsaid as that log.
+const STALE_MS: i64 = 15 * 60 * 1000;
 
 /// When the cell of `presence` began, as its harness stamps it: a
 /// conversation held in pi's host by when the host opened it, since
@@ -47,38 +49,44 @@ fn began(presence: &Value) -> &Value {
 
 /// What lets a cell the book leaves out be taken as having spent
 /// nothing this month, where anything does: the book says it names
-/// the month's spenders and a heartbeat vouches for its watch.
+/// the month's spenders, a heartbeat vouches for its watch, and the
+/// watch says when its last read that passed over no log began, not
+/// long ago. A watch from before that word says none, nor does one
+/// that has read no pass whole, and is trusted of nothing.
 #[derive(Debug, Clone, Copy)]
 struct Trust<'a> {
     /// The machine the watch runs on, as the node names it: the one
     /// whose logs it surely reads.
     here: &'a str,
-    /// The moment a cell's start is weighed against.
-    now_ms: i64,
+    /// When the read began that a cell must have begun before, in
+    /// milliseconds since 1970.
+    read_at: i64,
 }
 
 impl<'a> Trust<'a> {
     /// The trust `realm`'s collection earns, none where it earns none.
     fn of(realm: &Realm<'a>) -> Option<Self> {
         let inputs = realm.inputs;
-        let named = inputs.spend.as_ref()?["sessionsOverNames"] == NAMED;
+        let spend = inputs.spend.as_ref()?;
         let here = inputs.measured.here()?["name"].as_str()?;
-        let now_ms = realm.now_ms;
-        (named && inputs.spend_watch.vouched()).then_some(Self { here, now_ms })
+        let read_at = clock::ms_of(&spend["logsReadAt"])?;
+        let age = realm.now_ms.checked_sub(read_at)?;
+        let held = (0..=STALE_MS).contains(&age) && spend["sessionsOverNames"] == NAMED;
+        (held && inputs.spend_watch.vouched()).then_some(Self { here, read_at })
     }
 
     /// Whether `session`, which the book doesn't name, is one whose log
     /// the watch has surely read: it runs on the watch's own machine
-    /// and began long enough ago. A session carried in brings its file
+    /// and began before that read did. The watch names the machines
+    /// whose logs it looks at (`machinesRead`), which says where it
+    /// looks and not that a brought log had arrived, so a cell on a
+    /// machine it is brought the logs of is trusted of nothing. A
+    /// session carried in brings its file
     /// (`mycelium/protocol/carrying-a-quest.md`), so the watch reads
     /// its month from the start.
     fn read(&self, session: Session) -> bool {
-        let settled = |began: &Value| {
-            let age = self.now_ms.checked_sub(clock::ms_of(began)?)?;
-            (age >= SETTLED_MS).then_some(())
-        };
-        let long = session.presence().map(began).and_then(settled).is_some();
-        long && self.here == session.machine()
+        let before = |began: &Value| clock::ms_of(began).is_some_and(|at| at < self.read_at);
+        session.presence().map(began).is_some_and(before) && self.here == session.machine()
     }
 }
 

@@ -16,9 +16,9 @@
 //! the month's spenders (`sessionsOverNames`, which a watch from before
 //! 15 December doesn't write, and whose book named only the last seven
 //! days'), and then only of a cell whose log the watch has surely read:
-//! one on the watch's own machine, begun before the oldest collection
-//! such a heartbeat can stand over, under a heartbeat that says the
-//! watch still runs. That rule is `cell_spend.rs`'s `quiet`, which a
+//! one on the watch's own machine, begun before the watch's last read
+//! that passed over no log (`logsReadAt`), under a heartbeat that says
+//! the watch still runs. That rule is `cell_spend.rs`'s `quiet`, which a
 //! cell's own page reads too, so a cell a sum counts as nothing says
 //! none there. A
 //! month over any other unnamed cell is unread: a sum short of a cell
@@ -215,12 +215,12 @@ mod tests {
         let host = own(600 * minute)["owner"].clone();
         let hosted = |ago: i64| json!({"owner": host, "hosted": {"openedAt": now - ago}});
         let (unread, lamps) = (json!([{"said": "\u{2026}"}]), json!([{"said": "$95"}]));
+        // The contract's watch says its last whole read began a minute
+        // and a half before now.
+        let read = 90_000;
         for (why, begun) in [
             ("a cell begun an hour ago", own(60 * minute)),
-            (
-                "one begun as long ago as a collection can be old",
-                own(15 * minute),
-            ),
+            ("one begun a moment before that read", own(read + 1)),
             ("one its host opened an hour ago", hosted(60 * minute)),
         ] {
             assert_eq!(
@@ -240,8 +240,12 @@ mod tests {
                 months("month", false, &own(60 * minute)),
             ),
             (
-                "a cell begun inside the oldest a vouched collection can be",
-                months("month", true, &own(15 * minute - 1)),
+                "a cell begun as the watch's last whole read did",
+                months("month", true, &own(read)),
+            ),
+            (
+                "a cell begun since that read",
+                months("month", true, &own(minute)),
             ),
             (
                 "a cell a host that began long ago opened a minute ago",
@@ -262,6 +266,41 @@ mod tests {
         ] {
             assert_eq!(said, [unread.clone(), unread.clone()], "{why}");
         }
+    }
+
+    // The stamp is the watch's word for how lately it read every log: an
+    // old one means a log was passed over since, and none or one that
+    // reads as no instant says nothing.
+    #[test]
+    fn a_book_is_trusted_only_under_a_whole_read_begun_in_the_last_quarter_hour() {
+        let month = |stamp: Value| {
+            let mut inputs = contract::inputs_but(|realm| {
+                realm["spend"]["logsReadAt"] = stamp.clone();
+                for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+                    let began = contract::now_ms() - 3_600_000;
+                    realm["session"][id]["presence"]["owner"]["startedAt"] = json!(began);
+                }
+            });
+            contract::vouching(&mut inputs);
+            let made = contract::made_of(&inputs, "machine/harbour", &[]);
+            made["row:machine/harbour:spend:month"]["row"]["side"][0]["said"].clone()
+        };
+        let said = [
+            json!("2026-12-14T12:00:00Z"),
+            json!("2026-12-14T11:45:00Z"),
+            json!("2026-12-14T11:44:59Z"),
+            json!("2026-12-14T12:00:01Z"),
+            json!("soon"),
+            Value::Null,
+        ]
+        .map(month);
+        assert_eq!(
+            said,
+            ["$95", "$95", "\u{2026}", "\u{2026}", "\u{2026}", "\u{2026}"],
+            "a read begun now or a quarter hour ago is trusted of cells begun an hour ago; \
+             one a second older, one a second ahead of now, one that is no instant and \
+             none at all are trusted of nothing"
+        );
     }
 
     // Trust is kept by pi's id, so a cell that says none must put none

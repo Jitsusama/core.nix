@@ -242,8 +242,9 @@
   a network's and a machine's cells' spend summed by the hour, the week and the month
   and said as its today is, the month unread over a cell the watch's book doesn't
   name unless that book says it names the month's spenders, a heartbeat vouches
-  for the watch, and the cell runs on the watch's own machine and began fifteen
-  minutes ago or longer by its host's opening of it where a host holds it, such
+  for the watch, and the cell runs on the watch's own machine and began before
+  the watch's last read that passed over no log, itself begun within fifteen
+  minutes, by its host's opening of it where a host holds it, such
   a cell's own page saying none of each span where the sum counts it nothing, a
   machine's rent today and this month said as a floor unless spend-watch says
   under a minute of that span went uncounted, a cell's
