@@ -261,6 +261,8 @@ fresh
 ended=0
 bash "$empties" --from kestrel >"$WORK/out" 2>"$WORK/err" || ended=$?
 ends 64 "with one machine named"
+grep -qxF "empties-a-machine: say two machines, --from and --to" "$WORK/err" ||
+	fail "with one machine named: it isn't told to say two"
 [[ ! -e "$WORK/calls" ]] || fail "with one machine named: the node was asked"
 run
 ends 64 "with no session named"
@@ -338,7 +340,7 @@ unsaid=$(session gull kestrel Q-DRIVEN '{"presence":{"driven":null}}')
 listing "$unsaid"
 run --all
 ends 0 "one that doesn't say whether the person wrote"
-says "passes over gull: it can't say when the person last wrote in it" \
+closes "passes over gull: it can't say when the person last wrote in it, so only --only moves it" \
 	"one that doesn't say whether the person wrote"
 asked_nothing "one that doesn't say whether the person wrote"
 
@@ -631,8 +633,8 @@ ends 0 "a carry refused"
 says "passes over skiff: its carry was refused, and nothing moved: its session holds a lease" \
 	"a carry refused"
 ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "a carry refused"
-says "moved 1, 1 read back whole" "a carry refused"
-closes "passed over 1" "a carry refused"
+closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
+	"a carry refused"
 
 # What a refusal says reaches no terminal with an escape in it.
 fresh
