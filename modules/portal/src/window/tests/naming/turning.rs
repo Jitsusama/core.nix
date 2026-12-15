@@ -119,7 +119,22 @@ fn unanswered(opened: &Opened, address: &str) -> Told {
 /// What a node that isn't answering is said by, and why.
 const SILENT: &str = "the node isn't answering";
 const SILENT_AT: &str = "the node isn't answering at /run/node.sock";
+const AT: &str = "at /run/node.sock";
 const REFUSED: &str = "Connection refused (os error 111)";
+
+/// Asks the window from outside, as its door does, to show the
+/// cell at `address`.
+fn asks_outside(opened: &mut Opened, address: &str) {
+    let (answer, _answered) = mpsc::channel();
+    let asked = crate::door::Asked {
+        address: address.to_owned(),
+        by: None,
+        at: Instant::now(),
+        answer,
+    };
+    let ended = opened.window.hear(Told::Outside(asked)).expect("it hears");
+    assert_eq!(ended, None, "an ask from outside ended the window");
+}
 
 // A node that isn't answering refused no buffer, and is as silent
 // for each one after: a turn that struck them all closed the
@@ -128,24 +143,34 @@ const REFUSED: &str = "Connection refused (os error 111)";
 fn a_node_that_stops_answering_in_a_turn_strikes_no_buffer_and_is_asked_again() {
     let mut opened = turning_to_the_gate();
     let silent = unanswered(&opened, "GATE01");
+    let before = Instant::now();
     let ended = opened.window.hear(silent).expect("it hears");
+    let after = Instant::now();
     assert_eq!(ended, None, "a silent node ended the window");
     assert_eq!(opened.asked(), [""; 0], "it struck a buffer unrefused");
     let opening = "opening Gate on a Room";
     let closes = "Esc closes the window";
-    let held = [SILENT, opening, closes, SILENT_AT, REFUSED];
+    // The line says once that the node isn't answering, and last
+    // where and why, as the failure had them.
+    let held = [SILENT, opening, closes, AT, REFUSED];
     notes(&opened, &held);
+    // It is asked for again a second on, by a wake the window asks
+    // for, and not before.
     let wakes = opened.window.rejoins.wakes();
-    assert!(wakes.is_some(), "no wake is asked for its next ask");
-    // It is asked for again a second on, and not before.
-    let heard = Instant::now();
-    assert_eq!(woken_at(&mut opened, heard), None, "a wake ended it");
+    let next = wakes.expect("no wake is asked for its next ask");
+    let second = Duration::from_secs(1);
+    let apart = before + second <= next && next <= after + second;
+    assert!(apart, "its next ask isn't a second on");
+    let early = next - Duration::from_millis(1);
+    assert_eq!(woken_at(&mut opened, early), None, "a wake ended it");
     assert_eq!(opened.asked(), [""; 0], "asked again inside a second");
-    let later = heard + Duration::from_secs(2);
-    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(woken_at(&mut opened, next), None, "a wake ended it");
     assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked again");
-    // One ask at a time: none more while that one is unanswered.
-    let later = later + Duration::from_secs(2);
+    // One ask at a time: none more while that one is unanswered,
+    // and no wake is asked for.
+    let wakes = opened.window.rejoins.wakes();
+    assert_eq!(wakes, None, "a wake is asked for over its own ask");
+    let later = next + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
     assert_eq!(opened.asked(), [""; 0], "asked over its own ask");
     // Still silent, it is held as before and asked once more.
@@ -190,19 +215,63 @@ fn a_turn_held_that_another_cell_takes_asks_for_its_buffer_no_more() {
     let silent = unanswered(&opened, "GATE01");
     let ended = opened.window.hear(silent).expect("it hears");
     assert_eq!(ended, None, "a silent node ended the window");
-    let (answer, _answered) = mpsc::channel();
-    let asked = crate::door::Asked {
-        address: "NEARBY".to_owned(),
-        by: None,
-        at: Instant::now(),
-        answer,
-    };
-    let ended = opened.window.hear(Told::Outside(asked)).expect("it hears");
-    assert_eq!(ended, None, "an ask from outside ended the window");
+    asks_outside(&mut opened, "NEARBY");
     assert_eq!(opened.asked(), ["join NEARBY"], "the lanes, asked for");
     let later = Instant::now() + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
     assert_eq!(opened.asked(), [""; 0], "the gate, asked for still");
+}
+
+// An ask from outside for the very buffer held asked the node for
+// it at once, and the hold asked again over that ask a second on:
+// one ask is out at a time, whoever sent it.
+#[test]
+fn a_turn_held_whose_buffer_is_asked_for_from_outside_asks_for_it_once() {
+    let mut opened = turning_to_the_gate();
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    asks_outside(&mut opened, "GATE01");
+    assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked for");
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked over the ask from outside");
+}
+
+// The node's answer that a buffer's machine is out of reach comes
+// under the exit its own silence does, and is of that buffer alone:
+// held as silence, it kept the window from every buffer after it
+// for as long as that machine was away.
+#[test]
+fn a_buffer_whose_machine_is_out_of_reach_is_turned_on_from_and_not_held() {
+    let mut opened = turning_to_the_gate();
+    let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+    let unreached = Failure::new(Exit::Unavailable, "GATE01's machine isn't answering")
+        .because("the node can't reach kestrel, where its session runs");
+    let told = Told::Reach(Answered::Words(Box::new(gate), Err(unreached)));
+    let ended = opened.window.hear(told).expect("it hears");
+    assert_eq!(ended, None, "a machine out of reach ended the window");
+    assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
+}
+
+// While a turn is held the window hears no key but Escape, as
+// while any buffer opens, and Escape closes it as the line says.
+#[test]
+fn a_turn_held_hears_no_key_but_escape_which_closes_the_window() {
+    let mut opened = turning_to_the_gate();
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    let held = opened.window.modes.note.clone();
+    let ended = opened.press(KeyCode::Char(':'), KeyModifiers::NONE);
+    assert_eq!(ended, None, "a key in the hold ended the window");
+    assert_eq!(opened.window.modes.note, held, "a key moved the line");
+    assert_eq!(opened.asked(), [""; 0], "a key in the hold asked the node");
+    let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert!(
+        matches!(ended, Some(Ended::Went { code: Some(0), .. })),
+        "Escape in the hold didn't end the window as its join did: {ended:?}"
+    );
 }
 
 // Outside a turn nothing rides on the open, and he asks again
