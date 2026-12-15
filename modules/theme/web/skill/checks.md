@@ -62,10 +62,17 @@ through axe-core and its own console.
    edge and ends on its right, or runs across the whole window; a line of
    words set centred, a short rule and a mark may sit narrower on the
    column's axis; and things side by side fill their rows, with no last
-   row of fewer. It looks into whatever wraps the page (a sheet, a box
-   that clips, a band from edge to edge of the window), counts a list
-   laid out as a row as a row, and tells a main with nothing to measure
-   so. A head, a nav and a foot are left alone only where they frame the
+   row of fewer. The same holds inside each box that draws edges of its
+   own: a frame, each thing set side by side and a part that scrolls
+   each hold one column, on which every block inside begins and ends,
+   or across the whole of which it runs, so no card hides a second
+   width. A table that scrolls in its own line is measured by what
+   scrolls it, and one line of words that begins on the column's left
+   edge or ends on its right is no second edge, whatever box it is set
+   in. It looks into a box that clips and a band from edge to edge of
+   the window as into the page, counts a list laid out as a row as a
+   row, and tells a main with nothing to measure so. A head, a nav and
+   a foot are left alone only where they frame the
    whole page, standing in main itself or in a box that holds over half
    its letters; among its words each is a block, as a note set aside
    (`aside`) and a floated figure are. It names each block that leaves

@@ -5565,31 +5565,33 @@ Singleton {
     // ostiole could be in, so a press there is answered at once as it was.
     // One asked is still going until it ends, and a second press on that
     // cell meanwhile asks nothing again.
-    property var asksOstiole: (command, then) => {
-        const ask = ostioleAsk.createObject(root, { command: command, then: then });
-        ostioleLapse.createObject(root, { ask: ask });
-        return ask;
-    }
+    property var asksOstiole: (command, then) =>
+        ostioleAsk.createObject(root, { command: command, then: then })
     // How long an ask of an ostiole is waited for. Its program bounds each
     // of its own steps at fifteen seconds (modules/portal/src/main.rs), so
     // this ends only one that never would: until it ended, every later Go
     // To on its cell answered as one still turning and did nothing (a
-    // council, 2026-12-14).
+    // council, 2026-12-14). The wait is the ask's own and goes with it: one
+    // made beside the ask outlived an answered ask and called it once it was
+    // gone, a throw at every Go To an ostiole answered (2026-12-15).
     property int ostiolePatience: 20000
+    // The wait for what is no ask of an ostiole's program and ends by no
+    // answer of its own, as the listing his Reopen Them All asks of the one
+    // address (ostioleForAll): `ask` is told it lapsed once the patience has
+    // passed, answered since or not, and the wait goes. Never given an ask
+    // that is destroyed: that one keeps its own wait (ostioleAsk).
     Component {
         id: ostioleLapse
 
         Timer {
             id: lapse
 
-            // The ask, gone once it was answered.
             required property var ask
 
             running: true
             interval: root.ostiolePatience
             onTriggered: {
-                if (lapse.ask)
-                    lapse.ask.lapsed();
+                lapse.ask.lapsed();
                 lapse.destroy();
             }
         }
@@ -5607,6 +5609,12 @@ Singleton {
             // Quickshell says them in either order.
             property var code: null
             property var said: null
+            // The wait for it, gone with it once it is told.
+            property Timer lapse: Timer {
+                running: true
+                interval: root.ostiolePatience
+                onTriggered: asking.lapsed()
+            }
 
             // Waited for long enough: it is told as one that never started
             // and its program is ended.

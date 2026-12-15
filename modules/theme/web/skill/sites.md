@@ -409,8 +409,10 @@ both forms at once, so look for `.twice` in the file before using the part.
 
 <!-- One idea drawn twice: today, then what it becomes. -->
 <div class="paired">
-  <figure><span class="label">today</span><svg>...</svg></figure>
-  <figure><span class="label">what it becomes</span><svg>...</svg></figure>
+  <figure><span class="label">today</span><svg viewBox="0 0 320 200">...</svg></figure>
+  <figure>
+    <span class="label">what it becomes</span><svg viewBox="0 0 320 200">...</svg>
+  </figure>
 </div>
 
 <!-- A count: the number, what it counts, where and when it was read. -->
