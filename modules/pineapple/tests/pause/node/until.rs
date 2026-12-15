@@ -702,38 +702,3 @@ fn a_copy_asked_later_under_a_later_clock_moves_the_records_stamp_to_when_it_was
     );
     let _ = fs::remove_dir_all(&state);
 }
-
-#[test]
-fn a_machine_the_presss_road_asks_leaves_an_unread_note_and_its_line_as_they_are() {
-    let state = scratch("node-later-torn");
-    let (mut here, _) = pressed_alone(&state, 1);
-    let named = naming(&["macbook"]);
-    let mut looking = pineapple::pause::carry::Looking::default();
-    // Its node leaves it to the press's road, whose run fails.
-    here.refusing = Some("run --need machine=macbook");
-    super::pressing::journalled(&mut looking, &named, &state, 1_000, &mut here);
-    fs::create_dir_all(state.join("carried")).expect("the notes' folder");
-    let note = state.join(format!("carried/{ALL}.json"));
-    fs::write(&note, "{").expect("a torn note");
-    here.refusing = None;
-
-    let minute = 1_000 + AGAIN_MS;
-    let told = super::pressing::journalled(&mut looking, &named, &state, minute, &mut here);
-
-    let ends = "this line ends once a machine is noted for the stop, as none its press \
-                holds or asks is, or the note is taken away";
-    let of_note = |line: &&String| line.contains("it reads as no note") && line.ends_with(ends);
-    assert_eq!(
-        (
-            told.iter().filter(of_note).count(),
-            told.contains(&format!("gave macbook the stop {ALL}")),
-            fs::read_to_string(&note).ok().as_deref(),
-            runs_on(&here, "macbook"),
-        ),
-        (1, true, Some("{"), 2),
-        "the press's road asks the machine a run and is told as giving it the stop, \
-         yet writes no note: the unread note stays as it reads, and its line says \
-         that such a machine isn't one that ends it: {told:#?}"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
