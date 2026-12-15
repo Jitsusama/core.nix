@@ -62,8 +62,11 @@ through axe-core and its own console.
    edge and ends on its right, or runs across the whole window; a line of
    words set centred, a short rule and a mark may sit narrower on the
    column's axis; and things side by side fill their rows, with no last
-   row of fewer. It names each block that leaves the column by its
-   width and how far in it starts beside the column's own. Run `pixels.js`
+   row of fewer. It looks into whatever wraps the page (a sheet, a box
+   that clips, a band from edge to edge of the window), counts a list
+   laid out as a row as a row, and tells a main with nothing to measure
+   so. It names each block that leaves the column by its width and how
+   far in it starts beside the column's own. Run `pixels.js`
    the same way, at the phone's width and the desk's, before `layout.js`
    on a page freshly loaded, since it counts every shift since the load
    and would count the folds layout.js opens as the page's own: the page
@@ -87,9 +90,11 @@ through axe-core and its own console.
    to two lines at most wherever it sits; the "?" control is no larger
    than 48 px each way, or is its key beside the one word Keys, 48 px
    high at most; and at 1280 px and wider a page to read's widest
-   row spans half the window or more, measured as drawn: a drawing or a
-   table by its own box, the page's words by the lines they set, things
-   side by side together, and a head's lines not at all. An interface's
+   row spans half the window or more, and 720 px or more in a window
+   past 1440 px, measured as drawn: a drawing or a table by its own box,
+   the page's words by the lines they set or, where they wrap, the box
+   they fill, things side by side together, and a head's lines not at
+   all. An interface's
    runs aren't counted and its rows keep their measure. Run `walls.js`
    on every page to read, the pages behind the first among them, at any
    one width: it names each stretch of the page's sentences that runs

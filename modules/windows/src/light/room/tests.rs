@@ -92,23 +92,33 @@ fn the_bar_runs_from_the_dark_to_daylight_as_the_eye_sees_it() {
 }
 
 #[test]
-fn while_its_read_it_says_so_and_copies_nothing() {
+fn in_its_first_second_it_says_an_ellipsis_and_copies_nothing() {
     let waiting = row_of(&[sensing(&json!(123.4))], Reading::Waiting).expect("no Room Light");
     assert_eq!(waiting["side"], json!([{"said": "\u{2026}"}]), "{waiting}");
     assert_eq!(waiting["acts"], json!([]), "Return copies a light not read");
     assert_eq!(waiting["graph"]["values"], json!([0.0]), "{waiting}");
-    let unread = row_of(&[sensing(&json!(123.4))], Reading::Unread).expect("no Room Light");
+}
+
+#[test]
+fn with_nothing_to_copy_past_its_first_second_no_room_light_is_served() {
+    // Joel, 2026-10-26: every row has a Return act, and one that can do
+    // nothing doesn't belong in the launcher. The screen's drawer and its
+    // Brightness still say the light isn't read.
     assert_eq!(
-        unread["side"],
-        json!([{"said": told().said("unread")}]),
-        "{unread}"
+        row_of(&[sensing(&json!(123.4))], Reading::Unread),
+        None,
+        "a light not read past its first second is served as a row Return does nothing on"
     );
-    assert_eq!(unread["acts"], json!([]), "Return copies a light not read");
-    let silent = row_of(&[sensing(&Value::Null)], Reading::Read).expect("no Room Light");
     assert_eq!(
-        silent["acts"],
-        json!([]),
-        "a sensor saying no lux is copied: {silent}"
+        row_of(&[sensing(&Value::Null)], Reading::Read),
+        None,
+        "a sensor saying no lux is served as a row Return does nothing on"
+    );
+    let silent = row_of(&[sensing(&Value::Null)], Reading::Waiting).expect("no Room Light");
+    assert_eq!(
+        silent["side"],
+        json!([{"said": "\u{2026}"}]),
+        "a sensor yet to say its lux isn't waited for in its first second: {silent}"
     );
 }
 

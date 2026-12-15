@@ -3,6 +3,7 @@
   60 for muted, or a mark's hue under Lc 45, on the grounds they're read on and a selected row,
   or a terminal's words under Lc 75 through its page, or the page another machine is drawn on,
   over the lightest or the darkest the theme says its picture gets, white and black where it
-  doesn't say, where the theme has a picture, or a page more than whole, doesn't build, and
+  doesn't say or the machine names another picture, where there is a picture, or a page more
+  than whole, doesn't build; a machine with another picture clears by 0.92 unless it says; and
   APCA gives its own reference values
 ''

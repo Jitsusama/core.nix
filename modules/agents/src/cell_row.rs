@@ -14,7 +14,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
-use crate::cell_spend::{self, Span};
+use crate::cell_spend;
 use crate::clock;
 use crate::drawer::{self, Under};
 use crate::figures;
@@ -288,20 +288,16 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 /// that says none, unread or nothing at all, and of a cell that ended.
 /// A session only the day's book names is said with no amount to order
 /// by, so the costliest lens lists it after every cell with one, and
-/// ahead of those of whom nothing is read. The cell's drawer reads its
-/// Spent Today from the day's book by a rule of its own
-/// (`inputs.rs`), which says an amount still over a file this takes
-/// as a day not read.
+/// ahead of those of whom nothing is read. The cell's drawer says its
+/// Spent Today by the same function, of an ended cell too.
 pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     if cell.stands == Standing::Ended {
         return None;
     }
-    match cell_spend::span(realm.inputs, cell.session.id(), "today") {
-        Span::Said(said, dollars) if !said.is_empty() => {
-            Some((dollars, json!({"said": said, "keep": 1})))
-        }
-        _ => None,
-    }
+    let inputs = realm.inputs;
+    let (said, dollars) =
+        cell_spend::amount(inputs.spend.as_ref(), inputs.sharing, cell.session.id())?;
+    Some((dollars, json!({"said": said, "keep": 1})))
 }
 
 /// The role a cell's row wears: its standing's where that says something

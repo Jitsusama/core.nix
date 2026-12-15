@@ -15,8 +15,11 @@
 # say that line over an earlier build's programs, so each such name
 # is left set and said in the log, a value or an address said there
 # holds its one line, read byte by byte, and each line git says of a
-# fetch is said as git's. The rest of the gate's cases are in
-# writers-gate-test.sh, which is long.
+# fetch is said as git's. And a half that is red over a target folder
+# kept from an earlier run is asked once more from nothing, the folder
+# emptied, and is red only where that asking is, while a green over
+# one stands and each build's end says which its folder was. The rest
+# of the gate's cases are in writers-gate-test.sh, which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -54,10 +57,12 @@ git checkout -q main
 # The run of the head with the orders a case laid before it: `code`
 # is how it ended, `log` its log, `steps` each step's end in it,
 # `ended` what its rc file says and `stale` each line of the log that
-# says a build built nothing.
+# says a build built nothing. `left` names a folder an earlier run
+# left where this one says its words.
 stale=
 ran() {
   rm -rf "${work}/run" "${work}/out"
+  [[ -z ${left-} ]] || mkdir -p "${work}/out/${left}"
   git clone -q "${work}/origin" "${work}/run" 2> /dev/null
   git -C "${work}/run" checkout -q --detach
   code=0
@@ -292,4 +297,130 @@ logged holds "cargo said: lib-rc=1 seconds=0 ended 00:00:00" \
   echo "FAIL and it reads as no step of the run: ${steps}" >&2
   failed=1
 }
+
+# A target folder kept from an earlier run. `anew_of` is the line the
+# log holds of a half asked again, whole; `renewed` holds the log's
+# lines that open so to the ones meant; `closed` holds how each
+# build's end closes, less its seconds and its time, to the ones
+# meant; and `wants` says a fault of what a case finds on disk.
+kept_at=${work}/target/gate
+anew_of() {
+  local said="ANEW: $1 was red over ${kept_at}/$1, a folder kept from an earlier run, so its"
+  said+=" lines above judge nothing: the folder is emptied and $1 is asked once more from"
+  said+=" nothing, which alone is this run's word of it. What each step had said by then is"
+  echo "${said} kept under ${work}/out/kept-$1."
+}
+renewed() {
+  local meant=$1 why=$2 anew
+  anew=$(grep '^ANEW' <<< "${log}") || anew=
+  if [[ ${anew} != "${meant}" ]]; then
+    echo "FAIL ${why}: the log's lines of it: ${anew:-none}" >&2
+    failed=1
+  fi
+}
+closed() {
+  local meant=$1 why=$2 closes
+  closes=$(grep '^[a-z]*-build-rc=' <<< "${log}" | sed 's/ seconds=[0-9]* ended [0-9:]*//' |
+    LC_ALL=C sort | tr '\n' ' ') || closes=
+  if [[ ${closes} != "${meant}" ]]; then
+    echo "FAIL ${why}: the builds' ends: ${closes:-none}" >&2
+    failed=1
+  fi
+}
+wants() {
+  echo "FAIL $1" >&2
+  failed=1
+}
+anew_lib=$(anew_of lib)
+anew_rest=$(anew_of rest)
+fresh="lib-build-rc=0 from-nothing rest-build-rc=0 from-nothing "
+# The steps of a run whose library half is asked twice, less the
+# ends of its tests, and what the steps of the rest end as beside it.
+lib_twice="doc-rc=0 lib-build-rc=0 lib-build-rc=0"
+beside="red-first-rc=0 rest-build-rc=0 rest-rc=0 "
+
+# A green over a kept folder stands as it is: nothing is asked again,
+# the folder is left, and the build's end says it was kept.
+rm -rf "${work}/target"
+mkdir -p "${kept_at}/lib/debug"
+orders
+ran
+ends 0 "${every}" "a run whose library is green over a kept folder passes as it is"
+renewed "" "and nothing of it is asked again"
+closed "lib-build-rc=0 kept rest-build-rc=0 from-nothing " \
+  "and each build's end says which its folder was"
+[[ -d ${kept_at}/lib/debug ]] || wants "and the kept folder is left as it was"
+
+# What an earlier run kept of a half it asked again is gone as this
+# one begins: nothing there reads as this run's.
+orders
+left=kept-lib ran
+[[ ! -e ${work}/out/kept-lib ]] || wants "what an earlier run kept of a half is gone"
+
+# The folder's own red: the library's tests fail over what the folder
+# holds and pass once it is emptied, so the run passes, the log says
+# the half was asked again, and what the first asking said is kept.
+mkdir "${kept_at}/lib/orders"
+echo 101 > "${kept_at}/lib/orders/rc-lib"
+orders
+ran
+ends 0 "${lib_twice} lib-rc=0 lib-rc=101 ${beside}" \
+  "a library red over a kept folder and green from nothing passes"
+renewed "${anew_lib}" "and the log says so whole, of the library's half alone"
+closed "lib-build-rc=0 from-nothing lib-build-rc=0 kept rest-build-rc=0 from-nothing " \
+  "and the second build's end says it was from nothing"
+[[ ! -e ${kept_at}/lib ]] || wants "and the kept folder is emptied"
+[[ -f ${work}/out/kept-lib/lib.out ]] || wants "and what the first asking said is kept"
+
+# A build over a kept folder that built nothing of the tree is said so
+# once, and the rest, the doc tests with it, is asked again.
+mkdir -p "${kept_at}/rest/orders"
+: > "${kept_at}/rest/orders/rest-build"
+orders
+ran
+rest_twice="red-first-rc=0 rest-build-rc=0 rest-build-rc=0 rest-rc=0 rest-rc=0 "
+ends 0 "doc-rc=0 doc-rc=0 lib-build-rc=0 lib-rc=0 ${rest_twice}" \
+  "a build of the rest that built nothing over a kept folder is asked again and passes"
+says "${of_rest}" "and the log says once that it built nothing"
+renewed "${anew_rest}" "and that the rest was asked again"
+
+# The head's own red is red over a kept folder and red again from
+# nothing: the run is red, each of the half's steps said twice.
+mkdir -p "${kept_at}/lib/debug"
+orders
+echo 1 > "${STUB}/rc-lib"
+ran
+ends 1 "${lib_twice} lib-rc=1 lib-rc=1 ${beside}" \
+  "a library red over a kept folder and red again from nothing is red"
+renewed "${anew_lib}" "and the log says it was asked again"
+
+# A red from nothing is the run's word as it is, asked once.
+orders
+echo 1 > "${STUB}/rc-lib"
+ran
+ends 1 "doc-rc=0 lib-build-rc=0 lib-rc=1 ${beside}" \
+  "a library red from nothing is red, asked once"
+renewed "" "and nothing of it is asked again"
+closed "${fresh}" "and each build's end says it was from nothing"
+
+# A kept folder that can't be emptied: the red stands, said as one
+# over a kept folder in a line that opens as no asking again does and
+# ends on what to do, and the half is asked no more. An account that
+# may write anywhere empties it all the same, so it is asked nothing.
+if ((EUID)); then
+  mkdir -p "${kept_at}/lib/debug/deps"
+  chmod a-w "${kept_at}/lib/debug"
+  orders
+  echo 1 > "${STUB}/rc-lib"
+  ran
+  chmod u+w "${kept_at}/lib/debug"
+  ends 1 "doc-rc=0 lib-build-rc=0 lib-rc=1 ${beside}" \
+    "a library red over a kept folder that can't be emptied is red, asked once"
+  line="NOT ANEW: lib was red over ${kept_at}/lib, a folder kept from an earlier run, which"
+  line+=" can't be emptied, so lib is not asked again and its red stands as one said over a"
+  line+=" kept folder; empty ${kept_at}/lib and run the gate again for this head's own word."
+  logged holds "${line}" "and the log says so whole"
+  renewed "" "in a line that opens as no asking again does"
+fi
+rm -rf "${work}/target"
 finish

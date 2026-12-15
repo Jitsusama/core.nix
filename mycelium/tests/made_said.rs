@@ -4,7 +4,7 @@
 //! the node answers is printed whether it kept the word or not, and
 //! a refusal fails in the node's words.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
@@ -450,6 +450,51 @@ fn made_refuses_a_help_flag_beside_a_word_naming_the_call_that_is_taught() {
             asked.try_recv().ok(),
             None,
             "{words:?}: and no node is asked a word"
+        );
+    }
+}
+
+// The command's own refusals are one line at a terminal as they are
+// into a pipe: the call each ends on is written whole, and is not
+// broken where the terminal's width falls.
+#[test]
+fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
+    let home = tempfile::tempdir().expect("a home");
+    for (words, call) in [
+        (&["made", "-h", "stopped", "--by", BY][..], TAUGHT),
+        (
+            &["made", "tern-place", "stopped", "--by"][..],
+            "`mycelium made --by=WORDS -- PLACE SAID`",
+        ),
+    ] {
+        let (mut terminal, its_end) = pty_process::blocking::open().expect("a terminal");
+        let mut command = mycelium(home.path(), words);
+        command.env("COLUMNS", "80");
+        let mut running = pty_process::blocking::Command::from(command)
+            .spawn(its_end)
+            .expect("the command runs at the terminal");
+        let deadline = Instant::now() + PATIENCE;
+        let code = loop {
+            if let Some(ended) = running.try_wait().expect("it is looked at") {
+                break ended.code();
+            }
+            assert!(Instant::now() < deadline, "{words:?} ran past {PATIENCE:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        // A terminal whose program has gone ends in an error once
+        // all it wrote is read.
+        let mut said = Vec::new();
+        let _ = terminal.read_to_end(&mut said);
+        let said = String::from_utf8_lossy(&said).replace('\r', "");
+        assert_eq!(code, Some(64), "{words:?} is no call: {said}");
+        assert_eq!(
+            said.trim_end().lines().count(),
+            1,
+            "{words:?} is refused in one line at 80 columns: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(call),
+            "{words:?}: which ends on the call, whole: {said}"
         );
     }
 }

@@ -166,7 +166,7 @@ QtObject {
     }
 
     // Hops along its window's top: each from a crouch, half its length
-    // on and three cells up, to a crouch, three where there's room.
+    // on and four cells up, to a crouch, three where there's room.
     function hops(expect) {
         const played = Chases.play("hops", Seated.sat());
         const all = frames(played);
@@ -176,8 +176,8 @@ QtObject {
         expect("toward the more room, eight cells each, ending where it lands",
             [played.way, played.to, Chases.play("hops", Seated.sat({ seat: { x: 900, y: 20 } })).to],
             [1, { x: 124, y: 20 }, { x: 876, y: 20 }]);
-        // Three cells is what her leap's drawings leave clear over her ears
-        // and more (margin-cat-games.qml), so a hop on the screen's top row
+        // Four cells is a cell under what her leap's drawings leave clear over
+        // her ears (margin-cat-games.qml), so a hop on the screen's top row
         // rises its whole height and is never cut by its edge (Joel,
         // 2026-12-14: "the cat's jump looks very low").
         expect("no higher than her leap's drawings leave clear over her ears",
@@ -185,8 +185,8 @@ QtObject {
                 <= MarginCat.clearOver(Drawings.poses[name])),
                 all.filter(frame => frame.beat === "hops").every(frame => frame.clears)],
             [true, true]);
-        expect("each rising three cells and landing on the top again",
-            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [17, 20]);
+        expect("each rising four cells and landing on the top again",
+            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [16, 20]);
         expect("in whole cells, no drawing for less than two frames at 60 Hz",
             [all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)),
                 Math.min(...held(all, frame => frame.pose).slice(1, -1)) >= 33], [true, true]);

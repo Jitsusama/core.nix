@@ -7,7 +7,8 @@
   X-RestartIfChanged, has no restart triggers, isn't
   part of or bound to another unit, and requires no unit; each kept node roots, as it starts,
   a store file holding its start word for word, which keeps every store path the start names
-  past its own generation, gives the root 30 s and kills it 5 s later, and lets that root go
+  past its own generation, and after it, where its words name its kit by a link, the links
+  its home lays to its kits, which keep the kit it checked, gives the root 30 s and kills it 5 s later, and lets that root go
   as it stops;
   no unit of either account, the balance reader's included,
   has After= on a node, which leaves the state folder's mover, ordered before them; the

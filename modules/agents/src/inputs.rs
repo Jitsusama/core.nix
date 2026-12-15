@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arrangement::{self, Arrangement, Desk};
 use crate::carried::Carried;
+use crate::cell_spend;
 use crate::cells;
 use crate::clock;
 use crate::closed;
@@ -372,9 +373,10 @@ impl Inputs {
             .collect()
     }
 
-    /// What a session spent today, by pi's id for it.
+    /// What a session spent today, by pi's id for it, where its page's
+    /// Today says an amount (`cell_spend.rs`).
     fn spent(&self, id: &str) -> Option<String> {
-        let said = self.spend.as_ref()?.get("sessions")?.get(id)?.as_str()?;
+        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, id)?;
         Some(said.to_owned())
     }
 
@@ -1156,7 +1158,7 @@ mod tests {
         let mut inputs = Inputs {
             words: Words::from_vocabulary(crate::said::LAUNCHERS)
                 .expect("the launcher's words read"),
-            spend: Some(json!({"sessions": {"s-p": "$4"},
+            spend: Some(json!({"sessions": {"s-p": "$4"}, "sessionsOver": {},
                 "families": {"QEST-O": {"all": "$9"}}})),
             orchestrators: Some(json!({"orchestrators": [
                 {"address": "O", "short": "kelp", "title": "Kelp", "quest": "QEST-O"}]})),

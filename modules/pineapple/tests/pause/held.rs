@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 use pineapple::pause;
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, Looking, unreached,
+};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
@@ -456,4 +458,44 @@ fn a_resume_that_cant_start_after_its_hour_is_told_and_tried_again_in_a_minute()
     assert_eq!(runs_on_mac(&here), asked, "not within the minute");
     carry(&mut carrier, &state, due + AGAIN_MS, &mut here);
     assert_eq!(runs_on_mac(&here), asked + 1, "but once it's out");
+}
+
+#[test]
+fn a_note_the_folder_doesnt_name_isnt_said_to_read_as_none_though_none_can_be_opened() {
+    let state = scratch("carry-unsearched");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let mut looking = Looking::default();
+    let mut unseen = |at: u64| {
+        let mut lines = Vec::new();
+        looking.look(&plan(), &state, "here", at, &mut here, &mut |line| {
+            lines.push(line);
+        });
+        lines.retain(|line| line.starts_with("<4>couldn't go by what is noted"));
+        lines
+    };
+    assert_eq!(unseen(0), [""; 0], "the stop is given and its note reads");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let notes = state.join("carried");
+    let note = notes.join(format!("{C1}.json"));
+    let shut = |mode| fs::set_permissions(&notes, fs::Permissions::from_mode(mode));
+    shut(0o444).expect("the folder shut");
+    // Root opens a file through a folder it can't search, so there the
+    // case has nothing to show, and says so as the one above does.
+    if fs::read_to_string(&note).is_ok() {
+        shut(0o755).expect("the folder opened");
+        eprintln!("a shut folder is read through here, as for root, so this case shows nothing");
+        return;
+    }
+
+    let told = unseen(10);
+    shut(0o755).expect("the folder opened");
+    let named = format!("{}: it reads as no note", note.display());
+    assert!(
+        told.len() == 1 && told[0].contains(&named),
+        "where the notes list and none can be opened, the one the folder names is said \
+         to read as none, and nothing is said of a note of the stop first kept since, \
+         which the folder doesn't name: {told:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
 }

@@ -1,14 +1,14 @@
 # The ostioles daemon: the one address a program asks about ostiole
-# windows: which are open and what each shows. Each ostiole that runs
-# serves one record of itself at a socket of its own, named for its
-# process, in $XDG_RUNTIME_DIR/portal/windows. This follows every one of
-# them and serves
-# their records together over $XDG_RUNTIME_DIR/daemons/ostioles.sock, in
-# the shell's daemon interface (docs/daemons.md), so the launcher, and any
-# program that keeps a connection open, asks one socket that stays rather
-# than finding each window's (src/main.rs says how). It takes no act yet:
-# a cell is still shown in a window by that window's own door. The role
-# that brings the portal brings it.
+# windows: which are open, what each shows, and to show a cell in one.
+# Each ostiole that runs serves one record of itself at a socket of its
+# own, named for its process, in $XDG_RUNTIME_DIR/portal/windows. This
+# follows every one of them and serves their records together over
+# $XDG_RUNTIME_DIR/daemons/ostioles.sock, in the shell's daemon interface
+# (docs/daemons.md), so the launcher, and any program that keeps a
+# connection open, asks one socket that stays rather than finding each
+# window's, and a show of a cell asked there is passed to the window that
+# takes it (src/main.rs says how). The role that brings the portal brings
+# it.
 #
 # It reads Linux's inotify and /proc, so it runs only there.
 { lib, pkgs, ... }:

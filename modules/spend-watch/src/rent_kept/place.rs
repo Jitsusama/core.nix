@@ -13,7 +13,7 @@
 //! one that reads the file may have another clock. The count is said
 //! by the pass that makes it ([`first_taken`]).
 
-use super::{LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
+use super::{ANEW, LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
 use crate::history::History;
 use std::fmt::Write as _;
 use std::io::{Read, Seek, SeekFrom};
@@ -264,7 +264,8 @@ pub(super) enum Lies {
     /// Within it, of so many bytes: what follows up to there may have
     /// been counted before.
     Within(u64),
-    /// Past it: what follows was gained since, and is read once. A
+    /// Past it: what follows was written since the file was met so,
+    /// and is read once. A
     /// writer that writes again what it wrote before isn't known of,
     /// so what follows may hold what was counted all the same: a
     /// file written anew with what it held, met whole at a line's
@@ -302,7 +303,10 @@ impl Lies {
 /// line told its reader nothing was counted twice of a file written
 /// anew with what it held and met at a line's end, which is how a
 /// writer that ends each line as it writes is mostly met (round
-/// 000448, F5, F14, F1).
+/// 000448, F5, F14, F1). Said as past all the file has held, it was
+/// untrue of a file cut and grown again inside the reading, which
+/// held that byte as the reading began: the length is the least the
+/// file was met at, and the line says that (round 000454, F21, F2).
 pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) -> String {
     let why = match why {
         Unmarked::Unread => "no last sample counted is kept that reads",
@@ -313,9 +317,10 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
             "it lies within the {held} bytes the file has held since its reading from the \
              start began, so any span after it that was counted before is counted again"
         ),
-        Lies::Past => "it lies past all the file has held since its reading from the start \
-                       began, so what follows it was gained since, and is counted again \
-                       only if the writer wrote again what was counted before"
+        Lies::Past => "it lies past the least the file has been met holding since its \
+                       reading from the start began, so what follows it was written since, \
+                       and is counted again only if the writer wrote again what was \
+                       counted before"
             .to_owned(),
         Lies::Unknown => "any span after it that was counted before is counted again".to_owned(),
     };
@@ -324,6 +329,37 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
          counted, and {after}",
         samples.display()
     )
+}
+
+/// Lowers the length kept of the reading of `samples` from its start
+/// to the `length` the file is met at, where that is shorter, since
+/// under the old one what the file gains would be passed over until
+/// it grew back past it. Where that reading goes on, `read` bytes in,
+/// `say` is told from what to what: the pass that meets the file
+/// short is the only one that knows it was cut, and the line of a
+/// first sample taken past the lowered length reads as a healthy
+/// recovery's does (round 000454, F21). A reading that begins again
+/// says its own line ([`said`]) and keeps the length it then has.
+pub(super) fn met_short(
+    history: &History,
+    samples: &Path,
+    (length, read): (u64, u64),
+    say: &mut dyn FnMut(String),
+) -> Result<(), String> {
+    let kept = history.meta(ANEW).and_then(|kept| kept.parse::<u64>().ok());
+    let Some(until) = kept.filter(|until| length < *until) else {
+        return Ok(());
+    };
+    history.set_meta(ANEW, &length.to_string())?;
+    if read != 0 {
+        say(format!(
+            "{OPENS}{} is met holding {length} bytes, fewer than the {until} its reading \
+             from the start began over: it was cut short or written anew inside that \
+             reading, so a sample taken past {length} bytes may be one counted before",
+            samples.display()
+        ));
+    }
+    Ok(())
 }
 
 /// Forgets where the reading of `samples` stopped ([`anew`]), having

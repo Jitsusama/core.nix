@@ -19,13 +19,14 @@ const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
 // How far over the screen's top a leap may carry her square, in her cells: her leap's three
-// drawings stand low in theirs, seven rows or more clear over her ears (margin-cat-games.qml
+// drawings stand low in theirs, eleven rows clear over her ears (margin-cat-games.qml
 // holds them to it), and the screen puts her as far over its top as a leap's drawing is clear
 // (MarginCat.over). So in a gap no deeper than she is tall, as on his laptop, she
 // still leaves the ground: held to the screen's top she only changed drawings, flat ones
 // (Joel, 2026-12-14: "the cat's jump looks very low and also seems like the cat's geometry
-// is off, like it is getting squished down").
-const ROOM_OVER = 3;
+// is off, like it is getting squished down"). It was three while her rising and falling
+// drawings stood seven and eight rows clear; five is all the gap's height she doesn't fill.
+const ROOM_OVER = 5;
 // The least of a cell a walk set off again still has to go before its first step: a
 // thousandth, so the part of one it carries from the frame before (timed()'s lead) never
 // takes that step for it.
