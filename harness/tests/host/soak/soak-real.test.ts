@@ -14,8 +14,10 @@ import {
 	shapeOf,
 	throughBody,
 	throughHeaders,
+	UNTRIED,
 	type Upstream,
 	usageOf,
+	whyUnsent,
 } from "./soak-real.ts";
 
 /** What the stand-in proxy saw of one request. */
@@ -171,15 +173,84 @@ describe("a real-model answer, as it comes back", () => {
 		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 400, said }]);
 	});
 
-	it("counts an upstream it couldn't reach as a refusal of no status", async () => {
-		const side = await soakSide({
-			baseUrl: "http://127.0.0.1:1",
-			key: "the-key",
-			model: "haiku",
-		});
+	it("counts an upstream it couldn't reach as a refusal of no status, in the network's words", async () => {
+		const upstream = { baseUrl: "", key: "the-key", model: "haiku" };
+		const side = await soakSide(upstream);
+		// A port that listened and stopped, taken while the soak's side
+		// holds its own: nothing answers there.
+		upstream.baseUrl = await listening(() => {});
+		const stopped = servers.pop();
+		await new Promise((done) => stopped?.close(done));
+
 		const answer = await asked(side.base);
+
 		expect(answer.status).toBe(502);
 		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(side.refusals[0]?.said).toMatch(
+			/^fetch failed: connect ECONNREFUSED 127\.0\.0\.1:\d+$/u,
+		);
+	});
+
+	// fetch refuses a header's value with a line break inside it, and
+	// says the value as it does: a refusal is written to the slice's
+	// log and its report, where the key never goes.
+	it("counts a request fetch wouldn't try in fixed words, saying none of the key", async () => {
+		const upstream = await proxy(200, "event: message_stop\ndata: {}\n\n");
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key: "sk-osprey\nkestrel",
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 0, said: UNTRIED }]);
+		expect(UNTRIED).not.toMatch(/osprey|kestrel/u);
+		expect(upstream.seen, "nothing was sent").toEqual([]);
+	});
+
+	// A host of two addresses fails with a cause of no words that
+	// holds each try's, and a cause may hold a code alone.
+	it.each([
+		[
+			"each try's words where the cause made several",
+			new AggregateError(
+				[
+					new Error("connect ECONNREFUSED ::1:4000"),
+					new Error("connect ECONNREFUSED 127.0.0.1:4000"),
+				],
+				"",
+			),
+			"fetch failed: connect ECONNREFUSED ::1:4000; connect ECONNREFUSED 127.0.0.1:4000",
+		],
+		[
+			"its code where it has no words",
+			Object.assign(new Error(""), { code: "ECONNRESET" }),
+			"fetch failed: ECONNRESET",
+		],
+		[
+			"that it says nothing where it has neither",
+			new AggregateError([], ""),
+			"fetch failed: and its cause says nothing more",
+		],
+		[
+			"that it says nothing where there is none",
+			undefined,
+			"fetch failed: and its cause says nothing more",
+		],
+	] as const)(
+		"says of a request tried and unanswered %s",
+		(_what, cause, said) => {
+			expect(whyUnsent(new TypeError("fetch failed", { cause }))).toBe(said);
+		},
+	);
+
+	it("says fixed words of anything thrown that isn't fetch's own failed try", () => {
+		expect(
+			whyUnsent(new TypeError('Headers.append: "osprey" is no value')),
+		).toBe(UNTRIED);
+		expect(whyUnsent("osprey")).toBe(UNTRIED);
 	});
 
 	// The key goes where the machine named and nowhere the upstream

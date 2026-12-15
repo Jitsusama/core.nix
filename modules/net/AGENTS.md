@@ -789,8 +789,11 @@ it) or a link standing on one (a bridge, bond, VLAN, macvlan, MACsec or
 any other whose `lower_` entries lead down to a card; a lower gone since
 the listing is none), read before and after the round, not through a
 gateway, a tunnel (a VXLAN, over a card or not, as its `uevent`'s
-`DEVTYPE` names it, or a link over VXLANs alone; every kind not named a
-VXLAN is looked under, since the kernel names only some kinds), a modem,
+`DEVTYPE` names it, or a link with a VXLAN and no card beneath it, as an
+overlay's bridge with its guests' links, the journal naming the VXLAN;
+but a lower that can't be read outweighs the tunnel, as home; every kind
+not named a VXLAN is looked under, since the kernel names only some
+kinds), a modem,
 a link on no card (a container's bridge, a veth or a tap), a default, a
 refusal or a route on no link, as a blackhole's.
 A link whose card the kernel doesn't list beneath it, as a macvlan whose

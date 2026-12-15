@@ -18,7 +18,7 @@ impl Journal {
             "this window's own process carries {mark}, as one begun by a pi session's command \
              does; if the person began it, their login's environment holds a session's names, \
              and every show asked from that login is refused, the person's own press too, \
-             until a window is begun from a login without them"
+             until what asks is begun from a login without them"
         );
         self.send(Weight::Odd, &message, &[]);
     }
@@ -36,7 +36,7 @@ mod tests {
         let said = "MESSAGE=this window's own process carries SUBAGENT_RUN_ID, as one begun by \
             a pi session's command does; if the person began it, their login's environment \
             holds a session's names, and every show asked from that login is refused, the \
-            person's own press too, until a window is begun from a login without them\n\
+            person's own press too, until what asks is begun from a login without them\n\
             PRIORITY=4\n";
         assert!(entry.starts_with(said), "what it says: {entry}");
         gone(&folder);

@@ -478,9 +478,8 @@ mod tests {
     #[test]
     fn a_networks_health_says_all_well_only_of_cells_their_watch_has_answered() {
         let read = Read::new();
-        let health = |cells_read: bool, node_away: bool| {
+        let health = |cells_read: bool| {
             let signs = crate::health::Signs {
-                node_away,
                 cells_read,
                 ..Default::default()
             };
@@ -492,22 +491,11 @@ mod tests {
             side(&mail, "health")[0]["said"].clone()
         };
         assert_eq!(
-            [
-                health(false, false),
-                health(true, false),
-                health(true, true),
-                health(false, true)
-            ],
-            [
-                json!("\u{2026}"),
-                json!("all well"),
-                json!("all well"),
-                json!("\u{2026}")
-            ],
-            "the sessions' watch yet to answer, what the network names is not ruled out \
-             stuck; answered, it names a receptor and no cell, so none is; the node \
-             away, the row keeps what it last said of a list that read, and of one \
-             never read there is no last word to keep"
+            [health(false), health(true)],
+            [json!("\u{2026}"), json!("all well")],
+            "the sessions' list not counted read, what the network names is not ruled \
+             out stuck; counted read, it names a receptor and no cell, so none is. What \
+             counts it read through a node away is surveyed.rs's to hold"
         );
     }
 

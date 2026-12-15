@@ -89,6 +89,8 @@ reader finds the file before reading any.
 - `watching.rs`: a watch of folders that hears only changes.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader, and no further than sixteen mebibytes.
+- `heard.rs`: a word another node said, read apart from its record,
+  so that one past reading costs a record read from text only itself.
 
 ## Networks and What Waits
 

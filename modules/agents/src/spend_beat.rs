@@ -22,7 +22,7 @@
 //! minute old as it begins, so a pass of much over a minute can read
 //! as a stop until it ends; so does a watch that is starting, which
 //! writes none until its first pass. A watch whose passes fail goes on
-//! beating, and is vouched for as long as it does.
+//! beating for eleven minutes, and is vouched for as long as it does.
 //!
 //! The journal is told as the watch is judged stopped and as it is
 //! judged running again, once each.
@@ -83,6 +83,10 @@ enum Found {
     /// A status at the first look: it may have lain there since before
     /// this daemon started.
     Lain,
+    /// One found at the first look and gone at a later one: nothing
+    /// vouches for the collection, and the next to land was written
+    /// since.
+    Gone,
     /// A status after a look that found none: it was written since this
     /// daemon began to watch.
     Landed,
@@ -136,7 +140,8 @@ impl Watch {
         self.found = match (self.found, there) {
             (Found::Unlooked, false) => Found::Absent,
             (Found::Unlooked, true) => Found::Lain,
-            (Found::Absent, true) => Found::Landed,
+            (Found::Lain, false) => Found::Gone,
+            (Found::Absent | Found::Gone, true) => Found::Landed,
             (found, _) => found,
         };
         if !there {
@@ -162,7 +167,7 @@ impl Watch {
     /// moved neither costs nothing.
     pub fn show(&mut self, shown: &mut Option<Value>, now: Instant) -> bool {
         let silent = |ran: Instant| now.saturating_duration_since(ran) > SILENT;
-        let known = matches!(self.found, Found::Lain | Found::Landed);
+        let known = !matches!(self.found, Found::Unlooked | Found::Absent);
         let stopped = known && self.ran.is_none_or(silent);
         let read = std::mem::take(&mut self.read);
         if !read && stopped == self.stopped {
@@ -170,7 +175,8 @@ impl Watch {
         }
         if stopped != self.stopped {
             let judged = if stopped {
-                "has landed no heartbeat in two minutes, so its figures are held back"
+                "has no heartbeat of the last two minutes to vouch for it, so its figures \
+                 are held back"
             } else {
                 "has landed a heartbeat again, so its figures are shown"
             };
@@ -338,6 +344,18 @@ mod tests {
         assert!(
             !watch.show(&mut shown, started) && shown.is_none(),
             "so the first heartbeat read after it is still as old as its stamp says"
+        );
+        // Found at the first look with no heartbeat, then gone at a look.
+        let (mut watch, mut shown) = (Watch::default(), None);
+        watch.collected(Some(day.clone()));
+        watch.beat(None, true, (started, NOON));
+        watch.beat(None, false, (started, NOON));
+        let gone = watch.show(&mut shown, started) || shown.is_some();
+        watch.beat(Some(&status(-130.0)), true, (started, NOON));
+        assert!(
+            !gone && watch.show(&mut shown, started) && shown.is_some(),
+            "one found and then gone vouches for nothing, and the next to land was \
+             written since that look, so it too counts from its read"
         );
         // A look that found no status, then a slow first pass's.
         let (mut watch, mut shown) = (Watch::default(), None);

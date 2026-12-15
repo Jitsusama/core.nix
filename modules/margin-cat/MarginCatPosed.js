@@ -41,8 +41,8 @@ const HALF_TURNS = 66;
 // shake she makes from it.
 const FACING = ["sitting", "earFlick", "tailSwish", "batting", "battingLeft", "grooming"];
 // The poses she holds in profile, by the theme's names: stood, which is a stride's own
-// drawing, and crouched.
-const PROFILE = ["walkingB", "pouncing"];
+// drawing, crouched, and shaking a fall off (MarginCatFalls.js's shakes()).
+const PROFILE = ["walkingB", "pouncing", "shakingA"];
 
 // Whether she goes along in `one`, a beat, the way `facing`: walked, climbed or run, so in
 // profile from its first frame to its last.

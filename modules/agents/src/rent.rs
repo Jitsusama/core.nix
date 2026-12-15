@@ -186,10 +186,12 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 /// Idle's eyes while its figures can't be read. None where it says
 /// nothing of which machines are rented, so that none is ruled out:
 /// rent written unread or with no hour that lists no machine, as a
-/// watch on hold writes it and one yet to sample, and a hold that
-/// leaves rent out without saying it rents nothing (`lapsed`). Rent
-/// that summed its hours and lists no machine is a list of none,
-/// however old.
+/// watch on hold writes it; rent that says no moment it was sampled
+/// (`sampled`), as a watch yet to sample writes it over twenty hours
+/// of nothing, and one whose last sample is ahead of the clock or
+/// doesn't read; and a hold that leaves rent out without saying it
+/// rents nothing (`lapsed`). Rent that summed its hours at a moment
+/// it says and lists no machine is a list of none, however old.
 #[must_use]
 pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
     let Some(rent) = held(spend) else {
@@ -197,8 +199,17 @@ pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
     };
     let machines = rent["machines"].as_object().into_iter().flatten();
     let names: Vec<&str> = machines.map(|(name, _)| name.as_str()).collect();
-    let unsaid = names.is_empty() && !summed(rent);
+    let unsaid = names.is_empty() && !(summed(rent) && sampled(rent).is_some());
     (!unsaid).then_some(names)
+}
+
+/// The moment `rent` says its machines were last sampled, in the
+/// wall's milliseconds, or none where it says none that reads: an
+/// empty one is no sample at all (modules/spend-watch/AGENTS.md, Rent).
+fn sampled(rent: &Value) -> Option<i64> {
+    rent["seen"]
+        .as_str()
+        .and_then(|_| clock::ms_of(&rent["seen"]))
 }
 
 /// Whether `rent` holds hours it summed and doesn't say itself unread:
@@ -231,10 +242,7 @@ fn of_now(rent: &Value, now_ms: i64) -> bool {
     if !summed(rent) {
         return false;
     }
-    let seen = rent["seen"]
-        .as_str()
-        .and_then(|_| clock::ms_of(&rent["seen"]));
-    let old = seen.and_then(|seen| now_ms.checked_sub(seen));
+    let old = sampled(rent).and_then(|seen| now_ms.checked_sub(seen));
     old.is_some_and(|old| (-AHEAD_MS..=FRESH_MS).contains(&old))
 }
 

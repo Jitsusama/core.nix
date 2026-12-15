@@ -220,12 +220,14 @@ input pipeline or screen. No unit or running host is installed yet.
   command is run. The host starts either way. A host told no command
   reads that config again at each request its key is resolved for,
   so a machine given its settings after its host started needs no
-  second restart; it says each command it is so told once
-  (commandToldLate), and keeps the first that prints a key until it
-  restarts, so one named wrongly is mended in the config alone. A
-  failed command's own last line reaches the request's failure, said
-  as the command's, only where it is short, plain and doesn't say
-  the command back whole.
+  second restart; it says each command it is so told once, by its
+  program and the count of its words (commandToldLate), keeps the
+  first that prints a key, and reads the config again once the
+  gateway refuses that key, so one named wrongly is mended in the
+  config alone, whether it failed or printed something that was no
+  key. A failed command's own last line reaches the request's
+  failure, said as the command's, only where it is short, plain and
+  doesn't say the command back, whole or from one of its words on.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:
@@ -366,7 +368,8 @@ input pipeline or screen. No unit or running host is installed yet.
   say which setting names one, and never guesses a program. A command
   that fails says its own last line, as the command's, where that is
   at most 200 characters, holds no character a plain line lacks and
-  doesn't say the command back whole; one stopped for running long
+  doesn't say the command back, whole or from one of its words on;
+  one stopped for running long
   says so; one whose program isn't found, whose last line is kept
   back or that ends badly without a word says its program and the
   setting
