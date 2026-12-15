@@ -18,3 +18,5 @@ What `../facts.rs` keeps apart from itself for its length:
   one nobody attends, as the program that would begin it says.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
+- `talked.rs`: how much a machine's cells talked, as another
+  machine's node reads it.
