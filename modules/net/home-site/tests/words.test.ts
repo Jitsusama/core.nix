@@ -17,7 +17,19 @@ import {
   shellWord,
   typedDegrees,
 } from "../words.ts";
-import { AWAY, DECK, DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
+import {
+  AWAY,
+  CONSOLES,
+  DECK,
+  DEN,
+  HALL,
+  house,
+  LIVING,
+  place,
+  RECORDS,
+  renamed,
+  SWITCH,
+} from "./house.ts";
 
 it("says degrees to the tenth with its unit, a minus sign below zero and none at zero", () => {
   assert.equal(degrees(21.9), "21.9\u00a0\u00b0C");
@@ -122,10 +134,38 @@ it("names a device in an address the way the network page does, and reads it bac
 it("reads back an address by a device's id, whatever form it is written in now", () => {
   const alone = house();
   assert.equal(fragmentOf(alone, place(LIVING, alone)), "living-room");
-  assert.equal(namedBy(alone, `#device=${LIVING}`)?.id, LIVING, "its id no longer landed");
+  // The page writes an id's colons as %3A, so a kept link names it so.
+  const written = `#device=${encodeURIComponent(LIVING)}`;
+  assert.equal(namedBy(alone, written)?.id, LIVING, "its id no longer landed");
   const twice = house(renamed(DEN, "Living-Room"));
   assert.equal(namedBy(twice, "#device=living-room"), undefined, "a shared slug landed");
-  assert.equal(namedBy(twice, `#device=${LIVING}`)?.id, LIVING);
+  assert.equal(namedBy(twice, written)?.id, LIVING);
+});
+
+// Net names a switch read without its hardware address by the bare id `switch`, which is a
+// console's slug; that address, the page's own for the console, opened the switch.
+it("reads back an address as the page writes it before a device whose id it is", () => {
+  const closet = { key: "device:switch", kind: "device", id: "switch", name: "Closet" };
+  const read = house([...RECORDS, ...CONSOLES, closet]);
+  assert.equal(fragmentOf(read, place(SWITCH, read)), "switch");
+  assert.equal(namedBy(read, "#device=switch")?.id, SWITCH, "its slug opened another's id");
+  assert.equal(namedBy(read, "#device=closet")?.id, "switch");
+});
+
+// Docked, a console is on by its dock's address, and net adds the Wi-Fi one its id named while
+// it was away to its own (src/sources/eero_consoles.rs).
+it("reads back an address by a console's id away once it is on by its dock's", () => {
+  const dock = "mac:02:00:00:00:00:1a";
+  const docked = CONSOLES.map((each) => ({
+    ...each,
+    key: `device:${dock}`,
+    id: dock,
+    name: "Steam Deck",
+    macs: ["02:00:00:00:00:1a", "02:00:00:00:00:18"],
+  }));
+  const read = house([...RECORDS, ...docked], AWAY);
+  const left = `#device=${encodeURIComponent(DECK)}`;
+  assert.equal(namedBy(read, left)?.id, dock, "the address it was away by opened nothing");
 });
 
 // The network page counts only the devices on the network, and net's finder settles a name

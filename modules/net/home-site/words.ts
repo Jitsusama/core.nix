@@ -3,7 +3,7 @@
 // names one device and no other. Nothing here touches the page, so each is
 // proven in node.
 
-import type { House, Other } from "./model.ts";
+import { type House, heldBy, type Other } from "./model.ts";
 
 /** What a device is named and found by: a place in the house or any other device. */
 type Named = Pick<Other, "id" | "name" | "addresses">;
@@ -209,17 +209,21 @@ function fragmentOf(house: House, device: Named): string {
 }
 
 /**
- * The device an address's fragment names: by its id whatever `fragmentOf` writes now, as the
- * network page's where.ts takes one, since a device's address turns between its slug and its id
- * as a namesake comes and goes, and one written either way must still land; else as
- * `fragmentOf` writes it; or none. No slug holds an id's colon, so the two never meet.
+ * The device an address's fragment names: as `fragmentOf` writes it now, first, since that is
+ * what the page wrote; else by its id, as the network page's where.ts takes one, since a
+ * device's address turns from its id to its slug as a namesake goes; else, for a console docked
+ * since, by the device holding the hardware address the id names, which net adds to a docked
+ * console's own; or none. Net gives some ids no colon (the modem's `modem`, a switch read
+ * without its address `switch`), so an id may be another device's slug, which the order lets
+ * stand. A slug written while a device stood alone lands on neither once a namesake shares it.
  */
 function namedBy(house: House, hash: string): Other | undefined {
   const asked = ASKED.exec(decoded(hash))?.groups?.["named"];
   return asked === undefined
     ? undefined
-    : (house.devices.find((each) => each.id === asked) ??
-        house.devices.find((each) => fragmentOf(house, each) === asked));
+    : (house.devices.find((each) => fragmentOf(house, each) === asked) ??
+        house.devices.find((each) => each.id === asked) ??
+        house.devices.find((each) => heldBy(each, asked)));
 }
 
 /** A fragment decoded, or nothing where it doesn't decode, typed or cut short. */
