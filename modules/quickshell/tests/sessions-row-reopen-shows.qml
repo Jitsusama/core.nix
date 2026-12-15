@@ -180,11 +180,15 @@ ShellRoot {
     }
     // Each record the node tells is stamped past its last, as the node
     // stamps what it tells: one with no stamp is taken as told before.
+    // Its pi is said begun at `started` where a step lays that.
     property int stamped: 0
-    function tells(id, address, more) {
+    function tells(id, address, more, started) {
         stamped += 1;
-        node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine, id, address),
-            more ?? {}, { told: String(stamped).padStart(16, "0") })] });
+        const one = GoToCases.held(Sessions.machine, id, address);
+        if (started !== undefined)
+            one.presence.owner = { startedAt: started };
+        node.tell({ changed: [Object.assign(one, more ?? {},
+            { told: String(stamped).padStart(16, "0") })] });
     }
     // Lays the press of the one due as `id` as made five seconds ago, so
     // no clock is waited on for a key that comes now to read as since
@@ -207,10 +211,10 @@ ShellRoot {
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
         // Its pi began long before the press, as one a hold resumes did:
-        // only a start is held to a pi begun since its press.
-        { path: "a row reopened with two ostioles open, neither on its cell",
-            id: "s-one", address: "ROWONE", more: { presence: { session: "s-one",
-                addresses: ["ROWONE"], owner: { startedAt: 1 } } },
+        // a row's Reopen is not held to a pi begun since its press, as
+        // a start and his words to a new session are.
+        { path: "a row reopened, its pi begun long before, two ostioles open, neither on its cell",
+            id: "s-one", address: "ROWONE", started: 1,
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },
@@ -568,7 +572,9 @@ ShellRoot {
             press: () => Sessions.tell("/sign-in", root.folder, "another"),
             meant: () => ({ raised: [], begun: ["a window of its own"], said: [], shows: [],
                 due: [] }) },
-        { path: "a closed one resumed where it left off", id: "s-resumed", address: "RESUMED",
+        // Nor is a resume held to it: its pi may be one a hold ran on.
+        { path: "a closed one resumed where it left off, its pi begun long before",
+            id: "s-resumed", address: "RESUMED", started: 1,
             press: () => Sessions.resume("s-resumed", "QEST-KEEL", root.folder,
                 folder => root.gone = root.gone.concat([folder])),
             meant: () => root.raisedFor(root.resumed("s-resumed"), "RESUMED",
@@ -725,7 +731,7 @@ ShellRoot {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
                 if (one.untold !== true)
-                    tells(due, one.address, one.more);
+                    tells(due, one.address, one.more, one.started);
             }
             const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()
