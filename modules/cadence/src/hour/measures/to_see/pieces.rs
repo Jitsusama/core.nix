@@ -9,10 +9,12 @@
 //!
 //! Two landings in a row by one session that gave him nothing are one
 //! piece where their merges moved a file in common, the files unlike
-//! changes share left out (`shared`). On the day to 06:47Z on 15
-//! December that folded the fifteen, by then fourteen in the day, to
-//! two pieces and another session's eight mends of one probe to one. It
-//! tells a piece by its place, not by what was meant, so a session that
+//! changes share left out (`shared`). A piece is a chain: each landing
+//! of it shares a file with the one before, and its first and last may
+//! share none, as heads that each mend what the last one left do. In
+//! the day to 07:27Z on 15 December that folded the fifteen, by then
+//! thirteen in the day, to one piece and another session's eight mends
+//! of one probe to one. It tells a piece by its place, not by what was meant, so a session that
 //! lands unlike things in one file reads as one piece. Two things keep
 //! such a session in sight. A piece holds no more than [`PIECE_HOLDS`]
 //! landings, the next beginning another, so no session lands without
@@ -22,26 +24,33 @@
 //! merge isn't known, as one outside core's main, is a piece of its
 //! own.
 //!
-//! A landing that says what it gave him is a piece of its own and ends
-//! the run, as it always did: the quiet landings after it join none of
-//! it, however they chain to it by file, or one page said once would
-//! clear every mend after it and the session's run with them. Mends of
-//! a page he was given are one piece in a row, not none.
+//! A run is a session's pieces back from its newest landing to the
+//! first that says what it gave him, or that he has seen. Either ends
+//! the run and is in no piece of it: the quiet landings after it join
+//! none of it, however they chain to it by file, or one page said or
+//! seen once would clear every mend after it, and a mend of a page he
+//! saw would join the page, make it unseen, and bring back every piece
+//! before it. Mends of a page he was given are one piece in a row, not
+//! none.
 //!
-//! A quiet piece ends the run too once he has seen it: every landing of
-//! it has reached his machine, and he has opened, after that, a look
-//! its session laid on his list, the one record there is of his opening
-//! anything. It is held to when the look was opened and not when it was
-//! laid, since a look pointed at again keeps the time of its first
-//! laying; so a look laid before the piece reached him, on whatever it
-//! was, sees the piece if he opens it after. The launcher marks a look
-//! opened without saying when, and the harness stamps the time within
-//! its next minute, so a look he opened in the minute before a piece's
-//! last change reached him can read as opened after. A look pointed at again
-//! stands unopened, and a look's file goes with its quest, so a piece
-//! seen one hour can count again a later one: the count errs towards
-//! counting. A page he opens by a press leaves no record yet, so such a
-//! piece is seen only by its landing's words.
+//! He has seen a quiet landing once it has reached his machine and he
+//! has opened, after that, a look its session laid on his list, the one
+//! record there is of his opening anything: a look that stands opened,
+//! or that left his list by his opening or answering it (`known`). It
+//! rests on what sessions leave in the looks' folder, which any of them
+//! can write, as the count rests on their landings' own words; each
+//! landing read as seen is said in the hour's journal, so a wrong one
+//! can be found. It is held to when the look
+//! was opened and not when it was laid, since a look pointed at again
+//! keeps the time of its first laying; so a look laid before the
+//! landing reached him, on whatever it was, sees it if he opens it
+//! after. The time read can run a minute late (`known`), so a look he
+//! opened in the minute before a change reached him can read as opened
+//! after. A look pointed at again stands unopened, and a look's file
+//! goes with its quest, so a landing seen one hour can count again a
+//! later one: the count errs towards counting. A page he opens by a
+//! press leaves no record yet, so such a landing is seen only by its
+//! words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -87,7 +96,8 @@ pub struct Known {
 /// Whether `file` is one unlike changes move, which makes no two of
 /// them one piece: a folder's list of checks and a check's description,
 /// a guide, the flake, a program's list of what it builds on and any
-/// lock of one, and the documents, the tree's and a folder's own. A
+/// lock of one, and the documents: the tree's, a folder's own, and a
+/// program's page of what good is, which each of its measures moves. A
 /// file many unlike changes move that is none of these, as a program's
 /// one long source file, still joins them: no list names those, which
 /// is why a piece is said with its landings.
@@ -99,6 +109,7 @@ fn shared(file: &str) -> bool {
         "README.md",
         "flake.nix",
         "Cargo.toml",
+        "good.md",
     ];
     let lock = Path::new(name)
         .extension()
@@ -120,15 +131,16 @@ impl Known {
         one.intersection(other).any(|file| !shared(file))
     }
 
-    /// When the last of `changes` reached his machine, in seconds, if
-    /// every one has.
-    fn all_on(&self, changes: &[String]) -> Option<i64> {
-        changes
-            .iter()
-            .map(|change| self.reached.get(change).copied())
-            .collect::<Option<Vec<i64>>>()?
-            .into_iter()
-            .max()
+    /// Whether Joel has seen the `change` that `by` landed: it has
+    /// reached his machine, and he opened a look of that session's
+    /// after it did.
+    #[must_use]
+    pub fn seen(&self, by: &str, change: &str) -> bool {
+        self.reached.get(change).is_some_and(|on| {
+            self.opened
+                .iter()
+                .any(|look| look.by == by && look.at >= *on)
+        })
     }
 }
 
@@ -141,9 +153,6 @@ pub struct Piece {
     pub newest: i64,
     /// When the note that landed its oldest was sent, in milliseconds.
     pub oldest: i64,
-    /// Whether it is a landing that says what it gave him, which is a
-    /// piece alone.
-    gave: bool,
 }
 
 impl Piece {
@@ -152,7 +161,6 @@ impl Piece {
             changes: vec![landing.change.clone()],
             newest: landing.at,
             oldest: landing.at,
-            gave: landing.gave.words().is_some(),
         }
     }
 
@@ -162,25 +170,10 @@ impl Piece {
     }
 
     /// Whether `older`, which landed straight before its oldest,
-    /// `newer`, is of this piece by what is `known`: both gave him
-    /// nothing, it has room, and their merges moved a file in common.
+    /// `newer`, is of this piece by what is `known`: it has room, and
+    /// their merges moved a file in common.
     fn holds(&self, newer: &Landing, older: &Landing, known: &Known) -> bool {
-        !self.gave
-            && older.gave.words().is_none()
-            && self.changes.len() < PIECE_HOLDS
-            && known.one_piece(&newer.change, &older.change)
-    }
-
-    /// Whether Joel has seen it: every landing of it has reached his
-    /// machine, and he opened a look of its session's, `by`, after the
-    /// last did.
-    fn seen(&self, by: &str, known: &Known) -> bool {
-        known.all_on(&self.changes).is_some_and(|on| {
-            known
-                .opened
-                .iter()
-                .any(|look| look.by == by && look.at >= on)
-        })
+        self.changes.len() < PIECE_HOLDS && known.one_piece(&newer.change, &older.change)
     }
 
     /// The piece as a run's line says it at `now`, in seconds: how many
@@ -247,12 +240,17 @@ impl Row {
     }
 }
 
-/// The pieces `said` makes, newest first: the landings of one session
-/// that say what they gave him, nothing or something, newest first.
-fn pieces(said: &[&Landing], known: &Known) -> Vec<Piece> {
+/// The pieces of the run `said` ends in, newest first: the landings of
+/// the session `by` that say what they gave him, nothing or something,
+/// newest first, as far back as the first that gave him something or
+/// that he has seen.
+fn run(said: &[&Landing], by: &str, known: &Known) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = Vec::new();
     let mut last: Option<&Landing> = None;
-    for landing in said {
+    let quiet = said
+        .iter()
+        .take_while(|one| one.gave.words().is_none() && !known.seen(by, &one.change));
+    for landing in quiet {
         match (pieces.last_mut(), last) {
             (Some(piece), Some(newer)) if piece.holds(newer, landing, known) => {
                 piece.take(landing);
@@ -268,8 +266,8 @@ fn pieces(said: &[&Landing], known: &Known) -> Vec<Piece> {
 /// `landings` in the order they landed, whatever repository each landed
 /// in: his rule is a session's, not a repository's. A landing no line
 /// says anything of is passed over, in no piece and between none. A run
-/// ends at the newest piece that gave him something or that he has
-/// seen, so a session whose newest piece did has none.
+/// ends at the newest landing that gave him something or that he has
+/// seen, so a session whose newest landing did has none.
 #[must_use]
 pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
     let mut streams: BTreeMap<&str, Vec<&Landing>> = BTreeMap::new();
@@ -283,10 +281,7 @@ pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
         .into_iter()
         .map(|(by, said)| Row {
             by: by.to_owned(),
-            pieces: pieces(&said, known)
-                .into_iter()
-                .take_while(|piece| !piece.gave && !piece.seen(by, known))
-                .collect(),
+            pieces: run(&said, by, known),
         })
         .filter(|row| !row.pieces.is_empty())
         .collect();

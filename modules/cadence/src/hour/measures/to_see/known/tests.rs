@@ -160,19 +160,15 @@ fn a_log_is_read_by_its_records_whatever_blank_lines_git_lays_between() {
 
 #[test]
 fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when() {
-    let look = |address: &str, more: &str| {
-        format!(
-            r#"{{"v":1,"id":"a","at":"2026-12-06T09:00:00.000Z","session":"s",
-                "address":"{address}","state":"opened"{more}}}"#
-        )
-    };
     let at_ten = r#","openedAt":"2026-12-06T10:00:00.000Z""#;
+    let stands = format!(r#","state":"opened"{at_ten}"#);
     let texts = [
-        look("WRITER1", at_ten),
-        look("WRITER1", ""),
-        look("OTHER01", at_ten),
-        look("WRITER1", r#","openedAt":"ten""#),
-        look("WRITER1", &format!(r#"{at_ten},"openedBy":"word""#)),
+        a_look("WRITER1", &stands),
+        a_look("WRITER1", r#","state":"opened""#),
+        a_look("OTHER01", &stands),
+        a_look("WRITER1", r#","state":"opened","openedAt":"ten""#),
+        a_look("WRITER1", &format!(r#"{stands},"openedBy":"word""#)),
+        a_look("WRITER1", at_ten),
         "not a look".to_owned(),
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
@@ -183,8 +179,8 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
     assert_eq!(
         opened(&texts, &sessions, ten(1)),
         one,
-        "only the look he opened himself, of a session asked of, with a time that reads, \
-         is one"
+        "only the look he opened himself, of a session asked of, that stands opened \
+         with a time that reads, is one"
     );
     assert_eq!(
         [
@@ -195,6 +191,56 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         ],
         [1, 0, 1, 0],
         "a look dated ahead of the hour was his, or one from before the days read was"
+    );
+}
+
+/// A look's file as the harness writes one, laid at nine by `address`,
+/// with `more` of its fields, each led by a comma.
+fn a_look(address: &str, more: &str) -> String {
+    format!(
+        r#"{{"v":1,"id":"a","at":"2026-12-06T09:00:00.000Z","session":"s",
+            "address":"{address}"{more}}}"#
+    )
+}
+
+#[test]
+fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_off() {
+    let at_ten = r#","openedAt":"2026-12-06T10:00:00.000Z""#;
+    let at_eleven = r#","resolvedAt":"2026-12-06T11:00:00.000Z""#;
+    let left = |how: &str, more: &str| {
+        let more = format!(r#","state":"resolved","how":"{how}"{more}{at_eleven}"#);
+        a_look("WRITER1", &more)
+    };
+    let texts = [
+        // One that only shows, opened in the launcher: resolved as seen
+        // before the harness's clock stamps when it was opened.
+        left("seen", ""),
+        left("answered: Keep It", at_ten),
+        left("seen", &format!(r#"{at_ten},"openedBy":"word""#)),
+        left("merged", at_ten),
+        left("taken back", ""),
+        left("its session ended", at_ten),
+        a_look(
+            "WRITER1",
+            &format!(r#","state":"cleared","how":"cleared by you"{at_ten}{at_eleven}"#),
+        ),
+        a_look(
+            "WRITER1",
+            &format!(r#","state":"expired"{at_ten}{at_eleven}"#),
+        ),
+        a_look("WRITER1", &format!(r#","state":"waiting"{at_ten}"#)),
+    ];
+    let sessions = BTreeSet::from(["WRITER1"]);
+    let at: Vec<i64> = opened(&texts, &sessions, ten(2))
+        .iter()
+        .map(|look| look.at)
+        .collect();
+    assert_eq!(
+        at,
+        [ten(1), ten(0)],
+        "a look resolved as seen wasn't read by when it was resolved, or one he answered \
+         by when he opened it, or one that left his list another way, or by word from \
+         away, was read as opened by him"
     );
 }
 
@@ -227,12 +273,12 @@ fn three() -> Main {
 fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() {
     let main = three();
     let landed = [
-        landing(0, "WRITER1", "core.nix#1", None),
-        landing(1, "OTHER01", "core.nix#2", None),
+        landing(0, "OTHER01", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
         landing(2, "WRITER1", "core.nix#3", None),
         landing(3, "WRITER1", "world#4", None),
-        landing(4, "WRITER1", "core.nix#2", Some("a page")),
-        unsaid(5, "WRITER1", "core.nix#2"),
+        landing(4, "WRITER1", "core.nix#1", Some("a page")),
+        unsaid(5, "WRITER1", "core.nix#1"),
     ];
     let by = |session: &str| {
         vec![Opened {
@@ -251,8 +297,9 @@ fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() 
     // An update built the newest at 5000; his install is at the second.
     let reach = |since: i64| {
         assert_eq!(
-            since, 100,
-            "the journals weren't read from the oldest merge asked of"
+            since, 200,
+            "the journals weren't read from the oldest merge asked of, which another \
+             session's, older, isn't"
         );
         Reach {
             main: main.commits.clone(),
@@ -262,10 +309,59 @@ fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() 
     };
     assert_eq!(
         reached(&landed, &main, &by("WRITER1"), reach),
-        BTreeMap::from([("core.nix#1".to_owned(), 5000)]),
+        BTreeMap::from([("core.nix#2".to_owned(), 6000)]),
         "a quiet change of the session he looked at wasn't asked of by its merge and \
-         its files, or another session's was, or one to the harness reached him with \
-         his install behind it"
+         its files, or another session's was, or one to the harness and a module \
+         reached him with his install behind it"
+    );
+}
+
+#[test]
+fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    mirror(root.path());
+    let now = crate::now_ms() / 1000 + 1;
+    let looks = root.path().join("pi/agentic-harness.pi/looks");
+    fs::create_dir_all(&looks).expect("a folder of looks");
+    let at = Timestamp::from_second(now - 1).expect("a time");
+    let more = format!(r#","state":"opened","openedAt":"{at}""#);
+    fs::write(looks.join("a.json"), a_look("WRITER1", &more)).expect("a look written");
+    let landed = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
+    ];
+    // An update built the first change's merge, and none a later one.
+    let reach = |commits: Vec<String>, since: i64| {
+        assert_eq!(
+            commits.len(),
+            4,
+            "the machine wasn't asked of main's commits"
+        );
+        assert!(
+            (now - 3600..=now).contains(&since),
+            "the machine wasn't read from when the oldest change asked of merged: {since}"
+        );
+        Reach {
+            updates: vec![look(now - 5, &commits[2])],
+            main: commits,
+            moves: Vec::new(),
+        }
+    };
+    let known = read_by(root.path(), root.path(), now, &landed, reach);
+    assert_eq!(
+        known.reached,
+        BTreeMap::from([("core.nix#1".to_owned(), now - 5)]),
+        "what reached his machine wasn't kept as the machine said it of each merge"
+    );
+    assert_eq!(
+        [
+            known.seen("WRITER1", "core.nix#1"),
+            known.seen("WRITER1", "core.nix#2"),
+            known.seen("OTHER01", "core.nix#1"),
+        ],
+        [true, false, false],
+        "a change on his machine, with a look of its session's opened after, wasn't \
+         seen, or one not on it was, or it was seen by another session's look"
     );
 }
 
@@ -282,7 +378,7 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     fs::create_dir_all(&looks).expect("a folder of looks");
     fs::write(
         looks.join("a.json"),
-        r#"{"id":"a","address":"WRITER1","openedAt":"2026-12-06T10:00:00Z"}"#,
+        r#"{"id":"a","address":"WRITER1","state":"opened","openedAt":"2026-12-06T10:00:00Z"}"#,
     )
     .expect("a look written");
     assert_eq!(

@@ -131,7 +131,7 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
                 "main",
             ])
         },
-        || updates_since(now - DAYS * DAY).unwrap_or_default(),
+        || updates_since(now - DAYS * DAY, journalctl).unwrap_or_default(),
     );
     Sources {
         main,
@@ -142,21 +142,25 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     }
 }
 
+/// journalctl run with `asked`, for as long as it takes: the days'
+/// count is read where nothing waits on it.
+fn journalctl(asked: &[&str]) -> std::io::Result<String> {
+    command("journalctl", asked)
+}
+
 /// update-to-main's journal of each update's end since `since`, in
-/// seconds, as [`records::parse_looks`] reads it.
-fn updates_since(since: i64) -> std::io::Result<String> {
-    command(
-        "journalctl",
-        &[
-            "-u",
-            "update-to-main.service",
-            &format!("--since=@{since}"),
-            "-o",
-            "short-unix",
-            "--no-pager",
-            "--grep=\"step\":\"(done|unchanged)\"",
-        ],
-    )
+/// seconds, as [`records::parse_looks`] reads it; `run` runs journalctl
+/// with the arguments given.
+fn updates_since<R>(since: i64, run: impl FnOnce(&[&str]) -> R) -> R {
+    run(&[
+        "-u",
+        "update-to-main.service",
+        &format!("--since=@{since}"),
+        "-o",
+        "short-unix",
+        "--no-pager",
+        "--grep=\"step\":\"(done|unchanged)\"",
+    ])
 }
 
 /// Runs a source's three commands at once, since each waits on the disk

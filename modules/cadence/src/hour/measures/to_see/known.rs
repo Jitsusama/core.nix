@@ -123,27 +123,54 @@ fn main_read(core: &Path, now: i64) -> Main {
     }
 }
 
-/// The looks he opened himself among `texts`, each a look's file as it
-/// reads, that one of `sessions` laid, with when he opened each: those
-/// opened in the days read to `now`, in seconds, since an older one
-/// sees no piece of them, and one dated ahead is no record of his. A
-/// look opened by word from away says he read of it, not that he saw
-/// the piece on his machine, so it is none; nor is one kept before
-/// looks said when, or one whose time doesn't read.
+/// When he opened `look` on his own screen, as its file says it; none
+/// where he didn't, or it says no time. Only a look that stands opened,
+/// or that left his list by his opening or answering it, is one: any
+/// session can write the folder, and a look cleared, expired or taken
+/// back with a time on it never showed him anything. A look opened by
+/// word from away says he read of it, not that he saw the piece on his
+/// machine, so it is none either.
+///
+/// The launcher marks a look opened without a time, and the harness's
+/// each-minute clock then stamps one on a look that waits on his
+/// answer, but first resolves as seen a look that only shows, which so
+/// never gets one (`leaveSeenLooks`, then `stampOpenedLooks`). Such a
+/// look is read by when it was resolved. Either time can run a minute
+/// after his press.
+fn opened_at(look: &Value) -> Option<&str> {
+    let word = |name: &str| look.get(name).and_then(Value::as_str);
+    if word("openedBy") == Some("word") {
+        return None;
+    }
+    match word("state")? {
+        "opened" => word("openedAt"),
+        "resolved" => {
+            let how = word("how")?;
+            let his = how == "seen" || how.starts_with("answered: ");
+            word("openedAt")
+                .or_else(|| word("resolvedAt"))
+                .filter(|_| his)
+        }
+        _ => None,
+    }
+}
+
+/// The looks he opened himself ([`opened_at`]) among `texts`, each a
+/// look's file as it reads, that one of `sessions` laid, with when he
+/// opened each: those opened in the days read to `now`, in seconds,
+/// since an older one sees no landing of them, and one dated ahead is
+/// no record of his. One whose time doesn't read is none.
 fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> Vec<Opened> {
     texts
         .iter()
         .filter_map(|text| {
             let look: Value = serde_json::from_str(text).ok()?;
             let by = look.get("address")?.as_str()?;
-            let at: Timestamp = look.get("openedAt")?.as_str()?.parse().ok()?;
+            let at: Timestamp = opened_at(&look)?.parse().ok()?;
             let at = at.as_second();
-            let his = look.get("openedBy").and_then(Value::as_str) != Some("word");
-            (his && sessions.contains(by) && (now - READ - SLACK..=now).contains(&at)).then(|| {
-                Opened {
-                    by: by.to_owned(),
-                    at,
-                }
+            (sessions.contains(by) && (now - READ - SLACK..=now).contains(&at)).then(|| Opened {
+                by: by.to_owned(),
+                at,
             })
         })
         .collect()
@@ -181,10 +208,22 @@ fn reached(
 }
 
 /// What the machine knows of `landings` at `now`, in seconds: from
-/// core's mirror in cadence's `folder`, and the looks under
-/// `state_home`.
+/// core's mirror in cadence's `folder`, the looks under `state_home`,
+/// and the machine's two journals.
 #[must_use]
 pub fn read(folder: &Path, state_home: &Path, now: i64, landings: &[Landing]) -> Known {
+    read_by(folder, state_home, now, landings, Reach::read)
+}
+
+/// [`read`], with `reach` reading when main's commits, newest first,
+/// reached the machine since a time, in seconds.
+fn read_by(
+    folder: &Path,
+    state_home: &Path,
+    now: i64,
+    landings: &[Landing],
+    reach: impl FnOnce(Vec<String>, i64) -> Reach,
+) -> Known {
     // Only a session with a landing that said nothing can have a run.
     let quiet: BTreeSet<&str> = landings
         .iter()
@@ -207,9 +246,9 @@ pub fn read(folder: &Path, state_home: &Path, now: i64, landings: &[Landing]) ->
         |texts| opened(&texts, &quiet, now),
     );
     let reached = reached(landings, &main, &opened, |since| {
-        Reach::read(main.commits.clone(), since)
+        reach(main.commits.clone(), since)
     });
-    Known {
+    let known = Known {
         moved: main
             .merged
             .into_iter()
@@ -217,6 +256,32 @@ pub fn read(folder: &Path, state_home: &Path, now: i64, landings: &[Landing]) ->
             .collect(),
         reached,
         opened,
+    };
+    say_seen(landings, &known);
+    known
+}
+
+/// Says in the hour's journal each quiet landing read as seen, with
+/// when it reached him and the look that saw it. A landing seen ends
+/// its session's run without a word on the card, so a wrong one could
+/// otherwise not be found.
+fn say_seen(landings: &[Landing], known: &Known) {
+    let quiet = landings
+        .iter()
+        .filter(|one| one.gave.said() && one.gave.words().is_none());
+    for one in quiet {
+        let Some(on) = known.reached.get(&one.change) else {
+            continue;
+        };
+        let looks = known.opened.iter().filter(|look| look.by == one.by);
+        if let Some(look) = looks.map(|look| look.at).filter(|at| at >= on).min() {
+            eprintln!(
+                "cadence: {} by {} is read as seen, so it ends that session's run: it reached \
+                 his machine at {on} and he opened a look of that session's at {look}, in \
+                 seconds",
+                one.change, one.by
+            );
+        }
     }
 }
 

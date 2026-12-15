@@ -33,7 +33,7 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     let landed = [
         landing(0, "GATE01", "core.nix#1", Some("A page shows the rooms")),
         landing(90, "GATE01", "core.nix#2", None),
-        landing(105, "GATE01", "harness#3", None),
+        landing(105, "GATE01", "core.nix#3", None),
         landing(110, "OTHER1", "harness#9", Some("A key opens the list")),
     ];
     let lines = [
@@ -48,7 +48,7 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
         String::new(),
         "SESSION  IN A ROW  PIECES".to_owned(),
         format!(
-            "GATE01{}2  1 landing 15 min ago (harness#3); 1 landing 30 min ago (core.nix#2)",
+            "GATE01{}2  1 landing 15 min ago (core.nix#3); 1 landing 30 min ago (core.nix#2)",
             " ".repeat(10)
         ),
         String::new(),
@@ -62,14 +62,14 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     );
     // Where the machine knows the two moved one file, they are one piece.
     let one_place = pieces::Known {
-        moved: ["harness#3", "core.nix#2"]
+        moved: ["core.nix#3", "core.nix#2"]
             .map(|change| (change.to_owned(), ["x/a.rs".to_owned()].into()))
             .into(),
         ..pieces::Known::default()
     };
     let mut as_one = lines.to_vec();
     as_one[8] = format!(
-        "GATE01{}1  2 landings begun 30 min ago (harness#3, core.nix#2)",
+        "GATE01{}1  2 landings begun 30 min ago (core.nix#3, core.nix#2)",
         " ".repeat(10)
     );
     assert_eq!(

@@ -115,26 +115,50 @@ fn a_file_unlike_changes_share_makes_no_piece() {
         "harness/pnpm-lock.yaml",
         "harness/package.json",
         "modules/a/Cargo.toml",
+        "modules/cadence/good.md",
     ] {
-        let landed = [
-            landing(0, "WRITER1", "core.nix#1", None),
-            landing(1, "WRITER1", "core.nix#2", None),
-        ];
-        let known = moving(&[
-            ("core.nix#1", &[file, "modules/a/a.rs"]),
-            ("core.nix#2", &[file, "modules/b/b.rs"]),
-        ]);
         assert_eq!(
-            held(&rows(&landed, &known)),
+            by_one(file),
             [1, 1],
             "two changes were one piece by {file} alone"
         );
     }
+    // Named like one of them, and a file of one place all the same.
+    for file in [
+        "modules/a/docs.rs",
+        "modules/a/mydocs/a.rs",
+        "modules/a/lock.rs",
+        "modules/a/a.locked",
+        "modules/a/my-flake.nix",
+        "modules/a/Cargo.toml.rs",
+        "modules/a/good.md.rs",
+    ] {
+        assert_eq!(
+            by_one(file),
+            [2],
+            "{file} was read as a file unlike changes share, by a part of its name"
+        );
+    }
+}
+
+/// How the landings of two changes in a row are held, where their
+/// merges moved `file` and nothing else in common.
+fn by_one(file: &str) -> Vec<usize> {
+    let landed = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
+    ];
+    let known = moving(&[
+        ("core.nix#1", &[file, "modules/a/a.rs"]),
+        ("core.nix#2", &[file, "modules/b/b.rs"]),
+    ]);
+    held(&rows(&landed, &known))
 }
 
 #[test]
 fn a_piece_is_told_by_the_landing_before_it_and_not_by_one_further_back() {
-    // The third moved what the first did, with another's between.
+    // The third moved what the first did, with the session's own second,
+    // which moved another file, between them.
     let landed = [
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
@@ -149,6 +173,25 @@ fn a_piece_is_told_by_the_landing_before_it_and_not_by_one_further_back() {
         held(&rows(&landed, &known)),
         [1, 1, 1],
         "a landing joined one it didn't land straight after"
+    );
+    // Each of four shares a file with the one before, the first and the
+    // last none: heads that each mend what the last one left.
+    let landed = [
+        landed[0].clone(),
+        landed[1].clone(),
+        landed[2].clone(),
+        landing(3, "WRITER1", "core.nix#4", None),
+    ];
+    let chain = moving(&[
+        ("core.nix#1", &["a.rs"]),
+        ("core.nix#2", &["a.rs", "b.rs"]),
+        ("core.nix#3", &["b.rs", "c.rs"]),
+        ("core.nix#4", &["c.rs"]),
+    ]);
+    assert_eq!(
+        held(&rows(&landed, &chain)),
+        [4],
+        "a chain of landings, each sharing a file with the one before, wasn't one piece"
     );
 }
 
@@ -242,15 +285,14 @@ fn a_landing_that_didnt_say_is_in_no_piece_and_parts_none() {
     );
 }
 
-/// What is known of one piece of two changes, each reached at so many
-/// hours after ten where it has, with a look of `by`'s that he opened
+/// `known`, with each of `reached` a change and how many hours after
+/// ten it reached his machine, and a look of `by`'s that he opened
 /// `opened` hours after ten.
-fn reached(first: Option<i64>, second: Option<i64>, by: &str, opened: i64) -> Known {
+fn looked(mut known: Known, reached: &[(&str, i64)], by: &str, opened: i64) -> Known {
     let at = |hours: i64| TEN / 1000 + hours * 3600;
-    let mut known = moving(&[("core.nix#1", &["a.rs"]), ("core.nix#2", &["a.rs"])]);
-    known.reached = [("core.nix#1", first), ("core.nix#2", second)]
-        .into_iter()
-        .filter_map(|(change, hours)| Some((change.to_owned(), at(hours?))))
+    known.reached = reached
+        .iter()
+        .map(|(change, hours)| ((*change).to_owned(), at(*hours)))
         .collect();
     known.opened = vec![Opened {
         by: by.to_owned(),
@@ -259,50 +301,105 @@ fn reached(first: Option<i64>, second: Option<i64>, by: &str, opened: i64) -> Kn
     known
 }
 
-#[test]
-fn a_piece_on_his_machine_is_seen_once_he_opens_a_look_of_its_sessions() {
-    let landed = [
-        landing(0, "WRITER1", "core.nix#1", None),
-        landing(1, "WRITER1", "core.nix#2", None),
-    ];
-    let seen = |known: &Known| rows(&landed, known).is_empty();
-    assert!(
-        seen(&reached(Some(2), Some(3), "WRITER1", 3)),
-        "a piece all on his machine, with a look opened then, wasn't seen"
-    );
-    assert!(
-        !seen(&reached(Some(2), Some(3), "WRITER1", 2)),
-        "a look opened before the piece's last landing reached him saw it"
-    );
-    assert!(
-        !seen(&reached(Some(2), None, "WRITER1", 9)),
-        "a piece not all on his machine was seen"
-    );
-    assert!(
-        !seen(&reached(Some(2), Some(3), "OTHER01", 4)),
-        "another session's look saw the piece"
-    );
-    let mut unopened = reached(Some(2), Some(3), "WRITER1", 4);
-    unopened.opened.clear();
-    assert!(!seen(&unopened), "a piece was seen with no look opened");
+/// What is known of two changes to one file, each reached at so many
+/// hours after ten where it has, with a look as [`looked`] makes it.
+fn reached(first: Option<i64>, second: Option<i64>, by: &str, opened: i64) -> Known {
+    let reached: Vec<(&str, i64)> = [("core.nix#1", first), ("core.nix#2", second)]
+        .into_iter()
+        .filter_map(|(change, hours)| Some((change, hours?)))
+        .collect();
+    let known = moving(&[("core.nix#1", &["a.rs"]), ("core.nix#2", &["a.rs"])]);
+    looked(known, &reached, by, opened)
 }
 
 #[test]
-fn a_piece_seen_ends_the_run_and_the_pieces_after_it_still_count() {
+fn a_landing_on_his_machine_is_seen_once_he_opens_a_look_of_its_sessions() {
     let landed = [
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
-        landing(60, "WRITER1", "core.nix#3", None),
-        landing(61, "WRITER1", "core.nix#4", None),
     ];
-    let mut known = reached(Some(2), Some(3), "WRITER1", 4);
-    known
-        .moved
-        .extend(moving(&[("core.nix#3", &["b.rs"]), ("core.nix#4", &["c.rs"])]).moved);
+    // How many landings each piece of the session's run holds, if any.
+    let run = |known: &Known| -> Vec<usize> {
+        let rows = rows(&landed, known);
+        if rows.is_empty() {
+            Vec::new()
+        } else {
+            held(&rows)
+        }
+    };
+    assert_eq!(
+        run(&reached(Some(2), Some(3), "WRITER1", 3)),
+        [0; 0],
+        "the newest landing, on his machine with a look opened then, wasn't seen"
+    );
+    assert_eq!(
+        run(&reached(Some(2), Some(3), "WRITER1", 2)),
+        [1],
+        "a look opened before the newest landing reached him saw it, or the older one \
+         it did see was still in the run"
+    );
+    assert_eq!(
+        run(&reached(Some(2), None, "WRITER1", 9)),
+        [1],
+        "a landing not on his machine was seen, or the one before it, seen, was still \
+         in the run"
+    );
+    assert_eq!(
+        run(&reached(Some(2), Some(3), "OTHER01", 4)),
+        [2],
+        "another session's look saw a landing"
+    );
+    let mut unopened = reached(Some(2), Some(3), "WRITER1", 4);
+    unopened.opened.clear();
+    assert_eq!(
+        run(&unopened),
+        [2],
+        "a landing was seen with no look opened"
+    );
+}
+
+#[test]
+fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
+    // Two unlike landings, then a page in two, all quiet; then, hours
+    // on, a mend of the page and a landing elsewhere. The page's two
+    // reached him and he opened a look after: nothing else has.
+    let landed = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
+        landing(2, "WRITER1", "core.nix#3", None),
+        landing(3, "WRITER1", "core.nix#4", None),
+        landing(300, "WRITER1", "core.nix#5", None),
+        landing(301, "WRITER1", "core.nix#6", None),
+    ];
+    let known = looked(
+        moving(&[
+            ("core.nix#1", &["r.rs"]),
+            ("core.nix#2", &["q.rs"]),
+            ("core.nix#3", &["page.qml"]),
+            ("core.nix#4", &["page.qml"]),
+            ("core.nix#5", &["page.qml"]),
+            ("core.nix#6", &["b.rs"]),
+        ]),
+        &[("core.nix#3", 2), ("core.nix#4", 3)],
+        "WRITER1",
+        4,
+    );
+    assert!(
+        rows(&landed[..4], &known).is_empty(),
+        "a session whose newest landing he has seen had a run, of the unseen ones \
+         before it"
+    );
+    let mended = rows(&landed[..5], &known);
+    assert_eq!(
+        (held(&mended), mended[0].pieces[0].changes.as_slice()),
+        ([1].to_vec(), &["core.nix#5".to_owned()][..]),
+        "a quiet mend of a page he has seen joined the page and made it unseen, or \
+         brought back the landings the page had cut off"
+    );
     assert_eq!(
         held(&rows(&landed, &known)),
         [1, 1],
-        "a piece he saw didn't end the run, or took the newer pieces with it"
+        "the landings after one he has seen didn't each count"
     );
 }
 

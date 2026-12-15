@@ -7,19 +7,34 @@
 //! didn't read hasn't. That is stricter than the days' count of what
 //! reached him ([`super::reached`]), which counts each change once, by
 //! the first way it came: here a piece read as on his machine too soon
-//! is a piece read as seen, and a session's run dropped from the card.
+//! is a landing read as seen, and a session's run dropped from the card.
 //!
 //! The hour reads no journal for its mains, since ten days of the two
 //! journals filled its memory (`axes/repository.rs`). These are read one
-//! after the other, each once, from no earlier than the oldest merge
-//! asked of, and only in an hour with something to ask.
+//! after the other, each once and within [`READ_WITHIN`], from no
+//! earlier than the oldest merge asked of, two days and an hour back at
+//! most, and only in an hour with something to ask. What such a read
+//! takes of the hour's memory on the laptop hasn't been measured.
 
 use std::collections::BTreeSet;
-use std::io;
+use std::time::Duration;
 
 use super::mirror::{self, IN_CORE};
 use super::{built, updates_since};
 use crate::records::{self, Look};
+use crate::units::journal::answered;
+use crate::watch::down::ended;
+
+/// How long the hour waits for journalctl's reading of one of the two
+/// journals before reading it as unread, as it does for the relay's
+/// (`hour/measures/way_out/relay.rs`): a journalctl held on a journal's
+/// file would else hold the card until the hour's unit is ended, half
+/// an hour on.
+const READ_WITHIN: Duration = Duration::from_secs(60);
+
+/// Where journalctl's own word of a read that failed is: it writes it
+/// to the hour's journal itself, so it isn't read here to be said again.
+const WHY: &[u8] = b"it says why itself, in the line before this";
 
 /// What says when a merge of core's main reached the laptop.
 #[derive(Debug, Default)]
@@ -32,16 +47,39 @@ pub struct Reach {
     pub(crate) moves: Vec<Look>,
 }
 
+/// What journalctl answers to `asked` within [`READ_WITHIN`], by `run`,
+/// which runs it and gives the code it exited with and what it wrote:
+/// no line where its match found none, which it says by a failure's
+/// code, and why where it didn't read, as the tick tells the two
+/// ([`answered`]). Its own complaints go to cadence's journal as it
+/// says them.
+fn journal(
+    asked: &[&str],
+    run: impl FnOnce(&[&str]) -> std::io::Result<(Option<i32>, String)>,
+) -> Result<String, String> {
+    let (code, said) = run(asked).map_err(|error| error.to_string())?;
+    let asked: Vec<String> = asked.iter().map(|one| (*one).to_owned()).collect();
+    answered(&asked, code, said.as_bytes(), WHY)
+}
+
+/// journalctl run with `asked`, stopped after [`READ_WITHIN`].
+fn within(asked: &[&str]) -> std::io::Result<(Option<i32>, String)> {
+    ended("journalctl", asked, READ_WITHIN)
+}
+
 /// The looks `journal` holds as `read` reads them; none, said why, where
-/// it gave nothing. journalctl fails the same way where it finds no
-/// line as where it can't read, so the two are said as one.
-fn looks(what: &str, journal: io::Result<String>, read: impl Fn(&str) -> Vec<Look>) -> Vec<Look> {
+/// it wasn't read. One read that holds no line is said by nothing.
+fn looks(
+    what: &str,
+    journal: Result<String, String>,
+    read: impl Fn(&str) -> Vec<Look>,
+) -> Vec<Look> {
     match journal {
         Ok(journal) => read(&journal),
         Err(error) => {
             eprintln!(
-                "cadence: {what} gave nothing, unread or holding none since the oldest merge \
-                 asked of, so no piece that waits on one is read as seen this hour: {error}"
+                "cadence: {what} wasn't read, so no landing that waits on it is read as seen \
+                 this hour: {error}"
             );
             Vec::new()
         }
@@ -59,12 +97,12 @@ impl Reach {
             main,
             updates: looks(
                 "update-to-main's journal",
-                updates_since(since),
+                updates_since(since, |asked| journal(asked, within)),
                 records::parse_looks,
             ),
             moves: looks(
                 "pi-packages' journal of his install's moves",
-                mirror::moved_since(since),
+                mirror::moved_since(since, |asked| journal(asked, within)),
                 mirror::moves,
             ),
         }
@@ -131,6 +169,57 @@ mod tests {
 
     fn files(moved: &[&str]) -> BTreeSet<String> {
         moved.iter().map(|file| (*file).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_journal_whose_match_found_none_is_no_line_and_one_unread_says_why() {
+        let run = |code: Option<i32>, said: &'static str| {
+            move |_: &[&str]| -> std::io::Result<(Option<i32>, String)> {
+                Ok((code, said.to_owned()))
+            }
+        };
+        // Each journal as the hour asks for it, from 100 seconds on.
+        let asks = [
+            updates_since(100, |asked| asked.join(" ")),
+            mirror::moved_since(100, |asked| asked.join(" ")),
+        ];
+        assert!(
+            asks.iter()
+                .all(|asked| asked.contains(" --since=@100 ") && asked.contains(" --grep=")),
+            "a journal wasn't asked from the time given, or by a match, without which one \
+             that holds no line reads as unread: {asks:?}"
+        );
+        let moved = |code, said| {
+            mirror::moved_since(100, |asked| journal(asked, run(code, said)))
+                .map(|journal| mirror::moves(&journal).len())
+        };
+        let a_move = "1795810200.5 host pi-packages[7]: agentic-harness.pi: moved from \
+                      1111111 to 2222222\n";
+        assert_eq!(
+            (moved(Some(0), a_move), moved(Some(1), "-- No entries --\n")),
+            (Ok(1), Ok(0)),
+            "a journal's lines weren't read, or one whose match found none was unread"
+        );
+        let failed = moved(Some(1), "");
+        assert!(
+            failed.as_ref().is_err_and(|why| why.contains("exited 1")),
+            "a journal that didn't read was read as holding no line: {failed:?}"
+        );
+        let stopped = journal(&["--grep=a"], |_| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "journalctl took over 60s",
+            ))
+        });
+        assert_eq!(
+            stopped.clone(),
+            Err("journalctl took over 60s".to_owned()),
+            "a journal stopped at its deadline didn't say so"
+        );
+        assert!(
+            looks("a journal", stopped, mirror::moves).is_empty(),
+            "a journal that didn't read held a look"
+        );
     }
 
     #[test]

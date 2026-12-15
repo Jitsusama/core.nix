@@ -770,10 +770,16 @@ fn a_notices_body_is_kept_from_markup_and_a_slow_node_is_stopped() {
         Err(io::ErrorKind::TimedOut),
         "a node that wouldn't answer held the tick"
     );
+    let (five, said) = (Duration::from_secs(5), "said\n".to_owned());
+    let failed = ["-c", "echo said; exit 3"];
     assert_eq!(
-        answer(&shell, &["-c", "echo said"], Duration::from_secs(5)).ok(),
-        Some("said\n".to_owned()),
-        "a node's answer wasn't read"
+        (
+            answer(&shell, &["-c", "echo said"], five).ok(),
+            ended(&shell, &failed, five).ok(),
+            answer(&shell, &failed, five).ok(),
+        ),
+        (Some(said.clone()), Some((Some(3), said)), None),
+        "a node's answer or a failure's code and words weren't read, or a failure was an answer"
     );
     // A child the node left behind holds its output open past its end.
     let began = Instant::now();

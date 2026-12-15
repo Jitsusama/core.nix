@@ -903,8 +903,8 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
 /// his rule, what a piece is, where he sees them, and what closes it,
 /// since nothing the orchestrator fixes itself brings the figure in: a
 /// session named lands something for him, he opens a look that session
-/// laid after every change of its newest piece has reached his machine,
-/// or its run leaves the day.
+/// laid after its newest landing has reached his machine, or its run
+/// leaves the day.
 fn landings_asked(m: &Measure, says: String) -> Filed {
     let runs = m
         .behind
@@ -920,14 +920,14 @@ fn landings_asked(m: &Measure, says: String) -> Filed {
         names: Vec::new(),
         text: format!(
             "cadence hour: too many pieces in a row, and yours to steer: {says}. Past it: \
-             {runs}. A piece is one landing, or a session's quiet landings in a row whose \
-             merges moved a file in common, so a chain of changes to one place counts once, \
-             up to {holds} landings. `cadence landed` on this \
-             machine lists each landing and what it gave him. Please have each session named \
+             {runs}. A piece is one landing, or a session's quiet landings in a row, each \
+             merge moving a file the one before did, so a chain of changes to one place \
+             counts once, up to {holds} landings. `cadence landed` on this machine lists \
+             each landing and what it gave him. Please have each session named \
              land next something he can see or use, saying what after `For the person:` in \
              its landing's line. It closes by itself once no session's run is past {most}: \
-             when one lands something for him, he opens a look that session laid after every \
-             change of its newest piece has reached his machine, or its run leaves the day."
+             when one lands something for him, he opens a look that session laid after its \
+             newest landing has reached his machine, or its run leaves the day."
         ),
         says,
     }
@@ -2157,13 +2157,13 @@ mod tests {
                      (core.nix#1)\"."
                 )
                 && text.contains(
-                    "A piece is one landing, or a session's quiet landings in a row whose \
-                     merges moved a file in common"
+                    "A piece is one landing, or a session's quiet landings in a row, each \
+                     merge moving a file the one before did"
                 )
                 && text.contains("counts once, up to 15 landings.")
                 && text.contains(
-                    "he opens a look that session laid after every change of its newest piece \
-                     has reached his machine"
+                    "he opens a look that session laid after its newest landing has reached \
+                     his machine"
                 )
                 && text.contains("`cadence landed` on this machine lists each landing")
                 && text.contains("It closes by itself once no session's run is past 2:")

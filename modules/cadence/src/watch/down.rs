@@ -588,6 +588,21 @@ impl Tell {
 /// still running after `within`, when it's stopped. Its own complaints go
 /// to cadence's journal as it says them, so a failure says why.
 pub fn answer(program: &str, args: &[&str], within: Duration) -> io::Result<String> {
+    match ended(program, args, within)? {
+        (Some(0), said) => Ok(said),
+        _ => Err(io::Error::other(format!(
+            "{program} {} failed",
+            args.join(" ")
+        ))),
+    }
+}
+
+/// What `program` prints given `args` and the code it exited with, none
+/// where a signal ended it, for a caller whose program says something by
+/// a code but nought, as journalctl does of a match that found nothing;
+/// an error when it can't be run or is still running after `within`,
+/// when it's stopped.
+pub fn ended(program: &str, args: &[&str], within: Duration) -> io::Result<(Option<i32>, String)> {
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
@@ -630,14 +645,7 @@ pub fn answer(program: &str, args: &[&str], within: Duration) -> io::Result<Stri
             ),
         )
     })??;
-    if status.success() {
-        Ok(said)
-    } else {
-        Err(io::Error::other(format!(
-            "{program} {} failed",
-            args.join(" ")
-        )))
-    }
+    Ok((status.code(), said))
 }
 
 /// What each of `realms`' nodes says of its machines, read once a tick for

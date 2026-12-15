@@ -197,24 +197,30 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `landings-nothing-to-see`
 - Target: 2 pieces in a row, by one session in the last day, that gave him nothing to see. A
-  piece is one landing, or the session's landings in a row that gave him nothing and whose
-  merges moved a file in common, so a chain of small changes to one place counts once. A
-  piece holds at most 15 landings, the length of the chain that was ruled one piece on 15
-  December, so a session that never leaves one file begins another piece with its sixteenth.
+  piece is one landing, or the session's landings in a row that gave him nothing, each merge
+  moving a file the one before did, so a chain of small changes to one place counts once
+  though its first and last share no file. A piece holds at most 15 landings, the length of
+  the chain that was ruled one piece on 15 December. Pieces fill from the newest landing
+  back, so a session that never leaves one file has another piece for every fifteen, the
+  oldest holding what is left over.
   The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
-  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, and anything in a `docs` or
-  `check-descriptions` folder. A file many unlike changes move that is none of those still
-  joins them, which is why the line says each piece's landings and how long ago it began.
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, a program's `good.md`, and anything
+  in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
+  of those still joins them, which is why the line says each piece's landings and how long
+  ago it began.
   Only core's merges are read, from the mirror cadence keeps, so a change of another
   repository is a piece of its own, and so is every landing in an hour the mirror doesn't
-  read. A landing that gave him something is
-  a piece of its own and ends the run; the quiet mends after it are a piece in a row, not
-  part of it. A run ends too at a piece he saw: every change of it had reached his machine,
-  one to the harness's folder by his install's move and any other by a system update, and
-  after that he opened, on his own screen, a look its session laid. A look opened by word
-  from away sees nothing, and what he pressed in the launcher is not yet kept, so a piece he
-  saw only there still counts. A piece seen one hour can count again a later one, once the
-  look's file is gone or the look is pointed at again: the line errs towards counting. The
+  read. A landing that gave him something
+  ends the run and is in no piece of it; the quiet mends after it are a piece in a row, not
+  part of it. A run ends too at the newest landing he has seen: it had reached his machine,
+  what it moved in the harness's folder by his install's move and the rest by a system
+  update, and after that he opened, on his own screen, a look its session laid. The look is
+  one that stands opened, or that left his list by his opening or answering it, on this
+  machine or carried from another of his; one cleared, expired or taken back is none, nor is
+  one opened by word from away. A page he opens by a press that is no look leaves no record
+  yet, so a landing he saw only there still counts. A landing seen one hour can count again
+  a later one, once the look's file is gone or the look is pointed at again: the line errs
+  towards counting. Each landing read as seen is said in the hour's journal. The
   card names the runs past the rule, and `cadence landed` lists every run. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
