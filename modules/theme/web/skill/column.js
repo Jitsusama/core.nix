@@ -17,7 +17,7 @@
   if (typeof seen?.lines !== "function") {
     return ["this probe run after seen.js, which measures each box for it: nothing was measured"];
   }
-  const { framed, laid } = seen;
+  const { edged, framed, laid, unpainted } = seen;
   const page = document;
   const root = page.documentElement;
   if (root.dataset.kind === "interface") {
@@ -169,7 +169,7 @@
       } else if (child.matches(pictures) || (inLine && !blocky(child)) || box.width <= 1) {
         // A mark, a run of words in a line, or what is kept for a screen reader.
       } else if (button(child) && !opened.has(child)) {
-        block("a frame", framed(child) || painted(style) ? box : contentOf(child));
+        block("a frame", ownEdges(child, style) ? box : contentOf(child));
       } else if (table || (scrolling && tabled(child))) {
         block("a table");
       } else if (scrolling) {
@@ -235,12 +235,15 @@
   // What one line draws: words' own two ends, unless they stand beside
   // a drawing in one block, and the box of a button or a chip. A button
   // is a control that holds one line and no block, whatever lays out its
-  // mark and its label, and one that draws no frame, a picture behind it
-  // counted as one, is read inside its padding, where they stand. A chip
-  // is a frame that holds the same and is as wide as it would be left to
-  // itself, its mark counted: a framed note set to a width of its own, a
-  // least one too, is a frame. That width is asked through the box's
-  // style, which is put back to the letter with no motion begun.
+  // mark and its label, and one that draws no frame is read inside its
+  // padding, where they stand. A picture behind it is a frame, and so is
+  // a ring or a shadow it draws while it holds no focus: one drawn under
+  // focus may be kept for that alone, and is none. A chip is a frame
+  // that holds the same and is as wide as it would be left to itself and
+  // no wider, its mark counted: a framed note set to a width of its own,
+  // a least one too, is a frame. That width is asked through the box's
+  // style, which is put back to the letter with no motion begun; a box
+  // with no style to ask through is a frame.
   const controls = "a, button, summary, label";
   const bare = (element) => {
     const held = [];
@@ -248,9 +251,20 @@
     return held.every((one) => one.own !== undefined) && lineOf(element) !== undefined;
   };
   const button = (element) => element.matches(controls) && bare(element);
-  const painted = (style) => style.backgroundImage !== "none";
+  const ringed = (style) =>
+    style.boxShadow !== "none" ||
+    (style.outlineStyle !== "none" &&
+      Number.parseFloat(style.outlineWidth) > 0 &&
+      !unpainted.includes(style.outlineColor));
+  const ownEdges = (control, style) =>
+    edged(style) ||
+    style.backgroundImage !== "none" ||
+    (!control.matches(":focus") && ringed(style));
   const free = { transition: "none", "inline-size": "max-content", "min-inline-size": "0" };
   const hugs = (element, box) => {
+    if (element.style === undefined) {
+      return false;
+    }
     const was = element.getAttribute("style");
     for (const [name, value] of Object.entries(free)) {
       element.style.setProperty(name, value, "important");

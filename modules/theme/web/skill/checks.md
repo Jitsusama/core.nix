@@ -87,7 +87,8 @@ through axe-core and its own console.
    is set in, unless a drawing stands in the same block; a button, a
    link or a label that holds one line is one line too, whatever lays
    out its mark and its label, read inside its padding where it draws
-   no frame, a picture behind it counted as one and an outline as none,
+   no frame, a picture behind it counted as one, and a ring or a shadow
+   too where it draws one while it holds no focus,
    and so is a framed line no wider than
    it would be left to itself, its mark counted, where a note set to a
    width of its own, a least one too, is a frame however short its
