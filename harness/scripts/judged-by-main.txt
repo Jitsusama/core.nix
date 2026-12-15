@@ -39,8 +39,10 @@
 # - merge-gate.sh judges the counts over what git makes of main and
 #   the head (`merge-tree`), and gate-objects.sh refuses a head by
 #   that same merge, so a file main changed is counted beside the
-#   head's own. Biome is judged over the head's own files, and reads
-#   of main only the configs and plugins named below.
+#   head's own. The test files it finds taken out are read off that
+#   merge too, against main's whole tree. Biome is judged over the
+#   head's own files, and reads of main only the configs and plugins
+#   named below.
 # - host-gate.sh walks main's whole tree for what a host's program
 #   reaches, where no changed path matches its patterns, to tell
 #   whether test:host is owed. A head that changes a module no host
@@ -64,6 +66,8 @@ harness/tests/package/code/every-long-file-says-why.test.ts
 harness/tests/package/code/long-files-waiting.txt
 harness/tests/package/code/linters-stay-on.test.ts
 harness/tests/package/code/suppressions-waiting.txt
+harness/tests/package/code/tests-stay-on.test.ts
+harness/tests/package/code/skips-waiting.txt
 harness/tests/package/code/package-files.ts
 
 # Biome's configs at any depth and the plugins they load: merge-gate.sh

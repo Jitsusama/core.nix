@@ -4,7 +4,8 @@ How the code is laid out: a domain owns its seams, a helper lives once, a
 relative import names its `.ts` file, a program lives in its own file,
 a long file says why it is long, an empty catch says why its error can
 go, each catch in the cloud guard is counted for its file, a linter is turned off no more often
-than before, a test imports each shell script it runs, a host case
+than before, a test is skipped where it is written no more often than
+before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
 itself, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
@@ -13,12 +14,13 @@ machine, an employer, a machine repository or the work's own) is
 core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
 checks over this folder.
 
-Three lists wait here and only shrink: `long-files-waiting.txt`, the long
+Four lists wait here and only shrink: `long-files-waiting.txt`, the long
 files not yet split, `suppressions-waiting.txt`, each file's suppression
-comments not yet fixed away, and `embedded-programs.txt`, the programs
-still written inside another file. Nothing imports the first two rules
-for `pnpm check` to reach, so `scripts/merge-gate.sh` runs main's copy of
-them at every merge, with main's `package-files.ts`, which lists the
+comments not yet fixed away, `skips-waiting.txt`, each test file's skips
+not yet taken off (`tests-stay-on.test.ts`), and `embedded-programs.txt`,
+the programs still written inside another file. Nothing imports the first
+three's rules for `pnpm check` to reach, so `scripts/merge-gate.sh` runs
+main's copy of them at every merge, with main's `package-files.ts`, which lists the
 package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
 off.

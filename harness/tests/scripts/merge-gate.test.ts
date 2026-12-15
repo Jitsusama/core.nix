@@ -3,7 +3,7 @@
  * it stands, in a clone of a bare origin with this harness's Biome and
  * vitest installed, the commit to merge as its last word. Each case
  * commits a change on a branch off a main that holds a Biome config, the
- * package.json pinning Biome, and the package's two count rules with
+ * package.json pinning Biome, and the package's count rules with
  * one script waiting on its suppression, so only the change's own files
  * are judged. A change that passes goes on to lent-check-gate.sh, whose
  * stand-in keeper here holds a passing check of every commit, and on to

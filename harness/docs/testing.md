@@ -241,12 +241,23 @@ change written where Biome can't run (the work Mac's security software
 stops it while its wrapper exits 0) can't merge unformatted or unlinted;
 a fault already on main refuses nothing new. Next it holds the counts
 that only fall: long files and crowded folders that don't say why
-(`tests/package/code/every-long-file-says-why.test.ts`) and linter
-suppressions (`tests/package/code/linters-stay-on.test.ts`), each past a
+(`tests/package/code/every-long-file-says-why.test.ts`), linter
+suppressions (`tests/package/code/linters-stay-on.test.ts`) and tests
+skipped where they are written, by `.skip`, `.todo`, `.only`, `.fails`,
+an `x` name or a condition written `true` or `false`
+(`tests/package/code/tests-stay-on.test.ts`), each past a
 shrink-only list beside it. Main's copy of each rule runs over the whole
 tree a merge of the head with main would make, under a config the gate
 writes, and a merged list holding a line or a count main's doesn't is
 refused, so a head can neither loosen a rule nor list its own new entry.
+A test file that merge would take out of main is refused too, unless a
+commit of the head owns up to it by a line of its message, `Test-Gone:`
+and the file's path from the package's top, which the gate then says: a
+test goes rightly with the code it tested, and a file the head only
+renames, or one main took out itself, is none it took out. A case that
+skips itself as it runs, a `skipIf` that asks the machine something, a
+case deleted from a file that stays, and an assertion made to ask less
+are held by no count: those are a reader's and a council's to catch.
 The merge is made in a repository of the gate's own, so no config or
 attributes of the checkout's or the person's shape it. The tree is each
 file's blob, as code-health reads it: no attributes apply, a link is a
