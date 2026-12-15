@@ -18,9 +18,6 @@ use std::io::Write;
 use crate::door;
 use crate::window::Window;
 
-/// What the row says before a line a caller chose.
-const SAID: &str = "said from outside";
-
 impl<Out: Write> Window<Out> {
     /// Says the line a caller asked for on the row, and says what
     /// came of it to the caller and to the journal.
@@ -28,11 +25,11 @@ impl<Out: Write> Window<Out> {
         let late = line.at.elapsed() > door::PATIENCE;
         let came = if late {
             let code = door::Code::TooLate;
-            let words = "its window heard too late to answer".to_owned();
+            let words = door::TOO_LATE.to_owned();
             self.journal.say_unanswered(line.by, &words);
             Err(door::Refusal { code, words })
         } else {
-            self.notes(&[SAID, &line.words]);
+            self.notes(&[door::MARK, &line.words]);
             self.journal.said(line.by);
             Ok(())
         };
