@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # share-built's test: over a stand-in store it hands on, once, the outputs
 # the store built itself of what another of a main's checks builds on,
-# through a derivation between as well; passes over a part its push
+# through a derivation between as well, and of what lies beneath them that
+# the record doesn't name, leaving out and counting one past its largest
+# size; passes over a part its push
 # fails and stops at its bound, ending 0 and handing the rest on at the
 # next run; builds first, for a keeper, what the store lacks, and hands
 # on what a failed build did build; and ends 0 with one line where no
@@ -71,14 +73,28 @@ cat >> bin/nix << 'EOF'
 set -euo pipefail
 at=$SHARE_BUILT_TEST
 case "$1 $2" in
-'path-info --sigs')
-  shift 2
+'path-info --sigs' | 'path-info --size')
+  # Asked for sizes too, each path's bytes stand between it and its
+  # signatures, as nix prints them: what a file under sizes says, and
+  # 1000 where none does.
+  sized=''
+  shift
+  while [[ ${1:-} == --* ]]; do
+    if [ "$1" = --size ]; then sized=yes; fi
+    shift
+  done
   for path in "$@"; do
     [ -e "$at/valid/${path##*/}" ]
+    printf '%s' "$path"
+    if [ -n "$sized" ]; then
+      bytes=1000
+      if [ -e "$at/sizes/${path##*/}" ]; then bytes=$(< "$at/sizes/${path##*/}"); fi
+      printf '\t%s' "$bytes"
+    fi
     if [ -e "$at/built-here/${path##*/}" ]; then
-      printf '%s\tultimate\n' "$path"
+      printf '\tultimate\n'
     else
-      printf '%s\tcache.example-1:signed\n' "$path"
+      printf '\tcache.example-1:signed\n'
     fi
   done
   ;;
@@ -134,6 +150,20 @@ lay() {
     "$store/f-gone.drv" "$store/g-deep.drv" > "cache/changed-checks/$main-x86_64-linux.json"
 }
 
+# Lays beneath the derivation between, which the record doesn't name,
+# three more it doesn't name: one built here, one fetched, and one built
+# here of a byte past 256 MiB.
+deeper() {
+  mkdir -p at/sizes
+  touch store/i-unnamed.drv store/j-large.drv store/k-unnamed-fetched.drv
+  printf '%s\n' "$store/g-deep.drv" "$store/i-unnamed.drv" "$store/j-large.drv" \
+    "$store/k-unnamed-fetched.drv" > at/references/h-between.drv
+  touch at/valid/i-unnamed-out at/valid/j-large-out at/valid/k-unnamed-fetched-out
+  touch at/built-here/i-unnamed-out at/built-here/j-large-out
+  printf '268435457\n' > at/sizes/j-large-out
+  printf '268435456\n' > at/sizes/i-unnamed-out
+}
+
 # Runs share-built with the words given, keeping what it said, its exit
 # and what the stand-ins were handed.
 run() {
@@ -168,6 +198,28 @@ says 0 "handed on nothing: this store built nothing of $short's that it hasn't h
   "share-built didn't say it had nothing new"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "an output handed on before was handed on again: $pushed"
+
+lay
+deeper
+run "$main" -- push
+says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB$" \
+  "share-built didn't say the three it handed on, one unnamed, and the one it left out"
+[ "$pushed" = "$store/a-package-out $store/g-deep-out $store/i-unnamed-out " ] ||
+  fail "what lies beneath unnamed and built here wasn't handed on with the two named: $pushed"
+run "$main" -- push
+says 0 "handed on nothing: this store built nothing of $short's that it hasn't handed on, \
+leaving out 1 past 256 MiB$" \
+  "share-built didn't say again the one it leaves out, with nothing new to hand on"
+SHARE_BUILT_LARGEST=257 run "$main" -- push
+says 0 "handed on 1 of $short's outputs this store built$" \
+  "an output no larger than the size a caller set wasn't handed on"
+
+lay
+deeper
+run --build "$main" -- push
+wanted="$store/a-package.drv^* $store/b-fetched.drv^* $store/c-lacking.drv^* "
+[ "$asked" = "$wanted$store/g-deep.drv^* " ] ||
+  fail "--build asked nix for more than the four the record names: $asked"
 
 lay
 touch at/push-fails
@@ -231,3 +283,5 @@ run main -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, for a commit not named whole"
 SHARE_BUILT_AT_ONCE=0 run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to hand on none at once"
+SHARE_BUILT_LARGEST=large run "$main" -- push
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, given a largest size that is no number"
