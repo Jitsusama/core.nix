@@ -547,12 +547,12 @@ echo "${long}so the quest is to be given to it first" >"$WORK/carry-refused.Q-ON
 run --all
 closes "nothing moved: ${long}so the quest is to be given to it first" "a long refusal"
 
-# The first real session asked, on 15 December 2026, was refused: the
-# machine left heard that its quest was given a quarter of a second
-# after the carry was asked. That one refusal is asked again each two
-# seconds, the session told nothing by it, and the carry made once
-# the machine left has heard; it is one asking of the session in what
-# the program keeps.
+# The machine left may hear that its quest was given a quarter of a
+# second after the carry is asked, and a node that waits for that
+# word refuses the carry until it has. That one refusal is asked
+# again each two seconds, the session told nothing by it, and the
+# carry made once the machine left has heard; it is one asking of the
+# session in what the program keeps.
 fresh
 listing "$one"
 echo 3 >"$WORK/carry-unheard.Q-ONE"

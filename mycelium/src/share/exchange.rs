@@ -47,6 +47,7 @@ use crate::node::document::{
 use crate::record::Intent;
 use crate::wire::Draft;
 
+mod asked_given;
 mod emptied;
 mod ended_here;
 mod kept_word;
@@ -57,6 +58,7 @@ mod session_shared;
 mod spent;
 mod taken_up;
 
+pub use asked_given::AskedGiven;
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -2363,15 +2365,6 @@ impl Places {
             Err(error) if gone(&error) => Ok(true),
             Err(error) => Err(named(SIBLINGS_UNKEPT, &error)),
         }
-    }
-
-    /// Whether the end that made this machine said `word` of
-    /// `machine` and `quest`, as [`Self::sibling_given`] reads it.
-    fn sibling_said(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
-        if !sibling_name(machine) || !is_quest(quest) || !self.siblings_stand()? {
-            return Ok(false);
-        }
-        self.sibling_marked(machine, quest, word)
     }
 
     /// Whether the mark `word` is kept of `machine` and `quest`, each
