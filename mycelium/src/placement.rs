@@ -5633,24 +5633,21 @@ pub(crate) mod tests {
             Some("wren"),
             "and take the machine with the most room, as placing did then"
         );
-        assert!(
-            Weights::STARTING.keeps > Some(CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT),
-            "the starting weights keep more than an idle machine weighs, so they fill none"
-        );
         assert_eq!(
             chosen(&Weights::STARTING).as_deref(),
-            Some("wren"),
-            "so they take the machine with the most headroom too, though each costs money"
+            Some("tern"),
+            "where the starting weights take the tightest that keeps 2.0, and pass skiff, \
+             which keeps less"
         );
-        for (keeps, takes) in [(2.0, "tern"), (2.1, "wren")] {
+        for keeps in [2.1, CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT + 0.5] {
             let asking = Weights {
                 keeps: Some(keeps),
                 ..Weights::STARTING
             };
             assert_eq!(
                 chosen(&asking).as_deref(),
-                Some(takes),
-                "weights keeping {keeps} take the tightest that keeps it, and pass one keeping less"
+                Some("wren"),
+                "weights keeping {keeps} pass each machine that keeps less, so fill none"
             );
         }
         let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
@@ -6029,8 +6026,8 @@ pub(crate) mod tests {
         );
         assert_eq!(
             (placed(&start.placement), start.weights.keeps),
-            (Some("wren"), Some(KEEPS_WEIGHT)),
-            "a start fills none either, and its record says what a machine filled would keep"
+            (Some("tern"), Some(KEEPS_WEIGHT)),
+            "a start fills the tightest machine, and its record says what that one keeps"
         );
         let now = jiff::Timestamp::now();
         let run = decide_run_as_of(
