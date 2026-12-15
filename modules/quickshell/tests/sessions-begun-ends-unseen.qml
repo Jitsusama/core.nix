@@ -301,11 +301,13 @@ ShellRoot {
         }
     }
 
-    // The machine's node, stood in, telling of a session as it runs.
-    GoToNode {
-        id: node
-
-        sessions: []
+    // The case's own clock: each look at what a step left is made here,
+    // the shell's own being out of reach.
+    Timer {
+        running: true
+        repeat: true
+        interval: 100
+        onTriggered: root.tick()
     }
 
     // The one address, stood in.
@@ -315,10 +317,10 @@ ShellRoot {
         active: true
     }
 
-    Timer {
-        running: true
-        repeat: true
-        interval: 100
-        onTriggered: root.tick()
+    // The machine's node, stood in, telling of a session as it runs.
+    GoToNode {
+        id: node
+
+        sessions: []
     }
 }
