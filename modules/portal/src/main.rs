@@ -400,11 +400,10 @@ fn open(
     // And how its window stands is said to each program that asks,
     // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
-    // One that waits for a cell named by its address says which,
-    // so a show of that cell is tried on this window first.
-    let awaited = |named: &&str| asked.waits && door::names_a_cell(named);
+    // One begun on a cell's address says which before its window
+    // runs, so a show of that cell is asked of this window first.
     let served = Served::open(runtime.as_deref(), terminal);
-    let served = served.awaiting(asked.cell.as_deref().filter(awaited));
+    let served = served.begun_on(asked.cell.as_deref());
     shows.serves(served.taking(knock.clone()));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {

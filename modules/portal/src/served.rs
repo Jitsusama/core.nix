@@ -243,12 +243,13 @@ impl Served {
 
 impl Bound {
     /// Has the record say, before any caller is heard, that the
-    /// window is opening the cell at `address`, in capitals as a
-    /// node says one: the cell a portal begun to wait was named,
-    /// which it shows nothing of yet. Given none, it says as it did.
+    /// window is opening the cell its portal was begun on, where
+    /// `named` is an address as a door takes one, in capitals as a
+    /// node says one: it shows nothing of that cell yet, and may
+    /// wait for it. Begun on a name or on none, it says none.
     #[must_use]
-    pub fn awaiting(mut self, address: Option<&str>) -> Self {
-        if let Some(address) = address {
+    pub fn begun_on(mut self, named: Option<&str>) -> Self {
+        if let Some(address) = named.filter(|named| door::names_a_cell(named)) {
             let opening = Some(Cow::Owned(address.to_ascii_uppercase()));
             let stood = Stood {
                 opening,
