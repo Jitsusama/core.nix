@@ -55,24 +55,21 @@ link reaches by its hold alone.
 `words.rs` holds the words a worker machine's node holds, read
 through the worker socket, a module of `../reads.rs` that shares its
 helpers: a hold that reads the realm reads the latest messages, what
-waits on
-the mesh and its machine's forages, each as the node's own socket
-answers; a strict hold, and one whose fence the node never said,
-reads none of them, and a strict one is told what that is for. A
-limit far past what the node keeps answers what it keeps.
+waits on the mesh and its machine's forages, each as the node's own
+socket answers; a strict hold, and one whose fence the node never
+said, reads none of them, and a strict one is told what that is for.
+A limit far past what the node keeps answers what it keeps.
 
 `needs.rs` holds what a need reads of a worker machine's node,
 through the worker socket, a module of `../reads.rs` that shares its
 helpers: a hold that reads the realm lists the node's cells, ties and
-hubs, as
-a session's harness lists them to find who works on a thing, and is
-handed no tie of what was found, listed or got.
+hubs, as a session's harness lists them to find who works on a thing,
+and is handed no tie of what was found, listed or got.
 
 `here_mark.rs` holds the read of whether the person is at the machine
 that made a worker machine, a module of `../reads.rs` that shares
-its helpers:
-a hold that reads the realm is answered as the node's own socket
-answers it, and a strict hold is told nothing of it.
+its helpers: a hold that reads the realm is answered as the node's
+own socket answers it, and a strict hold is told nothing of it.
 
 `guarded.rs` holds the networks a worker machine's node guards, read
 through the worker socket, a module of `../reads.rs` that shares its
