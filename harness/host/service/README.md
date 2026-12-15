@@ -240,7 +240,13 @@ input pipeline or screen. No unit or running host is installed yet.
   from its journal by whoever reads the machine, and not from its
   sessions' failures alone. The journal says of a failed command
   its program and how it ended, never a line of its own, which
-  the request that failed carries to its session alone.
+  the request that failed carries to its session alone. What
+  reports such a request's failure to the journal says it by its
+  message, as a parked conversation's warm does, so the journal's
+  own writers (run.ts) cut each line they write from where a
+  failure opens the launcher's line to its end
+  (withoutLaunchersLine). A line an extension or pi writes to
+  standard error itself passes no such writer.
   A key is one word of plain
   ASCII characters, 4,096 at most and the first no exclamation
   mark: a command that prints a blank, a second line or any other
