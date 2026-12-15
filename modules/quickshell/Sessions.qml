@@ -320,7 +320,15 @@ Singleton {
     // prompt where it has one.
     function begunHeld(one, act, told) {
         const id = Places.freshId(Date.now(), Math.random);
-        root.rowReopened(Object.assign({ id, fresh: true }, one), act, told);
+        root.rowReopened(Object.assign({ id, fresh: true }, one), root.pressOf(act), told);
+    }
+    // A press of his that begins a session with no window, as it is made:
+    // which it was (`act`, as the journal names it), when, and where his
+    // keys were. Read at the press and carried to where the session is
+    // begun, since a look for its folder comes between and his keys may
+    // move meanwhile (a council, 2026-12-15).
+    function pressOf(act) {
+        return { act, at: Date.now(), from: root.keysAt() };
     }
     // The pi every session started on this machine runs, as a shell's
     // word (SessionStarts.js's program): the one its account names, which
@@ -545,7 +553,7 @@ Singleton {
             return;
         }
         resuming = resuming.concat([{ id: id, quest: quest, folder: folder, gone: gone,
-            kept: kept ?? null }]);
+            kept: kept ?? null, press: root.pressOf("his reopening of it") }]);
         resumeNext();
     }
     function resumeNext() {
@@ -590,7 +598,7 @@ Singleton {
                 if (asked.kept?.held === true)
                     reopenedHeld(one, cwd, "");
                 else if (asked.kept === null && root.showsHeld())
-                    root.rowReopened(Object.assign({ cwd }, one), "his reopening of it");
+                    root.rowReopened(Object.assign({ cwd }, one), asked.press);
                 else
                     reopened(one, cwd);
                 asked.kept?.done?.(cwd);
@@ -1696,12 +1704,13 @@ Singleton {
         // Where sessions are held and an Ostiole is installed it is begun
         // with no window of its own and shown in an ostiole once it runs
         // (rowReopened); else in a window of its own, as it was.
+        const press = root.pressOf("its row's Reopen");
         lookFor([lost.cwd], there => {
             root.lookedFor(lost.id);
             if (!there[0])
                 gone?.(lost.cwd, "");
-            else if (root.holds && portalRuns().length > 0)
-                root.rowReopened(lost);
+            else if (root.showsHeld())
+                root.rowReopened(lost, press);
             else
                 reopened(lost, lost.cwd);
         });
@@ -4934,27 +4943,52 @@ Singleton {
     // instead of a new pi window" (Joel, 2026-12-14), so the session is
     // begun held with no window of its own, as his Reopen Them All begins
     // each (reopenedHeld), and shown in an ostiole once its pi says it
-    // runs (rowsShown). Until then it is due one, by its id, with when he
-    // pressed, where his keys were, and which press of his it was for
-    // (`act`, a row's Reopen where none is named): a start, his words to
-    // a new session (`told`, its first prompt) and a resume take this
-    // road too (begunHeld, resumed), and each end names its act. That
-    // it was begun so is said as it is, since nothing shows of it until
-    // its pi runs.
+    // runs (rowsShown). Until then it is due one, by its id, with the
+    // press it was for (`press`, as pressOf read it when he made it): a
+    // start, his words to a new session (`told`, its first prompt) and a
+    // resume take this road too (begunHeld, resumed), and each end names
+    // its act. That it was begun so is said as it is, since nothing
+    // shows of it until its pi runs.
     property var rowsDue: Places.byName()
-    function rowReopened(lost, act, told) {
-        const by = act ?? "its row's Reopen";
-        root.rowsDue = Places.byName(root.rowsDue,
-            { [lost.id]: { at: Date.now(), from: root.keysAt(), act: by } });
-        console.info(`sessions: began one with no window for ${by}, to show it in an ostiole `
-            + `once it runs: ${Viewers.idSaid(lost.id, wordsShown)}`);
+    function rowReopened(lost, press, told) {
+        root.rowsDue = Places.byName(root.rowsDue, { [lost.id]: press });
+        console.info(`sessions: began one with no window for ${press.act}, to show it in an `
+            + `ostiole once it runs: ${Viewers.idSaid(lost.id, wordsShown)}`);
         root.reopenedHeld(lost, lost.cwd, told);
+    }
+    // One is due an ostiole only while its begin's mark stands or it
+    // runs: a begin that came to nothing, or a pi that ended before it
+    // said it ran, takes the mark away (begunAgain, seenEnded), and left
+    // due, whatever said that id within five minutes was shown and
+    // raised as his press's (a council, 2026-12-15). It is let go as
+    // the mark goes, said.
+    onBegunAtChanged: root.rowsLetGo()
+    function rowsLetGo() {
+        const due = root.rowsDue;
+        const listed = owner => Places.hostSays(owner, root.hostList(owner));
+        const gone = Object.keys(due).filter(id => root.begunAt[id] === undefined
+            && Places.foundHere(id, root.running, [], listed).as !== "running");
+        if (gone.length === 0)
+            return;
+        root.rowsDue = Reopening.without(due, gone);
+        for (const id of gone)
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, begun by ${due[id].act}, `
+                + "is shown in no ostiole: nothing is begun for it now");
+    }
+    // The clock those due are looked at by (rowsSwept), for as long as
+    // any is.
+    Timer {
+        interval: root.rowsSwept
+        repeat: true
+        running: Object.keys(root.rowsDue).length > 0
+        onTriggered: root.rowsShown()
     }
     // Shows each one a row's Reopen began that runs by now and says its
     // address, and lets go of each that didn't come to run for as long as
     // one begun is taken as begun (Reopening.begunLately), said: shown
     // whenever it came, a session his press began an hour ago would
-    // bring a window up by the shell's own hand.
+    // bring a window up by the shell's own hand. Looked at as the node
+    // tells of a session moving, and by a clock for one that never does.
     function rowsShown() {
         const due = root.rowsDue;
         const ids = Object.keys(due);
@@ -4973,12 +5007,11 @@ Singleton {
             console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, begun by ${due[id].act}, `
                 + "is shown in no ostiole: its pi didn't say it runs in time");
         for (const id of runs)
-            root.rowShown(found[ids.indexOf(id)].session, due[id].from, due[id].act);
+            root.rowShown(found[ids.indexOf(id)].session, due[id]);
     }
     // Shows `session`, which a row's Reopen or another press of his
-    // (`act`) began with no window, his keys at `from` as he pressed: in
-    // the ostiole the desk can tell among
-    // those the one address lists, one on its cell already ahead of the
+    // (`press`, as pressOf read it) began with no window: in the ostiole
+    // the desk can tell among those the one address lists, one on its cell already ahead of the
     // one he used last (Ostioles.chosen), asked by its name to show the
     // cell (modules/portal/contract, Show), and raised once it says it
     // does or has begun to. The window is named because the desk has
@@ -4986,21 +5019,34 @@ Singleton {
     // land in one no window here can be told for, and nothing would be
     // raised. Where his keys moved since the press no ostiole is asked,
     // since a show turns the one he may be typing in; where they moved
-    // while it was asked the one that took it is left where it is. With
+    // while it was asked the one that took it is left where it is. His
+    // keys can stay in one window while he types on, so the list is read
+    // too: where it says an ostiole was typed in or begun since the
+    // press (Ostioles.usedSince) none is turned and nothing is raised
+    // over him, since he doesn't want anything stopping his typing
+    // (Joel, 2026-12-14). One on the cell already is then left where it
+    // is, never given a second beside it. With
     // none open, none the desk can tell, nothing at the address, no
     // answer in an ask's patience or a refusal, it opens as a Go To with
     // no ostiole to turn does (openedOwn), without the focus where his
-    // keys moved, and a refusal is said with its code.
-    function rowShown(session, from, act) {
+    // keys moved or he typed, and a refusal is said with its code. Each
+    // end is said with why (rowSaid), since the reports that said some
+    // are off on his own machine.
+    function rowShown(session, press) {
         const address = PiSource.capitals(session.address);
-        const moved = () => root.keysWent(from) ? "the focus moved since the press" : "";
+        const act = press.act;
+        let used = "";
+        const away = () => root.keysWent(press.from) ? "the focus moved since the press" : used;
         const own = why => {
-            if (why !== "")
-                root.rowSaid(`showed ${address} in no ostiole`, why, act);
-            root.openedOwn(session, moved());
+            root.rowSaid(`showed ${address} in no ostiole`, why, act);
+            root.openedOwn(session, away());
         };
-        if (root.windowHere(session) || moved() !== "") {
-            own("");
+        if (root.windowHere(session)) {
+            own("it has a window of its own here");
+            return;
+        }
+        if (away() !== "") {
+            own(away());
             return;
         }
         const waits = () => root.rowSaid(`waits to show ${address}`,
@@ -5012,10 +5058,21 @@ Singleton {
                     : `those open were not listed, the address saying ${unlisted}`);
                 return;
             }
+            if (Ostioles.usedSince(answer?.records, press.at))
+                used = "an ostiole was typed in or begun since the press";
             const one = Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(),
                 address);
-            if (one === null || moved() !== "") {
-                own("");
+            if (one === null) {
+                own("none is open that the desk can tell");
+                return;
+            }
+            if (away() !== "" && one.shows) {
+                root.rowSaid(`found ${address} in the ostiole in window ${one.window} and left `
+                    + "it where it is", away(), act);
+                return;
+            }
+            if (away() !== "") {
+                own(away());
                 return;
             }
             const named = { ask: "show", address, window: `window:${one.pid}` };
@@ -5027,8 +5084,8 @@ Singleton {
                 }
                 const did = `${told.state === "shown" ? "showed" : "began to show"} ${address} `
                     + `in the ostiole in window ${one.window}`;
-                if (moved() !== "") {
-                    root.rowSaid(`${did} and left it where it is`, moved(), act);
+                if (away() !== "") {
+                    root.rowSaid(`${did} and left it where it is`, away(), act);
                     return;
                 }
                 Niri.act({ FocusWindow: { id: one.window } });
@@ -5056,8 +5113,7 @@ Singleton {
     // whatever the reports option says, as his Reopen Them All's ends
     // are (ostioleSaid).
     function rowSaid(did, why, act) {
-        const by = act ?? "its row's Reopen";
-        const words = `${did}, for ${by}${why === "" ? "" : `: ${why}`}`;
+        const words = `${did}, for ${act}${why === "" ? "" : `: ${why}`}`;
         console.info(`sessions: ${words}`);
         Report.say(words);
     }
@@ -5771,6 +5827,12 @@ Singleton {
     // made beside the ask outlived an answered ask and called it once it was
     // gone, a throw at every Go To an ostiole answered (2026-12-15).
     property int ostiolePatience: 20000
+    // How often those due an ostiole are looked at by the clock, so one
+    // whose pi never says it runs is let go and said (rowsShown): what
+    // the node tells moves only when a session does, and such a one
+    // moves nothing. Half a minute, since being due costs nothing and a
+    // line a little late is all it delays.
+    property int rowsSwept: 30000
     // The wait for what is no ask of an ostiole's program and ends by no
     // answer of its own, as the listing his Reopen Them All asks of the one
     // address (ostioleForAll): `ask` is told it lapsed once the patience has

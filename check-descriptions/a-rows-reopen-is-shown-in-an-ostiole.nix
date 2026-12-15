@@ -2,11 +2,17 @@
   A row's own Reopen, where sessions are held and an Ostiole is installed, begins its session
   with no window and, once the node tells of it running, shows it in an ostiole the one address
   lists, asked by its name: the one on its cell already, else the one he used last, raised as
-  it says it shows the cell or has begun to; where his keys moved before it ran none is asked
-  and one opens on it without the focus, and where they moved while one was asked that one is
-  left where it is; a refusal, none open, an error in a list's place and an address that never
-  answers each end in an ostiole opened on the cell; one that runs long after the press is
-  shown nowhere; with no Ostiole installed it opens in a window of its own; each end in an
-  ostiole is a line the shell itself wrote, read to its end with its why; and no line of the
-  shell threw while the case ran
+  it says it shows the cell or has begun to; a start, his words to a new session and a resume
+  for itself take the same road, the first two under an id the shell mints, and words told to
+  a program of its own still open a window; his keys are read as he presses, and where they
+  moved before it ran, or the list says an ostiole was typed in or begun in a second past the
+  press, none is turned or raised: one on the cell already is left where it is, else one opens
+  on it without the focus; where his keys moved while one was asked that one is left where it
+  is; a refusal, none open, an error in a list's place and an address that never answers each
+  end in an ostiole opened on the cell; two due at once are each shown as it runs, and one
+  told of with no address stays due; one nothing came to begin is let go at once, and one
+  that runs long after the press or never is shown nowhere, the last by a clock of the
+  shell's own; with no Ostiole installed it opens in a window of its own; each end is a line
+  the shell itself wrote, naming the press it was for, read to its end with its why; and no
+  line of the shell threw while the case ran
 ''
