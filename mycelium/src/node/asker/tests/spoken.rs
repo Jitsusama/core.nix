@@ -151,3 +151,45 @@ fn a_host_is_refused_as_no_host_by_each_thing_its_proof_reads() {
         );
     }
 }
+
+// A reason names a session only here, the one a spawner was said to
+// serve before, and a node's log says a reason as it is: so where the
+// reason is made the name is cut to its first 64 characters and its
+// control characters escaped, as the session a refused word named is.
+#[test]
+fn a_spawner_said_for_another_session_is_told_the_first_on_one_line() {
+    let procs = a_host_and_its_spawners();
+    let kernel = folder(procs.path());
+    let named = format!("kite's\nmycelium: a line of its own, {}", "k".repeat(40));
+    let first = named.as_str();
+    let claims = [
+        claim(first, 78, Some(1), Some("work")),
+        claim("s-two", 78, Some(1), Some("work")),
+    ];
+    let owners = [(named.clone(), 78), ("s-two".to_owned(), 78)];
+    let spawners = Spawners::default();
+    let says = |session: &str| {
+        spawners.register(
+            (Some(78), Some(1)),
+            (82, 82),
+            session,
+            &kernel,
+            &owners,
+            &claims,
+        )
+    };
+    assert_eq!(
+        says(first),
+        Ok(()),
+        "the host's word for its spawner 82 is taken, whatever the session is named"
+    );
+    assert_eq!(
+        says("s-two"),
+        Err(format!(
+            "process 82 serves kite's\\nmycelium: a line of its own, {} already",
+            "k".repeat(28)
+        )),
+        "the reason whole: the first 64 of the 76 characters the first session is named in, \
+         its line end escaped and its apostrophe as it is"
+    );
+}

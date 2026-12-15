@@ -60,3 +60,26 @@ async fn a_refused_spawners_line_names_its_session_in_its_first_64_characters() 
         "one line, naming the first 64 of the 70 characters the word named"
     );
 }
+
+// Anyone may name a session, so a name can't start a line of its own
+// in the log; the rest reads as it was written, apostrophes too, in
+// the name and in the reason, which the node writes itself.
+#[tokio::test]
+async fn a_refused_spawners_line_reads_plain_with_its_controls_escaped() {
+    let (refused, said) = refused_saying("kite's\nnest").await;
+    assert_eq!(
+        refused,
+        format!(
+            "process {} is no pi host proving the session, so it can't say its spawner",
+            std::process::id()
+        ),
+        "the refusal whole, as this process below the host reads it"
+    );
+    assert_eq!(
+        said,
+        [format!(
+            "mycelium: a spawner for kite's\\nnest isn't taken: {refused}"
+        )],
+        "one line: the name's line end escaped, its apostrophe and the reason's as they are"
+    );
+}
