@@ -1,0 +1,264 @@
+//! A show of a cell, passed to the window that takes it.
+//!
+//! A program asks the daemon to show a cell by its address, and may name
+//! the window to show it in. Unnamed, it goes to a window already on that
+//! cell, showing it or opening it, so nothing moves where the cell is up;
+//! else to the first listed, which is the one he touched last (held.rs).
+//! The window is asked on a connection of its own, at its own socket, the
+//! ask it takes there (`show` with the `address` alone), and what it
+//! answers is said back whole, its refusal in its own words. A socket is
+//! asked only where the process that listens on it is the one its
+//! window's key names (socket.rs), as it is followed only there: a
+//! record is held from a watch that ended long since, and its name may
+//! be another's by now. Whoever takes the show is otherwise unjudged.
+//!
+//! The daemon waits on nothing but the window. An ask whose address
+//! doesn't read as one is refused before any window is looked for
+//! (`bad-address`), as the page orders the refusals. With none open,
+//! or none open as the one named, it refuses at once (`no-window`). A
+//! window whose socket can't be reached, or which hangs up with no
+//! answer, has ended since it was listed and is passed over for the
+//! next. One that takes the ask and says nothing, or nothing that is an answer, is waited on a
+//! little past the five seconds a window itself allows a cell, then
+//! refused as `too-slow`, and no other is tried, since that one may yet
+//! show it. That wait is the whole show's, however many windows it
+//! tries, and bounds the connecting and the asking as it does the
+//! answer, so a socket that takes no connection ends it the same way.
+//!
+//! A show is asked by a process that waits on its own connection for
+//! the answer. One that hangs up first and runs on has its show passed
+//! on all the same, and reads what came of it in the window's record.
+//! One that has ended by the time it is read is refused, since who it
+//! was can no longer be read (caller.rs): an asker that writes its
+//! show and ends is passed on or refused as the two fall out.
+//!
+//! What a refusal of the daemon's own says back of the ask is only what
+//! reads as an address or a key, so no words asked in their place are
+//! said as the daemon's.
+
+use std::io::{self, BufReader, ErrorKind};
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use crate::interface::WINDOW;
+use crate::socket::{self, Line};
+
+/// The ask that shows a cell, as the daemon takes it and as a window does.
+pub const SHOW: &str = "show";
+
+/// How long a show waits on the windows it tries, in all: a second past
+/// the five a window allows a cell itself, so the first one tried has
+/// its own refusal heard before this one is said. One tried after
+/// another ended has what the first left.
+pub const WAITS: Duration = Duration::from_secs(6);
+
+/// How much of an address or a window's key a refusal says back, which
+/// is past the longest either is.
+const SAID_BACK: usize = 24;
+
+/// Answers a show `asked` of the daemon: passes it to the window that
+/// takes it, of `windows` as they are listed, each at the socket of its
+/// process in `sockets`, waited on for `waits`, and says what it said, or
+/// refuses. The answer has no id yet, and beside it is the process of
+/// the window that was asked and didn't end, where one was.
+#[must_use]
+pub fn shown(
+    sockets: &Path,
+    windows: &[Value],
+    asked: &Value,
+    waits: Duration,
+) -> (Value, Option<u32>) {
+    let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
+    passing(sockets, windows, asked, waits, &its)
+}
+
+/// Answers a show as [`shown`] does, a window's socket taken as that
+/// window's where `its` says so of the connection made to it and the
+/// process its key names.
+fn passing(
+    sockets: &Path,
+    windows: &[Value],
+    asked: &Value,
+    waits: Duration,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> (Value, Option<u32>) {
+    // What doesn't read as an address is refused here as a window
+    // would refuse it, and before it's said that none is open.
+    let Some(address) = asked["address"].as_str().filter(|address| plain(address)) else {
+        let none = "a show names the cell to show by its address, as {\"ask\":\"show\",\
+             \"address\":\"K7QF2M\"}, and this one named none: ask again with the cell's address";
+        return (refused("bad-address", none), None);
+    };
+    let named = asked.get("window").filter(|named| !named.is_null());
+    let by = Instant::now() + waits;
+    for window in taking(windows, address, named) {
+        let Some(process) = process_of(window) else {
+            continue;
+        };
+        let key = window["key"].as_str().and_then(said_back);
+        let (key, cell) = (key.unwrap_or(WINDOW), said_back(address));
+        let cell = cell.unwrap_or("the cell asked for");
+        let came = passed(
+            &sockets.join(process.to_string()),
+            process,
+            address,
+            by,
+            its,
+        );
+        let message = match &came {
+            Passed::Answered(answer) => return (answer.clone(), Some(process)),
+            Passed::Gone => continue,
+            Passed::Silent => format!(
+                "{key} took the show of {cell} and said nothing for {} s, so the cell may \
+                 yet come up in it: list the kind \"window\" to read what it shows, or \
+                 ask again",
+                waits.as_secs()
+            ),
+            Passed::Untaken | Passed::Unreached => format!(
+                "{key} didn't take the show of {cell} within {} s, so nothing was shown: \
+                 ask again, or name another window from a list of the kind \"window\"",
+                waits.as_secs()
+            ),
+        };
+        // A socket that took no connection was asked nothing, and the
+        // kernel named nobody at it.
+        let of = (!matches!(came, Passed::Unreached)).then_some(process);
+        return (refused("too-slow", &message), of);
+    }
+    let message = match (named, said_back(address)) {
+        (Some(named), _) => format!(
+            "no ostiole window is open as {}: list the kind \"window\" and name one of those, \
+             or name none and a window on the cell, else the one touched last, takes it",
+            named
+                .as_str()
+                .and_then(said_back)
+                .unwrap_or("the one named")
+        ),
+        (None, Some(address)) => format!(
+            "no ostiole window is open to show {address} in: open the cell in a window of \
+             its own, as `ostiole {address}` does, or ask again once one is open"
+        ),
+        (None, None) => "no ostiole window is open to show that cell in: open the cell in \
+             a window of its own, as `ostiole` and its address does, or ask again once one is \
+             open"
+            .to_owned(),
+    };
+    (refused("no-window", &message), None)
+}
+
+/// The windows a show of `address` is tried on, the first to take it
+/// first: the one `named` alone where one is, else those on the cell and
+/// then the rest, each as listed.
+fn taking<'a>(windows: &'a [Value], address: &str, named: Option<&Value>) -> Vec<&'a Value> {
+    if let Some(named) = named {
+        let is_named = |window: &&Value| &window["key"] == named;
+        return windows.iter().filter(is_named).collect();
+    }
+    let on =
+        |window: &&Value| window["shows"]["address"] == address || window["opening"] == address;
+    let (mut first, rest): (Vec<&Value>, Vec<&Value>) = windows.iter().partition(on);
+    first.extend(rest);
+    first
+}
+
+/// What came of passing a show to one window.
+enum Passed {
+    /// What it answered, its id taken off.
+    Answered(Value),
+    /// It can't be reached, is another process's socket, or hung up
+    /// with no answer.
+    Gone,
+    /// It took the ask and said nothing that answers it in time.
+    Silent,
+    /// It took the connection and not the ask, in time.
+    Untaken,
+    /// It took no connection in time, so whose socket it is went
+    /// unasked.
+    Unreached,
+}
+
+/// Whether `why` is a wait that ran out, as the kernel says one.
+fn ran_out(why: &io::Error) -> bool {
+    matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)
+}
+
+/// Passes a show of `address` to the window of `process` at `socket`,
+/// where `its` takes the socket as that window's, its answer to have
+/// come by `by`.
+fn passed(
+    socket: &Path,
+    process: u32,
+    address: &str,
+    by: Instant,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> Passed {
+    let left = by.saturating_duration_since(Instant::now());
+    let stream = match socket::reached(socket, left) {
+        Ok(stream) => stream,
+        Err(why) if ran_out(&why) => return Passed::Unreached,
+        Err(_) => return Passed::Gone,
+    };
+    if !its(&stream, process) {
+        return Passed::Gone;
+    }
+    let ask = json!({"id": 1, "ask": SHOW, "address": address});
+    match socket::sent(&stream, format!("{ask}\n").as_bytes(), by) {
+        Ok(()) => {}
+        Err(why) if ran_out(&why) => return Passed::Untaken,
+        Err(_) => return Passed::Gone,
+    }
+    let mut lines = BufReader::new(&stream);
+    loop {
+        let line = match socket::line(&mut lines, Some(by)) {
+            Line::Said(line) => line,
+            Line::Ended => return Passed::Gone,
+            Line::Silent => return Passed::Silent,
+            // What is no answer is passed over for one: its window took
+            // the ask all the same.
+            Line::TooLong | Line::Unread => continue,
+        };
+        // A line under another id is none of this ask's, and is passed
+        // over for its answer.
+        if let Ok(Value::Object(mut answer)) = serde_json::from_str(&line)
+            && answer.remove("id") == Some(json!(1))
+        {
+            return Passed::Answered(Value::Object(answer));
+        }
+    }
+}
+
+/// A refusal in the interface's shape, with no id yet.
+pub(crate) fn refused(code: &str, message: &str) -> Value {
+    json!({"error": {"code": code, "message": message}})
+}
+
+/// Whether `address` reads as a cell's, as a window takes one: letters,
+/// figures, `-` and `_`.
+fn plain(address: &str) -> bool {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+    !address.is_empty() && address.chars().all(plain)
+}
+
+/// A word of the ask as a refusal says it back, or none where it
+/// doesn't read as an address or a key: letters, digits and the marks
+/// a key is written with, no longer than either is.
+fn said_back(word: &str) -> Option<&str> {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || ":-_.".contains(letter);
+    let reads = !word.is_empty() && word.len() <= SAID_BACK && word.chars().all(plain);
+    reads.then_some(word)
+}
+
+/// The process a window's key names, which is the name of its socket.
+fn process_of(window: &Value) -> Option<u32> {
+    let named = window["key"]
+        .as_str()?
+        .strip_prefix(WINDOW)?
+        .strip_prefix(':')?;
+    crate::folder::process_of(named)
+}
+
+#[cfg(test)]
+mod tests;
