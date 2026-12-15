@@ -388,10 +388,10 @@ given windows `window` and `terminal` are. The numbers, addresses, names
 and times are made up. A refusal's `message` is for a person to read: a
 client matches on no word of it, and it runs to 240 characters at the
 most where a window or the one address words it. The interface's own
-`unknown-ask` is held to no such bound: it says back the name of the ask
-whole, however long, and cutting that is daemon-serve's, owed there. A
-replay that meets an `of`, a key or a `when` it doesn't know
-fails, rather than pass a case it didn't run.
+`unknown-ask` and `unknown-kind` are held to no such bound: each says
+back the name it was asked by whole, however long, and cutting that is
+daemon-serve's, owed there. A replay that meets an `of`, a key or a
+`when` it doesn't know fails, rather than pass a case it didn't run.
 
 ## Left Out, and Why
 
