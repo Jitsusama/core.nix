@@ -1,8 +1,10 @@
-//! Which landings gave Joel something to see, and how many in a row gave
-//! him nothing, by the session whose they were. On 6 December he asked for
-//! a mix of plumbing and things he can see and work with, so no session
-//! lands a third change in a row that shows him nothing. The hour counts
-//! the longest such run, and `cadence landed` lists each for him.
+//! Which landings gave Joel something to see, and how many pieces in a
+//! row gave him nothing, by the session whose they were. On 6 December he
+//! asked for a mix of plumbing and things he can see and work with, so no
+//! session lands a third piece in a row that shows him nothing. The hour
+//! counts the longest such run, and `cadence landed` lists each for him.
+//! A piece is one landing, or several in a row that moved a file in
+//! common, as `pieces` says, with what ends a run of them.
 //!
 //! A landing is read from a note on the mesh that a session answers for.
 //! The mesh says one for a session as it merges, `WHO landed REPO#N, …`,
@@ -82,10 +84,13 @@
 
 use std::collections::BTreeMap;
 
+pub mod known;
 pub mod named;
+pub mod pieces;
 mod words;
 
 use named::Named;
+use pieces::{Known, Row, rows};
 use words::gave;
 
 use super::causes::repo_named;
@@ -103,7 +108,7 @@ pub const UNSAID: &str = "landings-unsaid";
 /// line. No session's address holds it.
 const ITS_CHANGES: &str = ": ";
 
-/// The most landings in a row that may give him nothing, by his rule.
+/// The most pieces in a row that may give him nothing, by his rule.
 pub const IN_A_ROW: usize = 2;
 
 /// How far back a landing counts, in seconds: a day.
@@ -404,19 +409,15 @@ impl Run {
     fn whose(&self) -> String {
         format!("{} in a row by {}", self.changes.len(), self.by)
     }
-
-    /// The run as the card names it: its length, whose it is, and its
-    /// changes.
-    fn line(&self) -> String {
-        format!("{}{ITS_CHANGES}{}", self.whose(), self.named())
-    }
 }
 
-/// Each session's run of one or more, the longest first, from `landings`
-/// in the order they landed, whatever repository each landed in: his rule
-/// is a session's, not a repository's. A landing no line says anything
-/// of is passed over, neither a part of a run nor the end of one, so a
-/// session whose newest landing to say gave him something has no run.
+/// Each session's run of one or more landings, the longest first, from
+/// `landings` in the order they landed, whatever repository each landed
+/// in, as the line of named work counts them: by the landing, where his
+/// rule counts by the piece ([`pieces::rows`]). A landing no line says
+/// anything of is passed over, neither a part of a run nor the end of
+/// one, so a session whose newest landing to say gave him something has
+/// no run.
 #[must_use]
 pub fn runs(landings: &[Landing]) -> Vec<Run> {
     let mut streams: BTreeMap<&str, Vec<&Landing>> = BTreeMap::new();
@@ -469,11 +470,11 @@ pub fn unsaid_by(landings: &[Landing]) -> Vec<Run> {
 }
 
 /// The runs past his rule behind the measure `m`, where it is this one:
-/// each as its length and its session, `3 in a row by WHO`, without its
-/// changes, the longest first, for the lines of the card that name the
-/// drag. A measure holds what is behind it only as the lines the card
-/// shows, so each is read back from its run's line, as [`Run::line`]
-/// wrote it.
+/// each as its length and its session, `3 pieces in a row by WHO`,
+/// without its pieces, the longest first, for the lines of the card that
+/// name the drag. A measure holds what is behind it only as the lines
+/// the card shows, so each is read back from its run's line, as
+/// [`Row::line`] wrote it.
 #[must_use]
 pub fn runs_past(m: &Measure) -> Vec<String> {
     if m.key != KEY {
@@ -489,25 +490,27 @@ pub fn runs_past(m: &Measure) -> Vec<String> {
         .collect()
 }
 
-/// The longest run of landings that gave him nothing, held to his rule,
-/// with each run past it named.
+/// The longest run of pieces that gave him nothing, held to his rule,
+/// with each run past it named as it stands at `now`, in seconds: its
+/// pieces by what is `known` of the landings' merges, each with how
+/// many landings it holds and when it began.
 #[must_use]
-pub fn in_a_row(landings: &[Landing], owner: &str) -> Measure {
-    let runs = runs(landings);
-    let longest = runs.first().map_or(0, |run| run.changes.len());
+pub fn in_a_row(landings: &[Landing], known: &Known, now: i64, owner: &str) -> Measure {
+    let rows = rows(landings, known);
+    let longest = rows.first().map_or(0, |row| row.pieces.len());
     Measure {
         key: KEY.to_owned(),
         class: Class::Ship,
-        says: "landings in a row that gave Joel nothing to see, the most by one session in \
+        says: "pieces in a row that gave Joel nothing to see, the most by one session in \
                the last day"
             .to_owned(),
         now: count(longest),
         target: Some(count(IN_A_ROW)),
         owner: owner.to_owned(),
-        behind: runs
+        behind: rows
             .iter()
-            .filter(|run| run.changes.len() > IN_A_ROW)
-            .map(Run::line)
+            .filter(|row| row.pieces.len() > IN_A_ROW)
+            .map(|row: &Row| row.line(now))
             .collect(),
     }
 }
@@ -587,6 +590,9 @@ pub fn untold(m: &Measure) -> bool {
 ///
 /// With them comes the line saying whether the file was read, in an
 /// hour told of one ([`named::file_read`]).
+///
+/// `known` reads what the machine knows of the landings his rule
+/// counts, for their pieces ([`known::read`]).
 #[must_use]
 pub fn measures(
     mesh: &Mesh,
@@ -594,11 +600,12 @@ pub fn measures(
     owner: &str,
     sends: bool,
     lookup: impl Fn(&str) -> Option<String>,
+    known: &dyn Fn(&[Landing]) -> Known,
 ) -> ([Measure; 3], Option<Measure>) {
     let handed = lookup(named::FILE).map(|path| Named::read(&path));
     let file = handed.as_ref().map(|read| named::file_read(read.is_err()));
     let (why, more) = match handed {
-        Some(Ok(named)) => return (measured(mesh, now, owner, &named), file),
+        Some(Ok(named)) => return (measured(mesh, now, owner, &named, known), file),
         Some(Err(unread)) => (named::UNREAD, unread),
         None => (
             named::UNTOLD,
@@ -606,12 +613,12 @@ pub fn measures(
         ),
     };
     let judged = if sends {
-        "leaves the landings in a row unjudged"
+        "leaves the pieces in a row unjudged"
     } else {
-        "counts every session's landings in a row"
+        "counts every session's pieces in a row"
     };
     eprintln!("cadence: {why}, so it names none and {judged}: {more}");
-    let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default());
+    let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default(), known);
     let ruled = if sends { unnamed(ruled, why) } else { ruled };
     ([ruled, passed, unnamed(on_named, why)], file)
 }
@@ -630,18 +637,26 @@ fn unnamed(m: Measure, why: &str) -> Measure {
 /// his rule's count, whose run is said apart, and its landings that
 /// didn't say are still counted with the others'. A mesh unread says
 /// nothing of any session named, since none in a row would be a claim.
-fn measured(mesh: &Mesh, now: i64, owner: &str, named: &Named) -> [Measure; 3] {
+/// A named session's run is counted by its landings still, whatever
+/// pieces they make: its line is never judged, and says the work.
+fn measured(
+    mesh: &Mesh,
+    now: i64,
+    owner: &str,
+    named: &Named,
+    known: &dyn Fn(&[Landing]) -> Known,
+) -> [Measure; 3] {
     match read(mesh, now) {
         Ok(landed) => {
             let (on_named, rest) = named.split(&landed);
             [
-                in_a_row(&rest, owner),
+                in_a_row(&rest, &known(&rest), now, owner),
                 didnt_say(&landed, owner),
                 named::in_a_row(&on_named, owner, named),
             ]
         }
         Err(why) => [
-            unread(in_a_row(&[], owner), &why),
+            unread(in_a_row(&[], &Known::default(), now, owner), &why),
             unread(didnt_say(&[], owner), &why),
             unread(named::in_a_row(&[], owner, &Named::default()), &why),
         ],

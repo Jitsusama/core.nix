@@ -12,3 +12,7 @@ as, and in a shape nobody reads it keeps its session whatever the
 second says. The second is read where the first is `null`, in a
 shape nobody reads too, where it keeps its session; and `null`
 under both says nothing.
+
+`unread.rs` holds what is said where the node's record of carries
+can't be read: that the day's count can't be told, of the machine
+whose record it is by name, held from osprey.

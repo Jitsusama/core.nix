@@ -216,6 +216,7 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
         (
             gives.len(),
             gives[0].failed.as_deref(),
+            gives[0].landed,
             runs_on(&here.machine, "bare"),
             pressed(&state, "bare"),
             holding(&state),
@@ -227,6 +228,7 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
                 "couldn't note how it took the stop, so it stays named as asked, which \
                  a resume undoes, and is asked again: the pause's folder is held by another"
             ),
+            true,
             1,
             Some(true),
             vec!["mac".to_owned()],

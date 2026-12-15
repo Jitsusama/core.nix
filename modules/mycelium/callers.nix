@@ -42,7 +42,7 @@ let
 in
 [
   # The hourly paid tell and the balance unit.
-  (holds ./tells-paid.sh [ "balance --hours 1)" ] "balance" (
+  (holds ./tells/paid.sh [ "balance --hours 1)" ] "balance" (
     realm
     ++ [
       "balance"
@@ -50,7 +50,30 @@ in
       "1"
     ]
   ))
-  (holds ./tells-paid.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+  (holds ./tells/paid.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "fyi"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
+  (holds ./tells/needed.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--hours"
+      "2"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unneeded.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
     realm
     ++ [
       "send"
@@ -68,6 +91,52 @@ in
     ++ [
       "balance"
       "--follow"
+    ]
+  ))
+  # The program that empties a machine: the two lists it reads, the quest
+  # it gives the landing machine and the carry it asks.
+  (holds ./empties/a-machine.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
+    realm
+    ++ [
+      "machines"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/a-machine.sh [ "listed sessions" "sessions -o json </dev/null" ] "sessions" (
+    realm
+    ++ [
+      "sessions"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/a-machine.sh
+    [ "share \"$quest\" --to \"$to\" --for-a-session --wait --within 120" ]
+    "share"
+    (
+      realm
+      ++ [
+        "share"
+        "QEST-20260101-ABCDEF"
+        "--to"
+        "osprey"
+        "--for-a-session"
+        "--wait"
+        "--within"
+        "120"
+      ]
+    )
+  )
+  (holds ./empties/a-machine.sh [ "carry \"$quest\" --to \"$to\" --why \"$why\"" ] "carry" (
+    realm
+    ++ [
+      "carry"
+      "QEST-20260101-ABCDEF"
+      "--to"
+      "osprey"
+      "--why"
+      "emptying a machine"
     ]
   ))
   # How each receptor stands, and the words slack, repos and

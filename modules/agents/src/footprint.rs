@@ -278,9 +278,16 @@ fn disk(survey: &Survey, whole: &Whole) -> Vec<Row> {
         hued(spoken.count("short", whole.short), "warning", Some(1))
     };
     let mut side = vec![kept(whole.held_said(spoken), 2), short];
-    let loose = survey
-        .rent
-        .and_then(|rent| rent::an_hour(spoken, rent.loose()?));
+    let loose = survey.rent.and_then(|rent| {
+        // Short of a disk's kind the whole is marked, and which
+        // figure it left short isn't said: a floor then, here too.
+        let said = if rent.unpriced() {
+            rent::at_least
+        } else {
+            rent::an_hour
+        };
+        said(spoken, rent.loose()?)
+    });
     side.extend(
         loose.map(|rate| kept(spoken.say("agents:footprint/loose", &[("rate", &rate)]), 0)),
     );
@@ -610,6 +617,16 @@ mod tests {
             "they hold nothing of his and are paid for, said last and first to give way"
         );
         let mut spend = read.spend().clone();
+        spend["rent"]["unpriced"] = json!(true);
+        let short = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        assert_eq!(
+            row(&place(&short), "disk")["side"][2],
+            json!({"said": "loose disks about $0.80+ an hour", "keep": 0}),
+            "where spend-watch marks the whole short, a floor"
+        );
         spend["rent"]["loose"] = json!(0.0);
         let none = Survey {
             rent: Rent::read(Some(&spend), NOW),

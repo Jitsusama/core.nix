@@ -898,11 +898,13 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
     }
 }
 
-/// The ask of landings in a row that gave him nothing to see. The
+/// The ask of pieces in a row that gave him nothing to see. The
 /// measure's own words name no session, so the ask names each run past
-/// his rule, where he sees them, and what closes it, since nothing the
-/// orchestrator fixes itself brings the figure in: a session named lands
-/// something for him, or its run leaves the day.
+/// his rule, what a piece is, where he sees them, and what closes it,
+/// since nothing the orchestrator fixes itself brings the figure in: a
+/// session named lands something for him, he opens a look that session
+/// laid after its newest landing has reached his machine, or its run
+/// leaves the day.
 fn landings_asked(m: &Measure, says: String) -> Filed {
     let runs = m
         .behind
@@ -911,17 +913,21 @@ fn landings_asked(m: &Measure, says: String) -> Filed {
         .collect::<Vec<_>>()
         .join(", ");
     let most = to_see::IN_A_ROW;
+    let holds = to_see::pieces::PIECE_HOLDS;
     Filed {
         key: format!("hour:{}", m.key),
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: too many landings in a row, and yours to steer: {says}. Past it: \
-             {runs}. `cadence landed` on this machine lists each landing and what it gave him. \
-             Please have each session named land next something he can see or use, saying \
-             what after `For the person:` in its landing's line. It closes by itself once no \
-             session's run is past {most}: when one lands something for him, or its run leaves \
-             the day."
+            "cadence hour: too many pieces in a row, and yours to steer: {says}. Past it: \
+             {runs}. A piece is one landing, or a session's quiet landings in a row, each \
+             merge moving a file the one before did, so a chain of changes to one place \
+             counts once, up to {holds} landings. `cadence landed` on this machine lists \
+             each landing and what it gave him. Please have each session named \
+             land next something he can see or use, saying what after `For the person:` in \
+             its landing's line. It closes by itself once no session's run is past {most}: \
+             when one lands something for him, he opens a look that session laid after its \
+             newest landing has reached his machine, or its run leaves the day."
         ),
         says,
     }
@@ -2133,7 +2139,7 @@ mod tests {
             landing(8, "OTHER1", "mycelium#9", None),
             landing(9, "GATE01", "core.nix#5", None),
         ];
-        let asked = filed(&to_see::in_a_row(&landed, "ORCH"), None, None);
+        let asked = filed(&to_see::tests::ruled(&landed, "ORCH"), None, None);
         assert_eq!(
             asked.len(),
             1,
@@ -2144,8 +2150,20 @@ mod tests {
             key == "hour:landings-nothing-to-see"
                 && owner == "ORCH"
                 && text.contains(
-                    "Past it: \"4 in a row by OTHER1: mycelium#9, mycelium#8, mycelium#7 and 1 \
-                     more\", \"3 in a row by WRITER1: core.nix#3, core.nix#2, core.nix#1\"."
+                    "Past it: \"4 pieces in a row by OTHER1: 1 landing 52 min ago (mycelium#9); \
+                     1 landing 54 min ago (mycelium#8); 1 landing 56 min ago (mycelium#7) and 1 \
+                     more piece\", \"3 pieces in a row by WRITER1: 1 landing 53 min ago \
+                     (core.nix#3); 1 landing 57 min ago (core.nix#2); 1 landing 59 min ago \
+                     (core.nix#1)\"."
+                )
+                && text.contains(
+                    "A piece is one landing, or a session's quiet landings in a row, each \
+                     merge moving a file the one before did"
+                )
+                && text.contains("counts once, up to 15 landings.")
+                && text.contains(
+                    "he opens a look that session laid after its newest landing has reached \
+                     his machine"
                 )
                 && text.contains("`cadence landed` on this machine lists each landing")
                 && text.contains("It closes by itself once no session's run is past 2:")

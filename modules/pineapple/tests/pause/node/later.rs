@@ -462,12 +462,14 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
             gives[0].failed.as_deref().map(|why| {
                 why.starts_with("couldn't note how it took the stop, so it stays named as asked")
             }),
+            gives[0].landed,
             runs_on(&here, "macbook"),
             pressed(&state, "macbook"),
         ),
-        (1, Some(true), 1, Some(true)),
+        (1, Some(true), true, 1, Some(true)),
         "a machine that took the stop, where that couldn't be noted after, stays \
-         noted as asked from before its run, and that is told: {gives:?}"
+         noted as asked from before its run, and that is told of it as a machine \
+         given the stop: {gives:?}"
     );
     here.block = None;
     fs::remove_dir(&staged).expect("the record can be staged again");
@@ -478,6 +480,33 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
         (gives, runs_on(&here, "macbook")),
         (vec![gave(ALL, "macbook", Gift::Stop)], 2),
         "a minute on it is asked again and noted"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_run_failed_unnoted_too_is_told_as_one_not_given_the_stop() {
+    let state = scratch("node-later-unnoted-failed");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["macbook"]);
+    // Its run's link drops once it began, and the fake puts a folder
+    // in the record's way as it is run on.
+    here.dropped = Some("machine=macbook");
+    here.block = Some(state.join(format!("paused/{ALL}.new")));
+
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    let why = gives[0].failed.clone().unwrap_or_default();
+    assert_eq!(
+        (
+            gives.len(),
+            why.contains("; couldn't note how it took the stop, so it stays named as asked"),
+            gives[0].landed,
+            pressed(&state, "macbook"),
+        ),
+        (1, true, false, Some(true)),
+        "a machine whose run failed, where that couldn't be noted either, is told \
+         as one that couldn't be given the stop, with both: {gives:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -137,7 +137,15 @@ fn told(status: &serde_json::Value) -> [bool; 3] {
 fn forecasts_about(
     unmeasured: impl FnOnce(&mut Guard, f64),
 ) -> (serde_json::Value, serde_json::Value) {
-    let (home, start) = (Home::new(), wall());
+    forecasts_from(wall(), unmeasured)
+}
+
+/// The same, of a disk whose steps began at `start`.
+fn forecasts_from(
+    start: f64,
+    unmeasured: impl FnOnce(&mut Guard, f64),
+) -> (serde_json::Value, serde_json::Value) {
+    let home = Home::new();
     let (mut guard, free) = watching(&home);
     for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
         free.store(found, Ordering::Relaxed);
@@ -246,11 +254,12 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
 }
 
 /// What a guard of one disk does in a case that says its lines: a
-/// step at the seconds it comes at or a beat, each with the MiB its
-/// measure finds free, or the going of the folder its disk is
-/// watched for.
+/// step at the seconds it comes at, one that writes no status
+/// besides, or a beat, each with the MiB its measure finds free, or
+/// the going of the folder its disk is watched for.
 pub(crate) enum Does {
     Steps(f64, u64),
+    Unwritten(f64, u64),
     Beats(u64),
     Goes,
 }
@@ -277,6 +286,16 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
                 Does::Steps(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                }
+                Does::Unwritten(seconds, found) => {
+                    free.store(found, Ordering::Relaxed);
+                    let before = home.status();
+                    guard.step(&after(start, seconds), &CALM).unwrap();
+                    assert_eq!(
+                        home.status(),
+                        before,
+                        "the step wrote a status, which the case means it not to"
+                    );
                 }
                 Does::Beats(found) => {
                     free.store(found, Ordering::Relaxed);
@@ -579,6 +598,62 @@ fn a_step_that_writes_between_two_beats_keeps_the_fill_a_failed_beat_set_aside()
         "a beat that measured a disk again doesn't tell its fill and forecasts as \
          before, where a step that couldn't measure either wrote since the beat that \
          couldn't: {measured} then {after}"
+    );
+}
+
+// A step's measure fails once too, and the pass it then runs on
+// another disk keeps the next step hours away: with nothing set
+// aside at its write, no beat that measured the disk since had a
+// fill to say until that pass ended.
+#[test]
+fn a_beat_that_measures_again_says_the_fill_a_failed_step_set_aside() {
+    let (measured, after) = forecasts_about(|guard, start| {
+        guard.step(&after(start, 4400.0), &CALM).unwrap();
+        guard.measure_with(Arc::new(|_| Ok(room(23))));
+        guard.beating()();
+    });
+    // The last step that read comes 800 seconds ahead of the beat's
+    // own clock and the one that couldn't an hour after it, and what
+    // is left until the next band is counted from the read: more
+    // than the read said by up to those 800 seconds, and not by the
+    // hour to the step that couldn't.
+    let left = |status: &serde_json::Value| status["filesystems"][0]["forecast"].as_f64();
+    let ahead = left(&measured).map(|left| left + 800.0);
+    let counted = left(&measured) < left(&after) && left(&after) <= ahead;
+    assert_eq!(
+        (told(&after), fills(&after), counted),
+        ([true; 3], fills(&measured), true),
+        "a beat that measured a disk again, after a step that couldn't, doesn't tell \
+         its fill and when it is full as the last step to measure it did, or counts \
+         what is left until its next band from the step that couldn't: {measured} \
+         then {after}"
+    );
+}
+
+// The two hours a step's fill set aside is said again for run from
+// the first of its measures to fail. A pass keeps the step before
+// it hours back: run from that step's read, one failed measure
+// after a long pass left the disk no fill through the pass after
+// it. Steps that fail for longer than the two hours do drop it.
+#[test]
+fn a_steps_fill_set_aside_is_said_for_two_hours_from_its_first_failure() {
+    let said = |failed: &'static [f64]| {
+        let (measured, after) = forecasts_from(wall() - 12_000.0, |guard, start| {
+            for seconds in failed {
+                guard.step(&after(start, *seconds), &CALM).unwrap();
+            }
+            guard.measure_with(Arc::new(|_| Ok(room(23))));
+            guard.beating()();
+        });
+        let fill = after["filesystems"][0]["fill_per_hour"].clone();
+        (fill.is_number(), fill == fills(&measured).0)
+    };
+    assert_eq!(
+        (said(&[12_000.0]), said(&[3000.0, 12_000.0])),
+        ((true, true), (false, false)),
+        "a beat that measured a disk again doesn't say the fill of three hours back \
+         after one step that couldn't measure it, or says it after steps that \
+         couldn't for more than two hours"
     );
 }
 

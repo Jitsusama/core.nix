@@ -32,9 +32,12 @@ in
       The IPv4 address the home's TP-Link Easy Smart switch answers at,
       the only address its reader may reach; or null where there's no
       switch to read. It must be on the machine's own network, reached
-      over a wired or Wi-Fi link with no router between: rounds reaching
-      it any other way are taken as made away, and never count toward
-      the hour after which its silence is told.
+      over a wired or Wi-Fi card, or a bridge, bond, VLAN, macvlan or
+      team over one, with no router between: rounds reaching it any other way,
+      as over a container's bridge, a VPN or a VXLAN, or over a link
+      whose card the kernel lists in another namespace, are taken as
+      made away, and never
+      count toward the hour after which its silence is told.
     '';
   };
 

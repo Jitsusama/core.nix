@@ -876,7 +876,10 @@
     {
       "id": "agents:spend:rent",
       "in": "agents:spend",
-      "name": "Rent"
+      "name": "Rent",
+      "said": {
+        "short": "some of it has no rate"
+      }
     },
     {
       "id": "agents:spend:rent-today",
@@ -1182,7 +1185,9 @@
       "said": {
         "good": "all in reach",
         "holding": "1 out of reach holds a cell",
-        "holdingMany": "{count} out of reach hold cells"
+        "holdingMany": "{count} out of reach hold cells",
+        "idle": "{count} out of reach hold no cell",
+        "idleOne": "1 out of reach holds no cell"
       },
       "term": "Machine/machine"
     },
@@ -1244,7 +1249,8 @@
       "name": "Spec",
       "said": {
         "good": "all in spec",
-        "out": "{count} out of spec"
+        "out": "{count} out of spec",
+        "uncounted": "{count} not counted yet"
       },
       "term": "Agents/Spec"
     },
@@ -1257,6 +1263,30 @@
         "good": "all with someone on it"
       },
       "term": "Agents/Asked For"
+    },
+    {
+      "id": "agents:health:cadence",
+      "in": "agents:health",
+      "name": "Cadence",
+      "said": {
+        "silent": "not answering"
+      }
+    },
+    {
+      "id": "spec:axis",
+      "in": "spec",
+      "said": {
+        "unread": "not read yet"
+      }
+    },
+    {
+      "id": "open-work:page",
+      "in": "agents",
+      "name": "Open Work",
+      "said": {
+        "silent": "count stopped coming",
+        "stopped": "record stopped coming"
+      }
     },
     {
       "id": "agents:name",

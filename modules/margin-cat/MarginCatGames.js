@@ -23,7 +23,7 @@
 const ROLLS_IN = 1200;
 const NOTICES = 140;
 const EYES = 450;
-const BATS = 160;
+const BATS = 200;
 const WATCHES = 700;
 const WIGGLES = 70;
 const PINS = 360;
@@ -50,6 +50,13 @@ const FASTEST = 0.2;
 const HOLDS = 34;
 // Its wiggle, back a cell and forth again, so many times.
 const TIMES = 2;
+// Her bat's drawings by the theme's names, a third of BATS each: her paw lifted, swung
+// through the middle, and out low onto what she bats.
+const SWIPE = ["pawRaised", "battingMid", "battingLeft"];
+// Her stare's two drawings, her face turned to what lies by her paws and her tail's tip
+// one way and the other, and about how long she's in each, in ms.
+const STARE = ["eyeing", "eyeingSwish"];
+const TWITCHES = 160;
 // The yarn's drawings by the theme's names, each an eighth of a turn on from the last: it
 // turns as a wheel does, one drawing on for each stretch it rolls left and one back for each
 // it rolls right, and lies as it stopped.
@@ -93,6 +100,38 @@ function gathers(way, dir) {
         Ways.holds(way, "wiggles", WIGGLES, { x: crouched.x - dir * way.at.cell, y: way.y });
         Ways.holds(way, "wiggles", WIGGLES, crouched);
     }
+}
+
+// Her bat at what lies by her paws, a beat of `way` held BATS: her paw comes up, swings
+// through and goes out low onto it, a drawing after a drawing by the clock at the theme's
+// slowdown, where it was out low from nowhere (Joel, 2026-12-15: "the batting does not
+// look like her paw is attached to her"). The beat after it sets the paw down (setsDown()).
+// Walked up to what she bats she's half turned first (Posed.ends), and swings in what's left.
+function bats(way) {
+    const turns = Posed.goesAlong(way.legs[way.legs.length - 1], way.facing) ? Posed.HALF_TURNS : 0;
+    const each = (BATS * (way.at.slowdown ?? 1) - turns) / SWIPE.length;
+    const drawn = into => Math.floor(Math.max(0, into - turns) / each + 1e-6);
+    Ways.leg(way, "holds", way, { name: "bats", pose: SWIPE[2], ms: BATS, ease: null,
+        posed: into => SWIPE[Math.min(SWIPE.length - 1, drawn(into))] });
+}
+
+// The beat `way` was last given opens on her paw lifted, as long as a drawing of her bat,
+// as she sets down the paw she batted or pinned with, and is drawn in `then` from there,
+// or as its own pose.
+function setsDown(way, then) {
+    const beat = way.legs[way.legs.length - 1];
+    const each = (BATS / SWIPE.length) * (way.at.slowdown ?? 1);
+    beat.posed = into => (into < each ? SWIPE[0] : then ?? beat.pose);
+}
+
+// The beat `way` was last given, she has her eye on what lies by her paws: her face turned
+// to it and down, and her tail's tip twitching, each of the two drawings about TWITCHES
+// and as long as every other, so none is cut short at the beat's end (Joel, 2026-12-14:
+// "action in every part of her body"; she stared straight out past it).
+function stares(way) {
+    const beat = way.legs[way.legs.length - 1];
+    const each = (beat.ms / Math.max(1, Math.round(beat.ms / TWITCHES))) * (way.at.slowdown ?? 1);
+    beat.posed = into => STARE[Math.floor(into / each + 1e-6) % STARE.length];
 }
 
 // A play's way timed, with what it is, the way it plays and the yarn's
@@ -203,8 +242,10 @@ function play(kind, at) {
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", EYES + (at.pause ?? 0));
     if (yarn) {
-        Ways.holds(way, "bats", BATS);
+        stares(way);
+        bats(way);
         Ways.holds(way, "watches", WATCHES);
+        setsDown(way, "lookingAbout");
     }
     gathers(way, dir);
     Ways.leap(way, { x: lands, y: at.seat.y }, LEAPS_UP);
@@ -212,6 +253,7 @@ function play(kind, at) {
     if (yarn) {
         Ways.holds(way, "pins", PINS);
         Ways.holds(way, "sends", rolls(far - NEAR - KNOCKS, SENDS));
+        setsDown(way);
     } else {
         Ways.holds(way, "looks", LOOKS);
     }
@@ -253,6 +295,7 @@ function fetch(at) {
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", EYES + (at.pause ?? 0));
+    stares(way);
     return played("fetch", way, dir, yarn);
 }
 
@@ -308,11 +351,13 @@ function chase(at, yarn, side, chance) {
         restsFacing = toward;
         tracks.bats = lies(rolledTo, dir);
         tracks.watches = { from: rolledTo, to: restsAt };
-        Ways.holds(way, "bats", BATS);
+        bats(way);
         Ways.holds(way, "watches", rolls(nudges, WATCHES));
+        setsDown(way, "lookingAbout");
     } else {
         tracks.eyes = lies(rolledTo, dir);
         Ways.holds(way, "eyes", EYES);
+        stares(way);
     }
     const kept = yarn.within ?? within;
     return played("chase", way, toward, {
@@ -432,7 +477,7 @@ function frame(playing, t) {
     }
     const p = (t - beat.begins) / (beat.ends - beat.begins);
     const along = track.from + (track.to - track.from) * rolled(p);
-    const x = Posed.onCells(along, track.from, track.to, c);
+    const x = Posed.onCells(along, track.from, track.to, playing.grain ?? c);
     const way = Math.sign(track.to - track.from);
     const turns = stretches(Math.abs(x - track.from), stretch(track, beat, c));
     const up = track.aloft === "from" ? Math.max(p, 0.5)

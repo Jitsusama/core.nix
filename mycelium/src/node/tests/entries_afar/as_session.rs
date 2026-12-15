@@ -15,7 +15,7 @@ use super::*;
 const LINES: &str = include_str!("../../../wire/tests/entries_as.jsonl");
 
 /// The hold each case's book says the session asked for began in.
-const HOLD: &str = "5e551011";
+pub(in crate::node::tests) const HOLD: &str = "5e551011";
 
 /// Hands `node` the ask `line` on a connection of its own, as the
 /// end of a link writes it, and answers what the node says there.
@@ -51,7 +51,7 @@ async fn asked_by(
 /// Asks `node` for what `entries` names as the session `asker`, as
 /// the end of tern's link writes the ask, proven and made, and
 /// answers what the node says there.
-async fn asked_as(node: &Shared<Memory>, asker: &str, entries: Value) -> Said {
+pub(super) async fn asked_as(node: &Shared<Memory>, asker: &str, entries: Value) -> Said {
     asked_by(node, (MAKER, true, true), asker, entries).await
 }
 
@@ -59,6 +59,17 @@ async fn asked_as(node: &Shared<Memory>, asker: &str, entries: Value) -> Said {
 /// began as a start `relayed` relayed to it, where one did, whose
 /// node said the session `asker` asked it, where it said one.
 fn booked(node: &Shared<Memory>, relayed: Option<&str>, asker: Option<&str>) {
+    booked_as(node, HOLD, relayed, asker);
+}
+
+/// Keeps in `node`'s book of starts that the hold `held` here
+/// began as [`booked`] says of [`HOLD`].
+pub(in crate::node::tests) fn booked_as(
+    node: &Shared<Memory>,
+    held: &str,
+    relayed: Option<&str>,
+    asker: Option<&str>,
+) {
     let at = jiff::Timestamp::now().as_millisecond();
     let mut who = json!({"by": {"cell": "4UHC5Q"}, "at": at, "words": "7e".repeat(32)});
     if let Some(asker) = asker {
@@ -71,7 +82,7 @@ fn booked(node: &Shared<Memory>, relayed: Option<&str>, asker: Option<&str>) {
     }
     let start: starts::Kept = serde_json::from_value(line).expect("a start");
     let admitted = node.starts.admit(start).expect("it may start");
-    let landed = (node.machine.clone(), HOLD.to_owned());
+    let landed = (node.machine.clone(), held.to_owned());
     node.starts.keep(admitted, Ok(landed), 0);
 }
 
@@ -79,14 +90,31 @@ fn booked(node: &Shared<Memory>, relayed: Option<&str>, asker: Option<&str>) {
 /// look does that finds it there while the hold's command names
 /// it.
 fn seen_in(node: &Shared<Memory>, session: &str, held: &str) {
-    let found = ended::sessions_held::Found {
-        session,
-        hold: held,
-        hosted: false,
-        left: false,
-        spoke: None,
-    };
-    let command = ["pi", "--session", session].map(str::to_owned);
+    seen_with(node, &[(session, false)], held);
+}
+
+/// Has `node`'s own record give each of `sessions` the hold
+/// `held`, as a conversation a host runs where it is said beside
+/// one, as a look does that finds them there while the hold's
+/// command names each.
+pub(in crate::node::tests) fn seen_with(
+    node: &Shared<Memory>,
+    sessions: &[(&str, bool)],
+    held: &str,
+) {
+    let found: Vec<_> = (sessions.iter())
+        .map(|&(session, hosted)| ended::sessions_held::Found {
+            session,
+            hold: held,
+            hosted,
+            left: false,
+            spoke: None,
+        })
+        .collect();
+    let named = sessions
+        .iter()
+        .flat_map(|&(session, _)| ["--session", session]);
+    let command: Vec<String> = ["pi"].into_iter().chain(named).map(str::to_owned).collect();
     let living = ended::sessions_held::Hold {
         id: held,
         command: &command,
@@ -94,19 +122,26 @@ fn seen_in(node: &Shared<Memory>, session: &str, held: &str) {
     };
     let looked = node
         .in_holds
-        .look(&[found], &[living], &[], jiff::Timestamp::now());
+        .look(&found, &[living], &[], jiff::Timestamp::now());
     assert!(looked.is_ok(), "wanted the look kept: {looked:?}");
-    assert!(
-        node.in_holds.sits(session, held),
-        "wanted the node's own record to give {session} the hold {held}"
-    );
+    for (session, _) in sessions {
+        assert!(
+            node.in_holds.sits(session, held),
+            "wanted the node's own record to give {session} the hold {held}"
+        );
+    }
 }
 
 /// Has `node` hold that `session` began in the hold [`HOLD`] here,
 /// by its own record, and that the hold began as a start
 /// `relayed` relayed to it, where one did, whose node said the
 /// session `asker` asked it, where it said one.
-fn began(node: &Shared<Memory>, session: &str, relayed: Option<&str>, asker: Option<&str>) {
+pub(super) fn began(
+    node: &Shared<Memory>,
+    session: &str,
+    relayed: Option<&str>,
+    asker: Option<&str>,
+) {
     booked(node, relayed, asker);
     seen_in(node, session, HOLD);
 }
@@ -114,7 +149,12 @@ fn began(node: &Shared<Memory>, session: &str, relayed: Option<&str>, asker: Opt
 /// The line a node on `machine` refuses the session `asker` the
 /// entries of `session` by, where what it holds of who started that
 /// session `says` so.
-fn refused(asker: &str, session: &str, machine: &str, says: &str) -> Value {
+pub(in crate::node::tests) fn refused(
+    asker: &str,
+    session: &str,
+    machine: &str,
+    says: &str,
+) -> Value {
     json!({"Err": format!(
         "session {asker} reads none of session {session}'s entries: {machine}'s {says}; \
          ask its quest for them"
@@ -122,15 +162,25 @@ fn refused(asker: &str, session: &str, machine: &str, says: &str) -> Value {
 }
 
 /// What a node says of a session its own record gives no hold.
-const NO_HOLD: &str = "node saw it begin in no hold";
+pub(in crate::node::tests) const NO_HOLD: &str = "node saw it begin in no hold";
 
 /// What a node says where its book keeps no start of the hold a
 /// session began in, or one that says no session asked it.
-const NO_WORD: &str = "book of starts keeps no word of who started it";
+pub(in crate::node::tests) const NO_WORD: &str = "book of starts keeps no word of who started it";
 
 /// What a node says where its book says another than the session
 /// that asks, or that session on another machine, asked the start.
-const ANOTHER: &str = "book of starts says another asked its start";
+pub(in crate::node::tests) const ANOTHER: &str = "book of starts says another asked its start";
+
+/// What a node says of a session whose hold its own record gives
+/// more than one session.
+pub(in crate::node::tests) const SHARED: &str =
+    "node keeps more than one session in its hold, begun by one start";
+
+/// What a node says of a session that said last in its hold that
+/// it is a conversation a host runs.
+pub(in crate::node::tests) const HOSTED: &str =
+    "node reads it as a host's conversation, which no start began";
 
 // An agent judges a session it started only where it can read what
 // that session wrote, and every such read was the person's login's
@@ -263,6 +313,68 @@ async fn a_session_whose_start_says_no_asker_is_read_to_no_session() {
     assert!(
         !dir.path().join("asked").exists(),
         "wanted no reader to hear of either"
+    );
+}
+
+// The book says who asked the start that began a hold, and never
+// which session in the hold that start began: a program a hold
+// runs may begin a session of its own there. So a hold this
+// node's own record gives more than one session is read to no
+// session, each of them refused to the very session the book
+// names, in words that say why and end on whose quest to ask, and
+// no reader hears of either.
+#[tokio::test]
+async fn a_session_in_a_hold_of_more_than_one_is_read_to_no_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = made_by_tern(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "true", &entry("e1"));
+    booked(&node, Some(MAKER), Some("s-osprey-01"));
+    seen_with(&node, &[("s-tern-02", false), ("s-kite-07", false)], HOLD);
+
+    let mut one = asked_as(&node, "s-osprey-01", json!({"session": "s-tern-02"})).await;
+    let mut other = asked_as(&node, "s-osprey-01", json!({"session": "s-kite-07"})).await;
+
+    assert_eq!(
+        next(&mut one).await,
+        refused("s-osprey-01", "s-tern-02", "skiff", SHARED),
+        "wanted one of two sessions in a hold refused the session the book names"
+    );
+    assert_eq!(
+        next(&mut other).await,
+        refused("s-osprey-01", "s-kite-07", "skiff", SHARED),
+        "wanted the other of the two refused it as well"
+    );
+    assert!(
+        !dir.path().join("asked").exists(),
+        "wanted no reader to hear of either"
+    );
+}
+
+// A conversation a host runs begins as its host takes it up, by no
+// start the book keeps: the hold it sits in began as its host's
+// start, which says nothing of who asked for the conversation. So
+// a session that said last in its hold that a host runs it is read
+// to no session, the one the book names for that hold among them.
+#[tokio::test]
+async fn a_conversation_a_host_runs_is_read_to_no_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = made_by_tern(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "true", &entry("e1"));
+    booked(&node, Some(MAKER), Some("s-osprey-01"));
+    seen_with(&node, &[("s-tern-02", true)], HOLD);
+
+    let mut said = asked_as(&node, "s-osprey-01", json!({"session": "s-tern-02"})).await;
+
+    assert_eq!(
+        next(&mut said).await,
+        refused("s-osprey-01", "s-tern-02", "skiff", HOSTED),
+        "wanted a conversation a host runs refused the session the book names for its hold"
+    );
+    assert!(
+        !dir.path().join("asked").exists(),
+        "wanted no reader to hear of it"
     );
 }
 
@@ -430,9 +542,9 @@ async fn a_follow_asked_as_a_session_takes_a_follows_turn_and_no_reads() {
 
 /// What a read asked as a session is refused with while four asked
 /// so are being answered.
-const AS_SESSIONS_BUSY: &str = "4 asks by sessions over links for a session's entries are \
-                                being answered here already, the most at once: ask again once \
-                                one has ended";
+pub(super) const AS_SESSIONS_BUSY: &str = "4 asks by sessions over links for a session's \
+                                           entries are being answered here already, the \
+                                           most at once: ask again once one has ended";
 
 /// What a follow asked as a session is refused with while eight
 /// asked so are being answered.
@@ -570,10 +682,10 @@ async fn entries_asked_as_a_session_given_no_hold_are_refused_as_the_kept_text_s
 
 // A refusal's reader may show its first 240 characters, and each
 // refusal says back two ids and a machine's name, each as long as it
-// comes: 219 characters, 222 and 204 where both ids are the 36 a
-// harness makes and the name is 34, so whose quest to ask is shown;
-// and whole where each id is the longest its shape lets, 64 for
-// the session that asks and 96 for the one asked for.
+// comes: 219 characters, 222, 204, 240 and 236 where both ids are
+// the 36 a harness makes and the name is 34, so whose quest to ask
+// is shown; and whole where each id is the longest its shape lets,
+// 64 for the session that asks and 96 for the one asked for.
 #[tokio::test]
 async fn the_refusal_of_entries_asked_as_a_session_holds_ids_as_long_as_they_come() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -593,6 +705,17 @@ async fn the_refusal_of_entries_asked_as_a_session_holds_ids_as_long_as_they_com
     let unseen = "0191e8a2-7c1d-7b3e-9f40-111111111111";
     let mut said = asked_as(&node, asker, json!({"session": unseen})).await;
     let no_hold = next(&mut said).await;
+    let (twin, twinned) = (
+        "0191e8a2-7c1d-7b3e-9f40-222222222222",
+        "0191e8a2-7c1d-7b3e-9f40-333333333333",
+    );
+    seen_with(&node, &[(twin, false), (twinned, false)], "5ba7ed01");
+    let mut said = asked_as(&node, asker, json!({"session": twin})).await;
+    let shared = next(&mut said).await;
+    let conversation = "0191e8a2-7c1d-7b3e-9f40-444444444444";
+    seen_with(&node, &[(conversation, true)], "0c0ffee0");
+    let mut said = asked_as(&node, asker, json!({"session": conversation})).await;
+    let hosted = next(&mut said).await;
     let (long, longest) = ("a".repeat(64), "b".repeat(96));
     let mut said = asked_as(&node, &long, json!({"session": longest})).await;
     let whole = next(&mut said).await;
@@ -616,6 +739,16 @@ async fn the_refusal_of_entries_asked_as_a_session_holds_ids_as_long_as_they_com
         no_hold.get("Err").and_then(Value::as_str).map(str::len),
         Some(204),
         "wanted the refusal of a session given no hold 204 characters long: {no_hold}"
+    );
+    assert_eq!(
+        shared.get("Err").and_then(Value::as_str).map(str::len),
+        Some(240),
+        "wanted the refusal of a hold of more than one session 240 characters long: {shared}"
+    );
+    assert_eq!(
+        hosted.get("Err").and_then(Value::as_str).map(str::len),
+        Some(236),
+        "wanted the refusal of a conversation a host runs 236 characters long: {hosted}"
     );
     assert_eq!(
         whole,
