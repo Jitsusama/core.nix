@@ -669,15 +669,15 @@ fn a_heartbeat_that_unwinds_is_followed_by_the_next() {
     );
 }
 
-// A run's line weighs its last eight beats, and its next is due
-// a gap on from the line, begun anew by eight beats in a row
-// that find the step in. Named next at twice the beats so far,
-// the crawl behind a folder that held the step through four
-// beats was named at its first beat and not again until its
-// sixth. Weighed with the quiet beats before it, or named at a
-// gap its lines had doubled, the crawl behind a survey's quiet
-// beats was said plainly for as long as the survey had lasted,
-// or as its run had said lines.
+// A run's line weighs its last eight beats, and the next of its
+// level is due a gap on from the line, its warnings begun anew
+// by eight beats in a row that find the step in. Named next at
+// twice the beats so far, the crawl behind a folder that held
+// the step through four beats was named at its first beat and
+// not again until its sixth. Weighed with the quiet beats
+// before it, or named at a gap its lines had doubled, the crawl
+// behind a survey's quiet beats was said plainly for as long as
+// the survey had lasted, or as its run had said lines.
 #[test]
 fn the_crawl_behind_quiet_beats_is_warned_of_at_its_fifth_beat() {
     let (_home, guard) = of_two_disks();
@@ -725,8 +725,8 @@ fn the_crawl_behind_quiet_beats_is_warned_of_at_its_fifth_beat() {
         run("", (2, 8), "16 m 30 s", 33),
         run("", (4, 8), "17 m 30 s", 35),
         run(warns, (5, 8), "18 m", 36),
+        run(warns, (7, 8), "19 m", 38),
         run("", (2, 8), "26 m", 52),
-        run("", (4, 8), "27 m", 54),
         run(warns, (5, 8), "27 m 30 s", 55),
         (56, ended.to_owned()),
     ];
@@ -737,7 +737,8 @@ fn the_crawl_behind_quiet_beats_is_warned_of_at_its_fifth_beat() {
          line counting the run's last eight beats, or all it had had; or the \
          crawl behind nineteen quiet beats, after three warnings, wasn't said \
          plainly at its second and fourth beats, as two and four of eight, and \
-         warned of at its fifth; or the crawl behind ten quiet beats more wasn't \
-         said and warned of so again; or the run's end wasn't said"
+         warned of at its fifth and two beats on; or the crawl behind ten quiet \
+         beats more wasn't said plainly once, its plain lines' gap grown, and \
+         warned of at its fifth; or the run's end wasn't said"
     );
 }

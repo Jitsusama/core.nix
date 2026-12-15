@@ -9,11 +9,11 @@ use crate::words::span;
 /// the step's thread reaching neither its status nor a beat of a
 /// pass since: how many found it out, how many there were, when
 /// the first was, how many are to have found it out before a
-/// line is next due of it and how many more before the one
-/// after, which of its last eight found it out, whether its
-/// last line was a warning, whether a beat has named one, and
-/// how many times that thread has reached either, with how many
-/// it had by the first beat.
+/// plain line is next due of it, and a warning, and how many
+/// more before the one after of each, which of its last eight
+/// found it out, whether a beat has named one, and how many
+/// times that thread has reached either, with how many it had
+/// by the first beat.
 /// It reaches its status as
 /// it comes to write it, whether it then writes or finds no news
 /// to, part way through a step as at its end, and a beat of a
@@ -51,10 +51,9 @@ pub(super) struct Run {
     out: u32,
     beats: u32,
     first: f64,
-    next: u32,
-    gap: u32,
+    next: [u32; 2],
+    gaps: [u32; 2],
     recent: u8,
-    warned: bool,
     named: bool,
     ended: u64,
     seen: u64,
@@ -71,15 +70,21 @@ impl Run {
     /// after a line is said of it, from two such beats on, then
     /// four, each gap twice the last (`named`): named once, a
     /// step that crawled for an hour left one line a minute in.
-    /// It may be named at once besides where its last line was
-    /// plain and this beat weighs it a warning: left to the gap,
-    /// the crawl behind a survey's plain lines went unnamed for
-    /// as many beats as the gap had grown to. Eight beats in a
-    /// row that find the step in begin its lines anew, the next
-    /// due from the second beat on to find it out: at the gap
-    /// its warnings had doubled, a second crawl a quiet stretch
-    /// on went unnamed for as long as the first had been warned
-    /// of.
+    /// Its plain lines and its warnings each keep a gap of
+    /// their own, and a beat names it where a line of the level
+    /// the beat weighs it at is due: at one gap for both, the
+    /// crawl behind a survey's plain lines went unnamed for as
+    /// many beats as those lines had grown the gap to, or named
+    /// at once, not again for as long. Eight beats in a row
+    /// that find the step in begin its warnings anew, the next
+    /// due from the second beat on to find it out, and put its
+    /// next plain line off as far: at the gap its warnings had
+    /// doubled, a second crawl a quiet stretch on went unnamed
+    /// for as long as the first had been warned of, and a beat
+    /// alone, minutes after the last, named a run. They leave
+    /// the plain lines' gap as it is: begun anew, a guard at
+    /// work two of whose askings met beats together every few
+    /// minutes was told so each time.
     /// Its end is said by the beat that
     /// finds the step's thread reached what ends it, and timed to
     /// that beat from the first of all that found the step out:
@@ -105,17 +110,18 @@ impl Run {
                 ..Run::default()
             };
         }
-        if out && self.next == 0 {
-            (self.first, self.next, self.gap) = (now, 2, 2);
+        if out && self.next == [0; 2] {
+            (self.first, self.next, self.gaps) = (now, [2; 2], [2; 2]);
         }
-        if self.next == 0 {
+        if self.next == [0; 2] {
             return (None, ended);
         }
         self.beats = self.beats.saturating_add(1);
         self.recent = self.recent << 1 | u8::from(out);
         if !out {
             if self.recent == 0 {
-                (self.next, self.gap) = (self.out.saturating_add(2), 2);
+                let anew = self.out.saturating_add(2);
+                (self.next, self.gaps[1]) = ([self.next[0].max(anew), anew], 2);
             }
             return (None, ended);
         }
@@ -125,8 +131,8 @@ impl Run {
             self.beats.min(u8::BITS),
             self.first,
         );
-        let turned = self.named && !self.warned && Self::warns(last);
-        ((self.out >= self.next || turned).then_some(last), ended)
+        let due = self.next[usize::from(Self::warns(last))];
+        ((self.out >= due).then_some(last), ended)
     }
 
     /// Whether a line that counts a run so (`beats`) is a
@@ -135,12 +141,16 @@ impl Run {
         out.saturating_mul(2) > beats
     }
 
-    /// Holds the run as named, so that its end is said, with
-    /// whether its line `warned`, and its next line due a gap
-    /// of beats that find the step out on, each gap twice the
-    /// last whatever the line's level: a gap a plain line put
+    /// Holds the run as named, so that its end is said, and
+    /// the next line of its level, a warning where `warned`,
+    /// due a gap of beats that find the step out on, each gap
+    /// twice the last at either level: a gap a plain line put
     /// back to two said a line at every second such beat for as
-    /// long as a run stayed plain. Counted from a line said and
+    /// long as a run stayed plain. A plain line of a run under
+    /// eight beats old puts its next warning off two such beats
+    /// besides: weighed over so few, the very next beat made
+    /// three of five, and a guard at work read a plain line and
+    /// a warning half a minute on. Counted from a line said and
     /// not from a
     /// beat that could have said one: an asking out through
     /// eight beats is named as itself, and with each of them
@@ -150,9 +160,13 @@ impl Run {
     /// folder that held the step for two hours, the crawl behind
     /// it was named once and then not for two hours more.
     pub(super) fn named(&mut self, warned: bool) {
-        (self.named, self.warned) = (true, warned);
-        self.next = self.out.saturating_add(self.gap);
-        self.gap = self.gap.saturating_mul(2);
+        let level = usize::from(warned);
+        self.named = true;
+        self.next[level] = self.out.saturating_add(self.gaps[level]);
+        self.gaps[level] = self.gaps[level].saturating_mul(2);
+        if !warned && self.beats < u8::BITS {
+            self.next[1] = self.next[1].max(self.out.saturating_add(2));
+        }
     }
 
     /// Counts the step's thread reaching its status, or a beat of
@@ -232,97 +246,163 @@ mod tests {
     // decided each line: the run whose pairs straddled a line
     // was plain for good, and the same run a beat on was warned
     // of every time. Its first lines weigh the few beats it has
-    // had, so they differ.
+    // had, so they differ; and a plain line among them puts off
+    // the warning the next beat alone would make it.
     #[test]
     fn a_run_out_at_half_its_beats_is_said_plainly_wherever_its_first_beat_fell() {
         let (straddling, running) = (lines(&"OIIO".repeat(8)), lines(&"OOII".repeat(8)));
         assert_eq!(
             (straddling, running),
             (
-                vec![(4, (2, 4)), (5, (3, 5)), (13, (4, 8)), (29, (4, 8))],
-                vec![(2, (2, 2)), (6, (4, 6)), (14, (4, 8)), (30, (4, 8))]
+                vec![(4, (2, 4)), (8, (4, 8)), (16, (4, 8)), (32, (4, 8))],
+                vec![
+                    (2, (2, 2)),
+                    (6, (4, 6)),
+                    (9, (4, 8)),
+                    (13, (4, 8)),
+                    (21, (4, 8))
+                ]
             ),
             "a run found out at four of every eight beats wasn't said as four of \
-             its last eight, at a gap of four such beats and then of eight, with \
-             its pairs of beats apart or together; or the first lines of either \
-             weren't weighed over the beats it had had"
+             its last eight, two such beats on from its first plain line, then \
+             four, then eight, with its pairs of beats apart or together; or the \
+             first lines of either weren't weighed over the beats it had had; or \
+             three of a run's first five beats were warned of the beat after a \
+             plain line"
         );
     }
 
     // A guard at work whose beats seldom meet an asking is told
-    // of little: eight beats in a row that find the step in
-    // begin the run's lines anew, so beats minutes apart name
+    // of little: eight beats in a row that find the step in put
+    // the run's next line off, so beats minutes apart name
     // nothing, and two that fall together after them are two of
     // eight, said plainly. And a run that stays plain says its
-    // lines at a doubling gap: at a gap a plain line put back
+    // lines at a doubling gap, quiet stretches between them or
+    // none: at a gap a plain line, or such a stretch, put back
     // to two, a step out at one beat of three said a line every
-    // three minutes for as long as it crawled.
+    // three minutes, and one whose askings met two beats
+    // together every five minutes a line each time.
     #[test]
     fn a_run_few_of_whose_beats_find_the_step_out_says_few_lines_and_plain_ones() {
-        let seldom = format!("O{}O{}OO", "I".repeat(10), "I".repeat(20));
+        let seldom = format!("O{}O{}OO", "I".repeat(8), "I".repeat(20));
+        let pairs = format!("OO{}", "I".repeat(8)).repeat(9);
         assert_eq!(
-            (lines(&seldom), lines(&"OII".repeat(16))),
+            (lines(&seldom), lines(&"OII".repeat(16)), lines(&pairs)),
             (
-                vec![(34, (2, 8))],
-                vec![(4, (2, 4)), (10, (3, 8)), (22, (3, 8)), (46, (3, 8))]
+                vec![(32, (2, 8))],
+                vec![(4, (2, 4)), (10, (3, 8)), (22, (3, 8)), (46, (3, 8))],
+                vec![
+                    (2, (2, 2)),
+                    (12, (2, 8)),
+                    (22, (2, 8)),
+                    (42, (2, 8)),
+                    (82, (2, 8))
+                ]
             ),
             "a beat that found the step out alone, eight or more that found it in \
              before it, named a run; or two together after such beats weren't \
-             said as two of the last eight; or a run out at one beat of three \
-             didn't say its plain lines two, four and eight such beats apart"
+             said as two of the last eight; or a run out at one beat of three, or \
+             at two together of every ten, didn't say its plain lines two, four \
+             and eight such beats apart"
         );
     }
 
     // The crawl behind a quiet stretch is warned of at its fifth
     // beat, whether the run's last line was plain or a warning,
-    // and at a doubling gap from there. Left to the gap its
-    // lines had doubled, it went unnamed for as long as the run
-    // had said lines; and weighed with more beats than eight, it
-    // was said plainly for as long as the stretch had lasted.
+    // and two such beats on, then four. Left to the gap its
+    // warnings had doubled, it went unnamed for as long as the
+    // run had been warned of; and weighed with more beats than
+    // eight, it was said plainly for as long as the stretch had
+    // lasted. Eight quiet beats are such a stretch.
     #[test]
     fn the_crawl_behind_a_quiet_stretch_is_warned_of_at_its_fifth_beat() {
-        let behind = |before: &str| format!("{before}{}{}", "I".repeat(12), "O".repeat(14));
-        let (plain, warned) = (lines(&behind("OIIO")), lines(&behind(&"O".repeat(16))));
-        let crawl = |at: u32| {
-            [
-                (at + 2, (2, 8)),
-                (at + 4, (4, 8)),
-                (at + 5, (5, 8)),
-                (at + 13, (8, 8)),
-            ]
+        let behind = |before: &str, quiet| {
+            lines(&format!("{before}{}{}", "I".repeat(quiet), "O".repeat(14)))
         };
+        let (plain, warned) = (behind("OIIO", 12), behind(&"O".repeat(16), 8));
         assert_eq!(
             (plain, warned),
             (
-                [&[(4, (2, 4))][..], &crawl(16)].concat(),
-                [
-                    &[(2, (2, 2)), (4, (4, 4)), (8, (8, 8)), (16, (8, 8))][..],
-                    &crawl(28)
+                vec![
+                    (4, (2, 4)),
+                    (18, (2, 8)),
+                    (21, (5, 8)),
+                    (23, (7, 8)),
+                    (27, (8, 8))
+                ],
+                vec![
+                    (2, (2, 2)),
+                    (4, (4, 4)),
+                    (8, (8, 8)),
+                    (16, (8, 8)),
+                    (26, (2, 8)),
+                    (28, (4, 8)),
+                    (29, (5, 8)),
+                    (31, (7, 8)),
+                    (35, (8, 8))
                 ]
-                .concat()
             ),
-            "the crawl behind twelve beats that found the step in wasn't named at \
-             its second and fourth beats, plainly, as two and four of the last \
-             eight; or wasn't warned of at its fifth, the first to make it more \
-             than half; or not again eight beats on; after one plain line, or \
-             after four warnings whose gap had grown to sixteen"
+            "the crawl behind twelve beats that found the step in, or eight, wasn't \
+             warned of at its fifth, the first to make it more than half of the \
+             last eight; or not again two beats on and four beats on from that; \
+             or its plain lines before weren't due as the run's plain lines were; \
+             after one plain line, or after four warnings whose gap had grown to \
+             sixteen"
         );
     }
 
     // Fewer than eight beats that find the step in begin nothing
-    // anew: the run's next line stays due where it was, and
-    // says what its last eight beats found, one of them here.
-    // The crawl behind them is warned of at its fifth beat all
-    // the same, its last line plain.
+    // anew: the crawl behind them, after warnings, is warned of
+    // where the run's next warning was due, at its eighth beat
+    // here, and said plainly before as what its last eight beats
+    // found.
     #[test]
-    fn a_quiet_stretch_under_eight_beats_begins_no_lines_anew() {
-        let found = format!("OIIOIO{}{}", "I".repeat(7), "O".repeat(5));
+    fn a_quiet_stretch_under_eight_beats_begins_no_warnings_anew() {
+        let found = format!("{}{}{}", "O".repeat(8), "I".repeat(7), "O".repeat(8));
         assert_eq!(
             lines(&found),
-            [(4, (2, 4)), (14, (1, 8)), (18, (5, 8))],
-            "seven beats that found the step in put off the line due at the run's \
-             fourth beat to find it out, or it didn't say one of its last eight; \
-             or the crawl it opened wasn't warned of at its fifth beat"
+            [
+                (2, (2, 2)),
+                (4, (4, 4)),
+                (8, (8, 8)),
+                (16, (1, 8)),
+                (18, (3, 8)),
+                (23, (8, 8))
+            ],
+            "seven beats that found the step in began the run's warnings anew, the \
+             crawl behind them warned of before the sixteenth beat to find the \
+             step out; or it wasn't said plainly at its first and third beats, as \
+             one and three of the last eight"
+        );
+    }
+
+    // The crawl behind a long plain stretch, no quiet beats
+    // between, is warned of by the first beat that weighs it a
+    // warning and says a line, then two such beats on, then
+    // four: its warnings keep a gap of their own. At the one gap
+    // its plain lines had doubled, it was warned of once and not
+    // again for as long as the stretch had run. A beat that
+    // weighs it so and says no line, on an asking the beat
+    // before found, puts nothing off.
+    #[test]
+    fn the_crawl_behind_a_long_plain_stretch_is_warned_of_at_a_gap_of_its_own() {
+        let found = format!("{}OOOoO{}", "OIII".repeat(8), "O".repeat(6));
+        assert_eq!(
+            lines(&found),
+            [
+                (5, (2, 5)),
+                (13, (2, 8)),
+                (29, (2, 8)),
+                (36, (5, 8)),
+                (37, (5, 8)),
+                (39, (7, 8)),
+                (43, (8, 8))
+            ],
+            "a run out at one beat of four didn't say its plain lines at a doubling \
+             gap; or the crawl behind it wasn't held out to be warned of at each \
+             beat from the first to make it five of the last eight, until a line \
+             was said; or wasn't warned of two beats on from that line and four \
+             beats on from that"
         );
     }
 }

@@ -2786,29 +2786,36 @@ or launchd, and [`home.nix`][2] the account's.
   first beat, from the second to find the step out, that finds
   an asking the beat before didn't; and after a line is said
   of it, from two such beats on, then four, each gap twice the
-  last whatever the line's level. The line counts the run's
+  last, its plain lines and its warnings each at a gap of their
+  own. The line counts the run's
   last eight beats, or the beats it has had where fewer, and
   is a warning where more than half of them found the step
   out, and plain otherwise: a guard at work in a long survey
   reaches no status either, and two of its beats minutes apart
-  that each met an asking are no guard held. A run whose last
-  line was plain is named at once by a beat that weighs it a
-  warning; and eight beats in a row that find the step in
-  begin its lines anew, the next due from the second beat on
-  to find it out. So the crawl behind a survey is warned of at
-  its fifth beat, whatever lines went before. Weighed over the
+  that each met an asking are no guard held. Eight beats in a
+  row that find the step in begin its warnings anew, the next
+  due from the second beat on to find it out, and put its next
+  plain line off as far. So the crawl behind a survey is
+  warned of at its fifth beat, whatever lines went before, and
+  two such beats on, then four. Weighed over the
   whole run, the crawl behind such a survey was said plainly
   for as long as the survey had lasted; weighed from its last
   line, two beats decided each line, and a run out at half its
   beats was warned of every time or never by where its first
-  beat fell; and at a gap a plain line put back to two, a run
-  that stayed plain said a line at every second such beat. A
+  beat fell; at a gap a plain line put back to two, a run
+  that stayed plain said a line at every second such beat; and
+  at one gap for both levels, the crawl behind a survey's
+  plain lines was warned of once, then not for as long as
+  those lines had run. A
   run found out at half its beats or fewer, over any eight, is
   said plainly however long it lasts. Its first lines weigh
-  the few beats it has had, so two beats that run on at its
-  start are warned of. And after a warning, with no eight
+  the few beats it has had, so more than half of fewer than
+  eight is warned of, two beats that run on at its start as
+  two of three with a quiet beat between; a plain line among
+  them puts the next warning off two such beats. And after a
+  warning, with no eight
   beats in a row between that find the step in, a second crawl
-  is named only at the gap. An
+  is warned of only at the gap its warnings had grown to. An
   asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as
