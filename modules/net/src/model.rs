@@ -474,6 +474,11 @@ pub struct Television {
     /// none net knows, such as an input or its own home screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<ScreenApp>,
+    /// The apps it says it has, in its own order, by the names `apps.txt`
+    /// gives them, as the minute's look found them; none while it's in
+    /// standby or silent, or until a look finds one it owns to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apps: Vec<ScreenApp>,
 }
 
 /// An app on a TV's screen: Samsung's id for it, and its name.

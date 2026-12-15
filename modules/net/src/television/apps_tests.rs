@@ -4,7 +4,9 @@ use std::collections::HashSet;
 use std::io;
 use std::sync::Mutex;
 
-use terminal_kit::Exit;
+use serde_json::json;
+use terminal_kit::layout::{self, Room};
+use terminal_kit::{Exit, Pen};
 
 use super::super::tests::device;
 use super::*;
@@ -456,6 +458,7 @@ fn tv_asked(reply: samsung::Reply, address: &str) -> samsung::Asked {
         earlier: None,
         address: Some(address.to_owned()),
         app: None,
+        apps: Vec::new(),
     }
 }
 
@@ -535,6 +538,31 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
         (Some("Netflix"), 1, Vec::<String>::new()),
         "a TV on wasn't looked at"
     );
+    let names = |tv: &samsung::Asked| -> Vec<String> {
+        tv.apps.iter().map(|app| app.name.clone()).collect()
+    };
+    assert_eq!(names(&tvs[0]), vec!["Netflix"], "its apps weren't named");
+    let unowned = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
+        Ok(Screen {
+            installed: Some(vec!["3201907018807".to_owned()]),
+            ..Screen::default()
+        })
+    };
+    screens.look(&mut tvs, false, unowned);
+    assert!(tvs[0].apps.is_empty(), "a cut-short sweep's asks were said as its apps");
+}
+
+#[test]
+fn an_apps_name_is_the_one_apps_txt_gives_and_an_unnamed_id_is_left_out() {
+    let ids = ["111299001912", "99", "11101200001"].map(str::to_owned);
+    let said: Vec<(String, String)> =
+        named(&ids).into_iter().map(|app| (app.id, app.name)).collect();
+    let pair = |id: &str, name: &str| (id.to_owned(), name.to_owned());
+    assert_eq!(
+        said,
+        [pair("111299001912", "YouTube"), pair("11101200001", "Netflix")],
+        "apps weren't named from apps.txt in order, or an unnamed id was kept"
+    );
 }
 
 #[test]
@@ -587,6 +615,7 @@ fn the_app_on_a_tvs_screen_reaches_the_record_by_its_id_and_name_and_none_is_lef
         power: Some("on".to_owned()),
         answering: true,
         app,
+        apps: Vec::new(),
     };
     let shown = ScreenApp {
         id: "3201907018807".to_owned(),
