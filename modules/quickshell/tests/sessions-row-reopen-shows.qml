@@ -79,6 +79,18 @@ ShellRoot {
     // Each ask the node was put, and the folders said gone.
     property var nodeAsked: []
     property var gone: []
+    // Each session that was ever due an ostiole, heard as the shell
+    // sets them: a step that ends in nothing waits on it for its press
+    // to have been read.
+    property var everDue: []
+    Connections {
+        target: Sessions
+        function onRowsDueChanged() {
+            const fresh = Object.keys(Sessions.rowsDue).filter(id => !root.everDue.includes(id));
+            if (fresh.length > 0)
+                root.everDue = root.everDue.concat(fresh);
+        }
+    }
     // What niri, the journal and the address had been told as the step
     // was pressed, and whether the node has told of its session since.
     property var pressed: ({ acts: 0, spawns: 0, said: 0, shows: 0, node: 0, at: 0,
@@ -388,6 +400,13 @@ ShellRoot {
             sets: () => {
                 Sessions.reopenEntry = id => ({ id, returning: { by: "nothing" } });
             },
+            // What it ends in is what stood before its press, so it ends
+            // only once it was due and is due no more: ended at the first
+            // look, before the folder's look had answered, the entry put
+            // back below let the next step begin it (a council,
+            // 2026-12-15).
+            ended: () => root.everDue.includes("s-unbegun")
+                && Sessions.rowsDue["s-unbegun"] === undefined,
             meant: () => ({ raised: [], begun: [], said: [], shows: [], due: [] }),
             clears: () => {
                 Sessions.reopenEntry = id => Sessions.toReopen.find(each => each.id === id);
