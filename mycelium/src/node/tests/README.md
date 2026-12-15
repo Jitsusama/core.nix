@@ -426,6 +426,15 @@ areas sharing one would hide one from a reader:
   the record itself, while its mission moves none: a session's
   record says one digest with a mission, with another and with
   none, and its cell's says no digest at all.
+- `gone_kind.rs`: the sessions a link let go, as the `gone` kind
+  lists them. One another machine ran whose presence a link dropped
+  is listed with that machine, the presence whole and since when;
+  one a link carries again is listed no more as it is asked, before
+  any look; one the links of two machines let go is listed once, by
+  the later word; who watches the kind is told by each look that
+  finds the gone moved, one that changes no session the node reads
+  among them, and by no other; and hello names the kind with the
+  fields that move.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold

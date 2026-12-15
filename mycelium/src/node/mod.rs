@@ -27488,6 +27488,8 @@ mod tests {
     mod every_end_known;
     // And how the hold each ended in ended, said with its end.
     mod end_how;
+    // And the sessions a link let go, listed as gone.
+    mod gone_kind;
     // And that one is stuck, said in its record with why.
     mod said_stuck;
     // And how one session stands, answered by its id.
