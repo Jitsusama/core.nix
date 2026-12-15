@@ -1,8 +1,9 @@
 //! A window turning from a session that ended, where the buffer it
 //! turns to can't be opened.
 
+use super::super::ending::two_builds;
 use super::super::*;
-use super::falls_a_fourth_time;
+use super::{falls_a_fourth_time, its_join_ends_for_good};
 
 /// A window on the rooms, whose session ends for good, with the gate
 /// and the lanes its other buffers: it turns to the gate.
@@ -294,6 +295,8 @@ fn a_buffer_whose_machine_is_out_of_reach_is_turned_on_from_and_not_held() {
 #[test]
 fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended() {
     let mut opened = turning_to_the_gate();
+    let state = State::of("window-left-on-an-end");
+    opened.window.where_he_was = state.last("home");
     // A buffer wanted since before the turn, as by its number.
     opened.window.buffers.wants("GATE01", "ROOMS1");
     let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -320,6 +323,45 @@ fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended()
     let ended = keys.map(|key| opened.press(key, KeyModifiers::NONE));
     assert_eq!(ended, [None, None, None], "typing to it ended the window");
     assert_eq!(opened.asked(), [""; 0], "a key there asked the node");
+    // Nor is it where he was: no bare portal opens on such a one.
+    let kept = kept_under(&state);
+    assert_eq!(kept, None, "a session that ended was where he was");
+}
+
+// A newer portal takes a window's place while he is away from it,
+// and one begun on a session that ended joins nothing and closes:
+// the window he kept by Escape would go at no key of his, and with
+// the update that ends sessions and installs a newer portal at once.
+#[test]
+fn a_window_left_on_a_session_that_ended_is_not_handed_to_a_newer_portal() {
+    let state = State::of("window-renewed-on-an-end");
+    let (bin, updates) = two_builds(&state);
+    let mut opened = turning_to_the_gate();
+    opened.window.newer = Newer::among(Some(bin.into_os_string()));
+    updates();
+    let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(ended, None, "Escape as it turned ended the window");
+    let left = Instant::now();
+    left_at(&mut opened, left);
+    opened.window.named = None;
+    let later = left + focus::AWAY + Duration::from_secs(1);
+    let went = woken_at(&mut opened, later);
+    assert_eq!(went, None, "it went to a portal that would join nothing");
+}
+
+// A join cut is told the shell as its window ends, which offers the
+// cell again. A turn completed tells it of none, and nor does one
+// he left by Escape, however much later the window ends: the line
+// said the end.
+#[test]
+fn a_turn_left_by_escape_tells_the_shell_of_no_join_cut_after() {
+    let mut opened = on_rooms_that_end_with(3);
+    assert_eq!(its_join_ends_for_good(&mut opened), None, "its end");
+    opened.until("opening Gate on a Room");
+    assert_eq!(opened.window.cut, Some(3), "the cut, as it turns");
+    let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(ended, None, "Escape as it turned ended the window");
+    assert_eq!(opened.window.cut, None, "a cut kept past his Escape");
 }
 
 // While a turn is held the window hears no key but Escape, as
