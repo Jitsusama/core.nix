@@ -418,7 +418,10 @@ describe("the host's settings", () => {
 	// shows which command the key was handed. A program named wrongly
 	// that first time would cost the second restart all the same, were
 	// it kept: the host reads on until a command prints a key
-	// (gateway-key-command.test.ts holds that it is kept then).
+	// (gateway-key-command.test.ts holds that it is kept then). The
+	// journal names a program and never its words, so a command
+	// changed in its words alone is said again by their count, and
+	// in the same line where the count is the same.
 	it("reads a command named after it started at each request until one prints a key, saying each once", async () => {
 		const said: string[] = [];
 		const start = await hostStart({
@@ -433,23 +436,41 @@ describe("the host's settings", () => {
 			workplace: { tokenCommand: ["/opt/skiff/bin/never-there", "--cached"] },
 		});
 		const unfound = (program: string) =>
-			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host; mend the program's name there, which the host reads at its next request, or the host's PATH, and restart the host`;
+			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host; mend the program's name there, which the host reads at its next request and needs no restart for, or mend the host's PATH and restart the host`;
 		const never = "/opt/skiff/bin/never-there";
 		await expect(start.engine.key.current()).rejects.toThrow(unfound(never));
 		await expect(
 			start.engine.key.current(),
 			"the same command read again is said once",
 		).rejects.toThrow(unfound(never));
+		written({
+			workplace: { tokenCommand: ["/opt/skiff/bin/never-there", "--quiet"] },
+		});
+		await expect(
+			start.engine.key.current(),
+			"the same program with another word at the same count is said again",
+		).rejects.toThrow(unfound(never));
+		written({
+			workplace: {
+				tokenCommand: ["/opt/skiff/bin/never-there", "--cached", "--quiet"],
+			},
+		});
+		await expect(
+			start.engine.key.current(),
+			"the same program with another count of words is said again",
+		).rejects.toThrow(unfound(never));
 		written({ workplace: { tokenCommand: ["/opt/skiff/bin/another"] } });
 		await expect(
 			start.engine.key.current(),
 			"a command that printed no key is read again",
 		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
-		const late = (program: string) =>
-			`The host's key is resolved from now on by the launcher's command ${path} names: ${program}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, and keeps it then.`;
+		const late = (command: string) =>
+			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the command fails or the gateway refuses that key.`;
 		expect(said.slice(2)).toEqual([
-			late(never),
-			late("/opt/skiff/bin/another"),
+			late(`${never} and 1 word after it`),
+			late(`${never} and 1 word after it`),
+			late(`${never} and 2 words after it`),
+			late("/opt/skiff/bin/another alone"),
 		]);
 	});
 

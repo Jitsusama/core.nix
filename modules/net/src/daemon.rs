@@ -125,7 +125,7 @@ fn aged(stamp: &mut awake::Stamp, read: Option<u64>, now: u64) -> Option<u64> {
     stamp.age(read, now, Instant::now())
 }
 
-pub fn run() -> Result<(), String> {
+pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
     let started = Instant::now();
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -137,8 +137,8 @@ pub fn run() -> Result<(), String> {
     let state = state_folder()?;
     let day = state.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
-    let shared = Shared::new(served::DOMAIN, Box::new(|_| None));
-    let held = served::Served::new(Arc::clone(&shared));
+    let shared = Shared::new(served::DOMAIN, crate::home::act::own(record.clone()));
+    let held = served::Served::new(Arc::clone(&shared), words);
     // The uplink is read on a thread of its own, only while it's watched,
     // and only on Linux, whose sock_diag says who owns each socket.
     #[cfg(target_os = "linux")]

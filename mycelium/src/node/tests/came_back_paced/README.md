@@ -3,10 +3,11 @@
 The tests of `../came_back_paced.rs` kept apart from it, each a
 module of it: four hold the count on the roads past a session's
 own carry, twelve hold when a return is noted and when its note is
-taken back, and four ask the count by itself: the order it keeps
+taken back, four ask the count by itself: the order it keeps
 them in, what it keeps as a note is taken back and of a carry
 dated ahead of the clock, the minute it says a wait ends at, and
-what it answers once the clock is set back.
+what it answers once the clock is set back; and one holds which
+machine a refusal names.
 
 - `ahead.rs`: a return is noted ahead of the word its node leaves.
   Once a failure is kept, what the node does of it (`back_failed`)
@@ -101,6 +102,12 @@ what it answers once the clock is set back.
   late enough to be within the hour throughout, an agent asking a
   nanosecond before its hour is up is held and told the minute,
   and one asking as the hour is up is let.
+- `named.rs`: the machine a refusal names. Asked of osprey's node,
+  a session's own carry, an agent's order and a program's carry of
+  a session three failed carries brought back are each refused by
+  osprey's name, held whole; the session's own is told that
+  nothing it asks lifts the wait. The count is laid as the node
+  keeps it and come by through no carry.
 - `older.rs`: a return noted of a carry that began before ones
   noted already. Asked of the count by itself, with no node: three
   carries begun within the hour still hold an agent's carry once

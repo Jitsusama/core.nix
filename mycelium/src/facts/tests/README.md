@@ -12,7 +12,10 @@ The tests of what a machine says of itself past those in
   interfaces carried since, each interface once and the loopback
   never; one with no default route says the second alone, and one
   whose kernel says no boot time says nothing. A record keeps a word
-  heard in that shape and reads any other as none said.
+  heard in that shape and reads any other as none said, one that
+  can't be read at all among them, which costs a record read from
+  text only itself. A boot is kept through each reader that holds
+  the record whole before it reads it.
 - `says_what_it_was_built_from.rs`: what a machine says its system
   was built from. A measure says the commit its system's file names
   and the second its switch wrote for that commit; a system that
@@ -21,12 +24,39 @@ The tests of what a machine says of itself past those in
   is no fact, and a moment that is not that commit's is left out,
   each told to the log in one line, once however often the machine
   is measured, and eight such lines an hour at the most. A file of
-  4096 bytes is read and one a byte longer is not. A record keeps a
+  4096 bytes is read and one a byte longer is not. A link that leads
+  to no file is told to the log where no file at all is not. A
+  moment past any a calendar holds is left out alone. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
   read from text only itself. A word is kept through each reader
   that holds the record whole before it reads it: an untagged enum,
-  a flattened field and an enum tagged from within.
+  a flattened field and an enum tagged from within. A word a reader
+  hands in pieces is read as the word it is, and a commit in no
+  commit's shape so handed is none said.
+  One past reading costs a line held whole before it is read.
+- `hears_a_word_of_any_shape.rs`: how a word another node said is
+  read whatever its shape. A word shaped as the map `serde_json`
+  hands a word's text under is the object it looks like: none said
+  and the record kept, from text and under each reader that holds
+  the record whole first; the text under that name is never read as
+  the word; such a map within a word costs the word nothing. A word
+  handed in pieces is the value it is, whole, and the reader asks
+  its word under that name. A word past reading under each key this
+  reader reads costs a record read from text only itself, and a
+  state or a holding that came so is told to the log as null or past
+  reading.
+- `says_what_it_starts_under.rs`: what a machine says the harness
+  its sessions start under was built from. A measure says the commit
+  the build its profile names says and the second the profile was
+  pointed at it, by the link's own time; a profile pointed at another
+  build says that build's. A file that names no commit whole is no
+  fact and the log is told why, once however often the machine is
+  measured. A record keeps such a word another
+  node said and reads any other as none said, through a plain read
+  and through each reader that holds the record whole first.
+  No profile, a build that is gone and a build that names no commit
+  say nothing and tell no log.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

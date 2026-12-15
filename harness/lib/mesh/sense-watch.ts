@@ -35,6 +35,7 @@
 
 import { setTimeout as delay } from "node:timers/promises";
 import type { EventBus } from "@earendil-works/pi-coding-agent";
+import { isStaleContext } from "../internal/errors/stale.ts";
 import { type Sense, senseOf } from "./sense.ts";
 import {
 	heldBackLost,
@@ -349,15 +350,22 @@ function isAnswer(data: unknown): data is (watcher: SenseWatcher) => void {
 
 /**
  * The session's watcher, if its cell answers, found now. It only asks,
- * so any bus that can emit will do.
+ * so any bus that can emit will do. None on the bus of a load pi has
+ * replaced, which throws at any use: a watch outlives the load that
+ * began it, and its timers ask that load's bus, where nothing catches
+ * a throw, until the next load's start hands it a watcher.
  */
 export function findSenseWatcher(
 	bus: Pick<EventBus, "emit">,
 ): SenseWatcher | undefined {
 	let found: SenseWatcher | undefined;
-	bus.emit(WATCHER_ASK, (watcher: SenseWatcher) => {
-		found ??= watcher;
-	});
+	try {
+		bus.emit(WATCHER_ASK, (watcher: SenseWatcher) => {
+			found ??= watcher;
+		});
+	} catch (error) {
+		if (!isStaleContext(error)) throw error;
+	}
 	return found;
 }
 

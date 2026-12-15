@@ -21,6 +21,8 @@
 //! - `back.rs`: a session brought back here after its carry failed.
 //! - `paced.rs`: the count of failed carries each session ran here
 //!   again after, which paces an agent's next carry of it.
+//! - `whys.rs`: why a session whose carry failed isn't started again,
+//!   as `back.rs` and `failed.rs` both say it.
 
 mod back;
 mod dated_before;
@@ -32,5 +34,6 @@ mod own_failed;
 pub(super) mod paced;
 mod stopped;
 mod told;
+mod whys;
 
 pub(super) use own_failed::OwnFailed;

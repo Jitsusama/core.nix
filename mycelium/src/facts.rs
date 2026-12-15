@@ -24,7 +24,9 @@ mod built_from;
 mod hardware;
 mod keeps_unattended;
 mod kit;
+mod known_here;
 mod stopped;
+mod talked;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -32,6 +34,7 @@ pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub use stopped::Stopped;
+pub use talked::MOST_TALKED;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
 /// it.
@@ -177,43 +180,10 @@ fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Strin
             && (name.bytes())
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
     };
-    Ok(match serde_json::Value::deserialize(said)? {
+    Ok(match crate::heard::word(said)? {
         serde_json::Value::String(name) if named(&name) => Some(name),
         _ => None,
     })
-}
-
-/// The most cells a machine's facts say the talk of
-/// ([`Machine::talked`]): past them a record would grow with whatever
-/// another machine's node said.
-pub const MOST_TALKED: usize = 256;
-
-/// How much a machine's cells talked, as its node said it
-/// ([`Machine::talked`]): each count that is a number of none or more,
-/// under a name a cell's address could be in capitals, the first
-/// [`MOST_TALKED`] by name. Anything else costs its record only this,
-/// never the whole machine.
-fn talk_heard<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
-    let serde_json::Value::Object(said) = serde_json::Value::deserialize(said)? else {
-        return Ok(None);
-    };
-    let named = |name: &str| {
-        crate::forage::is_address(name) && !name.bytes().any(|byte| byte.is_ascii_lowercase())
-    };
-    let mut talked: BTreeMap<String, f64> = said
-        .into_iter()
-        .filter(|(name, _)| named(name))
-        .filter_map(|(name, count)| Some((name, count.as_f64()?)))
-        // Minus nothing is no less than nothing, and no count either.
-        .filter(|(_, count)| count.is_finite() && count.is_sign_positive())
-        .collect();
-    // By name, whatever order the word came in.
-    while talked.len() > MOST_TALKED {
-        talked.pop_last();
-    }
-    Ok(Some(talked).filter(|talked| !talked.is_empty()))
 }
 
 /// Whether the person is at a machine, the word of [`HereMark`].
@@ -337,7 +307,7 @@ impl HereMark {
 fn here_mark_heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<HereMark>, D::Error> {
-    let said = serde_json::Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(serde_json::from_value(said).ok().flatten())
 }
 
@@ -349,7 +319,7 @@ pub struct Machine {
     /// When it was measured, as an RFC 3339 time.
     pub measured_at: String,
     /// Whether it takes work.
-    #[serde(deserialize_with = "state_known_here")]
+    #[serde(deserialize_with = "known_here::state")]
     pub state: Readiness,
     /// Its operating system, as it names itself, such as "NixOS 26.11
     /// (Zokor)" or "macOS 26.1".
@@ -515,11 +485,11 @@ pub struct Machine {
     /// Whom the node deciding where work goes holds it for. Set by that
     /// node alone as it places, never taken from what the machine says;
     /// measuring leaves it [`HeldFor::AsBooked`], and a word this build
-    /// doesn't know reads as that ([`held_for_known_here`]).
+    /// doesn't know reads as that ([`known_here::held_for`]).
     #[serde(
         default,
         skip_serializing_if = "HeldFor::is_as_booked",
-        deserialize_with = "held_for_known_here"
+        deserialize_with = "known_here::held_for"
     )]
     pub held_for: HeldFor,
     /// Whether its node starts an agent's held session through the launcher
@@ -630,7 +600,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "talk_heard"
+        deserialize_with = "talked::heard"
     )]
     pub talked: Option<BTreeMap<String, f64>>,
     /// Whether the person is at it or away, as its desktop marks it
@@ -666,6 +636,17 @@ pub struct Machine {
         deserialize_with = "built_from::heard"
     )]
     pub built_from: Option<BuiltFrom>,
+    /// The commit of core the harness the next session on it starts
+    /// under was built from, and since when its profile names that
+    /// build ([`BuiltFrom::starts_under`]): never what a session that
+    /// runs there began under. None as `built_from` is, and where
+    /// the profile names no build or the build no commit.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "built_from::heard"
+    )]
+    pub starts_under: Option<BuiltFrom>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -701,9 +682,10 @@ impl RunsBeside {
     ///
     /// # Errors
     ///
-    /// Fails only where what was said can't be read as a value at all.
+    /// Fails only where the reader that hands the word does, as on
+    /// text that is no JSON.
     pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
+        let said = crate::heard::word(said)?;
         let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
             return Ok(None);
         };
@@ -1042,36 +1024,6 @@ pub(crate) fn shown(state: &serde_json::Value) -> String {
     }
 }
 
-/// The state a machine says, where this build knows it. One it
-/// doesn't, a word or any other shape a later build may say, reads as
-/// out of reach: no work goes there, and what reads a machine out of
-/// reach as lost, as `health` does, reads this one so until the
-/// program is a build that knows the state. That is the nearest a
-/// reader can act on, and far nearer than no machine at all. The log
-/// is told ([`passed_over`]). Only a machine that says no state is
-/// refused.
-///
-/// A node and the program beside it differ by days on every machine,
-/// since a take moves the node and a switch moves the program. Read
-/// strictly, one machine in a state the older of the two didn't know
-/// cost it every machine in the answer: on 7 December a program older
-/// than `stopped` read none once one read so, and run asks were placed
-/// blind for 55 minutes.
-///
-/// Over a link the state read here is set aside, since the end that
-/// hears a machine says itself that it is ready, so the line then
-/// tells only that the two builds differ.
-fn state_known_here<'de, D>(from: D) -> Result<Readiness, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let state = serde_json::Value::deserialize(from)?;
-    Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
-        passed_over("a machine's state", &state, "reads as out of reach");
-        Readiness::Unreachable
-    }))
-}
-
 /// Tells the log that `what` was said in a way this build doesn't
 /// read, and so `reads` as it says: `how` names the way and never the
 /// words, which are a session's to write. Once for each way of each
@@ -1089,34 +1041,21 @@ pub(crate) fn unread(what: &str, how: &str, reads: &str) {
 /// [`shown`]). The line names no machine, since what reads one field
 /// can't see whose it is.
 pub(crate) fn passed_over(what: &str, word: &serde_json::Value, reads: &str) {
-    let shown = shown(word);
+    said_unknown(what, &shown(word), reads);
+}
+
+/// [`passed_over`], of a word the log is shown as `shown`.
+fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// Whom a machine is held for, where this build knows the word. One
-/// it doesn't, or any other shape, reads as held as it is booked, as
-/// a machine is whose node says nothing of it, where read strictly it
-/// cost a reader the machine and every other in the answer
-/// ([`state_known_here`]). The log is told ([`passed_over`]).
-fn held_for_known_here<'de, D>(from: D) -> Result<HeldFor, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let held = serde_json::Value::deserialize(from)?;
-    Ok(HeldFor::deserialize(&held).unwrap_or_else(|_| {
-        let reads = "reads as held as it is booked";
-        passed_over("whom a machine is held for", &held, reads);
-        HeldFor::AsBooked
-    }))
 }
 
 /// A machine's accelerators as it says them, those of a kind this
 /// build knows. One of a kind it doesn't is left out, since no work
 /// asks for a kind this build can't name, where read strictly it cost
 /// a reader the machine and every other in the answer
-/// ([`state_known_here`]). The log is told ([`passed_over`]). One that
+/// ([`known_here::state`]). The log is told ([`passed_over`]). One that
 /// names no driver is refused as it was, whatever its kind.
 fn accelerators_known_here<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, D::Error>
 where
@@ -1456,6 +1395,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         here_mark: None,
         booted: Booted::read(&sources.procs),
         built_from: BuiltFrom::read(&sources.system),
+        starts_under: BuiltFrom::starts_under(&sources.system.harness),
     }
 }
 
@@ -2298,6 +2238,13 @@ mod tests {
     // The commit a machine's system was built from, and since when.
     mod says_what_it_was_built_from;
 
+    // The commit the harness a machine's sessions start under was
+    // built from, and since when.
+    mod says_what_it_starts_under;
+
+    // A word another node said, read whatever its shape.
+    mod hears_a_word_of_any_shape;
+
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
@@ -2468,7 +2415,7 @@ mod tests {
     fn a_state_that_is_no_word_reads_as_out_of_reach_as_well() {
         for (state, shown) in [
             (serde_json::json!(1), "a number"),
-            (serde_json::Value::Null, "nothing"),
+            (serde_json::Value::Null, "null or past reading"),
             (serde_json::json!(true), "a yes or no"),
             (serde_json::json!(["resting"]), "a list"),
             (serde_json::json!({"resting": {"until": 5}}), "a map"),
@@ -2680,7 +2627,7 @@ mod tests {
         for (said, shown) in [
             (serde_json::json!("people"), "`people`"),
             (serde_json::json!(3), "a number"),
-            (serde_json::Value::Null, "nothing"),
+            (serde_json::Value::Null, "null or past reading"),
         ] {
             let mut machine = in_state("kestrel", "ready".into());
             machine["held_for"] = said;

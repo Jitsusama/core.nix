@@ -228,6 +228,29 @@ fn a_steps_fill_set_aside_is_kept_of_the_disk_and_the_band_a_beat_read_since() {
     );
 }
 
+// A beat's read between two of a step's failures ends the first's
+// outage, and the row is dated from the last. What the step set
+// aside is dated with it: left at the first failure, a disk the
+// status said unmeasured for seconds lost its fill as one
+// unmeasured for two hours, through the pass after.
+#[test]
+fn a_steps_fill_set_aside_is_dated_with_the_outage_a_beats_read_began_anew() {
+    let dated = |read: u32| {
+        let mut mine = row(500, 5, Some((10, 70)));
+        mine.unmeasured.as_mut().unwrap().aside = Some(aside(36.0, 10.0, Some(300.0)));
+        mine.heeds(&row(400, read, None), 100.0, None);
+        let said = mine.unmeasured.unwrap();
+        (said.since, said.aside.map(|aside| aside.made))
+    };
+    assert_eq!(
+        (dated(50), dated(8)),
+        ((70.0, Some(70.0)), (10.0, Some(10.0))),
+        "a fill a step set aside wasn't dated from the failure its row is, the last \
+         after a beat's read between the two; or one no beat read between was dated \
+         anew"
+    );
+}
+
 // A fill set aside is said again of a disk unmeasured no longer
 // than a fill is taken over, counted from the first failure of
 // whoever set it aside: a row that never failed says its fill

@@ -178,11 +178,21 @@ QtObject {
         const between = walked.beats.find(beat => beat.name === "crouches");
         expect("and never between two drawings in profile, as her stand and her crouch",
             drawings(walked, between.begins, between.ends - 1), ["pouncing", "pouncing"]);
-        const again = Paths.walk(on(150), on(50), cat({ hurried: true, facing: 1,
+        const again = Paths.walk(on(150), on(50), cat({ facing: -1, facedIn: -1,
             drawnIn: "walkingA", drawnInto: 0.2 }));
-        expect("nor set off again mid-stride, when she wasn't sat",
-            [again.beats[0].name, Paths.frame(again, 0).drawing !== "halfTurned"],
-            ["turns", true]);
+        expect("nor set off again mid-stride the way she was going, when she wasn't sat",
+            [again.beats[0].name, Paths.frame(again, 0).drawing], ["turns", "walkingA"]);
+        // Turned back mid-stride she was mirrored in the one frame, her head leaping from
+        // one end of her square to the other. She turns about through her front as she
+        // does sat: facing him, then half round, then in the stride she goes on from
+        // (Joel, 2026-12-14: "ensure every frame transition looks beautiful").
+        const turnsBack = Paths.walk(on(150), on(50), cat({ hurried: true, facing: 1,
+            facedIn: 1, drawnIn: "walkingA", drawnInto: 0.2 }));
+        expect("turned back mid-stride she turns about through her front, never mirrored at once",
+            [turnsBack.beats[0].name, drawings(turnsBack, 0, 32), drawings(turnsBack, 33, 98),
+                Paths.frame(turnsBack, 99).drawing, Paths.frame(turnsBack, 0).facing],
+            ["turns", ["turnedAbout", "turnedAbout"], ["halfTurned", "halfTurned"], "walkingA",
+                -1]);
         const quick = Paths.walk(on(100), on(700), cat({ slowdown: 0.5 }));
         expect("nor where a hold is too short to show its own drawing besides",
             [quick.beats[0].ends < 99, Paths.frame(quick, 0).drawing], [true, "standing"]);
@@ -380,6 +390,19 @@ QtObject {
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",
             [...gallop, "licking", "washing", "scratchingA", "scratchingB", "yawning"]
                 .map(name => whole(Drawings.poses[name])), Array(9).fill(true));
+        // Her head keeps near level through her gallop, as a running cat's does: her ears' tips
+        // are never more than two rows apart from one drawing to the next, where they fell six
+        // from her launch to her flight; and each is drawn whole, where her head's edge and her
+        // tail's tip were cut off at the drawing's side (Joel, 2026-12-14: "even then i want it
+        // to look nicer"; "ensure every frame transition looks beautiful").
+        const ears = gallop.map(name => Drawings.poses[name]
+            .findIndex(row => Array.from(row.slice(0, 19)).some(letter => letter !== ".")));
+        expect("through her gallop her head keeps within two rows from a drawing to the next",
+            [ears, ears.every((row, i) => Math.abs(row - ears[(i + 1) % 4]) <= 2)],
+            [[9, 8, 10, 10], true]);
+        expect("and none of its four is cut off at her drawing's side",
+            gallop.filter(name => Drawings.poses[name].some(row =>
+                [row[0], row[31]].some(letter => letter !== "." && letter !== "@"))), []);
         expect("and a paw raised, fore and hind, a wash's top, a bat's middle and a swat to her tail",
             ["pawRaised", "hindRaised", "washingUp", "battingMid", "battingRight"]
                 .map(name => whole(Drawings.poses[name])), Array(5).fill(true));

@@ -34,6 +34,7 @@ let
     "firmware" = ./words/firmware.json;
     "for-you" = ./words/for-you.json;
     "heat" = ./words/heat.json;
+    "home" = ./words/home.json;
     "jobs" = ./words/jobs.json;
     "keyboard" = ./words/keyboard.json;
     "keyboards" = ./words/keyboards.json;

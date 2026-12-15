@@ -47,6 +47,7 @@ import {
 	unreadOf,
 	whyNot,
 } from "./carry-store.ts";
+import { namedUnwalked } from "./carry-unwalked.ts";
 import { ask } from "./tree-git.ts";
 
 /** A commit a bundle needs before it can be fetched from. */
@@ -365,6 +366,21 @@ async function heldByBoth(
  * branch merged would arrive viewing the store's own at a commit it
  * was never at. git answers a name asked for with every name under
  * it too, so one not asked for is passed over. The tree is not read.
+ *
+ * Which of every branch asked holds the commit is a walk of each
+ * one's history, 58 seconds in a store of 9656 branches, so it is
+ * asked last. Whether the store's own branch holds it is a walk of
+ * that branch alone, and which stand at it is no walk: those two are
+ * asked first, and every branch only where neither names one, since
+ * the first by name is then the answer. What stands at the commit is
+ * read from every own branch and view at once: asked by each name,
+ * git matches every ref against every name, four seconds there. So a
+ * ref is kept only where it is one asked for, by its whole name or as
+ * a remote's view of a branch asked of every remote, and stands only
+ * where it names the commit itself and no tag of it. Reading every
+ * ref, git fails on one that names no object, which no walk of the
+ * branches asked would read: every branch is then asked, as where
+ * neither names one.
  */
 async function namedByStore(
 	exec: Exec,
@@ -372,26 +388,43 @@ async function namedByStore(
 	commit: string,
 ): Promise<string | undefined | { readonly why: string }> {
 	if (refs.length === 0) return undefined;
-	const said = await exec("git", [
-		`--git-dir=${store}`,
-		"for-each-ref",
-		`--contains=${commit}`,
-		"--format=%(objectname) %(refname)",
-		...refs,
-	]);
-	if (said.code !== 0) return { why: whyNot(said) };
 	const names = new Set(refs);
-	const holding = linesOf(said.stdout).flatMap((line) => {
-		const [tip = "", ref = ""] = line.split(" ");
-		const branch = branchOf(ref);
-		return branch === undefined || !names.has(`refs/heads/${branch}`)
-			? []
-			: [{ tip, branch }];
-	});
-	const own = holding.find(({ branch }) => branch === trunk);
-	const standing = holding.find(({ tip }) => tip === commit);
+	const asked = (ref: string) =>
+		names.has(ref) ||
+		names.has(ref.replace(/^refs\/remotes\/[^/]+\//, "refs/remotes/*/"));
+	// Those asked for, among the store's refs `of`, that hold the commit.
+	const holding = async (...of: readonly string[]) => {
+		const said = await exec("git", [
+			`--git-dir=${store}`,
+			"for-each-ref",
+			`--contains=${commit}`,
+			"--format=%(objectname) %(refname)",
+			...of,
+		]);
+		if (said.code !== 0) return { why: whyNot(said) };
+		return linesOf(said.stdout).flatMap((line) => {
+			const [tip = "", ref = ""] = line.split(" ");
+			const branch = branchOf(ref);
+			return branch === undefined || !asked(ref) ? [] : [{ tip, branch }];
+		});
+	};
+	const trunks = refs.filter((ref) => branchOf(ref) === trunk);
+	const [owns, stands] = await Promise.all([
+		trunks.length === 0 ? [] : holding(...trunks),
+		holding(`--points-at=${commit}`, "refs/heads", "refs/remotes"),
+	]);
+	if ("why" in owns) return owns;
+	const own = owns.find(({ branch }) => branch === trunk);
+	const at = ({ tip }: { readonly tip: string }) => tip === commit;
+	let standing = "why" in stands ? undefined : stands.find(at);
+	if ("why" in stands || (own === undefined && standing === undefined)) {
+		const every = await holding(...refs);
+		if ("why" in every) return every;
+		standing = every.find(at);
+		if (own === undefined && standing === undefined) return every[0]?.branch;
+	}
 	if (own === undefined || standing === undefined || own.tip === commit) {
-		return (own ?? standing ?? holding[0])?.branch;
+		return (own ?? standing)?.branch;
 	}
 	const stood = await stoodAt(exec, store, own.tip, commit);
 	return (stood ? own : standing).branch;
@@ -439,9 +472,10 @@ async function stoodAt(
  * branch holds the commit it was cut from as surely as the branch it
  * was cut from does, and a room arriving looks for the commit under
  * the branch named, in its own store. Else a branch of origin's in the
- * tree at `treePath`: one standing at the commit, or the first by
- * name, asked for by name since a person's git may list them another
- * way. Another remote's is named, by the same rule within the first
+ * tree at `treePath`: the one origin's own HEAD names where that holds
+ * the commit, else one standing at it ({@link namedUnwalked}), else
+ * the first by name that holds it, asked for by name since a person's
+ * git may list them another way. Another remote's is named, by the same rule within the first
  * such remote, only where origin holds none of it: a tree arriving is
  * given `origin` alone, and could not fetch it.
  *
@@ -462,6 +496,8 @@ async function neededFrom(
 	const named =
 		asked === undefined ? undefined : await namedByStore(exec, asked, commit);
 	if (typeof named === "string") return { commit, on: `${ORIGIN}/${named}` };
+	const unwalked = await namedUnwalked(exec, treePath, commit);
+	if (unwalked !== undefined) return { commit, on: unwalked };
 	// A remote's HEAD names no branch to fetch, so it is passed over.
 	const holding = linesOf(
 		await ask(exec, treePath, [

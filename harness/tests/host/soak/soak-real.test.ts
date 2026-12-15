@@ -4,18 +4,25 @@
  * refusal, and how its records compare by shape. No key and no model.
  */
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { firstAskOf, soakProvider } from "./soak-provider.ts";
 import {
+	ANSWER_CUT_OFF,
+	CUT_OFF,
+	KEY_SAID_BACK,
+	keyless,
 	passOn,
+	READ_CHARACTERS,
 	type Refusal,
 	SOAK_RULES,
 	shapeOf,
 	throughBody,
 	throughHeaders,
+	UNTRIED,
 	type Upstream,
 	usageOf,
+	whyUnsent,
 } from "./soak-real.ts";
 
 /** What the stand-in proxy saw of one request. */
@@ -27,6 +34,7 @@ interface Seen {
 const servers: Server[] = [];
 
 afterEach(async () => {
+	vi.unstubAllGlobals();
 	for (const server of servers.splice(0)) {
 		server.closeAllConnections();
 		await new Promise((done) => server.close(done));
@@ -171,15 +179,321 @@ describe("a real-model answer, as it comes back", () => {
 		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 400, said }]);
 	});
 
-	it("counts an upstream it couldn't reach as a refusal of no status", async () => {
+	// A gateway may say back the key it refused. What it said goes to
+	// the slice's log and report, and to the conversation pi keeps.
+	it("keeps a key the upstream says back out of the refusal and out of what pi is handed", async () => {
+		const key = "sk-osprey-kestrel";
+		const upstream = await proxy(
+			401,
+			`{"error":{"message":"no such key: ${key}, sent as ${key}"}}`,
+		);
 		const side = await soakSide({
-			baseUrl: "http://127.0.0.1:1",
-			key: "the-key",
+			baseUrl: upstream.base,
+			key,
 			model: "haiku",
 		});
+
 		const answer = await asked(side.base);
+
+		const kept = `{"error":{"message":"no such key: ${KEY_SAID_BACK}, sent as ${KEY_SAID_BACK}"}}`;
+		expect(answer.status).toBe(401);
+		expect(await answer.text(), "what pi is handed").toBe(kept);
+		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 401, said: kept }]);
+	});
+
+	// The refusal is cut to its start: a key lying across the cut is
+	// taken out whole first, and no part of it is left.
+	it("takes a key said back out before it cuts the refusal to its start", async () => {
+		const key = "sk-osprey-kestrel";
+		const upstream = await proxy(401, `${"x".repeat(495)}${key} tern`);
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key,
+			model: "haiku",
+		});
+
+		await asked(side.base);
+
+		expect(side.refusals[0]?.said).toBe(
+			`${"x".repeat(495)}${KEY_SAID_BACK}`.slice(0, 500),
+		);
+		expect(side.refusals[0]?.said).not.toContain("sk-os");
+	});
+
+	// A gateway that answers in JSON escapes a quote, a backslash or a
+	// slash of the key it says back, and pi reads the escapes back to
+	// the key itself.
+	it("keeps a key a JSON refusal spells with escapes out of what pi reads back", async () => {
+		const key = 'tern"osprey\\kestrel/9';
+		const upstream = await proxy(
+			401,
+			// The marks outside the key are escaped too, and are handed on
+			// as they were spelt, or pi reads other words than were said.
+			JSON.stringify({ error: { message: `no "such" key\\: ${key}` } }),
+		);
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key,
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		const handed: unknown = JSON.parse(await answer.text());
+		expect(handed).toEqual({
+			error: { message: `no "such" key\\: ${KEY_SAID_BACK}` },
+		});
+		expect(side.refusals[0]?.said).not.toContain("osprey");
+	});
+
+	// Each row is a way a gateway says a key back; the last three are
+	// what the scrub leaves, so its reach is held from both sides. The
+	// three before those are keys whose own characters spell an
+	// escape: each is read whole only where a character may be read
+	// either way, as it stands or as its escape spells it.
+	it.each([
+		[
+			"a slash behind a backslash",
+			"tern/osprey/kestrel",
+			"key tern\\/osprey\\/kestrel.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a mark by its code, in small digits",
+			"tern<osprey&kestrel",
+			"key tern\\u003cosprey\\u0026kestrel.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a mark by its code, in capitals",
+			"tern+osprey'kestrel",
+			"key tern\\u002Bosprey\\u0027kestrel.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a URL's spelling",
+			"tern+osprey/kestrel=9",
+			"key=tern%2Bosprey%2fkestrel%3D9&as=skiff",
+			`key=${KEY_SAID_BACK}&as=skiff`,
+		],
+		[
+			"its opening and its end, the middle left out",
+			"tern-osprey-kestrel-shoal",
+			"key tern-osp...el-shoal refused",
+			`key ${KEY_SAID_BACK}...${KEY_SAID_BACK} refused`,
+		],
+		[
+			"a percent and two digits that are the key's own",
+			"tern%41osprey",
+			"key tern%41osprey.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a percent and two digits of its own, a long row after them",
+			"tern%41osprey-kestrel",
+			"key tern%41osprey-kestrel.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"two such of its own with a slash behind a backslash between",
+			"ab%41cd/e%42gh",
+			'{"error":"no key ab%41cd\\/e%42gh"}',
+			`{"error":"no key ${KEY_SAID_BACK}"}`,
+		],
+		[
+			"one such of its own beside a quote behind a backslash",
+			'ab%41cd"ef',
+			'{"error":"no key ab%41cd\\"ef"}',
+			`{"error":"no key ${KEY_SAID_BACK}"}`,
+		],
+		[
+			"seven of its characters, which are left",
+			"tern-osprey-kestrel-shoal",
+			"key tern-os... refused",
+			"key tern-os... refused",
+		],
+		[
+			"a part of a key shorter than eight, which is left",
+			"osprey",
+			"key ospre refused, osprey sent",
+			`key ospre refused, ${KEY_SAID_BACK} sent`,
+		],
+		["no key at all", "", "key refused", "key refused"],
+	])(
+		"keeps a key from a refusal that says it back by %s",
+		(_how, key, said, kept) => {
+			expect(keyless(said, key)).toBe(kept);
+		},
+	);
+
+	// A gateway that sends a refusal's head and hangs up mid-words
+	// would otherwise end the soak, some way into a paid run.
+	it("counts a refusal cut off before its end, in fixed words", async () => {
+		const baseUrl = await listening(async (request, response) => {
+			for await (const _chunk of request) {
+				// Read to its end, so the close below is a clean one.
+			}
+			response.writeHead(502, { "content-length": "400" });
+			response.write("the shoal is ", () => response.destroy());
+		});
+		const side = await soakSide({ baseUrl, key: "the-key", model: "haiku" });
+
+		const answer = await asked(side.base);
+
 		expect(answer.status).toBe(502);
-		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(await answer.text(), "what pi is handed").toBe(CUT_OFF);
+		expect(side.refusals).toEqual([
+			{ tag: "c0-t1", status: 502, said: CUT_OFF },
+		]);
+	});
+
+	// A gateway's error page is no API's refusal, and every character
+	// read is weighed against the key's on the soak's one loop.
+	it("reads no more of a refusal for a key than its bound, and hands on no more", async () => {
+		const key = "tern-osprey-kestrel";
+		const page = `${"s".repeat(READ_CHARACTERS - 4)}${key} and the shoal`;
+		const upstream = await proxy(502, page);
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key,
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		// Four of the key's characters stand before the bound: fewer
+		// than the eight that are taken out, so they are handed on.
+		expect(await answer.text(), "what pi is handed").toBe(
+			`${"s".repeat(READ_CHARACTERS - 4)}tern`,
+		);
+	});
+
+	// The upstream holds its port and hangs up on what it is sent, so
+	// no other test's server can answer in its place. A port fetch
+	// itself won't try, as port 1 is, never reaches the network. It
+	// reads the request to its end first; a socket closed over words
+	// unread is reset, and either is the network's own word.
+	it("counts an upstream that gave no answer as a refusal of no status, in the network's words", async () => {
+		const baseUrl = await listening(async (request) => {
+			for await (const _chunk of request) {
+				// Read to its end before the hang-up.
+			}
+			request.socket.destroy();
+		});
+		const side = await soakSide({ baseUrl, key: "the-key", model: "haiku" });
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toEqual([
+			{
+				tag: "c0-t1",
+				status: 0,
+				said: expect.stringMatching(
+					/^fetch failed: (other side closed|read ECONNRESET)$/u,
+				),
+			},
+		]);
+	});
+
+	// No cause of fetch's is known to quote a header's value once the
+	// request is tried; one that did would be kept from the log too.
+	it("keeps a key the network's own words hold out of a request tried and unanswered", async () => {
+		const key = "sk-osprey-kestrel";
+		const real = globalThis.fetch;
+		vi.stubGlobal("fetch", (...told: Parameters<typeof fetch>) =>
+			String(told[0]).startsWith("http://tern.invalid")
+				? Promise.reject(
+						new TypeError("fetch failed", {
+							cause: new Error(`no route for ${key}`),
+						}),
+					)
+				: real(...told),
+		);
+		const side = await soakSide({
+			baseUrl: "http://tern.invalid",
+			key,
+			model: "haiku",
+		});
+
+		await asked(side.base);
+
+		expect(side.refusals).toEqual([
+			{
+				tag: "c0-t1",
+				status: 0,
+				said: `fetch failed: no route for ${KEY_SAID_BACK}`,
+			},
+		]);
+	});
+
+	// fetch refuses a header's value with a line break inside it, and
+	// says the value as it does: a refusal is written to the slice's
+	// log and its report, where the key never goes.
+	it("counts a request fetch wouldn't try in fixed words, saying none of the key", async () => {
+		const upstream = await proxy(200, "event: message_stop\ndata: {}\n\n");
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key: "sk-osprey\nkestrel",
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 0, said: UNTRIED }]);
+		expect(upstream.seen, "nothing was sent").toEqual([]);
+	});
+
+	// A host of two addresses fails with a cause of no words that
+	// holds each try's, and a cause may hold a code alone.
+	it.each([
+		[
+			"each try's words where the cause made several",
+			new AggregateError(
+				[
+					new Error("connect ECONNREFUSED ::1:4000"),
+					new Error("connect ECONNREFUSED 127.0.0.1:4000"),
+				],
+				"",
+			),
+			"fetch failed: connect ECONNREFUSED ::1:4000; connect ECONNREFUSED 127.0.0.1:4000",
+		],
+		[
+			"the words of the tries that have some, where one has none",
+			new AggregateError(
+				[new Error(""), new Error("connect ECONNREFUSED 127.0.0.1:4000")],
+				"",
+			),
+			"fetch failed: connect ECONNREFUSED 127.0.0.1:4000",
+		],
+		[
+			"its code where it has no words",
+			Object.assign(new Error(""), { code: "ECONNRESET" }),
+			"fetch failed: ECONNRESET",
+		],
+		[
+			"that it says nothing where it has neither",
+			new AggregateError([], ""),
+			"fetch failed: and its cause says nothing more",
+		],
+		[
+			"that it says nothing where there is none",
+			undefined,
+			"fetch failed: and its cause says nothing more",
+		],
+	] as const)(
+		"says of a request tried and unanswered %s",
+		(_what, cause, said) => {
+			expect(whyUnsent(new TypeError("fetch failed", { cause }))).toBe(said);
+		},
+	);
+
+	it("says fixed words of anything thrown that isn't fetch's own failed try", () => {
+		expect(
+			whyUnsent(new TypeError('Headers.append: "osprey" is no value')),
+		).toBe(UNTRIED);
+		expect(whyUnsent("osprey")).toBe(UNTRIED);
 	});
 
 	// The key goes where the machine named and nowhere the upstream
@@ -229,6 +543,72 @@ describe("a real-model answer, as it comes back", () => {
 		abort.abort();
 		await gone;
 		expect(side.refusals).toEqual([]);
+	});
+
+	// The soak aborts turns on purpose, and one aborted while a
+	// refusal's words still come is no fault of the upstream's.
+	it("lets the upstream go when pi aborts as a refusal is read, counting nothing", async () => {
+		let upstreamGone = () => {};
+		const gone = new Promise<void>((done) => {
+			upstreamGone = done;
+		});
+		const base = await listening((request, response) => {
+			response.writeHead(401, { "content-length": "400" });
+			response.write("the shoal is ");
+			request.on("close", upstreamGone);
+		});
+		// The soak's side has the refusal's head once its own request to
+		// the upstream is answered, and reads its words from then on.
+		let headRead = () => {};
+		const read = new Promise<void>((done) => {
+			headRead = done;
+		});
+		const real = globalThis.fetch;
+		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
+			const answer = await real(...told);
+			if (String(told[0]).startsWith(base)) headRead();
+			return answer;
+		});
+		const side = await soakSide({
+			baseUrl: base,
+			key: "the-key",
+			model: "haiku",
+		});
+		const abort = new AbortController();
+		const answer = asked(side.base, abort.signal).catch(() => undefined);
+		await read;
+		abort.abort();
+		await gone;
+		expect(await answer, "pi's own request ends with its abort").toBe(
+			undefined,
+		);
+		expect(side.refusals).toEqual([]);
+	});
+
+	// An answer is on the wire far longer than a refusal, so a gateway
+	// that hangs up is likelier to do it here, some way into a paid run.
+	it("counts an answer cut off before its end, in fixed words, cutting pi's side too", async () => {
+		const baseUrl = await listening(async (request, response) => {
+			for await (const _chunk of request) {
+				// Read to its end, so the close below is a clean one.
+			}
+			response.writeHead(200, {
+				"content-type": "text/event-stream",
+				"content-length": "400",
+			});
+			response.write("event: ping\ndata: {}\n\n", () => response.destroy());
+		});
+		const side = await soakSide({ baseUrl, key: "the-key", model: "haiku" });
+
+		const answer = await asked(side.base);
+
+		await expect(
+			answer.text(),
+			"pi's side ends as the upstream's did, so no half answer reads as a whole one",
+		).rejects.toThrow();
+		expect(side.refusals).toEqual([
+			{ tag: "c0-t1", status: 200, said: ANSWER_CUT_OFF },
+		]);
 	});
 });
 

@@ -211,21 +211,35 @@ input pipeline or screen. No unit or running host is installed yet.
   (`lib/internal/workplace/own-config.ts`): the host runs it as the
   person, outside every fence, so it comes only from a file no link
   on the way to strays from the home's settings, which no fenced
-  command writes, whatever config home the host was started with. hostStart
-  hands it to the gateway key and says it in the journal by its
-  program's name alone (commandSaid): which program resolves the key,
+  command writes, whatever config home the host was started with.
+  hostStart hands it to the gateway key and says it in the journal by
+  its program's name alone (commandSaid): which program resolves the key,
   that none would and why (none named, one out of shape, a config
   that can't be read or is reached through a link that strays from
   the settings), or that the host's environment holds a key and no
   command is run. The host starts either way. A host told no command
   reads that config again at each request its key is resolved for,
   so a machine given its settings after its host started needs no
-  second restart; it says each command it is so told once
-  (commandToldLate), and keeps the first that prints a key until it
-  restarts, so one named wrongly is mended in the config alone. A
-  failed command's own last line reaches the request's failure, said
-  as the command's, only where it is short, plain and doesn't say
-  the command back whole.
+  second restart; it says each command it is so told once, by its
+  program and the count of its words (commandToldLate), comparing
+  the command whole, so one changed in a word alone is said again;
+  it keeps the first that prints a key, and reads the config again
+  once that command fails or the gateway refuses its key, saying a
+  refusal (keyRefusedLate) and then the command it reads, and where
+  that is word for word the one let go. One named wrongly is so
+  mended in the config alone, whether it failed or printed something
+  that was no key. A key is one word of plain ASCII characters: a
+  command that prints a blank, a second line or any other character,
+  as one printing its usage does, printed no key, and is never kept;
+  it is told so before any line of its own. A refusal is a 401 in a
+  request's error and says no key, so a request still out with an
+  older key lets the command kept since go as well, at the cost of
+  one more run and one more line. A refusal may be of a key grown old, the command right: the
+  config read then may tell none, which fails that one request and
+  is read again at the next. A failed command's own last line
+  reaches the request's failure, said as the command's, only where
+  it is short, plain and doesn't say the command back, whole or from
+  one of its words on.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:
@@ -366,7 +380,8 @@ input pipeline or screen. No unit or running host is installed yet.
   say which setting names one, and never guesses a program. A command
   that fails says its own last line, as the command's, where that is
   at most 200 characters, holds no character a plain line lacks and
-  doesn't say the command back whole; one stopped for running long
+  doesn't say the command back, whole or from one of its words on;
+  one stopped for running long
   says so; one whose program isn't found, whose last line is kept
   back or that ends badly without a word says its program and the
   setting

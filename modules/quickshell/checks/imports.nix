@@ -25,6 +25,7 @@
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
+    "Tries.js"
   ];
   "Devices.js" = [ "Crossing.js" ];
   "Drafts.qml" = [
@@ -240,6 +241,7 @@
   ];
   "launcher/Doors.qml" = [
     "launcher/Doors.js"
+    "launcher/MeshAddress.js"
     "launcher/ReadyRows.js"
   ];
   "launcher/DrawerSaid.js" = [
@@ -264,6 +266,10 @@
   "launcher/Headings.js" = [ "Operators.js" ];
   "launcher/Heat.qml" = [ "launcher/Seen.js" ];
   "launcher/Held.js" = [ "launcher/Thrown.js" ];
+  "launcher/Home.qml" = [
+    "Fuzzy.js"
+    "launcher/NameOrWords.js"
+  ];
   "launcher/HomeNetwork.js" = [ "launcher/Numbers.js" ];
   "launcher/Keeping.js" = [ "launcher/Numbers.js" ];
   "launcher/KeyMap.qml" = [

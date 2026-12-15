@@ -23,6 +23,9 @@ libc = "0.2"
 # The 3072-bit numbers of SRP, which HomeKit's pair-setup proves a
 # thermostat's code by (src/homekit/srp.rs); ring has no big integers.
 num-bigint = { version = "0.4", default-features = false, features = ["std"] }
+# Home's rows in the one form every daemon serves the launcher's in, each
+# keeping its spaced order from one making to the next (../ready-rows).
+ready-rows = { path = "../ready-rows" }
 # A TV's certificate pinned by its SHA-256 (src/television/remote.rs),
 # and HomeKit's Ed25519, X25519, HKDF and ChaCha20-Poly1305
 # (src/homekit/pairing.rs).

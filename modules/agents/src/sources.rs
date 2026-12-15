@@ -334,8 +334,8 @@ impl Inputs {
     /// at once, and a window, a file or an inbox that moved at once too.
     /// The loop's own weighing, the floor told of the making it lets
     /// run, here so that it's run as the loop runs it. The loop asks it
-    /// of the places (watching.rs's `weighed`), which answer their
-    /// searches with it. No function here that takes what was heard
+    /// of the places (watching.rs's `weighed`), holding the inputs to
+    /// be written for it alone. No function here that takes what was heard
     /// into the inputs is open to the binary (this, `heard_all`,
     /// `hear`, `hear_sessions`, `sessions_stand`,
     /// `keep_when_still`), so its loop has that one to call. The
@@ -421,7 +421,11 @@ impl Inputs {
     /// reading of now, which Health's Cells waits for (health.rs).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
         let read = reads("sessions", answer);
-        let read = read.is_some_and(|read| took(&mut self.answered.sessions, read));
+        // A verdict of now ends the word kept as the watch last went:
+        // left standing, a list refused since read as its last reading
+        // beside a node away.
+        let left = read.is_some() && took(&mut self.answered.sessions_left, false);
+        let read = read.is_some_and(|read| took(&mut self.answered.sessions, read)) || left;
         let moved = self.sessions.took_moving(answer);
         let heard = || self.sessions.records().map(|(_, one)| Session(one));
         self.joined = crate::joels::joined_still(&self.joined, heard());
@@ -447,8 +451,10 @@ impl Inputs {
         if matches!(stood, Stands::Away(_)) {
             let heard = self.sessions.records().map(|(_, one)| Session(one));
             self.reached = crate::ride::reached_still(&self.reached, heard, ms);
-            self.answered.sessions_left = self.answered.sessions;
-            return took(&mut self.answered.sessions, false);
+            // Said again while away, the word kept as it first went stands.
+            let kept = self.answered.sessions || self.answered.sessions_left;
+            let left = took(&mut self.answered.sessions_left, kept);
+            return took(&mut self.answered.sessions, false) || left;
         }
         false
     }
@@ -1245,12 +1251,17 @@ pub(crate) mod tests {
         let current = json!({"heartbeat": clock::now_ms() / 1000});
         fs::write(&paths.status, current.to_string()).expect("the status");
         let current = shown(&paths);
+        // A status there that can't be opened, as a folder in its place.
+        fs::remove_file(&paths.status).expect("the status goes");
+        fs::create_dir(&paths.status).expect("a folder in its place");
+        let unopened = shown(&paths);
         assert_eq!(
-            [bare, unread, unstamped, current],
-            [true, false, false, true],
+            [bare, unread, unstamped, current, unopened],
+            [true, false, false, true, false],
             "a collection with no status beside it is shown; one beside a status that \
-             doesn't read, or that bears no heartbeat, is vouched for by nothing; and \
-             one beside a heartbeat of now, the first this daemon reads, is shown"
+             doesn't read, or that bears no heartbeat, is vouched for by nothing; one \
+             beside a heartbeat of now, the first this daemon reads, is shown; and a \
+             status that can't be opened is there, not gone, and vouches for nothing"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -1581,7 +1592,10 @@ pub(crate) mod tests {
             "which is kept as a reading as it went"
         );
         inputs.hear(Heard::SessionsStand(Stands::Answers), &paths);
-        inputs.hear(Heard::Sessions(json!({"records": [{"key": 7}]})), &paths);
+        assert!(
+            inputs.hear(Heard::Sessions(numbered()), &paths) && !inputs.answered.sessions_left,
+            "a refusal heard since ends that word at once, and the rows are made again"
+        );
         inputs.hear(Heard::SessionsStand(away()), &paths);
         assert!(
             !inputs.answered.sessions_left,

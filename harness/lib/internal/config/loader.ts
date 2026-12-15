@@ -271,11 +271,33 @@ function errorMessage(error: unknown): string {
 }
 
 /**
+ * What a config that isn't JSON is told where its parser names no
+ * place: who finds it, and why not another, since a reader's own
+ * words, which would show it, quote the file. It says the finding
+ * is the person's, as the words are read by a model too, which
+ * would run the reader itself.
+ */
+const NO_PLACE =
+	", at a place its parser doesn't name; a JSON reader's words would quote the file, so finding it is for the person to do";
+
+/**
+ * What V8's parser says, whole, of a file that ends where a value
+ * goes; one that ends elsewhere is given its end as line and column.
+ */
+const CUT_SHORT = "Unexpected end of JSON input";
+
+/**
  * Where JSON's own parser gave up on a config, where its message
- * says: the line and column alone, never the message, which quotes
- * the file beside them.
+ * says: the line and column alone, never the message, which may
+ * quote the file. They are read from the message's end, where the
+ * parser puts its own, so a file whose text spells a place and is
+ * quoted isn't read for one. A message that quotes the file names no
+ * place, and neither does {@link CUT_SHORT}, which is told in fixed
+ * words of its own.
  */
 function whereGaveUp(error: unknown): string {
-	const at = /\(line (\d+) column (\d+)\)/u.exec(errorMessage(error));
-	return at ? `, by line ${at[1]} column ${at[2]}` : "";
+	const said = errorMessage(error);
+	if (said === CUT_SHORT) return ", since the file ends before its JSON does";
+	const at = /\(line (\d+) column (\d+)\)$/u.exec(said);
+	return at ? `, by line ${at[1]} column ${at[2]}` : NO_PLACE;
 }

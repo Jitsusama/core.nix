@@ -17,8 +17,10 @@ use crate::declared::Kind;
 use crate::hold::Held;
 use crate::store::Store;
 
+mod joined;
 mod started;
 mod steers;
+pub(super) use joined::{JoinsTold, joined};
 pub(super) use started::{Started, started, tell_started};
 
 /// The most a command named for a hold may be, in bytes, as a sprout's

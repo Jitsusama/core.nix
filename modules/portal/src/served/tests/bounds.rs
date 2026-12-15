@@ -11,7 +11,7 @@ use std::sync::mpsc;
 
 use who_asked::Asker;
 
-use super::super::show::MOST;
+use super::super::show::{HOLDS_ALL, MOST};
 use super::*;
 use crate::door::{self, Came, Code, Refusal};
 
@@ -129,8 +129,11 @@ fn an_ask_the_window_lets_go_unheard_is_told_so_and_never_as_five_seconds_of_sil
 fn one_show_more_than_a_window_holds_at_once_is_told_busy_and_one_answered_makes_room() {
     let state = State::of("bd-c");
     let (_served, kept, mut caller, mut held) = full(&state, whose::his);
-    // The page says eight, in words.
-    assert_eq!(MOST, 8, "the count moved and the page's eight didn't");
+    // The page says eight in words, and so does the journal's line
+    // for a show a full window refuses (`HOLDS_ALL`).
+    assert_eq!(MOST, 8, "the count moved and the eight said of it didn't");
+    let eight = HOLDS_ALL.contains(" holds eight shows ");
+    assert!(eight, "the journal's line says another count: {HOLDS_ALL}");
     // The window has answered none of them, and one more is asked.
     let said = caller.ask(&show(99, "GATE01"));
     let (code, words) = refusal(&said);

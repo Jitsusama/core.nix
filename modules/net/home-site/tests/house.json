@@ -1,0 +1,100 @@
+{
+  "now": 1700000000,
+  "devices": [
+    {
+      "key": "device:mac:02:00:00:00:00:0d",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:0d",
+      "name": "Hall",
+      "addresses": ["10.0.0.30"],
+      "macs": ["02:00:00:00:00:0d"],
+      "roles": ["thermostat"],
+      "source": "eero",
+      "read_at": 1700000000,
+      "thermostat": {
+        "answering": true,
+        "read_at": 1699999880,
+        "temperature_c": 21.9,
+        "humidity": 47.0,
+        "running": "heating",
+        "mode": "heat",
+        "target_c": 22.0,
+        "heat_below_c": 20.0,
+        "cool_above_c": 25.0,
+        "sensors": [
+          { "name": "Bedroom", "temperature_c": 20.5, "occupied": false },
+          { "name": "Kitchen", "temperature_c": 22.4, "occupied": true }
+        ]
+      }
+    },
+    {
+      "key": "device:mac:02:00:00:00:00:90",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:90",
+      "name": "Living Room",
+      "addresses": ["10.0.0.90"],
+      "macs": ["02:00:00:00:00:90"],
+      "roles": ["television"],
+      "source": "eero",
+      "read_at": 1699999940,
+      "television": {
+        "power": "on",
+        "answering": true,
+        "app": { "id": "3201907018807", "name": "Netflix" },
+        "apps": [
+          { "id": "3201907018807", "name": "Netflix" },
+          { "id": "111299001912", "name": "YouTube" },
+          { "id": "3201512006785", "name": "Prime Video" }
+        ]
+      }
+    },
+    {
+      "key": "device:eero:2001",
+      "kind": "device",
+      "id": "eero:2001",
+      "name": "Den",
+      "addresses": ["10.0.0.2"],
+      "macs": ["02:00:00:00:00:02"],
+      "roles": ["eero"],
+      "source": "eero",
+      "read_at": 1700000000
+    },
+    {
+      "key": "device:mac:02:00:00:00:00:41",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:41",
+      "name": "phone 1",
+      "addresses": ["10.0.0.41"],
+      "macs": ["02:00:00:00:00:41"],
+      "roles": [],
+      "source": "eero",
+      "read_at": 1700000000
+    }
+  ],
+  "consoles": [
+    {
+      "key": "device:mac:02:00:00:00:00:0f",
+      "kind": "device",
+      "id": "mac:02:00:00:00:00:0f",
+      "name": "Switch",
+      "addresses": ["10.0.0.47"],
+      "macs": ["02:00:00:00:00:0f"],
+      "roles": ["game-console"],
+      "source": "eero",
+      "vendor": "Nintendo Co.,Ltd",
+      "model": "Switch OLED",
+      "read_at": 1700000000
+    }
+  ],
+  "away": [
+    {
+      "key": "away:mac:02:00:00:00:00:18",
+      "kind": "away",
+      "id": "mac:02:00:00:00:00:18",
+      "name": "Steam Deck",
+      "roles": ["game-console"],
+      "source": "eero",
+      "since": 1699989200
+    }
+  ]
+}

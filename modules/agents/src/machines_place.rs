@@ -242,11 +242,9 @@ fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
             // A rate that leaves something out would make the sum a
             // floor: it is withheld, as for any machine it can't price.
             // So is one too small to say, which no running machine
-            // costs: its own page says its rent unread, and the sum
-            // would count it as free.
-            Some(rent) if rent.running && !rent.unpriced => {
-                rent::about(rent.rate).map(|_| rent.rate)
-            }
+            // costs: its own row and page say its rate unread, and the
+            // sum would count it as free.
+            Some(rent) if rent.running && !rent.unpriced && !rent.unsaid() => Some(rent.rate),
             Some(_) => None,
             None if lent(one) || rent.lists(name) => None,
             None => Some(0.0),
@@ -515,7 +513,7 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let rent = survey
         .rent
         .and_then(|rent| rent.machine(survey::name_of(machine)));
-    let rent = rent.and_then(|rent| rent.an_hour(spoken, stood.reached()));
+    let rent = rent.and_then(|rent| rent.an_hour(spoken, rent::node_runs(survey, machine)));
     let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
         let hue = if stood.holds() > 0 { "alert" } else { "muted" };
@@ -733,8 +731,9 @@ mod tests {
             "a sum short of a machine is not said as the whole's, beside one that runs: a lent \
              one rent doesn't list, one the last sample listed as stopped that the node \
              doesn't say is, lent by its record or not, one listed whose rate doesn't \
-             read and one running at a rate too small to say; the amount's place says unread, so a sum withheld isn't taken for none \
-             to say, and that mark is the first shed"
+             read and one running at a rate too small to say; the amount's place says \
+             unread, so a sum withheld isn't taken for none to say, and that mark is \
+             the first shed"
         );
         assert_eq!(
             [
@@ -830,12 +829,17 @@ mod tests {
         let mut emptied = read.spend().clone();
         emptied["rent"]["machines"] = json!({});
         emptied["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
-        let listing_none = |machines: Vec<&Value>| {
+        // As a watch yet to sample writes it, or one whose last sample
+        // is ahead of the clock: twenty hours of nothing summed, no
+        // machine, and no moment it was sampled. No list at all.
+        let mut unsampled = emptied.clone();
+        unsampled["rent"]["seen"] = json!("");
+        let listing = |spend: &Value, machines: Vec<&Value>| {
             let survey = Survey {
                 machines,
-                rent: Rent::read(Some(&emptied), fixture::NOW),
-                rent_lapsed: Rent::lapsed(Some(&emptied), fixture::NOW),
-                rent_listed: rent::listed(Some(&emptied)),
+                rent: Rent::read(Some(spend), fixture::NOW),
+                rent_lapsed: Rent::lapsed(Some(spend), fixture::NOW),
+                rent_listed: rent::listed(Some(spend)),
                 ..read.survey()
             };
             let stale = survey.rent.is_none() && survey.rent_lapsed.is_some();
@@ -843,17 +847,21 @@ mod tests {
             let listed = survey.rent_listed.as_ref().map(Vec::len);
             (stale, listed, amount)
         };
+        let unread = json!({"said": "\u{2026}", "keep": 0});
         assert_eq!(
             [
-                listing_none(vec![&unflagged, &own]),
-                listing_none(vec![&unlisted, &own])
+                listing(&emptied, vec![&unflagged, &own]),
+                listing(&emptied, vec![&unlisted, &own]),
+                listing(&unsampled, vec![&unflagged, &own])
             ],
             [
                 (true, Some(0), Value::Null),
-                (true, Some(0), json!({"said": "\u{2026}", "keep": 0}))
+                (true, Some(0), unread.clone()),
+                (true, None, unread)
             ],
             "a stale list of none is no placeholder: of machines the node doesn't flag \
-             there is none to say, and a lent one is unread as ever"
+             there is none to say, and a lent one is unread as ever; rent that says no \
+             moment it was sampled lists nothing, so his own is not ruled out"
         );
     }
 

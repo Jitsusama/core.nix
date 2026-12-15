@@ -71,7 +71,7 @@ struct SaidAsked {
 /// Who asked a start, as far as this node may say.
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Starter {
+pub(super) enum Starter {
     /// A session of this cell, by its address: the one the book counted
     /// the start toward, by a claim that proves nothing.
     Cell(String),
@@ -93,7 +93,7 @@ enum Starter {
 /// the person asked it, which only a node on a machine of the person's
 /// own may say, on proof (the desk's ruling of 7 December); and the node
 /// that relays a start says who asked it at its own socket, which this
-/// one keeps only of its maker's relay and answers as `asked`, as it
+/// one tells only of its maker's relay and answers as `asked`, as it
 /// does a start it counted itself for a surface it proved, until
 /// the node marks the hold for a process below its program that
 /// asked to name what it starts next, other than its own session
@@ -125,7 +125,7 @@ pub(in crate::node::worker) fn started<S: Store>(
     // marks none ([`super::resumes_its_own`]).
     let marked = shared.is_marked(&held);
     let asked = kept.as_ref().filter(|_| !marked).and_then(|one| {
-        let said = one.asked.clone()?;
+        let said = one.asked_to_tell()?.clone();
         let from = one.relayed_from.clone();
         // Of a start this node counted, only a surface it proved is
         // its to say: who asked alone is its asker's word.
@@ -152,11 +152,18 @@ pub(in crate::node::worker) fn started<S: Store>(
 }
 
 /// Answers `writing`, a connection whose first and only ask is who
-/// started its own hold, what [`started`] says of `client`.
+/// started its own hold, what [`started`] says of `client`; or, of
+/// an ask that names a `conversation`, how the joins of that one
+/// stand ([`super::joined`]).
 pub(in crate::node::worker) async fn tell_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
+    conversation: Option<String>,
     mut writing: OwnedWriteHalf,
 ) {
-    let _ = write(&mut writing, &started(shared, client)).await;
+    let told = match conversation {
+        Some(of) => super::joined(shared, client, &of).await,
+        None => started(shared, client),
+    };
+    let _ = write(&mut writing, &told).await;
 }

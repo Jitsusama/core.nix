@@ -41,8 +41,14 @@ const HALF_TURNS = 66;
 // shake she makes from it.
 const FACING = ["sitting", "earFlick", "tailSwish", "batting", "battingLeft", "grooming"];
 // The poses she holds in profile, by the theme's names: stood, which is a stride's own
-// drawing, and crouched.
-const PROFILE = ["walkingB", "pouncing"];
+// drawing, crouched, and shaking a fall off (MarginCatFalls.js's shakes()).
+const PROFILE = ["walkingB", "pouncing", "shakingA"];
+
+// Whether she holds `beat` on her feet, in profile: in one of PROFILE, or in the stride she
+// was walking in as she came to it (standsFrom(), below).
+function onHerFeet(beat) {
+    return PROFILE.includes(beat.pose) || (beat.pose ?? "").startsWith("walking");
+}
 
 // Whether she goes along in `one`, a beat, the way `facing`: walked, climbed or run, so in
 // profile from its first frame to its last.
@@ -71,19 +77,27 @@ function turnsAbout(one, other) {
 // hold in profile, that hold turns for both. And where she turns about, she's turned about
 // first: a route's first hold, sat the other way before it (`route.facedIn`), opens so,
 // ahead of its half turn if it has one, and a hold facing Joel closes so where the beat
-// after faces the other way.
+// after faces the other way. On her feet too: a hold in profile that faces the other way
+// from the beat before it, or from the way she was drawn as the route began, opens turned
+// about and then half round, where she was mirrored in the one frame, her head leaping
+// across her square (Joel, 2026-12-14: "ensure every frame transition looks beautiful").
+// On a window's side as on the level, where the two are turned alike: there it's her front
+// with her feet to the window. Not between a side and the level, where she twists coming
+// onto it or off it (rounds()).
 function ends(route, beat) {
-    const profile = PROFILE.includes(beat.pose);
+    const profile = onHerFeet(beat);
     const i = route.beats.indexOf(beat);
     const [was, next] = [route.beats[i - 1], route.beats[i + 1]];
     const [from, to] = profile
         ? [FACING.includes(was ? was.pose : route.drawnIn ?? FACING[0]),
             FACING.includes(next ? next.pose : FACING[0])]
         : [goesAlong(was, beat.facing), goesAlong(next, beat.facing)];
-    const sat = profile ? from : true;
-    const about = !was && sat && turnsAbout(route.facedIn, beat.facing) ? [TURNED_ABOUT] : [];
+    const alike = !was || (was.turn ?? 0) === (beat.turn ?? 0);
+    const before = was ? was.facing : route.facedIn;
+    const round = alike && (profile || !was) && turnsAbout(before, beat.facing);
+    const about = round ? [TURNED_ABOUT] : [];
     const away = !profile && next && turnsAbout(next.facing, beat.facing);
-    return [about.concat(from ? [HALF_TURNED] : []),
+    return [about.concat(from || (profile && round) ? [HALF_TURNED] : []),
         away ? [TURNED_ABOUT] : to ? [HALF_TURNED] : []];
 }
 
@@ -94,7 +108,7 @@ function ends(route, beat) {
 // with `shown` ms to spare for it, is held that long rather than dropped, since a tail that
 // jumps sides is the worse of the two.
 function turning(route, beat, t, shown) {
-    if (beat.kind !== "holds" || !(PROFILE.includes(beat.pose) || FACING.includes(beat.pose))) {
+    if (beat.kind !== "holds" || !(onHerFeet(beat) || FACING.includes(beat.pose))) {
         return null;
     }
     const [opens, closes] = ends(route, beat);

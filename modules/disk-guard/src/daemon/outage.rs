@@ -469,13 +469,16 @@ mod tests {
         let settled = outage.read(&at(66.0));
         outage.found((BEGAN, 1), false, "short", BEGAN + 70.0);
         heard.push(outage.failing());
-        let began = Outage::default().found((BEGAN, 1), true, "short", BEGAN);
+        // Beats that begin one are its last word as those that join one.
+        let mut fresh = Outage::default();
+        let began = fresh.found((BEGAN, 1), true, "short", BEGAN);
+        heard.push(fresh.failing());
         assert_eq!(
             (heard, began, settled),
-            (vec![false, true, false, false, true], true, None),
+            (vec![false, true, false, false, true, false], true, None),
             "an outage isn't failing from a try or beats that failed last until either \
-             reads; or beats that joined it left the minute it reads on for counted \
-             from a read before them"
+             reads, whether the beats joined it or began it; or beats that joined it \
+             left the minute it reads on for counted from a read before them"
         );
     }
 

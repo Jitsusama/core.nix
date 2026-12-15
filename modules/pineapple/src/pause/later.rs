@@ -404,6 +404,26 @@ mod tests {
     use super::{RETAKES, hold, holds, lacking, note, retake};
     use crate::pause::reach::Reached;
 
+    #[test]
+    fn a_press_records_entry_whose_realm_is_no_text_reads_as_the_machine_in_no_realm() {
+        let paused = json!({"machines": [
+            {"machine": "mac", "realm": 3, "asked": true, "holds": false},
+            {"machine": "mini", "realm": "work", "asked": true, "holds": false},
+        ]});
+        let read = lacking(&paused).into_iter();
+        assert_eq!(
+            read.map(|(one, _)| (one.machine, one.realm))
+                .collect::<Vec<_>>(),
+            [
+                ("mac".to_owned(), None),
+                ("mini".to_owned(), Some("work".to_owned()))
+            ],
+            "a press's record is read entry by entry: one whose realm is no text is \
+             its machine in no realm, read beside the entries that follow it, where \
+             a carrier's note is read whole or not at all"
+        );
+    }
+
     /// Each machine `paused` says lacks the stop, by name, with how
     /// it is told.
     fn lacks(paused: &serde_json::Value) -> Vec<(String, String)> {

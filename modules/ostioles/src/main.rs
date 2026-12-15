@@ -24,9 +24,14 @@
 //! a thread of its own from the windows as last listed, so a window slow
 //! to answer holds up neither the loop nor the next ask, and with no
 //! window open it's refused without waiting on anything. No more than
-//! a few are passed on at once, and one past as many is refused at
-//! once, so a program that asks them as fast as it can spends no more
-//! threads than that.
+//! a few wait on a window at once, and one past as many is refused at
+//! once. Every show still has its thread and its asker read before it
+//! is given a place or refused one, so what the count bounds is the
+//! threads that wait their six seconds, not the threads begun: a
+//! program that asks without end spends one for as long as a refusal
+//! takes, each time, which is as long as its environment takes to
+//! read (../who-asked), so nothing here bounds how many are begun at
+//! once.
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
@@ -58,7 +63,9 @@
 //! window out. A place is a thread's, and is held until its thread has
 //! said it ended, however long since its socket went. What that program
 //! makes the daemon tell the journal is paced by its kind (journal.rs),
-//! so it crowds the journal no more.
+//! so it crowds the journal no more, but for the two lines said each
+//! time (journal.rs): a program standing in as windows that take a show
+//! and end has one said for each, each show.
 //! What it can still do is lay a socket under its own number and say
 //! any record there that names it: each that reads otherwise than its
 //! last is told to every watcher, as fast as the loop takes them and no
@@ -330,7 +337,18 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         getuid().as_raw(),
         std::process::id(),
     );
-    if let Some(a_sessions) = told::started(own.as_ref().err()) {
+    let set_to = |name: &str| std::env::var(name).ok();
+    let by_its_unit = handed::by_its_unit(
+        set_to("LISTEN_PID").as_deref(),
+        set_to("LISTEN_FDS").as_deref(),
+        std::process::id(),
+    );
+    // Each name of a session's this process was started with.
+    let carried: Vec<&str> = who_asked::A_SESSION_S
+        .into_iter()
+        .filter(|name| std::env::var_os(name).is_some())
+        .collect();
+    if let Some(a_sessions) = told::started(own.as_ref().err(), by_its_unit, &carried) {
         journal.tell(WARNING, &a_sessions);
     }
     let show = {
@@ -347,7 +365,12 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
-                show::shown(&sockets, &windows, asked, show::WAITS, &waiting)
+                let over = |process, how| told::over(&journal, asked, process, how);
+                let unasked = |process, why: &io::Error| {
+                    told::unasked(&journal, asked, process, why);
+                };
+                let waits = show::WAITS;
+                show::shown(&sockets, &windows, asked, waits, &waiting, &over, &unasked)
             };
             told::tell(&journal, &by, asked, &said, of);
             Some(said)

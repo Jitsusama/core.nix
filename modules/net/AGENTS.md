@@ -404,9 +404,19 @@ Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
 `home devices`, lists the thermostats and TVs in the record, as `net`
-bare shows the network; `home devices NAME` shows one,
-its controls first, then what it says now, then its entry on the network
-(`net devices NAME`); and each act is a leaf under it: `mode`, `heat`,
+bare shows the network; `home devices NAME` shows one, its controls
+first, then what it says now, then its entry on the network (`net
+devices NAME`), and that device's page on the network ends its own
+figures with the line back to its place, so each leads to the other;
+their answers carry the same lines, `network` in a place and `home` in
+`net.device/1`, null for a device only on the network. Each line names
+the device by its name only where that name finds it again and no
+other: one two devices share, one spelling another device's id or
+address, one opening with a hyphen, one holding a character a terminal
+drops or one past 32 cells is named by its address, or its id where
+another device answers there too (`views::naming`), so a line an agent
+runs whole reaches the device it was read beside. Each act is a
+leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
@@ -420,6 +430,33 @@ a number with its least, most, step and unit, and where it stands now,
 so the launcher and the page draw it alike from `net.home/1` and
 `net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
 not yet the accessory's own.
+
+The daemon serves the house to the launcher's Home place as ready rows
+(`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
+place `home`, which a watch names to hear: a row for each device, saying
+what it does and is set to, its figures in its drawer and when it was
+read as a time the shell words; inside it a row for each control; and
+inside each control a row for each value, a set point's every half
+degree three degrees either side of where it stands. Each value's act
+asks `{ "ask": "home", "do": "set", "device", "control", "to" }`, with
+the control's row as it will stand, so the launcher draws the change at
+once and puts it back if refused. The daemon answers it on a thread of
+its own (`src/home/act.rs`), finding the device in the record it last
+wrote and setting it through its pairing as `home devices NAME heat 21`
+does, `done` or an error whose `said` the row shows. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one it serves no rows. Its tests
+read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
+
+The house has a page of its own, [`home-site/`][home-site], served at
+`/home/` beside the network page and fed by the same `/feed/net`: each
+thermostat and TV drawn as itself, opened in place to its controls, each
+value showing the `home devices` line that sets it, which a press
+copies. It changes nothing itself, and names each device in a line by the
+word net's finder takes back to it, as `home devices` does.
+
+[home-site]: home-site/README.md
 
 ## The TV's Remote
 
@@ -785,8 +822,11 @@ it) or a link standing on one (a bridge, bond, VLAN, macvlan, MACsec or
 any other whose `lower_` entries lead down to a card; a lower gone since
 the listing is none), read before and after the round, not through a
 gateway, a tunnel (a VXLAN, over a card or not, as its `uevent`'s
-`DEVTYPE` names it, or a link over VXLANs alone; every kind not named a
-VXLAN is looked under, since the kernel names only some kinds), a modem,
+`DEVTYPE` names it, or a link with a VXLAN and no card beneath it, as an
+overlay's bridge with its guests' links, the journal naming the VXLAN;
+but a lower that can't be read outweighs the tunnel, as home; every kind
+not named a VXLAN is looked under, since the kernel names only some
+kinds), a modem,
 a link on no card (a container's bridge, a veth or a tap), a default, a
 refusal or a route on no link, as a blackhole's.
 A link whose card the kernel doesn't list beneath it, as a macvlan whose

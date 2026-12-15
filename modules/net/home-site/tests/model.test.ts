@@ -1,0 +1,130 @@
+// net's device records read into the house: each thermostat and TV a place
+// with the figures its own block gives, every device kept for telling them
+// apart, and a record the page couldn't read counted, not drawn.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import {
+  AWAY,
+  CONSOLES,
+  DECK,
+  DEN,
+  HALL,
+  house,
+  LIVING,
+  mended,
+  place,
+  played,
+  RECORDS,
+  SWITCH,
+} from "./house.ts";
+
+it("makes a place of each thermostat and TV alone, in the order net tells them", () => {
+  const read = house();
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING],
+  );
+  assert.equal(read.devices.length, 4);
+  assert.ok(read.devices.some((each) => each.id === DEN));
+  assert.equal(read.unread, 0);
+});
+
+it("reads a thermostat's figures in degrees Celsius, its sensors with them", () => {
+  const { is } = place(HALL);
+  assert.equal(is.kind, "thermostat");
+  if (is.kind !== "thermostat") {
+    return;
+  }
+  assert.equal(is.temperatureC, 21.9);
+  assert.equal(is.mode, "heat");
+  assert.equal(is.targetC, 22);
+  assert.equal(is.readAt, 1_699_999_880);
+  assert.deepEqual(
+    is.sensors.map((each) => [each.name, each.temperatureC, each.occupied]),
+    [
+      ["Bedroom", 20.5, false],
+      ["Kitchen", 22.4, true],
+    ],
+  );
+});
+
+it("reads a TV's power, the app on screen and its apps, read when its device was", () => {
+  const { is } = place(LIVING);
+  assert.equal(is.kind, "television");
+  if (is.kind !== "television") {
+    return;
+  }
+  assert.equal(is.power, "on");
+  assert.deepEqual(is.app, { id: "3201907018807", name: "Netflix" });
+  assert.deepEqual(
+    is.apps.map((each) => each.name),
+    ["Netflix", "YouTube", "Prime Video"],
+  );
+  assert.equal(is.readAt, 1_699_999_940);
+});
+
+it("keeps a TV net told no apps of with none, as one before its apps head does", () => {
+  const read = house(mended(LIVING, "television", { apps: undefined, app: undefined }));
+  const { is } = place(LIVING, read);
+  assert.ok(is.kind === "television" && is.apps.length === 0 && is.app === undefined);
+});
+
+it("drops a sensor or an app it can't read, and reads the rest", () => {
+  const read = house(
+    mended(LIVING, "television", { apps: [{ id: "1" }, { id: "2", name: "Two" }, "three"] }),
+  );
+  const { is } = place(LIVING, read);
+  assert.ok(is.kind === "television");
+  assert.deepEqual(is.apps, [{ id: "2", name: "Two" }]);
+});
+
+it("counts a record with no id or name as unread, and draws no place of it", () => {
+  const read = house([...RECORDS, { key: "device:x", kind: "device", thermostat: {} }]);
+  assert.equal(read.unread, 1);
+  assert.equal(read.places.length, 2);
+});
+
+it("takes a thermostat that didn't answer as not answering, whatever its block lacks", () => {
+  const read = house(mended(HALL, "thermostat", { answering: "yes" }));
+  const { is } = place(HALL, read);
+  assert.ok(is.kind === "thermostat" && !is.answering);
+});
+
+it("makes a game console on the network a place by its role, after it those away", () => {
+  const read = played();
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING, SWITCH, DECK],
+  );
+  assert.deepEqual(place(SWITCH, read).is, {
+    kind: "console",
+    on: true,
+    lastOn: undefined,
+    model: "Switch OLED",
+  });
+  const away = place(DECK, read);
+  assert.deepEqual(away.is, {
+    kind: "console",
+    on: false,
+    lastOn: 1_699_989_200,
+    model: undefined,
+  });
+  assert.deepEqual(away.addresses, []);
+  assert.ok(
+    read.devices.some((each) => each.id === DECK),
+    "one away isn't told apart",
+  );
+});
+
+it("keeps a console the devices hold on, and drops one away it can't name", () => {
+  const twice = house([...RECORDS, ...CONSOLES], [...AWAY, { ...AWAY[0], id: SWITCH }]);
+  assert.equal(twice.places.filter((each) => each.id === SWITCH).length, 1);
+  const { is } = place(SWITCH, twice);
+  assert.ok(is.kind === "console" && is.on);
+  const nameless = house(RECORDS, [{ key: "away:x", kind: "away", id: "x" }]);
+  assert.deepEqual(
+    nameless.places.map((each) => each.id),
+    [HALL, LIVING],
+  );
+});

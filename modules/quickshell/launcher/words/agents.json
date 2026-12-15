@@ -446,6 +446,14 @@
         "unworded": "not opened \u00b7 its session's id is no plain word",
         "opening": "not asked again \u00b7 its window was asked for a moment ago",
         "unbegun": "not reopened \u00b7 nothing here may begin it, as its row says",
+        "heldBegun": "started with no window \u00b7 an ostiole shows it once it's up",
+        "heldAlready": "not started again \u00b7 the one started a moment ago isn't shown yet",
+        "heldUnseen": "not shown yet \u00b7 it hasn't said it's up",
+        "heldCame": "up after all \u00b7 it was slow to say so",
+        "heldBehind": "up \u00b7 not raised over what you're in \u00b7 go to it",
+        "heldLost": "not shown \u00b7 nothing runs for it \u00b7 start it again",
+        "heldLate": "not shown \u00b7 it never said it's up \u00b7 go to it if it's listed",
+        "heldUp": "up \u00b7 it came up too late to be shown \u00b7 go to it",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
         "unviewableHost": "started in its host \u00b7 its host has a name it can't be viewed under",
         "unowned": "opening its own \u00b7 a window another program drew holds its name",
@@ -643,7 +651,14 @@
         "someone": "an agent",
         "asking": "{by} asked for {program}",
         "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt \u00b7 no walk and no session starts them",
-        "unanswered": "the node didn't answer in time, so they may start already"
+        "unanswered": "the node didn't answer in time, so they may start already",
+        "noNode": "this machine runs no node",
+        "unreached": "the node couldn't be reached, so the stop stands",
+        "notYours": "the node didn't take the ask as yours, so the stop stands",
+        "unchanged": "the node couldn't lift the stop",
+        "refused": "the node refused, so the stop stands",
+        "unread": "the node's answer couldn't be read, so they may start already",
+        "untold": "this press couldn't be proved yours, so the stop stands"
       },
       "tells": {
         "stopped": "You stopped every session an agent asks to start. Sessions you start yourself still start."
@@ -907,6 +922,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
+    { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
     {

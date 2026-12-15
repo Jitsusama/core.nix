@@ -92,13 +92,13 @@ impl Watched {
     /// measure since the last write, in `missing`, is counted in a
     /// measure's outage still open, and said in a line of its own
     /// where none is.
-    fn goes(&mut self, missing: &mut super::unmeasured::Missing) {
+    fn goes(&mut self, missing: &mut super::unmeasured::Missing, read: Option<super::Moment>) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
             let lasted = lasted(&over, "step");
             format!("looking up its folders, {lasted}")
         });
-        let unmeasured = self.went_unmeasured(missing);
+        let unmeasured = self.went_unmeasured(missing, read);
         let said: Vec<String> = unfound.into_iter().chain(unmeasured).collect();
         if !said.is_empty() {
             say!(
@@ -209,7 +209,8 @@ impl Guard {
         // more than a beat's write, as at each write of the status.
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
         for watched in self.watched.values_mut() {
-            watched.goes(&mut beaten.missed);
+            let read = beaten.read_of(&watched.path);
+            watched.goes(&mut beaten.missed, read);
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or
             // after one that failed, measured the place again and
@@ -349,7 +350,11 @@ mod tests {
         let mut beaten = guard.beaten.lock().unwrap();
         beaten.status = Some(status);
         let short = io::Error::other("short");
-        beaten.missed.beat(Path::new("/gone"), Some(&short), 5.0);
+        // At the place another disk is watched at now too: left for
+        // the write, it was told of that disk.
+        for path in [Path::new("/gone"), mounted.as_path()] {
+            beaten.missed.beat(path, Some(&short), 5.0);
+        }
         drop(beaten);
         guard.watch(&tick);
         let beaten = guard.beaten.lock().unwrap();

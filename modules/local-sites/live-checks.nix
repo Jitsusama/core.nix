@@ -452,4 +452,25 @@ onLinux {
       NET_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.net.kinds;
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
     } "${../net/site/tests}/network-reads-live-test.py";
+  # The home page, built on the theme's own web kit as a machine builds it,
+  # read in headless Chromium through the server beside a stand-in net
+  # (modules/net/home-site/tests/home-reads-live-test.py): live with a row
+  # for each thermostat and TV, a device opened in place to its controls and
+  # a control to its values' lines, a line copied on a press, each device's
+  # way to the network page, an address opening a device and following the
+  # one open, the skill's page checks and probes at two widths in both
+  # looks, and nothing logged. Its feed is the one home.nix declares.
+  home-site-reads-live =
+    let
+      page = sites.localSite {
+        name = "home";
+        src = ../net/home-site;
+        inherit webKit;
+        tint = "person";
+      };
+    in
+    readsLive "home-site-reads-live" {
+      HOME_SITE = "${page}";
+      NET_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.net.kinds;
+    } "${../net/home-site/tests}/home-reads-live-test.py";
 }

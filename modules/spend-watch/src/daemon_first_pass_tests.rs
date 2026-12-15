@@ -6,7 +6,7 @@
 //! only the journal to say when it was done and what it cost.
 
 use super::{
-    BUSIEST, Mark, Steps, Used, ended, lock, pass_line, start_line, timed, turned, walked,
+    BUSIEST, Lapse, Mark, Steps, Used, ended, lock, pass_line, start_line, timed, turned, walked,
 };
 use crate::config::Config;
 use crate::history::History;
@@ -45,7 +45,7 @@ fn unasked() -> String {
 
 /// The moment `secs` after `from`, the thread having read `megabytes` by
 /// then, with nothing else the kernel would count.
-fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
+pub(super) fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
     Mark {
         at: from + Duration::from_secs(secs),
         used: Used {
@@ -59,8 +59,8 @@ fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
 /// reading 900 MB as it walked.
 fn spent_walking(began: Instant) -> Steps {
     let mut start = Steps::begun_at(mark(began, 0, 0));
-    start.ended_at("turn", mark(began, 1, 0));
-    start.ended_at("walk", mark(began, 37, 900));
+    let _ = start.ended_at("turn", mark(began, 1, 0));
+    let _ = start.ended_at("walk", mark(began, 37, 900));
     start
 }
 
@@ -162,8 +162,8 @@ fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
     let began = Instant::now();
     let start = spent_walking(began);
     let mut steps = Steps::begun_at(mark(began, 39, 950));
-    steps.ended_at("logs", mark(began, 40, 960));
-    steps.ended_at("cleared", mark(began, 42, 960));
+    let _ = steps.ended_at("logs", mark(began, 40, 960));
+    let _ = steps.ended_at("cleared", mark(began, 42, 960));
     let now = began + Duration::from_secs(42);
     let (took, said) = timed(&steps, Some(&start), now);
     assert_eq!(
@@ -199,7 +199,8 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
     let mut kept: Option<(&str, Instant, Instant)> = None;
     let mut steps = Steps::begun();
     let busy = || Err("the history was busy".to_owned());
-    let failed = ended(busy(), &mut steps, &mut kept, &mut start);
+    let lapse = &mut Lapse::since(began);
+    let failed = ended(busy(), &mut steps, &mut kept, &mut start, lapse);
     assert!(failed.is_none(), "a pass that failed was called the first");
     assert!(
         start.is_some() && kept.is_none(),
@@ -210,7 +211,7 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
         Vec::<&str>::new(),
         "a pass that failed ended a step of letting go"
     );
-    let worked = ended(Ok("shown"), &mut steps, &mut kept, &mut start);
+    let worked = ended(Ok("shown"), &mut steps, &mut kept, &mut start, lapse);
     assert_eq!(
         worked.map(|start| start.began.at),
         Some(began),
@@ -231,12 +232,12 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
         Some("shown"),
         "a pass that worked didn't keep what it showed"
     );
-    let later = ended(Ok("again"), &mut steps, &mut kept, &mut start);
+    let later = ended(Ok("again"), &mut steps, &mut kept, &mut start, lapse);
     assert!(
         later.is_none(),
         "a second pass that worked was called the first"
     );
-    let failed = ended(busy(), &mut steps, &mut kept, &mut start);
+    let failed = ended(busy(), &mut steps, &mut kept, &mut start, lapse);
     assert!(
         failed.is_none(),
         "a pass that failed later was called the first"

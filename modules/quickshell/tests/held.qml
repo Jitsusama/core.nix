@@ -825,6 +825,24 @@ QtObject {
         check("and where no step lists one, nothing is made again",
             [Held.sided(stood, row("elsewhere", "")), Held.sided([], busier)].map(String)
                 .join(" "), "null null");
+        const keyless = [{ row: row("answer", ""), rows: [{ name: "figure" }, clock,
+            { key: "", name: "blank" }, { key: null, name: "none" }] }];
+        check("nor is a row with no key handed into the place of the rows that have none, "
+            + "whichever way it says it has none",
+            [Held.sided(keyless, { name: "other" }), Held.sided(keyless, null),
+                Held.sided(keyless, undefined), Held.sided(keyless, { key: "", name: "other" }),
+                Held.sided(keyless, { key: null, name: "other" })].map(String).join(" "),
+            "null null null null null");
+
+        // Ctrl+] on a row that lands keeps a way back only where its
+        // landing went somewhere: a door that reached no row of Agents
+        // answers false, and stays.
+        check("a landing that says it went nowhere is followed and keeps no way back; any "
+            + "other answer keeps one, as a row followed another way does",
+            [false, undefined, true, null, 0, ""]
+                .map(ran => Held.keepsWayBack(Held.ofLanding(ran)))
+                .concat([Held.keepsWayBack(true), !!Held.ofLanding(false)]).join(" "),
+            "false true true true true true true true");
 
         // A row whose Return does an act holds it inside; a door holds none.
         const talks = { key: "verb:talk" };

@@ -1,0 +1,153 @@
+//! A word another node said, taken from whatever reader hands it:
+//! as the text it was written in where the reader hands that, and as
+//! the value it is where the reader held its record whole first.
+
+use serde::Deserialize;
+use serde_json::Value;
+
+/// The name `serde_json`'s own readers hand a word's text under, as
+/// its raw value asks for it: a reader that knows the name hands the
+/// text as it was written, and any other hands the word itself. The
+/// name is one `serde_json` keeps to itself. Under another, its
+/// reader of text would hand the word itself, and a word past
+/// reading would cost its record again: the cases of a word that
+/// can't be read at all, in `facts/tests`, fail then, saying a
+/// number out of range.
+const WRITTEN: &str = "$serde_json::private::RawValue";
+
+/// A value within a word, built by [`Word`] and never by
+/// `serde_json`'s own reader of a value, which reads a map of
+/// [`WRITTEN`] as a word's text wherever it meets one: here such a
+/// map is the object it looks like, whatever another node put under
+/// that name.
+struct Plain(Value);
+
+impl<'de> Deserialize<'de> for Plain {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        said.deserialize_any(Word { outermost: false }).map(Self)
+    }
+}
+
+/// The word `written` is the text of: null where it can't be read.
+fn read(written: &str) -> Value {
+    let mut text = serde_json::Deserializer::from_str(written);
+    let word = Plain::deserialize(&mut text).and_then(|word| text.end().map(|()| word));
+    word.map_or(Value::Null, |Plain(word)| word)
+}
+
+/// A word as a record's reader hands it: read from its text where
+/// the reader hands that, and taken as the value it is where the
+/// reader hands no text, as one that held the record whole first
+/// doesn't. A reader that hands the word in pieces, as one that
+/// knows no name for a word's text may, is taken a piece at a time.
+struct Word {
+    /// Whether this is the word as its reader hands it, which alone
+    /// may come as its text under [`WRITTEN`], and no value within
+    /// it.
+    outermost: bool,
+}
+
+impl<'de> serde::de::Visitor<'de> for Word {
+    type Value = Value;
+
+    fn expecting(&self, says: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        says.write_str("any word")
+    }
+
+    /// The word's text, which a reader that knows [`WRITTEN`] hands
+    /// as the one value of a map under that name alone: null where
+    /// it can't be read. Any other map is the word itself, an
+    /// object, as is a map of that name within a word, one over a
+    /// value that is no text, and one with a key more.
+    fn visit_map<A: serde::de::MapAccess<'de>>(
+        self,
+        mut handed: A,
+    ) -> Result<Self::Value, A::Error> {
+        let mut object = serde_json::Map::new();
+        let Some((first, Plain(under))) = handed.next_entry::<String, Plain>()? else {
+            return Ok(Value::Object(object));
+        };
+        let mut next = handed.next_entry::<String, Plain>()?;
+        if self.outermost
+            && first == WRITTEN
+            && next.is_none()
+            && let Value::String(written) = &under
+        {
+            return Ok(read(written));
+        }
+        object.insert(first, under);
+        while let Some((key, Plain(word))) = next {
+            object.insert(key, word);
+            next = handed.next_entry()?;
+        }
+        Ok(Value::Object(object))
+    }
+
+    /// The word itself, from a reader that knows no such name.
+    fn visit_newtype_struct<D: serde::Deserializer<'de>>(
+        self,
+        said: D,
+    ) -> Result<Self::Value, D::Error> {
+        Plain::deserialize(said).map(|Plain(word)| word)
+    }
+
+    fn visit_some<D: serde::Deserializer<'de>>(self, said: D) -> Result<Self::Value, D::Error> {
+        Plain::deserialize(said).map(|Plain(word)| word)
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(
+        self,
+        mut handed: A,
+    ) -> Result<Self::Value, A::Error> {
+        let mut words = Vec::new();
+        while let Some(Plain(word)) = handed.next_element()? {
+            words.push(word);
+        }
+        Ok(Value::Array(words))
+    }
+
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_bool<E: serde::de::Error>(self, said: bool) -> Result<Self::Value, E> {
+        Ok(Value::Bool(said))
+    }
+
+    fn visit_i64<E: serde::de::Error>(self, said: i64) -> Result<Self::Value, E> {
+        Ok(Value::from(said))
+    }
+
+    fn visit_u64<E: serde::de::Error>(self, said: u64) -> Result<Self::Value, E> {
+        Ok(Value::from(said))
+    }
+
+    /// A number that is none a JSON number can be is null, as
+    /// `serde_json` reads one.
+    fn visit_f64<E: serde::de::Error>(self, said: f64) -> Result<Self::Value, E> {
+        Ok(serde_json::Number::from_f64(said).map_or(Value::Null, Value::Number))
+    }
+
+    fn visit_str<E: serde::de::Error>(self, said: &str) -> Result<Self::Value, E> {
+        Ok(Value::String(said.to_owned()))
+    }
+}
+
+/// The word `said` hands, read apart from the record it is of. Where
+/// the record is read from text the word is taken as it was written,
+/// so one that can't be read at all, a number past any counted or a
+/// word nested deeper than is read, is null, as a word that says
+/// nothing is, and costs the record nothing else. Where a reader
+/// holds the record whole before it reads it, as an untagged enum's
+/// does, the word comes as the value that reader made of it: such a
+/// reader fails on a word that can't be read before this is asked,
+/// which nothing here mends. A word of any shape that reads costs
+/// neither kind of reader its record here, one shaped as a map of
+/// the name `serde_json` keeps to itself among them.
+pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
+    said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
+}

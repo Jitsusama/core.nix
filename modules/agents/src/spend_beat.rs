@@ -3,26 +3,27 @@
 //! written only when its text differs, so one a stopped watch left
 //! behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
-//! heartbeat moves at each write: at the end of each pass, and every
-//! half minute between passes (spend-watch's guide, Rent).
+//! heartbeat moves at each write: as a pass begins, as each of its
+//! steps ends half a minute after the last beat, and every half minute
+//! between passes (spend-watch's guide, Rent).
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
 //! the read that heard it: a suspend stops that clock as it stops the
 //! watch, so waking gives the watch as long again, and a step of the
 //! wall's clock moves nothing. The shell's piece weighs every stamp
-//! against the wall's clock instead, so after a long pass, whose
-//! status is stamped as it began, the two can say otherwise until the
-//! next heartbeat. Here the stamp is weighed against the wall's clock
-//! only while no heartbeat is held and no look has found the status
-//! absent: such a status may have lain there since before this daemon
-//! started. One that lands after a look found none was written since,
-//! and counts from its read whatever its stamp says. A pass writes no
-//! status until it ends, and the heartbeat before it may be most of a
-//! minute old as it begins, so a pass of much over a minute can read
-//! as a stop until it ends; so does a watch that is starting, which
-//! writes none until its first pass. A watch whose passes fail goes on
-//! beating, and is vouched for as long as it does.
+//! against the wall's clock instead, so after a step of that clock
+//! the two can say otherwise until the next heartbeat. Here the stamp
+//! is weighed against the wall's clock only while no heartbeat is held
+//! and no look has found the status absent: such a status may have
+//! lain there since before this daemon started. One that lands after
+//! a look found none was written since, and counts from its read
+//! whatever its stamp says. Nothing beats
+//! inside a step of a pass, so one step of over two minutes reads as
+//! a stop until it ends; so does a watch that is starting, until its
+//! first status. A watch whose passes fail, or whose pass is still at
+//! work eleven minutes after the last that worked, beats no more, and
+//! is vouched for as long as it does.
 //!
 //! The journal is told as the watch is judged stopped and as it is
 //! judged running again, once each.
@@ -83,6 +84,10 @@ enum Found {
     /// A status at the first look: it may have lain there since before
     /// this daemon started.
     Lain,
+    /// One found at the first look and gone at a later one: nothing
+    /// vouches for the collection, and the next to land was written
+    /// since.
+    Gone,
     /// A status after a look that found none: it was written since this
     /// daemon began to watch.
     Landed,
@@ -136,7 +141,8 @@ impl Watch {
         self.found = match (self.found, there) {
             (Found::Unlooked, false) => Found::Absent,
             (Found::Unlooked, true) => Found::Lain,
-            (Found::Absent, true) => Found::Landed,
+            (Found::Lain, false) => Found::Gone,
+            (Found::Absent | Found::Gone, true) => Found::Landed,
             (found, _) => found,
         };
         if !there {
@@ -162,7 +168,7 @@ impl Watch {
     /// moved neither costs nothing.
     pub fn show(&mut self, shown: &mut Option<Value>, now: Instant) -> bool {
         let silent = |ran: Instant| now.saturating_duration_since(ran) > SILENT;
-        let known = matches!(self.found, Found::Lain | Found::Landed);
+        let known = !matches!(self.found, Found::Unlooked | Found::Absent);
         let stopped = known && self.ran.is_none_or(silent);
         let read = std::mem::take(&mut self.read);
         if !read && stopped == self.stopped {
@@ -170,7 +176,8 @@ impl Watch {
         }
         if stopped != self.stopped {
             let judged = if stopped {
-                "has landed no heartbeat in two minutes, so its figures are held back"
+                "has no heartbeat of the last two minutes to vouch for it, so its figures \
+                 are held back"
             } else {
                 "has landed a heartbeat again, so its figures are shown"
             };
@@ -270,8 +277,8 @@ mod tests {
             !watch.show(&mut shown, after(1)) && shown.is_none(),
             "a status read again as it lay is no word that the watch runs"
         );
-        // A pass's status is stamped as the pass began: this one took
-        // four minutes, and the wall's clock was stepped an hour on.
+        // A status stamped four minutes back, as a build that stamped a
+        // pass as it began wrote one, the wall's clock stepped an hour on.
         watch.beat(Some(&status(-240.0)), true, (after(2), NOON + 3_600_000));
         let moved = watch.show(&mut shown, after(2));
         assert_eq!(
@@ -338,6 +345,18 @@ mod tests {
         assert!(
             !watch.show(&mut shown, started) && shown.is_none(),
             "so the first heartbeat read after it is still as old as its stamp says"
+        );
+        // Found at the first look with no heartbeat, then gone at a look.
+        let (mut watch, mut shown) = (Watch::default(), None);
+        watch.collected(Some(day.clone()));
+        watch.beat(None, true, (started, NOON));
+        watch.beat(None, false, (started, NOON));
+        let gone = watch.show(&mut shown, started) || shown.is_some();
+        watch.beat(Some(&status(-130.0)), true, (started, NOON));
+        assert!(
+            !gone && watch.show(&mut shown, started) && shown.is_some(),
+            "one found and then gone vouches for nothing, and the next to land was \
+             written since that look, so it too counts from its read"
         );
         // A look that found no status, then a slow first pass's.
         let (mut watch, mut shown) = (Watch::default(), None);

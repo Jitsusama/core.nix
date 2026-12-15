@@ -2,29 +2,32 @@
 //! runs it, as the system's own two files say them. They are read
 //! each time the machine is measured: a node outlives the switch
 //! that brings a new system, and holds what the system it started
-//! under declared.
+//! under declared. The same is said of the harness its sessions
+//! start under, from the build its harness's profile names.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// The commit of core a machine's system was built from.
-/// It is the system's and not its node's: a machine's `revision` is
-/// the build of mycelium its node runs, which may be of another
-/// commit.
+/// The commit of core a machine's system was built from, or the
+/// harness its sessions start under. Neither is its node's: a
+/// machine's `revision` is the build of mycelium its node runs, which
+/// may be of another commit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BuiltFrom {
     /// The commit, its forty letters whole.
     pub commit: String,
     /// The second the system began to run that commit, as the switch
-    /// that brought it wrote, in whole seconds since 1970 began. None
+    /// that brought it wrote, or the second the harness's profile was
+    /// pointed at its build, in whole seconds since 1970 began. None
     /// where nothing says the moment of this commit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub since: Option<u64>,
 }
 
-/// Where a machine's system says what it was built from.
+/// Where a machine's system says what it was built from, and where
+/// the profile of the harness its sessions start under stands.
 #[derive(Debug, Clone)]
 pub struct SystemFiles {
     /// The file that names the commit: one JSON object whose `commit`
@@ -34,6 +37,9 @@ pub struct SystemFiles {
     /// The file that says since when: one line, the commit and the
     /// second the switch that first brought it ran, a space between.
     pub since: PathBuf,
+    /// The profile that names the harness its sessions start under:
+    /// a link to a build, which a take of the harness moves.
+    pub harness: PathBuf,
 }
 
 impl SystemFiles {
@@ -44,6 +50,8 @@ impl SystemFiles {
         Self {
             commit: "/etc/mycelium/system.json".into(),
             since: "/var/lib/mycelium-system/since".into(),
+            harness: (crate::take::harness::Places::here().profiles)
+                .join(crate::take::harness::NAME),
         }
     }
 
@@ -54,13 +62,14 @@ impl SystemFiles {
         Self {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
+            harness: "/nowhere/node-harness".into(),
         }
     }
 }
 
-/// The most bytes either file may hold: each says one commit, in far
-/// fewer.
-const MOST: usize = 4096;
+/// The most bytes a file read here may hold: each says one commit,
+/// in far fewer. No more of one is taken than tells it holds more.
+const MOST: u64 = 4096;
 
 /// How many lines an hour tell the log of a file here that is not
 /// read: more than the ways one file can be so at once, and few
@@ -87,6 +96,46 @@ impl BuiltFrom {
         );
         Some(Self { commit, since })
     }
+
+    /// What the build the profile `profile` names says the harness
+    /// was built from, and since when the profile names it. None
+    /// where no profile stands there, its build is gone or its build
+    /// names no commit, which is no fault: a build from before a
+    /// build said one names none. None too where the build's file is
+    /// not read as a commit, the log then told why as it is of the
+    /// system's files. It says what the next session there starts
+    /// under, and nothing of a session that runs there.
+    pub(super) fn starts_under(profile: &Path) -> Option<Self> {
+        let commit = told(
+            &profile.join(HARNESS_COMMIT),
+            "so this machine says nothing of the commit its harness was built from",
+            |said| {
+                let said = said.strip_suffix('\n').unwrap_or(said);
+                if is_commit(said) {
+                    Ok(said.to_owned())
+                } else {
+                    Err("names no commit of forty of 0-9 and a-f alone")
+                }
+            },
+        )?;
+        Some(Self {
+            commit,
+            since: pointed(profile),
+        })
+    }
+}
+
+/// The file a build of the harness names its commit in: the commit
+/// whole and no more than a line's end after it.
+const HARNESS_COMMIT: &str = "share/agentic-harness/commit";
+
+/// The second the link `profile` was pointed where it points: its
+/// own time, never that of the build it names, which a store keeps
+/// at its first second. None where the link's time can't be read.
+fn pointed(profile: &Path) -> Option<u64> {
+    let at = profile.symlink_metadata().ok()?.modified().ok()?;
+    let since = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    (since > 0).then_some(since)
 }
 
 /// What `reads` makes of what the file `file` holds. None where no
@@ -115,14 +164,21 @@ fn told<R>(
 /// What the file `file` holds, none where none stands there, or why
 /// it is not read. A link is followed, since a system lays its files
 /// as links into its store, and a pipe laid there is never waited
-/// on.
+/// on. A link that stands there and leads to no file is a fault,
+/// where no file at all is none: something laid it to name one.
 fn text(file: &Path) -> Result<Option<String>, String> {
-    match crate::plain_file::read(file) {
-        Ok(held) if held.len() > MOST => Err(format!("holds more than {MOST} bytes")),
-        Ok(held) => String::from_utf8(held)
+    match crate::plain_file::read_within(file, MOST) {
+        Ok(None) => Err(format!("holds more than {MOST} bytes")),
+        Ok(Some(held)) => String::from_utf8(held)
             .map(Some)
             .map_err(|_| "holds bytes that are no UTF-8".to_owned()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if file.symlink_metadata().is_ok() {
+                Err("is a link that leads to no file".to_owned())
+            } else {
+                Ok(None)
+            }
+        }
         Err(error) => Err(format!("can't be read: {error}")),
     }
 }
@@ -152,9 +208,17 @@ fn is_commit(word: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Whether `second` is a moment a reader may show as a day: more
+/// than no seconds since 1970 began, and no later than the last a
+/// calendar holds.
+fn is_moment(second: u64) -> bool {
+    second > 0
+        && i64::try_from(second).is_ok_and(|second| jiff::Timestamp::from_second(second).is_ok())
+}
+
 /// The second the switch that brought `commit` ran, where `said` is
 /// the one line that says it of that commit: the commit, a space,
-/// and digits alone that count more than no seconds.
+/// and digits alone that count a moment ([`is_moment`]).
 fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     const SHAPE: &str = "is no one line of a commit and a count of seconds";
     let line = said.strip_suffix('\n').unwrap_or(said);
@@ -168,7 +232,7 @@ fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     seconds
         .parse()
         .ok()
-        .filter(|&second| second > 0)
+        .filter(|&second| is_moment(second))
         .ok_or(SHAPE)
 }
 
@@ -187,62 +251,16 @@ fn says_fault(line: &str) -> bool {
     super::says_by(&SAID, line)
 }
 
-/// The name `serde_json`'s own readers hand a word's text under, as
-/// its raw value asks for it: a reader that knows the name hands the
-/// text as it was written, and any other hands the word itself.
-const WRITTEN: &str = "$serde_json::private::RawValue";
-
-/// A word as a record's reader hands it: read from its text where
-/// the reader hands that, and taken as the value it is where the
-/// reader hands no text, as one that held the record whole first
-/// doesn't.
-struct Word;
-
-impl<'de> serde::de::Visitor<'de> for Word {
-    type Value = Option<serde_json::Value>;
-
-    fn expecting(&self, says: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        says.write_str("any word")
-    }
-
-    /// The word's text, which a reader that knows [`WRITTEN`] hands
-    /// as the one value of a map: none where it can't be read.
-    fn visit_map<A: serde::de::MapAccess<'de>>(
-        self,
-        mut handed: A,
-    ) -> Result<Self::Value, A::Error> {
-        let _: Option<serde::de::IgnoredAny> = handed.next_key()?;
-        let written: String = handed.next_value()?;
-        Ok(serde_json::from_str(&written).ok())
-    }
-
-    /// The word itself, from a reader that knows no such name.
-    fn visit_newtype_struct<D: serde::Deserializer<'de>>(
-        self,
-        said: D,
-    ) -> Result<Self::Value, D::Error> {
-        use serde::Deserialize as _;
-        serde_json::Value::deserialize(said).map(Some)
-    }
-}
-
 /// What another node said a machine's system was built from, or none
 /// where it names no commit whole: so a newer node's word costs its
-/// record only this, never the whole machine. Where the record is
-/// read from text the word is taken as it was written and read
-/// apart, so one that can't be read at all, a number past any
-/// counted or a word nested deeper than is read, is none said too,
-/// its commit with it. Where a reader holds the record whole before
-/// it reads it, as an untagged enum's does, the word comes as the
-/// value that reader made of it: such a reader fails on a word that
-/// can't be read before this is asked, which nothing here mends. A
-/// moment that counts no seconds is left out alone.
+/// record only this, never the whole machine. A word that can't be
+/// read at all is none said too, its commit with it, where
+/// [`crate::heard::word`] reads it apart. A moment that counts no
+/// seconds, or more than a calendar holds, is left out alone.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BuiltFrom>, D::Error> {
-    let Some(said) = said.deserialize_newtype_struct(WRITTEN, Word)? else {
-        return Ok(None);
-    };
+    let said = crate::heard::word(said)?;
     let commit = said
         .get("commit")
         .and_then(serde_json::Value::as_str)
@@ -250,7 +268,7 @@ pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     let since = said
         .get("since")
         .and_then(serde_json::Value::as_u64)
-        .filter(|&second| second > 0);
+        .filter(|&second| is_moment(second));
     Ok(commit.map(|commit| BuiltFrom {
         commit: commit.to_owned(),
         since,

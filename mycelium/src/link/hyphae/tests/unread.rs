@@ -96,7 +96,7 @@ async fn a_reach_this_machine_cant_read_is_refused_alike_and_the_log_says_why() 
     );
 
     let lines = told();
-    let unreached = "which it doesn't reach, and was refused";
+    let unreached = NAMED_NONE;
     let stopped = format!("{}{UNDER}'s README can't be read: ", cant_say(DEEPER, by));
     let unread = format!("{}{GIVEN}'s ledger can't be read: ", cant_say(GIVEN, by));
     assert_eq!(lines.len(), 5, "a line a mark, and one an ask: {lines:?}");
@@ -109,7 +109,7 @@ async fn a_reach_this_machine_cant_read_is_refused_alike_and_the_log_says_why() 
     );
     assert!(
         lines[2].ends_with(unreached) && lines[4].ends_with(unreached),
-        "a quest unreached by marks that were read is said as before: {lines:?}"
+        "a quest unreached by marks that were read is said as one, asked with no hold: {lines:?}"
     );
     let most = cant_say(GIVEN, by).chars().count() + 200 + REFUSED.len();
     assert!(

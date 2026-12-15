@@ -69,7 +69,10 @@
   drawer, and one the node closed or passed over, or with no presence,
   ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
-  beside the first, its first answer holding its rows, and let go whole once its watch ends
+  beside the first, its first answer holding its rows, which the watch's own thread makes
+  beside the loop with no turn of the loop's, the one place it names and none held already,
+  kept through the one making after though the loop hadn't heard of its watch, and left to
+  the loop where the loop holds its inputs to be written, and let go whole once its watch ends
   or never came to be held, a record watched by key likewise, one of two watches of a place
   being held leaving the other's claim standing, and only a watch beginning on one of these
   places heard as Joel's own, not another's nor any ending; and Cells and each lens of
@@ -83,14 +86,16 @@
   something, a desk file that can't be read is set aside, whom he spoke to is read from
   the daemon's own answer and only where the node took it, a portal turning to a cell is
   with it once and one open as the daemon
-  starts isn't, and a search asked on the socket is answered from the loop's realm with
-  each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped once its asker gave up, waking the loop as nobody's doing and
-  answered as the loop weighs what it heard, ahead of the making it owes, and at five
-  thousand cells costing under half of one making of the rows, Cells' headline saying
-  when something heard, or a star given or taken, last moved what it is made from,
-  each time later than the last, and not when a time came due or a search woke the
-  loop, a standing that changes by the clock alone moving a row of Cells instead,
+  starts isn't, and a search asked on the socket is answered from what the loop holds
+  with each found cell's row, by its name before what names it before what it works on,
+  on the thread that asks it, waking no loop and answered while the loop holds what it
+  reads to make, of what it last weighed, waiting only for a daemon still starting or a
+  loop still weighing and saying so past its wait, fifty rows at the most at home's size as at
+  thousands, and at five thousand cells costing under half of one making of the rows,
+  Cells' headline saying when something heard, or a star given or taken, last moved
+  what it is made from, each time later than the last, and not when a time came due
+  or the loop was woken with nothing heard, a standing that changes by the clock alone
+  moving a row of Cells instead,
   so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
@@ -103,6 +108,9 @@
   and none for a cell the realm doesn't hold nor by another spelling of its address,
   twelve of the networks holding it listed and the rest folded to a place of their own,
   those it started listed likewise under a heading of their own, the most urgent first,
+  who started it said as the node reads it, an address of the node's own length whole
+  and a cell the node names no starter of by nobody where a carry says it left where it
+  began or the carries are unread,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has, what it last chose peeked at from its
@@ -131,7 +139,8 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, one whose folder is gone saying so ahead of all else at its right,
+  them, one whose folder is gone saying so ahead of all else at its right
+  and, where its quest's start folder is gone too, each of the two in a drawer,
   a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
@@ -141,11 +150,19 @@
   a rate spend-watch marks as leaving something out said as a floor with a plus
   and never bare, a machine's with a note under it saying why,
   no rate on the row or the page of a machine rent saw stopped that the node
-  reaches, as Idle says none over it,
+  reaches, as Idle says none over it, nor of one the node says is stopped that
+  rent saw running before the daemon heard of the stop, rent's rate said again
+  once it has sampled since, a stop's hearing lowered to a clock gone back and
+  forgotten once the machine is out of reach,
   the idle's summed over those still running and said as unread short of a lent
-  one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
+  one rent doesn't list or any it lists as stopped, unpriced or running at a rate
+  too small to say, which its own row and page say as unread too beside a day
+  that is said, its Note kept where spend-watch marks it short, a stopped
+  machine's small rate said as unread only where it is marked short and not at
+  all where priced whole, and of a lent one
   or one rent last listed or any at all where rent says nothing of which are rented,
-  a stale list of none still ruling out his own, a machine's own page saying its
+  a stale list of none still ruling out his own, rent that says no moment it was
+  sampled listing nothing, a machine's own page saying its
   rent unread wherever Idle withholds over it, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
@@ -167,7 +184,8 @@
   reach only where none is out of reach and nothing well of those out of reach
   before the cells' list has answered, the row
   that lets starts begin again standing under Starts with its drawer while they are
-  stopped and the node answers and at no other time, a look its first act, Starts
+  stopped and the node answers and at no other time, a look its first act, a
+  refusal to let them start saying its cause in words for the foot, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read
   only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
@@ -176,7 +194,8 @@
   both its headlines or while a source of Asked For is here and unread or the node
   has yet to answer its cells or its carries or its receptors or how its starts
   stand, a network's own Health held to the cells' watch the same and keeping its
-  last word through a node away only of a list that read, a list unread
+  last word through a node away only of a list that read as its watch went, a word
+  a refusal heard since ends and a node that answers never keeps, a list unread
   after records that don't each say a key, the receptors' too, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
@@ -208,6 +227,8 @@
   ends with what it spent today where spend-watch says so and the screen isn't shared,
   spend-watch's collection read as one not written, and its rent as rent unread, once
   no heartbeat has landed beside it for two minutes of the machine's running time,
+  a status that can't be opened vouching for nothing and one that lands after a look
+  found it gone counting from its read,
   the costliest lens saying it once and the heaviest after what the cell holds, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held

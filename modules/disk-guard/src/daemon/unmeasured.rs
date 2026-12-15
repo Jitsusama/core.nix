@@ -348,15 +348,25 @@ impl Watched {
     /// in `missing`, is that outage's and counted in it: left for the
     /// step's write, it was said in a line of its own, as a second
     /// going. With no outage open it is left there, for the line
-    /// `Missing::went` gives.
-    pub(super) fn went_unmeasured(&mut self, missing: &mut Missing) -> Option<String> {
+    /// `Missing::went` gives. A beat that read with none failing
+    /// since the last write is in no record of what they missed, so
+    /// `read` is the measure that read the room the beats' row says,
+    /// where that row says the disk measured: one after the step's
+    /// last failure is the last heard of it.
+    pub(super) fn went_unmeasured(
+        &mut self,
+        missing: &mut Missing,
+        read: Option<Moment>,
+    ) -> Option<String> {
         let outage = &mut self.unmeasured.outage;
         outage.unread()?;
         if let Some(missed) = missing.0.remove(&self.path) {
             let (beats, read) = ((missed.since, missed.failed), missed.read.is_some());
             outage.found(beats, read, &missed.why, missed.since);
         }
-        let how = if outage.failing() {
+        let failed = self.unmeasured.said.as_ref().map(|said| said.last);
+        let read_since = (read.zip(failed)).is_some_and(|(read, failed)| read.after(failed));
+        let how = if outage.failing() && !read_since {
             "unmeasured still"
         } else {
             "measuring it"
@@ -537,11 +547,11 @@ mod tests {
         let began = disk.missed_by_beats(&two_missed(None), true, 10.0);
         let mut missing = Missing::default();
         beat(&mut missing, Some("short"), 150.0);
-        let went = disk.went_unmeasured(&mut missing);
+        let went = disk.went_unmeasured(&mut missing, None);
         let untold = missing.0.len();
         // With no outage open the beats' line is the going's only one.
         beat(&mut missing, Some("short"), 150.0);
-        let unopened = watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing);
+        let unopened = watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing, None);
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
             (began, went, untold, unopened, missing.0.len()),
@@ -584,9 +594,42 @@ mod tests {
         beat(&mut missing, None, 160.0);
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
-            disk.went_unmeasured(&mut missing),
+            disk.went_unmeasured(&mut missing, None),
             Some(format!("measuring it, 3 beats went unread, {first}")),
             "a disk a beat measured after the last that couldn't went as unmeasured still"
+        );
+    }
+
+    // A beat that reads with none failing since the step's last write
+    // leaves nothing in the record of what the beats missed: only the
+    // row they keep says a step's failure was read after. Its read is
+    // weighed by its place against the step's last failure, so a row
+    // left measured from before that failure says nothing.
+    #[test]
+    fn a_disk_the_beats_row_says_read_since_its_steps_failure_goes_as_measuring() {
+        let went = |read: Option<u64>| {
+            let mut disk = watched_at("/", Band::Healthy, None);
+            let tick = Tick {
+                wall: 100.0,
+                monotonic: 100.0,
+                suspended: 0.0,
+                boot: String::new(),
+            };
+            disk.measured(&tick, Err(io::Error::other("short")));
+            let failed = disk.unmeasured.said.as_ref().unwrap().last;
+            let read = read.map(|turns| Moment {
+                turn: failed.turn - 1 + turns,
+                wall: 0.0,
+            });
+            let went = disk.went_unmeasured(&mut Missing::default(), read);
+            went.map(|went| went.split_once(',').unwrap().0.to_owned())
+        };
+        assert_eq!(
+            [went(Some(2)), went(Some(0)), went(None)].map(Option::unwrap),
+            ["measuring it", "unmeasured still", "unmeasured still"],
+            "a disk whose row the beats keep says a read after its step's last failure \
+             went as unmeasured still; or one whose row says a read from before that \
+             failure, or says it unmeasured, went as measuring"
         );
     }
 }

@@ -10,11 +10,17 @@ What `../facts.rs` keeps apart from itself for its length:
   carried since, as its kernel says them and as another machine's
   node reads them.
 - `built_from.rs`: the commit a machine's system was built from and
-  since when, as the system's two files say them and as another
-  machine's node reads them.
+  since when, as the system's two files say them, the same of the
+  harness its sessions start under, as the build its profile names
+  says it, and how another machine's node reads either.
 - `hardware.rs`: what a machine is made of beyond its processor: its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
+- `known_here.rs`: a machine's state and whom it is held for, each
+  read as the nearest this build can act on where it is said in a
+  word this build doesn't know, or one past reading.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
+- `talked.rs`: how much a machine's cells talked, as another
+  machine's node reads it.

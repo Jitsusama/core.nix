@@ -252,7 +252,16 @@ impl FilesystemStatus {
                             mine.last = beat.last;
                         }
                     }
-                    None if read_since => (mine.since, mine.began) = (mine.last.wall, mine.last),
+                    None if read_since => {
+                        // The two hours its fill is said again for
+                        // run from the same failure: left at the
+                        // first, a row unmeasured for seconds lost
+                        // its fill as one unmeasured for hours.
+                        (mine.since, mine.began) = (mine.last.wall, mine.last);
+                        if let Some(aside) = mine.aside.as_mut() {
+                            aside.made = mine.since;
+                        }
+                    }
                     None => {}
                 }
                 self.unmeasured = Some(mine);

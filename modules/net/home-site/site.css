@@ -1,0 +1,503 @@
+/* A lived-in room at night: each device in the house drawn as itself, a
+   thermostat's dial warm while it heats and cool while it cools, a TV's
+   screen aglow while it's on, and each control where it stands.
+
+   Who reads it: Joel, at his desk mid-task, or an agent through its
+   Markdown twin. What it is: an interface, his alone, one screen, a row a
+   device. The question it answers: what is the house doing right now, and
+   how would I change it? It answers by the drawings first, then a phrase,
+   then, opened in place, each control with the line that sets it.
+
+   The house is the outline, under a short head (the kit's quiet-head.css):
+   a device a row, its drawing on the page's one left edge and its name a
+   column in; each row opened in place, under itself, to its controls and
+   its facts, and a control to its values. No bar, no pane, no rule, no
+   band, no button's box: rows are set apart by their space, and where the
+   reader is by ink and a sprig in the margin. The serif names and is read;
+   the mono face counts and is typed, and every figure ends at the page's
+   far edge. */
+
+:root {
+  /* The person's rose marks the page's emphasis: the house is where he
+     lives. Gold keeps its one meaning, look here, so no device wears it;
+     heat is the alert's warm red and cooling the accent's cool blue, each
+     only on a dial's lit arc. */
+  --tint: var(--person);
+  --lit: var(--strong);
+  --warm: var(--alert);
+  --cool: var(--accent);
+}
+
+/* The page's one column, the column each device's drawing stands in, and
+   the drawing's own size. */
+.page {
+  --col: 5.5rem;
+  --wide: 52px;
+  --pad: 6px;
+
+  box-sizing: border-box;
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  padding: var(--items) var(--inset) var(--frames);
+}
+
+.code,
+.num,
+.when {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+}
+
+.code,
+kbd {
+  font-size: var(--step-small);
+}
+
+/* The page's own mark, in its tint: a house with a door and a dial. */
+.page-head .crest-mark .crest {
+  inline-size: 36px;
+  block-size: 36px;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page-head > #title {
+  font-variation-settings:
+    "SOFT" var(--title-soft),
+    "WONK" var(--title-wonk),
+    "opsz" 96;
+}
+
+@media (max-width: 22rem) {
+  .page-head > #title {
+    white-space: normal;
+  }
+}
+
+/* ---- The outline. One grid: the drawings' column, the names', the words'
+   and the figures'. Each row is a row of it and what it holds a grid a
+   step in, so every level's marks sit on the words' edge of the level
+   above. ---- */
+
+.ol {
+  display: grid;
+  grid-template-columns: var(--col) fit-content(18rem) minmax(0, 1fr) auto;
+  padding-block-start: 14px;
+}
+
+.ol:focus-visible {
+  outline: none;
+}
+
+.node,
+.line,
+.kid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .node,
+  .line,
+  .kid {
+    grid-template-columns: subgrid;
+  }
+}
+
+/* A row's line is pressed whole, and draws no box. */
+.line,
+.kid {
+  position: relative;
+  align-items: baseline;
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.line {
+  padding-block: var(--pad);
+}
+
+.line .sap {
+  align-self: center;
+  display: grid;
+  place-items: start;
+}
+
+.line .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-weight: 480;
+  font-size: var(--step-section);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0,
+    "opsz" 48;
+  color: var(--strong);
+}
+
+.says {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+.says:empty {
+  display: none;
+}
+
+/* One edge for figures: each ends at the page's far edge. */
+.when,
+.num {
+  justify-self: end;
+  padding-inline-start: var(--items);
+  font-size: var(--step-small);
+  color: var(--muted);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.when {
+  line-height: 1;
+}
+
+/* A sentence standing where rows would runs the outline's whole measure. */
+.ol > .empty {
+  grid-column: 1 / -1;
+}
+
+/* ---- The drawings: a dial and a screen, each the size of the column's
+   mark, its ink starting at the page's one left edge. Half a stroke, a
+   cold set point's tick or the dot may reach past the drawing's box, so
+   it draws there rather than being cut. ---- */
+
+.drawing {
+  display: block;
+  inline-size: var(--wide);
+  block-size: var(--wide);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dial .ring {
+  stroke: color-mix(in oklab, var(--muted) 55%, transparent);
+  stroke-width: 3;
+}
+
+.dial .run {
+  stroke-width: 3.4;
+}
+
+.dial .run.heating {
+  stroke: var(--warm);
+}
+
+.dial .run.cooling {
+  stroke: var(--cool);
+}
+
+.dial .tick {
+  stroke: var(--strong);
+  stroke-width: 1.6;
+}
+
+.dial .now {
+  fill: var(--lit);
+  stroke: var(--background);
+  stroke-width: 1.4;
+}
+
+.screen .glass {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+.screen.on .glass {
+  fill: color-mix(in oklab, var(--lit) 22%, transparent);
+  stroke: var(--lit);
+}
+
+.screen .stand {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+.screen .light {
+  fill: var(--tint);
+}
+
+.pad :is(.body, .keys) {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+.pad.on .body {
+  fill: color-mix(in oklab, var(--lit) 22%, transparent);
+  stroke: var(--lit);
+}
+
+/* One that stopped answering, or a console away, is drawn in outline
+   alone, dashed: last known, never the alert colour. */
+:is(.silent, .away) .drawing :is(.ring, .glass, .body) {
+  stroke-dasharray: 2.5 3;
+}
+
+.silent .drawing .now {
+  fill: none;
+  stroke: var(--muted);
+}
+
+/* ---- What an opened row holds: its controls, its facts and its way to
+   the network, the same grid a step in; a control's values a step further.
+   One line for marks: each row a mark, a name, a few words and one
+   figure. ---- */
+
+.in {
+  position: relative;
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(12rem) minmax(0, 1fr) auto;
+  padding-block-end: var(--items);
+}
+
+.deep {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(10rem) minmax(0, 1fr) auto;
+  padding-block: var(--tie) var(--mark);
+}
+
+.kid {
+  padding-block: 0.3rem;
+  line-height: 1.5rem;
+}
+
+.kid .g {
+  align-self: start;
+  display: grid;
+  place-items: center start;
+  block-size: 1.5rem;
+}
+
+.kid .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: var(--step-body);
+  color: var(--strong);
+}
+
+.kid > .num {
+  grid-column: -2 / -1;
+}
+
+.mk {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mk.chosen circle {
+  fill: var(--tint);
+  stroke: none;
+}
+
+/* A value's line, typed as written: the mono face, never broken inside a
+   word, wrapping only at its blanks. */
+.value .says {
+  font-style: normal;
+}
+
+.value .code {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.value.chosen .says {
+  color: var(--muted);
+}
+
+/* The short pairs of a device open, a label and its value, and under them
+   the way out of it: words wearing its key. */
+.facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--items);
+  margin: var(--mark) 0 var(--tie);
+}
+
+.facts dt {
+  font: italic var(--step-small) / 1.5rem var(--serif);
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font: var(--step-small) / 1.5rem var(--serif);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ways {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
+}
+
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.ways i {
+  color: var(--muted);
+}
+
+/* ---- Where the reader is: the row's name in the page's colour and the
+   sprig in the margin, on the first line of the row's words. The kit's
+   walk marks the row once it's drawn; the sprig comes in only when a key or
+   the pointer moved it. ---- */
+
+.here > .line .name,
+.here > .kid .what {
+  color: var(--tint);
+}
+
+@supports (mask: none) {
+  .here > .line::before,
+  .here > .kid::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: calc(50% - 0.35rem);
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--tint);
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
+  }
+
+  .here > .kid::before {
+    inset-block-start: 0.7rem;
+  }
+
+  .here:not(.still) > :is(.line, .kid)::before {
+    animation: sprig-in var(--arrive) var(--ease);
+  }
+}
+
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here > :is(.line, .kid)::before {
+    animation: none;
+  }
+}
+
+/* ---- Once something is open, everything off the way to it steps back:
+   its words into the quiet role, which still reads, and its drawing to
+   45%. The row the reader is on keeps its name's ink. ---- */
+
+.ol:has(> .open) > .node:not(.open) > .line :is(.says, .when),
+.ol:has(> .open) > .node:not(.open, .here) > .line .name,
+.in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .num),
+.in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
+.in:has(> .node.open) > .facts :is(dt, dd) {
+  color: var(--muted);
+}
+
+.ol:has(> .open) > .node:not(.open) > .line .sap,
+.in:has(> .node.open) > .node:not(.open) > .kid .g {
+  opacity: 0.45;
+}
+
+/* A visit stays unseen until the house draws (site.ts), and a second at
+   most, so a script that never runs can't leave it blank. */
+.waits body {
+  opacity: 0;
+  animation: shown 0s 1s forwards;
+}
+
+@keyframes shown {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- A phone: a row's words go under its name, its figure staying on
+   the first line at the far edge. ---- */
+
+@media (max-width: 40rem) {
+  .page {
+    --col: 4.25rem;
+    --wide: 44px;
+
+    padding-block-start: var(--tie);
+  }
+
+  .page-head .out > :is(a, button) {
+    font-size: var(--step-small);
+  }
+
+  .ol {
+    grid-template-columns: var(--col) minmax(0, 1fr) auto;
+  }
+
+  .in,
+  .deep {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  }
+
+  .line .says,
+  .kid .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .kid .num {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .here > .line::before,
+  .here > .kid::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
+  }
+}

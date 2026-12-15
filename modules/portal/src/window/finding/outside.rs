@@ -12,10 +12,15 @@
 //! What its caller is told is what the window did. A cell it
 //! can't ask its node for is refused, not said to be opening. One
 //! asked for that it shows already is the cell asked for last, so
-//! an open asked for before it is called off and the answer that
-//! comes to that one opens nothing. And its record says how it
-//! stands by then before the caller is answered, so a caller that
-//! reads the record next reads what it was just told.
+//! an open another ask from outside began is called off and the
+//! answer that comes to that one opens nothing; an open his own
+//! key began is no program's to call off and goes on, and so does
+//! any open, whoever began it, while a session that ended is all
+//! that keeps the window, which turns on to its next buffer where
+//! the cell asked for then can't be joined (buffers.rs). And its
+//! record says how it stands by then before the caller is
+//! answered, so a caller that reads the record next reads what it
+//! was just told.
 
 use std::io::Write;
 use std::time::Instant;
@@ -79,17 +84,23 @@ impl<Out: Write> Window<Out> {
     /// Opens `cell` in place of the one shown with the keys the
     /// window's, as a command that names it does; the cell shown
     /// already is left as it is, a list over it put away and a cell
-    /// being opened in its place called off. It says which of the
-    /// two came of it, or that its node can be asked for nothing.
+    /// that an ask from outside began to open in its place called
+    /// off. It says which of the two came of it, or that its node
+    /// can be asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
-            let opened = self.opening.take().is_some();
-            if opened {
-                // As Escape leaves one unopened: what he typed as
-                // it opened was typed ahead of no cell.
-                self.modes.called_off();
+            // One his key began is his, and while the session shown
+            // has ended the open is all that keeps the window,
+            // whoever began it or took it over: both go on.
+            let keeps = self.gone.is_some();
+            let left = self.by == By::Outside && !keeps && self.opening.take().is_some();
+            if left {
+                // No key of his left it unopened, so what he typed
+                // as the two asks came is nobody's to its end, as
+                // at a cell shown from outside.
+                self.modes.opened_unnamed(Instant::now());
             }
-            if opened || self.sought().is_some() {
+            if left || self.sought().is_some() {
                 self.modes.stand(&[SHOWN]);
             }
             return Ok(door::Came::Shown);
@@ -105,7 +116,7 @@ impl<Out: Write> Window<Out> {
             let words = format!("{cant} {address}; ask another window or open one");
             return Err(door::Refusal { code, words });
         }
-        self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        self.modes.stand(&[&opening, ASKED, self.esc()]);
         Ok(door::Came::Opening)
     }
 

@@ -16,7 +16,8 @@
   # repository for each remote, each checkout's store weighed and judged
   # due, every view of them fitting each width, and the GitHub receptor
   # said with its counts, the changes asking review, each with the
-  # person who wrote it, and the realm's owners, none of them while a
+  # person who wrote it and, where turned on, how its review was asked,
+  # and the realm's owners, none of them while a
   # read failed; and Code's homes, as the
   # daemon writes them.
   repos-reads-the-disk = pkgs.callPackage ./package.nix { };
@@ -89,6 +90,31 @@
     pkgs.runCommandLocal "repos-is-told-the-declared-teams" { } ''
       ${lib.getExe pkgs.bash} ${./tests/repos-is-told-the-declared-teams.sh} \
         ${unit} ${lib.escapeShellArg teams}
+      touch $out
+    '';
+  # A machine says how each review was asked only where it turns that
+  # on, since a node from before reads the word as unsound
+  # (src/receptor.rs). tests/repos-says-how-a-review-was-asked-only-when-turned-on.sh
+  # reads both units.
+  repos-says-how-a-review-was-asked-only-when-turned-on =
+    let
+      unit =
+        says:
+        (account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone = {
+              jitsusama.mycelium.realm = "work";
+              jitsusama.repos.receptorLogin = "jsama";
+              jitsusama.repos.receptorOwners.work = [ "kestrel-co" ];
+              jitsusama.repos.receptorSaysAsked = says;
+            };
+          }
+        ])).xdg.configFile."systemd/user/repos-refresh.service".source;
+    in
+    pkgs.runCommandLocal "repos-says-how-a-review-was-asked-only-when-turned-on" { } ''
+      ${lib.getExe pkgs.bash} ${./tests/repos-says-how-a-review-was-asked-only-when-turned-on.sh} \
+        ${unit true} ${unit false}
       touch $out
     '';
 }

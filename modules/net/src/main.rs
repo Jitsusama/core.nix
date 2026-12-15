@@ -84,7 +84,10 @@ fn invoked_as_home() -> bool {
 fn run(context: &Context) -> Result<(), Failure> {
     let words: Vec<&str> = context.args.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["daemon"] => daemon::run().map_err(|why| Failure::new(Exit::Failed, why)),
+        ["daemon", given @ ..] => {
+            let words = daemon_words(given)?;
+            daemon::run(words).map_err(|why| Failure::new(Exit::Failed, why))
+        }
         ["switch-reader", address] => {
             switch_reader::run(address).map_err(|why| Failure::new(Exit::Failed, why))
         }
@@ -140,7 +143,7 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
             show(
                 context,
                 &home::device_json(&network, &place, device),
-                || home::device(&place, device, now(), &context.out, context.room),
+                || home::device(&network, &place, device, now(), &context.out, context.room),
             )
         }
         ["devices" | "device", name, "read"] => {
@@ -170,6 +173,13 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "apps"] => {
             let network = record()?;
             television::apps::apps(context, &network, named(&network, name)?)
+        }
+        // An option the kit didn't take is refused, never read as an act
+        // or an app's name: no app's name opens with a hyphen.
+        ["devices" | "device", name, "apps", rest @ ..]
+            if rest.iter().any(|word| word.starts_with('-')) =>
+        {
+            Err(apps_option(name, rest))
         }
         // An app's name of two words is taken unquoted as well.
         ["devices" | "device", name, "apps", act, app @ ..] => {
@@ -238,6 +248,21 @@ fn unvalued(name: &str, change: &str) -> Failure {
         ))
 }
 
+/// What Home says to an option typed among a TV's apps' words, which it
+/// takes none of beyond the kit's own.
+fn apps_option(name: &str, rest: &[&str]) -> Failure {
+    let option = rest
+        .iter()
+        .find(|word| word.starts_with('-'))
+        .copied()
+        .unwrap_or_default();
+    let command = format!(
+        "home devices {} apps",
+        terminal_kit::failure::shell_word(name)
+    );
+    terminal_kit::flags::no_option(&command, option, &[]).try_this(format!("{command} --help"))
+}
+
 /// What Home says to words it doesn't take.
 fn unknown_home() -> Failure {
     Failure::new(Exit::Usage, "home doesn't know those words").try_this("home --help")
@@ -247,6 +272,23 @@ fn unknown_home() -> Failure {
 /// a device off the network refused as off since when as of now.
 fn named<'a>(network: &'a Network, name: &str) -> Result<&'a Device, Failure> {
     views::find_at(network, name, now())
+}
+
+/// The launcher's words `net daemon --words FILE` names, which Home's rows
+/// are said in; none where it's given none, as where the shell isn't on the
+/// machine, or where the file can't be read, which the journal says.
+fn daemon_words(given: &[&str]) -> Result<Option<home::words::Words>, Failure> {
+    let wrongly = |what: String| Failure::new(Exit::Usage, what).try_this("net daemon --help");
+    match given {
+        [] => Ok(None),
+        ["--words", file] => Ok(home::words::Words::read(file)),
+        ["--words"] => Err(wrongly("--words needs a file".to_owned())),
+        [flag, ..] if flag.starts_with('-') => {
+            Err(terminal_kit::flags::unknown("option", flag, &["--words"])
+                .try_this("net daemon --help"))
+        }
+        [word, ..] => Err(wrongly(format!("net daemon takes no word like {word}"))),
+    }
 }
 
 /// What net says to words it doesn't take.

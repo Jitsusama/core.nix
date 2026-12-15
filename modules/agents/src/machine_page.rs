@@ -245,10 +245,17 @@ impl<'s, 'a> Page<'s, 'a> {
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
-            let rate = rent.an_hour(spoken, survey::reached(self.machine));
-            let rate = rate.map(|rate| kept(rate, 3));
+            // A rate withheld or too small to say gives way first where
+            // the row is short of room, as Idle's does, beside a day
+            // that is said: there its mark alone would read as the part
+            // unread. With no day to say the part is unread, and its
+            // mark is kept as any part's is.
+            let runs = rent::node_runs(self.survey, self.machine);
             let today = rent::about(rent.today)
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
+            let lone = today.is_none();
+            let keep = if rent.marked(runs) && !lone { 0 } else { 3 };
+            let rate = rent.an_hour(spoken, runs).map(|rate| kept(rate, keep));
             rate.into_iter().chain(today)
         });
         let said: Vec<Value> = said.collect();
@@ -273,7 +280,7 @@ impl<'s, 'a> Page<'s, 'a> {
             return Vec::new();
         };
         let spoken = self.spoken;
-        let reached = survey::reached(self.machine);
+        let runs = rent::node_runs(self.survey, self.machine);
         let name = |id: &str| spoken.name(&format!("agents:spend:{id}"));
         let figure = |id: &str, value: Option<String>| {
             let value = value?;
@@ -286,12 +293,13 @@ impl<'s, 'a> Page<'s, 'a> {
                 .under(&ready::key(&self.place, "spend"))
         });
         let figures = [
-            figure("rent", rent.an_hour(spoken, reached)),
+            figure("rent", rent.an_hour(spoken, runs)),
             // Why its rate wears a plus, where spend-watch marks it and
-            // the rate is said: one withheld wears none to explain.
+            // the rate is said, or is too small to say, where the note
+            // is all that says why: one withheld wears none to explain.
             figure(
                 "rent-note",
-                (rent.unpriced && (rent.running || !reached))
+                (rent.unpriced && !rent.withheld(runs))
                     .then(|| spoken.word("agents:spend:rent/short")),
             ),
             figure("rent-today", rent::about(rent.today)),
@@ -944,6 +952,30 @@ mod tests {
             ]),
             "out of reach, it is paid for all the same"
         );
+        // Marked as leaving something out: of one out of reach the node
+        // says nothing of whether it runs, so the floor and its Note
+        // stand.
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["skiff"]["unpriced"] = json!(true);
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let made = place(&survey, "skiff").expect("skiff is listed");
+        let rows = rent_rows(&made);
+        let said = |id: &str| {
+            rows.iter()
+                .find(|(one, _)| *one == id)
+                .map(|(_, row)| row["side"].clone())
+        };
+        assert_eq!(
+            [said("rent"), said("rent-note")],
+            [
+                Some(json!([{"said": "about $0.04+ an hour"}])),
+                Some(json!([{"said": "some of it has no rate"}]))
+            ],
+            "a floor said of a stopped machine out of reach wears its Note too"
+        );
     }
 
     #[test]
@@ -981,10 +1013,84 @@ mod tests {
             json!({"said": "\u{2026}", "keep": 3}),
             "a lent machine listed at nothing sayable is unread, never none"
         );
+        let said = |made: &Made| -> Vec<(String, Value)> {
+            let said = |(id, row): (&str, &Value)| (id.to_owned(), row["side"][0]["said"].clone());
+            rent_rows(made).into_iter().map(said).collect()
+        };
+        let unread = ("rent".to_owned(), json!("\u{2026}"));
+        let made_for = ("made-for".to_owned(), json!("Tide Tables"));
         assert_eq!(
-            rent_rows(&made).len(),
-            1,
-            "and only whom it was made for stands"
+            said(&made),
+            [unread.clone(), made_for.clone()],
+            "and under it its rate says unread, as its row in Machines does, beside \
+             whom it was made for alone"
+        );
+        // A shape the table doesn't price, its disks' rate too small to say.
+        spend["rent"]["machines"]["heron"]["rate"] = json!(0.003);
+        spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let note = ("rent-note".to_owned(), json!("some of it has no rate"));
+        assert_eq!(
+            said(&place(&survey, "heron").expect("heron is listed")),
+            [unread, note, made_for],
+            "a rate marked short and too small to say keeps its Note, all that says why"
+        );
+        // Stopped by rent's word and reached by the node: its rate is withheld.
+        spend["rent"]["machines"]["heron"] = json!({"rate": 2.05, "today": 0.0, "running": false});
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        assert_eq!(
+            row(&place(&survey, "heron").expect("heron is listed"), "spend")["side"][0],
+            json!({"said": "\u{2026}", "keep": 3}),
+            "a rate withheld with no day to say is the part unread, kept as any is"
+        );
+    }
+
+    /// Skiff is out of reach and stopped by rent's word, so no running
+    /// rate stands there and none is withheld.
+    #[test]
+    fn a_stopped_machines_small_rate_is_marked_only_where_it_is_short() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["skiff"]["rate"] = json!(0.004);
+        let page = |spend: &Value| -> (Vec<String>, Value) {
+            let survey = Survey {
+                rent: Rent::read(Some(spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "skiff").expect("skiff is listed");
+            let ids = rent_rows(&made).into_iter().map(|(id, _)| id.to_owned());
+            (ids.collect(), row(&made, "spend")["side"][0].clone())
+        };
+        let day = json!({"said": "about $0.96 today", "keep": 2});
+        assert_eq!(
+            page(&spend),
+            (
+                vec![
+                    "rent-today".to_owned(),
+                    "rent-month".to_owned(),
+                    "rented-since".to_owned()
+                ],
+                day
+            ),
+            "priced whole, a rate too small to say is not said, nor marked: its disks \
+             may cost that little"
+        );
+        spend["rent"]["machines"]["skiff"]["unpriced"] = json!(true);
+        let (ids, side) = page(&spend);
+        assert_eq!(
+            (ids[..2].to_vec(), side),
+            (
+                vec!["rent".to_owned(), "rent-note".to_owned()],
+                json!({"said": "\u{2026}", "keep": 0})
+            ),
+            "marked short, its floor too small to say is unread over the Note that \
+             says why, never a Note under no rate"
         );
     }
 

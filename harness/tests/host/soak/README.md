@@ -128,7 +128,8 @@ runs no slice and is told the setting and the file
 (`upstream/soak-upstream.ts`). It takes the key from its own
 environment as the machine's host reads its own: `PI_PROXY_API_KEY`, then a bearer in
 `PI_PROXY_AUTH_HEADER`, then the variables that config's host section
-names (`keyVariables`), never a value that is a command for a key. It
+names (`keyVariables`), never a value that is a command for a key and
+never one that is no single line of plain characters. It
 sends it only in each request's header to that base, refusing a
 request the base answers by pointing elsewhere: neither side's sealed
 home has it. The soak's first line and its
@@ -140,9 +141,14 @@ of its own, as a transient service (`systemd-run --user --unit=NAME
 --collect`, which outlives a restart of the host where a `--scope`
 doesn't). The service takes the key by its variable's name
 (`--setenv=PI_PROXY_API_KEY`) from the environment it is started
-from, and systemd holds it in the unit's record for as long as the
-unit stands, which `--collect` ends with the run. Keep it small:
-claude-haiku-5-5 takes about a dime a million tokens read.
+from. Known wrong: systemd holds it in the unit's record, a file under
+the login's runtime folder that `systemctl --user show` reads back to
+any program of the login, for as long as the unit stands: the run and
+its wait on the machine's memory before it, up to an hour, which
+`--collect` ends. A service is told a secret this way nowhere else
+here; the slice is, since its key is released to one command and kept
+in no file of the person's. Keep it small: claude-haiku-5-5 takes
+about a dime a million tokens read.
 
 `scripts/soak-real.sh MODEL OUT` runs the day's slice so: 4
 conversations of 10 turns through a restart mid-run and one at the end,
@@ -152,16 +158,49 @@ once the machine's memory isn't under pressure, its lines to
 cost well under a dollar.
 
 ```sh
-systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
-  --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=PI_PROXY_API_KEY \
-  -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+if [ -z "${out-}" ]; then
+  echo 'name the folder the run writes to first, as out=FOLDER' >&2
+  false
+elif node --no-warnings tests/host/soak/upstream/real-ready.mts \
+  --passed=PATH,HOME,PI_PROXY_API_KEY; then
+  systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
+    --expand-environment=no --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    --setenv=PI_PROXY_API_KEY \
+    -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+else
+  false
+fi
 ```
 
 The service starts with the user manager's environment and not the
-shell's, so the path and the home are passed as they are here, and the
-key by its name alone: its value is read from the shell that runs
-this, where it must be exported, and never typed on the line.
-`journalctl --user -u NAME` says how the run ended.
+shell's, and started alone it says only that a unit runs, its
+refusal going to the journal. So the shell asks first, where the
+person reads the answer, and as one command, so a shell that reads it
+a line at a time starts nothing past a refusal: that the folder is
+named, and what the script asks before it waits, asked of the three
+variables the service is passed and no other (`--passed`), but for a
+stand-in, which is refused wherever the shell holds one. A refusal
+ends the command other than 0, as a unit that didn't start does, so
+what runs it and reads only how it ended starts nothing after it. A
+refusal so asked says it was asked of those names alone. A machine
+that names no base is refused here, and so is a key the shell holds
+only as a bearer or under another name, or holds blank or as a
+command under `PI_PROXY_API_KEY`. The path and the home are passed as
+they are, and the key by its name alone: its value is read from the
+shell that runs this and never typed on the line. A key held
+otherwise is put under that name for this command alone, in a
+subshell it leaves with. For a bearer the lines above go inside
+`( export PI_PROXY_API_KEY="${PI_PROXY_AUTH_HEADER#Bearer }"; ... )`,
+and for another name inside `( export PI_PROXY_API_KEY="$OTHER"; ... )`.
+Exported in the shell itself it would stay, under the name every host
+started from that shell takes as a key it never renews. The temp
+folder is left
+the manager's: a session's own is a long path its sealed hosts'
+sockets don't fit, and a folder the service is meant to outlive. A
+shell that sets `XDG_STATE_HOME`, `PI_HOST_RUNTIME`, `MYCELIUM_BIN`
+or `NODE_EXTRA_CA_CERTS` passes each as the path is passed, or the
+service runs with the manager's. `journalctl --user -u NAME` says
+how the run ended.
 
 ## Running at a Real Pace
 

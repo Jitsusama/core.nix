@@ -9,7 +9,7 @@ use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 use crate::node::bidding::Biddings;
 use crate::record::bidding::{Bidding, Mode};
-use crate::wire::{Bid, Reply};
+use crate::wire::{Bid, Bidden, Reply};
 
 /// The change each case bids on.
 const TIDE: &str = "https://harbour.example/tide/pull/12";
@@ -245,4 +245,122 @@ async fn a_bid_the_nodes_file_cant_take_is_refused_and_the_bidding_it_held_stand
         Some(post),
         "the node lists a decline its next start won't read"
     );
+}
+
+/// The person's bidding of `mode` on [`TIDE`], bid at `at` at a
+/// launcher on another of their machines.
+fn told(mode: Mode, at: jiff::Timestamp) -> Bidding {
+    Bidding {
+        change: TIDE.to_owned(),
+        person: "person".to_owned(),
+        mode,
+        by: "press".to_owned(),
+        surface: "launcher".to_owned(),
+        at,
+    }
+}
+
+/// What `skiff` answers its link's end handing it `bidding` as osprey
+/// told it.
+fn handed(skiff: &Shared<Memory>, bidding: Value) -> Reply {
+    let from = "osprey".to_owned();
+    skiff.answer(Request::Bidden(Bidden { from, bidding }))
+}
+
+/// Skiff as [`proving`] makes it, asked by its own process, as a link
+/// it keeps there asks it.
+fn hearing() -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
+    let (mut skiff, dir, kept) = proving(By::Person);
+    skiff.client = i32::try_from(std::process::id()).ok();
+    (skiff, dir, kept)
+}
+
+// Any client could else bid a post in the person's name on any change
+// by saying a link heard it.
+#[test]
+fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
+    let (mut skiff, _, _dir) = proving(By::Person);
+    let post = told(Mode::Post, jiff::Timestamp::now());
+    let said = serde_json::to_value(&post).expect("a bidding writes");
+    for client in [None, Some(1)] {
+        skiff.client = client;
+        let why = refused(&skiff, handed(&skiff, said.clone()));
+        assert_eq!(
+            why,
+            "no bidding is kept: a bidding a link heard is handed this node only by its own \
+             link's end, never by a client of its socket",
+            "asked by {client:?}"
+        );
+    }
+    skiff.client = i32::try_from(std::process::id()).ok();
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        post,
+        "the node's own process, as a link it keeps there, is taken"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(post), "it is held");
+}
+
+#[test]
+fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with() {
+    let (skiff, dir, _dir) = hearing();
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
+    let show = told(Mode::Show, before);
+    let said = serde_json::to_value(&show).expect("a bidding writes");
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        show,
+        "it is answered as told, the instant its own"
+    );
+    let file = fs::read(dir.join("biddings-work.json")).expect("the file reads");
+    let listed: Vec<Bidding> = serde_json::from_slice(&file).expect("it lists biddings");
+    assert_eq!(listed, vec![show.clone()], "the file holds it as told");
+    let earlier = told(Mode::Post, before - jiff::SignedDuration::from_secs(1));
+    let said = serde_json::to_value(&earlier).expect("a bidding writes");
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        show,
+        "one bid before the one held is answered the one held"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(show), "and the one held stays");
+}
+
+#[test]
+fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
+    let (skiff, _, _dir) = hearing();
+    let now = jiff::Timestamp::now();
+    let post = told(Mode::Post, now);
+    let mut another = serde_json::to_value(&post).expect("a bidding writes");
+    another["person"] = json!("wren");
+    let mut narrowed = serde_json::to_value(&post).expect("a bidding writes");
+    narrowed["until"] = json!("2027-01-01T00:00:00Z");
+    let ahead = told(Mode::Post, now + jiff::SignedDuration::from_hours(1));
+    let lapsed = told(Mode::Post, now - jiff::SignedDuration::from_hours(31 * 24));
+    let cases = [
+        (json!("post"), "what \"osprey\" told reads as no bidding ("),
+        (
+            narrowed,
+            "what \"osprey\" told reads as no bidding (unknown field `until`",
+        ),
+        (
+            another,
+            "what \"osprey\" told is \"wren\"'s, and this node keeps its one person's",
+        ),
+        (
+            serde_json::to_value(&ahead).expect("a bidding writes"),
+            "it says it was bid more than 300 seconds past this node's clock; set the clock",
+        ),
+        (
+            serde_json::to_value(&lapsed).expect("a bidding writes"),
+            "it was bid 30 days ago or longer, so it is none by now",
+        ),
+    ];
+    for (said, wanted) in cases {
+        let why = refused(&skiff, handed(&skiff, said));
+        let rest = why.strip_prefix("no bidding is kept: ");
+        assert!(
+            rest.is_some_and(|rest| rest.starts_with(wanted)),
+            "wanted a refusal that says {wanted:?}: {why}"
+        );
+    }
 }

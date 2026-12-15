@@ -3,6 +3,7 @@
 use super::*;
 
 mod lost;
+mod turning;
 
 #[test]
 fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {

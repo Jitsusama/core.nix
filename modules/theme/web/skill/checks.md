@@ -23,11 +23,12 @@ through axe-core and its own console.
    page first, and again after every load: read the file and pass it whole
    as `browser_do`'s eval expression, or paste it into the console. It
    answers nothing, and leaves on the page what seven of the probes below
-   ask about words kept for a screen reader, and the Escape `gate.js` and
+   ask about words kept for a screen reader, how `column.js` reads where
+   a box is laid and what frames it, and the Escape `gate.js` and
    `help.js` press on a Keys list, which takes each layer up as this ran
    as shown before that list; a probe run without it stops on
-   `forEarsOnly` of undefined, and those two say so before they press
-   anything. A script that runs a probe sends the two
+   `forEarsOnly` of undefined, those two say so before they press
+   anything, and `column.js` says so and measures nothing. A script that runs a probe sends the two
    as one text, `seen.js`, a semicolon, then the probe. Then run `gate.js`
    the same way. It answers with what the page lacks or gets
    wrong: the favicon, the head's names, the mark, one title,
@@ -71,7 +72,10 @@ through axe-core and its own console.
    list or a row of its own is held as that; the things that stand
    alone in their lines of a grid or a flex box stack, and share one
    column, so one pair side by side frees no page laid out in a grid,
-   though a button or a chip alone in its line is a line of the row;
+   though a button or a chip alone in its line chooses no column and
+   is held as a line, on the row's own edges where nothing else stacks,
+   and may begin or end where a thing set beside another in that row,
+   or a block inside one, does;
    words set straight in a box, in no paragraph, are a block of it,
    main's own and a float's among them, measured where the box sets
    them and named by their own opening; and a box that could scroll
@@ -82,7 +86,10 @@ through axe-core and its own console.
    on its right or sits on its axis is no second edge, whatever box it
    is set in, unless a drawing stands in the same block; a button, a
    link or a label that holds one line is one line too, whatever lays
-   out its mark and its label, and so is a framed line no wider than
+   out its mark and its label, read inside its padding where it draws
+   no frame, a picture behind it counted as one, and a ring or a shadow
+   too where it draws one while it holds no focus,
+   and so is a framed line no wider than
    it would be left to itself, its mark counted, where a note set to a
    width of its own, a least one too, is a frame however short its
    line.

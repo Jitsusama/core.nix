@@ -1,0 +1,81 @@
+# The Program That Empties a Machine
+
+Moves the sessions of one machine made for agents onto another, one at a
+time, by the node's own carry, so the machine left holds none and whatever
+stops machines may stop it. It runs on the machine that made both, in the
+person's login or a unit of theirs, and asks the first `mycelium` on its
+path.
+
+| File           | What it holds                                             |
+| -------------- | --------------------------------------------------------- |
+| `a-machine.sh` | the program: which sessions it asks, in what order, what  |
+|                | it reads back before the next, and where it stops         |
+| `checks.nix`   | the check that runs the program's cases                   |
+| `package.nix`  | the program built as a command, with what it runs         |
+
+`../tests/empties-a-machine.sh` holds the program to its cases with a
+stand-in `mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+`../callers.nix` holds each call it makes to what the locked program takes.
+No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
+
+## What It Asks, and of Whom
+
+For each session, in turn: `mycelium share QUEST --to MACHINE
+--for-a-session --wait` gives the quest to the landing machine, `mycelium
+carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
+session no turn, and `mycelium sessions -o json` is read each five seconds
+until the session stands on the landing machine and on no other. Where a
+folder of arrivals is named, the arrival's file must say it came whole, in a
+file written since the carry was asked. Only then is the next asked. Its
+last lines count the sessions moved, those read back whole by an arrival's
+file apart from those read back by the list alone. A list of the node's
+that can't be read, or that it answers with no list in it, ends the run at
+69, and the count is said there too.
+
+## What It Never Does
+
+- **It forces nothing.** A session in a turn, one that has a command out,
+  one a terminal is joined to, one the person spoke to inside a day, one
+  whose presence the list doesn't hold, one with no quest and one whose
+  quest has a second session, on the machine or on another, is passed over
+  with a line saying why. A lease a session holds is in no list: its carry
+  is refused by the session itself, and nothing moves.
+- **It judges each session three times.** From the list the run first
+  reads, from a list read just before the session's own asking, since a
+  carry takes minutes and a session may take up work, or the person sit down
+  at it, while the ones before it move, and from a list read once its quest
+  was given, which may take two minutes. A session passed over at the third
+  leaves its quest given to the landing machine.
+- **Asked for every session, it moves none the person may have spoken to
+  inside a day.** When they spoke is a presence's own word, which only a
+  newer build says, so `--all` passes over a session they wrote in that
+  says no time; `--only` still moves one it names.
+- **It asks no session a third time inside an hour**, by the askings it
+  keeps in its state folder; a later run asks one passed over.
+- **It asks a carry again for one refusal only.** The machine left may hear
+  that the landing machine was given the quest a moment after that machine
+  holds it, and a node that doesn't take its maker's asking for that word
+  refuses the carry until it has, its session told nothing. That refusal,
+  naming the machine and the quest asked, is asked again each two seconds,
+  sixteen at the most, as one asking of the session; any other ends that
+  session's asking at once, said whole.
+- **It leaves at most one carry in doubt.** A carry not read back whole
+  stops the run, which says which session and ends 1.
+- **It takes neither machine on trust.** Both must be ready and say
+  `arrives_fenced`, and the landing one must lack nothing a session needs,
+  read again before each session.
+- **It stops, ends and unmarks no machine, and looks at no tree.** A tree
+  of no living session may hold work that was never pushed, so a machine it
+  emptied of sessions is not thereby safe to delete.
+
+## What It Leaves to Others
+
+It chooses neither machine: both are named to it. It makes no unit and no
+timer, and nothing in core runs it. It moves a quest's sessions only where
+the quest has one, since the node carries a quest's one session. It reads
+no session's sense, and brings nothing a carry doesn't: a folder outside a
+held tree, a session's temporary folder and its running commands stay
+behind. An arrival's file is written on the landing machine by the account
+every session there runs as, so it is that machine's word and no proof
+against a session on it: whoever stops a machine on this program's count
+takes that with it.

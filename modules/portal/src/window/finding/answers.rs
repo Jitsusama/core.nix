@@ -101,6 +101,10 @@ impl<Out: Write> Window<Out> {
                         self.modes.stand(&parts);
                         self.sees_gone(&cell.address, &failure);
                         self.pass(&cell.address);
+                        // A window that was turning from a session
+                        // that ended has its other buffers still.
+                        let cant = parts.first().copied().unwrap_or_default();
+                        self.turns_on(&cell.address, cant);
                     }
                 }
             }

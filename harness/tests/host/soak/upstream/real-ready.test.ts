@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts";
 import "../../../../scripts/soak-real.sh";
 import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
@@ -19,6 +19,14 @@ const GATE = fileURLToPath(new URL("./real-ready.mts", import.meta.url));
 const SCRIPT = join(HARNESS, "scripts", "soak-real.sh");
 
 const BASE = "https://models.tideline.example/apis/anthropic";
+
+/** How long a gate may take before it is stopped as hung. */
+const GATE_MS = 20_000;
+
+// Each case starts a node, beside the soak's own hosts where the lane
+// runs them: a case's limit stands past the gate's, so a slow start
+// isn't failed as a case that ran long.
+vi.setConfig({ testTimeout: GATE_MS + 10_000 });
 
 describe("what a real-model slice asks of its machine before it waits", () => {
 	let home = "";
@@ -41,8 +49,21 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			env: { PATH: process.env.PATH, HOME: home, ...env },
 			encoding: "utf8",
 			// A gate that hung would otherwise hold the lane to its own limit.
-			timeout: 20_000,
+			timeout: GATE_MS,
 		});
+		// One stopped at its limit, never started or ended by a signal
+		// says so itself, and isn't read as a refusal whose words
+		// changed.
+		if (ran.error) {
+			throw new Error(
+				`${program} didn't run to its end (${ran.error.message}; its limit is ${GATE_MS} ms): where the limit ended it, see what holds the gate, which asks only the home's config and the environment, and where it never started, see that the program is there`,
+			);
+		}
+		if (ran.signal !== null) {
+			throw new Error(
+				`${program} was ended by ${ran.signal} and so said no refusal of its own: see what on this machine ends a test's processes, then run again`,
+			);
+		}
 		return { status: ran.status, said: ran.stderr, out: ran.stdout };
 	};
 
@@ -106,17 +127,95 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(status).toBe(2);
 	});
 
-	// A command for a key is no key to the gate, and it is the one
-	// value a refusal has in reach that is a person's command line.
-	it("refuses a command for a key, saying none of it", () => {
+	// A shell that starts the slice as a service holds more than the
+	// service is given: a key it holds as a bearer passes the gate
+	// asked of the whole shell, and the service, passed one name, is
+	// refused in a journal nobody is reading. Each case starts one
+	// gate, so each has the whole of a case's limit for it.
+	const PASSED = "--passed=PATH,HOME,PI_PROXY_API_KEY";
+	const GATE_COMMAND = [process.execPath, "--no-warnings", GATE];
+	const BEARER_ONLY = {
+		PI_PROXY_API_KEY: "",
+		PI_PROXY_AUTH_HEADER: "Bearer the-key",
+	};
+
+	it("takes a key the whole shell holds as a bearer, where it is told no names", () => {
 		naming(BASE);
 
-		const { status, said, out } = asked({
-			PI_PROXY_API_KEY: "!osprey --print-key",
+		expect(asked(BEARER_ONLY)).toEqual({ status: 0, said: "", out: "" });
+	});
+
+	it("refuses as a service passed only the names said would, saying it asked of those alone", () => {
+		naming(BASE);
+
+		const { status, said } = run([...GATE_COMMAND, PASSED], BEARER_ONLY);
+
+		expect(said).toContain(
+			"soak-real: usage: --real needs the key its requests carry, in PI_PROXY_API_KEY",
+		);
+		// The soak's own words name the bearer's variable as a place a
+		// key may lie, which is where this shell's is: the gate says it
+		// never looked there, and what puts the key where it did.
+		expect(said).toContain(
+			" This was asked of the variables --passed= names and no other, as a service passed only those would ask it: put a key this shell holds as a bearer or under another name under PI_PROXY_API_KEY for this command alone, as tests/host/soak/README.md shows, then run again.\n",
+		);
+		expect(status).toBe(2);
+	});
+
+	it("takes a key under a name it is told the service is passed", () => {
+		naming(BASE);
+
+		expect(
+			run([...GATE_COMMAND, PASSED], {
+				...BEARER_ONLY,
+				PI_PROXY_API_KEY: "the-key",
+			}),
+		).toEqual({ status: 0, said: "", out: "" });
+	});
+
+	it("says nothing of the names passed where it is told none", () => {
+		naming(BASE);
+
+		const { said } = asked({});
+
+		expect(said).not.toContain("This was asked of");
+	});
+
+	// A space for a comma is the likely slip: the names after it would
+	// go unasked, and the refusal would send the reader after a key
+	// the shell holds.
+	it.each([
+		["a word it doesn't take", ["--pased=PATH"]],
+		[
+			"a second word, as a space for a comma makes",
+			["--passed=PATH,HOME", "PI_PROXY_API_KEY"],
+		],
+	])("refuses %s, saying the one word it does take", (_what, words) => {
+		naming(BASE);
+
+		const { status, said } = run([...GATE_COMMAND, ...words], {
+			PI_PROXY_API_KEY: "the-key",
 		});
 
-		expect(said).toContain("as the key itself and not a command for one");
-		expect(said + out).not.toContain("osprey");
+		expect(said).toBe(
+			"soak-real: the one word it takes is --passed=NAMES, the variables a service is passed, between commas: say it so, or say none\n",
+		);
+		expect(status).toBe(2);
+	});
+
+	// A stand-in the shell holds is a slip to mend before anything
+	// real starts from it, though the service is never passed it.
+	it("refuses a stand-in the shell holds, though the names passed leave it out", () => {
+		naming(BASE);
+
+		const { status, said } = run([...GATE_COMMAND, PASSED], {
+			PI_PROXY_API_KEY: "the-key",
+			[STAND_IN_VARIABLE]: "http://127.0.0.1:4000",
+		});
+
+		expect(said).toBe(
+			`soak-real: ${STAND_IN_VARIABLE} is set, which sends every request to a stand-in on this machine and no model: unset it, then run again\n`,
+		);
 		expect(status).toBe(2);
 	});
 

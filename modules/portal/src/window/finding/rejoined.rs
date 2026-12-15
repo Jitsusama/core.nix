@@ -266,7 +266,7 @@ impl<Out: Write> Window<Out> {
             let how = format!("{end}: {often}");
             self.journal.rejoined(&self.cell, &how);
             let ended = self.outlives(went, fell);
-            if let Some((_, says)) = &mut self.gone {
+            if let Some((_, says, _)) = &mut self.gone {
                 says.insert(1, often);
             }
             return ended;
