@@ -3,7 +3,8 @@
 // `a-press-says-a-key-made-it-only-where-his-did` check copies
 // modules/quickshell/launcher/Pressed.js, launcher/Sprouting.js,
 // tests/lib/Expect.js and tests/lib/Beside.js beside this file, with the
-// agents daemon's acts.rs as acts.txt, and runs it offscreen.
+// agents daemon's acts.rs as acts.txt and its approval.rs as approval.txt,
+// and runs it offscreen.
 import QtQuick
 import "Beside.js" as Beside
 import "Expect.js" as Expect
@@ -28,13 +29,14 @@ QtObject {
 
         // What a press goes as.
         const pause = { ask: "pause", address: "TIDE01" };
+        const served = { ask: "pause", address: "TIDE01" };
         Expect.same("a press a key of his made says so, the ask served left as it was",
             [Pressed.sent(pause, true), pause],
-            [{ ask: "pause", address: "TIDE01", keyed: true }, pause]);
+            [{ ask: "pause", address: "TIDE01", keyed: true }, served]);
         Expect.same("a press no key of his made is sent as asked",
             [Pressed.sent(pause, false), Pressed.sent(pause, undefined),
                 Pressed.sent(pause, "true"), Pressed.sent(pause, 1)],
-            [pause, pause, pause, pause]);
+            [served, served, served, served]);
         const said = { ask: "talk", address: "TIDE01", text: "words", keyed: true };
         Expect.same("one that came saying a key made it, as a record or a walk's words"
             + " might, says it only where his did",
@@ -48,24 +50,27 @@ QtObject {
             [Pressed.sent(null, true), Pressed.sent("pause", true), Pressed.sent([], true)],
             [null, "pause", []]);
 
-        // Every press the daemon lists is one here, and no other: its list's quoted
-        // names are read from its source, and its two named by a constant are held by
-        // their count and by name below.
+        // Every press the daemon lists is one here, and no other: each entry of its
+        // list is read from its source, one it names by a constant by that constant's
+        // own word, Withdraw's from the file that holds it.
         const acts = Beside.text(Qt.resolvedUrl("acts.txt"));
+        const approval = Beside.text(Qt.resolvedUrl("approval.txt"));
         const listed = /pub const PRESSED: \[&str; (\d+)\] = \[([^\]]*)\];/u.exec(acts);
         Expect.expect("the daemon's list of presses is read from its source",
             listed !== null, acts.slice(0, 200));
-        const quoted = (listed[2].match(/"[^"]+"/gu) ?? []).map(one => one.slice(1, -1));
-        Expect.same("each press the daemon lists by its word says a key of his",
-            quoted.filter(ask => Pressed.sent({ ask }, true).keyed !== true), []);
-        Expect.same("the daemon's quoted presses are the seven read, so the read holds",
-            quoted.length, 7);
-        Expect.same("as many are presses here as the daemon lists",
-            Pressed.PRESSES.length, Number(listed[1]));
-        Expect.same("Park and Withdraw, which the daemon names by a constant, are presses",
-            [Pressed.sent({ ask: "park" }, true).keyed,
-                Pressed.sent({ ask: "withdraw-review" }, true).keyed],
-            [true, true]);
+        const worded = (source, name) =>
+            new RegExp(`const ${name}: &str = "([^"]+)";`, "u").exec(source)?.[1]
+                ?? `${name}, which its source doesn't word`;
+        const words = listed[2].split(",").map(one => one.trim()).filter(one => one !== "")
+            .map(one => one.startsWith("\"") ? one.slice(1, -1)
+                : one === "approval::WITHDRAW" ? worded(approval, "WITHDRAW")
+                : worded(acts, one));
+        Expect.same("as many are read as the daemon's list declares",
+            words.length, Number(listed[1]));
+        Expect.same("the presses here are the daemon's, each by its own word",
+            [...Pressed.PRESSES].sort(), [...words].sort());
+        Expect.same("and each of the daemon's says a key of his where his made it",
+            words.filter(ask => Pressed.sent({ ask }, true).keyed !== true), []);
 
         // What the report says of one.
         Expect.same("the report says which press went and whether it said a key made it",

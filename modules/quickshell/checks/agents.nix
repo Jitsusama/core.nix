@@ -480,6 +480,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../agents/src/acts.rs} acts.txt
+      cp ${../../agents/src/approval.rs} approval.txt
       ${copied [
         "launcher/Pressed.js"
         "launcher/Sprouting.js"
