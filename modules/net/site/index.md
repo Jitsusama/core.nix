@@ -64,7 +64,10 @@ on it.
   over the line in. While the modem's pages don't answer, the line in
   says so, and opened, for how long and why. Any other source is named
   at the foot with net's reason, and so is each of them while the outline
-  is the devices a find matched.
+  is the devices a find matched. A switch that has gone an hour without
+  answering is worth a look as well, and net draws no device for it then:
+  the line in says in gold that it hasn't answered and for how long, and
+  opened, gives it a row with that span as its figure.
 - **Now means read now.** While net is stopped or the sites' server can't
   be reached, the house stays as it last stood, the foot says since when,
   and no figure is said as now.
