@@ -73,6 +73,9 @@ const TYPES: &str = "i types to the cell";
 /// The fewest squares of an ask worth saying beside the key's name.
 /// In a window with room for fewer the ask stands alone, as it did:
 /// what the cell wants of him came first, and so cut says nothing.
+/// It bounds what is said as well as the room: whole words that
+/// leave fewer with as many standing empty are joined by the word
+/// that had no room, shortened ([`asked`]).
 const LEAST: usize = 16;
 
 /// The mark that more of an ask follows what the row says of it.
@@ -107,18 +110,29 @@ fn kept(asks: &str) -> String {
 /// An ask is a sentence, so it is cut after a small word as after
 /// any, where a name never is. One that opens on a word too long
 /// for the room, as a link, says that word shortened as a path is,
-/// and the mark still: the word alone read as the whole ask.
+/// and the mark still: the word alone read as the whole ask. So
+/// does one whose whole words stop short of [`LEAST`] squares at
+/// a word too long for what is left, where as many are left: "See"
+/// before a link said nothing, and the row stood mostly empty. Its
+/// squares are counted as the frame writes them ([`Frame::wide`]).
 fn asked(asks: &str, room: usize) -> String {
-    if width(asks) <= room {
+    if Frame::wide(asks) <= room {
         return asks.to_owned();
     }
-    let most = room.saturating_sub(width(MORE));
+    let most = room.saturating_sub(Frame::wide(MORE));
     let ends = asks.match_indices(' ').map(|(at, _)| at);
-    let fits = |at: &usize| width(&asks[..*at]) <= most;
+    let fits = |at: &usize| Frame::wide(&asks[..*at]) <= most;
     let kept = ends.take_while(fits).last().map_or("", |at| &asks[..at]);
-    let kept = match kept.trim_end() {
-        "" => shortened(asks.split(' ').next().unwrap_or_default(), most),
-        kept => kept.to_owned(),
+    let kept = kept.trim_end();
+    let after = asks[kept.len()..].trim_start();
+    let next = after.split(' ').next().unwrap_or_default();
+    let left = most.saturating_sub(Frame::wide(kept) + 1);
+    let kept = if kept.is_empty() {
+        shortened(next, most)
+    } else if Frame::wide(kept) < LEAST && left >= LEAST {
+        format!("{kept} {}", shortened(next, left))
+    } else {
+        kept.to_owned()
     };
     format!("{kept}{MORE}")
 }
@@ -133,7 +147,7 @@ fn asked(asks: &str, room: usize) -> String {
 /// said `whole` or not at all is the leader's verbs, of one part,
 /// and never an ask.
 pub(super) fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
-    let named = width(&separator(theme)) + width(TYPES);
+    let named = Frame::wide(&separator(theme)) + Frame::wide(TYPES);
     let columns = usize::from(frame.columns);
     let room = columns.saturating_sub(named);
     match note {
