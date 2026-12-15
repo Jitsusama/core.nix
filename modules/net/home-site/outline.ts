@@ -215,9 +215,9 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
 
 /**
  * An app's id as net takes one (modules/net's src/television/apps.rs, `plain_id`): letters,
- * digits, dots and underscores, as Samsung's are.
+ * digits, dots and underscores, as Samsung's are, opening with a letter or a digit.
  */
-const APP_ID = /^[A-Za-z0-9._]+$/u;
+const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._]*$/u;
 
 /**
  * An app as a line names it: its name where that finds it alone, else its id, or none. A name

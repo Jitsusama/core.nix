@@ -187,6 +187,7 @@ it("names an app by its id where its name doesn't draw as written, and none by a
         { id: "3201512006785", name: "Prime\u0007Video" },
         { id: "3201907018807", name: "Disney\u200b+" },
         { id: "../apps", name: "Odd\u0007" },
+        { id: "..", name: "Dots\u0007" },
       ],
     }),
   );
@@ -196,6 +197,7 @@ it("names an app by its id where its name doesn't draw as written, and none by a
       "home devices 'Living Room' apps close YouTube",
       "home devices 'Living Room' apps open 3201512006785",
       "home devices 'Living Room' apps open 3201907018807",
+      undefined,
       undefined,
     ],
   );
