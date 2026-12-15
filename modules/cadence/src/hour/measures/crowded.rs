@@ -368,12 +368,20 @@ fn weighs(row: &Crowded) -> bool {
 /// only word of its realm's sessions. A machine none of whose rows
 /// crowds is left out: only stops of it were read, or rows of realms
 /// with no room, with nowhere for its work to go.
+///
+/// A machine is its name, in a realm and across them, so a row that
+/// says none is no other row's: each is a machine of its own. Taken
+/// as one by the name none of them said, a stop one realm said of
+/// such a row stood over another realm's, and what one node held
+/// kept in a machine another's holds nothing on (round 000513, F2,
+/// F5, F11).
 fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
         let (knows, stop) = (Knows::of(&row, now), Stop::of(&row, now));
         let (bare, crowds) = (row.bare() || row.away, row.crowds());
-        let held = over.iter_mut().find(|held| held.row.machine == row.machine);
+        let its = |held: &&mut Judged| !row.machine.is_empty() && held.row.machine == row.machine;
+        let held = over.iter_mut().find(its);
         let Some(held) = held else {
             let first = Judged {
                 row,
