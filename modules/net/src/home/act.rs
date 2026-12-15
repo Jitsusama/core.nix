@@ -163,7 +163,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             powered(television, to)?;
             let power = if to == "on" { "on" } else { "standby" };
             mended(served, television, |said| {
-                said.power = Some(power.to_owned())
+                said.power = Some(power.to_owned());
             });
             Ok(())
         }
