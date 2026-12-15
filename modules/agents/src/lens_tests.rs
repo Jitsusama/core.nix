@@ -462,12 +462,20 @@ fn a_budget_lists_the_living_cells_that_draw_on_it_and_no_other() {
         ["TIDE01", "REEF01"],
         "one that ended is in no budget's list, as it is in no machine's"
     );
-    let unread = contract::inputs_but(|realm| {
-        realm["budgets"] = Value::Null;
-    });
-    assert_eq!(
-        keys(&unread, "lens/budget/proxy"),
-        Vec::<String>::new(),
-        "and while the budgets are unread, none is said to draw on any"
+    let mut unread = contract::inputs();
+    for unsaid in [None, Some(json!({"v": 1, "budgets": []}))] {
+        unread.budgets = unsaid;
+        assert!(
+            contract::made_of(&unread, "lens/budget/proxy", &[]).is_empty(),
+            "with no book of who draws on what there is no such place, never an empty list"
+        );
+    }
+    let mut shared = contract::inputs();
+    shared.sharing = true;
+    let listed = contract::made_of(&shared, "lens/budget/proxy", &[]);
+    let said: String = listed.values().map(Value::to_string).collect();
+    assert!(
+        listed.len() == 3 && !said.contains('$'),
+        "shared, the same cells under its head and no amount: {said}"
     );
 }

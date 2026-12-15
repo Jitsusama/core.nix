@@ -4,11 +4,11 @@
 //! held session's hold of this machine (holds.rs) and the busy share of
 //! the whole's processors over its last readings. The node's receptors,
 //! cadence's two headlines (heads.rs) and open work's count
-//! (`open_work.rs`) are held beside them, for Health's checks of them
-//! (signs.rs).
+//! (`open_work.rs`) are held beside them, for Health's checks (signs.rs).
 //!
 //! The node's machines are followed by daemon-serve, asking only for the
-//! fields a row shows, so a measure that moves none of them is not told. Nothing the old rows read moves by any of this, so an answer
+//! fields a row shows, so a measure that moves none of them is not told.
+//! Nothing the old rows read moves by any of this, so an answer
 //! makes no row of theirs again: it is counted, and the places' keeper
 //! (watching.rs) asks of the count whether what is watched is owed a
 //! making, which machines' measures owe only ten seconds apart while no

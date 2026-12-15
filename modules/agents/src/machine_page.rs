@@ -1125,6 +1125,11 @@ mod tests {
             json!([{"said": "\u{2026}"}]),
             "none is a figure: with spend-watch unread the row says so, as the top's does"
         );
+        assert_eq!(
+            row(&made, "spend:week")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "and so does each span under it"
+        );
         let drawer = drawer(&unread, "harbour", "tide").expect("harbour has a drawer");
         let facts = drawer["drawer"]["facts"].as_array().expect("its facts");
         let spend = facts.iter().find(|fact| fact["name"] == "AI Spend");

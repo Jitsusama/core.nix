@@ -10,6 +10,11 @@
 //! where its cells spent a cent, none where the watch read a day and
 //! they didn't, the mark of a figure unread where it read none, and
 //! nothing while the screen is shared, the row keeping its place.
+//!
+//! The watch's book names only sessions that spent in the last seven
+//! days. One it doesn't name spent nothing this hour or this week, but
+//! what it spent earlier in the month nothing says, so a month over any
+//! such cell is unread: a sum short of a cell is never said as the whole.
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;
@@ -17,21 +22,29 @@ use serde_json::Value;
 use crate::page::{Row, figure};
 use crate::ready;
 use crate::survey::{Cell, SpendSeen, Survey};
+use crate::surveyed;
 
 /// The spans said, by spend-watch's name for each, which is the id each
 /// row and its name in the vocabulary end with.
 pub const SPANS: [&str; 3] = ["hour", "week", "month"];
 
+/// The one span a cell the book doesn't name leaves unsaid.
+const MONTH: &str = "month";
+
 /// What `cells` spent together over `span`, and whether any of it is an
-/// estimate; none where the collection wasn't read.
+/// estimate; none where that can't be said: no book is held, or it is
+/// the month's and the book names one of them nowhere.
 fn summed(spend: Option<&Value>, cells: &[&Cell], span: &str) -> Option<(f64, bool)> {
-    let book = &spend?["sessionsOver"];
-    let each = cells.iter().filter_map(|cell| {
-        let said = &book[cell.session][span];
-        Some((said["dollars"].as_f64()?, said["estimated"].as_bool()?))
-    });
+    let book = spend?.get("sessionsOver")?;
+    let named = |cell: &&Cell| book[cell.session].is_object();
+    if span == MONTH && !cells.iter().all(named) {
+        return None;
+    }
+    let each = cells
+        .iter()
+        .filter_map(|cell| surveyed::spent_over(spend, cell.session, span));
     Some(each.fold((0.0, false), |(sum, about), (spent, estimated)| {
-        (sum + spent.max(0.0), about || estimated)
+        (sum + spent, about || estimated)
     }))
 }
 
@@ -47,11 +60,11 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         let name = spoken.name(&format!("agents:{id}"));
         let said = match (seen, summed(survey.spend, cells, span)) {
             (SpendSeen::Hidden, _) => None,
-            (SpendSeen::Unread, _) => Some(spoken.unread()),
+            (SpendSeen::Unread, _) | (SpendSeen::Read, None) => Some(spoken.unread()),
             (SpendSeen::Read, Some((sum, about))) if sum >= 0.005 => {
                 Some(maybe_about(dollars(sum), about))
             }
-            (SpendSeen::Read, _) => Some(spoken.word("agents/none")),
+            (SpendSeen::Read, Some(_)) => Some(spoken.word("agents/none")),
         };
         let row = match said {
             Some(said) => figure(place, &id, &name, &said),
@@ -151,8 +164,8 @@ mod tests {
         };
         assert_eq!(
             said(&unbooked, SpendSeen::Read),
-            all(json!([{"said": "none"}]), 1),
-            "none where the page reads a day and no book of spans is held"
+            all(json!([{"said": "\u{2026}"}]), 1),
+            "with no book of spans held, no amount and no none is said"
         );
         let mut quiet = read.spend().clone();
         for session in ["s-tide01", "s-reef02", "s-nets01"] {
@@ -160,6 +173,22 @@ mod tests {
         }
         quiet["sessionsOver"]["s-tide01"]["month"]["estimated"] = json!(true);
         quiet["sessionsOver"]["s-reef02"]["hour"] = Value::Null;
+        let mut unnamed = quiet.clone();
+        unnamed["sessionsOver"]["s-nets01"] = Value::Null;
+        let short = Survey {
+            spend: Some(&unnamed),
+            ..read.survey()
+        };
+        assert_eq!(
+            said(&short, SpendSeen::Read),
+            [
+                ("This Hour".to_owned(), json!([{"said": "$4.10"}]), 1),
+                ("Week".to_owned(), json!([{"said": "none"}]), 1),
+                ("Month".to_owned(), json!([{"said": "\u{2026}"}]), 1),
+            ],
+            "a cell the book names nowhere spent nothing this hour or week, and leaves \
+             the month unread: what it spent before the book's week nothing says"
+        );
         let quieter = Survey {
             spend: Some(&quiet),
             ..read.survey()

@@ -44,7 +44,14 @@ fn named(realm: &Realm, session: Session) -> String {
 /// estimate: its cut by session, which a cell's own page reads too, so a
 /// cell's spend is one figure wherever it is said.
 fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
-    let said = spend?.get("sessionsOver")?.get(session)?.get("today")?;
+    spent_over(spend, session, "today")
+}
+
+/// The same over any `span` its cut by session names: `hour`, `today`,
+/// `week` or `month`. One reader, so a sum of a span is summed as
+/// today's is.
+pub(crate) fn spent_over(spend: Option<&Value>, session: &str, span: &str) -> Option<(f64, bool)> {
+    let said = spend?.get("sessionsOver")?.get(session)?.get(span)?;
     Some((
         said.get("dollars")?.as_f64()?,
         said.get("estimated")?.as_bool()?,

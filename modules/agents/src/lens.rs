@@ -148,21 +148,20 @@ fn held<'r, 'a>(realm: &'r Realm<'a>, holder: &[String]) -> Option<Vec<&'r Cell<
     match kind.as_str() {
         // The budget each session draws on is spend-watch's to say, by
         // the session's whole id; one it names no budget of draws on
-        // none that is known, and is in no budget's list.
+        // none that is known, and is in no budget's list. With no
+        // such book there is no such place: an empty list would say
+        // nothing draws on it.
         BUDGET => {
             let draws = realm
                 .inputs
                 .budgets
-                .as_ref()
-                .map(|budgets| &budgets["sessions"]);
-            Some(
-                realm
-                    .live()
-                    .filter(|cell| {
-                        draws.is_some_and(|draws| draws[cell.session.id()] == name.as_str())
-                    })
-                    .collect(),
-            )
+                .as_ref()?
+                .get("sessions")?
+                .as_object()?;
+            let drawing = |cell: &&Cell| {
+                draws.get(cell.session.id()).and_then(Value::as_str) == Some(name.as_str())
+            };
+            Some(realm.live().filter(drawing).collect())
         }
         "standing" => {
             let stands = Standing::of_id(name)?;
