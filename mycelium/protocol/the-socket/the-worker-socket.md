@@ -816,8 +816,11 @@ presence is filed under: the kernel names it and when it started,
 that presence and the host's own record say it holds the session,
 it holds the session's log open, no process here may trace another
 of its user, and its node's inspector is shut. The count answered
-is of the host and the id that presence says, so it is the host's
-own word which count it reads. Any other asker is refused `{"Err":
+is of the host and the id that presence says. A host says itself by
+one key, as the session's owner and as the conversation's host, and
+its own record bears that key. A presence that says two keys proves
+no host, and its asker is refused as any other is. Any other asker
+is refused `{"Err":
 "process <pid> is no pi host this node proved holds conversation
 <id>, so it is not told who is joined to it; ask with no
 `conversation` to read the start of your own hold"}`, the id said
@@ -827,10 +830,11 @@ can't say when a process started, or where a process may trace
 another of its user or open the host's inspector: each refusal
 says which, and ends `; take no count as nobody proved there`,
 the one thing left a host to do. A conversation named in more than
-256 bytes is refused before anything is weighed, a `conversation`
-that is no string is refused as no ask of the worker socket, and
-`null` reads as none named. A host that runs in no hold is refused
-as any asker in none is. The order is: the name's length, the
+256 bytes is refused before anything is weighed, in words that end
+`; name it by its id`, a `conversation` that is no string is
+refused as no ask of the worker socket, and `null` reads as none
+named. A host that runs in no hold is refused as any asker in none
+is. The order is: the name's length, the
 machine, the hold, the proof, the count. The proof is one of the
 looks the node takes at its sessions' processes (The Socket), eight
 out at once, and reads only the sessions whose presence names the
