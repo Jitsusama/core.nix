@@ -10,7 +10,10 @@
 //! name says is the following's to hold (follows.rs), before anything it
 //! says comes here. A window's daemon tells a change as the
 //! record whole (daemon-serve's `change`), so each one said replaces the
-//! one before, and a field its window says as null stays null.
+//! one before, and a field its window says as null stays null. A change
+//! under its key that is no longer its own lets what was held go, as
+//! the same said whole would; a change of another key is none of its
+//! record's, and leaves it.
 //!
 //! They are served the one he'd reach for first, which is the one a show
 //! of a cell is to turn: the window he touched last, of two touched in the
@@ -46,6 +49,9 @@ pub struct Windows {
     open: BTreeMap<u32, Window>,
     /// How many followings have begun.
     turns: u64,
+    /// How many had begun as the folder was first listed, none until
+    /// it was: those are the windows open as the daemon started.
+    first: Option<u64>,
 }
 
 impl Windows {
@@ -63,6 +69,12 @@ impl Windows {
         };
         self.open.insert(process, window);
         Some(self.turns)
+    }
+
+    /// Takes the folder as listed: the windows found before the first
+    /// listing are the ones open as the daemon started.
+    pub fn listed(&mut self) {
+        self.first.get_or_insert(self.turns);
     }
 
     /// Lets the window of `process` go, its socket having gone, answering
@@ -91,11 +103,15 @@ impl Windows {
             let own = |record: &&Value| own(record, &key, process);
             records.iter().find(own).cloned()
         };
+        let under = |records: &Value| {
+            let records = records.as_array();
+            records.is_some_and(|records| records.iter().any(|record| record["key"] == key))
+        };
         let now = if let Some(records) = answer.get("records") {
             its(records)
         } else if let Some(record) = answer.get("changed").and_then(its) {
             Some(record)
-        } else if gone(answer, &key) {
+        } else if gone(answer, &key) || answer.get("changed").is_some_and(under) {
             None
         } else {
             return false;
@@ -116,11 +132,17 @@ impl Windows {
         window.record.take().is_some()
     }
 
-    /// Whether every window found has answered its watch, or ended it,
-    /// so what is held is all there is to say.
+    /// Whether every window open as the daemon started has answered its
+    /// watch, or ended it, so what is held is all there was to say then.
+    /// One found since the folder was first listed is waited on by
+    /// nothing: names laid in turn would else keep this from ever
+    /// being so.
     #[must_use]
     pub fn all_heard(&self) -> bool {
-        self.open.values().all(|window| window.heard)
+        let since = |window: &Window| self.first.is_some_and(|first| window.turn > first);
+        self.open
+            .values()
+            .all(|window| window.heard || since(window))
     }
 
     /// Every window's record, the one he touched last first.
