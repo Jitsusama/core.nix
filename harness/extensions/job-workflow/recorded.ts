@@ -36,6 +36,7 @@
  * presence carries to a node judging whether it is idle.
  */
 
+import { wholeWait } from "../../lib/internal/priority/only-waits.ts";
 import {
 	deadlineOf,
 	isCarriedShell,
@@ -102,14 +103,39 @@ interface RecorderOptions {
 	readonly said?: (session: string, waits: readonly JobWait[]) => void;
 }
 
-/** A noted job as a presence says what its session waits on. */
-function waitOf({ id, label, since, until }: NotedJob): JobWait {
+/**
+ * A noted job as a presence says what its session waits on, `laidAgain`
+ * where a carry to another machine loses nothing of it.
+ */
+function waitOf(
+	{ id, label, since, until }: NotedJob,
+	laidAgain: boolean,
+): JobWait {
 	return {
 		job: id,
 		label,
 		...(since !== undefined ? { since } : {}),
 		...(until !== undefined ? { until } : {}),
+		...(laidAgain ? { laidAgain } : {}),
 	};
+}
+
+/**
+ * Whether a carry to another machine loses nothing of `job`: a command
+ * whose label reads whole as a wait and whose work can be handed on
+ * now. Such a carry goes on past it, its close stops it, and the
+ * session is told where it lands, in a turn of its own, to lay it
+ * again (lib/jobs/leaving.ts). A label cut short is not one, since what
+ * it leaves out can't be read, and no fleet or round is, whatever its
+ * label reads as; nor is a command with no work to hand on, which
+ * holds a carry until it ends (jobs.ts's `holds`).
+ */
+function losesNothing(job: JobEntry): boolean {
+	return (
+		job.spec.kind === "shell" &&
+		wholeWait(job.spec.label) &&
+		isCarriedShell(job.spec.carry?.what())
+	);
 }
 
 /**
@@ -211,9 +237,14 @@ export function recordJobs(
 	const takeNote = options.unnote ?? forgetRunning;
 	// Each note written or taken back is said as the session's waits, so
 	// its presence says the same jobs as its note (lib/jobs/waits.ts).
+	// The jobs of the note being written that a carry loses nothing of.
+	let laid: ReadonlySet<string> = new Set();
 	const note = (id: string, written: RunningNote) => {
 		writeNote(id, written);
-		said(id, written.jobs.map(waitOf));
+		said(
+			id,
+			written.jobs.map((job) => waitOf(job, laid.has(job.id))),
+		);
 	};
 	const unnote = (id: string) => {
 		takeNote(id);
@@ -242,7 +273,9 @@ export function recordJobs(
 			noted = undefined;
 			return;
 		}
-		const said = JSON.stringify(running);
+		// With those a carry loses nothing of, which change as a command's
+		// work comes to be handed on, though the note says none of it.
+		const said = JSON.stringify([running, [...laid]]);
 		if (noted?.said === said) return;
 		note(id, {
 			owner,
@@ -259,6 +292,7 @@ export function recordJobs(
 		if (forgotten || id === undefined || held === undefined) return;
 		const running = held.list().filter((job) => job.state === "running");
 		const listed = running.map((job) => notedJob(job, began));
+		laid = new Set(running.filter(losesNothing).map((job) => job.id));
 		noteNow(
 			id,
 			listed.map((each) => each.job),

@@ -84,6 +84,7 @@ import {
 	wentUnreloaded,
 } from "../../lib/internal/reload/start-again.ts";
 import { allOf } from "../../lib/internal/session/free.ts";
+import type { LeftEnd } from "../../lib/jobs/leaving.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	machineRecordUnread,
@@ -172,8 +173,31 @@ function opening(words: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * The end of each wait a carry to `to` stops, as its session reads it
+ * where it lands; one with no id has nowhere to be said under.
+ */
+export function stoppedEnds(
+	waits: readonly StoppingJob[],
+	to: string,
+): readonly LeftEnd[] {
+	return waits.flatMap(({ id, label }) =>
+		id === undefined
+			? []
+			: [
+					{
+						jobId: id,
+						label,
+						text: `The carry to ${to} stopped \`${label}\`, a background command that only waited: it did not come with the session and ended with no result. Start it again here if this session still waits on what it watched; a file, a unit or a process of the machine it left is only there.`,
+					},
+				],
+	);
+}
+
 /** A background job running as a carried session closes. */
 export interface StoppingJob {
+	/** The job's id as the job list names it, where its end can be left. */
+	readonly id?: string;
 	/** As the job list names it, cut short where its command is long. */
 	readonly label: string;
 	/**
@@ -279,6 +303,13 @@ export interface OrderedCarryHost {
 	 * are named as stopped.
 	 */
 	readonly stopping?: () => readonly StoppingJob[];
+	/**
+	 * Leave in the conversation, before it is carried, the end of each
+	 * wait the close stops, for the session's start where it lands to
+	 * say in a turn of its own (lib/jobs/leaving.ts). Returns how to
+	 * take that back, or nothing where nothing was written.
+	 */
+	readonly leave?: (ends: readonly LeftEnd[]) => (() => void) | undefined;
 	/** Write words into the conversation, carried with it, starting no turn. */
 	readonly note?: (text: string) => void | Promise<void>;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */
@@ -361,6 +392,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	let owed:
 		| { readonly ordered: OrderedCarry; readonly why: string }
 		| undefined;
+	// What takes back the ends the last carry left in the log, for one
+	// that fails or is found never to have left.
+	let unleave: (() => void) | undefined;
 	// Whether a refusal stamped as it was asked is being written, while
 	// which a carry is said on screen alone, since its node may read that
 	// refusal as its own. One stamped from its steer's name is older than
@@ -562,13 +596,11 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		} else return refuse(taken, ordered, `${lagged}; ${NOTHING_FOLLOWS}`);
 		// A fleet or a round is carried with it, not stopped, and one known
 		// only by a label cut short can't be told a wait, so neither is named.
-		const stopping = (host.stopping?.() ?? [])
-			.filter(
-				(job) =>
-					job.waits === true ||
-					(job.waits === undefined && wholeWait(job.label)),
-			)
-			.map((job) => job.label);
+		const waits = (host.stopping?.() ?? []).filter(
+			(job) =>
+				job.waits === true || (job.waits === undefined && wholeWait(job.label)),
+		);
+		const stopping = waits.map((job) => job.label);
 		let noted: readonly string[] = [];
 		try {
 			if (stopping.length > 0) {
@@ -580,12 +612,15 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 				);
 				noted = stopping;
 			}
+			// With no wait to stop, a result not yet said is still left.
+			unleave = host.leave?.(stoppedEnds(waits, ordered.to));
 			// A refusal is of one order, so it is dated at that order; a
 			// done file says the session left, which is so for any carry
 			// its node began before it was written, so it is dated then,
 			// and at its order only where the clock stands before that.
 			await host.carry(ordered, putEnd(ordered));
 		} catch (error) {
+			unleave?.();
 			if (noted.length > 0) await unsay(ordered, noted);
 			// A carry says why as a sentence; the refusal ends it with its own stop.
 			const why = messageOf(error).replace(/\.$/, "");
@@ -705,6 +740,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		},
 		neverLeft() {
 			carried = false;
+			unleave?.();
 			closing?.neverLeft();
 			closing = undefined;
 		},
