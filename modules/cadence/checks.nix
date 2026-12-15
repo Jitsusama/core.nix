@@ -1210,13 +1210,17 @@ onLinux {
   # holds a node off by are written by that machine's build, so from a
   # rewording until every machine runs it, one on the older build reads
   # as off here, which no check of one tree can see (round 000446, F17).
+  # It holds as well the two keys a stop's last time is read by, which
+  # speak of a machine that is off: renamed in mycelium, every stop
+  # would stand over every link, or none would read as off.
   cadence-knows-a-machine-that-runs-still =
     pkgs.runCommand "cadence-knows-a-machine-that-runs-still" { }
       ''
         bash ${./runs-still-catches.sh} ${./runs-still.sh} ${./src/elsewhere.rs} \
           ${../../mycelium/src/link/membership/held_off.rs} \
           ${../../mycelium/src/link/at_rest.rs} \
-          ${../../mycelium/src/facts/stopped.rs}
+          ${../../mycelium/src/facts/stopped.rs} \
+          ${../../mycelium/src/facts.rs}
         touch "$out"
       '';
   # cadence-spec's tests run as it builds: a watch of Spec is served the
