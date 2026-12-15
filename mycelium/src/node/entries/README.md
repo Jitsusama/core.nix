@@ -14,6 +14,15 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   begin in no hold, reads it as a host's conversation, keeps more
   than one session in its hold, the book says another asked that
   start, or it keeps no word of who did; no reader runs.
+- `asking.rs`: a session's entries asked at this node's own socket
+  by a session. The node proves which session asks, by the process
+  that asks, and answers it the entries of a session it started:
+  one here is judged as `as_session.rs` judges, asked from no
+  machine, and read by this machine's reader; one the record shows
+  on another machine is asked of that machine as the session that
+  asks, and judged there. An asker no session is proved for is
+  refused, saying who is read what. This is of the node alone: no
+  link's end and no tool asks so yet.
 - `carried.rs`: a follow that stands, held to its session's own
   machine. Once the node has said `Quiet` such a follow asks the
   record whether its session runs on another machine now, by the
@@ -33,7 +42,9 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   and those a link makes for a session each have four reads and
   eight follows at once, so none takes a turn from another; the
   words an ask made as a session is refused with past its kind's
-  are here.
+  are here. The asks sessions make at this node's own socket have
+  four reads and eight follows at this machine's reader, and each
+  session two and four of its own, here and over links together.
 - `untaken.rs`: an asker of a follow that stands, held to taking
   what it is written. Each line the node writes it has 30 seconds to
   be taken in, and the asker that leaves one longer is hung up on,

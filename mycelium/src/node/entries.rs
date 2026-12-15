@@ -83,6 +83,7 @@ use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Response};
 
 mod as_session;
+mod asking;
 mod carried;
 mod last_word;
 mod turns;
@@ -488,9 +489,10 @@ async fn follow(
 
 impl<S: Store> Shared<S> {
     /// Begins saying the entries `asked` names to the person's own
-    /// login alone, judged as a recall's asker is
+    /// login, judged as a recall's asker is
     /// ([`Shared::persons_own_alone`]): what a reader says, a piece
-    /// each, and then how it ended. A session the record shows on
+    /// each, and then how it ended; any other asker is answered as
+    /// [`Shared::entries_by`] says. A session the record shows on
     /// no other machine is read by this machine's reader; one it
     /// shows on another is asked of that machine over the link
     /// that reaches it, whose node judges this one's ask and runs
@@ -506,7 +508,8 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// From any other asker; where the ask names what is no id
+    /// What [`Shared::entries_by`] refuses any other asker with;
+    /// where the ask names what is no id
     /// ([`unasked`]); in [`here_busy`]'s words while
     /// [`HERE_AT_ONCE`] are being answered, or in
     /// [`follows_here_busy`]'s of an ask that follows while
@@ -515,7 +518,9 @@ impl<S: Store> Shared<S> {
     /// machine, naming that machine and why its link wasn't asked
     /// or didn't answer that it was.
     async fn entries(&self, asked: Entries) -> Result<Begun, String> {
-        self.persons_own_alone("read a session's entries").await?;
+        if let Err(refused) = self.persons_own_alone("read a session's entries").await {
+            return self.entries_by(asked, refused).await;
+        }
         unasked(&asked, &self.realm)?;
         let (turns, busy): (_, fn() -> String) = if asked.follow {
             (&self.entering.follows_here, follows_here_busy)

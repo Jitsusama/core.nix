@@ -54,7 +54,7 @@ impl<S: Store> Shared<S> {
             made,
         } = asked;
         unasked(asked, &self.realm)?;
-        self.asked_the_start_of((from, asker), &asked.session)?;
+        self.asked_the_start_of((Some(from), asker), &asked.session)?;
         self.makers_alone("entries", (from, *proven && *made))
             .await?;
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
@@ -73,9 +73,10 @@ impl<S: Store> Shared<S> {
         Ok(heard)
     }
 
-    /// Whether the session `asker` on the machine `from` started
-    /// `session` here. The hold `session` began in is the one this
-    /// node's own record says is for it
+    /// Whether the session `asker` started `session` here, asking
+    /// from the machine `from` or, where that is none, at this
+    /// node's own sockets. The hold `session` began in is the one
+    /// this node's own record says is for it
     /// ([`crate::node::ended::sessions_held::SessionsHeld::hold_of`]):
     /// the node saw it begin there, or the hold's command names
     /// it, and a presence written under an older id moves nothing.
@@ -101,7 +102,11 @@ impl<S: Store> Shared<S> {
     /// ([`Began::NotKnown`]). Each names the session that asks,
     /// the session asked for and this machine, and ends on whose
     /// quest to ask.
-    fn asked_the_start_of(&self, asking: (&str, &str), session: &str) -> Result<(), String> {
+    pub(super) fn asked_the_start_of(
+        &self,
+        asking: (Option<&str>, &str),
+        session: &str,
+    ) -> Result<(), String> {
         let (from, asker) = asking;
         let here = self.machine.as_str();
         let why = match self.in_holds.hold_of(session) {
@@ -110,7 +115,7 @@ impl<S: Store> Shared<S> {
             Some((held, _)) if !self.in_holds.sits_alone(session, &held) => {
                 "node keeps more than one session in its hold, begun by one start"
             }
-            Some((held, _)) => match self.starts.began_as_by((Some(from), asker), (here, &held)) {
+            Some((held, _)) => match self.starts.began_as_by((from, asker), (here, &held)) {
                 Began::ByIt => return Ok(()),
                 Began::ByAnother => "book of starts says another asked its start",
                 Began::NotKnown => "book of starts keeps no word of who started it",
