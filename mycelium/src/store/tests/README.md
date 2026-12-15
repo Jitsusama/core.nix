@@ -31,6 +31,18 @@ module of its `tests` that shares its helpers:
   is the same sessions in the same order. Of the folders alone, the
   time is the one their file keeps, and a file whose entry says none is
   read as none gone.
+- `refused_at.rs`: when a store says the refusal it keeps of a
+  machine's link was kept. None before one is kept, the time of the
+  keeping while its why stands, each machine's its own, one kept again
+  dated anew over the one before, and none once a link is admitted,
+  from the folders as from the fake by one body of asserts. Of the
+  folders alone, the time is the writing of the file that keeps the
+  why, in whole seconds, the part of a second dropped downward before
+  the epoch as after it and none said past what the count holds, which
+  the count alone holds and no file dated there; a link in that file's
+  place is dated as the file it leads to, which the why is read from,
+  and not at all where it leads to none; and no file is dated that no
+  why is read from, a folder, a file cut short or one of another kind.
 - `removed.rs`: a machine's record taken away. The record alone goes,
   from the folders as from the fake by one body of asserts: the marks
   the node laid under its name stand, a put brings it back, and it is
