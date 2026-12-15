@@ -95,15 +95,17 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 // rings: "let's build it and iterate as we go along". A reply that
 // closed on a question listed its session and rang, so the line that
 // teaches the mark says the mark alone lists, and what goes on it.
-describe("what the away tool teaches of an ask the session can't go on without", () => {
+describe("what the away tool teaches of an ask work can't go on without", () => {
 	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
 		line.includes("a last line starting `Needs you:`"),
 	);
 
-	it("says in one line of its own that the mark is for what it can't go on without", () => {
+	// A session that goes on with other work while one thing waits on
+	// its person marks that one thing, or it would reach no list at all.
+	it("says in one line of its own that the mark is for what work can't go on without, though other work goes on", () => {
 		expect(taught).toHaveLength(1);
 		expect(taught[0]).toMatch(
-			/^When the user is not away and you can't go on without their go, choice or answer, end the reply with a last line starting `Needs you:` /,
+			/^When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a last line starting `Needs you:` /,
 		);
 	});
 
@@ -113,12 +115,12 @@ describe("what the away tool teaches of an ask the session can't go on without",
 		);
 	});
 
-	it("says only the mark lists it, and that a closing question reaches nobody", () => {
+	it("says only the mark lists it, and that a closing question is listed nowhere and rings nothing", () => {
 		expect(taught[0]).toContain(
 			"In a session of theirs only that line lists it as needing them.",
 		);
 		expect(taught[0]).toMatch(
-			/A closing question without it reaches nobody: they read it only when they next come to the session, so close on one only where you go on without its answer\.$/,
+			/A closing question without it is listed nowhere and rings nothing: they read it only when they next come to the session, so close on one only where nothing waits on its answer\.$/,
 		);
 	});
 
@@ -132,7 +134,7 @@ describe("what the away tool teaches of an ask the session can't go on without",
 	});
 
 	// What the line says lists a session is what the code reads as
-	// asking, and what it says reaches nobody is read as asking nothing.
+	// asking, and what it says is listed nowhere is read as asking nothing.
 	it("teaches what the reader takes as asking, and as not", () => {
 		expect(
 			askIn("Both build.\n\nNeeds you: pick the first or the second."),

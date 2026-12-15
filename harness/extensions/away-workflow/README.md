@@ -242,8 +242,9 @@ what the session asked as a line typed to it does, though the reply
 to a pick is not listed as answering you):
 
 - **A line marked `Needs you:`,** which the model is taught to end
-  on when it can't go on without your go, choice or answer, and to
-  say whole: what is being decided, the options, where each leads,
+  on when work of its own can't go on without your go, choice or
+  answer, whether or not other work goes on meanwhile, and to say
+  whole: what is being decided, the options, where each leads,
   which it would choose and what it holds up. It is read for
   certain, whatever the reply's prose (`asking.ts`): in its last two
   paragraphs, so a closing remark under it hides nothing, with what
@@ -322,7 +323,7 @@ to a pick is not listed as answering you):
   session as needing you, rings nothing, and reaches your desktop
   through no notice. The model is taught so in the line that teaches
   the mark: only that line lists it, and a closing question without
-  it reaches nobody. An ask made in plain statements never was read
+  it is listed nowhere and rings nothing. An ask made in plain statements never was read
   either: on 4 December five of six replies that put a deploy's go
   to you ended "say so, and I'll start it" or "Say go and I'll
   start.", and you found out by asking where things were. The mark

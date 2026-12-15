@@ -27,12 +27,13 @@
  * in reach. Joel, 8 December, to a session holding a merge for his
  * word: "fuck, stop blocking on me". So a closing question is read
  * where it is said, in the reply, when he comes to the session, and
- * lists nothing; a question the session can't go on without goes on
- * the mark, which it is taught to say whole. No phrase is matched and
- * no model is asked for a reply that asks in plain statements either,
- * since both would guess, and a list of what needs someone that cries
- * wolf is read by nobody. Such a reply is reached by the mark, and by
- * what its session knows without reading it (`answered.ts`). A
+ * lists nothing; a question some work of the session's can't go on
+ * without goes on the mark, which it is taught to say whole. No
+ * phrase is matched and no model is asked for a reply that asks in
+ * plain statements either, since both would guess, and a list of
+ * what needs someone that cries wolf is read by nobody. Such a reply
+ * is reached by the mark, and by what its session knows without
+ * reading it (`answered.ts`). A
  * `Done:` or `Waiting:` line still says nothing is left for the
  * person, whatever came before it.
  *
