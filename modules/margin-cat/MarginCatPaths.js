@@ -351,6 +351,8 @@ function there(from, to, at) {
 // `cols`, as walk() says.
 function onward(way, to, at) {
     const cols = at.cols ?? [];
+    const legs = way.legs.length;
+    Falls.fallsOn(way, cols, at);
     // On a floating window, it gets off first, or walks its top to a
     // seat on it; a seat on another, it makes for where it gets on.
     const from = { x: way.x, y: way.y };
@@ -358,7 +360,6 @@ function onward(way, to, at) {
     const stays = aboard !== null && aboard === Floats.on(at.floats, to, at);
     const plan = stays ? null : Floats.onto(from, to, cols, at);
     const goal = plan?.via ?? to;
-    const legs = way.legs.length;
     // Off the tops, to or from a window stacked under another, it finds
     // its way there, setting off the way its route first goes.
     if (!stays) {
@@ -479,7 +480,8 @@ function setOffFrom(drawn) {
         drawnIn: drawn?.pose ?? null,
         drawnInto: drawn?.into ?? null,
         drawnAtPace: drawn?.atPace ?? false,
-        drawnPast: drawn?.past ?? 0
+        drawnPast: drawn?.past ?? 0,
+        drawnAboard: drawn?.aboard === true
     };
 }
 

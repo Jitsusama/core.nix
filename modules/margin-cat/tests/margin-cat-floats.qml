@@ -63,6 +63,16 @@ QtObject {
         };
         expect("over it she gathers before she hops down, her walk never ending in a fall",
             gathers(onto), ["crouches", "pouncing", MarginCat.CROUCHES]);
+        // Down on one facing the other way from her seat on it, she turns before she walks
+        // along it: she was mirrored in the one frame, head for tail.
+        const wide = float(560, 300, 120, 100);
+        const back = Paths.walk({ x: 300, y: 7 }, { x: 622, y: 291 }, world({ floats: [wide] }));
+        const turnsOn = last(back, "turns");
+        expect("down on one facing away from her seat she turns before she walks along it",
+            [names(back).slice(-6), last(back, "falls").facing, turnsOn.facing, turnsOn.aboard,
+                [0, 33, 99].map(ms => Paths.frame(back, turnsOn.begins + ms).drawing)],
+            [["crouches", "falls", "lands", "turns", "goes", "settles"], 1, -1, true,
+                ["turnedAbout", "halfTurned", "standing"]]);
         const landed = last(onto, "lands");
         expect("landing a beat longer from past a leap's height",
             landed && Math.round(landed.ends - landed.begins), 2 * MarginCat.LANDS);
@@ -94,6 +104,25 @@ QtObject {
             [names(dropsOff)[0], ends(dropsOff.beats[0]),
                 [0, 66].map(ms => Paths.frame(dropsOff, ms).drawing)],
             ["turns", [760, 591, 760, 591], ["halfTurned", "standing"]]);
+        // Set off again partway down a fall in front of the tiled windows she falls on:
+        // she was shoved clear of the window behind her, crouched, up its face in 140 ms
+        // (Joel, 2026-12-15: "consistent animation speeds, particularly when traveling
+        // over distances").
+        const again = (way, name, to, floats) => {
+            const beat = named(way, name);
+            const drawn = Paths.frame(way, (beat.begins + beat.ends) / 2);
+            const on = Paths.walk({ x: drawn.x, y: drawn.y }, to,
+                world(Object.assign({ hurried: true, floats }, Paths.setOffFrom(drawn))));
+            return [drawn.aboard, names(on).slice(0, 3), ends(on.beats[0]).slice(2),
+                on.beats.slice(0, 2).map(one => one.aboard === true),
+                names(on).includes("shoved")];
+        };
+        expect("set off again as she drops onto one she falls on onto it, never shoved",
+            again(onto, "falls", { x: 900, y: 7 }, [low]),
+            [true, ["falls", "lands", "turns"], [346, 291], [true, true], false]);
+        expect("and as she falls off one's end, on down in front of them to the floor",
+            again(dropsOff, "falls", { x: 760, y: 591 }, [deep]),
+            [true, ["falls", "lands", "shakes"], [692, 792], [true, false], false]);
         expect("never leaping far up because a ledge is nearest",
             names(dropsOff).indexOf("leaps") < 0
                 || dropsOff.beats[names(dropsOff).indexOf("leaps")].to.y > 591 - 32, true);
@@ -575,7 +604,8 @@ QtObject {
         // Set off with nothing drawn yet, as most of the screen's walks are,
         // it faces neither way and strides on from no stride.
         expect("set off with nothing drawn, it carries nothing", Paths.setOffFrom(null),
-            { facing: 0, drawnIn: null, drawnInto: null, drawnAtPace: false, drawnPast: 0 });
+            { facing: 0, drawnIn: null, drawnInto: null, drawnAtPace: false, drawnPast: 0,
+                drawnAboard: false });
         // Stepped into a SHOWN early to stop, a stride counts from where it was
         // first drawn, a cell of its six by its last frame, not from the stop.
         const stopping = Paths.walk({ x: 100, y: 7 }, { x: 639, y: 7 }, world({ hurried: true }));

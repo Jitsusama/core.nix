@@ -319,7 +319,12 @@ function lands(way, plan, strides) {
     }
     way.turn = 0;
     if (Math.abs(plan.to.x - way.x) > 1e-6) {
+        // Down on it facing the other way, she turns before she walks along it.
+        const turns = way.facing === -Math.sign(plan.to.x - way.x);
         way.facing = Math.sign(plan.to.x - way.x);
+        if (turns) {
+            Ways.holds(way, "turns", MarginCat.TURNS);
+        }
         Ways.goes(way, plan.to.x, y);
         Ways.holds(way, "settles", MarginCat.SETTLES);
     }

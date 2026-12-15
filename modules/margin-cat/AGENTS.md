@@ -879,7 +879,8 @@ off it (`Posed.rounds`). And sat on a floating window, her walk along it to wher
 gets off began on her feet in the one frame, with no getting up: she turns there first,
 as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
 she goes on she no longer stands a turn's time for nothing (`MarginCatPaths.js`'s
-`onward()`).
+`onward()`). Hopped down onto one facing away from her seat on it, she turns there too
+before she walks along it (`lands()`).
 
 - Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
 - Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
@@ -959,6 +960,8 @@ she goes on she no longer stands a turn's time for nothing (`MarginCatPaths.js`'
   round, then stands"
 - Held by `margin-cat-floats.qml`: "sat on one she gets up half turned before she walks
   along it, never at once"
+- Held by `margin-cat-floats.qml`: "down on one facing away from her seat she turns before
+  she walks along it"
 - Owed since 2026-12-15: turned back on a window's side as she climbs it she's still
   mirrored head for tail in the one frame; there's no drawing of her between the two.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
@@ -1064,6 +1067,13 @@ there had no room to rise; with every end of it on the screen it has (`ROOM_OVER
 crouches and leaps, and off the end of one standing at the screen's top she hops clear and
 falls. Only a leap with an end over the screen's top is still walked (`cramped()`).
 
+Set off again partway down such a hop, or down a fall off a floating window's end, she's
+in the air in front of the tiled window behind her, and she was shoved clear of it as if
+it had grown into her: crouched, up its face to its top, as far as five of her heights
+in 140 ms. She falls on now, onto the floating window under her or what any fall lands
+on, drawn in front of the windows till she's down, and lands before she goes anywhere
+(`MarginCatFalls.js`'s `fallsOn()`).
+
 Her yarn lay by her paws and she stared straight out at him past it, then a paw was out
 low on it from nowhere and back again. She has her eye on it now, her face turned to it
 and down and her tail's tip twitching (`eyeing`, `eyeingSwish`); her bat brings her paw
@@ -1113,6 +1123,10 @@ after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()
   leaps, never walking the air"
 - Held by `margin-cat-floats.qml`: "onto one standing at the screen's top she leaps, and off
   it she hops clear"
+- Held by `margin-cat-floats.qml`: "set off again as she drops onto one she falls on onto
+  it, never shoved"
+- Held by `margin-cat-floats.qml`: "and as she falls off one's end, on down in front of them
+  to the floor"
 - Held by `margin-cat-games.qml`: "eyeing her yarn her face is turned to it and her tail's
   tip twitches"
 - Held by `margin-cat-games.qml`: "her bat brings her paw up, through and out low, and she
