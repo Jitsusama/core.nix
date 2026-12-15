@@ -423,8 +423,117 @@ async fn a_follow_asked_as_a_session_takes_a_follows_turn_and_no_reads() {
     );
     assert_eq!(
         next(&mut fifth).await,
+        json!({"Err": AS_SESSIONS_BUSY}),
+        "wanted a fifth read refused at once, saying the count of its own kind"
+    );
+}
+
+/// What a read asked as a session is refused with while four asked
+/// so are being answered.
+const AS_SESSIONS_BUSY: &str = "4 asks by sessions over links for a session's entries are \
+                                being answered here already, the most at once: ask again once \
+                                one has ended";
+
+/// What a follow asked as a session is refused with while eight
+/// asked so are being answered.
+const FOLLOWS_AS_SESSIONS_BUSY: &str = "8 asks by sessions over links to follow a session's \
+                                        entries are being answered here already, the most at \
+                                        once: ask without following, and follow again once \
+                                        one has ended";
+
+// An ask made as a session is an agent's, and agents ask in numbers
+// no person does. Counted with the asks its maker makes for the
+// person, four agents reading at once had the person's own read of
+// a session here refused, and the person's four had every agent's.
+// So each kind has four turns of its own, and a fifth of either is
+// refused at once in its own kind's words.
+#[tokio::test]
+async fn reads_asked_as_sessions_and_for_the_person_take_none_of_each_others_turns() {
+    let mut answering = Vec::new();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = made_by_tern(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "sleep 30", &entry("e1"));
+    began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
+    let read = || json!({"session": "s-tern-02"});
+    for nth in 1..=4 {
+        let mut said = asks(&node, (MAKER, true, true), read()).await;
+        assert_eq!(
+            next(&mut said).await,
+            entering(),
+            "wanted read {nth} of the four made for the person answered"
+        );
+        answering.push(said);
+    }
+
+    for nth in 1..=4 {
+        let mut said = asked_as(&node, "s-osprey-01", read()).await;
+        assert_eq!(
+            next(&mut said).await,
+            entering(),
+            "wanted read {nth} asked as a session answered beside the person's four"
+        );
+        answering.push(said);
+    }
+    let mut a_sessions = asked_as(&node, "s-osprey-01", read()).await;
+    let mut the_persons = asks(&node, (MAKER, true, true), read()).await;
+
+    assert_eq!(
+        next(&mut a_sessions).await,
+        json!({"Err": AS_SESSIONS_BUSY}),
+        "wanted a fifth read asked as a session refused in its own kind's words"
+    );
+    assert_eq!(
+        next(&mut the_persons).await,
         json!({"Err": BUSY}),
-        "wanted a fifth read refused at once, saying the count"
+        "wanted a fifth read made for the person refused as it was"
+    );
+}
+
+// A follow holds its turn for as long as it is answered, so the
+// follows agents leave open are bounded apart too: eight asked as
+// sessions stand beside eight made for the person, and a ninth of
+// either is refused in its own kind's words.
+#[tokio::test]
+async fn follows_asked_as_sessions_and_for_the_person_take_none_of_each_others_turns() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = made_by_tern(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "sleep 30", &entry("e1"));
+    began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
+    let follow = || json!({"session": "s-tern-02", "follow": true});
+    let mut answering = Vec::new();
+    for nth in 1..=8 {
+        let mut said = asked_as(&node, "s-osprey-01", follow()).await;
+        assert_eq!(
+            next(&mut said).await,
+            entering(),
+            "wanted follow {nth} of the eight asked as a session answered"
+        );
+        answering.push(said);
+    }
+
+    for nth in 1..=8 {
+        let mut said = asks(&node, (MAKER, true, true), follow()).await;
+        assert_eq!(
+            next(&mut said).await,
+            entering(),
+            "wanted follow {nth} made for the person answered beside the sessions' eight"
+        );
+        answering.push(said);
+    }
+    let mut a_sessions = asked_as(&node, "s-osprey-01", follow()).await;
+    let mut the_persons = asks(&node, (MAKER, true, true), follow()).await;
+
+    assert_eq!(
+        next(&mut a_sessions).await,
+        json!({"Err": FOLLOWS_AS_SESSIONS_BUSY}),
+        "wanted a ninth follow asked as a session refused in its own kind's words"
+    );
+    assert_eq!(
+        next(&mut the_persons).await,
+        json!({"Err": FOLLOWS_BUSY}),
+        "wanted a ninth follow made for the person refused as it was"
     );
 }
 

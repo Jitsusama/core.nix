@@ -591,7 +591,7 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
         before: None,
         lean: false,
     };
-    let turns = Arc::clone(&shared.entries_here);
+    let turns = Arc::clone(&shared.entering.here);
     let answered = tokio::spawn(async move {
         entries::hand_on(&shared, asked, lines, writing).await;
     });
