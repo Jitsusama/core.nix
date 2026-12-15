@@ -7,6 +7,8 @@ use serde_json::json;
 use super::*;
 use crate::record::bidding::Mode;
 
+mod brought;
+
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 const OARS: &str = "https://harbour.example/oars/pull/7";
 
@@ -479,16 +481,20 @@ fn one_a_link_brought_is_kept_only_where_it_was_bid_later_than_the_one_held() {
     let now = at("2026-12-14T15:00:01Z");
     let kept = biddings(dir.path());
     let post = bid(TIDE, Mode::Post, now);
-    assert_eq!(kept.bid(post.clone(), now), Ok(post.clone()), "the first");
+    assert_eq!(
+        kept.bid(post.clone(), "tern", now),
+        Ok(post.clone()),
+        "the first"
+    );
     let told = kept.told();
     let before = bid(TIDE, Mode::Decline, now - SignedDuration::from_secs(1));
     assert_eq!(
-        kept.bid(before, now),
+        kept.bid(before, "tern", now),
         Ok(post.clone()),
         "one bid before the one held took its place"
     );
     assert_eq!(
-        kept.bid(post.clone(), now),
+        kept.bid(post.clone(), "tern", now),
         Ok(post.clone()),
         "the one held, told back, is answered as held"
     );
@@ -497,7 +503,11 @@ fn one_a_link_brought_is_kept_only_where_it_was_bid_later_than_the_one_held() {
         "a watch was told of what changed nothing, so two nodes would tell it for ever"
     );
     let after = bid(TIDE, Mode::Decline, now + SignedDuration::from_secs(1));
-    assert_eq!(kept.bid(after.clone(), now), Ok(after.clone()), "the later");
+    assert_eq!(
+        kept.bid(after.clone(), "tern", now),
+        Ok(after.clone()),
+        "the later"
+    );
     assert!(told.has_changed().expect("it stands"), "no watch was told");
     drop(kept);
     assert_eq!(
@@ -516,7 +526,9 @@ fn one_a_link_brought_from_more_than_300_seconds_ahead_is_not_kept() {
     let kept = biddings(dir.path());
     let told = kept.told();
     let ahead = bid(TIDE, Mode::Post, now + SignedDuration::from_millis(300_001));
-    let refused = kept.bid(ahead, now).expect_err("one bid 300.001 s ahead");
+    let refused = kept
+        .bid(ahead, "tern", now)
+        .expect_err("one bid 300.001 s ahead");
     assert_eq!(refused, Unkept::Ahead);
     assert!(
         refused.to_string().contains("more than 300 seconds past"),
@@ -529,7 +541,7 @@ fn one_a_link_brought_from_more_than_300_seconds_ahead_is_not_kept() {
     );
     let within = bid(TIDE, Mode::Post, now + SignedDuration::from_secs(300));
     assert_eq!(
-        kept.bid(within.clone(), now),
+        kept.bid(within.clone(), "tern", now),
         Ok(within),
         "one bid 300 s ahead, as far as two clocks may differ"
     );
@@ -541,7 +553,11 @@ fn one_a_link_brought_that_lapsed_is_not_kept() {
     let now = at("2026-12-14T15:00:00Z");
     let kept = biddings(dir.path());
     let lapsed = bid(TIDE, Mode::Post, now - STANDS);
-    assert_eq!(kept.bid(lapsed, now), Err(Unkept::Lapsed), "30 days on");
+    assert_eq!(
+        kept.bid(lapsed, "tern", now),
+        Err(Unkept::Lapsed),
+        "30 days on"
+    );
     assert_eq!(of(&kept, TIDE, now), None, "it is held all the same");
     assert!(listed_or_none(dir.path()).is_none(), "a file was written");
 }
@@ -558,7 +574,9 @@ fn one_a_link_brought_while_4096_stand_each_bid_later_is_not_kept() {
     let (kept, change) = full(dir.path(), first);
     let now = first + SignedDuration::from_hours(2);
     let older = bid(OARS, Mode::Post, first - SignedDuration::from_secs(1));
-    let refused = kept.bid(older, now).expect_err("one older than each kept");
+    let refused = kept
+        .bid(older, "tern", now)
+        .expect_err("one older than each kept");
     assert_eq!(refused, Unkept::Crowded);
     assert_eq!(
         refused.to_string(),
@@ -581,7 +599,7 @@ fn one_a_link_brought_that_the_file_cant_take_is_refused_and_the_one_held_stands
     // A folder where the file is first written beside itself: the write fails.
     fs::create_dir(dir.path().join("biddings.json.new")).expect("a folder in its way");
     let refused = kept
-        .bid(bid(TIDE, Mode::Decline, now), now)
+        .bid(bid(TIDE, Mode::Decline, now), "tern", now)
         .expect_err("a decline the file didn't take was answered as kept");
     assert!(
         matches!(&refused, Unkept::Unwritten(why) if why.contains("what it held stands")),
@@ -639,13 +657,21 @@ fn every_bidding_that_stands_is_handed_on_as_the_node_starts_and_each_time_one_i
         Some(&vec![as_laid(&oars), as_laid(&tide)]),
         "every one that stands once another is kept, by its change"
     );
-    let older = kept.bid(bid(TIDE, Mode::Decline, at("2026-12-14T13:00:00Z")), now);
+    let older = kept.bid(
+        bid(TIDE, Mode::Decline, at("2026-12-14T13:00:00Z")),
+        "tern",
+        now,
+    );
     assert_eq!(
         older,
         Ok(tide),
         "one a link brought, bid before the one held"
     );
-    let ahead = kept.bid(bid(OARS, Mode::Post, at("2026-12-14T16:00:00Z")), now);
+    let ahead = kept.bid(
+        bid(OARS, Mode::Post, at("2026-12-14T16:00:00Z")),
+        "tern",
+        now,
+    );
     assert_eq!(ahead, Err(Unkept::Ahead), "one bid an hour past this clock");
     assert_eq!(read().len(), 2, "one not kept and one refused handed on");
 }
