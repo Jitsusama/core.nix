@@ -3641,7 +3641,15 @@ nothing else: a machine heard with room that would rather not by
 another key, as one on its battery, goes before it. It refuses no
 work, so work only it fits goes to it, placed and not past room, and
 no machine is made for the taint; said as `never`, the key refuses as
-any taint does. Work tolerating `cordoned` ranks it as any machine.
+any taint does. Work asked on a cloud machine that says it so, naming
+no machine, is held to the cloud machines in place of that one, which
+refuses it among them: pinned there it would be refused, so it lands
+on another by the order above and never on the person's own, and is
+refused only where no other cloud machine takes it. A worker that
+costs nothing keeps what is asked on it while it is emptied, since
+what was lent with it may be reached from no cloud machine. Work
+tolerating `cordoned` ranks it as any machine and stays where it was
+asked.
 The mark is advice to placement and no guard. A machine says it of
 itself among what it declares, or its maker's marks give it on the
 node that holds them and no other, so two nodes may order one
