@@ -438,7 +438,7 @@ mod tests {
         }
     }
 
-    // A room's session runs below a first process of its own, which
+    // A worker's session runs below a first process of its own, which
     // ends with 128 and the number of the signal that ended its pi: the
     // journal said such a quit as an exit like any other.
     #[test]

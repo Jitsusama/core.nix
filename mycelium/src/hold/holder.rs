@@ -3693,7 +3693,7 @@ mod tests {
         let third = runs_anew(&dir, &mut changes, second).await;
         window.types("echo again $((50 + 5))\r").await;
         window.sees("again 55").await;
-        // As one a room runs ends: its first process says the signal
+        // As one a worker runs ends: its first process says the signal
         // that ended the pi below it in its own exit, as a shell does.
         // Its third quit within the minute, which is all the bound lets
         // start again ([`UNASKED_MOST`]): one more here would park it.
@@ -3991,7 +3991,7 @@ mod tests {
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
         let mut pid = held.pid;
         for run in 1..=UNASKED_MOST {
-            // The first as a room's first process says its signal, which
+            // The first as a worker's first process says its signal, which
             // counts as each does, or the last would start again.
             let code = if run == 1 { 128 + UNASKED_SIGNAL } else { 79 };
             window
@@ -4235,7 +4235,7 @@ mod tests {
             again.pid != 0 && again.pid != held.pid,
             "a key starts it again as a new process"
         );
-        // So does one whose quit a room's first process says as its
+        // So does one whose quit a worker's first process says as its
         // unasked signal: it said it parks, so it isn't started again.
         let below = 128 + UNASKED_SIGNAL;
         let parks = format!("echo then $((20 + 3)); : > \"$MYCELIUM_PARKED\"; exit {below}\r");
@@ -6507,7 +6507,7 @@ mod tests {
             said.contains("gone\\nfor good\"") && said.ends_with("with --folder"),
             "it names the folder, in one line, and how a start names another: {said}"
         );
-        // One closed to the account that holds, as a room's login's home
+        // One closed to the account that holds, as a worker's login's home
         // was to its node's. Root enters any, so it proves nothing there.
         let closed = root.path().join("closed");
         fs::create_dir(&closed).expect("a folder");
