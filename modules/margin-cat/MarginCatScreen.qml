@@ -971,6 +971,8 @@ PanelWindow {
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
             hurried,
+            // The way it sits now, so a walk the other way turns it about first.
+            facedIn: facing,
             height: modelData.height,
             cols: Paths.columns(tiles, 0),
             before: heard.before ? Paths.columns(heard.before, 0) : null,
@@ -1668,7 +1670,9 @@ PanelWindow {
             wide: size,
             tall: size,
             pause,
-            slowdown: Theme.motion.slowdown
+            slowdown: Theme.motion.slowdown,
+            // The way it sits now, so a play the other way turns it about first.
+            facedIn: facing
         };
     }
 

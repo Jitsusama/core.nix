@@ -14,7 +14,7 @@ file helpers the rest share.
 A lend from the ask to its end, in the order it goes:
 
 - `answering.rs`: a lend answered. It is taken in a task of its own for
-  the machine that asked or a room beside it, counted in its day,
+  the machine that asked or a worker beside it, counted in its day,
   carried, charged as it ended and said in one line of the log.
 - `named.rs`: which lend of a lend file is a machine's own.
 - `cuts.rs`: the machines the lend is cut off from, read at every ask,

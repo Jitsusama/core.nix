@@ -319,7 +319,7 @@ async fn a_machine_answers_four_asks_for_entries_over_links_at_once_and_refuses_
     );
     assert_eq!(begun(), 4, "and runs no reader");
     assert_eq!(
-        link.entries_here.available_permits(),
+        link.entering.here.available_permits(),
         entries::HERE_AT_ONCE,
         "and none of the person's own turns here is taken by them"
     );

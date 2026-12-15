@@ -174,6 +174,7 @@ let
     "stretchingDeep"
     "tailSwish"
     "tucked"
+    "turnedAbout"
     "walkingA"
     "walkingAOn"
     "walkingB"

@@ -49,6 +49,34 @@ function open(listing) {
         .filter(one => one.kitty !== "-");
 }
 
+// The ostioles the one address lists (modules/portal/contract, The One
+// Address: the ostioles daemon's `window` records), each as `open` gives
+// one its file says. A file outlives an ostiole killed outright and any
+// program of the login can write one, where the daemon lists only a
+// window whose own socket answers it, so what is raised for a press with
+// no cell to ask a window for is chosen from these (a council,
+// 2026-12-15). One whose terminal says no process has no window to raise.
+function listed(records) {
+    return (Array.isArray(records) ? records : [])
+        .filter(one => one?.kind === "window" && Number.isInteger(one.process)
+            && Number.isInteger(one.terminal))
+        .map(one => ({ pid: String(one.process), kitty: String(one.terminal),
+            cell: typeof one.shows?.address === "string" ? one.shows.address : "" }));
+}
+
+// `then`, run by the first call alone: an answer and the wait for it each
+// end an ask, and whichever comes second finds it ended.
+function once(then) {
+    let ended = false;
+    return answer => {
+        if (ended) {
+            return;
+        }
+        ended = true;
+        then(answer);
+    };
+}
+
 // The ostiole `window` draws, among those `running`, or null where none
 // can be told. A window the launcher opened one in names the cell it
 // opened on (`on`): it is the terminal's one such window, or the one file

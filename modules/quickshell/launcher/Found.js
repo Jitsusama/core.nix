@@ -82,6 +82,23 @@ function foundRecord(found, held, key) {
     return held[key] ?? found.rows[key] ?? null;
 }
 
+// The one key of those found whose row home makes: the one picked most for what's typed
+// (`learned`, by the key a row is made with, which `madeAs` says of a found key), as
+// the launcher puts what was picked before first, else the best found; null where
+// nothing was. Home lists one row of a place's find, so only that one is made there.
+function best(keys, learned, madeAs) {
+    let first = keys[0] ?? null;
+    let most = 0;
+    for (const key of keys) {
+        const weight = learned[madeAs(key)]?.weight ?? 0;
+        if (weight > most) {
+            first = key;
+            most = weight;
+        }
+    }
+    return first;
+}
+
 // Whether a change moves what a search found among: a row placed before
 // it or after, which the daemon must be asked of again. A row served with
 // no order, one a search found that's ahead and so served whole, only
@@ -90,4 +107,14 @@ function foundRecord(found, held, key) {
 function reranks(before, now, moved) {
     const either = new Set(before.concat(now));
     return moved.some(key => either.has(key));
+}
+
+// Whether a place's headline says the things its search finds among changed since the
+// stamp held: its `moved`, the daemon's clock when something it heard last changed them
+// (the seam's Cells), read only for whether it differs, never as more or less, since a
+// daemon begun again may say an earlier one. A headline with none says nothing moved, and
+// the first one heard, with none held, only says where the stamp stands: what was found
+// was asked for no earlier than the watch that says it.
+function stamped(held, said) {
+    return said !== undefined && said !== null && held !== null && said !== held;
 }

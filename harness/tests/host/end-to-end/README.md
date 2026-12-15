@@ -30,8 +30,8 @@ PI_HOST_PACKAGE_DIR=<root> pnpm exec vitest run --project process \
   tests/host/end-to-end/screens.test.ts
 ```
 
-The root is the pi-monorepo folder of the work host's piHostRuntime (its
-lib/node_modules/pi-monorepo), or core's hostedPi.
+The root is the pi-monorepo folder of a pi built with the host's patches
+(its lib/node_modules/pi-monorepo), such as core's hostedPi.
 
 The host asks pi's startup questions as the program does, so a
 conversation in a folder with its own .pi/extensions asks whether to
@@ -414,8 +414,9 @@ parity test (tests/host/parity), on the pi
 `PI_HOST_PACKAGE_DIR` names (a pi-monorepo folder), else on the one under
 the link H2 keeps to the latest piHostRuntime build,
 `$XDG_STATE_HOME/pi-host/runtime`, a GC root. It fails rather than
-skips when neither holds one, since no CI runs these. To make one, `tec
-build //home/joel-gerber/dotfiles:piHostRuntime` and link it there.
+skips when neither holds one, since no CI runs these. To make one, build
+a pi with the host's patches as this machine's own configuration names
+it (core's own, for its checks, is hostedPi) and link it there.
 
 A test run sandboxes every XDG folder, so a check can't see the link
 itself: `pnpm test:host` resolves it in its shell and passes it in as

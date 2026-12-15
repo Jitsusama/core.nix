@@ -295,8 +295,7 @@ and its folder's name), the door finds no row of Code's.
   drawer's Spent Today is read by that function too: the amount its
   page's Today says, what went on its councils and fleets beside it,
   and no fact at all where that Today says no amount; an ended cell's
-  drawer says it though its row doesn't. What rebuilding its context
-  cost is said in the drawer only of a day read. In the costliest lens
+  drawer says it though its row doesn't. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -709,7 +708,16 @@ On a cell's page as the daemon makes it today:
 - Footprint says the processors the cell keeps busy and the memory it
   holds, as Processor and Memory do under it, where its hold was read,
   and "…" where it wasn't; its other figures say "…".
-- Context Rebuilt, Since and A Turn say "…".
+- Context Rebuilt says what spend-watch says rebuilding the cell's
+  context cost today ("$1.20"), read by one function for the page and
+  the cell's drawer. It is "none" where the watch's book of today
+  names the cell and says it in no words, under a cent, and the drawer
+  then holds no such fact. It is "…" of a day the watch didn't read
+  and of a cell its book of today doesn't name: that book holds only
+  cells that spent a cent today, so one running on a plan, or on a
+  machine whose logs weren't brought, may have rebuilt unseen. It
+  says nothing while the screen is shared.
+- Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
@@ -951,8 +959,9 @@ which is kept longest (`keep` 2).
 
 Rent is a reading of now only while its last sample (`seen`) is within
 an hour of the daemon's clock, or up to five minutes ahead of it: the
-file bears no stamp of spend-watch's pass, and a watch that stopped
-leaves its last rate standing. Rent spend-watch marks `unread`, as it
+file bears no stamp of spend-watch's pass, and a watch whose samples
+stopped leaves its last rate standing; nor is any rent of a watch that
+has itself stopped, as its status tells (Health, below). Rent spend-watch marks `unread`, as it
 does on hold or with hours it couldn't sum, is no reading of now
 either, nor is rent whose `hours` hold none, which is how a
 spend-watch built after unread rent was first written and before the
@@ -995,10 +1004,11 @@ the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
 doesn't price is said at its disks' rate alone, which only a note in
 Machines' drawer tells. Rent Today and Rent This Month are
-spend-watch's sums as of its last pass, so for the hour a stopped
-watch's rent still stands, past midnight they are yesterday's and
-last month's. When spend-watch itself stops, the notes are
-its last and say nothing of that; Health's Budgets goes unread then.
+spend-watch's sums as of its last pass, so for the two minutes a
+stopped watch's rent still stands, past midnight they are yesterday's
+and last month's. When spend-watch itself stops, Rent is unread over
+its last notes, which say nothing of that; Health's Budgets goes
+unread then too.
 
 ## Footprint
 
@@ -1071,6 +1081,13 @@ and of its carries: unread until that watch has answered with its
 records, while it is away, and while the machines' watch is. What a
 node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today.
+Starts is asked of the node five seconds after each answer, or after
+five seconds' wait for one: what it last said, to that poll or to Let
+Them Start, is held through one ask it fails and is no reading after a
+second in a row, ten to twenty seconds after its last answer. So a
+node that is up and not answering leaves Starts unread, with
+no step and no row under it, though its watches still stand, until
+its first answer after says it anew.
 Cells is worth a look while a cell is stuck. Queue sums the heavy work
 the reached machines have in hand and is worth a look while work waits
 on a machine short of memory. Starts is worth a look while Joel has
@@ -1130,6 +1147,32 @@ is the age `spend-watch budgets` holds its file to; that command asks
 too that its daemon still listens, which the agents' doesn't, so a
 spend-watch that stops is read as now for up to eleven minutes. A file
 with no allowance declared reads well, saying "none".
+
+Spend-watch's collection bears no stamp of its pass, so what says it
+is today's is the status written beside it (`status.json`), whose
+`heartbeat` moves at each write: as a pass ends, and every half minute
+between passes. The watch runs while a status with another heartbeat
+has landed within two minutes, counted on the machine's running time
+from the read that heard it, as the shell counts it: a sleep stops
+that clock as it stops the watch, and a step of the wall's clock moves
+nothing. The stamp is weighed against the daemon's clock once, at the
+first status the daemon reads: over two minutes old or over five
+ahead, the watch is not known to run until it writes again. A pass
+writes no status until it ends, so a pass over a minute and a half
+reads as a stop until it does, and so does a watch starting, until
+its first pass.
+
+Once the watch has stopped, the collection is as one not written to
+every reader of spend: AI Spend and each cell's spend say "…". Rent
+is said as rent that is no reading of now: "…" over the notes the
+watch left, on Machines and on a machine's page, and Idle's sum is
+withheld over a machine it listed; a collection that held no rent
+says nothing of rent, as before. All of it is said again as a status
+lands. It is judged as either file lands and at each wake of the
+daemon, a minute apart at most. A collection beside which the daemon
+has never read a status is read as before: a running watch writes
+both, and a case that lays one by hand lays no status. A status gone
+after it was read is a watch stopped.
 
 Spec and Asked For are read from the counts cadence's own headlines
 say as data, never from their words: `out` on `head:spec`, how many of
@@ -1282,7 +1325,11 @@ back to Carried.
 
 `head:carried` is named Carried and says how many stand each way, the
 ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
-day of none, when the place holds its headline alone. Carries in a
+day of none, when the place holds its headline alone. It says "…"
+of an empty list until the node's watch of its carries has answered,
+and while that watch or its watch of its machines is away, as Health's
+Carried does: that is then no day of none. A list
+last heard keeps its counts. Carries in a
 state these words don't know are listed, and counted last as so many
 more ("1 arrived · 1 more"); where a day holds only such the headline
 says how many ("1 today").

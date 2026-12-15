@@ -383,7 +383,7 @@ Singleton {
     readonly property string joinEnds: String(Qt.resolvedUrl("join-ends.sh"))
         .replace(/^file:\/\//, "")
     // The window the last Go To opened focused, until niri lists it: its
-    // app id, when it was asked, and the window that had the focus then.
+    // app id, when it was asked, and where his keys were then (keysAt).
     // Only the last, so a later Go To takes the place of an earlier one
     // still opening, which then opens where it was told and no more.
     property var goingTo: null
@@ -392,6 +392,25 @@ Singleton {
     // a Joel who moves the focus himself meanwhile stops it anyway. Cases
     // shorten it to see one too late.
     property int goToPatience: 30000
+    // How many times a surface of the shell's own that he types in, the
+    // launcher's card or the talk line, has taken the keys since the
+    // shell began, and those up now, each by its name with which take
+    // was its: told by the surface as it takes them and as it gives
+    // them back. A count and a level can't say which take is up still,
+    // so a launcher come and gone while the talk line stayed up read as
+    // one taken since. niri says the same of a layer with the keys and
+    // of an empty workspace, so a guard on his focus reads these beside
+    // what niri says.
+    property int layersTaken: 0
+    property var layersUp: []
+    function layerTook(whose) {
+        layersTaken += 1;
+        layersUp = layersUp.filter(one => one.whose !== whose)
+            .concat([{ whose, take: layersTaken }]);
+    }
+    function layerLeft(whose) {
+        layersUp = layersUp.filter(one => one.whose !== whose);
+    }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
     // or it came too late, either of which leaves it where it opened, said.
@@ -401,7 +420,7 @@ Singleton {
             return;
         goingTo = null;
         const waited = Date.now() - going.at;
-        if (Niri.focused !== going.from)
+        if (root.keysWent(going.from))
             Report.say(`Go To's window ${window.id} left where it opened: the focus moved`);
         else if (waited >= goToPatience)
             Report.say(`Go To's window ${window.id} left where it opened: it took ${waited} ms`);
@@ -418,7 +437,7 @@ Singleton {
                 asked.column = into.column;
             Niri.act({ OpenNextWindowOn: asked });
             if (into.focused === true)
-                goingTo = { app: classed, at: Date.now(), from: Niri.focused };
+                goingTo = { app: classed, at: Date.now(), from: root.keysAt() };
         }
         const untold = kind === "pi-spawned" || (placed && into.focused !== true)
             ? ["env", "-u", "XDG_ACTIVATION_TOKEN", "-u", "DESKTOP_STARTUP_ID"] : [];
@@ -1719,7 +1738,7 @@ Singleton {
             console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not asked for again, `
                 + "since the kitty that didn't "
                 + "answer for it may yet draw it");
-            goingTo = { app: named, at: Date.now(), from: Niri.focused };
+            goingTo = { app: named, at: Date.now(), from: root.keysAt() };
             stillSaid = Object.assign({}, stillSaid,
                 { [named]: Object.assign({}, stillSaid[named], { said }) });
             unhosted(said, said?.startedInHost ? "startedStillComing" : "stillComing");
@@ -1729,7 +1748,7 @@ Singleton {
             return false;
         console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not viewed again, since its `
             + "viewer is asked for already");
-        goingTo = { app: named, at: Date.now(), from: Niri.focused };
+        goingTo = { app: named, at: Date.now(), from: root.keysAt() };
         pressedFor = Object.assign({}, pressedFor, { [named]: said });
         unhosted(said, said?.startedInHost ? "startedOpening" : "opening");
         return true;
@@ -4691,42 +4710,91 @@ Singleton {
     // Those the boot before ended and kept come back first, each on its
     // cell where it sat, as his press on the Portal's own row brings them
     // (portalsBack). Else the one he used last is raised, where the desk
-    // can tell one (Ostioles.chosen). Else one is opened naming no cell,
-    // which goes to the first that needs him, else the one he was in last
-    // (the portal's own choice), in a terminal of its own as his press on
-    // its row among Programs opens one: drawn by the sessions' kitty it
-    // would be one more window of a process that draws them all, which no
-    // Go To could then tell from the rest to turn (Ostioles.within). An
-    // answer that never came opens none, being late by then, and is said.
+    // can tell one (Ostioles.chosen) among those the one address lists
+    // (ostiolesAt), never among those a file says: a file outlives an
+    // ostiole killed outright, and raised on its word his press ended in
+    // a bare terminal and no ostiole (a council, 2026-12-15). With no
+    // daemon at that address none is listed, and one is opened. Else one
+    // is opened naming no cell, which goes to the first that needs him,
+    // else the one he was in last (the portal's own choice), in a terminal
+    // of its own as his press on its row among Programs opens one: drawn
+    // by the sessions' kitty it would be one more window of a process that
+    // draws them all, which no Go To could then tell from the rest to
+    // turn (Ostioles.within). An
+    // answer that never came, or one that came after his keys had moved,
+    // raises none and opens none, the keys being his by then, and is said
+    // to the journal; each one his press woke is still a Go To away.
     // The one raised is chosen for no cell at all, never the empty address
     // a Go To would give: by that an ostiole on no cell counted as showing
     // it already, and was raised ahead of the one he used last.
+    // A press while the ostiole of one before it is asked for or still
+    // coming asks nothing again, as a second Go To on a cell doesn't
+    // (ostioleTurning, attaching): a press mid-walk is one the launcher
+    // offers, and before this each opened an ostiole of its own. Once the
+    // one opened has its window a press raises that, the one address not
+    // listing it until its program has begun; closed since, a press asks
+    // afresh.
     function ostioleForAll() {
-        if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
+        const coming = ostioleComing;
+        const fresh = coming !== null && Date.now() - coming.at < viewPatience;
+        if (fresh && coming.came === null)
             return;
-        const windows = ostioleWindows();
-        const opens = () => {
-            Niri.spawn(["kitty"].concat(portalRuns()));
-            console.info("sessions: an ostiole is opened for those his press reopens");
-        };
-        if (!windows.some(window => window.on !== "" || window.opened === "kitty")) {
-            opens();
+        if (fresh && String(coming.came) in Niri.windows) {
+            Niri.act({ FocusWindow: { id: coming.came } });
             return;
         }
-        asksOstiole(ostiolesListed, (listed, text) => {
-            const one = listed < 0 ? null
-                : Ostioles.chosen(Ostioles.open(text), windows, null);
-            if (listed < 0) {
-                console.info("sessions: no ostiole is opened for those his press reopens, "
-                    + "since those open were never listed");
-            } else if (one === null) {
-                opens();
-            } else {
-                Niri.act({ FocusWindow: { id: one.window } });
-                console.info(`sessions: the ostiole in window ${one.window} is raised for `
-                    + "those his press reopens");
-            }
-        });
+        if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
+            return;
+        const asked = { at: Date.now(), from: root.keysAt(), opened: false, came: null,
+            had: Object.keys(Niri.windows) };
+        ostioleComing = asked;
+        const settle = Ostioles.once(answer => root.ostioleSettled(asked, answer));
+        ostiolesAt.find({ ask: "list", kind: "window" }, settle);
+        ostioleLapse.createObject(root, { ask: { lapsed: () => settle(undefined) } });
+    }
+    // The ostiole his Reopen Them All asked for at `asked`, as those open
+    // were listed: `answer` the one address's, null with no daemon there
+    // and undefined where it never answered.
+    function ostioleSettled(asked, answer) {
+        const said = "for those his press reopens";
+        const moved = answer === undefined ? "those open were never listed"
+            : root.keysWent(asked.from) ? "the focus moved since the press" : "";
+        const one = answer === undefined ? null
+            : Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(), null);
+        const runs = portalRuns();
+        if (one !== null && moved === "") {
+            ostioleComing = null;
+            Niri.act({ FocusWindow: { id: one.window } });
+            Report.say(`raised the ostiole in window ${one.window} ${said}`);
+        } else if (one !== null || moved !== "" || runs.length === 0) {
+            ostioleComing = null;
+            Report.say(one !== null
+                ? `left the ostiole in window ${one.window} where it is ${said}: ${moved}`
+                : `opened no ostiole ${said}: ${moved || "no Ostiole is installed"}`);
+        } else {
+            ostioleComing = Object.assign({}, asked, { opened: true });
+            Niri.spawn(["kitty"].concat(runs));
+            Report.say(`opened an ostiole ${said}`);
+        }
+    }
+    // When the ostiole his Reopen Them All ends in was asked for, where
+    // his keys were then and the windows niri listed (`had`); null once
+    // one is raised or none is to come. One opened (`opened`) is coming
+    // until a terminal's window the desk didn't have is listed (`came`,
+    // by portalCame), and is held as the one to raise for as long as a
+    // viewer's window is waited for (viewPatience).
+    property var ostioleComing: null
+    // The one address every ostiole that runs answers at (modules/portal's
+    // contract, The One Address), asked which are open as his Reopen Them
+    // All is pressed. Never watched: a window he types in tells a watcher
+    // a line a second, and nothing is drawn from them here.
+    Daemon {
+        id: ostiolesAt
+
+        socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/ostioles.sock`
+        kind: "window"
+        live: false
+        keptThroughGap: false
     }
     // Each window but kitty's, as it first shows tiled this boot, matched to
     // one kept by its program and title (Places.js's matchOther) and moved
@@ -5020,7 +5088,7 @@ Singleton {
     // where this desk holds the cell. A hosted one whose viewer is asked
     // for already, or may yet come, is left to that viewer, said opening,
     // rather than given an ostiole beside it.
-    function openedOwn(session) {
+    function openedOwn(session, behind) {
         const ostiole = portalRuns().length > 0;
         if (session.presence?.hosted
             && !(root.listedNow(session.window) && root.drawnHere(session.window))) {
@@ -5035,13 +5103,17 @@ Singleton {
             const named = viewerOf(session.presence);
             const listed = listedNamed(named);
             const words = session.attach;
-            if (listed) {
+            if (listed && (behind ?? "") !== "") {
+                // Listed while an ostiole was asked, his keys gone since.
+                Report.say(`left the viewer of ${session.address} where it is, `
+                    + `window ${listed.id}: ${behind}`);
+            } else if (listed) {
                 Niri.act({ FocusWindow: { id: listed.id } });
             } else if (named === "" || !Array.isArray(words) || words.length === 0) {
                 unhosted(session, named === "" ? "unnamed" : "hosted");
                 return false;
             } else if (ostiole && !viewerComing(named) && !stillHeld(named)) {
-                return portalOn(session);
+                return portalOn(session, behind);
             } else if (disowned(named, session)) {
                 return false;
             } else if (!heldBack(session.address, named, session)) {
@@ -5055,7 +5127,7 @@ Singleton {
             return true;
         }
         if (!session.window && !session.kitty && (!session.here || (ostiole && session.held)))
-            return portalOn(session);
+            return portalOn(session, behind);
         if (session.window) {
             Niri.act({ FocusWindow: { id: session.window.id } });
         } else if (session.kitty) {
@@ -5506,8 +5578,10 @@ Singleton {
                 opened: String(window.opened ?? ""), on: portalOpenedOn(window.opened),
                 order: windowsDaemon.held[window.key]?.order ?? window.order ?? 0 }));
     }
-    // The cell an ostiole is being asked to show, "" for none.
+    // The cell an ostiole is being asked to show, "" for none, and where
+    // his keys were as he last pressed for it.
     property string ostioleTurning: ""
+    property var ostioleFrom: null
     function ostioleTurned(session) {
         const runs = portalRuns();
         const address = PiSource.capitals(session.address);
@@ -5515,19 +5589,38 @@ Singleton {
         if (runs.length === 0 || address === "" || root.waking !== ""
             || !windows.some(window => window.on !== "" || window.opened === "kitty"))
             return false;
-        if (ostioleTurning === address)
+        // Where his keys were at the press, since an ostiole may take its
+        // patience to answer: one that answers after they went is left
+        // where it is, and one opened then is opened without them. A press
+        // again while it is asked is the press judged by, as a later Go To
+        // takes an earlier one's place (goingTo); one for another cell
+        // since leaves this one its own.
+        if (ostioleTurning === address) {
+            ostioleFrom = root.keysAt();
             return true;
+        }
         ostioleTurning = address;
+        ostioleFrom = root.keysAt();
+        const from = ostioleFrom;
+        const moved = () => root.keysWent(ostioleTurning === address ? ostioleFrom : from)
+            ? "the focus moved since the press" : "";
         const raised = (one, how) => {
+            const why = moved();
             ostioleTurning = "";
+            if (why !== "") {
+                Report.say(`left the ostiole ${how} ${address} where it is, `
+                    + `window ${one.window}: ${why}`);
+                return;
+            }
             Niri.act({ FocusWindow: { id: one.window } });
             Report.say(`raised the ostiole ${how} ${address}, window ${one.window}`);
         };
         const otherwise = why => {
+            const behind = moved();
             ostioleTurning = "";
             if (why !== "")
                 console.info(`sessions: no ostiole showed ${address} for Go To: ${why}`);
-            openedOwn(session);
+            openedOwn(session, behind);
         };
         asksOstiole(ostiolesListed, (listed, text) => {
             const one = Ostioles.chosen(Ostioles.open(text), windows, address);
@@ -5604,18 +5697,25 @@ Singleton {
     }
     // Where his keys are, for a guard on the focus: the window they
     // were in (Niri.current, which a layer taking the keys leaves as it
-    // was), and whether a layer has them over it, which niri says as no
-    // window focused.
-    function keysIn() {
-        return { window: Niri.current,
+    // was), whether a layer has them over it, which niri says as no
+    // window focused, and how many layers of the shell's own have taken
+    // them so far (layerTook).
+    function keysAt() {
+        return { window: Niri.current, layers: layersTaken,
             layered: Niri.focused === null && Niri.current !== null };
     }
-    // Whether his keys have moved since `from`: to another window, or
-    // into a layer taken since, as the launcher or the talk line he
-    // types in. A layer that had them and gave them back moved nothing.
-    function keysMoved(from) {
-        const now = keysIn();
-        return now.window !== from.window || (now.layered && !from.layered);
+    // Whether his keys went elsewhere since `from`: to another window,
+    // or into a layer taken since that is up still, as the launcher or
+    // the talk line he types in, which the shell's own takes say
+    // wherever he was and niri says of any other over a window. A layer
+    // that had them and gave them back, one up since before the press,
+    // or one of the shell's that came and went since, took them nowhere,
+    // whatever other stays up: a second press through the launcher still
+    // brings its window forward.
+    function keysWent(from) {
+        const now = keysAt();
+        return now.window !== from.window || layersUp.some(one => one.take > from.layers)
+            || (now.layered && !from.layered);
     }
     // `into` with the focus left where it is; with no place, the
     // workspace he is on, since niri opens a window it is told no place
@@ -5633,6 +5733,15 @@ Singleton {
         const named = String(window?.opened ?? "");
         if (aPortalsName(named) && drawnHere(window))
             portalSettled(named);
+        // The ostiole opened for those his Reopen Them All reopens opens
+        // in a terminal of its own under the terminal's name, so the first
+        // window of that name niri didn't list at the press is taken for
+        // it. A terminal of his own opened in that moment is taken for it
+        // instead, and a press inside the wait then raises that one.
+        const coming = ostioleComing;
+        if (coming?.opened === true && coming.came === null && named === "kitty"
+            && !coming.had.includes(String(window.id)))
+            ostioleComing = Object.assign({}, coming, { came: window.id });
     }
     // Nor is one the script says no kitty took (untaken), asked for no
     // later than the script began: his next press asks afresh, as a
@@ -6044,6 +6153,9 @@ Singleton {
     function disowned(named, said) {
         if (!refusedOwn(named))
             return false;
+        // Read ahead of the telling, which opens the launcher to say it:
+        // that launcher is taken since the press, not there at it.
+        const from = root.keysAt();
         unhosted(said, said?.startedInHost ? "startedDisowned" : "disowned");
         // While the script may still answer for the ask whose window came
         // refused, its own may yet come after a stray: this press takes the
@@ -6052,7 +6164,7 @@ Singleton {
         if (Date.now() - (refusedAt[named] ?? 0) < answerPatience) {
             console.info(`sessions: a press of ${named} waits on the refused ask's own window, `
                 + "taking the focus");
-            goingTo = { app: named, at: Date.now(), from: Niri.focused };
+            goingTo = { app: named, at: Date.now(), from };
             disownedSaid = Object.assign({}, disownedSaid, { [named]: said });
             // Where the kitty didn't answer for it, the press is the one held
             // too, as heldBack's is, so a kitty started since or the window
@@ -7834,7 +7946,7 @@ Singleton {
     // of its own opens beside, whichever the node tells first, its answer
     // or the cell running; a wake refused puts that ask back. The ostiole
     // takes the focus only where his keys have not moved since the press
-    // (keysMoved): a layer that had them and gave them back, as the talk
+    // (keysWent): a layer that had them and gave them back, as the talk
     // line does, moved nothing, and one taken since, which he types in,
     // did,
     // and the answer came within a Go To's wait (goToPatience): else it
@@ -7899,7 +8011,7 @@ Singleton {
         if (askedBefore)
             marks(false);
         const sent = Date.now();
-        const from = root.keysIn();
+        const from = root.keysAt();
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (reopensUnwoken(session, answer, shown === "walk")
                 || !steered(upper, answer, "wake")) {
@@ -7912,7 +8024,7 @@ Singleton {
             const waited = Date.now() - sent;
             portalOn(session, waited >= goToPatience
                 ? `its wake answered ${Math.round(waited / 1000)} s after the press`
-                : root.keysMoved(from) ? "the focus moved since the press" : "");
+                : root.keysWent(from) ? "the focus moved since the press" : "");
         });
     }
     // Reopens where it left off one parked here that the node says no
