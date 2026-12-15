@@ -7768,13 +7768,15 @@ Scope {
     function toldNot(name, act, why) {
         walkRefused(why);
         const said = Becoming.notDone(Words.field.becoming, name, act, why);
-        toldThat(said.what, said.why);
+        toldThat(said.what, said.why, said.named);
     }
 
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
-    // mark beside it in the alert, why muted.
-    function toldThat(what, why) {
-        tellOnOpen(failedTold(what, why), true, what);
+    // mark beside it in the alert, why muted. `named` is how many words
+    // `what` opens with that name the thing, for the foot's cut, and left
+    // out where it names none.
+    function toldThat(what, why, named) {
+        tellOnOpen(failedTold(what, why, named), true, what);
     }
     // As toldThat, but beside what the opening said, where the foot says
     // it still (tellBeside).
@@ -7786,17 +7788,17 @@ Scope {
     // it runs or later, shows the refusal rather than its done word: one
     // said as it runs leaves operatorTells silent for that act (failedFor),
     // and one said later clears the word.
-    function failedTold(what, why) {
+    function failedTold(what, why, named) {
         failedNow();
-        return failedWords(what, why);
+        return failedWords(what, why, named);
     }
     function failedNow() {
         operatorSaid = null;
         failedFor = actsBegun;
     }
     // The words a failure is said in, which touch nothing the foot says now.
-    function failedWords(what, why) {
-        return Becoming.told({ mark: Theme.glyph.failed, what, why },
+    function failedWords(what, why, named) {
+        return Becoming.told({ mark: Theme.glyph.failed, what, why, named },
             { what: Theme.alert, why: Theme.muted });
     }
     // Says where words in the field came from, which nothing failed, and
@@ -19970,8 +19972,15 @@ Scope {
                                 kept = keptNow;
                         }
                         Component.onCompleted: kept = keptNow ?? []
+                        // A tell's place is as wide as what's drawn in it,
+                        // which a cut may have shortened (kept): held as
+                        // wide as the tell said whole, a why cut to fit
+                        // freed no room, and what stood before it stayed
+                        // where the whole why had pushed it, over the facts.
+                        readonly property var drawnFirst: loose && kept.length > 0 ? kept[0]
+                            : told[0] ?? ["", ""]
                         readonly property real returnPlace: told.length === 0 ? 0
-                            : loose ? statusLine.keys.advance(told[0][0], told[0][1])
+                            : loose ? statusLine.keys.advance(drawnFirst[0], drawnFirst[1])
                             : root.returnPlace(told[0])
                         // Where Return's place starts, which holds still.
                         readonly property real returnAt: width - card.inset - returnPlace
