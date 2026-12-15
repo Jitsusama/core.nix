@@ -61,6 +61,9 @@ area, each a module of `tests.rs` that shares its helpers:
   up or five seconds, one glimpse out a session and none begun within
   two seconds of the last, four read at once, and the log's one line
   for each kind of refusal.
+- `glimpse_listed.rs`: what a refusal of a glimpse lists of the
+  daemons or kinds its node was given: the first four, fewer where
+  four would pass 240 letters, and how many more.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
