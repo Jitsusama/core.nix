@@ -385,14 +385,17 @@ ShellRoot {
             walk();
         }
 
-        // Whether a walk stops on its trail's end, short of the row it
-        // names as its end, as one whose page has gone does.
-        property bool stopsShort: false
+        // Where a walk stops: "short" on its trail's end, short of the row
+        // it names as its end, as one whose page has gone does; "still"
+        // on the steps he pressed it from; and nowhere, by default.
+        property string stops: ""
 
         function walkTo(spot) {
             walked = spot;
+            if (stops === "still")
+                return;
             held = spot.trail.map(id => ({ row: { key: id } }));
-            if (spot.onto && !stopsShort)
+            if (spot.onto && stops === "")
                 enter(spot.onto);
         }
 
@@ -922,19 +925,34 @@ ShellRoot {
         const wreck = named(places.search("reef").rows, "Reef Wreck");
         theLauncher.walked = null;
         theLauncher.left = { typed: "reef" };
-        // A walk that stops short of the page: it stands on a step of the
-        // trail, which a walk that kept his steps shares with the way back.
-        theLauncher.stopsShort = true;
-        const stayed = wreck.run();
+        // A walk that stops short of the page having moved him: it stands on a step
+        // of the trail, which a walk that kept his steps shares with the way back.
+        const offered = key => places.rowsOf("cells").some(row => row.key === key);
+        theLauncher.stops = "short";
+        theLauncher.tagsBack = [];
+        const moved = places.through(wreck, "cells", true);
         const short = theLauncher.held[theLauncher.held.length - 1];
-        Expect.same("a walk that stops short of its page answers that it stayed and marks no "
-            + "step with where he came from; and the part he stands in offers no page "
-            + "he never reached",
-            [stayed, short?.row.key, short?.came,
-                places.rowsOf("cells").some(row => row.key === wreck.key)],
-            [false, "row:mycelium:cells", undefined, false]);
-        theLauncher.stopsShort = false;
+        Expect.same("a walk that stops short of its page having moved him answers that it "
+            + "went and keeps where it was pressed, so a way back stands; it marks no step "
+            + "with where he came from, and the part he stands in offers no page he never "
+            + "reached", [moved, theLauncher.tagsBack.length, short?.row.key, short?.came,
+                offered(wreck.key)], [true, 1, "row:mycelium:cells", undefined, false]);
+        theLauncher.stops = "still";
+        theLauncher.tagsBack = [];
+        Expect.same("one that moves him nowhere answers that it stayed and keeps no way back",
+            [places.through(wreck, "cells", true), theLauncher.tagsBack.length,
+                offered(wreck.key)], [false, 0, false]);
+        theLauncher.stops = "";
         Expect.same("and one that reaches it answers that it went", wreck.run(), true);
+        // A press that stays under a part that held a door leaves that door standing.
+        theLauncher.stops = "still";
+        const stray = Object.assign({}, wreck, { key: "cell:STRAY1" });
+        Expect.same("a press that stays under a part holding a door he stands on leaves that "
+            + "door the part's", [places.through(stray, "cells", false), offered("cell:STRAY1"),
+                offered(wreck.key)], [false, false, true]);
+        theLauncher.stops = "";
+        theLauncher.walked = null;
+        wreck.run();
         const landed = theLauncher.held[theLauncher.held.length - 1];
         Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",
             [theLauncher.walked?.trail, landed?.row.key,

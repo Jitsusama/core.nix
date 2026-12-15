@@ -10,8 +10,9 @@
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which
   lands under that thing's part of the top by a walk that ends in its page, answers
   whether it went, and keeps where Return was pressed, one whose row is served no more
-  or whose walk stops short of its page answering that it stayed, marking no step and
-  leaving its part offering no page never reached; the place left is
+  or whose walk moves him nowhere answering that it stayed, and a walk that stops short
+  of its page marking no step, keeping its way back where it moved him and leaving its
+  part's door as it stood before the press; the place left is
   watched no more though its rows are kept; a search is the daemon's, a cell no watch serves
   among what it found; a shut launcher watches Home's one record, paced; and Health at the
   top as the launcher opens again, and Spec in Health stepped into again, each first answered

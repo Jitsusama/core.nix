@@ -299,8 +299,9 @@ Provider {
         const door = provider.machineDoor;
         if (door === null || !provider.inMachine)
             return;
-        const stale = one => one.key === door.key && (one.side !== door.side
-            || JSON.stringify(one.sideItems) !== JSON.stringify(door.sideItems));
+        // By its side's items alone, which its side is worded from.
+        const said = JSON.stringify(door.sideItems);
+        const stale = one => one.key === door.key && JSON.stringify(one.sideItems) !== said;
         if ((provider.launcher.held ?? []).some(step => (step.rows ?? []).some(stale)))
             provider.sided(Object.assign({}, door));
     }

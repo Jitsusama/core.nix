@@ -1066,10 +1066,13 @@ Scope {
                 else
                     kept[part] = was;
             }
-            return false;
-        }
-        if ((came.here?.typed ?? "") !== "" && stood !== came.held)
+            // Still on the steps he pressed it from, the press stayed; moved to a step
+            // short of the page, it went, and its way back is kept as any walk's is.
+            if (stood === came.held)
+                return false;
+        } else if ((came.here?.typed ?? "") !== "" && stood !== came.held) {
             stood[stood.length - 1].came = came;
+        }
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
         return true;

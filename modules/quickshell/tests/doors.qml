@@ -588,7 +588,6 @@ ShellRoot {
         doors.repositoryDoor(gone);
         root.stepsInCode = theLauncher.held;
         theLauncher.held = [];
-        root.moved = 0;
         wait("a stamp dropped out of Code");
     }
     // The steps he held in Code, to step back into.
@@ -715,7 +714,8 @@ ShellRoot {
         // A step kept for the way back: it lists the row it was last handed,
         // which says the figure of the watch before.
         theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
-            rows: [{ key: "cells:here", side: root.harbour }] }];
+            rows: [{ key: "cells:here", side: root.harbour,
+                    sideItems: [{ said: root.harbour }] }] }];
         Expect.same("back in Machine, Cells stands at once where it was known, unread",
             doors.things.map(door => [door.key, door.side]), [["cells:here", "\u2026"]]);
         wait("Machine's door read again");
@@ -743,9 +743,10 @@ ShellRoot {
         root.answering = false;
         root.sidedThen = root.sided.length;
         theLauncher.held = [];
-        // Stepped into afresh: the step made lists the door itself.
+        // Stepped into afresh: the step made lists the door as it stands, here a row
+        // made anew that says the same, so what it says is weighed and not which row it is.
         theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
-            rows: [doors.things[0]] }];
+            rows: [Object.assign({}, doors.things[0])] }];
         wait("Machine's door with nobody answering");
     }
 
