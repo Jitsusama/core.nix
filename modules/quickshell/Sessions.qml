@@ -7681,7 +7681,10 @@ Singleton {
     // unasked as the wake is sent, an earlier ask of it too, so no window
     // of its own opens beside, whichever the node tells first, its answer
     // or the cell running; a wake refused puts that ask back. The ostiole
-    // takes the focus only where it is still where it was at the press
+    // takes the focus only where it is still where it was at the press,
+    // read as the window the keys were in (Niri.current), which a layer
+    // taking the keys and giving them back, as the talk line does, leaves
+    // as it was,
     // and the answer came within a Go To's wait (goToPatience): else it
     // opens without the focus, said to the journal, since he went on to
     // other work and a press is never met with nothing. One no
@@ -7740,7 +7743,7 @@ Singleton {
         if (askedBefore)
             marks(false);
         const sent = Date.now();
-        const from = Niri.focused;
+        const from = Niri.current;
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (reopensUnwoken(session, answer) || !steered(upper, answer, "wake")) {
                 if (askedBefore && keptPlaces[id] !== undefined)
@@ -7752,7 +7755,7 @@ Singleton {
             const waited = Date.now() - sent;
             portalOn(session, waited >= goToPatience
                 ? `its wake answered ${Math.round(waited / 1000)} s after the press`
-                : Niri.focused !== from ? "the focus moved since the press" : "");
+                : Niri.current !== from ? "the focus moved since the press" : "");
         });
     }
     // Reopens where it left off one parked here that the node says no
