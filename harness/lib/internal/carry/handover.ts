@@ -107,6 +107,15 @@ export interface Handover {
 	 * through {@link sizeIn}, which takes such a one for none.
 	 */
 	readonly sizes?: unknown;
+	/**
+	 * What of its quest's scratch came with it, in one archive beside
+	 * the done file, and what stayed (scratch-packed.ts); absent from
+	 * older harnesses, from trees no session held and where the scratch
+	 * held nothing. It is not judged with the rest, so one that doesn't
+	 * hold up never turns the done file away: the machine it lands on
+	 * reads it through scratch-laid.ts's `archiveNamedIn`.
+	 */
+	readonly scratch?: unknown;
 }
 
 /**

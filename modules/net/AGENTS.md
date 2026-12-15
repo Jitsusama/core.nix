@@ -292,7 +292,8 @@ opens itself, which never took a proxy.
   carries `app`, the app's id and name; none while it shows an input or
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
-  which keeps the last look for the next and is said once a cause. A TV
+  which keeps the last look for the next and is said once a cause; its
+  `apps` stay those the last look found through such a minute. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -436,10 +437,10 @@ stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
 or standby, as it says it while answering, its apps, and its volume,
-remote and input keys, each a word `press` takes. Its apps are those its
-screen's look found it owning to, named from `src/television/apps.txt`,
-with the one on its screen; none before it owned to one, since until
-then what the look holds is a cut-short sweep's asks. A set point's bounds are what
+remote and input keys, each a word `press` takes. Its apps are those it
+answered as an app at a look, named from `src/television/apps.txt`,
+with the one on its screen; never an ask a slow or refusing TV left to
+make again, which a sweep cut short holds. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
@@ -485,7 +486,10 @@ changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set. Without that the
+holds no thermostat there; and a TV's power as set or an app opened or
+closed, made to the TV as served when the act ends rather than as the
+act found it, so a round served while the act ran keeps what it read,
+and a TV a round no longer holds isn't put back. Without that the
 launcher, which holds the row drawn as it will stand for five seconds,
 would put a change that worked back until the next minute's round. Each
 answers `done` or an error whose `said` the row shows, with why where

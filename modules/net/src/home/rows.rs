@@ -5,7 +5,8 @@
 //! (src/home/act.rs); and a row for each key a TV's rows press, its volume
 //! up and down, play and pause, the rest of its remote waiting for a
 //! surface of the launcher's own. A value or a key found from outside says
-//! whose it is in its note. Every word is the launcher's own, handed to the
+//! whose it is in its note, and every row is a thing of its own, which the
+//! launcher keys it by, so no two devices share one. Every word is the launcher's own, handed to the
 //! daemon (src/home/words.rs), and no row reads the clock: when a device
 //! was read goes as a time the shell words.
 
@@ -86,6 +87,20 @@ fn key(place: &Place, more: &[&str]) -> String {
         .fold("row".to_owned(), |key, part| format!("{key}:{part}"))
 }
 
+/// The thing a row is, its own: `lead`, the device's id, then each of
+/// `more`. The launcher keys a row it makes by its thing, holds a change
+/// drawn on it by that key and learns what is picked by it, so two
+/// thermostats, or two levels of a set point, are never one row; the id
+/// is the device's, which never moves, as a leased address can. A value's,
+/// a key's and an app's lead with their verb, since the launcher draws a
+/// row whose thing opens `verb:` as something to do. What a row is said
+/// as is its kind's thing's words, below, never this.
+fn own(lead: &str, place: &Place, more: &[&str]) -> String {
+    std::iter::once(place.device)
+        .chain(more.iter().copied())
+        .fold(lead.to_owned(), |thing, part| format!("{thing}:{part}"))
+}
+
 /// The words' thing a device of this kind is.
 const fn thing(kind: Kind) -> &'static str {
     match kind {
@@ -146,7 +161,7 @@ fn own_row(
     }
     json!({
         "key": key(place, &[]),
-        "thing": thing,
+        "thing": own(PLACE, place, &[]),
         "place": PLACE,
         "kind": place.kind.word(),
         "name": place.name,
@@ -196,7 +211,9 @@ fn set_to(place: &Place, words: &Words) -> Option<String> {
     let thing = thing(place.kind);
     let point = |name: &str| {
         place.controls.iter().find_map(|control| match control {
-            Control::Number { name: own, now, .. } if *own == name => *now,
+            Control::Number {
+                name: called, now, ..
+            } if *called == name => *now,
             _ => None,
         })
     };
@@ -349,7 +366,7 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
             let (_, verb) = PRESSES.iter().find(|(pressed, _)| pressed == typed)?;
             Some(json!({
                 "key": key(place, &[typed]),
-                "thing": verb,
+                "thing": own(verb, place, &[]),
                 "place": PLACE,
                 "kind": "press",
                 "name": words.name(verb, &[]),
@@ -415,7 +432,7 @@ fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words)
                 .collect();
             json!({
                 "key": key(place, &["apps", &app.id]),
-                "thing": "home:app",
+                "thing": own(OPEN, place, &[&app.id]),
                 "place": PLACE,
                 "kind": "app",
                 "name": app.name,
@@ -495,13 +512,12 @@ fn control_row(place: &Place, control: &Control, to: Option<&str>, words: &Words
         Control::Keys { name, .. } => (*name, None),
         Control::Apps { name, apps, now } => (*name, apps_side(place, apps, now.as_deref(), words)),
     };
-    let thing = format!("home:{name}");
     json!({
         "key": key(place, &[name]),
-        "thing": thing,
+        "thing": own(PLACE, place, &[name]),
         "place": PLACE,
         "kind": "control",
-        "name": words.name(&thing, &[]),
+        "name": words.name(&format!("home:{name}"), &[]),
         "hue": "machine",
         "parent": key(place, &[]),
         "depth": 1,
@@ -520,16 +536,11 @@ fn value_row(
     chosen: bool,
     words: &Words,
 ) -> Value {
-    let (thing, named) = match control {
+    let named = match control {
         Control::Choice { .. } | Control::Keys { .. } | Control::Apps { .. } => {
-            let thing = format!("home:{name}:{value}");
-            let named = words.name(&thing, &[]);
-            (thing, named)
+            words.name(&format!("home:{name}:{value}"), &[])
         }
-        Control::Number { .. } => (
-            SET.to_owned(),
-            degrees(words, value.parse().unwrap_or_default()),
-        ),
+        Control::Number { .. } => degrees(words, value.parse().unwrap_or_default()),
     };
     let side: Vec<Value> = chosen
         .then(|| json!({"said": words.said("home:mode", "chosen", &[])}))
@@ -537,7 +548,7 @@ fn value_row(
         .collect();
     json!({
         "key": key(place, &[name, value]),
-        "thing": thing,
+        "thing": own(SET, place, &[name, value]),
         "place": PLACE,
         "kind": "choice",
         "name": named,

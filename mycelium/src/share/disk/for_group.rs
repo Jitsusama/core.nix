@@ -13,7 +13,9 @@
 //! gives it the same where it stands as a link first says its
 //! quest ([`Quest::give_group`]): a change of mode alone, with no
 //! byte written and no time of writing moved, so nothing crosses
-//! for it.
+//! for it. A file that lacks it and is left as it was is one those
+//! sessions still can't write, so what the walk found is said whole
+//! ([`Walked::said`]): how many it gave, how many it left and why.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,6 +24,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{Mode, OFlags};
+use rustix::io::Errno;
 
 use super::{PERMISSIONS, Quest};
 
@@ -61,21 +64,20 @@ const fn worked_in(folder: u32) -> bool {
 impl Quest {
     /// Gives its folder's group what its mode gives its owner to
     /// each file of this quest this machine carries that lies in a
-    /// folder its group works in and lacks it, and answers how many
-    /// it gave. One stat a folder, and one open and one stat a file
-    /// in a folder its group works in. A file this account may not
-    /// open or change, as one a session wrote, is passed over, and
-    /// is tried again as the next link first says the quest. It
-    /// holds neither the quest's lock nor its ledger: it reads and
-    /// writes no byte of a file.
-    ///
-    /// # Errors
-    ///
-    /// Where a folder of the quest can't be walked.
-    pub fn give_group(&self) -> io::Result<usize> {
+    /// folder its group works in and lacks it, and answers what it
+    /// found: how many it gave, how many it left and why. One stat
+    /// a folder and one a file in a folder its group works in, with
+    /// one open and one stat more of a file that lacks it. A file
+    /// this account may not open or change, or one with a second
+    /// name, is left and counted, and is tried again the next time
+    /// a link first says the quest. It holds neither the quest's
+    /// lock nor its ledger: it reads and writes no byte of a file.
+    /// Where a folder of the quest can't be walked it ends there,
+    /// and says so with what it found until then.
+    pub(in crate::share) fn give_group(&self) -> Walked {
         let mut stand: BTreeMap<PathBuf, u32> = BTreeMap::new();
-        let mut given = 0;
-        self.each_file(&mut |shared| {
+        let mut found = Walked::default();
+        let walked = self.each_file(&mut |shared| {
             let path = self.path_of(&shared)?;
             let Some(folder) = path.parent() else {
                 return Ok(());
@@ -83,36 +85,171 @@ impl Quest {
             let known = stand.get(folder).copied();
             let stands = known.unwrap_or_else(|| stands_at(folder));
             stand.insert(folder.to_path_buf(), stands);
-            if worked_in(stands) && gave(&path, stands) {
-                given += 1;
+            if worked_in(stands) {
+                found.count(gave(&path, stands));
             }
             Ok(())
-        })?;
-        Ok(given)
+        });
+        found.cut = walked.err().map(|error| error.to_string());
+        found
     }
 }
 
-/// Whether the file at `path`, in a folder whose mode is `folder`,
-/// lacked what its group is given there and was given it. It is
-/// opened never through a link, and what was opened is what is
-/// judged and changed, so a link put in a file's place meanwhile
-/// gives nothing to what it points at. A file with more names than
-/// one is passed over: a mode changed by one name is changed under
-/// every other, wherever those are.
-fn gave(path: &Path, folder: u32) -> bool {
-    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let Ok(opened) = rustix::fs::open(path, flags, Mode::empty()) else {
-        return false;
-    };
-    let file = fs::File::from(opened);
-    let Ok(held) = file.metadata() else {
-        return false;
-    };
+/// What a walk over a quest's files found of those an older build
+/// laid ([`Quest::give_group`]).
+#[derive(Debug, Default)]
+pub(in crate::share) struct Walked {
+    /// How many lacked what their folder's group is given and were
+    /// given it.
+    given: usize,
+    /// How many lack it and have a second name.
+    named_twice: usize,
+    /// Those that lack it and couldn't be opened.
+    unopened: Refused,
+    /// Those that lack it and whose mode couldn't be changed.
+    unchanged: Refused,
+    /// Why the walk ended before its last file, where it did.
+    cut: Option<String>,
+}
+
+/// The files the system refused a walk, and why it refused the
+/// first.
+#[derive(Debug, Default)]
+struct Refused {
+    /// How many.
+    files: usize,
+    /// The first one's error, in the system's words.
+    first: Option<String>,
+}
+
+impl Refused {
+    /// Counts one more, refused with `error`.
+    fn count(&mut self, error: &io::Error) {
+        self.files += 1;
+        if self.first.is_none() {
+            self.first = Some(error.to_string());
+        }
+    }
+
+    /// What the log is told of them, by what `this_account` could
+    /// not do; none where there are none.
+    fn said(&self, this_account: &str) -> Option<String> {
+        let first = self.first.as_ref()?;
+        let files = self.files;
+        Some(format!(
+            "{files} this account could not {this_account}, the first because: {first}"
+        ))
+    }
+}
+
+impl Walked {
+    /// Counts what became of one file.
+    fn count(&mut self, gave: Gave) {
+        match gave {
+            Gave::Given => self.given += 1,
+            Gave::Whole => {}
+            Gave::NamedTwice => self.named_twice += 1,
+            Gave::Unopened(error) => self.unopened.count(&error),
+            Gave::Unchanged(error) => self.unchanged.count(&error),
+        }
+    }
+
+    /// What the log is told of quest `id`: on how many files its
+    /// folder's group was given what the owner has, how many that
+    /// lack it were left as they were and why, and that the walk
+    /// ended early where it did. None where no file was given, none
+    /// was left and the walk reached its end: a walk that found
+    /// nothing to do has nothing a reader acts on.
+    pub(in crate::share) fn said(&self, id: &str) -> Option<String> {
+        let left = self.named_twice + self.unopened.files + self.unchanged.files;
+        if self.given == 0 && left == 0 && self.cut.is_none() {
+            return None;
+        }
+        let twice = self.named_twice;
+        let named = (twice > 0).then(|| format!("{twice} with a second name"));
+        let why = [
+            named,
+            self.unopened.said("open"),
+            self.unchanged.said("change"),
+        ];
+        let why: Vec<String> = why.into_iter().flatten().collect();
+        let left = if left > 0 {
+            format!(
+                ", and {left} that lack it are left as they were: {}; each is tried again \
+                 the next time a link first says the quest",
+                why.join("; ")
+            )
+        } else {
+            String::new()
+        };
+        let cut = self.cut.as_ref().map_or_else(String::new, |error| {
+            format!("; the walk of its files ended early, so more may lack it: {error}")
+        });
+        let given = self.given;
+        Some(format!(
+            "{id}: the folder's group is now given what the owner has on {given} of the \
+             files laid here earlier{left}{cut}"
+        ))
+    }
+}
+
+/// What became of one file a walk judged.
+enum Gave {
+    /// It lacked what its folder's group is given and was given it.
+    Given,
+    /// It lacks nothing, is no plain file or is there no longer.
+    Whole,
+    /// It lacks it and has a second name: a mode changed by one
+    /// name is changed under every other, wherever those are.
+    NamedTwice,
+    /// It lacks it and couldn't be opened.
+    Unopened(io::Error),
+    /// It lacks it and its mode couldn't be changed.
+    Unchanged(io::Error),
+}
+
+/// The mode a plain file `held` so would stand at, given what it
+/// lacks in a folder whose mode is `folder`; none where it lacks
+/// nothing or is no plain file.
+fn lacked(held: &fs::Metadata, folder: u32) -> Option<u32> {
     let mode = held.permissions().mode() & PERMISSIONS;
     let wanted = laid_in(folder, mode);
-    let lacks = held.is_file() && held.nlink() == 1 && wanted != mode;
-    lacks
-        && file
-            .set_permissions(fs::Permissions::from_mode(wanted))
-            .is_ok()
+    (held.is_file() && wanted != mode).then_some(wanted)
+}
+
+/// Gives the file at `path`, in a folder whose mode is `folder`,
+/// what its group is given there where it lacks it, and answers
+/// what became of it. It is judged first by its name, never
+/// through a link, so a file that lacks nothing is not opened;
+/// then opened, never through a link, and what was opened is what
+/// is judged again and changed, so a link put in a file's place
+/// meanwhile gives nothing to what it points at.
+fn gave(path: &Path, folder: u32) -> Gave {
+    match fs::symlink_metadata(path) {
+        Ok(held) if lacked(&held, folder).is_some() => {}
+        Ok(_) => return Gave::Whole,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Gave::Whole,
+        Err(error) => return Gave::Unopened(error),
+    }
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let file = match rustix::fs::open(path, flags, Mode::empty()) {
+        Ok(opened) => fs::File::from(opened),
+        // Gone, or a link put in its place, since it was judged.
+        Err(error) if [Errno::NOENT, Errno::LOOP].contains(&error) => return Gave::Whole,
+        Err(error) => return Gave::Unopened(error.into()),
+    };
+    let held = match file.metadata() {
+        Ok(held) => held,
+        Err(error) => return Gave::Unopened(error),
+    };
+    let Some(wanted) = lacked(&held, folder) else {
+        return Gave::Whole;
+    };
+    if held.nlink() != 1 {
+        return Gave::NamedTwice;
+    }
+    match file.set_permissions(fs::Permissions::from_mode(wanted)) {
+        Ok(()) => Gave::Given,
+        Err(error) => Gave::Unchanged(error),
+    }
 }

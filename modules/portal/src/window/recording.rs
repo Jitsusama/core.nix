@@ -296,6 +296,8 @@ impl<Out: Write> Window<Out> {
                         let why = why.to_owned();
                         self.modes.note = Some(vec![format!("nothing {kept}"), why]);
                     }
+                    // A session that ended hears nothing (rejoined.rs).
+                    None if self.joins_nothing() => self.says_it_ended(),
                     None => rest.push(Does::Send(bytes)),
                 },
                 other => rest.push(other),

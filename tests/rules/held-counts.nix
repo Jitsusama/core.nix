@@ -424,6 +424,13 @@
 # summed up by nothing, which only a daemon started again beside the
 # calls it wrote shows, its stand-in model and notices with it: VM
 # tests' lines rose by 39, and what is held by as many, to 49230.
+# Root making the call summarizer's room for an account that asks at a
+# socket is proven by no smaller test: who may connect, the tree's root
+# giving cache from its active list while a floored group's stays, a
+# round's rest, one making at a time, a flood of connections and the
+# asking ending with its caller are a kernel's cgroups, a socket's unit
+# and two accounts together: VM tests' lines rose by 248, and what is
+# held by as many, to 49478.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -444,7 +451,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49230;
+    vm-test-lines = 49478;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
