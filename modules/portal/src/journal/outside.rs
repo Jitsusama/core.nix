@@ -11,7 +11,9 @@ use crate::door;
 impl Journal {
     /// Says that the cell at `address` was asked for at the door by
     /// the process `by`, where the socket said which, and why it
-    /// wasn't shown where the window `refused`.
+    /// wasn't shown where the window `refused`. An ask the window
+    /// heard too late refused nothing, and its caller was told the
+    /// window didn't answer: it is said as unanswered here too.
     pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&door::Refusal>) {
         let address = kept(address);
         let name = by.and_then(door::called).unwrap_or_default();
@@ -20,10 +22,15 @@ impl Journal {
             Some(pid) => format!("{} ({pid})", kept(&name)),
             None => "a process the door didn't name".to_owned(),
         };
-        let why = |refusal: &door::Refusal| format!(": refused, {}", kept(&refusal.words));
-        let came = refused.map_or_else(String::new, why);
+        let how = refused.map(|refusal| match refusal.code {
+            door::Code::TooLate => "unanswered",
+            door::Code::NoCell | door::Code::NodeSilent => "refused",
+        });
+        let why = refused.zip(how);
+        let why = why.map(|(refusal, how)| format!(": {how}, {}", kept(&refusal.words)));
+        let came = why.unwrap_or_default();
         let message = format!("asked from outside by {who} to show {address}{came}");
-        let came = refused.map_or("shown", |_| "refused");
+        let came = how.unwrap_or("shown");
         let fields = [
             ("PORTAL_ASKED", address),
             (
