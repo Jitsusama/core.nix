@@ -101,6 +101,12 @@ QtObject {
         expect("a disk no guard measures says neither when it is full nor how fast it fills",
             said(held).concat(held.body), ["[machine:disk:size] 500 B",
                 "Nix's cache is filling it."]);
+        // The sentence is the piece's to choose: a quiet guard's own was
+        // written while it measured, so the piece hands the other's.
+        const worded = Drawers.disk({ worst, holders: [], cleared: [], unmeasured: true,
+            says: "/ can't be measured." }, told);
+        expect("a disk's drawer says the sentence the piece chose over its entry's",
+            worded.body, "/ can't be measured.");
         expect("no disk the guards name, no drawer", Drawers.disk({ worst: null }, told), null);
     }
 

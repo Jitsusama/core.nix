@@ -11,6 +11,7 @@
 // rows are proven in modules/machine/tests/daemon.rs, since the sandbox
 // has no disk to read). It exits 0
 // once every case holds, and otherwise 1, saying which case didn't.
+import qs
 import Quickshell
 import QtQuick
 import "launcher" as Launcher
@@ -21,6 +22,23 @@ ShellRoot {
     function expect(what, holds, said) {
         if (!holds)
             throw new Error(`${what}: ${said}`);
+    }
+
+    // The disk piece as Machine finds it among the pieces, for the Disks
+    // place's headline: one disk, and a headline that says what the
+    // place handed it to say it with.
+    QtObject {
+        id: thePiece
+
+        property bool present: true
+        property var worst: ({ path: "/", band: "healthy", free: 7, total: 9 })
+        property var disks: [worst]
+        property var holders: []
+        property string standing: ""
+
+        function headOf(disk, says) {
+            return `${disk.path} says ${says("head", { free: "7 B", mount: disk.path })}`;
+        }
     }
 
     // The launcher as Machine reads it: open, showing what `answer` is.
@@ -84,8 +102,10 @@ ShellRoot {
             // A short disk's drawer doesn't say its room again, since it's
             // beside it, and says its size and how long it has; a healthy
             // one, its room beside it alone, has no drawer.
+            // The guard stood in says a side shaped as the piece's, so these
+            // hold what the place asks of it and hands it, not the joining.
             const guard = { shown: bytes => `${bytes} B`, duration: () => "1 h",
-                banded: band => band, roomOf: disk => `${disk.free} B free`,
+                roomOf: disk => `${disk.free} B free`, saysOf: disk => `said: ${disk.says}`,
                 sideOf: (disk, doing) => `${disk.free} B free \u00b7 ${doing ?? disk.band}`,
                 fullIn: disk => typeof disk.full_at === "number" ? 3600 : 0 };
             const short = machine.disked(guard, { path: "/nix", band: "filling", free: 7,
@@ -94,6 +114,8 @@ ShellRoot {
             expect("a short disk's drawer says its size and time, its room beside it",
                 short.side === "7 B free \u00b7 clearing old builds"
                 && facts.join("; ") === "Size=9 B; Full In=1 h", `${short.side}; ${facts}`);
+            expect("a short disk's drawer says the sentence the guard gives for it",
+                short.drawer.body === "said: ", short.drawer.body);
             // A writers' hold keeps the guard's passes off a filling disk, so
             // its row says the guard waits, not that it clears; nothing left
             // to clear is still true under one.
@@ -125,6 +147,13 @@ ShellRoot {
                 total: 9 }, { name: "/" });
             expect("a healthy disk says its room beside it, with no drawer",
                 healthy.side === "7 B free" && !healthy.drawer, JSON.stringify(healthy.drawer));
+            // The place's headline is the piece's to say, in the place's
+            // own words, which the place hands it to fill: asked of the
+            // disk piece as the shell finds it, among the pieces.
+            Facts.all = [{ entry: { name: "disk" }, piece: thePiece }];
+            expect("the Disks place asks the piece its headline, with its own words to fill",
+                machine.disks().headline === "/ says 7 B free on /", machine.disks().headline);
+            Facts.all = [];
             // Disk's Space speaks for / while every disk is in one band, as
             // the disk piece does (#3768): on 12 November it said the 47 GB
             // build disk's 10.9 GB free while / had over 300. A disk in a

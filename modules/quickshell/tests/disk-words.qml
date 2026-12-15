@@ -438,23 +438,25 @@ QtObject {
         }
     }
 
-    // What the Disks place holds of a disk at 100: the room it last had
-    // and how long ago once no guard measures it and one word of it has
-    // gone its minute, as the row says it, and nothing of a disk some
-    // guard measures, of one no word says unmeasured or of one inside
-    // its minute.
+    // What the Disks place holds of a disk at 100: how long ago it had
+    // its room, once no guard measures it and one word of it has gone its
+    // minute, as the row says it, and that nobody knows where the word is
+    // another guard's than the entry's; nothing of a disk some guard
+    // measures, of one no word says unmeasured or of one inside its
+    // minute.
     function heldOf() {
         const since = (path, at, free) => ({ path: path, free: free,
             unmeasured: { since: at } });
         const told = (dark, words) => ({ dark: dark, words: words, now: 100 });
         const quiet = { path: "/", free: 1 };
+        const timeless = { path: "/", free: 4, unmeasured: 7 };
         for (const [what, disk, reads, meant] of [
             ["a disk its own entry says unmeasured", since("/", 30, 2),
-                told([since("/", 30, 2)], [since("/", 30, 2)]), "2 70"],
+                told([since("/", 30, 2)], [since("/", 30, 2)]), "70"],
             ["a disk a quiet guard's figures speak for, by the other's word", quiet,
-                told([quiet], [since("/", 40, 3)]), "3 60"],
-            ["a disk said unmeasured with no time", quiet,
-                told([quiet], [{ path: "/", free: 4, unmeasured: 7 }]), "4 null"],
+                told([quiet], [since("/", 40, 3)]), "null"],
+            ["a disk its own entry says unmeasured with no time", timeless,
+                told([timeless], [timeless]), "null"],
             ["a disk some guard measures", { path: "/", free: 9 },
                 told([], [since("/", 30, 2)]), undefined],
             ["another disk than the one unmeasured", { path: "/boot", free: 9 },
@@ -464,7 +466,7 @@ QtObject {
                 told([since("/", 50, 2)], [since("/", 50, 2)]), undefined]
         ]) {
             const held = DiskWords.heldOf(disk, reads);
-            says(what, held === null ? undefined : `${held.free} ${held.lasted}`, meant);
+            says(what, held === null ? undefined : `${held.lasted}`, meant);
         }
     }
 
