@@ -14,6 +14,10 @@ in its own `tests`, under `tests/`, and:
   be, nothing laid beside it here and nothing over the worker's.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
+- `gifts_moved.rs`: when this machine's gifts last moved, said in
+  the time of the file they are held by, and which of a link's looks
+  read the marks of who was given what: the first after a gift among
+  them.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `made_here.rs`: the quests a worker machine keeps that nothing

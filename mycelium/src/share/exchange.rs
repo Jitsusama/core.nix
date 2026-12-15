@@ -50,6 +50,7 @@ use crate::wire::Draft;
 mod asked_given;
 mod emptied;
 mod ended_here;
+mod gifts_moved;
 mod kept_word;
 mod made_here;
 mod passed_by;
@@ -59,6 +60,7 @@ mod spent;
 mod taken_up;
 
 pub use asked_given::AskedGiven;
+use gifts_moved::Looks;
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -262,7 +264,7 @@ impl Places {
     /// ([`Self::holds_gifts`]), made where there is none.
     fn gifts_lock(&self) -> io::Result<fs::File> {
         fs::create_dir_all(&self.state)?;
-        let at = self.state.join("given.lock");
+        let at = self.state.join(gifts_moved::HELD_BY);
         match fs::File::open(&at) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => fs::File::create(&at),
             opened => opened,
@@ -3276,6 +3278,7 @@ struct Gifts(fs::File);
 
 impl Drop for Gifts {
     fn drop(&mut self) {
+        self.moved();
         // One that can't be let go by name goes as the handle closes.
         let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
     }
@@ -4370,9 +4373,9 @@ pub struct Exchange {
     /// other end's word that it did ([`Self::made_by_another`]): the
     /// record's word, which no hello says, so no caller sets it.
     record: Record,
-    /// How many looks this end took, so who was given what is looked
-    /// at every [`GIVEN_LOOKED_EVERY`] of them.
-    looks: u32,
+    /// Where this end stands among its looks at who was given what,
+    /// so the marks are read on those [`Looks::next`] names.
+    looks: Looks,
     /// Whether the log was told that the other end's word of who was
     /// given what is no record, and that some of it wasn't kept,
     /// each once a link.
@@ -4625,12 +4628,6 @@ fn kept_anew_for(id: &str) -> u8 {
     let sum: u32 = id.bytes().map(u32::from).sum();
     1 + u8::try_from(sum % u32::from(ENDED_KEPT_FOR)).unwrap_or_default()
 }
-
-/// How many looks pass between two at which machines were given each
-/// quest an end shares to a machine it made: every folder of marks
-/// under `given` is looked into for each, where a look is every
-/// second, so a set that changed is said within these.
-const GIVEN_LOOKED_EVERY: u32 = 10;
 
 /// The file that says, under `siblings/<machine>/<quest>/`, that the
 /// end that made this machine gave that machine that quest.
@@ -5209,7 +5206,7 @@ impl Exchange {
             outbox_passed: BTreeMap::new(),
             made: Made::Neither,
             record: Record::Silent,
-            looks: 0,
+            looks: Looks::default(),
             given_said: (false, false),
             judge: None,
             linked: None,
@@ -5624,7 +5621,9 @@ impl Exchange {
     /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
-    /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
+    /// on the first after a gift moved, and every
+    /// [`GIVEN_LOOKED_EVERY`] after ([`Looks::next`]), and between
+    /// them told
     /// as it last was, but for the sets past the most on a look that
     /// finds other machines linked than they were cut by
     /// ([`Self::linked_now`]): those are cut anew as they were last
@@ -5643,8 +5642,7 @@ impl Exchange {
         // A quest this look first says is said with its set, so the
         // other end never holds the quest for ten looks with none.
         let anew = shares.keys().any(|id| !self.told.contains_key(id));
-        let look = if anew { 0 } else { self.looks };
-        self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
+        let look = self.looks.next(anew, &self.places);
         let linked = self.linked_now();
         if look != 0 {
             for (id, told) in shares.iter_mut() {
@@ -16223,6 +16221,7 @@ mod tests {
     use super::super::lock::{LOCK, LOCK_RETRY};
     use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
+    use super::gifts_moved::GIVEN_LOOKED_EVERY;
     use rustix::io::Errno;
 
     mod emptied_then_written;
