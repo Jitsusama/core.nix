@@ -1364,10 +1364,13 @@ what one ask may hold, and for how long.
    its hold is proved for and takes these same turns; the node's
    log says a line of each ask begun there about once a minute
    (`TOLD_AGAIN` in `src/node/worker/reads.rs`) and none of one
-   refused. ITS COST: four asks by sessions
+   refused. `mycelium entries` asks there for a session that has
+   no node socket, once, and with `--follow` again as item 7 says
+   and nowhere else. ITS COST: four asks by sessions
    that a machine's reader took and never answered refuse every
    other session's read of that machine for up to 330 s, and never
-   the person's. NOTHING ASKS AGAIN YET: no tool asks a node for a
-   session's entries as a session today. The head that brings one
-   brings its first wait, its spread, its most tries and what ends
-   them to this item, in numbers, before its gate.
+   the person's. NOTHING ASKS AGAIN BUT `mycelium entries --follow`,
+   as item 7 says: no harness tool asks a node for a session's
+   entries as a session today. The head that brings one brings its
+   first wait, its spread, its most tries and what ends them to
+   this item, in numbers, before its gate.

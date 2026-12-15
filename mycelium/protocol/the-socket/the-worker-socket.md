@@ -930,8 +930,12 @@ each line about once a minute, and nothing of one refused, so no
 name a session makes up is written there. Asked after a presence
 it is refused `a session's entries are asked on a connection of
 their own`, and the connection stands. A node from before this
-answers `{"Err": "not an ask of the worker socket: ..."}`. No
-command asks it yet.
+answers `{"Err": "not an ask of the worker socket: ..."}`, which
+`mycelium entries` says as a node started before it read them.
+`mycelium entries` asks it for a session that has no node socket,
+of the worker socket its node named to it and only in the realm
+it is held in, and prints what is answered as it prints a node's
+own answer.
 
 `{"Hyphae": {}}`, a connection's first and only ask, reads the quests
 this node's store holds ([Hyphae](hyphae.md#hyphae)) for a session that has no
