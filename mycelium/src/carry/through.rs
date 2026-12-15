@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
-use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets};
 use crate::client::Client;
@@ -27,6 +27,7 @@ use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod may_be_given;
+mod pi_carry_said;
 
 /// How long between looks at what a carry waits for.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
@@ -3178,49 +3179,6 @@ pub(crate) fn short_host(host: &str) -> &str {
         .next()
         .filter(|short| !short.is_empty())
         .unwrap_or(host)
-}
-
-/// Why `pi-carry` failed: what its `{"kind": "failed", "why"}` lines said
-/// on its output, since it says everything there, else what it wrote to
-/// its errors, else how it `ended` and the last line it printed, so a
-/// failure is never said with no why. Whichever it quotes goes through
-/// [`escaped_and_cut`], since the node's log is where it goes.
-fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
-    let output = String::from_utf8_lossy(output);
-    let said: Vec<String> = output
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|line| line["kind"] == "failed")
-        .filter_map(|line| line["why"].as_str().map(str::to_owned))
-        .collect();
-    if !said.is_empty() {
-        // Joined as they came and escaped whole, which escapes each line
-        // alike, since "; " holds nothing to escape.
-        return escaped_and_cut(&said.join("; "), WHY_SAID);
-    }
-    let errors = String::from_utf8_lossy(errors);
-    let errors = errors.trim();
-    if !errors.is_empty() {
-        return escaped_and_cut_between(errors, ERRORS_SAID);
-    }
-    let how = how_ended(ended);
-    match output.lines().map(str::trim).rfind(|line| !line.is_empty()) {
-        Some(last) => format!(
-            "{how}, saying nothing of why; its last line was {}",
-            escaped_and_cut(last, LAST_SAID)
-        ),
-        None => format!("{how}, saying nothing"),
-    }
-}
-
-/// How `pi-carry` `ended`, where it failed: the code it exited with,
-/// or the signal that ended it.
-fn how_ended(ended: ExitStatus) -> String {
-    match (ended.code(), ended.signal()) {
-        (Some(code), _) => format!("it exited {code}"),
-        (None, Some(signal)) => format!("it was ended by signal {signal}"),
-        (None, None) => "it ended".to_owned(),
-    }
 }
 
 /// The file in a carry's handover that keeps all `pi-carry` said the
