@@ -80,6 +80,13 @@ it("says where a control stands once: on its own line shut, by the value marked 
   holds(html, '<span class="what"><span translate="no">22.0\u00a0\u00b0C</span></span>');
 });
 
+it("says where an open control stands on its own line when no value offered is it", () => {
+  const read = house(mended(HALL, "thermostat", { target_c: 22.3 }));
+  const html = drawn([HALL, `${HALL} heat`], read);
+  holds(html, '<span class="says"><span translate="no">22.3\u00a0\u00b0C</span></span>');
+  assert.ok(!html.includes('class="node value chosen'), "a value off where it stands was marked");
+});
+
 it("counts a TV's apps once, on its Apps control", () => {
   const html = drawn([LIVING]);
   assert.equal(count(html, "3 it has"), 1);

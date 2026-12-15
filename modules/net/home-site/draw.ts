@@ -89,11 +89,12 @@ function valueNode(value: Value, shown: Shown): string {
 
 /**
  * A control: its mark, its name, where it stands and what it takes, opened to its values. Once
- * open, the value marked below says where it stands, so its own line leaves that out.
+ * open, a value marked below says where it stands, so its own line leaves that out; where it
+ * stands on none of them, as a set point off the step does, its line still says it.
  */
 function controlNode(each: Control, shown: Shown): string {
-  const open = shown.path.includes(each.id);
-  const standing = each.standing === undefined || open ? "" : named(each.standing);
+  const told = shown.path.includes(each.id) && each.values.some((value) => value.chosen);
+  const standing = each.standing === undefined || told ? "" : named(each.standing);
   return node(
     {
       id: each.id,
