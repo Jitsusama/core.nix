@@ -593,39 +593,54 @@ mod tests {
     use crate::clock::Tick;
     use crate::daemon::Guard;
     use crate::daemon::Why;
-    use crate::daemon::tests::{looks_of, watching};
+    use crate::daemon::tests::{Looks, watched_at, watching};
     use std::path::PathBuf;
+    use std::sync::Arc;
 
     // The disk a pass is told at work on before its survey walks
     // is looked for through the step's one door, each folder in
     // turn until one lies on a watched disk, and each held as out:
     // held by nothing, a folder that didn't answer held the step
     // there with its status stamped as at work. No folder behind
-    // the one found is asked, and so none of them can hold it.
+    // the one found is asked, and so none of them can hold it; and
+    // the pass is told on that folder's disk, whichever is watched
+    // beside it.
     #[test]
     fn the_disk_a_pass_is_told_on_before_its_survey_is_looked_for_held_as_out() {
         let home = tempfile::tempdir().unwrap();
         let mut guard = watching(home.path());
-        let looks = looks_of(&mut guard);
+        let folders = [home.path().join("scratch"), home.path().to_owned()];
+        let (looks, beaten) = (Looks::default(), Arc::clone(&guard.beaten));
+        let (looked, alone) = (Arc::clone(&looks), folders[0].clone());
+        // The scratch folder on a disk of its own, all else on another.
+        guard.lookup_with(Arc::new(move |path| {
+            let held = beaten.lock().unwrap().waits();
+            looked.lock().unwrap().push((path.to_owned(), held));
+            Ok(if path == alone { 1 } else { 2 })
+        }));
         let tick = Tick {
             wall: 0.0,
             monotonic: 0.0,
             suspended: 0.0,
             boot: String::new(),
         };
-        let folders = [home.path().join("scratch"), home.path().to_owned()];
         let took = || std::mem::take(&mut *looks.lock().unwrap());
-        let told = |guard: &mut Guard| {
+        let told = |guard: &mut Guard, folders: &[PathBuf]| {
             let asked = folders.iter().map(PathBuf::as_path);
-            (
-                guard.tell_before_survey(&tick, asked, (None, Why::Clear)),
-                took(),
-            )
+            let told = guard.tell_before_survey(&tick, asked, (None, Why::Clear));
+            let on = guard.passing.as_ref().map(|passing| passing.path.clone());
+            (told, on, took())
         };
-        let unwatched = told(&mut guard);
+        let unwatched = told(&mut guard, &folders);
         guard.watch(&tick);
+        guard
+            .watched
+            .insert(2, watched_at("/two", Band::Healthy, None));
         drop(took());
-        let watched = told(&mut guard);
+        let first = guard.watched.get(&1).map(|watched| watched.path.clone());
+        let watched = told(&mut guard, &folders);
+        let turned = [folders[1].clone(), folders[0].clone()];
+        let other = told(&mut guard, &turned);
         let held = |folders: &[PathBuf]| -> Vec<(PathBuf, bool)> {
             folders
                 .iter()
@@ -633,12 +648,16 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            (unwatched, watched),
-            ((false, held(&folders)), (true, held(&folders[..1]))),
-            "a pass was told at work on a disk nothing watched, or wasn't on the \
-             first folder's once watched, or a folder's disk wasn't looked for up \
-             to that one and no further, or was with the step held as out by \
-             nothing"
+            (unwatched, watched, other),
+            (
+                (false, None, held(&folders)),
+                (true, first, held(&folders[..1])),
+                (true, Some(PathBuf::from("/two")), held(&turned[..1]))
+            ),
+            "a pass was told at work on a disk nothing watched; or wasn't told on \
+             the disk of the first folder asked, whichever of two watched disks \
+             that lay on; or a folder's disk wasn't looked for up to that one and \
+             no further, or was with the step held as out by nothing"
         );
     }
 

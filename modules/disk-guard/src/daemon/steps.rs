@@ -533,12 +533,16 @@ impl Guard {
         let heard = crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT);
         self.system_heard = heard.is_ok();
         self.collected_on = match heard {
-            Ok(Reply::Collects(held)) => held
-                .iter()
-                .filter_map(|path| self.lies(path).ok())
-                .collect(),
+            Ok(Reply::Collects(held)) => self.collects_on(&held),
             _ => BTreeSet::new(),
         };
+    }
+
+    /// The disks of the paths the machine's guard answers that it
+    /// collects on, each looked up through the step's one door.
+    pub(super) fn collects_on(&self, held: &[PathBuf]) -> BTreeSet<u64> {
+        let on = |path: &PathBuf| self.lies(path).ok();
+        held.iter().filter_map(on).collect()
     }
 }
 
