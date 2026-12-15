@@ -230,10 +230,33 @@ to the remote its checkout fetches from needs nobody's word, away
 or not, so it is pushed and said, and nothing is ended, asked or
 laid over it. The line gives leave for that alone: a push a tool or
 the remote refuses is done as its refusal says, and a push that
-replaces what the remote holds, a push to trunk, a merge, a post in
-your name and a go to production are as they were. It is taught,
-not refused, for the draft's reason: a wait that names a push is
-told from one that does not only by reading prose.
+replaces what the remote holds, a push to trunk, a post in your
+name and a go to production are as they were. It is taught, not
+refused, for the draft's reason: a wait that names a push is told
+from one that does not only by reading prose.
+
+A step a session can undo asks you nothing, and is taught in a
+line of its own: on 8 December a session held a merge for your
+word, though no guard holds a merge of a change its own session
+put up, and you said "stop blocking on me". The session takes the
+step, and tells you after, in the reply that ends the run, what it
+did and the line that undoes it; nothing is ended, asked or laid
+over it, so nothing rings. A merge is such a step only for a
+change the session put up itself, where a revert undoes it, it
+goes through the repository's own gate (its checks, its required
+reviews, its merge queue) and the session can show that merging
+releases nothing to production. What still waits for your word: a
+release to production, which a merge is where the repository's
+guide or its pipeline says its trunk deploys, and where the
+session can't tell; spending money; anything in your name, as a
+post, a message or an act on a change another put up; and a step
+nothing undoes. The line passes no gate, and a rule that speaks of
+the step itself wins over it, narrower or wider: another line
+here, as a review you asked for is published once its session is
+confident, one of yours, or one in the repository's guide. It is
+taught, not refused or let by: whether a merge deploys is read
+from a repository's guide and its pipeline, which no code here
+reads.
 
 What counts as asking you, away or not (`here.ts`; your words
 from the launcher, and a pick or words of your own on a look of the
@@ -244,8 +267,10 @@ to a pick is not listed as answering you):
 - **A line marked `Needs you:`,** which the model is taught to end
   on when work of its own can't go on without your go, choice or
   answer, whether or not other work goes on meanwhile, and to say
-  whole: what is being decided, the options, where each leads,
-  which it would choose and what it holds up. It is read for
+  whole: what is being decided, what led to it, the options, where
+  each leads, which it would choose and what it holds up. It is
+  not for a go on a step the session can undo, which it takes and
+  tells you of after (below). It is read for
   certain, whatever the reply's prose (`asking.ts`): in its last two
   paragraphs, so a closing remark under it hides nothing, with what
   it needs on that line, on the lines under it or in the paragraph
