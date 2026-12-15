@@ -63,8 +63,8 @@ function drawnAway(away: Away): readonly string[] {
 }
 
 // What a watch that broke or went stale last held may be a console switched on since, and the
-// sites' server says live a message before it tells the records again.
-it("draws the consoles away only while their watch is live and told whole since", () => {
+// sites' server may say live a message before it tells the records again.
+it("draws the consoles away only while their watch is live and told whole since it broke", () => {
   const away = new Away();
   assert.deepEqual(drawnAway(away), [], "drawn before the watch stood");
   assert.equal(away.stands({ state: "connecting", since: SINCE }), false);
@@ -74,7 +74,7 @@ it("draws the consoles away only while their watch is live and told whole since"
   assert.deepEqual(drawnAway(away), [], "drawn on a change, not a whole answer");
   away.moved(true);
   assert.deepEqual(drawnAway(away), [DECK]);
-  for (const state of ["stale", "broken", "connecting"] as const) {
+  for (const state of ["stale", "broken"] as const) {
     assert.equal(away.stands({ state, since: SINCE }), true, `${state} left what's drawn`);
     assert.deepEqual(drawnAway(away), [], `drawn while ${state}`);
     assert.equal(away.stands(LIVE), false, `live again after ${state} drew what it last held`);
@@ -82,19 +82,37 @@ it("draws the consoles away only while their watch is live and told whole since"
     away.moved(true);
     assert.deepEqual(drawnAway(away), [DECK], `not drawn when told whole after ${state}`);
   }
+  assert.equal(away.stands({ state: "connecting", since: SINCE }), true);
+  assert.deepEqual(drawnAway(away), [], "drawn while connecting");
 });
 
-// An address naming a console away waits for its watch to have told once, and no longer.
-it("says it has told once only after a whole answer while live, and keeps saying so", () => {
+// The sites' server tells a page joining a watch already followed its records, then live.
+it("draws what the watch told whole before it said it was live, once it does", () => {
+  const away = new Away();
+  away.stands({ state: "connecting", since: SINCE });
+  away.moved(true);
+  assert.deepEqual(drawnAway(away), [], "drawn before the watch said it was live");
+  assert.equal(away.stands(LIVE), true, "live after a whole answer didn't draw it");
+  assert.deepEqual(drawnAway(away), [DECK]);
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  away.moved(true);
+  assert.equal(away.stands(LIVE), true, "told whole again after a break, live didn't draw it");
+});
+
+// An address naming a console away waits for its watch to have drawn once, and no longer.
+it("says it has told once only when what it holds is drawn, and keeps saying so", () => {
   const away = new Away();
   away.moved(true);
   assert.equal(away.told(), false, "told by an answer before the watch stood live");
   away.stands(LIVE);
-  assert.equal(away.told(), false);
-  away.moved(true);
   assert.equal(away.told(), true);
   away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
   assert.equal(away.told(), true, "forgot it had told once when it went stale");
+  const later = new Away();
+  later.stands(LIVE);
+  assert.equal(later.told(), false, "told by live alone");
+  later.moved(true);
+  assert.equal(later.told(), true);
 });
 
 it("says the consoles away aren't shown while their watch can't be read, and why", () => {

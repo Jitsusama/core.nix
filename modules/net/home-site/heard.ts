@@ -61,34 +61,37 @@ class Heard {
 
 /**
  * The watch of the consoles off the network, which the page draws without. What it holds is
- * drawn only once it stands live and has told its records whole since: what it held before
- * may be a console switched on since, and the sites' server says it's live a message before
- * it tells them. While it can't be read the foot says the consoles away aren't shown, and
- * what it couldn't read is said as the devices' watch's is, naming it.
+ * drawn only while it stands live and has told its records whole since it last broke: what it
+ * held before may be a console switched on since. The sites' server tells a page joining a
+ * watch already followed its records and then that it's live, and one it first reaches the
+ * other way round (modules/local-sites/src/upstream.rs), so a whole answer counts in either
+ * order. While it can't be read the foot says the consoles away aren't shown, and what it
+ * couldn't read is said as the devices' watch's is, naming it.
  */
 class Away {
   readonly heard = new Heard(" of the consoles away");
   #standing: Standing | undefined;
-  // Whether it has told its records whole since it last stood live.
+  // Whether it has told its records whole since it last went stale or broke.
   #whole = false;
-  // Whether it has ever done so, which an address naming a console away waits for.
+  // Whether what it holds has ever been drawn, which an address naming a console away waits for.
   #told = false;
 
   /** The watch stands as `standing` now, answering whether that changed what's drawn of it. */
   stands(standing: Standing): boolean {
     const was = this.drawn();
     this.#standing = standing;
-    this.#whole = false;
+    if (standing.state === "stale" || standing.state === "broken") {
+      this.#whole = false;
+    }
+    this.#told ||= this.drawn();
     return was !== this.drawn();
   }
 
   /** The watch handed over records, all of them when `whole`. */
   moved(whole: boolean): void {
     this.heard.moved(whole);
-    if (whole && this.#standing?.state === "live") {
-      this.#whole = true;
-      this.#told = true;
-    }
+    this.#whole ||= whole;
+    this.#told ||= this.drawn();
   }
 
   /** Whether what the watch holds is drawn: only while it's live and told whole since. */
@@ -101,7 +104,7 @@ class Away {
     return this.drawn() ? held : [];
   }
 
-  /** Whether the watch has told its records whole once since the page opened. */
+  /** Whether what the watch holds has been drawn once since the page opened. */
   told(): boolean {
     return this.#told;
   }
