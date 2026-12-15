@@ -62,6 +62,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
+| `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -1950,9 +1951,13 @@ read from its text, as a link's frames and the socket's answers
 are. Where a line is held whole before it is read, as the lines a
 link's own process answers its node with are, such a word fails the
 line before any field of it is asked, and no field's reader mends
-that. `built_from` is the machine's own word of itself, read from
-files a session with root there can write: a reader shows it as what
-the machine says, and never takes it as proof of what it runs.
+that. A word that is an object keyed by
+`$serde_json::private::RawValue`, the name one library keeps for a
+word's own text, is read as the plain object it looks like under
+either kind of reader, and costs no record. `built_from` is the
+machine's own word of itself, read from files a session with root
+there can write: a reader shows it as what the machine says, and
+never takes it as proof of what it runs.
 
 Its `starts_under` is the commit of core the harness the next
 session on it starts under was built from, and since when: `commit`,

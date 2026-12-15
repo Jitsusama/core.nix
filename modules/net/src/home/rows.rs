@@ -1,0 +1,356 @@
+//! Home's rows, as net's daemon serves them to the launcher in the
+//! ready-row form (../ready-rows): a row for each device in the house, a
+//! row inside it for each control it declares, and inside each control a
+//! row for each value it may be set to, whose ask the daemon takes
+//! (src/home/act.rs). Every word is the launcher's own, handed to the
+//! daemon (src/home/words.rs), and no row reads the clock: when a device
+//! was read goes as a time the shell words.
+
+use serde_json::{Value, json};
+
+use super::act::ASK;
+use super::words::Words;
+use super::{Control, Kind, Place, places};
+use crate::model::{Device, Network};
+
+/// The place Home's rows are in, as the launcher watches it.
+pub const PLACE: &str = "home";
+
+/// The verb a value's row sets its control to.
+const SET: &str = "verb:home-set";
+
+/// How many steps either side of where a set point stands its rows
+/// offer: three degrees each way, at half a degree a step.
+const LEVELS: i32 = 6;
+
+/// The things a drawer's figures are labelled by: a thermostat's
+/// temperature and humidity, and any device's address.
+const TEMPERATURE: &str = "home:thermostat:temperature";
+const HUMIDITY: &str = "home:thermostat:humidity";
+const ADDRESS: &str = "home:address";
+
+/// Every row of the house, each device's followed by those inside it.
+pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
+    places(network)
+        .iter()
+        .flat_map(|(place, device)| {
+            let mut rows = vec![device_row(place, device, words)];
+            for control in &place.controls {
+                rows.extend(control_rows(place, control, words));
+            }
+            rows
+        })
+        .collect()
+}
+
+/// A row's key: the place's, then the device's id, then each of `more`.
+fn key(place: &Place, more: &[&str]) -> String {
+    [PLACE, place.device]
+        .iter()
+        .chain(more)
+        .fold("row".to_owned(), |key, part| format!("{key}:{part}"))
+}
+
+/// The words' thing a device of this kind is.
+const fn thing(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Thermostat => "home:thermostat",
+        Kind::Television => "home:television",
+    }
+}
+
+/// Degrees as the launcher says them, to a tenth.
+fn degrees(words: &Words, celsius: f64) -> String {
+    words.said(
+        "home:thermostat",
+        "degrees",
+        &[("n", &format!("{celsius:.1}"))],
+    )
+}
+
+/// A device's own row: its name, what it's doing beside it, when it was
+/// read, and its figures in its drawer.
+fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
+    let thing = thing(place.kind);
+    let mut side = match place.kind {
+        Kind::Thermostat => thermostat_side(place, device, words),
+        Kind::Television => television_side(device, words),
+    };
+    if !place.answering {
+        side.insert(
+            0,
+            json!({"said": words.said(thing, "silent", &[]), "hue": "warning"}),
+        );
+    }
+    let mut acts = vec![json!({"key": "verb:details", "step": "drawer"})];
+    if !place.controls.is_empty() {
+        acts.insert(0, json!({"key": "verb:more", "step": "rows"}));
+    }
+    json!({
+        "key": key(place, &[]),
+        "thing": thing,
+        "place": PLACE,
+        "kind": place.kind.word(),
+        "name": place.name,
+        "glyph": words.glyph(thing),
+        "hue": "machine",
+        "depth": 0,
+        "side": side,
+        "note": place.read_at.map(|read| json!({
+            "at": read.saturating_mul(1000),
+            "as": "ago",
+            "said": words.said(thing, "read", &[]),
+        })),
+        "drawer": drawer(place, device, words),
+        "held": {"device": place.device},
+        "acts": acts,
+    })
+}
+
+/// A thermostat's side: the temperature, what it's doing, what it's set to.
+fn thermostat_side(place: &Place, device: &Device, words: &Words) -> Vec<Value> {
+    let thing = thing(place.kind);
+    let Some(thermostat) = &device.thermostat else {
+        return Vec::new();
+    };
+    // Said by the word the thermostat runs by, idle, heating or cooling,
+    // each a phrase of the launcher's words.
+    let doing = thermostat
+        .running
+        .as_deref()
+        .map(|running| words.said(thing, running, &[]));
+    [
+        thermostat
+            .temperature_c
+            .map(|celsius| degrees(words, celsius)),
+        doing,
+        set_to(place, words),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|said| json!({"said": said}))
+    .collect()
+}
+
+/// What a thermostat is set to, as its mode and set points say: one point
+/// while it heats or cools, its range in auto, none while it's off.
+fn set_to(place: &Place, words: &Words) -> Option<String> {
+    let thing = thing(place.kind);
+    let point = |name: &str| {
+        place.controls.iter().find_map(|control| match control {
+            Control::Number { name: own, now, .. } if *own == name => *now,
+            _ => None,
+        })
+    };
+    let mode = place.controls.iter().find_map(|control| match control {
+        Control::Choice { now, .. } => now.as_deref(),
+        Control::Number { .. } => None,
+    });
+    let to = |celsius: f64| words.said(thing, "setTo", &[("n", &degrees(words, celsius))]);
+    match mode? {
+        "heat" => point("heat").map(to),
+        "cool" => point("cool").map(to),
+        "auto" => {
+            let (low, high) = (point("heat")?, point("cool")?);
+            let between = words.said(
+                thing,
+                "between",
+                &[
+                    ("low", &degrees(words, low)),
+                    ("high", &degrees(words, high)),
+                ],
+            );
+            Some(words.said(thing, "setTo", &[("n", &between)]))
+        }
+        _ => None,
+    }
+}
+
+/// A TV's side: whether it's on, and what it shows.
+fn television_side(device: &Device, words: &Words) -> Vec<Value> {
+    let thing = thing(Kind::Television);
+    let Some(television) = &device.television else {
+        return Vec::new();
+    };
+    let showing = television
+        .app
+        .as_ref()
+        .filter(|app| !app.name.is_empty())
+        .map(|app| words.said(thing, "showing", &[("app", &app.name)]));
+    [
+        television
+            .power
+            .as_deref()
+            .map(|power| words.said(thing, power, &[])),
+        showing,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|said| json!({"said": said}))
+    .collect()
+}
+
+/// A device's drawer: its figures, each labelled, and its address.
+fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
+    let thing = thing(place.kind);
+    // Each figure is labelled by a thing of its own, named as the
+    // launcher names a part, since a label is a name and not a value.
+    let fact =
+        |label: &str, value: String| json!({"label": words.name(label, &[]), "value": value});
+    let mut facts = Vec::new();
+    if let Some(thermostat) = &device.thermostat {
+        facts.extend(
+            thermostat
+                .temperature_c
+                .map(|celsius| fact(TEMPERATURE, degrees(words, celsius))),
+        );
+        facts.extend(thermostat.humidity.map(|humidity| {
+            let n = format!("{humidity:.0}");
+            fact(HUMIDITY, words.said(thing, "humidity", &[("n", &n)]))
+        }));
+        for sensor in &thermostat.sensors {
+            let presence = sensor.occupied.map(|occupied| {
+                words.said(thing, if occupied { "occupied" } else { "empty" }, &[])
+            });
+            let said: Vec<String> = [
+                sensor.temperature_c.map(|celsius| degrees(words, celsius)),
+                presence,
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            facts.push(json!({"label": sensor.name, "value": said.join(", ")}));
+        }
+    }
+    if let Some(address) = device.addresses.first() {
+        facts.push(fact(ADDRESS, address.clone()));
+    }
+    json!({"title": place.name, "facts": facts})
+}
+
+/// A control's row, then a row for each value it may be set to.
+fn control_rows(place: &Place, control: &Control, words: &Words) -> Vec<Value> {
+    let (name, values) = match control {
+        Control::Choice { name, choices, now } => (
+            *name,
+            choices
+                .iter()
+                .map(|choice| ((*choice).to_owned(), now.as_deref() == Some(*choice)))
+                .collect::<Vec<_>>(),
+        ),
+        Control::Number {
+            name,
+            least,
+            most,
+            step,
+            now,
+            ..
+        } => (*name, levels(*least, *most, *step, *now)),
+    };
+    let mut rows = vec![control_row(place, control, None, words)];
+    rows.extend(
+        values
+            .into_iter()
+            .map(|(value, chosen)| value_row(place, control, name, &value, chosen, words)),
+    );
+    rows
+}
+
+/// The values a set point's rows offer, each with whether it's where the
+/// point stands: `LEVELS` steps either side of it, on its steps and
+/// within its bounds, or either side of the middle where it isn't said.
+fn levels(least: f64, most: f64, step: f64, now: Option<f64>) -> Vec<(String, bool)> {
+    let middle = now.unwrap_or(least.midpoint(most));
+    let on_step = (middle / step).round() * step;
+    let stands = now.map(|now| format!("{now:.1}"));
+    (-LEVELS..=LEVELS)
+        .map(|at| on_step + f64::from(at) * step)
+        .filter(|level| (least..=most).contains(level))
+        .map(|level| {
+            let said = format!("{level:.1}");
+            let chosen = stands.as_deref() == Some(said.as_str());
+            (said, chosen)
+        })
+        .collect()
+}
+
+/// A control's row, standing where it does now, or at `to` once set.
+fn control_row(place: &Place, control: &Control, to: Option<&str>, words: &Words) -> Value {
+    let (name, said) = match control {
+        Control::Choice { name, now, .. } => {
+            let chosen = to.or(now.as_deref());
+            (
+                *name,
+                chosen.map(|word| words.name(&format!("home:{name}:{word}"), &[])),
+            )
+        }
+        Control::Number { name, now, .. } => {
+            let celsius = to.and_then(|typed| typed.parse().ok()).or(*now);
+            (*name, celsius.map(|celsius| degrees(words, celsius)))
+        }
+    };
+    let thing = format!("home:{name}");
+    json!({
+        "key": key(place, &[name]),
+        "thing": thing,
+        "place": PLACE,
+        "kind": "control",
+        "name": words.name(&thing, &[]),
+        "hue": "machine",
+        "parent": key(place, &[]),
+        "depth": 1,
+        "side": said.map(|said| json!({"said": said})).into_iter().collect::<Vec<_>>(),
+        "acts": [{"key": "verb:more", "step": "rows"}],
+    })
+}
+
+/// A value's row, its act setting its control to it, the control's row
+/// drawn as it will stand at once, and put back if the change is refused.
+fn value_row(
+    place: &Place,
+    control: &Control,
+    name: &str,
+    value: &str,
+    chosen: bool,
+    words: &Words,
+) -> Value {
+    let (thing, named) = match control {
+        Control::Choice { .. } => {
+            let thing = format!("home:{name}:{value}");
+            let named = words.name(&thing, &[]);
+            (thing, named)
+        }
+        Control::Number { .. } => (
+            SET.to_owned(),
+            degrees(words, value.parse().unwrap_or_default()),
+        ),
+    };
+    let side: Vec<Value> = chosen
+        .then(|| json!({"said": words.said("home:mode", "chosen", &[])}))
+        .into_iter()
+        .collect();
+    json!({
+        "key": key(place, &[name, value]),
+        "thing": thing,
+        "place": PLACE,
+        "kind": "choice",
+        "name": named,
+        "hue": "action",
+        "parent": key(place, &[name]),
+        "depth": 2,
+        "side": side,
+        "held": {
+            "keywords": format!("{name} {value}"),
+            "fill": {"control": name, "value": value},
+        },
+        "acts": [{
+            "key": SET,
+            "ask": {"ask": ASK, "do": "set", "device": place.device, "control": name, "to": value},
+            "becomes": control_row(place, control, Some(value), words),
+        }],
+    })
+}
+
+#[cfg(test)]
+#[path = "rows_tests.rs"]
+mod tests;

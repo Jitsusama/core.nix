@@ -17,6 +17,9 @@ What `../facts.rs` keeps apart from itself for its length:
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
+- `known_here.rs`: a machine's state and whom it is held for, each
+  read as the nearest this build can act on where it is said in a
+  word this build doesn't know, or one past reading.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `talked.rs`: how much a machine's cells talked, as another

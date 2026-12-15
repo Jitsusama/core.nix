@@ -739,8 +739,7 @@ def record_of(address: str, under: str | None, stands: str, landings: list[Json]
         # The quest it has loaded, which is how anything finds its quest, never by what it owns.
         "quest": f"QEST-20261022-{address}",
         "orchestratedBy": under,
-        # The orchestrator's record names its repository, which its drawer's eyebrow says as
-        # it's written.
+        # The orchestrator's record names its repository, as a real one's does.
         **({"repo": "core.nix"} if address == "TESTQA" else {}),
         **({"landings": landings} if address == "TESTQC" else {}),
         **({"usage": FULL, **BUILDER} if address == "TESTQD" else {}),

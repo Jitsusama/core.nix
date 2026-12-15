@@ -196,6 +196,11 @@ The lines are:
    frame 35); an end older than it skips both, as frames it can't
    read, so neither is sent to an end that doesn't say it. No end
    says it yet: each says `"away": false`, so none is sent either.
+   `glimpses` says it hands its node an ask to read what a daemon on
+   its machine serves (`Glimpse`, frame 36), or refuses it saying
+   why; an end older than it would skip the frame, and its asker
+   would wait on an answer that never comes, so it is asked none. No
+   end says it yet.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3573,6 +3578,36 @@ The lines are:
     has one line a link for the two kinds, so it says of a `Back`,
     `which says its node answers it again`, only where one comes
     with no `Away` let go on its link before it.
+36. `{"Glimpse": {"ask", "asked", "asker"}}`: read what a daemon on
+    the other end's machine serves, as a `Glimpse` at the worker
+    socket asks it (Glimpses, The Socket). `asked` is that ask's
+    `of`, `kinds` and `place`, held to the same bounds by the node
+    that answers, and `asker` the id of the session that asks,
+    which every such ask names. The other end answers once,
+    `{"Glimpsed": {"ask", "lines", "ended"}}` as its node said
+    them, or a `Failed` that names its machine first and says its
+    node's why. It hands the ask to its own node's socket as
+    `GlimpseFor` (The Socket), saying the machine that asked as
+    `from`, and `proven` only where its membership proved which
+    machine that is; its node judges whom it answers. One where the
+    answering end was given no socket of its node is answered a
+    `Failed` with that node asked nothing, `HERE reads no daemon
+    over this link: ask of a machine linked otherwise`. An end
+    answers two such asks over one link at once and refuses the
+    next at once, as `HERE answers 2 glimpses over one link at
+    once, the most: ask again in a few seconds`, holding none to
+    wait; its node counts its own four apart. `{"Unglimpse":
+    {"ask"}}` says the asker let go, and the end hangs up on its
+    node, which hangs up on the daemon; a link that drops ends
+    every reading it carried for. The end keeps no clock over an
+    answer: its node ends a reading at its own five seconds. An end
+    sends this frame where its machine's node asks it a glimpse of
+    the other machine, under a number it gives no other ask while
+    the link stands, and only to an end whose hello says
+    `glimpses`: one that doesn't is sent nothing, and the node is
+    told so, in the line Glimpses gives. Where the link ends before
+    the answer, it hands its node `{"Failed": "the link to OTHER
+    dropped before the glimpse came"}`. No end says this frame yet.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

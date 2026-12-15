@@ -2699,3 +2699,9 @@ and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of
 a node from before it took one, the command says so, and who to tell of
 the node's build.
+
+A session asks a glimpse of what another daemon serves, on its own
+machine or another, at this socket too: `{"Glimpse": {"on", "of",
+"kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
+"lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
+answers it yet.

@@ -157,3 +157,39 @@ fn a_full_window_s_line_is_paced_by_itself_and_its_next_says_how_many_went_unsai
     assert!(later.contains(said), "a minute on: {later:?}");
     gone(&folder);
 }
+
+#[test]
+fn a_window_that_ends_with_lines_unsaid_says_how_many_and_one_with_none_says_nothing() {
+    // One asked once has said all it had to: it ends in silence.
+    let (heard, journal, folder) = listening("pe-a");
+    let state = State::of("pe-a");
+    let (served, _asks) = window(&state, a_session_s, journal);
+    let _ = caller(&state).ask(&gate());
+    let first = next(&heard).unwrap_or_default();
+    let said = "refused, it carries PI_BASH_CALL\n";
+    assert!(first.contains(said), "the first was journalled: {first:?}");
+    drop(served);
+    assert_eq!(next(&heard), None, "a window with none unsaid said more");
+    gone(&folder);
+    // One asked four times held three lines back, and the count of
+    // them is said only by a next line that an ended window never
+    // says: it says the count as it ends.
+    let (heard, journal, folder) = listening("pe-b");
+    let state = State::of("pe-b");
+    let (served, _asks) = window(&state, a_session_s, journal);
+    let mut caller = caller(&state);
+    for _ in 0..4 {
+        let _ = caller.ask(&gate());
+    }
+    let first = next(&heard).unwrap_or_default();
+    assert!(first.contains(said), "the first was journalled: {first:?}");
+    drop(served);
+    let last = next(&heard).unwrap_or_default();
+    let said = "MESSAGE=this window ended with 3 lines unsaid, of shows it refused or \
+        callers it hung up on, each inside a minute of one like it that it said\n";
+    assert!(last.starts_with(said), "as it ended it said {last:?}");
+    let count = last.contains("\nPORTAL_ASKED_UNSAID=3\n");
+    assert!(count, "how many it left unsaid: {last:?}");
+    assert_eq!(next(&heard), None, "it said so more than once");
+    gone(&folder);
+}
