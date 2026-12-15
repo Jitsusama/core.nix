@@ -13,8 +13,12 @@ pragma ComponentBehavior: Bound
 // address that never answers each end in an ostiole opened on the cell,
 // the refusal said; one that comes to run long after the press is shown
 // nowhere; and with no Ostiole installed it opens in a window of its own
-// as it did. It exits 0 once that holds, and otherwise 1, saying what
-// didn't. The check reads what the shell wrote for the lines of each end.
+// as it did. A session he starts on a quest, his words carried to a new
+// one and a closed one resumed take the same road, the first two under
+// an id the shell mints, each saying which act it was for; words told
+// to a program of its own still open a window. It exits 0 once that
+// holds, and otherwise 1, saying what didn't. The check reads what the
+// shell wrote for the lines of each end.
 import qs
 import Quickshell
 import QtQuick
@@ -51,7 +55,8 @@ ShellRoot {
     property var gone: []
     // What niri, the journal and the address had been told as the step
     // was pressed, and whether the node has told of its session since.
-    property var pressed: ({ acts: 0, spawns: 0, said: 0, shows: 0, at: 0, told: false })
+    property var pressed: ({ acts: 0, spawns: 0, said: 0, shows: 0, node: 0, at: 0,
+        told: false })
 
     function find(address) {
         return Sessions.running.find(session => session.address === address);
@@ -77,6 +82,27 @@ ShellRoot {
     function resumed(id) {
         return `resumed session ${id} without a window`;
     }
+    function unsaved(id) {
+        return `started unsaved session ${id} without a window`;
+    }
+    // What the node was asked to start since the last press, after the
+    // words that place it: the program, and what it is begun with.
+    function begunWith() {
+        return root.begunFrom(" -- ").map(asked => asked.slice(4));
+    }
+    // The same, from `word` on.
+    function begunFrom(word) {
+        return root.nodeAsked.slice(root.pressed.node)
+            .filter(asked => asked.includes(" start "))
+            .map(asked => asked.slice(asked.indexOf(word)));
+    }
+    // What came of a session begun as `id`, said for `act`, once it was
+    // shown in the ostiole he used last and that was raised.
+    function raisedFor(first, address, act) {
+        return { raised: [51], begun: [], said: [first,
+            `showed ${address} in the ostiole in window 51 and raised it, for ${act}`],
+            shows: [`${address} window:9002`], due: [] };
+    }
     // Each record the node tells is stamped past its last, as the node
     // stamps what it tells: one with no stamp is taken as told before.
     property int stamped: 0
@@ -90,6 +116,9 @@ ShellRoot {
     // once the session is due an ostiole and before the node tells of it
     // running, `unpressed` says the step only lets something go, and
     // `meant` is what came of the last press once the step has ended.
+    // One with a `press` of its own presses that in a Reopen's place;
+    // with no `id` its session is the one the shell minted, which
+    // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
         { path: "a row reopened with two ostioles open, neither on its cell",
             id: "s-one", address: "ROWONE",
@@ -242,6 +271,50 @@ ShellRoot {
             ended: () => root.find("ROWLATE") !== undefined,
             meant: () => ({ raised: [], begun: [], said: [root.resumed("s-late")], shows: [],
                 due: [] }) },
+        // He asked that the launcher bring things up in an ostiole and
+        // not a new window (Joel, 2026-12-14): a start, his words to a
+        // new session and a resume are begun and shown as a Reopen is.
+        { path: "a session started on a quest", address: "STARTED",
+            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
+            meant: id => root.raisedFor(root.unsaved(id), "STARTED", "his start of a session"),
+            also: id => Expect.same("a start loads its quest under the id minted",
+                root.begunWith(),
+                [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
+        { path: "one started to orchestrate its quest", address: "LEADS",
+            press: () => Sessions.start("QEST-LEAD", root.folder, true, "Lead"),
+            meant: id => root.raisedFor(root.unsaved(id), "LEADS", "his start of a session"),
+            also: id => Expect.same("one that orchestrates is begun told so", root.begunWith(),
+                ["env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-LEAD QUEST_WORKFLOW_ORCHESTRATE=1 "
+                    + `pi --session-id ${id}`]) },
+        { path: "one started on no quest, no folder named", address: "BARE",
+            press: () => Sessions.start("", "", false, ""),
+            meant: id => root.raisedFor(root.unsaved(id), "BARE", "his start of a session"),
+            also: id => Expect.same("one with no folder named is begun in his home, on no quest",
+                root.begunFrom("--folder"),
+                [`--folder ${Sessions.home} -- pi --session-id ${id}`]) },
+        { path: "his words carried to a new session", address: "CARRIED",
+            press: () => Sessions.tell("carry this on", root.folder),
+            meant: id => root.raisedFor(root.unsaved(id), "CARRIED",
+                "his words to a new session"),
+            also: id => Expect.same("the words go as the new session's first", root.begunWith(),
+                [`pi --session-id ${id} -- carry this on`]) },
+        // Only the machine's pi can be begun under an id minted here.
+        { path: "words told to a program of its own", address: "",
+            press: () => Sessions.tell("/sign-in", root.folder, "another"),
+            meant: () => ({ raised: [], begun: ["a window of its own"], said: [], shows: [],
+                due: [] }) },
+        { path: "a closed one resumed where it left off", id: "s-resumed", address: "RESUMED",
+            press: () => Sessions.resume("s-resumed", "QEST-KEEL", root.folder,
+                folder => root.gone = root.gone.concat([folder])),
+            meant: () => root.raisedFor(root.resumed("s-resumed"), "RESUMED",
+                "his reopening of it") },
+        { path: "one resumed whose session file is gone", address: "AFRESH",
+            press: () => Sessions.resume("s-lost", "QEST-KEEL", root.folder,
+                folder => root.gone = root.gone.concat([folder])),
+            meant: id => root.raisedFor(root.unsaved(id), "AFRESH", "his start of a session"),
+            also: id => Expect.same("it starts afresh on its quest, in the folder given",
+                root.begunFrom("--folder"), [`--folder ${root.folder} -- env `
+                    + `QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
         { path: "one reopened with no Ostiole installed",
             id: "s-plain", address: "",
             sets: () => {
@@ -275,8 +348,12 @@ ShellRoot {
             return;
         }
         pressed = { acts: Niri.acts.length, spawns: Niri.spawns.length,
-            said: Report.said.length, shows: at.shows.length, at: Date.now(),
-            told: one.address === "" };
+            said: Report.said.length, shows: at.shows.length, node: root.nodeAsked.length,
+            at: Date.now(), told: one.address === "" };
+        if (one.press !== undefined) {
+            one.press();
+            return;
+        }
         Sessions.reopen({ id: one.id, cwd: root.folder },
             folder => root.gone = root.gone.concat([folder]));
     }
@@ -302,19 +379,23 @@ ShellRoot {
             }
             const one = steps[step];
             // The node tells of the session running once it is due an
-            // ostiole, as its pi would say so after it was begun.
-            if (!pressed.told && Sessions.rowsDue[one.id] !== undefined) {
-                pressed = Object.assign({}, pressed, { told: true });
+            // ostiole, as its pi would say so after it was begun: under
+            // the step's id, or the one the shell minted, the only one
+            // due.
+            const due = one.id ?? Object.keys(Sessions.rowsDue)[0];
+            if (!pressed.told && due !== undefined && Sessions.rowsDue[due] !== undefined) {
+                pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
-                tells(one.id, one.address);
+                tells(due, one.address);
             }
             const ended = one.ended ? pressed.told && one.ended()
-                : JSON.stringify(came()) === JSON.stringify(one.meant());
+                : JSON.stringify(came()) === JSON.stringify(one.meant(pressed.began));
             // Every end here comes of a stand-in that answers at once or
             // of the patience a step set short.
             if (!ended && Date.now() - pressed.at < 10000)
                 return;
-            Expect.same(one.path, came(), one.meant());
+            Expect.same(one.path, came(), one.meant(pressed.began));
+            (one.also ?? (() => {}))(pressed.began);
             (one.clears ?? (() => {}))();
             step += 1;
             if (step === steps.length) {
