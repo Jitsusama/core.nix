@@ -47,6 +47,7 @@ use crate::node::document::{
 use crate::record::Intent;
 use crate::wire::Draft;
 
+mod emptied;
 mod ended_here;
 mod kept_word;
 mod made_here;
@@ -4119,6 +4120,10 @@ pub struct Exchange {
     /// this link, by quest and file, so another hash of it said and missed
     /// again isn't told again until a copy of it is taken.
     told_untrue: BTreeSet<(String, String)>,
+    /// Each file the log was told on this link that the other end, a
+    /// worker, holds cut to nothing and this end let be
+    /// ([`Self::letting_be`]), by quest and file.
+    left_cut: BTreeSet<(String, String)>,
     /// The hash of the last copy of the other end's put beside this
     /// end's, and the name it is beside under, by quest and file, so one
     /// still beside isn't asked again though its text, read back, names
@@ -5121,7 +5126,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let left = pieces.left_or_none(STAGED_FOR, &other);
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -5129,11 +5133,11 @@ impl Exchange {
             deleted_whole: SentDeleted::at_the_word_of(&other),
             // Boxed, so the talk a link holds is no larger for it.
             no_body: Box::new(SentNoBody::by(&other)),
+            left: pieces.left_or_none(STAGED_FOR, &other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
-            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             handed: BTreeMap::new(),
@@ -5159,6 +5163,7 @@ impl Exchange {
             said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
+            left_cut: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             apart_beside: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
@@ -13172,11 +13177,6 @@ impl Exchange {
     /// stands where the other's only begins it ([`Whole::Stands`]), and
     /// the other's is taken where it is the longer. Anything else
     /// settles as it did.
-    ///
-    /// A worker's copy of a record's file that holds nothing is never
-    /// taken over one here that holds something
-    /// ([`Self::cut_to_nothing`]): it goes beside, as one written
-    /// apart does.
     fn read_settled(
         &self,
         settled: Settled,
@@ -13184,9 +13184,6 @@ impl Exchange {
         body: Option<&[u8]>,
         base: Option<&str>,
     ) -> io::Result<Whole> {
-        if matches!(settled, Settled::Take) && self.cut_to_nothing(quest, shared, body)? {
-            return Ok(Whole::As(Settled::Beside));
-        }
         let merge = match settled {
             Settled::Merge(merge) if self.settles() => merge,
             Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
@@ -13225,32 +13222,6 @@ impl Exchange {
         })
     }
 
-    /// Whether `body`, a worker's copy of the record's file `shared`
-    /// that would be taken whole, holds nothing where this end's
-    /// holds something. A file cut to nothing loses what a deleted
-    /// one does, and a worker's deletion is never taken
-    /// ([`Self::may_write`]): on 10 December 2026, 58 of a worker's
-    /// copies, cut to nothing there after it had said it held this
-    /// end's, came home as its writing once it was given the quest
-    /// to write. It goes beside, so this end's stands and is said
-    /// newer, the worker takes it back, and the quest's sessions are
-    /// told of the copy as of any put beside: not where anything
-    /// that opens already stands beside the file under a name of
-    /// that worker's copies, whatever it holds. One a worker hands
-    /// over for
-    /// a carry is its own to write as it likes, and a file this end
-    /// holds empty or not at all loses nothing to an empty one.
-    fn cut_to_nothing(
-        &self,
-        quest: &Quest,
-        shared: &Shared,
-        body: Option<&[u8]>,
-    ) -> io::Result<bool> {
-        let empty =
-            self.worker && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
-        Ok(empty && quest.seen_of(shared)?.is_some_and(|seen| seen.len > 0))
-    }
-
     /// Keeps the journey of quest `id` taken whole from the other end,
     /// `text`, as the last both ends had: in `ledger` as ever, and for a
     /// worker as the one it holds on this link, under the hash of
@@ -13281,7 +13252,8 @@ impl Exchange {
     /// read ([`Self::read_settled`]), a worker's README taking no mark
     /// off ([`Self::keeping_mark`]) and none being written whose
     /// front matter would land open or whose first line a look
-    /// would read no end of ([`Self::keeping_front`]).
+    /// would read no end of ([`Self::keeping_front`]); but a worker's
+    /// copy cut to nothing is let be first ([`Self::letting_be`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -13291,6 +13263,7 @@ impl Exchange {
         body: Option<&[u8]>,
     ) -> io::Result<Whole> {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
+        let settled = self.letting_be((id, key), (quest, shared), settled, body)?;
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
         let sent = (body, theirs.hash.as_deref());
