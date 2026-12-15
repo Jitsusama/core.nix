@@ -294,10 +294,11 @@ impl Kept {
         heard.filter(|test| !broke(test)).collect()
     }
 
-    /// Keep `test` as unheard at `head`, as `how`. An entry that says
-    /// the same of an earlier head moves to this one: the later run
-    /// is the later word, and a pass heard at the earlier head says
-    /// nothing of it. A break kept for the test stands as it is.
+    /// Keep `test` as unheard at `head`, as `how`. An entry of an
+    /// earlier head moves to this one: the later run is the later
+    /// word, and a pass heard at the earlier head says nothing of
+    /// it. A break stands against a head off the chain, whose run
+    /// judges nothing.
     fn unheard(&mut self, test: &str, head: &str, how: &str) {
         let Some(at) = self.broken.iter().position(|broken| broken.test == test) else {
             self.broken.push(Broken {
@@ -308,7 +309,7 @@ impl Kept {
             return;
         };
         let unsure = [UNHEARD, ASIDE].contains(&self.broken[at].how.as_str());
-        if unsure && self.after(head, &self.broken[at].head) {
+        if (unsure || how == UNHEARD) && self.after(head, &self.broken[at].head) {
             head.clone_into(&mut self.broken[at].head);
             how.clone_into(&mut self.broken[at].how);
         }
