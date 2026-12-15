@@ -1149,20 +1149,27 @@ The net says a head green then, once, in one line, and keeps it in
 `~/.local/state/net/green.json` with what it still waits on and what is
 broken; `merge-net status` prints it as `green`. A head that can't become
 green is said not to be, once, with why, and a green never moves back to an
-older head. What the net can't know it leaves unsaid: a run no builder took,
-or one a later round took to its own head, is never heard of at its head, so
-that head is never said green, and a later one whose round didn't run the
-test waits until it is heard at a head between the two. Only the newest
-eight heads are waited on: a test still unheard at a head let go, and at
-each head since, is kept as broken until it passes or runs in a round that
-does, as is a test no builder took in a round that failed, which the next
-round doesn't run again.
+older head. What the net can't know it leaves unsaid: a run behind a round
+that a later round took to its own head, because that head moves the test,
+is never heard of at its first head, so that head is never said green, and a
+later one whose round didn't run the test waits until it is heard at a head
+between the two. A run behind a round that no builder took is run again at
+its own head as the next round begins, and its head is said green once it
+passes there. Only the newest eight heads are waited on: a head let go with
+a test still unheard takes with it each head after it up to the first that
+ran the test, which is said, and where no head since has the test's result
+it is kept as broken until it passes or runs in a round that does, as is a
+test no builder took in a round that failed, which the next round doesn't
+run again.
 
 A net that finds no file, as the first build that keeps one does, or one it
 can't read, which is said, begins from the runs behind rounds the settler
-still keeps, each waited on at its head. What had broken with no hold made,
-a stall, is forgotten with an unread file, so the first green after that
-line is of what ran since. A green that can't be written isn't said. Nothing
+still keeps, each waited on at its head, and from the failures it still
+searches for, each kept as broken at its head. The rest of what had broken
+with no hold made is forgotten with the file: a stall, a test kept as
+unheard, and a check that no longer evaluates. So the first green after the
+net begins so, which only an unread file has a line for, is of what ran
+since. A green that can't be written isn't said. Nothing
 reads the file to decide anything. The `passed` that `status` prints is the
 head the next round compares with, which a round that failed sets too.
 

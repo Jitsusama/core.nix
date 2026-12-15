@@ -99,6 +99,9 @@ pub fn hand(
         .filter(|test| (took(test) >= FROM || settler.trails(test)) && !left_be(test))
         .collect();
     long.sort_by_key(|test| std::cmp::Reverse(took(test)));
+    // A run handed may answer at once, as one read from the record
+    // does, so the head is waited on before the first is handed.
+    crate::green::handed(state, head, &[]);
     let mut unplaced = Vec::new();
     long.retain(|test| {
         let taken = settler.trail(Job::Trail {
@@ -144,11 +147,33 @@ pub fn passed_round(
     (behind, ran): (&[String], &[String]),
 ) {
     state.say(&said(head, behind, &world.elsewhere(head)));
+    let asked = |broken: &[String]| gone(world, head, broken);
+    crate::green::passed_round(state, head, (behind, ran), &asked);
+}
+
+/// Which of `broken` can't be broken at `head`: those main keeps out
+/// there, and those that are checks there no more, asked of a builder
+/// once for them all, since each ask alone is an evaluation that the
+/// round's own thread waits for. A check of a Mac is a check still, as
+/// `has_check` has it, and a subtest is asked of by its whole test.
+fn gone(world: &dyn World, head: &str, broken: &[String]) -> Vec<String> {
     let kept_out = world.quarantined(head);
-    let gone = |test: &str| {
-        kept_out.iter().any(|kept| kept == test) || world.has_check(head, test) == Ok(false)
-    };
-    crate::green::passed_round(state, head, (behind, ran), &gone);
+    let (mut gone, rest): (Vec<String>, Vec<String>) = broken
+        .iter()
+        .cloned()
+        .partition(|test| kept_out.contains(test));
+    let whole = |test: &String| crate::subtests::whole(test).to_owned();
+    let asks = |test: &&String| crate::macs::base_of(test).is_none();
+    let mut asked: Vec<String> = rest.iter().filter(asks).map(whole).collect();
+    asked.sort_unstable();
+    asked.dedup();
+    if asked.is_empty() {
+        return gone;
+    }
+    let lacks = world.lacking(head, &asked).unwrap_or_default();
+    let lacked = |test: &String| asks(&test) && lacks.contains(&whole(test));
+    gone.extend(rest.into_iter().filter(lacked));
+    gone
 }
 
 /// Tell `green.rs` that the round at `head` failed, with the tests of

@@ -32,10 +32,11 @@
 //! back to an older head: a head that goes green lets go of every head
 //! before it.
 //!
-//! What can't be known is left unsaid. A run no builder took goes to
-//! the next round's head, and a run still waiting when a later round
-//! begins takes that round's head, so the earlier head hears nothing
-//! of it and is never said green. A head after it whose round didn't
+//! What can't be known is left unsaid. A run no builder took is run
+//! again at its head by the next round, unless that round's head
+//! moves the test; then, as with a run still waiting when a later
+//! round begins, it takes that round's head, so the earlier head hears
+//! nothing of it and is never said green. A head after it whose round didn't
 //! run that test waits until the test is heard at a head between the
 //! two. The newest `KEPT` heads are waited on; a test still unheard
 //! at a head let go, and at each head after it, is kept with what is
@@ -208,13 +209,22 @@ impl Kept {
     /// What the net waits on where it kept nothing: each run behind
     /// a round the settler still keeps, at its head. Their heads come
     /// in the settler's order, which is by test; none of them had a
-    /// round heard of here, so none is said green.
+    /// round heard of here, so none is said green. A test the settler
+    /// still searches for failed twice at its head, and has no hold
+    /// until the search settles, so it is kept as broken there.
     fn begun(state: &State) -> Self {
         let mut kept = Self::default();
         for job in state.settling() {
             let (Some(head), Some(test)) = (job["head"].as_str(), job["test"].as_str()) else {
                 continue;
             };
+            if job["kind"] == "search" {
+                kept.broken.push(Broken {
+                    test: test.to_owned(),
+                    head: head.to_owned(),
+                    how: Broke::Failed.word().to_owned(),
+                });
+            }
             if job["kind"] != "trail" {
                 continue;
             }
@@ -433,10 +443,11 @@ impl Kept {
     }
 
     /// Wait on the newest `KEPT` heads alone. A head let go with a
-    /// test still to end there, which no later head has judged since,
-    /// takes with it each later head that waited on that test, which
-    /// is said; and the test is kept as unheard, for the heads begun
-    /// after this.
+    /// test still to end there takes with it each later head that
+    /// waited on that test, which is said: those before the first
+    /// head that ran it, since a head is freed only by one between it
+    /// and the head it waits on. Where no later head has judged the
+    /// test it is kept as unheard, for the heads begun after this.
     fn trim(&mut self) -> Vec<String> {
         let mut said = Vec::new();
         while self.waits.len() > KEPT {
@@ -452,9 +463,13 @@ impl Kept {
                     });
                 }
             }
-            for wait in &mut self.waits {
-                let lost: Vec<&str> = unheard.iter().map(|test| test.as_str()).collect();
-                let lost: Vec<&str> = lost.into_iter().filter(|test| !wait.ran(test)).collect();
+            let ran = |test: &String| self.waits.iter().position(|wait| wait.ran(test));
+            let until = old.left.iter();
+            let until = until.map(|test| (test, ran(test).unwrap_or(self.waits.len())));
+            let until: Vec<(&String, usize)> = until.collect();
+            for (at, wait) in self.waits.iter_mut().enumerate() {
+                let lost = until.iter().filter(|(_, until)| at < *until);
+                let lost: Vec<&str> = lost.map(|(test, _)| test.as_str()).collect();
                 if wait.dead || lost.is_empty() {
                     continue;
                 }
@@ -595,21 +610,25 @@ pub fn heard(state: &State, head: &str, test: &str, came: Came) {
 }
 
 /// The round at `head` passed, having run `ran` itself with `behind`
-/// handed to run behind it. `gone` says whether a test is kept out by
-/// main at the head or is no check there, and so can't be broken
-/// there; it may ask a builder, so it is asked of what is broken
-/// before the file is held for the change.
+/// handed to run behind it. `gone` gives, of the tests it is asked
+/// of, those kept out by main at the head or no check there, which
+/// can't be broken there; it may ask a builder, so it is asked once,
+/// of what is broken that the round didn't run, before the file is
+/// held for the change.
 pub fn passed_round(
     state: &State,
     head: &str,
     (behind, ran): (&[String], &[String]),
-    gone: &dyn Fn(&str) -> bool,
+    gone: &dyn Fn(&[String]) -> Vec<String>,
 ) {
     let in_round = |test: &str| ran.iter().any(|ran| ran == test);
-    let gone: Vec<String> = broken(state)
-        .into_iter()
-        .filter(|test| gone(test))
-        .collect();
+    let asked = broken(state).into_iter().filter(|test| !in_round(test));
+    let asked: Vec<String> = asked.collect();
+    let gone = if asked.is_empty() {
+        Vec::new()
+    } else {
+        gone(&asked)
+    };
     let gone = |test: &str| gone.iter().any(|gone| gone == test);
     change(state, |kept| {
         let at = kept.at(head);
@@ -701,13 +720,15 @@ pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[S
     });
 }
 
-/// The newest head kept as green, for `status`.
+/// The newest head kept as green, for `status`, which only reads:
+/// a file that doesn't read is said to who asked, and the net's log
+/// keeps the net's own word of it.
 pub fn newest(state: &State) -> Option<String> {
     let _one = writing();
     match Kept::read(state) {
         Ok(kept) => kept.and_then(|kept| kept.green),
         Err(why) => {
-            state.say(&format!("green.json can't be read: {why}"));
+            eprintln!("merge-net: green.json can't be read: {why}");
             None
         }
     }

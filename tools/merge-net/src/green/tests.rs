@@ -20,7 +20,7 @@ fn begins(state: &State, head: &str, behind: &str) {
 /// The round at `head` passes, having run `ran` itself and handed
 /// `behind`, where main keeps nothing out.
 fn passes(state: &State, head: &str, behind: &str, ran: &str) {
-    passed_round(state, head, (&names(behind), &names(ran)), &|_| false);
+    passed_round(state, head, (&names(behind), &names(ran)), &|_| Vec::new());
 }
 
 /// A round at `head` from its start to its pass.
@@ -239,7 +239,14 @@ fn a_test_main_keeps_out_or_drops_is_broken_no_more() {
     begins(&state, "g", "");
     broke(&state, "g", "vm-a", Broke::Failed);
     begins(&state, "j", "");
-    passed_round(&state, "j", (&[], &names("vm-b")), &|test| test == "vm-a");
+    let gone = |asked: &[String]| {
+        asked
+            .iter()
+            .filter(|test| *test == "vm-a")
+            .cloned()
+            .collect()
+    };
+    passed_round(&state, "j", (&[], &names("vm-b")), &gone);
     assert_eq!(newest(&state).as_deref(), Some("j"), "{}", said(&state));
 }
 
