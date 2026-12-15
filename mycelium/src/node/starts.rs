@@ -596,15 +596,7 @@ pub fn persons_pi(program: &str) -> bool {
     let persons = program == PI
         || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
             && !program.contains("/../"));
-    named_pi(program) && persons
-}
-
-/// Whether `program` is named pi, by any path.
-fn named_pi(program: &str) -> bool {
-    Path::new(program)
-        .file_name()
-        .and_then(|name| name.to_str())
-        == Some(PI)
+    new_pi::named_pi(program) && persons
 }
 
 /// The session `command` reopens and does nothing more: the person's pi,
