@@ -27372,6 +27372,8 @@ mod tests {
     mod paced_asked_again;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
+    // And what a node says of its record of carries as it starts.
+    mod carries_counted;
     mod stops;
     mod stops_asked;
     // And what a node told of idle lanes, kept past its own life.
