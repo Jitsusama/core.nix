@@ -23,9 +23,10 @@
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
 //! Where the best and each machine near it cost money, the draw is
-//! among machines that cost money instead, tightest first: the one with
-//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it and is
-//! fit to fill, and those near that one. Such a machine is paid for
+//! among machines that cost money instead, tightest first: the one that
+//! keeps the least, [`KEEPS_WEIGHT`] or more of its headroom with its
+//! disk counted as empty, and is fit to fill, and those near that one.
+//! Such a machine is paid for
 //! while it is up and stopped once it stands empty, so filling one
 //! leaves another to empty. Where none is fit to fill, the draw is
 //! among those near the best, as among the person's own machines, and
@@ -573,12 +574,13 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
-/// How much headroom a machine that costs money still has when it is the
-/// tightest one taken: 2.0 of the 2.5 an idle one weighs ([`CPU_WEIGHT`],
-/// [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`] together), since a start on one
-/// filled further is slow to begin. Filling one saves what the machine
-/// it empties costs, an empty one being stopped. Past 2.5 none is
-/// filled, which is the value to set where nothing stops an empty one.
+/// How much a machine that costs money still keeps when it is the
+/// tightest one taken, its disk counted as empty: 2.0 of the 2.5 an idle
+/// one weighs ([`CPU_WEIGHT`], [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`]
+/// together), since a start on one filled further is slow to begin.
+/// Filling one saves what the machine it empties costs, an empty one
+/// being stopped. Past 2.5 none is filled, which is the value to set
+/// where nothing stops an empty one.
 pub const KEEPS_WEIGHT: f64 = 2.0;
 
 /// The least share of its memory, and of its processors, a machine that
@@ -1632,7 +1634,7 @@ fn decide_at(
         let packed = weights
             .keeps
             .filter(|_| near.iter().all(|&at| fills(&machines[at])))
-            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
+            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights))
             .filter(|fits| !fits.is_empty());
         // Those near the best are most first, so the first left out.
         let passed = packed.as_ref().and_then(|fits| {
@@ -2198,9 +2200,9 @@ impl Judged {
     /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
     /// memory and of its processors free, and fewer than
     /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
-    /// is one sum, which idle processors and free disk alone lift past
-    /// what a machine keeps, and which each taint lowers as work would,
-    /// so neither may make a machine the one to fill.
+    /// is one sum, which idle processors alone lift past what a machine
+    /// is to keep, and which each taint lowers as work would, so neither
+    /// may make a machine the one to fill.
     fn packs(&self) -> bool {
         tier(self) == 0
             && self.rather_not.is_empty()

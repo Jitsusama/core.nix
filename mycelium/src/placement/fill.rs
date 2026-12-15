@@ -1,6 +1,6 @@
 //! Which machines work fills, and the tightest of them fit to fill.
 
-use super::Judged;
+use super::{Judged, Weights, share};
 use crate::facts::{HeldFor, Machine};
 
 /// Whether `machine` is one to fill: a machine held for agents to share
@@ -16,33 +16,37 @@ pub(super) fn fills(machine: &Machine) -> bool {
 }
 
 /// Of `alike`, the machines to fill ([`fills`]) with space of every kind
-/// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
-/// those within `band` above it, tightest first, then by name. A machine
-/// that costs money is paid for by being up, so work fills the one with
-/// the least space that still keeps enough, and another is left to empty
-/// and be let go; none where no such machine keeps that much.
+/// ([`Judged::packs`]) that keep `keeps` or more: the one that keeps the
+/// least and those within the band of `weights` above it, least first,
+/// then by name. What a machine keeps is its headroom with its disk
+/// counted as empty: a disk filling or nearly full is a taint of its own,
+/// which no machine fit to fill carries, and weighed here as well it
+/// leaves a machine nearly idle nothing to be filled into. A machine that
+/// costs money is paid for by being up, so work fills the one with the
+/// least space that still keeps enough, and another is left to empty and
+/// be let go; none where no such machine keeps that much.
 pub(super) fn tightest(
     alike: &[usize],
     machines: &[Machine],
     judged: &[Judged],
     keeps: f64,
-    band: f64,
+    weights: &Weights,
 ) -> Vec<usize> {
+    let kept = |at: usize| {
+        let used = 1.0 - share(machines[at].disk_free, machines[at].disk);
+        judged[at].headroom + weights.disk * used
+    };
     let mut fits: Vec<usize> = alike
         .iter()
         .copied()
-        .filter(|&at| {
-            let one = &judged[at];
-            fills(&machines[at]) && one.packs() && one.headroom >= keeps
-        })
+        .filter(|&at| fills(&machines[at]) && judged[at].packs() && kept(at) >= keeps)
         .collect();
     fits.sort_by(|&one, &other| {
-        let (one, other) = (&judged[one], &judged[other]);
-        one.headroom
-            .total_cmp(&other.headroom)
-            .then_with(|| one.name.cmp(&other.name))
+        kept(one)
+            .total_cmp(&kept(other))
+            .then_with(|| judged[one].name.cmp(&judged[other].name))
     });
-    let most = fits.first().map_or(keeps, |&at| judged[at].headroom) + band;
-    fits.retain(|&at| judged[at].headroom <= most);
+    let most = fits.first().map_or(keeps, |&at| kept(at)) + weights.near_best;
+    fits.retain(|&at| kept(at) <= most);
     fits
 }
