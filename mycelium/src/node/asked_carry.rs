@@ -22,7 +22,8 @@
 //! ([`super::braked`]): only an asker that hands on the word of the
 //! machine this node reads for itself as the one that made it. What
 //! the node would not carry it refuses before the seat is told: the
-//! room named must be one that machine said was given the quest, the
+//! machine named must be another that machine made, which its word
+//! or this asking of its own says was given the quest ([`given`]), the
 //! quest's one seat must stand here alone, in a hold this node
 //! itself says it started looser than strict, and the whole reason
 //! must be one the room beside takes.
@@ -34,7 +35,7 @@ use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, 
 use crate::carry::{ease, easing, kept, ordered};
 use crate::declared::Kind;
 use crate::record::Session;
-use crate::share::exchange::Places;
+use crate::share::exchange::{AskedGiven, Places};
 use crate::store::Store;
 use crate::wire::{By, CarryAsked, Reply, Response};
 
@@ -464,16 +465,25 @@ fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Resul
 }
 
 /// Whether the machine that made `node`'s said `to` was given
-/// `quest` ([`Places::sibling_given`]), the word the room asked
-/// starts a seat's arrival by, read here so `address` isn't told to
-/// end for a start that room would refuse.
+/// `quest` ([`Places::sibling_given`]), the word the machine asked
+/// starts a session's arrival by, and the word this node tells a
+/// machine beside it from any other by, so `address` isn't told to
+/// end for a start that machine would refuse, or was never asked
+/// of. Where it hasn't said so, this asking is its word: it asks a
+/// carry only to a machine it gave the quest, and what it says of
+/// every machine it gave its quests may come a moment after, so the
+/// node keeps `to` as given `quest`
+/// ([`Places::given_as_asked`]) and its log says it did. What
+/// that machine says next stands over it, as over all it said.
 ///
 /// # Errors
 ///
-/// Where it didn't, which `node`'s machine and the one that made it
-/// never are; and where that word can't be read, which only the log
-/// says why, as it names this node's files, at a pace no asker
-/// chooses ([`Shared::given_unread`]).
+/// Where `to` is none the record keeps: `node`'s machine, the one
+/// that made it, or no machine's name; where the record keeps as
+/// many machines as given `quest` as it keeps of one quest; and
+/// where that word can't be read or kept, which only the log says
+/// why, as it names this node's files, at a pace no asker chooses
+/// ([`Shared::given_unread`]).
 fn given<S: Store>(
     node: &Shared<S>,
     places: &Places,
@@ -481,12 +491,24 @@ fn given<S: Store>(
     address: &str,
 ) -> Result<(), String> {
     let here = &node.machine;
-    match places.sibling_given(to, quest) {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(format!(
-            "{address} isn't carried: the machine that made {here} never said {to:?} was \
-             given {quest}, and {here} carries its seat at a program's asking only to a room \
-             beside it that was given its quest, so the quest is to be given to {to:?} first"
+    match places.given_as_asked(here, to, quest) {
+        Ok(AskedGiven::Said) => Ok(()),
+        Ok(AskedGiven::Kept) => {
+            said!(
+                "{here} keeps {to} as given {quest} on the asking of the machine that made \
+                 it, which asks a carry there and hadn't said so here"
+            );
+            Ok(())
+        }
+        Ok(AskedGiven::NoneBeside) => Err(format!(
+            "{address} isn't carried: {here} carries its session at a program's asking \
+             only to another machine made by the machine that made it, and {to:?} is \
+             {here} itself, that machine, or no machine's name"
+        )),
+        Ok(AskedGiven::Past(most)) => Err(format!(
+            "{address} isn't carried: {here} keeps {most} machines as given {quest}, the \
+             most it keeps of one quest, and {to:?} is none of them, so its session is \
+             carried to one of those or not at all"
         )),
         Err(error) => Err(node.given_unread((address, to), &error)),
     }

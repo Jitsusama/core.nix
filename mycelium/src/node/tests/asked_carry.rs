@@ -11,6 +11,7 @@ use super::carries_itself::told_its_session;
 use super::run_whole::QUEST;
 use super::weighed::{WEIGHED, handed, skiff_given_a_session, weighs_beside};
 use super::*;
+use crate::share::exchange::AskedGiven;
 
 /// The unit the program that asks runs in, on kestrel.
 const UNIT: &str = "mover.service";
@@ -376,6 +377,14 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
             "{to} is no machine beside skiff, whoever asks"
         );
     }
+    // The share's own word keeps a machine under nothing that is no
+    // quest's id, though no ask here reaches it with one.
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    assert_eq!(
+        (shares.given_as_asked("skiff", "heron", "../heron")).expect("the record reads"),
+        AskedGiven::NoneBeside,
+        "a machine is kept under a quest's id alone"
+    );
     let kept: Vec<_> = fs::read_dir(said_given(dir.path()))
         .expect("what kestrel said is listed")
         .map(|entry| entry.expect("an entry").file_name())
