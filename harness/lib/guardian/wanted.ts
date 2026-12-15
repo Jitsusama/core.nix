@@ -136,6 +136,8 @@ export interface HeldRow {
 	readonly now?: () => number;
 	/** What else its yes covers, as a sentence, where it covers more. */
 	readonly more?: string;
+	/** What the answer that leaves it undone is called, where it has a name of its own. */
+	readonly leave?: string;
 }
 
 /**
@@ -170,6 +172,7 @@ function raiseRow(
 	const state = wanted(session);
 	const teller = sessionCell<(text: string) => void>(TELLER, session);
 	const said = `${HELD_SAID}${what}`;
+	const leave = oneLine(row.leave ?? LEAVE_IT);
 	const named = oneLine(row.yes);
 	const mark = createHash("sha256")
 		.update(`${key}\n${at}`)
@@ -191,7 +194,7 @@ function raiseRow(
 				},
 				{
 					value: `${LEAVE}${mark}`,
-					label: LEAVE_IT,
+					label: leave,
 					description: "It stays undone, and the session is told so.",
 				},
 			],
@@ -214,7 +217,7 @@ function raiseRow(
 				tell(
 					yes
 						? `The person answered the row "${said}" with "${named}": that is their word for ${what}${row.more === undefined ? " and for nothing else" : ""}, so do it now, by the same call as before.${row.more === undefined ? "" : ` ${row.more}`}`
-						: `The person answered the row "${said}" with "${LEAVE_IT}": ${what} stays undone. Don't try it again or ask them another way, and carry on with what doesn't wait on it.`,
+						: `The person answered the row "${said}" with "${leave}": ${what} stays undone. Don't try it again or ask them another way, and carry on with what doesn't wait on it.`,
 				);
 				if (yes) {
 					state.yeses.set(key, {
@@ -233,7 +236,7 @@ function raiseRow(
 				lower();
 			},
 		},
-		`A session holds this for your word, since no line you typed asks for it: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${LEAVE_IT}" leaves it undone and tells the session so.`,
+		`A session holds this for your word, since no line you typed asks for it: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
 	);
 	return lower;
 }
@@ -319,6 +322,16 @@ export function wentOn(line: string, most: number): string {
 	return line.startsWith(ROW_LINE)
 		? `on your yes to its row, ${line.slice(ROW_LINE.length)}`
 		: `because you typed: "${line.slice(0, most)}"`;
+}
+
+/**
+ * Lower the row of the act `key` and forget it was held, as what it
+ * held is replaced by another: an answer to it is then taken by none.
+ */
+export function dropWanted(session: ExtensionContext, key: string): void {
+	const state = wanted(session);
+	state.held.get(key)?.lower?.();
+	state.held.delete(key);
 }
 
 /** Whether the person left the act `key` undone on its row. */

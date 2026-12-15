@@ -884,6 +884,22 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   quest's directory tree.
+- A quest the person asked for closes with something open only
+  on their word (`verbs/seal-asked.ts`). A quest says who asked
+  for it as it is made, in its front matter's `asker`: `person`
+  where a line of theirs stands in the session that makes it,
+  else the address of the quest that session is on, else
+  nothing. A quest is theirs where it says `person`, or says
+  nothing and no quest above it names an address. Where a
+  session concludes its own quest of theirs with items of its
+  plan unchecked, child quests live, changes it proposed open
+  or things waiting on them, or retires it, nothing is sealed:
+  the act is held on a row of the session's own, answered
+  Conclude It (or Retire It) or Keep It Open, and the session
+  is told the answer. A conclude with nothing open seals on no
+  word of theirs and lowers the row. A session's quest, and
+  any quest where nothing shows the session's rows to the
+  person, seals as before.
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
