@@ -199,8 +199,8 @@ function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
 		// left: a carry names it.
 		symlinkSync(dir, named);
 	} catch {
-		// A folder that holds something, or a cache that can't be
-		// written: the name stays as it is.
+		// A folder that holds something, a link or a file left there, or
+		// a cache that can't be written: the name is made no link.
 	}
 }
 
@@ -214,7 +214,7 @@ function leadsNowhere(at: string): boolean {
 	}
 }
 
-/** Where `at` really lies, or nothing where it leads nowhere. */
+/** Where `at` really lies, or nothing where that can't be read. */
 function leadsTo(at: string): string | undefined {
 	try {
 		return realpathSync(at);
