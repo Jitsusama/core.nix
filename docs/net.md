@@ -1244,8 +1244,9 @@ count is the round's from its beginning to its end, whatever becomes of the
 file meanwhile, and it holds the round's tests alone: a search, the quick
 look beside a round, a settling run and a pass made again wait for none of
 it, as before. A test that waited for its place is not said to have run the
-longer for it, and one a hold came for while it waited to build is not begun;
-one that waited to have its derivation named goes on to be sent. `alone`
+longer for it, and one a hold came for while it waited to build is not begun
+once it next asks, every five seconds, unless a place frees first; one that
+waited to have its derivation named goes on to be sent. `alone`
 is a list of one comment line or more. Where the file gives it, a failure that says all a
 pass must is counted, the first of the two that make a test red, and the
 test's second run goes to another machine too, whole, with those lines under
