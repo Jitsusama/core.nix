@@ -228,18 +228,22 @@ feed speaks.
   `unpriced` at its top too, `true` wherever the last sample holds
   anything the table has no rate for, a loose disk's kind too, since
   its own `rate`, `loose` and `said.rate` are then short, and `false`
-  where it holds nothing such or no sample speaks of now. Both speak
+  where it holds nothing such, and no disk dropped for its size, or
+  no sample speaks of now. Both speak
   of the last sample and this pass's table, not of the hours already
   kept. The top key is left out of rent unread alone, so rent that
   is read and holds no top key was written by a build from before
   it: a row's key left out then proves nothing, and the notes' «The
   table has no rate for» line alone says a rate short.
   A row's key left out says its rate whole only beside a top key
-  that is there. A disk that counts as
-  nothing by its size, of no GB or out of bounds, takes nothing
-  from a rate whatever the table holds, so it marks nothing and its
-  kind is named in no note, of a kind with a rate or without: a key
-  is true only where something is left out. No bill is
+  that is there. A disk of no GB takes nothing from a rate whatever
+  the table holds, so it marks nothing and its kind is named in no
+  note. A disk listed at a size below nothing or over a million GB
+  is a line gone wrong: the price drops it over a disk somebody
+  pays for, so it marks its row and the top whatever its kind, and
+  a note counts such disks. The keys speak of the table and of
+  sizes alone: a machine in a state other than running pays nothing
+  for its shape and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between

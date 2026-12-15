@@ -207,37 +207,61 @@ fn what_the_table_doesn_t_price_counts_nothing_and_is_named() {
     );
 }
 
-// A disk that counts as nothing by its size, of no GB or out of
-// bounds, takes nothing from a rate whatever the table holds, so its
-// kind isn't named as left out for want of a rate: named by its kind
-// alone, a rate that was whole was said short (round 000463, F1, F8,
-// F12, F17). One of just a million GB counts and is named, as one of
-// a GB is, on a machine or loose.
+// A disk of no GB takes nothing from a rate whatever the table holds,
+// so its kind isn't named as left out for want of a rate: named by
+// its kind alone, a rate that was whole was said short (round 000463,
+// F1, F8, F12, F17). One of any other size is named, on a machine or
+// loose: a size out of bounds is a line gone wrong, dropped by the
+// price over a disk somebody pays for, and left unnamed with one of
+// no GB the one word of a rate short of it was lost (round 000469,
+// F1, F12, F14). Such disks are counted too, whatever their kind.
+// The size is asked disk by disk: one of no GB beside one that
+// counts names the kind of the one that counts alone (F8).
 #[test]
-fn a_disk_that_counts_nothing_by_its_size_is_not_named_as_unpriced() {
-    let named = |gb: f64| {
+fn a_disk_of_no_gb_is_not_named_as_unpriced_and_one_out_of_bounds_is_counted() {
+    let of = |machine: serde_json::Value, loose: serde_json::Value| {
         let listed: Sample = serde_json::from_value(json!({
             "at": "2026-10-14T14:00:00Z",
             "machines": [{
                 "name": "rent-a", "state": "TERMINATED", "shape": "big", "zone": "here",
-                "made": "2026-10-01T05:00:00.250-07:00",
-                "disks": [{"kind": "tape", "gb": gb}],
+                "made": "2026-10-01T05:00:00.250-07:00", "disks": machine,
             }],
-            "unattached": [{"name": "rent-w", "kind": "reel", "gb": gb}],
+            "unattached": loose,
         }))
         .expect("the sample reads");
-        renting().unpriced(&listed).into_iter().collect::<Vec<_>>()
+        let named = renting().unpriced(&listed).into_iter().collect::<Vec<_>>();
+        (named.join(" "), listed.out_of_bounds())
     };
-    let none: [&str; 0] = [];
+    let sized = |gb: f64| {
+        of(
+            json!([{"kind": "tape", "gb": gb}]),
+            json!([{"name": "rent-w", "kind": "reel", "gb": gb}]),
+        )
+    };
     assert_eq!(
-        [-10_000.0, 0.0, 1_000_001.0].map(named),
-        [none; 3],
-        "a disk that counts nothing by its size was named as left out for want of a rate"
+        sized(0.0),
+        (String::new(), 0),
+        "a disk of no GB was named as left out for want of a rate, or counted as \
+         out of bounds"
+    );
+    let named = |count: usize| ("reel tape".to_owned(), count);
+    assert_eq!(
+        [-10_000.0, 1_000_001.0, 1_000_000.0, 1.0].map(sized),
+        [named(2), named(2), named(0), named(0)],
+        "a disk of a kind with no rate wasn't named whatever its size but none, or \
+         one out of bounds wasn't counted, or one within them was"
+    );
+    let fast = |gb: f64| json!({"kind": "fast", "gb": gb});
+    let beside = of(
+        json!([fast(100.0), {"kind": "tape", "gb": 0.0}, fast(-1.0)]),
+        json!([{"name": "rent-w", "kind": "tape", "gb": 5.0},
+               {"name": "rent-x", "kind": "reel", "gb": 0.0}]),
     );
     assert_eq!(
-        [1_000_000.0, 1.0].map(named),
-        [["reel", "tape"]; 2],
-        "a disk of a true size and a kind with no rate wasn't named"
+        beside,
+        ("tape".to_owned(), 1),
+        "the size wasn't asked disk by disk: a disk of no GB was named beside one \
+         that counts, or one out of bounds of a kind with a rate wasn't counted"
     );
 }
 

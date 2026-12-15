@@ -61,6 +61,17 @@ pub struct Sample {
     pub unattached: Vec<Disk>,
 }
 
+impl Sample {
+    /// How many of its disks, the machines' and the loose, are of a
+    /// size out of bounds ([`Disk::out_of_bounds`]), which the price
+    /// drops whatever their kind.
+    pub fn out_of_bounds(&self) -> usize {
+        let machines = self.machines.iter().flat_map(|machine| &machine.disks);
+        let disks = machines.chain(&self.unattached);
+        disks.filter(|disk| disk.out_of_bounds()).count()
+    }
+}
+
 /// One machine of the list. What else the list says of it is passed over.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 pub struct Machine {
@@ -91,15 +102,21 @@ pub struct Disk {
 }
 
 impl Disk {
-    /// Whether its size is one that costs anything at any rate: above
-    /// nothing and no more than [`MOST_GB`]. A disk of no GB counts as
-    /// nothing whatever its kind's rate and one out of bounds is a line
-    /// gone wrong, so neither is priced and neither is left out for
-    /// want of a rate: asked of its kind alone, such a disk of a kind
-    /// with no rate said a rate short that was whole (round 000463,
-    /// F1, F8, F12, F17).
+    /// Whether its size is one the price counts: above nothing and no
+    /// more than [`MOST_GB`].
     fn counts(&self) -> bool {
         self.gb > 0.0 && self.gb <= MOST_GB
+    }
+
+    /// Whether its size is below nothing or over [`MOST_GB`]: a line
+    /// gone wrong, which the price drops over a disk somebody pays
+    /// for, so a rate is short of it whatever its kind. A disk of no
+    /// GB is neither this nor counted: it takes nothing from a rate
+    /// at any price, so no rate is short of it. The two were one
+    /// answer, and a rate short of a disk out of bounds was said
+    /// whole (round 000469, F1, F12, F14).
+    fn out_of_bounds(&self) -> bool {
+        self.gb < 0.0 || self.gb > MOST_GB
     }
 }
 
@@ -160,19 +177,24 @@ impl Renting {
         self.held_at(&sample.unattached)
     }
 
-    /// The kinds the table has no rate for among those of `disks` that
-    /// count for anything by their size ([`Disk::counts`]), the ones
-    /// the price asks a rate of.
+    /// The kinds the table has no rate for among those of `disks` of
+    /// any size but none. A disk of no GB takes nothing from a rate
+    /// whatever its kind: asked of its kind alone, it said a rate
+    /// short that was whole (round 000463, F1, F8, F12, F17). One out
+    /// of bounds is still named, as a disk the rate is short of.
     fn kinds_unpriced<'a>(&'a self, disks: &'a [Disk]) -> impl Iterator<Item = &'a String> {
-        let sized = disks.iter().filter(|disk| disk.counts());
+        let sized = disks
+            .iter()
+            .filter(|disk| disk.counts() || disk.out_of_bounds());
         let kinds = sized.map(|disk| &disk.kind);
         kinds.filter(|kind| !self.disks.contains_key(*kind))
     }
 
     /// What of `machine` the table has no rate for and so counts as
     /// nothing: its shape while it runs, and the kinds of its disks of
-    /// a true size, running or not. The one rule both a machine's row and the notes
-    /// ask, so neither says a row whole that the other says short.
+    /// any size but none, running or not. The one rule both a
+    /// machine's row and the notes ask, so neither says a row whole
+    /// that the other says short.
     fn lacks<'a>(&'a self, machine: &'a Machine) -> impl Iterator<Item = &'a String> {
         let unpriced = machine.runs() && !self.shapes.contains_key(&machine.shape);
         let shape = unpriced.then_some(&machine.shape);
@@ -180,9 +202,10 @@ impl Renting {
     }
 
     /// Whether `machine`'s rate leaves out a shape or a kind of disk
-    /// the table has no rate for.
+    /// the table has no rate for, or a disk dropped for a size out of
+    /// bounds, of a kind with a rate or without.
     pub fn short_of(&self, machine: &Machine) -> bool {
-        self.lacks(machine).next().is_some()
+        self.lacks(machine).next().is_some() || machine.disks.iter().any(Disk::out_of_bounds)
     }
 
     /// The shapes of running machines and the kinds of disks in `sample`

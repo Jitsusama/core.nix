@@ -95,46 +95,61 @@ fn a_machine_the_table_has_no_rate_for_part_of_says_so_in_its_row() {
     );
 }
 
-// A key says a rate short of what the table has no rate for, so it
-// is true only where something is left out. A disk of no GB, or of a
-// size out of bounds, counts as nothing whatever its kind's rate, and
-// the rule asked its kind alone: such a disk of a kind with no rate
-// marked its row and the top over a rate that was whole, and the
-// field's doc said it didn't (round 000463, F1, F8, F12, F17). It
-// marks nothing and its kind is named in no note; one of a true size,
-// a million GB the largest, marks as before.
+// A key says a rate short, so it is true only where something is
+// left out. A disk of no GB takes nothing from a rate whatever its
+// kind's rate, and the rule asked its kind alone: such a disk of a
+// kind with no rate marked its row and the top over a rate that was
+// whole (round 000463, F1, F8, F12, F17). It marks nothing and its
+// kind is named in no note. A disk of a size out of bounds is another
+// thing: a line gone wrong, dropped by the price over a disk somebody
+// pays for, so the rate is short of it whatever its kind. Taken with
+// one of no GB it marked nothing, and the top said `false` over a
+// rate short of it (round 000469, F1, F10, F12, F14). It marks its
+// row and the top and a note counts it, of a kind with a rate too,
+// where the table's own note is said only of a kind with none. The
+// top is read as it is said, `false` apart from a key left out (F5).
 #[test]
-fn a_disk_that_counts_nothing_by_its_size_marks_no_rate_short() {
-    let machines = [
-        holding("rent-wide", "fast", 2_000_000.0),
-        holding("rent-tape-wide", "tape", 2_000_000.0),
-        holding("rent-tape-under", "tape", -5.0),
-        holding("rent-tape-none", "tape", 0.0),
-        holding("rent-tape-most", "tape", 1_000_000.0),
-        holding("rent-tape-one", "tape", 1.0),
-    ];
+fn a_disk_out_of_bounds_marks_its_rate_short_and_one_of_no_gb_does_not() {
     let read = |machines: &[serde_json::Value]| {
         let rent = said_of(renting_at(Path::new("/none")), machines);
         let rows = rent["machines"].as_object().expect("the rows are listed");
         let marked = rows.iter().filter(|(_, row)| row["unpriced"] == true);
-        let marked: Vec<String> = marked.map(|(name, _)| name.clone()).collect();
-        let named = rent["notes"]
-            .to_string()
-            .contains("The table has no rate for");
+        let marked: Vec<&str> = marked.map(|(name, _)| name.as_str()).collect();
+        let notes = rent["notes"].to_string();
+        let counted = notes.contains("over a million GB, which count as nothing: 2.");
+        let named = notes.contains("The table has no rate for tape, which");
         let rate = rent["rate"].as_f64().map(round);
-        (marked, rent["unpriced"] == true, named, rate)
+        let top = rent["unpriced"].as_bool();
+        (marked.join(" "), top, (named, counted), rate)
     };
+    let of = |kind: &str, sizes: [f64; 2]| {
+        let [a, b] = sizes;
+        read(&[holding("rent-a", kind, a), holding("rent-b", kind, b)])
+    };
+    let both = "rent-a rent-b".to_owned();
+    let whole = || (String::new(), Some(false), (false, false), Some(4.5));
     assert_eq!(
-        read(&machines[..4]),
-        (Vec::new(), false, false, Some(8.5)),
-        "a disk that counts nothing by its size, of a kind with no rate, marked a \
-         rate short that was whole, in its row, at the top or in a note"
+        [of("tape", [0.0, 0.0]), of("fast", [0.0, 0.0])],
+        [whole(), whole()],
+        "a disk of no GB marked a rate short that was whole, in its row, at the top \
+         or in a note, or the top didn't say `false` of it"
     );
-    let sized = ["rent-tape-most", "rent-tape-one"].map(str::to_owned);
+    let out = [2_000_000.0, -5.0];
     assert_eq!(
-        read(&machines),
-        (sized.to_vec(), true, true, Some(12.5)),
-        "a disk of a true size and a kind with no rate didn't mark its row and the top"
+        [of("tape", out), of("fast", out)],
+        [
+            (both.clone(), Some(true), (true, true), Some(4.5)),
+            (both.clone(), Some(true), (false, true), Some(4.5)),
+        ],
+        "a disk dropped for a size out of bounds didn't mark its row and the top and \
+         be counted in a note, whatever its kind, or a kind with a rate was named \
+         as having none"
+    );
+    assert_eq!(
+        of("tape", [1_000_000.0, 1.0]),
+        (both, Some(true), (true, false), Some(4.5)),
+        "a disk of a true size and a kind with no rate didn't mark its row and the \
+         top, or was counted as out of bounds"
     );
 }
 
