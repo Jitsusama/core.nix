@@ -54,6 +54,7 @@
 //! follows where it fails here is `again.rs`'s.
 
 pub mod again;
+mod back;
 mod every;
 pub mod gate;
 mod second;
@@ -524,19 +525,6 @@ fn ended(plan: &Plan, tag: &str) -> bool {
     small(&plan.ended.join(tag)).is_ok_and(|text| text.contains('\n'))
 }
 
-/// A run counted from another machine.
-struct Back {
-    /// The machine it was made on, by its name.
-    machine: String,
-    /// That machine's own id, `-` where it said none that is plain.
-    id: String,
-    /// Its log's hash.
-    log: String,
-    /// Its exit: nought, or a failure's where the plan counts one
-    /// where it was made.
-    exit: i32,
-}
-
 /// One run laid for another machine.
 struct Laid<'a> {
     /// The folder it was laid under.
@@ -548,64 +536,6 @@ struct Laid<'a> {
     second: bool,
     /// The seconds it may take.
     bound: u64,
-}
-
-/// The run `tag` made, where what came back is counted against
-/// `asked` and `pinned`, a pass or, where the plan counts one there, a
-/// failure, its log written on to `log` under a line naming the machine
-/// and what was carried taken away: else why it isn't counted, what was
-/// carried left where it is.
-fn taken_back(
-    plan: &Plan,
-    tag: &str,
-    asked: &Asked,
-    pinned: Option<&str>,
-    log: &Path,
-    with: &With,
-) -> Result<Back, String> {
-    let out = plan.carried.join(tag).join("out");
-    let end = small(&plan.ended.join(tag))?;
-    let said = small(&out.join("said"))?;
-    let carried = out.join("log");
-    let hash = (with.hash)(&carried);
-    let (machine, exit) = if plan.alone.is_some() {
-        let (machine, exit) = told::agreed(&end, &said, hash.as_deref(), asked, pinned)?;
-        match (exit != 0).then(|| told::not_the_tests(exit)).flatten() {
-            Some(why) => return Err(why),
-            None => (machine, exit),
-        }
-    } else {
-        (counted(&end, &said, hash.as_deref(), asked, pinned)?, 0)
-    };
-    // The log goes from one file to the other and is never held whole:
-    // a VM test's log runs to megabytes.
-    let mut from =
-        fs::File::open(&carried).map_err(|error| format!("its log doesn't read: {error}"))?;
-    fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(log)
-        .and_then(|mut log| {
-            writeln!(log, "merge-net: run on {machine} as {tag}; its log follows")?;
-            io::copy(&mut from, &mut log).map(|_| ())
-        })
-        .map_err(|error| format!("its log couldn't be kept in {}: {error}", log.display()))?;
-    // What was carried is kept in `log` now; a folder that stays costs
-    // only its room, and the next run's has another name.
-    let _ = fs::remove_dir_all(plan.carried.join(tag));
-    let id = said
-        .lines()
-        .find_map(|line| line.strip_prefix("id "))
-        .map(str::trim)
-        .filter(|id| plain(id))
-        .unwrap_or("-");
-    Ok(Back {
-        machine,
-        id: id.to_owned(),
-        // Counted, so the log carried has a hash that reads.
-        log: hash.unwrap_or_default(),
-        exit,
-    })
 }
 
 /// Wait for the run `laid` to end: the seconds waited, or how the
@@ -655,7 +585,8 @@ fn awaited(
 
 /// Count what the run `laid` came to, `waited` seconds after it went:
 /// a pass, a failure where the plan counts one where it was made, or a
-/// run that is the caller's to make here.
+/// run that is the caller's to make here. Only a run counted has its
+/// log written on to `log` (`back.rs`).
 fn came_back(
     (plan, state): (&Plan, &Path),
     laid: &Laid,
@@ -665,27 +596,34 @@ fn came_back(
     with: &With,
 ) -> Sent {
     let (check, at, tag) = (asked.check, short(asked.commit), laid.tag);
-    let back = match taken_back(plan, tag, asked, laid.pinned, log, with) {
-        Ok(back) => back,
-        Err(why) => {
+    let uncounted = |why: &str| {
+        (with.say)(&format!(
+            "{check} at {at} came back as {tag} and isn't counted, since {why}; it runs here"
+        ));
+        Sent::Here
+    };
+    let told = match back::told_of(plan, tag, asked, laid.pinned, with) {
+        Ok(told) => told,
+        Err(why) => return uncounted(&why),
+    };
+    if told.exit != 0 && laid.second {
+        let first = second::failed_on(state, asked.commit, check);
+        if first.as_deref() == Some(told.machine.as_str()) {
             (with.say)(&format!(
-                "{check} at {at} came back as {tag} and isn't counted, since {why}; it runs here"
+                "{check} at {at} failed on {} as {tag}, with exit {}, in {waited} s, the \
+                 machine its first failure was made on, so it isn't counted as the second; it \
+                 runs here",
+                told.machine, told.exit
             ));
             return Sent::Here;
         }
+    }
+    let back = match back::kept(plan, tag, told, log) {
+        Ok(back) => back,
+        Err(why) => return uncounted(&why),
     };
     let ran_on = &back.machine;
     if back.exit != 0 {
-        let first = second::failed_on(state, asked.commit, check);
-        if laid.second && first.as_deref() == Some(ran_on.as_str()) {
-            (with.say)(&format!(
-                "{check} at {at} failed on {ran_on} as {tag}, with exit {}, in {waited} s, the \
-                 machine its first failure was made on, so it isn't counted as the second; it \
-                 runs here",
-                back.exit
-            ));
-            return Sent::Here;
-        }
         second::keep_failure(state, asked.commit, check, ran_on);
         let which = if laid.second {
             "the second of two, which make it red"
