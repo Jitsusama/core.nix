@@ -5293,6 +5293,8 @@ Singleton {
     // program of his writes, so where the start's node answered which
     // hold it began (startHeld), the session must be said to sit in
     // that hold too, which is the node's word (KP0L6A, 2026-12-15).
+    // One a host of pi's runs is never said held, its process being
+    // the host's, so it is taken by when its pi began alone, said.
     // Asked only of a start: a row's Reopen and a reopening carry the
     // session's own id, and one living under it is the one to show. One
     // not taken stays due, each why said to the journal once.
@@ -5301,15 +5303,22 @@ Singleton {
             return true;
         const since = !Reopening.startedSince(session.presence, 0)
             || Reopening.startedSince(session.presence, press.at - root.startReadWithin);
-        if (since && (press.hold === undefined || session.held === press.hold))
+        const hosted = Boolean(session.presence?.hosted) && press.hold !== undefined;
+        // Each marked in place: the press stands as it is, and a mark
+        // laid by a new map would look at those due again from here.
+        if (since && hosted && press.hosted !== true) {
+            press.hosted = true;
+            console.info(`sessions: one that says it is the session ${press.act} began is run `
+                + "by a host, which sits in no hold of its own, so it is taken by when its pi "
+                + `began alone: ${Viewers.idSaid(id, wordsShown)}`);
+        }
+        if (since && (press.hold === undefined || hosted || session.held === press.hold))
             return true;
-        // Marked in place: the press stands as it is, and a mark laid
-        // by a new map would look at those due again from here.
         const why = since ? "unheld" : "before";
         if (press[why] !== true) {
             press[why] = true;
             console.warn(`sessions: one that says it is the session ${press.act} began `
-                + (since ? "isn't said to sit in the hold its start answered"
+                + (since ? "is held elsewhere than its start answered"
                     : "was running before the press")
                 + `, so it is not shown as that: ${Viewers.idSaid(id, wordsShown)}`
                 + (since ? `, held as ${Viewers.wordsSaid(session.held ?? "nothing", wordsShown)}`
