@@ -19,8 +19,10 @@ pragma ComponentBehavior: Bound
 // place alone, and says its row in Machine as one row whose side is told,
 // never a list made anew, handed again as Machine is stepped back into;
 // with nobody
-// answering it stands unread; and once an answer says this machine holds
-// no cell, it is gone.
+// answering it stands unread; once an answer says this machine holds
+// no cell, it is gone; and inside AI Spend's Budgets each budget's cells
+// are watched, a budget live cells draw on holding Cells last, which says
+// their line and opens them, and one none draws on holding none.
 // Long because its cases run in order over one stand-in launcher and two
 // stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
@@ -171,7 +173,7 @@ ShellRoot {
         property var walked: null
         // What the foot was last told to say.
         property var said: null
-        property var sources: [theAgents, theCode, doors]
+        property var sources: [theAgents, theCode, doors, theSpend]
 
         // No frame is drawn here, so what waits on one runs at once.
         function afterFrame(then) {
@@ -221,7 +223,54 @@ ShellRoot {
         function cellWalk(address, name) {
             return stepped(["row:mycelium:cells", `cell:${address}`, name]);
         }
+        function budgetLens(name) {
+            return `lens/budget/${name}`;
+        }
+        function budgetCellsWalk(name, label) {
+            return stepped(["row:mycelium:cells", `lens:budget:${name}`, label]);
+        }
     }
+
+    // AI Spend, stood in by the rows it serves of the seam's two budgets:
+    // Budgets, and behind it the whole, the budget the seam's two live
+    // cells draw on, with a window behind it, and the one none draws on.
+    readonly property var spent: ({
+            "row:spend:budgets": {},
+            "row:spend:budgets/all": { parent: "row:spend:budgets" },
+            "row:spend:budget:proxy": { parent: "row:spend:budgets" },
+            "row:spend:budget:proxy:month": { parent: "row:spend:budget:proxy" },
+            "row:spend:budget:plan": { parent: "row:spend:budgets" }
+        })
+    QtObject {
+        id: theSpend
+
+        readonly property var settings: ({ name: "spend" })
+        readonly property QtObject served: QtObject {
+            readonly property var keys: Object.keys(root.spent)
+            readonly property int placings: 0
+
+            function served(key) {
+                return root.spent[key] ?? null;
+            }
+        }
+    }
+    // A row of AI Spend as it's made, holding its copy alone and named
+    // as its budget is labelled, and as the doors hand it back.
+    function budgetRow(key) {
+        const own = () => [{ key: "copy" }];
+        return doors.budgetDoored({ name: `The ${key.split(":").pop()}`, actsOnly: true,
+            verbs: own, targets: own }, root.spent[key], key);
+    }
+    // The two budgets' rows as made before he was inside Budgets.
+    property var proxyRow: null
+    property var planRow: null
+    // Whether the first holds its acts alone, bound as the launcher binds
+    // it of the row he rests on.
+    readonly property bool proxyAlone: root.proxyRow?.actsOnly ?? true
+    // What the seam's head says of the cells that draw on `proxy`.
+    readonly property string proxySays: "1 needs you \u00b7 1 of 2 moving"
+    // How often AI Spend was told a budget's door may have moved.
+    property int budgetsMoved: 0
 
     // Code itself, whose row at home is what says he's in it, and whose
     // repositories each ask the doors for their own.
@@ -250,6 +299,7 @@ ShellRoot {
         // the shipped one out.
         leaving: 100
         onRepositoriesMoved: root.moved += 1
+        onBudgetMoved: root.budgetsMoved += 1
         onThingsChanged: root.listsMade += 1
         // What each row handed over said, read as it's handed: whole
         // enough to run. Qt hands a signal's object over as a copy whoever
@@ -344,6 +394,10 @@ ShellRoot {
             machineUnanswered();
         else if (waiting === "Machine's door gone")
             machineIdle();
+        else if (waiting === "the budgets' doors")
+            budgets();
+        else if (waiting === "Budgets left")
+            budgetsLeft();
     }
     function wait(what) {
         waiting = what;
@@ -385,16 +439,20 @@ ShellRoot {
         const fix = { address: "FIX01", here: true, presence: { cwd: "/home/joel/trees/fix/" } };
         const far = { address: "FAR01", here: false, presence: { cwd: "/home/joel/trees/fix" } };
         const reef = { address: "REEF01", presence: { cwd: "/srv/reef" } };
+        const homed = { address: "HOME01", presence: { cwd: "/home/joel" } };
         Expect.same("the cell at work in a tree is the one session here whose folder it is, "
-            + "the tree named from home or whole; none where none or two are there, where the "
-            + "one there is on another machine, in a folder above it, or of no tree",
-            [Doors.inTree([reef, far, fix], "~/trees/fix", "/home/joel")?.address,
-                Doors.inTree([reef, fix], "/srv/reef/", "/home/joel")?.address,
-                Doors.inTree([reef, far], "~/trees/fix", "/home/joel"),
-                Doors.inTree([fix, fix], "~/trees/fix", "/home/joel"),
-                Doors.inTree([fix], "~/trees", "/home/joel"),
-                Doors.inTree([{ address: "NONE01", presence: {} }], "", "/home/joel")],
-            ["FIX01", "REEF01", null, null, null, null]);
+            + "as git names it, whatever slashes end either; none where none or two are "
+            + "there, where the one there is on another machine, in a folder under the tree "
+            + "or over it, as one begun in home is, or of no tree or one named from home",
+            [Doors.inTree([reef, far, fix, homed], "/home/joel/trees/fix")?.address,
+                Doors.inTree([reef, fix], "/srv/reef//")?.address,
+                Doors.inTree([reef, far], "/home/joel/trees/fix"),
+                Doors.inTree([fix, fix], "/home/joel/trees/fix"),
+                Doors.inTree([fix], "/home/joel/trees"),
+                Doors.inTree([homed], "/home/joel/trees/fix"),
+                Doors.inTree([{ address: "NONE01", presence: {} }], ""),
+                Doors.inTree([fix], "~/trees/fix")],
+            ["FIX01", "REEF01", null, null, null, null, null, null]);
         const stands = keyed => keyed.map(key => ({ key: key }));
         const trail = ["collection:agents", "row:mycelium:cells"];
         const all = () => true;
@@ -656,23 +714,29 @@ ShellRoot {
         // A branch in Code that another tree has out: Its Cell where one
         // cell works in that tree, after the switch its Return asks.
         const switches = () => [{ key: "verb:code:switch", verb: "switch" }];
-        const branch = held => keys(theCode.doored({ verb: "switch", verbs: switches },
-            { kind: "branch", held: held }).verbs());
+        // Read as the launcher lists a row inside Switch Branch, by its
+        // targets, which must be what Tab's step into it lists too.
+        const branch = held => {
+            const made = theCode.doored({ verb: "switch", verbs: switches, targets: switches },
+                { kind: "branch", held: held });
+            return made.targets === made.verbs ? keys(made.targets()) : "two lists";
+        };
         const fixing = { address: "fix01", title: "Fix the Nets", here: true,
             presence: { cwd: `${Sessions.home}/trees/fix` } };
         Sessions.running = [fixing];
         Expect.same("a branch a tree has out holds Its Cell for the one cell at work in that "
             + "tree, after its switch; one in a tree no cell works in, and one no tree has "
-            + "out, hold their own acts alone", [branch({ tree: "~/trees/fix" }),
-                branch({ tree: "~/trees/old" }), branch({ path: "/c" })],
+            + "out, hold their own acts alone", [branch({ tree: `${Sessions.home}/trees/fix` }),
+                branch({ tree: `${Sessions.home}/trees/old` }), branch({ path: "/c" })],
             [["verb:code:switch", "verb:agent:cell:FIX01"], ["verb:code:switch"],
                 ["verb:code:switch"]]);
         Sessions.parked = [Object.assign({}, fixing, { address: "fix02" })];
         Expect.same("nor does one in a tree that two cells work in, one of them parked",
-            branch({ tree: "~/trees/fix" }), ["verb:code:switch"]);
+            branch({ tree: `${Sessions.home}/trees/fix` }), ["verb:code:switch"]);
         Sessions.running = [];
         Expect.same("and a parked cell alone in its tree is its cell",
-            branch({ tree: "~/trees/fix" }), ["verb:code:switch", "verb:agent:cell:FIX02"]);
+            branch({ tree: `${Sessions.home}/trees/fix` }),
+            ["verb:code:switch", "verb:agent:cell:FIX02"]);
         Sessions.parked = [];
         // Agents' top not read yet in this shell's life: the walk has no
         // part to stand under, so the press stays and the foot says so.
@@ -690,7 +754,21 @@ ShellRoot {
         theLauncher.sources = [theCode, doors];
         Expect.same("nor is there one with no Agents to open", doors.cellAct("TIDE01", ""),
             null);
-        theLauncher.sources = [theAgents, theCode, doors];
+        theLauncher.sources = [theAgents, theCode, doors, theSpend];
+        const under = { parent: "row:spend:budgets" };
+        Expect.same("a row of AI Spend is a budget by the name it's keyed with under the row "
+            + "that holds the budgets, which is itself none of them; the whole's row beside "
+            + "them, a window behind a budget, one keyed with no name and a row elsewhere "
+            + "are no budget",
+            [Doors.budgetOf(under, "row:spend:budget:proxy"),
+                Doors.budgetOf({}, "row:spend:budgets"),
+                Doors.budgetOf(under, "row:spend:budgets/all"),
+                Doors.budgetOf({ parent: "row:spend:budget:proxy" },
+                    "row:spend:budget:proxy:month"),
+                Doors.budgetOf(under, "row:spend:budget:"),
+                Doors.budgetOf({}, "row:spend:today"),
+                Doors.budgetOf({ parent: "row:spend:today" }, "row:spend:budget:proxy")],
+            ["proxy", "", null, null, null, null, null]);
     }
 
     // Shut: nothing is watched, and no door is drawn of what was held.
@@ -812,6 +890,92 @@ ShellRoot {
             return;
         Expect.same("a machine the node says holds no cell has no door, and its name is "
             + "kept no longer", [doors.hereName, doors.machineDoor], ["", null]);
+        const lenses = () => watching().filter(watch => watch.includes("lens/budget"));
+        Expect.same("no budget's cells are watched, nor has any budget a door, until he is "
+            + "inside Budgets", [lenses(), keys(budgetRow("row:spend:budget:proxy").targets()),
+                budgetRow("row:spend:budget:proxy").actsOnly], [[], ["copy"], true]);
+        root.proxyRow = budgetRow("row:spend:budget:proxy");
+        // A door an earlier answer found for a budget no cell draws on now.
+        doors.budgetKept.plan = true;
+        root.planRow = budgetRow("row:spend:budget:plan");
+        Expect.same("a budget an earlier answer found cells on is stepped into for its "
+            + "door, which stands unread", [root.planRow.actsOnly,
+                root.planRow.targets()[1]?.side], [false, "\u2026"]);
+        // Budgets as Agents lists it: a row of its own that says it is.
+        theLauncher.held = [{ row: { key: "agents:budgets", doorBudget: "" } }];
+        wait("the budgets' doors");
+    }
+
+    // Inside Budgets: each budget's cells are watched, and a budget's row
+    // holds Cells where live cells draw on it.
+    function budgets() {
+        const proxy = root.proxyRow;
+        const plan = root.planRow;
+        if ("plan" in doors.budgetKept || proxy.actsOnly)
+            return;
+        Expect.same("inside Budgets the cells of each budget it lists are watched, and of "
+            + "nothing else behind it",
+            watching().filter(watch => watch.includes("lens/budget")),
+            ["row+head of lens/budget/plan", "row+head of lens/budget/proxy"]);
+        const door = proxy.targets()[1];
+        Expect.same("a budget live cells draw on holds Cells last under a gap, for Return's "
+            + "list and Tab's alike, saying their line, and is stepped into for it though "
+            + "its own acts lie on its row",
+            [keys(proxy.targets()), proxy.targets === proxy.verbs, door?.name, door?.side,
+                door?.gap, proxy.actsOnly, proxy.doorBudget],
+            [["copy", "spend:cells:proxy"], true, "Cells", root.proxySays, true, false,
+                "proxy"]);
+        Expect.same("one no live cell draws on holds its own alone, a door an earlier "
+            + "answer found for it forgotten, and is stepped into no longer, each row "
+            + "made before the answers told as they came",
+            [keys(plan.targets()), plan.actsOnly], [["copy"], true]);
+        const whole = { name: "All", verbs: () => [] };
+        Expect.same("the whole's row and a budget's window are as made",
+            [doors.budgetDoored(whole, root.spent["row:spend:budgets/all"],
+                "row:spend:budgets/all") === whole, "doorBudget" in whole,
+                "doorBudget" in budgetRow("row:spend:budget:proxy:month")],
+            [true, false, false]);
+        const told = root.budgetsMoved;
+        doors.budgetHeard();
+        Expect.same("AI Spend was told as the doors joined, and is told nothing more by a "
+            + "budget listed or by its cells heard saying the same",
+            [told > 0, root.budgetsMoved - told], [true, 0]);
+        Expect.same("and a binding that asked a budget's row whether it holds its acts "
+            + "alone, as the launcher's of the row he rests on, was told as its door came",
+            root.proxyAlone, false);
+        theLauncher.walked = null;
+        const went = door.run();
+        Expect.same("it opens the cells that draw on the budget, under Cells, called as "
+            + "the budget's row is until their head is read",
+            [went, theLauncher.walked?.trail, theLauncher.walked?.onto?.key],
+            [true, ["collection:agents", "row:mycelium:cells", "lens:budget:proxy"],
+                "The proxy"]);
+        // Inside the budget, under AI Spend's own Budgets.
+        theLauncher.held = [{ row: budgetRow("row:spend:budgets") }, { row: proxy }];
+        Expect.same("inside a budget, what AI Spend is told of holds what that budget's "
+            + "door says, so its line moving tells it",
+            [doors.inBudget, JSON.parse(doors.budgetsSay())],
+            ["proxy", [["proxy"], [{ said: root.proxySays }]]]);
+        doors.budgetTold.said = "";
+        const before = root.budgetsMoved;
+        doors.budgetHeard();
+        doors.budgetHeard();
+        Expect.same("heard saying something else than it was last told, AI Spend is told "
+            + "the once", root.budgetsMoved - before, 1);
+        theLauncher.open = false;
+        wait("Budgets left");
+    }
+
+    // Shut inside a budget, nothing of them is watched, and a door found
+    // stands unread, so a way back finds its row.
+    function budgetsLeft() {
+        if (watching().some(watch => watch.includes("lens/budget")))
+            return;
+        const proxy = root.proxyRow;
+        Expect.same("shut inside a budget, no budget's cells are watched, and a door an "
+            + "answer found stands unread, its budget stepped into still",
+            [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
+            [["copy", "spend:cells:proxy"], "\u2026", false]);
         Qt.exit(0);
     }
 }
