@@ -291,7 +291,8 @@ in
   # only while the machine queue says there's room, as
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
   # Viewers.js to it in Qt's own engine, GivingBack.js to which window is
-  # Joel's as sessions join a walk, SessionLines.js to journal lines
+  # Joel's as sessions join a walk, HeldListing.js to a listing of what
+  # is held that failed telling nothing, SessionLines.js to journal lines
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, and WantRaisings.js to which raising
   # of its want an ask is.
@@ -303,6 +304,7 @@ in
       cp ${../tests/places.qml} places.qml
       ${copied [
         "GivingBack.js"
+        "HeldListing.js"
         "Places.js"
         "Reopening.js"
         "SessionLines.js"
