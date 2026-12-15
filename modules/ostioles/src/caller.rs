@@ -612,17 +612,18 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_names_the_process_and_what_it_carries() {
+    fn a_refusal_of_a_sessions_own_ask_reads_as_a_windows_does() {
         let said = refusal(&Refused::ASessionS {
             asked: 4312,
             mark: "SUBAGENT_RUN_ID",
             carrier: 4312,
         });
 
-        let message = said["error"]["message"].as_str().unwrap_or_default();
-        assert!(
-            message.contains("process 4312 that asked carries SUBAGENT_RUN_ID"),
-            "{message}"
+        assert_eq!(
+            said["error"]["message"],
+            "which cell a window shows is the person's to choose, and SUBAGENT_RUN_ID is set \
+             where this was asked from: point them at the cell with a look, which they open \
+             themselves"
         );
     }
 
@@ -636,8 +637,7 @@ mod tests {
 
         let message = said["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            message.contains("process 4312 that asked")
-                && message.contains("process 900, which carries SUBAGENT_RUN_ID"),
+            message.contains("SUBAGENT_RUN_ID is set for process 900, which started the one"),
             "{message}"
         );
     }

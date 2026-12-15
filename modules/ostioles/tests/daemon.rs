@@ -28,8 +28,12 @@
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
 //! one address are asked of the daemon here and must be answered as they
 //! read, so the daemon and a client's stand-in built from the same file
-//! hold to one reading; an example of a side this doesn't know fails the
-//! case, where passing it over would leave it answered by nobody.
+//! hold to one reading: the windows an example says are open stand in
+//! as the page's records say them, and what it says of when it's asked
+//! is staged. An example of a side this doesn't know, one that says a
+//! thing of itself this doesn't read, and one asked at a time this can't
+//! stage each fail the case, where passing it over would leave it
+//! answered by nobody.
 //!
 //! A window standing in is this test program run again as a process of
 //! its own (`a_window_standing_in`), since a window's socket is named for
@@ -38,7 +42,9 @@
 //! socket of its own number in the folder it's told, and takes one ask no
 //! ostiole does, `says`, by which a case moves what it says of itself. A
 //! show it takes as an ostiole does: it says the cell from then, and
-//! answers as shown, or refuses in the words it was started with.
+//! answers as shown where it held the cell and as opening where it
+//! didn't, or refuses in the words it was started with, or says nothing
+//! at all.
 //!
 //! An asker standing in is this test program run again too
 //! (`an_asker_standing_in`), since the daemon reads who asks a show from
@@ -56,6 +62,7 @@
 //! case and what stands in for it are one program's.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::net::Shutdown;
@@ -118,6 +125,10 @@ const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
 /// code and its words as JSON; one told none takes each show.
 const REFUSES: &str = "OSTIOLES_TEST_REFUSES";
 
+/// Set for a window standing in that takes each show and says nothing
+/// to it, ever.
+const SAYS_NOTHING: &str = "OSTIOLES_TEST_SAYS_NOTHING";
+
 /// A window as its own socket's hello names it.
 const WINDOW: Domain = Domain {
     name: "ostiole-window",
@@ -144,6 +155,7 @@ fn a_window_standing_in() {
     let refuses: Option<Value> = std::env::var(REFUSES)
         .ok()
         .map(|refusal| serde_json::from_str(&refusal).expect("what it refuses with is JSON"));
+    let says_nothing = std::env::var_os(SAYS_NOTHING).is_some();
     // What serves its record, which its own ask reaches once it's made.
     let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
     let own = {
@@ -159,6 +171,9 @@ fn a_window_standing_in() {
                 "show" => {
                     if let Some(refusal) = &refuses {
                         return Some(json!({"error": refusal}));
+                    }
+                    while says_nothing {
+                        std::thread::park();
                     }
                     let mut record = record.lock().expect("its record is held");
                     let shown = took(&mut record, &said["address"]);
@@ -258,10 +273,15 @@ fn laid_over(record: &mut Value, fields: &Value) {
 }
 
 /// Has `record` say the cell at `address` as the one its window shows,
-/// and answers what a window says of a show it took.
+/// and answers what a window says of a show it took: shown where it
+/// held the cell already, opening where it didn't.
 fn took(record: &mut Value, address: &Value) -> Value {
+    let held = record["buffers"]
+        .as_array()
+        .is_some_and(|held| held.contains(address));
+    let state = if held { "shown" } else { "opening" };
     record["shows"] = json!({"address": address, "session": null, "name": null, "machine": null});
-    json!({"window": record["key"], "terminal": record["terminal"], "state": "shown"})
+    json!({"window": record["key"], "terminal": record["terminal"], "state": state})
 }
 
 /// What an ostiole on the cell at `address` says of itself, touched
@@ -286,6 +306,16 @@ const JOURNAL: &str = "journal";
 /// the kernel gives one.
 const NO_PROCESS: u32 = 4_000_000_000;
 
+/// What a window standing in does with a show.
+enum Shows<'a> {
+    /// Takes it, and says so.
+    Taken,
+    /// Refuses it with this, its code and its words.
+    Refused(&'a Value),
+    /// Takes it and says nothing to it, ever.
+    SaidNothingTo,
+}
+
 /// A window standing in, killed once it's dropped.
 struct Window {
     child: Child,
@@ -298,38 +328,40 @@ impl Window {
     /// A window opened in `windows` that says `says` of itself, once its
     /// socket is there.
     fn open(windows: &Path, says: &Value) -> Window {
-        Window::started(windows, says, None, None)
+        Window::started(windows, says, None, &Shows::Taken)
     }
 
     /// A program that is no window of `process`'s, which lays a socket
     /// in `windows` under that process's number and says `says` there
     /// under its key.
     fn posing_as(windows: &Path, process: u32, says: &Value) -> Window {
-        Window::started(windows, says, Some(process), None)
+        Window::started(windows, says, Some(process), &Shows::Taken)
     }
 
     /// A window opened as `open` opens one, which answers every show
     /// with `refusal`.
     fn refusing(windows: &Path, says: &Value, refusal: &Value) -> Window {
-        Window::started(windows, says, None, Some(refusal))
+        Window::started(windows, says, None, &Shows::Refused(refusal))
     }
 
-    fn started(
-        windows: &Path,
-        says: &Value,
-        posing_as: Option<u32>,
-        refusal: Option<&Value>,
-    ) -> Window {
+    fn started(windows: &Path, says: &Value, posing_as: Option<u32>, shows: &Shows) -> Window {
         let mut command = standing_in(STANDING_IN);
         command
             .env(WINDOWS, windows)
             .env(SAYS, says.to_string())
-            .env_remove(REFUSES);
+            .env_remove(REFUSES)
+            .env_remove(SAYS_NOTHING);
         if let Some(process) = posing_as {
             command.env(NAMED_FOR, process.to_string());
         }
-        if let Some(refusal) = refusal {
-            command.env(REFUSES, refusal.to_string());
+        match shows {
+            Shows::Taken => {}
+            Shows::Refused(refusal) => {
+                command.env(REFUSES, refusal.to_string());
+            }
+            Shows::SaidNothingTo => {
+                command.env(SAYS_NOTHING, "1");
+            }
         }
         let child = command.spawn().expect("a window standing in starts");
         let named = posing_as.unwrap_or(child.id());
@@ -949,18 +981,33 @@ fn examples() -> Vec<Value> {
     examples.lines().map(example).collect()
 }
 
-/// The windows an example speaks of, each standing in, with the key and
+/// The record the page's examples give the window `key`, in whichever
+/// answer of theirs reads one.
+fn exampled(examples: &[Value], key: &Value) -> Value {
+    let records = |example: &Value| example["answer"]["records"].as_array().cloned();
+    let mut records = examples.iter().filter_map(records).flatten();
+    records
+        .find(|record| record["key"] == *key)
+        .unwrap_or_else(|| panic!("an example has {key} open, and no example's answer reads it"))
+}
+
+/// What an example says of itself that these cases read: a key more is
+/// one nothing here stages, so its example fails rather than passes.
+const READ: [&str; 6] = ["of", "case", "given", "when", "ask", "answer"];
+
+/// The windows an example has open, each standing in, with the key and
 /// the process its example gives it.
 struct Exampled {
     windows: Vec<(Window, Value, Value)>,
 }
 
 impl Exampled {
-    /// Opens a window in `windows` for each of `records`, an example's,
-    /// which says what its record does under its own key and process.
-    /// The last is opened first, so the order they are listed in is none
-    /// they were opened in, nor their processes' numbers'.
-    fn open(windows: &Path, records: &[Value]) -> Exampled {
+    /// Opens a window in `windows` for each of `records`, the page's,
+    /// which says what its record does under its own key and process
+    /// and does with a show what `shows` says. The last is opened first,
+    /// so the order they are listed in is none they were opened in, nor
+    /// their processes' numbers'.
+    fn open(windows: &Path, records: &[Value], shows: &Shows) -> Exampled {
         let opened = |record: &Value| {
             let mut says = record.clone();
             for own in ["key", "kind", "process"] {
@@ -968,7 +1015,7 @@ impl Exampled {
                     .expect("a record is an object")
                     .remove(own);
             }
-            let window = Window::open(windows, &says);
+            let window = Window::started(windows, &says, None, shows);
             (window, record["key"].clone(), record["process"].clone())
         };
         Exampled {
@@ -984,15 +1031,43 @@ impl Exampled {
             .collect()
     }
 
+    /// `asked` as it is asked here: a window it names by its example's
+    /// key named by the key of the one standing in for it.
+    fn as_asked(&self, asked: &Value) -> Value {
+        let mut asked = asked.clone();
+        let named = |(_, key, _): &&(Window, Value, Value)| asked["window"] == *key;
+        if let Some((window, ..)) = self.windows.iter().find(named) {
+            asked["window"] = json!(window.key());
+        }
+        asked
+    }
+
     /// `answer` as its example reads: each window's own key and process
-    /// said as the example's.
+    /// said as the example's, in a record, in what was shown and in a
+    /// refusal's words.
     fn as_exampled(&self, answer: &Value) -> Value {
         let mut answer = answer.clone();
-        for record in answer["records"].as_array_mut().into_iter().flatten() {
-            let own = |(window, ..): &&(Window, Value, Value)| record["key"] == window.key();
-            if let Some((_, key, process)) = self.windows.iter().find(own) {
-                record["key"] = key.clone();
-                record["process"] = process.clone();
+        for (window, key, process) in &self.windows {
+            let own = window.key();
+            let records = answer.get_mut("records").and_then(Value::as_array_mut);
+            for record in records.into_iter().flatten() {
+                if record["key"] == own {
+                    record["key"] = key.clone();
+                    record["process"] = process.clone();
+                }
+            }
+            if let Some(shown) = answer.pointer_mut("/shown/window")
+                && *shown == own
+            {
+                *shown = key.clone();
+            }
+            let key = key.as_str().expect("a key is a string");
+            if let Some(message) = answer.pointer_mut("/error/message") {
+                // A word and not a run of letters, since one window's
+                // number may begin another's.
+                let said = |word: &str| if word == own { key } else { word }.to_owned();
+                let words = message.as_str().unwrap_or_default().split(' ');
+                *message = json!(words.map(said).collect::<Vec<_>>().join(" "));
             }
         }
         answer
@@ -1001,8 +1076,9 @@ impl Exampled {
 
 #[test]
 fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
-    let mut answered = Vec::new();
-    for (line, example) in examples().iter().enumerate() {
+    let examples = examples();
+    let mut asked_were = BTreeSet::new();
+    for (line, example) in examples.iter().enumerate() {
         match example["of"].as_str() {
             Some("ostioles") => {}
             // A window's own socket and its line door are the portal's
@@ -1010,39 +1086,55 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
             Some("window" | "door") => continue,
             of => panic!("an example is of {of:?}, which no side known here answers: {example}"),
         }
-        let (asked, reads) = (&example["ask"], &example["answer"]);
-        let running = || Running::start(&format!("example-{line}"));
-        match asked["ask"].as_str() {
-            Some("hello") => {
-                let mut said = running().daemon.client().ask(asked);
-                let mut reads = reads.clone();
-                // When it started is its own, and no example's to give.
-                assert!(said["since"].is_u64(), "when it started: {said}");
-                said["since"].take();
-                reads["since"].take();
-                assert_eq!(said, reads, "{}", example["case"]);
-            }
-            Some("list") => {
-                let running = running();
-                let records = reads["records"].as_array().expect("a list reads records");
-                let exampled = Exampled::open(&running.windows(), records);
-                until("the example's windows were never all listed", || {
-                    running.listed().len() == exampled.keys().len()
-                });
-                let said = running.daemon.client().ask(asked);
-                assert_eq!(exampled.as_exampled(&said), *reads, "{}", example["case"]);
-            }
-            // The daemon takes no show yet, as the page's list of what
-            // stands says.
-            Some("show") => continue,
-            ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
+        for said in example.as_object().expect("an example is an object").keys() {
+            assert!(
+                READ.contains(&said.as_str()),
+                "an example says its {said}, which nothing here reads: {example}"
+            );
         }
-        answered.push(example["case"].clone());
+        let (asked, reads) = (&example["ask"], &example["answer"]);
+        // What a window does with a show, and whose the ask is.
+        let (shows, whose) = match example["when"].as_str() {
+            None => (Shows::Taken, Whose::His),
+            Some("window-slow") => (Shows::SaidNothingTo, Whose::His),
+            Some("asker-a-session") => (Shows::Taken, Whose::ASessionS("PI_BASH_CALL")),
+            when => {
+                panic!("an example is asked when {when:?}, which nothing here stages: {example}")
+            }
+        };
+        let running = Running::start(&format!("example-{line}"));
+        let open: Vec<Value> = match &example["given"] {
+            Value::Null => Vec::new(),
+            Value::Array(given) => given.iter().map(|key| exampled(&examples, key)).collect(),
+            given => panic!("an example has {given} open, which is no list of keys: {example}"),
+        };
+        let exampled = Exampled::open(&running.windows(), &open, &shows);
+        until("the example's windows were never all listed", || {
+            running.listed().len() == exampled.keys().len()
+        });
+        let asked = exampled.as_asked(asked);
+        let mut reads = reads.clone();
+        let mut said = match asked["ask"].as_str() {
+            // A read is any program's, a session's command's too.
+            Some("hello" | "list") => running.daemon.client().ask(&asked),
+            // Where its window says nothing, this waits the daemon's
+            // whole wait on one, which is what the example reads.
+            Some("show") => running.asker(&whose).asks(&asked),
+            ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
+        };
+        if asked["ask"] == "hello" {
+            // When it started is its own, and no example's to give.
+            assert!(said["since"].is_u64(), "when it started: {said}");
+            said["since"].take();
+            reads["since"].take();
+        }
+        assert_eq!(exampled.as_exampled(&said), reads, "{}", example["case"]);
+        asked_were.insert(asked["ask"].as_str().unwrap_or_default().to_owned());
     }
     assert_eq!(
-        answered,
-        ["hello", "every window open, each as it says itself"],
-        "the examples of the one address that were asked"
+        Vec::from_iter(asked_were),
+        ["hello", "list", "show"],
+        "the asks the examples of the one address made"
     );
 }
 
@@ -1064,7 +1156,7 @@ fn a_show_goes_to_the_window_touched_last_which_then_says_the_cell() {
 
     assert_eq!(
         said["shown"],
-        json!({"window": later.key(), "terminal": 4242, "state": "shown"}),
+        json!({"window": later.key(), "terminal": 4242, "state": "opening"}),
         "what the window touched last answered: {said}"
     );
     assert_eq!(
