@@ -109,6 +109,20 @@ export function personSaid(value: unknown): { person?: PersonWord } {
 	return person ? { person } : {};
 }
 
+/**
+ * What a presence read from disk says of its person, each held to its
+ * shape: their word, whether they wrote in the session, and when.
+ */
+export function saidOfPerson(one: Record<string, unknown>): Spoke & {
+	person?: PersonWord;
+} {
+	return {
+		...personSaid(one.person),
+		...(typeof one.driven === "boolean" ? { driven: one.driven } : {}),
+		...spokenSaid(one.spoken_at),
+	};
+}
+
 /** What of a presence says where its session lives and what was said. */
 interface SeatPresence {
 	readonly session: string;
