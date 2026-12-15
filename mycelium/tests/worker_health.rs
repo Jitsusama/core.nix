@@ -1,4 +1,4 @@
-//! What a session on a room reads of how its realm's network stands, as
+//! What a session on a worker reads of how its realm's network stands, as
 //! its own process with no node's socket to open: `mycelium health`
 //! asked of the worker socket its node named to it, and saying only
 //! what that node answered.

@@ -94,7 +94,7 @@ fn stood(path: &Path) {
 /// The road a read takes to the stand-in.
 #[derive(Clone, Copy, Debug)]
 enum Road {
-    /// As a session on a room: no node's socket stands, and it is told
+    /// As a session on a worker: no node's socket stands, and it is told
     /// its node's worker socket and the realm it is held in.
     Told,
     /// As a person at a machine whose node serves the realm's own

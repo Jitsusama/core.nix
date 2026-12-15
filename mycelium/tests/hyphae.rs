@@ -1,6 +1,6 @@
 //! `mycelium hyphae` as its own process: the quests a node holds listed,
 //! one shown and one document of it read, asked of the node's own socket
-//! on a machine and of the worker socket a room's session was told, each
+//! on a machine and of the worker socket a worker's session was told, each
 //! printed as JSON just as the node answered it. Stand-ins answer most
 //! of it, as the node's own tests say a node does, and one test asks a
 //! node the command itself starts, so the two can't drift apart unseen.
@@ -161,7 +161,7 @@ fn node(asked: &Value) -> Value {
     json!({"Ok": {"Hypha": {"record": record, "document": document}}})
 }
 
-/// What a room's node answers on its worker socket: a page of one
+/// What a worker's node answers on its worker socket: a page of one
 /// record with three more to come, the second quest after the first,
 /// the first quest's record and README, and its plan kept home.
 fn worker(asked: &Value) -> Value {
@@ -204,7 +204,7 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
         .env("XDG_STATE_HOME", home)
         .env_remove("AGENTS_RUNTIME_DIR")
         // No worker socket of the session running the tests, as one on
-        // a room is told.
+        // a worker is told.
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .stdin(Stdio::null())
         .output()
@@ -213,7 +213,7 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
     (ran, printed)
 }
 
-/// What `mycelium hyphae` and `words` did as a room's process, told
+/// What `mycelium hyphae` and `words` did as a worker's process, told
 /// the worker socket at `socket`, with what it printed.
 fn on_a_worker_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
     let mut args = vec!["hyphae"];
@@ -398,8 +398,8 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
     );
 }
 
-/// What a room's node answers where it holds the first quest and
-/// read the second from tern, a room beside it: its index's page
+/// What a worker's node answers where it holds the first quest and
+/// read the second from tern, a worker beside it: its index's page
 /// with the second listed as read elsewhere, and the second and its
 /// README said as read from tern. The machine's name holds what a
 /// terminal would follow, as no mesh name does, to be seen escaped.
