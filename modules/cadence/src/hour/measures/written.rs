@@ -48,13 +48,24 @@ const SHORT: usize = 12;
 /// folders' owner, as before.
 #[must_use]
 pub fn read(health: &str, core_log: &str, state_home: &Path, now: i64) -> String {
-    if !names_a_change(health) {
-        return health.to_owned();
-    }
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
-    match to_see::writers_back(&mesh, now, BACK) {
+    read_by(health, core_log, || to_see::writers::read(&mesh, now, BACK))
+}
+
+/// [`read`] with the mesh's `writers` asked for by the caller's own
+/// reader, which is called only for an hour that names a change behind
+/// a median, and then once.
+fn read_by(
+    health: &str,
+    core_log: &str,
+    writers: impl FnOnce() -> Result<BTreeMap<String, String>, String>,
+) -> String {
+    if !names_a_change(health) {
+        return health.to_owned();
+    }
+    match writers() {
         Ok(writers) => by_writer(health, core_log, &writers),
         Err(why) => {
             eprintln!(
@@ -242,7 +253,7 @@ mod tests {
             note(4, "WRITER4", ahead),
         ];
         assert_eq!(
-            to_see::writers(notes, i64::MIN),
+            to_see::writers::written(notes, i64::MIN).by,
             wrote(&[
                 ("core.nix#12", "WRITER2"),
                 ("core.nix#13", "WRITER3"),
@@ -254,7 +265,7 @@ mod tests {
         );
         let unsaid = [notes[0], notes[1], notes[3]];
         assert_eq!(
-            to_see::writers(unsaid, i64::MIN),
+            to_see::writers::written(unsaid, i64::MIN).by,
             wrote(&[
                 ("core.nix#11", "GATE01"),
                 ("core.nix#12", "GATE01"),
@@ -264,7 +275,7 @@ mod tests {
              have written what the mesh says it merged"
         );
         assert_eq!(
-            to_see::writers(notes, TEN + 3 * MINUTE),
+            to_see::writers::written(notes, TEN + 3 * MINUTE).by,
             wrote(&[("core.nix#13", "WRITER3"), ("core.nix#14", "WRITER4")]),
             "a change landed before the span was said a writer of"
         );
@@ -287,7 +298,7 @@ mod tests {
             note(3, "GATE01", its_own),
         ];
         assert_eq!(
-            to_see::writers(notes, i64::MIN),
+            to_see::writers::written(notes, i64::MIN).by,
             wrote(&[("core.nix#12", "WRITER2")]),
             "a gate that said what its own merge gave him was taken to have written it"
         );
@@ -302,7 +313,7 @@ mod tests {
             note(2, "WRITER3", &later),
         ];
         assert_eq!(
-            to_see::writers(notes, i64::MIN),
+            to_see::writers::written(notes, i64::MIN).by,
             wrote(&[("core.nix#13", "WRITER3"), ("core.nix#15", "WRITER3")]),
             "a session that named itself of its own merge was taken to merge for others"
         );
@@ -323,7 +334,7 @@ mod tests {
             note(2, "MERGER1", &slow),
         ];
         assert_eq!(
-            to_see::writers(notes, i64::MIN),
+            to_see::writers::written(notes, i64::MIN).by,
             wrote(&[("core.nix#11", "WRITER1"), ("core.nix#12", "MERGER1")]),
             "a writer's own word ahead of a merge made its merger one that merges for \
              others, and left what it merged itself with no writer"
@@ -345,7 +356,7 @@ mod tests {
             note(2, "STRANGE1", named),
         ];
         assert_eq!(
-            to_see::writers(notes, i64::MIN),
+            to_see::writers::written(notes, i64::MIN).by,
             wrote(&[("core.nix#11", "WRITER1")]),
             "a session that signed a second note as the mesh's named a change's writer"
         );
@@ -365,7 +376,7 @@ mod tests {
             note(30, "GATE01", &bare),
         ];
         assert_eq!(
-            to_see::writers(notes, TEN + 10 * MINUTE),
+            to_see::writers::written(notes, TEN + 10 * MINUTE).by,
             wrote(&[]),
             "a gate's word before the span didn't keep it a gate inside the span"
         );
@@ -397,6 +408,72 @@ mod tests {
             read(&of_files, LOG, &dir.path().join("nowhere"), TEN / 1000),
             of_files,
             "an hour that names no change behind a median wasn't handed back as it was"
+        );
+        // The mesh's reader is called for the hour that names a change
+        // and for no other: handed back as it was says neither, since a
+        // mesh unread hands the hour back so too (round 000522, F4).
+        let asked = std::cell::Cell::new(0);
+        let landed = || {
+            asked.set(asked.get() + 1);
+            Ok(wrote(&[("core.nix#11", "WRITER1")]))
+        };
+        assert_eq!(
+            read_by(&of_files, LOG, landed),
+            of_files,
+            "an hour that names no change behind a median was written anew"
+        );
+        assert_eq!(
+            asked.get(),
+            0,
+            "the mesh was opened for an hour that names no change behind a median"
+        );
+        let moved = read_by(&health("edit-to-merge"), LOG, landed);
+        assert_eq!(
+            (asked.get(), clean(&moved)[0].behind[2].as_str()),
+            (1, "aaaaaaaaaaaa Wide: 24 files · WRITER1"),
+            "the mesh wasn't opened once for an hour that names a change behind a \
+             median, or its writer wasn't asked of the change"
+        );
+    }
+
+    // The journal names the sessions taken to merge for others and how
+    // many changes that leaves with no writer, where a stray word made
+    // a writer a gate for the days read and nothing said so (round
+    // 000522, F22); it says nothing where there's no gate.
+    #[test]
+    fn the_journal_names_the_gates_and_counts_the_changes_left_with_no_writer() {
+        let wide = mesh("GATE01", "core.nix#11", None, true);
+        let slow = mesh("GATE01", "core.nix#12", None, true);
+        let third = mesh("GATE01", "core.nix#13", None, true);
+        let whose = "WRITER2 landed core.nix#12. For the person: none.";
+        let own = mesh("WRITER3", "core.nix#14", None, true);
+        let notes = [
+            note(0, "GATE01", &wide),
+            note(1, "GATE01", &slow),
+            note(2, "GATE01", whose),
+            note(3, "GATE01", &third),
+            note(4, "WRITER3", &own),
+        ];
+        let written = to_see::writers::written(notes, i64::MIN);
+        assert_eq!(
+            (written.gates.as_slice(), written.unsaid),
+            (["GATE01".to_owned()].as_slice(), 2),
+            "a gate wasn't named once, or the changes it merged and said no writer of \
+             weren't counted"
+        );
+        assert_eq!(
+            written.journal().as_deref(),
+            Some(
+                "cadence: taken to merge for others, by their own word of a change they \
+                 merged: GATE01; changes they merged that nothing says the writer of, left \
+                 to their folders' owners: 2"
+            ),
+            "the journal didn't name the gate and count what it left with no writer"
+        );
+        assert_eq!(
+            to_see::writers::written([notes[4]], i64::MIN).journal(),
+            None,
+            "the journal spoke of gates where no session merges for others"
         );
     }
 
