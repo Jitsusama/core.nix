@@ -13,11 +13,11 @@ use crate::facts::{Machine, Sources, measure};
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// The name `serde_json` hands a word's text under.
-const NAME: &str = "$serde_json::private::RawValue";
+pub(super) const NAME: &str = "$serde_json::private::RawValue";
 
 /// The text of a word that is a map of [`NAME`] alone, over the word
 /// whose text is `under`.
-fn named(under: &str) -> String {
+pub(super) fn named(under: &str) -> String {
     format!("{{\"{NAME}\":{under}}}")
 }
 
@@ -242,16 +242,22 @@ fn a_word_is_asked_under_the_name_a_words_text_is_handed_under() {
     );
 }
 
-/// What a record read from text keeps under `key` where it says
-/// `word` there and no other word under that key, as the record says
-/// it again. The rest of the record is read with it.
-fn kept_alone(key: &str, word: &str) -> Value {
+/// The text of a record of a machine named `tern` that says `word`
+/// under `key`, first, and no other word under that key.
+pub(super) fn said_alone(key: &str, word: &str) -> String {
     let mut record = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
     let said = record.as_object_mut().expect("a record is one object");
     said.remove(key);
     let rest = record.to_string();
     let rest = rest.strip_prefix('{').expect("a record is one object");
-    let machine: Machine = serde_json::from_str(&format!("{{\"{key}\":{word},{rest}"))
+    format!("{{\"{key}\":{word},{rest}")
+}
+
+/// What a record read from text keeps under `key` where it says
+/// `word` there and no other word under that key, as the record says
+/// it again. The rest of the record is read with it.
+pub(super) fn kept_alone(key: &str, word: &str) -> Value {
+    let machine: Machine = serde_json::from_str(&said_alone(key, word))
         .unwrap_or_else(|error| panic!("{word:.40} as {key} costs the whole record: {error}"));
     assert_eq!(machine.name, "tern", "and the rest of its record with it");
     serde_json::to_value(machine).expect("a record")[key].clone()

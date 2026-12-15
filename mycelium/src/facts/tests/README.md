@@ -46,6 +46,19 @@ The tests of what a machine says of itself past those in
   reader reads costs a record read from text only itself, and a
   state or a holding that came so is told to the log as null or past
   reading.
+- `hears_each_key_in_any_shape.rs`: how each key a record reads
+  through the one reader is read. Under the keys a record keeps as
+  said and the ones it reads into a shape of its own, a word past
+  reading costs a record read from text only itself; one shaped as
+  the private name's map costs no reader its record, kept as the
+  object it looks like or read as none said; and one in another
+  shape under a typed key is none said. A word this build knows is
+  kept under each key, and a key kept as said that says null is not
+  said again. A record read from a value keeps a machine
+  that says such a map. Asked of text, the one reader hands a plain
+  word as the value it is and such a map as the object itself; a
+  state past reading is told to the log by itself; and a shape JSON
+  has none of is refused.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from. A measure says the commit
   the build its profile names says and the second the profile was

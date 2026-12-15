@@ -151,3 +151,10 @@ impl<'de> serde::de::Visitor<'de> for Word {
 pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
     said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
 }
+
+/// The word `said` hands, as [`word`] reads it, for a record that
+/// keeps the word as it was said: none where it says nothing or
+/// can't be read at all.
+pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Value>, D::Error> {
+    Ok(Some(word(said)?).filter(|word| !word.is_null()))
+}

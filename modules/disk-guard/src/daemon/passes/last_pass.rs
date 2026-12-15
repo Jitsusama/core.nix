@@ -73,6 +73,16 @@ impl Watched {
         self.as_left().or(self.left).map(|(_, band)| band)
     }
 
+    /// Its room as the step measured it, or as last left where the
+    /// step couldn't, which its size and what it holds are read from
+    /// by whoever weighs it beside the other disks: left out for one
+    /// failed measure, a disk known short was no disk at all to a
+    /// pass elsewhere, and read as holding nothing by a measure of
+    /// what holds the disks. None where nothing has measured it yet.
+    pub(in crate::daemon) fn known_room(&self) -> Option<Space> {
+        self.space.or(self.left.map(|(space, _)| space))
+    }
+
     /// Whether the last pass to measure it left it out of critically
     /// full, so that nobody is frozen for it at that pass's step,
     /// whose band is from before the pass.

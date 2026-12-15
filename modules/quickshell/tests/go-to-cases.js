@@ -46,6 +46,15 @@ function held(machine, id, address) {
     return record(machine, id, { held: id, presence: { session: id, addresses: [address] } });
 }
 
+// What the node answers a start it took: the hold it began, named here
+// by the session the start's words name, as a session held here says its
+// own (held), so one begun is found sitting in the hold its start
+// answered.
+function startTook(command) {
+    const at = command.findIndex(word => word === "--session-id" || word === "--session");
+    return JSON.stringify({ Ok: { Started: { held: at < 0 ? "h-start" : command[at + 1] } } });
+}
+
 // One its holder keeps parked here, as it went to sleep.
 function napping(machine, id, address) {
     return record(machine, id, { held: id, state: "ended", standing: "parked",
