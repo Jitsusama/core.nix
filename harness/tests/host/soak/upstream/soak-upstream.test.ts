@@ -252,7 +252,7 @@ describe("the key a real-model slice sends", () => {
 	// every key a gateway gives: each mark a key is written with is
 	// taken.
 	it.each([
-		["dashes and underscores", "sk-ant-api03-Tern_Kestrel-9"],
+		["dashes and underscores", "tern-Kestrel_osprey-9"],
 		["the marks of a base64 value", "c2tpZmY+b3NwcmV5/dGVybg=="],
 		["dots, as a signed token has", "eyJ0ZXJu.eyJza2lmZg.c2hvYWw"],
 		["marks from either end of the plain characters", "#skiff~"],
@@ -295,17 +295,18 @@ describe("the key a real-model slice sends", () => {
 	// harness's own, one that is no variable's name and one that
 	// doesn't say it holds a credential. A name of the harness's own,
 	// ending as a credential's does, is one a reader told only the
-	// last would find nothing to mend in.
+	// last would find nothing to mend in. An entry that is no name
+	// at all is counted with them.
 	it("counts each name the host won't take, one of the harness's own among them", () => {
 		expect(
 			refusalOf(
 				{},
 				naming(BASE, {
-					keyVariables: ["SKIFF_KEY", "PI_SHOAL_KEY", "kestrel key", "TERN"],
+					keyVariables: ["SKIFF_KEY", "PI_SHOAL_KEY", "kestrel key", "TERN", 7],
 				}),
 			),
 		).toContain(
-			"names 3 in keyVariables that the host won't take, so they aren't looked in: each name there is to be a variable's, not one of the harness's own, which start PI_,",
+			"names 4 in keyVariables that the host won't take, so they aren't looked in: each name there is to be a variable's, not one of the harness's own, which start PI_,",
 		);
 	});
 
