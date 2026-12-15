@@ -312,7 +312,7 @@ fn a_stop_is_weighed_whatever_its_own_row_is_over_and_whoever_has_room() {
 /// 000494, F7, F13). One whose own row crowds stands over every
 /// carry, as before stops were weighed whatever their rows are over.
 #[test]
-fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_time() {
+fn a_stop_whose_time_cant_be_weighed_stands_over_a_carry_with_none_and_under_one_with_a_time() {
     let zero = off_said("shared", "0");
     let unsaid = zero.replace(r#""said":0,"#, "");
     assert!(
@@ -345,16 +345,16 @@ fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_
     assert_eq!(
         [each(&timeless), each(&early)],
         [(); 2].map(|()| [(); 3].map(|()| [(); 3].map(|()| unjudged.clone()))),
-        "a stop that says no time known, its own row not crowding, didn't stand over \
-         a carry that says no time, or one ahead of the hour"
+        "a stop whose time can't be weighed, its own row not crowding, didn't stand \
+         over a carry that says no time, or one ahead of the hour"
     );
     assert_eq!(
         stops
             .each_ref()
             .map(|stop| either_way(&machines(std::slice::from_ref(stop)), &held)),
         [(); 3].map(|()| unjudged.clone()),
-        "a stop that says no time known, its own row over its room beside a machine \
-         with room, didn't stand over what a link last carried"
+        "a stop whose time can't be weighed, its own row over its room beside a \
+         machine with room, didn't stand over what a link last carried"
     );
 }
 
@@ -368,11 +368,15 @@ fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_
 /// time known whose own row doesn't crowd stands over it too, the
 /// stop trusted least over the row that knows least: main named no
 /// such stop, and said the machine was last carried over an hour
-/// ago (round 000490, F2, F8).
+/// ago (round 000490, F2, F8). One stamped a day ahead does as well,
+/// which is where its own known wrong ends: its machine is counted
+/// past it only while the carry is within the hour, and no case read
+/// the two together (round 000502, F1, F9, F18).
 #[test]
 fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
     let old = machines(&[carried("shared", 7200, 2)]);
     let untimed = uncrowding(&off_said("shared", "0"));
+    let ahead = uncrowding(&off_said("shared", &(NOW + 86_400).to_string()));
     let stopped = |ago: i64| machines(&[idle(&off_said("shared", &(NOW - ago).to_string()))]);
     let off_note = format!("{SAYS} (shared is off, not judged)");
     let unjudged = (0.0, Vec::new(), off_note);
@@ -388,11 +392,11 @@ fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
          carried no longer words its machine off; say so here and in the measure"
     );
     assert_eq!(
-        untimed.map(|stop| either_way(&stop, &old)),
-        [(); 3].map(|()| unjudged.clone()),
-        "the known wrong changed: a stop with no time known, its own row not crowding, \
-         no longer words its machine off beside a row past the hour; say so here and \
-         in the measure"
+        [untimed, ahead].map(|stops| stops.map(|stop| either_way(&stop, &old))),
+        [(); 2].map(|()| [(); 3].map(|()| unjudged.clone())),
+        "the known wrong changed: a stop with no time known, or one stamped a day \
+         ahead, its own row not crowding, no longer words its machine off beside a \
+         row past the hour; say so here and in the measure"
     );
 }
 
@@ -410,9 +414,11 @@ fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
 /// known wrong held as the rule so a change of it is seen: where its
 /// own row doesn't crowd it lies under a carry whose time reads, so a
 /// machine just stopped, noted by a clock over ten minutes fast, is
-/// counted on what a link carried before the stop until the hour
-/// passes the stamp, where every doubt once went to the stop. Its
-/// line says the stop is stamped ahead (round 000494, F1, F7, F13).
+/// counted on what a link carried before the stop, for as long as
+/// that carry is within the hour and the hour is over ten minutes
+/// short of the stamp, so an hour at most, where every doubt once
+/// went to the stop. Its line says the stop is stamped ahead
+/// (round 000494, F1, F7, F13; round 000502, F1, F9, F18).
 #[test]
 fn a_stop_stamped_a_little_ahead_of_the_hour_stands_as_one_said_at_the_hour() {
     let held = machines(&[carried("shared", 60, 2).replace("cpu", "io")]);
