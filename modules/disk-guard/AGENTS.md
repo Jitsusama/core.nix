@@ -2692,13 +2692,19 @@ or launchd, and [`home.nix`][2] the account's.
   and says as it does which disk hasn't answered the heartbeat's
   thread and which the step now asks: held there too, it leaves
   no beat to say so. It says so as a warning once the
-  heartbeat's measure is a second out, and once more as it
-  comes to ask that very disk; sooner, the two have only met,
-  as they do on disks that answer, which is said plainly, with
-  no answer after, and again as the step comes to ask that very
-  disk. A disk both threads reach within that second, and that
-  never answers, is so left on a plain line: no thread is left
-  to warn of it, and the desktop's two minutes are what tells.
+  heartbeat's measure is a second out; sooner, the two have
+  only met, as they do on disks that answer, which is said
+  plainly, with no answer after. Either is said once of each
+  thing the step asks, a disk beside, that very disk or a
+  folder it looks up, so the last line names what the step is
+  held at: said of the first alone, it named a disk that had
+  answered where a second beside it, or the silent disk by
+  another of its paths, held the step. A disk asked again after
+  it was named is not named again, so there an earlier line
+  holds its name. A disk both threads reach within that second,
+  and that never answers, is so left on a plain line: no thread
+  is left to warn of it, and the desktop's two minutes are what
+  tells.
   A measure a pacer's second beat has named is said by the step
   all the same. While the step is out the heartbeat's thread
   keeps nothing either: no day's least, no swap's most, none of
@@ -2708,10 +2714,14 @@ or launchd, and [`home.nix`][2] the account's.
   answered holds the thread that writes there, and one that
   then goes out behind it says no line. A step
   looks for the disk each folder lies on before it measures
-  any, held as out by nothing: a folder that won't be looked up
-  holds the step there with no line naming it, and where the
-  disk above it answers the heartbeat's thread, the status is
-  stamped all the while.
+  any, and each look is held as out as a measure is, said as a
+  lookup of the folder: one that won't be looked up holds the
+  step there, the status goes unstamped, and the folder is
+  named. Held as out by nothing, the disk above such a folder
+  answered the heartbeat's thread, and the status was stamped
+  all the while. What is asked of a folder that failed its
+  lookup, whether its disk is mounted where it was, and of a
+  disk first watched, where it is mounted, is held by nothing.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

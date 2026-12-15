@@ -4,7 +4,7 @@
 //! cases of the beats share.
 
 use super::beat_on;
-use super::out::By;
+use super::out::{Asking, By};
 use crate::band::{Band, Space, Thresholds};
 use crate::daemon::tests::{watched_at, watching};
 use crate::daemon::{Guard, Why};
@@ -226,6 +226,38 @@ fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
     );
 }
 
+// A folder the step is out looking up is the step's own asking,
+// as a measure is: the heartbeat's thread asks no disk while it
+// is, and names the folder at its second beat. Named as a measure
+// there, the line said a disk's room went unread, of a folder
+// whose disk had answered every beat.
+#[test]
+fn a_folder_the_step_is_out_looking_up_is_named_as_a_lookup() {
+    let (_home, guard) = of_two_disks();
+    let mut beaten = guard.beaten.lock().unwrap();
+    let folder = Path::new("/one/cache");
+    let alone = beaten.steps((folder, Asking::Place), 100.0);
+    let found = [110.0, 140.0].map(|now| beaten.asks(now, By::Heartbeat));
+    let out = beaten.returned(folder, By::Step);
+    let answered = out.and_then(|out| out.answered(150.0, None));
+    let warns = crate::WARNING_LEVEL;
+    let unanswered = format!(
+        "{warns}disk-guard: /one/cache hasn't answered a lookup for 40 s; until it does \
+         the guard's steps wait on it, and its status goes unstamped"
+    );
+    assert_eq!(
+        (alone, found, answered),
+        (
+            None,
+            [(vec![], vec![]), (vec![], vec![unanswered])],
+            Some("disk-guard: /one/cache answered its lookup after 50 s".to_owned())
+        ),
+        "a folder the step is out looking up isn't named as a lookup at the second \
+         beat to find it so, or as it answers; or the heartbeat's thread asks a disk \
+         while the step is out on the look"
+    );
+}
+
 // The step gives up no measure, so it goes out whoever else is:
 // behind the heartbeat's thread, first to a disk that won't
 // answer, it left no beat to count that disk out, and the guard
@@ -239,12 +271,12 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
     let (_home, guard) = of_two_disks();
     let mut beaten = guard.beaten.lock().unwrap();
     let (one, two) = (Path::new("/one"), Path::new("/two"));
-    let alone = beaten.steps(one, 90.0);
+    let alone = beaten.steps((one, Asking::Room), 90.0);
     beaten.returned(one, By::Step);
     beaten.begins(two, 100.0, By::Heartbeat);
-    let follows = beaten.steps(one, 103.0);
+    let follows = beaten.steps((one, Asking::Room), 103.0);
     beaten.returned(one, By::Step);
-    let onto = beaten.steps(two, 104.0);
+    let onto = beaten.steps((two, Asking::Room), 104.0);
     beaten.returned(two, By::Step);
     beaten.returned(two, By::Heartbeat);
     beaten.begins(two, 200.0, By::Heartbeat);
@@ -256,7 +288,7 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
     beaten.returned(two, By::Heartbeat);
     beaten.begins(two, 300.0, By::Heartbeat);
     let named = [310.0, 320.0].map(|now| beaten.asks(now, By::Step).1.len());
-    let after = beaten.steps(one, 330.0);
+    let after = beaten.steps((one, Asking::Room), 330.0);
     let warns = crate::WARNING_LEVEL;
     let unanswered = |lasted: &str, asks: &str| {
         format!(

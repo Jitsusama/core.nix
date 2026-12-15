@@ -2,6 +2,7 @@
 //! store, lies on, and each for as long as that folder is there.
 
 use super::outage::{Told, lasted};
+use super::status::{Asking, held_as_out};
 use super::{Guard, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -157,11 +158,17 @@ impl Guard {
             .flat_map(Source::under)
             .chain(store)
         {
+            // Each look is held as out, as the step's measures are: a
+            // folder that won't be looked up holds the step here,
+            // before it has measured any disk, and held as out by
+            // nothing that guard read as at work, the disk above the
+            // folder answering the heartbeat's thread all the while.
+            let looked = held_as_out(&self.beaten, (path, Asking::Place), || lies_on(path));
             // A folder that can't be looked up is held to lie where it
             // last did, so its disk stays watched with all that is
             // held of it, and the step's measure says what the disk
             // itself answers.
-            let device = match lies_on(path) {
+            let device = match looked {
                 Ok(Some(device)) => device,
                 Ok(None) => continue,
                 Err(error) => {
