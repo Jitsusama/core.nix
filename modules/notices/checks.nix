@@ -24,7 +24,9 @@ onLinux {
   # a mention; a reply in a thread he follows is kept and counted the
   # same with no sound. A busy channel's notice is asked of its program's
   # daemon, and one that wasn't a post, or wasn't answered for, is such a
-  # reply.
+  # reply; any other channel's that names no one is asked of too, and a
+  # post there is to him. A conversation's next notice stands for one
+  # for him it took the place of unread.
   notices-holds-what-the-bus-says = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the notices daemon, its tests included.
   notices-passes-clippy = passesClippy "notices-passes-clippy" (pkgs.callPackage ./package.nix { });

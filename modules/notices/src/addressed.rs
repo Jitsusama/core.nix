@@ -21,16 +21,24 @@
 //! from the channel's history (`posted`), it's asked, and a reply stands
 //! as any other thread's (2026-11-12: 36 such replies went silent).
 //!
+//! The daemon is asked of any other channel's notice that names no one
+//! too. Slack tells him of a post there only for a mention or a word he
+//! asked to hear of, so a notice that was one of the channel's posts
+//! names him in a way its words don't show, as by a group's handle or
+//! past where Slack cut them short, and is to him; a reply, or no
+//! answer, leaves it the reply it read as.
+//!
 //! A group's direct message comes worded as a channel's, "in" its people
 //! or its title, with no `#`, as a private channel's does. One named by
 //! its people, a list, is known for a group's, and is to him as one
 //! person's is.
 //!
 //! Known wrong, each reading as a thread's reply and making no sound: a
-//! mention by a group's handle that isn't among his names; a mention
-//! past where Slack cut a long notice's words short; and a direct
-//! message in a group that has a title, which can't be told from a
-//! private channel's notice.
+//! mention by a group's handle that isn't among his names, or one past
+//! where Slack cut a long notice's words short, inside a thread's reply
+//! or in a channel he reads every message of; and a direct message in a
+//! group that has a title, which can't be told from a private channel's
+//! notice, and which the sender's daemon knows by its people.
 
 use serde::Deserialize;
 
@@ -38,21 +46,22 @@ use serde::Deserialize;
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Addressed {
-    /// The names he's mentioned by, without the `@`, as his display name
-    /// and his handle: a mention reads as one of them.
+    /// The names he's mentioned by, as his display name and his handle:
+    /// a mention reads as one of them. One given with its `@` is read
+    /// without it, and one that holds nothing is none.
     pub names: Vec<String>,
     /// Those whose direct messages are a program's, not a person's.
     pub bots: Vec<String>,
     /// The channels he set to tell him every message, without the `#`.
     pub every_message: Vec<String>,
-    /// The socket of the sender's daemon that says whether one of those
-    /// channels' notices was a post, from the runtime folder where it
-    /// isn't absolute, as `daemons/slack-unreads.sock`; none to ask none.
+    /// The socket of the sender's daemon that says whether a channel's
+    /// notice was a post, from the runtime folder where it isn't
+    /// absolute, as `daemons/slack-unreads.sock`; none to ask none.
     pub posted: Option<String>,
 }
 
-/// What's asked of the sender's daemon of a notice batched from a channel
-/// he reads every message of: whether it was a post there.
+/// What's asked of the sender's daemon of a channel's notice that names
+/// no one: whether it was a post there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asked {
     /// The daemon's socket, as `posted` gives it.
@@ -104,18 +113,26 @@ impl Addressed {
             return To::Him;
         };
         let channel = place.trim_start_matches('#');
-        // No channel's name holds a comma, so a list with no `#` is the
-        // people of a group's direct message.
-        let group = !place.starts_with('#') && place.contains(", ");
         if self.mentions(body) {
             To::Him
         } else if self.every_message.iter().any(|every| every == channel) {
             To::Batched
-        } else if group {
+        } else if people(place) {
             To::Him
         } else {
             self.replied()
         }
+    }
+
+    /// His names as a mention holds them, each without an `@` it was
+    /// given with, and none that holds nothing: an empty one would make
+    /// every lone `@` a mention, and one that can match nothing would
+    /// still count as a name given.
+    fn names(&self) -> impl Iterator<Item = &str> {
+        self.names
+            .iter()
+            .map(|name| name.trim().trim_start_matches('@'))
+            .filter(|name| !name.is_empty())
     }
 
     /// How a channel's notice that is a reply in a thread he follows
@@ -124,20 +141,43 @@ impl Addressed {
     /// sound, or to him where the machine gives none of his names, since
     /// a mention can't then be told from such a reply.
     pub fn replied(&self) -> To {
-        if self.names.is_empty() {
+        if self.names().next().is_none() {
             To::Him
         } else {
             To::Followed
         }
     }
 
-    /// What to ask of a notice `to` batches from a channel he reads every
-    /// message of, where there's a daemon to ask; none for any other.
+    /// How a channel's notice asked of stands once its sender's daemon
+    /// said whether it was one of the channel's posts, `post`, or none
+    /// where it couldn't say. Where he reads every message, a post is
+    /// one of the many and any other a reply in a thread he follows.
+    /// Anywhere else a post is one he was told of for a reason its words
+    /// don't show, so it's to him, and any other stays the reply it read
+    /// as: no answer never makes one louder there, nor quieter.
+    pub fn told(&self, summary: &str, body: &str, post: Option<bool>) -> To {
+        match (self.to(summary, body), post) {
+            (To::Batched, Some(true)) => To::Batched,
+            (To::Batched, _) => self.replied(),
+            (To::Followed, Some(true)) => To::Him,
+            (to, _) => to,
+        }
+    }
+
+    /// What to ask of a channel's notice only the channel's history can
+    /// tell of, where there's a daemon to ask: one `to` batches from a
+    /// channel he reads every message of, which may be a reply in a
+    /// thread he follows, and one it reads as such a reply, which may be
+    /// a post that names him. None for any other, nor for a group's
+    /// direct message, which the daemon knows by other names than its
+    /// notice says.
     pub fn asks(&self, summary: &str, body: &str) -> Option<Asked> {
         let socket = self.posted.clone()?;
         let (_, said) = summary.strip_prefix('[')?.split_once("] ")?;
-        let channel = said.strip_prefix("in ")?.trim_start_matches('#');
-        if self.to(summary, body) != To::Batched {
+        let place = said.strip_prefix("in ")?;
+        let channel = place.trim_start_matches('#');
+        let unsure = matches!(self.to(summary, body), To::Batched | To::Followed);
+        if people(place) || !unsure {
             return None;
         }
         let words = body.split_once(": ").map_or(body, |(_, words)| words);
@@ -167,8 +207,15 @@ impl Addressed {
                 }
             })
         };
-        self.names.iter().any(|name| named(name)) || EVERYONE.into_iter().any(named)
+        self.names().any(&named) || EVERYONE.into_iter().any(named)
     }
+}
+
+/// Whether a place a notice says it's "in" is the people of a group's
+/// direct message: no channel's name holds a comma, so a list with no
+/// `#` before it is one.
+fn people(place: &str) -> bool {
+    !place.starts_with('#') && place.contains(", ")
 }
 
 #[cfg(test)]
@@ -236,6 +283,34 @@ mod tests {
             ..Addressed::default()
         };
         assert_eq!(ada.to(group, "Grace: lunch?"), Batched);
+        // Its daemon knows a group by other names, so it's asked of none.
+        let asked = Addressed {
+            posted: Some("daemons/chat.sock".into()),
+            ..ada
+        };
+        assert_eq!(asked.asks(group, "Grace: lunch?"), None);
+        // A list after a `#` is no group's people.
+        assert_eq!(to("[work] in #a, b", "Grace: done"), Followed);
+    }
+
+    #[test]
+    fn a_name_given_with_its_at_is_his_and_one_that_holds_nothing_is_none() {
+        let named = |names: &[&str]| Addressed {
+            names: names.iter().map(|name| (*name).to_owned()).collect(),
+            ..Addressed::default()
+        };
+        let at = named(&["@ada"]);
+        assert_eq!(at.to("[work] in #quiet", "Grace: @ada lunch?"), Him);
+        assert_eq!(at.to("[work] in #quiet", "Grace: lunch?"), Followed);
+        // An empty name would make every lone @ a mention, and count as
+        // a name given, which is what tells a reply from one.
+        let empty = named(&["", "ada"]);
+        assert_eq!(
+            empty.to("[work] in #quiet", "Grace: lunch @ noon"),
+            Followed
+        );
+        let none = named(&["", " ", "@"]);
+        assert_eq!(none.to("[work] in #quiet", "Grace: lunch?"), Him);
     }
 
     #[test]
@@ -248,6 +323,9 @@ mod tests {
         // A full stop with a letter after it goes on a longer name.
         assert_eq!(to("[work] in #quiet", "Grace: @ada.lovelace"), Followed);
         assert_eq!(to("[work] in #quiet", "Grace: @ada_l done"), Followed);
+        assert_eq!(to("[work] in #quiet", "Grace: @ada.2 done"), Followed);
+        // Every place his name may stand is read, not the first alone.
+        assert_eq!(to("[work] in #quiet", "Grace: @adam and @ada, look"), Him);
     }
 
     #[test]
@@ -281,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn a_busy_channels_notice_is_asked_of_where_there_is_a_daemon_to_ask() {
+    fn a_channels_notice_naming_no_one_is_asked_of_where_there_is_a_daemon_to_ask() {
         let ada = Addressed {
             names: vec!["ada".into()],
             bots: vec!["Merge Bot".into()],
@@ -295,15 +373,55 @@ mod tests {
             words: "lunch: noon?".into(),
         };
         assert_eq!(asked, Some(wanted), "a busy channel's, unasked");
-        // A mention, another channel and a bot's message are known already.
+        // One read as a reply in a thread he follows may be a post.
+        let asked_of = |summary: &str| {
+            let asked = ada.asks(summary, "Grace: lunch?");
+            asked.map(|asked| (asked.channel, asked.words))
+        };
+        let quiet = Some(("quiet".to_owned(), "lunch?".to_owned()));
+        assert_eq!(asked_of("[work] in #quiet"), quiet, "a quiet channel's");
+        let private = Some(("proj-delta".to_owned(), "lunch?".to_owned()));
+        assert_eq!(asked_of("[work] in proj-delta"), private, "a private one's");
+        // A mention and a direct message, a person's, a group's or a
+        // bot's, are known already.
         assert_eq!(ada.asks("[work] in #busy", "Grace: @ada lunch?"), None);
-        assert_eq!(ada.asks("[work] in #quiet", "Grace: lunch?"), None);
+        assert_eq!(ada.asks("[work] in #quiet", "Grace: @ada lunch?"), None);
+        assert_eq!(asked_of("[work] in Grace Hopper, Alan Kay"), None);
+        assert_eq!(asked_of("[work] from Grace Hopper"), None);
         assert_eq!(ada.asks("[work] from Merge Bot", "merged"), None);
         let unasked = Addressed {
             posted: None,
             ..ada
         };
         assert_eq!(unasked.asks("[work] in #busy", "Grace: lunch?"), None);
+        assert_eq!(unasked.asks("[work] in #quiet", "Grace: lunch?"), None);
+    }
+
+    #[test]
+    fn a_post_he_was_told_of_in_a_quiet_channel_is_to_him_and_a_reply_stays_one() {
+        let ada = Addressed {
+            names: vec!["ada".into()],
+            every_message: vec!["busy".into()],
+            ..Addressed::default()
+        };
+        let told = |summary: &str, post| ada.told(summary, "Grace: the deploy is out", post);
+        // Slack tells him of a post there only for a reason these words
+        // don't show, as a group's handle or a name past where it cut.
+        assert_eq!(told("[work] in #quiet", Some(true)), Him, "a post");
+        assert_eq!(told("[work] in proj-delta", Some(true)), Him, "a private");
+        assert_eq!(told("[work] in #quiet", Some(false)), Followed, "a reply");
+        assert_eq!(told("[work] in #quiet", None), Followed, "no answer");
+        // Where he reads every message, a post is one of the many.
+        assert_eq!(told("[work] in #busy", Some(true)), Batched, "a busy post");
+        assert_eq!(told("[work] in #busy", Some(false)), Followed, "its reply");
+        assert_eq!(told("[work] in #busy", None), Followed, "its silence");
+        // With no names given, no answer makes a channel's less his.
+        let nameless = Addressed {
+            every_message: vec!["busy".into()],
+            ..Addressed::default()
+        };
+        let reply = nameless.told("[work] in #busy", "Grace: on it", Some(false));
+        assert_eq!(reply, Him, "a nameless machine's reply");
     }
 
     #[test]

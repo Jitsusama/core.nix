@@ -293,6 +293,14 @@ QtObject {
                 notice(200, { chimes: false })], "slack", 100), false);
         expect("nor another program's",
             Marks.forHim([notice(200, { app: "Mail" })], "slack", 100), false);
+        // A conversation's one notice stands for one for him it took the
+        // place of unread, from when that one came, whatever it is itself.
+        const standing = more => notice(300, Object.assign({ chimes: false }, more));
+        expect("a post standing for a reply that came since he was there waits",
+            Marks.forHim([standing({ standsFor: 200 })], "slack", 100), true);
+        expect("not for one from before he was there, nor once it's read",
+            Marks.forHim([standing({ standsFor: 50 }),
+                standing({ standsFor: 200, read: true })], "slack", 100), false);
 
         // Something on air that goes stays a while, muted, where it was, so
         // a camera let go is still seen to have been on; left on or

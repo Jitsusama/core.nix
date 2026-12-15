@@ -34,7 +34,7 @@ pub enum Closed {
 
 impl Closed {
     /// How the history says it left.
-    fn said(self) -> &'static str {
+    pub(crate) fn said(self) -> &'static str {
         match self {
             Closed::Expired => "expired",
             Closed::Dismissed => "dismissed",
@@ -255,6 +255,21 @@ impl Holding {
                 notice.resting = cardless(notice);
                 notice.raised_at = Some(now);
             },
+        )
+    }
+
+    /// Has one stand for a notice for Joel that came `at`, whose place it
+    /// took before that one was known to be his: only one still open and
+    /// unread does, and none that stands for a newer already. Answers
+    /// whether it changed.
+    pub fn stand_for(&mut self, id: u32, at: i64) -> bool {
+        self.change(
+            id,
+            |notice| {
+                let newer = notice.stands_for.is_some_and(|stood| stood >= at);
+                notice.live && !notice.read && !newer
+            },
+            |notice| notice.stands_for = Some(at),
         )
     }
 

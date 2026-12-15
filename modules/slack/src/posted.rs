@@ -1,9 +1,11 @@
-//! Whether a notice Slack's desktop app gave from a channel Joel set to
-//! tell him every message was one of that channel's posts, so it's one of
-//! the many he'd only like to know are there, or a reply in a thread he
-//! follows, which is kept for him (Joel, 2026-11-12: "i get major FOMO
-//! if I don't know"). Both come as "[<workspace>] in <channel>", so only the
-//! channel's history tells them apart: a reply is never one of its
+//! Whether a notice Slack's desktop app gave from a channel was one of
+//! that channel's posts or a reply in a thread Joel follows, which is
+//! kept for him (Joel, 2026-11-12: "i get major FOMO if I don't know").
+//! In a channel he set to tell him every message a post is one of the
+//! many he'd only like to know are there; in any other, Slack told him
+//! of it because it names him, though its words may not show how. Both
+//! come as "[<workspace>] in <channel>", so only the channel's history
+//! tells them apart: a reply is never one of its
 //! top-level messages, and a reply also sent to the channel is said as
 //! one, a `thread_broadcast`, but is still a reply. Of the 36 such
 //! replies on 2026-11-12, none was among the channel's posts.
