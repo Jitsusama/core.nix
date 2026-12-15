@@ -1916,7 +1916,13 @@ log is told,
 sign-in and has the stopping and starting of machines on: `looked`,
 when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s
-as the judging node saw it. A node sees it only of a machine its own
+as the judging node saw it, and of those it heard change, the first
+by name acts, names held byte against byte, itself among them; while
+it has met one it has not yet seen change, it acts on nothing. A
+machine that says it no more is judged no longer and stays met while
+its record is held: said again as it was, it is one whose word has
+stood since it was first met, and said again changed it is heard. A
+node sees it only of a machine its own
 link reaches, since a machine's record is written by the end of the
 link with that machine and passed on by no third; so two such nodes
 with no link between them both act. One that names no instant is
