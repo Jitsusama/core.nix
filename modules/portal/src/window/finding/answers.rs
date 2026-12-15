@@ -14,6 +14,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 use serde_json::Value;
+use terminal_kit::Exit;
 use terminal_kit::layout::{cut, width};
 
 use super::super::Window;
@@ -98,6 +99,13 @@ impl<Out: Write> Window<Out> {
                         .into_iter()
                         .flatten()
                         .collect();
+                        // No word from the node is no refusal: a
+                        // turn is held on this buffer for it.
+                        let silent = failure.exit == Exit::Unavailable;
+                        let why = &parts[usize::from(!fits)..];
+                        if silent && self.holds_the_turn(&cell, why) {
+                            return Ok(());
+                        }
                         self.modes.stand(&parts);
                         self.sees_gone(&cell.address, &failure);
                         self.pass(&cell.address);
