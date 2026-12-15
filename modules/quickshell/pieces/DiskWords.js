@@ -210,6 +210,37 @@ function unmeasuredUnseen(dark, words, now, leads) {
         .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
 }
 
+// What the Disks place holds of `disk` where no guard measures it, or
+// null of one some guard does: how long ago, in seconds, it had the
+// room its entry says (`lasted`), null where nobody knows: no status
+// says since when, or the entry is a quiet guard's and the word
+// another's, whose figures and time are not this entry's. `told` is
+// how the piece reads the guards: `dark`, the disks
+// none measures, `words`, each guard's own word of a disk it can't
+// measure, and `now`. A disk is held so only once one word of it has
+// gone its minute, as the row says it (unmeasuredUnseen), so the place
+// and the row never disagree about a disk.
+function heldOf(disk, told) {
+    const held = unmeasuredUnseen(told.dark.filter(one => one.path === disk.path), told.words,
+        told.now, () => false);
+    if (held === null) {
+        return null;
+    }
+    return { lasted: unmeasured(disk) ? unmeasuredFor(held, told.now) : null };
+}
+
+// A disk's room as the Disks place says it beside the disk: `room`
+// free as it stands where a guard measures it. Where none does
+// (`held`), `room` is what it last had, said as unmeasured with how
+// long ago (`ago`, "" where nobody knows), since held figures read as
+// the room now are the worse mistake.
+function roomSaid(room, held, ago) {
+    if (!held) {
+        return `${room} free`;
+    }
+    return ago === "" ? `unmeasured, last ${room} free` : `unmeasured, ${room} free ${ago} ago`;
+}
+
 // A disk's `path` as a line says it. It is a status's own text, so it
 // is said in plain characters, and one that is no text, or none a
 // line shows, as a disk with no name.

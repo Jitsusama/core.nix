@@ -168,7 +168,7 @@ impl Status {
             differs |= beat.is_some_and(|beat| filesystem.heeds(beat, now, home));
         }
         let rooms: Vec<_> = (self.filesystems.iter())
-            .map(|filesystem| filesystem.told(now))
+            .map(|filesystem| filesystem.written(now))
             .collect();
         self.says = crate::words::machine(&rooms, home);
         // Worked out from each disk's band, which a beat's word moves.
@@ -527,12 +527,11 @@ impl Guard {
                     unmeasured: None,
                     read: watched.read,
                 };
-                if let Some(mut unmeasured) = unmeasured {
+                if let Some(unmeasured) = unmeasured {
                     // A pass on another disk keeps the next step hours
                     // away, and a beat that measures this one before
                     // then has no fill of its own to say.
-                    unmeasured.aside = Some(status.ahead_at(at));
-                    status.last_seen(unmeasured);
+                    status.held_by_step(at, unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
                 status.says = crate::words::filesystem(&status.written(now), home);

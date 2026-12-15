@@ -260,6 +260,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         acts_of: &|lead| acts_of(realm, lead),
         closed,
         busy_shares: &measured.busy_shares,
+        stopped: &measured.stopped,
         signs: &signs,
         map: inputs.map.as_deref(),
         now: realm.now_ms,
@@ -1956,12 +1957,15 @@ mod tests {
     }
 
     // The same rule the other way: the node says a machine is stopped
-    // and rent's last sample saw it running, so the rate listed is a
-    // running machine's.
+    // and rent's last sample, taken before the daemon heard of the stop,
+    // saw it running, so the rate listed is a running machine's. Once
+    // rent has sampled since and still sees it running, it is a machine
+    // that goes on costing after it was let go, and rent's rate is said.
     #[test]
-    fn a_machine_the_node_stopped_that_rent_saw_running_says_no_rate_either() {
-        let said_of = |state: &str, running: bool| {
-            let inputs = contract::inputs_but(|realm| {
+    fn a_machine_the_node_stopped_says_no_rate_until_rent_samples_after_the_stop() {
+        let seen = crate::clock::ms_of(&json!("2026-12-14T11:48:10Z")).expect("rent's sample");
+        let said_of = |state: &str, running: bool, heard: Option<i64>| {
+            let mut inputs = contract::inputs_but(|realm| {
                 let machines = realm["machine"].as_object_mut().expect("machines");
                 machines.retain(|name, _| name == "harbour");
                 let own = json!({"name": "shag", "state": state, "worker": true,
@@ -1970,6 +1974,17 @@ mod tests {
                 realm["spend"]["rent"]["machines"]["shag"] =
                     json!({"rate": 2.05, "today": 0.96, "running": running});
             });
+            assert_eq!(
+                inputs.spend.as_ref().map(|spend| &spend["rent"]["seen"]),
+                Some(&json!("2026-12-14T11:48:10Z")),
+                "the sample the hearing is weighed against is the realm's own"
+            );
+            // When the daemon first heard the node say so, against the
+            // sample the realm's rent was taken at.
+            inputs.measured.stopped = heard
+                .map(|heard| ("shag".to_owned(), seen + heard))
+                .into_iter()
+                .collect();
             let records = made(&inputs, &["machines", "machines/away", "machine/shag"]);
             let listed = |record: &&Value| {
                 let key = record["key"].as_str().unwrap_or_default();
@@ -1988,22 +2003,71 @@ mod tests {
         };
         let unread = json!("\u{2026}");
         let rate = json!("about $2.05 an hour");
+        let withheld = [&unread, &unread, &unread].map(Value::clone);
+        let rated = [&rate, &rate, &rate].map(Value::clone);
         assert_eq!(
             [
-                said_of("stopped", true),
-                said_of("released", true),
-                said_of("unreachable", true),
-                said_of("stopped", false)
+                said_of("stopped", true, Some(1)),
+                said_of("released", true, Some(1)),
+                said_of("stopped", true, Some(0)),
+                said_of("stopped", true, None),
             ],
+            [&withheld, &withheld, &withheld, &withheld].map(Clone::clone),
+            "stopped or released by the node's word, first heard after rent's last \
+             sample or in its very millisecond, or at no moment known, and running \
+             by rent's: no place says the running rate"
+        );
+        assert_eq!(
             [
-                [&unread, &unread, &unread].map(Value::clone),
-                [&unread, &unread, &unread].map(Value::clone),
-                [&rate, &rate, &rate].map(Value::clone),
-                [&rate, &rate, &rate].map(Value::clone)
+                said_of("stopped", true, Some(-1)),
+                said_of("released", true, Some(-60_000)),
+                said_of("unreachable", true, Some(1)),
+                said_of("stopped", false, Some(1)),
+                said_of("stopped", false, Some(-1)),
             ],
-            "stopped or released by the node's word and running by rent's, no place \
-             says the running rate; out of reach the node says neither, so rent's \
-             word stands; and stopped by both, the rate is its disks'"
+            [&rated, &rated, &rated, &rated, &rated].map(Clone::clone),
+            "sampled since the stop was heard and still running by rent's word, each \
+             place says rent's rate again: it goes on costing; out of reach the node \
+             says neither, so rent's word stands; and stopped by both, sampled since \
+             or not, the rate is its disks'"
+        );
+    }
+
+    // A reading in every place, one word: a machine rent lists running
+    // at a rate too small to say withholds Idle's sum, and its own row
+    // and page say the same mark for its rate beside a day that is said.
+    #[test]
+    fn a_running_rate_too_small_to_say_is_unread_in_idles_sum_its_row_and_its_page() {
+        let inputs = contract::inputs_but(|realm| {
+            let machines = realm["machine"].as_object_mut().expect("machines");
+            machines.retain(|name, _| name == "harbour");
+            let own = json!({"name": "shag", "state": "ready", "worker": true,
+                "cpu": {"cores": 8, "busy": 0.0}});
+            machines.insert("shag".to_owned(), own);
+            realm["spend"]["rent"]["machines"]["shag"] =
+                json!({"rate": 0.004, "today": 0.96, "running": true});
+        });
+        let records = made(&inputs, &["machines", "machines/idle", "machine/shag"]);
+        let side = |key: &str| keyed(&records, key)["row"]["side"].clone();
+        let last = |side: Value| side.as_array().and_then(|side| side.last().cloned());
+        let unread = |keep: u8| json!({"said": "\u{2026}", "keep": keep});
+        assert_eq!(
+            [
+                last(side("row:machines:fold:idle")),
+                last(side("row:machines/idle:machine:shag")),
+                Some(side("row:machine/shag:spend")[0].clone()),
+            ],
+            [Some(unread(0)), Some(unread(0)), Some(unread(0))],
+            "the sum, its row and its page say the one mark, the first shed: \
+             {records:?}"
+        );
+        assert_eq!(
+            [
+                side("row:machine/shag:spend")[1]["said"].clone(),
+                side("row:machine/shag:spend:rent")[0]["said"].clone(),
+            ],
+            [json!("about $0.96 today"), json!("\u{2026}")],
+            "beside the day it has cost, and under it its Rent says the mark too"
         );
     }
 
@@ -2045,6 +2109,11 @@ mod tests {
         // Stale, Machines' drawer is made, and is where a figure would hide.
         let whole = [&places[..], &["drawer:mycelium:machines"]].concat();
         let fresh = said(&contract::inputs(), &whole);
+        // Each made alone first, as the cases below are, so a silence
+        // is a place that says nothing and not one left unmade.
+        for place in &whole {
+            made(&stale, &[place]);
+        }
         let lapsed = said(&stale, &whole);
         assert!(
             said(&contract::inputs_but(on_hold), &whole).contains("on hold"),

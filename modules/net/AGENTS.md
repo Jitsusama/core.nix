@@ -431,6 +431,15 @@ so the launcher and the page draw it alike from `net.home/1` and
 `net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
 not yet the accessory's own.
 
+The house has a page of its own, [`home-site/`][home-site], served at
+`/home/` beside the network page and fed by the same `/feed/net`: each
+thermostat and TV drawn as itself, opened in place to its controls, each
+value showing the `home devices` line that sets it, which a press
+copies. It changes nothing itself, and names each device in a line by the
+word net's finder takes back to it, as `home devices` does.
+
+[home-site]: home-site/README.md
+
 ## The TV's Remote
 
 `home devices NAME press KEY`, `home devices NAME apps [open|close APP]`

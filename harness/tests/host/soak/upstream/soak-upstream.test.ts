@@ -226,19 +226,38 @@ describe("the key a real-model slice sends", () => {
 		).not.toContain("osprey");
 	});
 
-	// fetch refuses a header's value that holds a line break in words
-	// that say the value, and those words would reach the slice's log:
-	// such a key is refused here first, and none of it said.
+	// fetch refuses a header's value that holds a line break, a
+	// carriage return or a NUL in words that say the value, and those
+	// words would reach the slice's log: such a key is refused here
+	// first, and none of it said. A space or a letter of another
+	// script fetch would send, and is refused as a slip all the same.
 	it.each([
 		["a line break inside it", "sk-osprey\nkestrel"],
+		["a carriage return inside it", "sk-osprey\rkestrel"],
+		["a NUL inside it", "sk-osprey\u0000kestrel"],
 		["a space inside it", "sk-osprey kestrel"],
 		["a character no key holds", "sk-osprey\u00e9kestrel"],
-	])("refuses a key with %s, saying none of it", (_how, key) => {
-		const refusal = refusalOf({ PI_PROXY_API_KEY: key }, own);
+	])(
+		"refuses a key with %s, saying where it was held and none of it",
+		(_how, key) => {
+			const refusal = refusalOf({ PI_PROXY_API_KEY: key }, own);
 
-		expect(refusal).toBe(
-			"usage: --real holds a key that is no single line of plain characters: a line break, a space or a character no key holds is inside it, and each request would be refused before it is sent. Release the key alone to this command, as one line.",
-		);
+			expect(refusal).toBe(
+				"usage: --real holds a key, in the first of PI_PROXY_API_KEY or a bearer in PI_PROXY_AUTH_HEADER or SHOAL_KEY or SKIFF_KEY to hold one, that is no single line of plain characters: a line break, a space or a character no key holds is inside it, as when more than the key was released. Release the key alone there, as one line.",
+			);
+		},
+	);
+
+	// The rule refuses by shape, and one drawn too narrow would refuse
+	// every key a gateway gives: each mark a key is written with is
+	// taken.
+	it.each([
+		["dashes and underscores", "sk-ant-api03-Tern_Kestrel-9"],
+		["the marks of a base64 value", "c2tpZmY+b3NwcmV5/dGVybg=="],
+		["dots, as a signed token has", "eyJ0ZXJu.eyJza2lmZg.c2hvYWw"],
+		["marks from either end of the plain characters", "#skiff~"],
+	])("takes a key written with %s whole", (_how, key) => {
+		expect(keyOf({ SKIFF_KEY: key })).toBe(key);
 	});
 
 	it("refuses, naming each place it looked in, where none holds a key", () => {
@@ -272,15 +291,17 @@ describe("the key a real-model slice sends", () => {
 		expect(refusal).not.toContain("sk-osprey-kestrel");
 	});
 
-	// The host refuses a name three ways, and a name of the harness's
-	// own, ending as a credential's does, is one a reader told only
-	// the last would find nothing to mend in.
+	// The host refuses a name three ways, each here once: one of the
+	// harness's own, one that is no variable's name and one that
+	// doesn't say it holds a credential. A name of the harness's own,
+	// ending as a credential's does, is one a reader told only the
+	// last would find nothing to mend in.
 	it("counts each name the host won't take, one of the harness's own among them", () => {
 		expect(
 			refusalOf(
 				{},
 				naming(BASE, {
-					keyVariables: ["SKIFF_KEY", "PI_SHOAL_KEY", "kestrel key", 7],
+					keyVariables: ["SKIFF_KEY", "PI_SHOAL_KEY", "kestrel key", "TERN"],
 				}),
 			),
 		).toContain(

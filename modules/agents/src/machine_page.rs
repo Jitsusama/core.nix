@@ -245,14 +245,17 @@ impl<'s, 'a> Page<'s, 'a> {
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
-            // A rate withheld gives way first where the row is short of
-            // room, as Idle's does: alone, its mark would read as the
-            // part unread.
-            let runs = survey::runs(self.machine);
-            let keep = if rent.withheld(runs) { 0 } else { 3 };
-            let rate = rent.an_hour(spoken, runs).map(|rate| kept(rate, keep));
+            // A rate withheld or too small to say gives way first where
+            // the row is short of room, as Idle's does, beside a day
+            // that is said: there its mark alone would read as the part
+            // unread. With no day to say the part is unread, and its
+            // mark is kept as any part's is.
+            let runs = rent::node_runs(self.survey, self.machine);
             let today = rent::about(rent.today)
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
+            let lone = today.is_none() && rent.unsaid();
+            let keep = if rent.marked(runs) && !lone { 0 } else { 3 };
+            let rate = rent.an_hour(spoken, runs).map(|rate| kept(rate, keep));
             rate.into_iter().chain(today)
         });
         let said: Vec<Value> = said.collect();
@@ -277,7 +280,7 @@ impl<'s, 'a> Page<'s, 'a> {
             return Vec::new();
         };
         let spoken = self.spoken;
-        let runs = survey::runs(self.machine);
+        let runs = rent::node_runs(self.survey, self.machine);
         let name = |id: &str| spoken.name(&format!("agents:spend:{id}"));
         let figure = |id: &str, value: Option<String>| {
             let value = value?;
@@ -295,7 +298,7 @@ impl<'s, 'a> Page<'s, 'a> {
             // the rate is said: one withheld wears none to explain.
             figure(
                 "rent-note",
-                (rent.unpriced && !rent.withheld(runs))
+                (rent.unpriced && !rent.marked(runs))
                     .then(|| spoken.word("agents:spend:rent/short")),
             ),
             figure("rent-today", rent::about(rent.today)),
@@ -1010,9 +1013,12 @@ mod tests {
             "a lent machine listed at nothing sayable is unread, never none"
         );
         assert_eq!(
-            rent_rows(&made).len(),
-            1,
-            "and only whom it was made for stands"
+            rent_rows(&made)
+                .iter()
+                .map(|(id, row)| (*id, row["side"][0]["said"].clone()))
+                .collect::<Vec<_>>()[..1],
+            [("rent", json!("\u{2026}"))],
+            "and under it its rate says unread, as its row in Machines does"
         );
     }
 

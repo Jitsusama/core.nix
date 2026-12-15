@@ -26,7 +26,8 @@ const PROGRAMS: [&str; 2] = ["scripts/pi-host.mjs", "scripts/pi-host.ts"];
 
 /// The files naming the packages the program imports by name, which a
 /// change to loads into the next host to start as surely as its own code.
-const PACKAGES: &[&str] = &["package.json", "pnpm-lock.yaml"];
+/// The landings' pieces read them too, as files unlike changes move.
+pub(in crate::hour::measures) const PACKAGES: &[&str] = &["package.json", "pnpm-lock.yaml"];
 
 /// A relative import as the harness writes one: `from "./x"`, a
 /// re-export's or a split import's `from "../x"`, a bare `import "./x"` or
