@@ -1847,28 +1847,36 @@ QtObject {
         // Each chord's place kept with rows is drawn ahead once home is,
         // while the shut card holds home and nothing may see the screen.
         const aheadCard = { unable: "", opened: false, shut: true, homeHeld: true,
-            shared: false, kept: [{ name: "on", led: false, rows: 7 },
-                { name: "notices", led: true, rows: 0 }, { name: "emoji", led: false, rows: 9 },
-                { name: "asks", led: false, rows: 0 }] };
-        const drawsAhead = change => JSON.stringify(Ahead.places(
-            Object.assign({}, aheadCard, change)));
-        const drawsNone = why => JSON.stringify({ names: [], why: why });
-        check(failures, "a shut card holding home has each place kept with rows drawn ahead",
-            drawsAhead({}), JSON.stringify({ names: ["on", "emoji"], why: "" }));
+            shared: false };
+        const undrawn = change => Ahead.undrawn(Object.assign({}, aheadCard, change));
+        check(failures, "a shut card holding home, unshared, may have its places drawn ahead",
+            undrawn({}), "");
         check(failures, "none is where home's own frames didn't come, which says frames don't",
-            drawsAhead({ unable: "home's own frames didn't come" }),
-            drawsNone("home's own frames didn't come"));
-        check(failures, "nor once an opening has drawn the card", drawsAhead({ opened: true }),
-            drawsNone("an opening had drawn the card"));
-        check(failures, "nor under a card that isn't shut", drawsAhead({ shut: false }),
-            drawsNone("the card wasn't shut"));
+            undrawn({ unable: "home's own frames didn't come", opened: true }),
+            "home's own frames didn't come");
+        check(failures, "nor once an opening has drawn the card", undrawn({ opened: true }),
+            "an opening had drawn the card");
+        check(failures, "nor under a card that isn't shut", undrawn({ shut: false }),
+            "the card wasn't shut");
         check(failures, "nor where the card doesn't hold home, which it's put back to after",
-            drawsAhead({ homeHeld: false }), drawsNone("home wasn't held"));
+            undrawn({ homeHeld: false }), "home wasn't held");
         check(failures, "nor while the screen may be shared, the card being drawn whole",
-            drawsAhead({ shared: true }), drawsNone("the screen may be shared"));
-        check(failures, "and with no place kept with rows it says that",
-            drawsAhead({ kept: [{ name: "notices", led: true, rows: 0 }] }),
-            drawsNone("no chord's place was kept with rows"));
+            undrawn({ shared: true }), "the screen may be shared");
+        check(failures, "each place kept with rows is drawn, in the chords' order",
+            Ahead.places([{ name: "on", rows: 7 }, { name: "asks", rows: 0 },
+                { name: "emoji", rows: 9 }]).join(" "), "on emoji");
+        // Each place has a turn, then home, put back and drawn last, and
+        // the turn past home's ends it.
+        check(failures, "each place due has its turn, home the one after, and then it ends",
+            [0, 1, 2, 3].map(at => Ahead.turn(at, 2)).join(" "), "place place home ");
+        check(failures, "cut short on a place, it's said at that place",
+            Ahead.cutAt(1, ["on", "emoji"]), "emoji");
+        check(failures, "and cut short as home is drawn again, at home",
+            Ahead.cutAt(2, ["on", "emoji"]), "home");
+        check(failures, "with none kept with rows, none is drawn and it says that",
+            Ahead.said({ drawn: 0, of: Ahead.places([{ name: "asks", rows: 0 }]).length,
+                at: "", why: "" }),
+            "places drawn ahead after home, none, as no chord's place was kept with rows");
         check(failures, "every place drawn is said by its count alone",
             Ahead.said({ drawn: 9, of: 9, at: "home", why: "" }),
             "places drawn ahead after home, 9 of 9");
