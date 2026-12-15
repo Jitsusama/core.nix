@@ -120,7 +120,7 @@ use dictation::transcript::{Side, markdown};
 use dictation::wav;
 use terminal_kit::{Exit, Failure, Help};
 
-use crate::ask::SHORT_OF_MEMORY;
+use crate::ask::{ASKS_SPENT, SHORT_OF_MEMORY};
 
 fn help() -> Help {
     Help::new("call-transcripts", "writes down what's said on calls")
@@ -143,7 +143,8 @@ fn help() -> Help {
                 .argument("<summarizer-dir>", "the language model's folder")
                 .example("call-transcripts ask ~/s", "what the summarizer runs")
                 .exit(Exit::Failed, "the model failed, or a prompt isn't JSON")
-                .exit(SHORT_OF_MEMORY, "too little memory to load it yet"),
+                .exit(SHORT_OF_MEMORY, "too little memory to load it yet")
+                .exit(ASKS_SPENT, "too little yet, after cache was asked for"),
         )
         .subcommand(
             Help::new("transcribe", "a call's two sides, as Markdown")
@@ -220,6 +221,7 @@ fn help() -> Help {
             SHORT_OF_MEMORY,
             "too little memory to load the summarizer yet",
         )
+        .exit(ASKS_SPENT, "too little yet, after cache was asked for it")
 }
 
 fn main() -> ExitCode {
@@ -436,7 +438,7 @@ fn summarize(
         return Ok(());
     }
     let mut model = ask::load(summarizer).map_err(|unloaded| match unloaded {
-        ask::Unloaded::Short(why) | ask::Unloaded::Failed(why) => why,
+        ask::Unloaded::Short(why) | ask::Unloaded::Spent(why) | ask::Unloaded::Failed(why) => why,
     })?;
     // Joel's name, as the daemon wrote his lines under it, so a voice
     // named from the Meet that opens the call is never taken for him.

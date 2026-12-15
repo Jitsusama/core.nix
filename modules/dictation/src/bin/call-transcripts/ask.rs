@@ -9,19 +9,44 @@
 //! and answers each with a line, `{"answer": ...}`, until its input ends.
 //! It loads only when the memory available covers the model with a
 //! margin, and otherwise ends with `SHORT_OF_MEMORY`, for the daemon to
-//! try again later. Before it loads it makes what it can of the model's
-//! own size free (freed.rs), and the journal says what that took and
-//! what the load then cost the machine. The asking takes time, a minute
-//! at the most asks, so the memory available is read again after it:
-//! a load starts only with the margin the gate passed it by, and with
-//! no less, since the driver ran out with less. A summary turned back
-//! there has asked for cache and not loaded, which is weighed against
-//! a load begun with too little beside it: that one fails, and a third
-//! failure is the summary's last, where this one waits and finds the
-//! room it made still free at its next try unless other programs took
-//! it. The load itself runs under the bar its group is held to, which
-//! is lifted if the load outlasts what the bar was measured over
-//! (bar.rs).
+//! try again later. Before it loads it makes the model's own size and
+//! a step to spare free (freed.rs), and the journal says what that took
+//! and what the load then cost the machine. The asking takes time, a
+//! minute at the most asks, so the memory available is read again after
+//! it: a load starts only with the margin the gate passed it by, and
+//! with no less, since the driver ran out with less.
+//!
+//! It loads only into room it has measured: the model's own size free,
+//! held by no program and no cache, after the asks. The memory
+//! available counts cache the floors keep for what Joel is using, so on
+//! a full machine the gate passed, the asks made half the room, and the
+//! model loaded all the same, as it was first built to: the driver took
+//! the rest from every other program down to the kernel's floor, his
+//! desktop stalled, and the answer then failed for want of memory,
+//! twice of two (2026-12-15, a room of 7967 and of 13104 MiB where
+//! 15650 was wanted). The loads measured before it put the line between
+//! 13897 MiB free, where the kernel's Normal zone fell to 259 MiB, and
+//! 15347, where it kept 3687; nothing is measured between, so the
+//! model's size is a first figure. A load past both gates across which
+//! many allocations still wait is the sign to ask for the whole room.
+//!
+//! So a room the asks couldn't reach is asked for nothing: where the
+//! memory free and the idle cache above the floors together come to
+//! less than the model, it ends with `SHORT_OF_MEMORY` having cost
+//! nothing, to be looked at again in minutes. Where the asks were
+//! taken and the room is still short, it ends with `ASKS_SPENT`, and
+//! the daemon waits much longer before the next round: a round that
+//! falls short has still taken the cache of everything in the
+//! background, read back from the disk for nothing. The idle figure
+//! can read low: it said 2088 MiB where the asks then gave 8133, so a
+//! summary may wait that the asks might have made room for, which is
+//! the cost of a wait that takes nothing. The load itself runs under
+//! the bar its group is held to, which is lifted if the load outlasts
+//! what the bar was measured over (bar.rs).
+//!
+//! Long because more than half of it is its cases, each pinning one
+//! way a load is gated, begun or turned back, or one line the journal
+//! says of it.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -38,6 +63,12 @@ use crate::freed::{self, Made, Memory, Reclaimed};
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
 pub const SHORT_OF_MEMORY: Exit = Exit::TryAgain;
+
+/// What this ends with when the kernel took its room's asks and there's
+/// still too little memory to load the model, sysexits' service
+/// unavailable, so the daemon knows a round of asks was spent on it and
+/// waits longer before the next.
+pub const ASKS_SPENT: Exit = Exit::Unavailable;
 
 /// The memory that must be available beyond the model's own size, in
 /// bytes. A model on the GPU takes about its size on disk in system
@@ -57,15 +88,11 @@ const SPARE: u64 = freed::STEP;
 /// # Errors
 ///
 /// `SHORT_OF_MEMORY` when there's too little memory to load the model,
-/// and failed when it doesn't load, a prompt isn't JSON or the model
-/// fails to answer.
+/// `ASKS_SPENT` when there still is after its room's asks, and failed
+/// when it doesn't load, a prompt isn't JSON or the model fails to
+/// answer.
 pub fn serve(dir: &Path) -> Result<(), Failure> {
-    let mut model = load(dir).map_err(|unloaded| match unloaded {
-        Unloaded::Short(why) => Failure::new(SHORT_OF_MEMORY, why),
-        Unloaded::Failed(why) => {
-            Failure::new(Exit::Failed, format!("the summarizer didn't load: {why}"))
-        }
-    })?;
+    let mut model = load(dir).map_err(ends_as)?;
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -101,24 +128,41 @@ pub fn serve(dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// What a model `unloaded` ends this with: the two waits for memory
+/// each by a code of its own, which is all the daemon tells them by, and
+/// anything else as failed.
+fn ends_as(unloaded: Unloaded) -> Failure {
+    match unloaded {
+        Unloaded::Short(why) => Failure::new(SHORT_OF_MEMORY, why),
+        Unloaded::Spent(why) => Failure::new(ASKS_SPENT, why),
+        Unloaded::Failed(why) => {
+            Failure::new(Exit::Failed, format!("the summarizer didn't load: {why}"))
+        }
+    }
+}
+
 /// Why the model wasn't loaded.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unloaded {
-    /// There's too little memory available for it now.
+    /// There's too little memory available for it now, or too little
+    /// free that no ask was taken for.
     Short(String),
+    /// There's too little still, after the kernel took its room's asks.
+    Spent(String),
     /// Loading it failed.
     Failed(String),
 }
 
 /// The model in `dir`, on `SUMMARIZER_DEVICE` (the GPU unless it's set),
 /// its compiled model kept in `SUMMARIZER_CACHE`, once the model's size
-/// and a margin are available, with what can be of the model's size
-/// made free first, and under its group's bar only as long as bar.rs
+/// and a margin are available and the model's size is free, its room
+/// asked for first, and under its group's bar only as long as bar.rs
 /// holds a load to one.
 ///
 /// # Errors
 ///
-/// When there's too little memory available, or it fails to load.
+/// When there's too little memory available or free, or it fails to
+/// load.
 pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
     let size = size_of(dir).map_err(Unloaded::Failed)?;
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
@@ -131,8 +175,9 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
 }
 
 /// What `load` gives of a model of `size` bytes, into `memory`: the
-/// memory available weighed, the room made, the memory available
-/// weighed again where cache was asked for, since that took time, and
+/// memory available weighed, the room made where the asks can reach
+/// it, the memory available weighed again where cache was asked for,
+/// since that took time, the memory free held to the model's size, and
 /// then the load, with what it cost the machine said whether or not it
 /// loaded: a load that fails is the one that went worst.
 fn load_into<M: Memory, T>(
@@ -142,8 +187,20 @@ fn load_into<M: Memory, T>(
 ) -> Result<T, Unloaded> {
     let needed = size + MARGIN;
     enough(needed, memory, "")?;
-    if make_room(size, memory) {
-        enough_still(needed, memory)?;
+    let room = size + SPARE;
+    let free = memory.free().map_err(|why| unmeasured(&why))?;
+    if free >= room {
+        eprintln!("call-transcripts: {}", room_free(room, free));
+    } else {
+        within_reach(size, free, memory)?;
+        let asked = make_room(room, free, memory);
+        if asked {
+            enough_still(needed, memory)?;
+        }
+        let free = memory.free().map_err(|why| unmeasured(&why))?;
+        if free < size {
+            return Err(short_of_the_model(size, free, asked));
+        }
     }
     let before = memory.reclaimed();
     let began = Instant::now();
@@ -183,39 +240,73 @@ fn enough(needed: u64, memory: &mut dyn Memory, when: &str) -> Result<(), Unload
 }
 
 /// Whether `needed` bytes are available in `memory` still, after the
-/// room's asks. A kernel that passed the gate and can't be read again
-/// keeps no summary from its load: the first read stands.
+/// room's asks, which are spent where they aren't. A kernel that
+/// passed the gate and can't be read again keeps no summary from its
+/// load: the first read stands.
 fn enough_still(needed: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
     match enough(needed, memory, " after its room's asks") {
         Err(Unloaded::Failed(why)) => {
             eprintln!(
-                "call-transcripts: the summarizer loads on the memory available before its \
+                "call-transcripts: the summarizer goes by the memory available before its \
                  room's asks, not read again after them: {why}"
             );
             Ok(())
         }
+        Err(Unloaded::Short(why)) => Err(Unloaded::Spent(why)),
         read => read,
     }
 }
 
-/// Makes what can be of the room a model of `size` bytes loads into,
-/// its size and [`SPARE`] free, out of `memory`, and says in the journal
-/// as it begins and what it came to, so a room the daemon cut short
-/// shows too. The model loads after it either way; whether the kernel
-/// took an ask, which is what takes time, is given back.
-fn make_room(size: u64, memory: &mut dyn Memory) -> bool {
-    let room = size + SPARE;
-    let before = match memory.free() {
-        Ok(before) => before,
-        Err(why) => {
-            eprintln!("call-transcripts: {}", room_unmade(room, &why));
-            return false;
-        }
-    };
-    if before >= room {
-        eprintln!("call-transcripts: {}", room_free(room, before));
-        return false;
+/// Why no model loads where the memory free can't be read: a room that
+/// can't be measured is one a load would take from other programs.
+fn unmeasured(why: &str) -> Unloaded {
+    Unloaded::Failed(format!(
+        "the memory free isn't read, so its room can't be measured: {why}"
+    ))
+}
+
+/// Whether the asks could make a model of `size` bytes its room out of
+/// `memory`, `free` bytes of it free now: short, having asked for
+/// nothing, where what's free and the idle cache above the floors come
+/// to less than the model. Idle cache that can't be read turns nothing
+/// back here: the room's making says why it asked for none, and the
+/// memory then free decides.
+fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+    match freed::within_reach(memory) {
+        Ok(idle) if free.saturating_add(idle) < size => Err(Unloaded::Short(format!(
+            "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
+             the {} MiB of idle cache above the floors too little to make it, so none \
+             is asked for",
+            mib(size),
+            mib(free),
+            mib(idle)
+        ))),
+        _ => Ok(()),
     }
+}
+
+/// Why no model of `size` bytes loads with `free` bytes free once its
+/// room was to be made: spent where the kernel took an ask for it, and
+/// short where it took none.
+fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
+    let (unloaded, when): (fn(String) -> Unloaded, _) = if asked {
+        (Unloaded::Spent, " after its room's asks")
+    } else {
+        (Unloaded::Short, ", no ask for its room taken")
+    };
+    unloaded(format!(
+        "the summarizer waits for {} MiB free to load its model into, and {} MiB is{when}",
+        mib(size),
+        mib(free)
+    ))
+}
+
+/// Makes what can be of a `room` of bytes free out of `memory`,
+/// `before` of them free already, and says in the journal as it begins
+/// and what it came to, so a room the daemon cut short shows too.
+/// Whether the kernel took an ask, which is what takes time and what
+/// costs other programs their cache, is given back.
+fn make_room(room: u64, before: u64, memory: &mut dyn Memory) -> bool {
     eprintln!("call-transcripts: {}", room_begun(room, before));
     let began = Instant::now();
     let made = freed::make(room, before, memory);
@@ -228,14 +319,6 @@ fn make_room(size: u64, memory: &mut dyn Memory) -> bool {
 
 const fn mib(bytes: u64) -> u64 {
     bytes >> 20
-}
-
-/// What the journal says of a room nothing is known of.
-fn room_unmade(room: u64, why: &str) -> String {
-    format!(
-        "the summarizer loads with its room of {} MiB unmade: {why}",
-        mib(room)
-    )
 }
 
 /// What the journal says of a room that needs no making.
@@ -261,8 +344,8 @@ fn room_begun(room: u64, free: u64) -> String {
 /// the first was weighed by, how long it took, and the memory free
 /// before and after; where it was left short, by how much and why; and
 /// each group that was asked no more, with why. With the line a load
-/// ends in, what a summary does to the machine is read from the
-/// journal alone.
+/// ends in, or the line that says why none began, what a summary does
+/// to the machine is read from the journal alone.
 fn room_said(room: u64, made: &Made, took: Duration) -> String {
     let took = took.as_secs_f64();
     let asks = format!(
@@ -283,7 +366,7 @@ fn room_said(room: u64, made: &Made, took: Duration) -> String {
             mib(made.after)
         ),
         Some(why) => format!(
-            "the summarizer loads with {} MiB of its room of {} MiB free after {asks}, the \
+            "the summarizer has {} MiB of its room of {} MiB free after {asks}, the \
              memory free {} MiB before, {why}",
             mib(made.after),
             mib(room),
@@ -394,8 +477,9 @@ mod tests {
         memory.available = vec![26 * GIB, 26 * GIB - 1, 26 * GIB];
         let (first, _) = loaded_into(&mut memory, Ok("the model"));
         assert!(
-            matches!(first, Err(Unloaded::Short(_))),
-            "the first try loaded with too little available: {first:?}"
+            matches!(first, Err(Unloaded::Spent(_))),
+            "the first try loaded with too little available, or its asks weren't said \
+             spent: {first:?}"
         );
         let (second, did) = loaded_into(&mut memory, Ok("the model"));
         assert_eq!(second, Ok("the model"));
@@ -412,6 +496,126 @@ mod tests {
                 "reclaimed"
             ],
             "the second try asked again for a room the first had made"
+        );
+    }
+
+    #[test]
+    fn a_room_the_idle_cache_cant_reach_waits_and_asks_for_none() {
+        let mut memory = Stood::with(10 * GIB, 5 * GIB);
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 16384 MiB free to load its model into, and 10240 \
+                 MiB is, the 5120 MiB of idle cache above the floors too little to make \
+                 it, so none is asked for"
+                    .to_owned()
+            )),
+            "a model of 16 GiB loaded with 10 GiB free and 5 GiB of idle cache to ask for, \
+             taking the rest from what other programs use"
+        );
+        assert_eq!(
+            did,
+            ["available"],
+            "a summary that waits for a room no ask can make took cache all the same"
+        );
+    }
+
+    #[test]
+    fn a_room_its_asks_left_short_of_the_model_loads_nothing() {
+        let mut memory = Stood::with(10 * GIB, 8 * GIB);
+        memory.gives = 3 * GIB;
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Spent(
+                "the summarizer waits for 16384 MiB free to load its model into, and 13312 \
+                 MiB is after its room's asks"
+                    .to_owned()
+            )),
+            "a model of 16 GiB loaded into the 13 GiB its asks left free, or a round of \
+             asks that fell short wasn't said spent, to be waited out the longer"
+        );
+        assert!(
+            !did.contains(&"load"),
+            "a load began in a room left short: {did:?}"
+        );
+    }
+
+    #[test]
+    fn a_model_loads_into_its_own_size_free_though_the_step_to_spare_isnt() {
+        let mut memory = Stood::with(13 * GIB, 3 * GIB);
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Ok("the model"),
+            "the model's own size was free after the asks, and it waited for the step to \
+             spare the asks aim at"
+        );
+        assert_eq!(memory.free, 16 * GIB);
+        assert_eq!(did.last(), Some(&"reclaimed"));
+    }
+
+    #[test]
+    fn a_model_whose_size_is_free_is_still_asked_its_step_to_spare() {
+        let mut memory = Stood::with(16 * GIB, 4 * GIB);
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(loaded, Ok("the model"));
+        assert_eq!(
+            memory.asked,
+            [freed::STEP],
+            "a model whose own size was free loaded with no ask for the step to spare, \
+             so its load ends at the kernel's floor"
+        );
+    }
+
+    #[test]
+    fn each_wait_for_memory_ends_with_a_code_of_its_own_and_a_failure_with_neither() {
+        let exit = |unloaded| ends_as(unloaded).exit;
+        assert_eq!(
+            exit(Unloaded::Short("short".to_owned())),
+            SHORT_OF_MEMORY,
+            "a wait that asked for nothing isn't told to the daemon as one"
+        );
+        assert_eq!(
+            exit(Unloaded::Spent("spent".to_owned())),
+            ASKS_SPENT,
+            "a round of asks that fell short isn't told to the daemon, which would ask \
+             again in minutes"
+        );
+        assert_ne!(
+            SHORT_OF_MEMORY, ASKS_SPENT,
+            "the daemon can't tell a spent round of asks from a wait that asked for none"
+        );
+        let failed = exit(Unloaded::Failed("failed".to_owned()));
+        assert!(
+            failed != SHORT_OF_MEMORY && failed != ASKS_SPENT,
+            "a model that failed to load ends as a wait for memory, never counted: \
+             {failed:?}"
+        );
+    }
+
+    #[test]
+    fn idle_cache_that_cant_be_read_leaves_the_memory_free_to_decide() {
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.unread_idle = Some("no group".to_owned());
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 16384 MiB free to load its model into, and 15360 \
+                 MiB is, no ask for its room taken"
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"]);
+        let mut memory = Stood::with(16 * GIB, 4 * GIB);
+        memory.unread_idle = Some("no group".to_owned());
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Ok("the model"),
+            "a kernel whose groups can't be read kept a model from room that was free"
         );
     }
 
@@ -448,7 +652,7 @@ mod tests {
         let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
         assert_eq!(
             loaded,
-            Err(Unloaded::Short(
+            Err(Unloaded::Spent(
                 "the summarizer waits for 26 GB available, and 25 GB is after its room's asks"
                     .to_owned()
             )),
@@ -524,19 +728,39 @@ mod tests {
     }
 
     #[test]
-    fn a_room_that_cant_be_known_or_made_keeps_no_model_from_loading() {
+    fn a_room_that_cant_be_measured_or_made_is_loaded_into_by_no_model() {
+        let unread = "the memory free isn't read, so its room can't be measured: reading \
+                      /proc/meminfo: gone";
         let mut memory = Stood::with(15 * GIB, 4 * GIB);
         memory.unread_free = Some((0, "reading /proc/meminfo: gone".to_owned()));
         let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
-        assert_eq!(loaded, Ok("the model"));
-        assert_eq!(did, ["available", "reclaimed", "load", "reclaimed"]);
+        assert_eq!(loaded, Err(Unloaded::Failed(unread.to_owned())));
+        assert_eq!(did, ["available"]);
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.unread_free = Some((1, "reading /proc/meminfo: gone".to_owned()));
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Failed(unread.to_owned())),
+            "a model loaded into a room whose making couldn't be read"
+        );
+        assert!(!did.contains(&"load"), "{did:?}");
         let mut memory = Stood::with(15 * GIB, 4 * GIB);
         memory.refuses = Some(std::io::ErrorKind::PermissionDenied);
         let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
-        assert_eq!(loaded, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 16384 MiB free to load its model into, and 15360 \
+                 MiB is, no ask for its room taken"
+                    .to_owned()
+            )),
+            "an ask the kernel refused, which took nothing, was said spent, or a model \
+             loaded into the room it didn't make"
+        );
         assert_eq!(
             did,
-            ["available", "ask", "reclaimed", "load", "reclaimed"],
+            ["available", "ask"],
             "an ask the kernel refused, which took no time, had the gate read again"
         );
     }
@@ -550,10 +774,6 @@ mod tests {
         assert_eq!(
             room_free(17 * GIB, 18 * GIB),
             "the summarizer's room of 17408 MiB is free already, the memory free 18432 MiB"
-        );
-        assert_eq!(
-            room_unmade(17 * GIB, "reading /proc/meminfo: gone"),
-            "the summarizer loads with its room of 17408 MiB unmade: reading /proc/meminfo: gone"
         );
     }
 
@@ -596,7 +816,7 @@ mod tests {
         };
         assert_eq!(
             room_said(17 * GIB, &made, Duration::from_millis(9940)),
-            "the summarizer loads with 10240 MiB of its room of 17408 MiB free after 9 asks, \
+            "the summarizer has 10240 MiB of its room of 17408 MiB free after 9 asks, \
              which 3 groups met, of the 9728 MiB of idle cache above the floors, in 9.9 s, \
              the memory free 1024 MiB before, no group being left to ask for idle cache"
         );
@@ -607,7 +827,7 @@ mod tests {
         made.short = Some("its groups' idle cache not to be read: no group".to_owned());
         assert_eq!(
             room_said(17 * GIB, &made, Duration::ZERO),
-            "the summarizer loads with 1024 MiB of its room of 17408 MiB free after 0 asks, \
+            "the summarizer has 1024 MiB of its room of 17408 MiB free after 0 asks, \
              which 0 groups met, in 0.0 s, the memory free 1024 MiB before, its groups' idle \
              cache not to be read: no group"
         );

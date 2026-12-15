@@ -191,7 +191,8 @@ function isOf(record: Record): Thermostat | Television | Console | undefined {
 /**
  * Each game console off the network, from net's records of them, after the devices on it, the
  * one last on first and any never seen on last, as net and the network page list them, since
- * a watch holds its records in the order it first heard each; one with no id or name is left
+ * a watch holds its records in the order it first heard each; two last on at once, or never,
+ * by name and then id, so they stand the same on every load; one with no id or name is left
  * out, as it names nothing a reader could find. Only consoles are listed off the network, so
  * each is one. Only its id, name and since are read, the fields the sites' feed passes.
  */
@@ -212,7 +213,20 @@ function awayOf(records: readonly Record[]): readonly Place[] {
     return [{ id, name, addresses: [], is }];
   });
   // One never seen on counts as before any time, so it sorts last.
-  return places.sort((one, other) => (other.is.lastOn ?? -1) - (one.is.lastOn ?? -1));
+  return places.sort(
+    (one, other) =>
+      (other.is.lastOn ?? -1) - (one.is.lastOn ?? -1) ||
+      before(one.name, other.name) ||
+      before(one.id, other.id),
+  );
+}
+
+/** Whether `one` sorts before `other`, by code unit so every reader's locale agrees. */
+function before(one: string, other: string): number {
+  if (one === other) {
+    return 0;
+  }
+  return one < other ? -1 : 1;
 }
 
 /**

@@ -10,7 +10,7 @@ use crate::history::{History, sql};
 use crate::money::{dollars, maybe_about};
 use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
-use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
+use crate::time::{Zone, hour_of, hour_start, minute_of, parse, rfc3339};
 use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
@@ -130,11 +130,13 @@ pub struct Rent {
     /// Since the month's first day, or the first sample where that's
     /// later.
     pub month: f64,
-    /// How much of today and of this month, up to the last sample,
-    /// no figure holds. None where no last sample speaks of now, and
-    /// left out then and of rent unread: a nought there would say a
-    /// day counted whole. Written as noughts where all was counted,
-    /// so a reader tells that from a build that never asked.
+    /// How much of today and of this month no figure holds: up to
+    /// the last sample while it is within the hour, and up to now
+    /// once it isn't. None where no last sample is kept, or the one
+    /// kept is stamped ahead of the clock, and left out then and of
+    /// rent unread: a nought there would say a day counted whole.
+    /// Written as noughts where all was counted, so a reader tells
+    /// that from a build that never asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uncounted: Option<Uncounted>,
     /// Each of the last twenty clock hours, oldest first, this hour
@@ -153,14 +155,18 @@ pub struct Rent {
     pub notes: Vec<String>,
 }
 
-/// The minutes of today and of this month, each from its start up to
-/// the last sample, that lie between no two samples counted: before
-/// the first sample, and between two over an hour apart. Whole
-/// minutes, and never under nought.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+/// The minutes of today and of this month, each from its start, that
+/// lie between no two samples counted: before the first sample,
+/// between two over an hour apart, and after a last sample over an
+/// hour old, up to now. A span over an hour counts nothing whatever
+/// sample comes after it, so those last are as sure as the others;
+/// the minutes after a sample within the hour aren't, and are left
+/// to the next. Whole minutes, written without a fraction, and never
+/// under nought.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Uncounted {
-    pub today: f64,
-    pub month: f64,
+    pub today: i64,
+    pub month: i64,
 }
 
 /// Rent's figures as a person reads them, none where there's none. The
@@ -583,14 +589,25 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             maybe_about(dollars(spent), true)
         }
     };
-    let seen = last.as_ref().map(|(seen, _)| seen.min(now));
-    let uncounted = seen.map(|seen| uncounted(history, zone, seen, now));
+    // Up to the last list while it speaks of now, and up to now once
+    // it doesn't: counted no further than a list hours old, the key
+    // said noughts for as long as the sampler stayed down (round
+    // 000529, F26, F21, F12).
+    let upto = |seen: f64| {
+        if now - seen > UNSEEN {
+            now
+        } else {
+            seen.min(now)
+        }
+    };
+    let upto = last.as_ref().map(|(seen, _)| upto(*seen));
+    let uncounted = upto.map(|upto| uncounted(history, zone, upto, now));
     let uncounted = uncounted.transpose()?;
     // A figure is whole only where a list within the hour speaks of
     // now and every minute of its span up to that list was counted.
-    let floor = |spent: f64, minutes: Option<f64>| {
+    let floor = |spent: f64, minutes: Option<i64>| {
         let said = about(spent);
-        let whole = listed.is_some() && minutes.is_some_and(|minutes| minutes < 1.0);
+        let whole = listed.is_some() && minutes == Some(0);
         if said.is_empty() || whole {
             said
         } else {
@@ -631,10 +648,10 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     })
 }
 
-/// The minutes of today and of this month, up to `seen`, that the
+/// The minutes of today and of this month, up to `upto`, that the
 /// hours kept hold no second of.
-fn uncounted(history: &History, zone: &Zone, seen: f64, now: f64) -> Result<Uncounted, String> {
-    let since = |start: f64| -> Result<f64, String> {
+fn uncounted(history: &History, zone: &Zone, upto: f64, now: f64) -> Result<Uncounted, String> {
+    let since = |start: f64| -> Result<i64, String> {
         let seconds: f64 = history
             .db
             .query_row(
@@ -643,12 +660,19 @@ fn uncounted(history: &History, zone: &Zone, seen: f64, now: f64) -> Result<Unco
                 |row| row.get(0),
             )
             .map_err(sql)?;
-        Ok(((seen - start - seconds) / 60.0).round().max(0.0))
+        Ok(whole_minutes(upto - start - seconds))
     };
     Ok(Uncounted {
         today: since(zone.day_start(zone.day(now)))?,
         month: since(zone.day_start(Period::ThisMonth.days(zone, now).0))?,
     })
+}
+
+/// Seconds as whole minutes, the nearest, a half going up, and none
+/// where they're under nought: the minute that half a minute later
+/// falls in, which [`minute_of`] floors to.
+fn whole_minutes(seconds: f64) -> i64 {
+    minute_of(seconds + 30.0).max(0)
 }
 
 /// Each name's rent today and this month, the loose disks' under no

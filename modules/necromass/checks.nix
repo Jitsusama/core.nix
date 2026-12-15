@@ -68,6 +68,8 @@ onLinux {
   # watch, a pass asked for going on past each, gives an ask no longer
   # than is left of what the watch gives a machine, so one slow to read a
   # log leaves it for a later pass, uncounted, and the watch goes on,
+  # asks a machine that takes only work tolerating what it minds again as
+  # tolerating it, and says the end of what a run complained of last,
   # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer
@@ -122,7 +124,9 @@ onLinux {
   # again; what necromass takes to write one log's line and answers
   # of it, by which a machine is asked and its line taken; and what
   # core's locked mycelium says of a run a machine's node refused, by
-  # which the watch ends itself. A machine's
+  # which the watch ends itself, and of a machine that takes only work
+  # tolerating what it minds, by which such a machine is asked again. A
+  # machine's
   # necromass is its image's, so this holds the two only as this
   # repository has them together.
   necromass-gathers-by-words-still-said =
@@ -139,11 +143,16 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or no longer says of a run a machine's node refused what the gatherer's watch ends itself on, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, tries for good a log no necromass reads, or takes no line."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
         && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
         && saying ./gather.py [ "REFUSED = \"refused the run: \"" ]
+        && saying "${self.lib.mycelium}/src/placement/said.rs" [
+          "format!(\" --tolerate {}\", taint.key)"
+          "format!(\": ask again with{}\", flags.concat())"
+        ]
+        && saying ./gather.py [ "MINDS = re.compile(r\": ask again with((?: --tolerate " ]
         && saying ./necromass.py [ "fail(FAILED, \"the log couldn't be read\"" ]
         && saying ./necromass.py taken
         && saying ./gather.py [
