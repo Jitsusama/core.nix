@@ -8,7 +8,7 @@ use super::*;
 use daemon_serve::asks::Ask;
 
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
-use crate::model::{ScreenApp, Thermostat};
+use crate::model::{Role, ScreenApp, Thermostat};
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -170,11 +170,18 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
 }
 
 /// The golden record with each of its thermostats as `change` leaves it,
-/// or taken away where it gives none back.
+/// or taken away where it gives none back, its device then the plain
+/// client eero lists, since only a thermostat heard gives it the role.
 fn golden_with(change: impl Fn(Thermostat) -> Option<Thermostat>) -> Network {
     let mut network = golden();
     for device in &mut network.devices {
-        device.thermostat = device.thermostat.take().and_then(&change);
+        let Some(said) = device.thermostat.take() else {
+            continue;
+        };
+        device.thermostat = change(said);
+        if device.thermostat.is_none() {
+            device.roles = vec![Role::Client];
+        }
     }
     network
 }
@@ -193,7 +200,7 @@ fn thermostat_now(served: &Served) -> Option<(bool, Option<f64>)> {
 }
 
 #[test]
-fn a_change_is_kept_over_a_round_in_its_own_second_as_that_round_answers() {
+fn a_change_is_kept_over_a_round_in_its_own_second() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
     served.mended(
@@ -231,6 +238,51 @@ fn a_change_is_kept_said_not_answering_while_the_thermostat_stays_silent() {
             "the {round} silent round wasn't said, or lost the change"
         );
     }
+}
+
+#[test]
+fn a_change_says_a_silent_thermostat_answers_until_the_next_round() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden_with(|said| {
+        Some(Thermostat {
+            answering: false,
+            ..said
+        })
+    }));
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
+    assert_eq!(
+        thermostat_now(&served),
+        Some((true, Some(21.5))),
+        "a thermostat that just answered a change was still said silent"
+    );
+}
+
+#[test]
+fn a_change_is_kept_through_a_round_that_lists_no_such_device() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
+    // A round that couldn't read eero's record lists no devices at all.
+    let mut unread = golden();
+    unread.devices.clear();
+    served.network(&unread);
+    served.network(&golden_with(|said| {
+        Some(Thermostat {
+            answering: false,
+            ..said
+        })
+    }));
+    assert_eq!(
+        thermostat_now(&served),
+        Some((false, Some(21.5))),
+        "a round that listed no devices lost the change"
+    );
 }
 
 #[test]

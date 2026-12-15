@@ -485,8 +485,11 @@ moment. A TV that a power set sent anything to is said to answer. What a done ac
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
-second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set or an app opened or
+second, answering as each such round found it, kept through a round that
+lists no such device, as one that couldn't read eero's record lists none,
+and given up once a round lists the device with no thermostat; an act
+that ends on a device the house no longer holds a thermostat on serves
+nothing, though it answers done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
