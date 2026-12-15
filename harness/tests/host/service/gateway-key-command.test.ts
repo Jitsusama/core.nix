@@ -572,9 +572,10 @@ describe("the host's key, resolved by the launcher's command", () => {
 		await written([process.execPath, program]);
 		expect(await key.current()).toBe("the-key");
 		// A kept command that fails is said let go, and read back
-		// unchanged is said so, by what let it go.
+		// unchanged is said so, by what let it go, and not failing twice.
 		await writeFile(program, saying);
 		expect(await failureOf(key)).toContain("said: tern-key is spent, run");
+		await failureOf(key);
 		await writeFile(program, 'console.log("the-key");\n');
 		expect(await key.current()).toBe("the-key");
 		// One let go where the config tells none by then is said once,
@@ -658,7 +659,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`,
 		);
 		expect(said.join("\n")).not.toMatch(/print-|tern-key/u);
-		// Ten commands are started, each a node of its own.
+		// Eleven commands are started, each a node of its own.
 	}, 30_000);
 
 	// A command the host hasn't kept fails at its requests alone, so
