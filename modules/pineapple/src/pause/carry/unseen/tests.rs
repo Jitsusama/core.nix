@@ -1,6 +1,8 @@
 //! The lines of the notes a look can't go by, at the lengths they
-//! are said at: whole at a home's state folder, and with the way out
-//! kept where a longer folder has a line lose its middle.
+//! are said at: whole at a home's state folder of ordinary length
+//! for a stop pressed or heard from Slack, and with the way out
+//! kept where a longer folder, or the longer name of a stop heard
+//! from GitHub, has a line lose its middle.
 
 use std::fs;
 use std::path::Path;
@@ -16,6 +18,23 @@ use crate::pause::one_line;
 const NAMES: [&str; 2] = [
     "stop-all-1796412993123",
     "slack-C0123ABCDEF-1796412993.123456",
+];
+
+/// A stop heard from GitHub, named by its repository, its number
+/// there and the comment that said it: longer than either of
+/// [`NAMES`], and the more so the longer its repository's name.
+const GITHUB: &str = "github-an-owner-a-repository-12345-comment-4612345678";
+
+/// A home's state folder of ordinary length: a login of thirteen
+/// characters, where one may run to thirty-two.
+const HOME: &str = "/home/a-longer-name/.local/state";
+
+/// What ends the line of a standing stop heard here, and of one
+/// pressed, whose press holds no machine to note.
+const ENDS: [&str; 2] = [
+    "this line ends once a machine is noted for it, or the note is taken away",
+    "this line ends once a machine is noted for it, as none its press holds is, or the note \
+     is taken away",
 ];
 
 /// A long one of the machine's words for a file it can't open or
@@ -54,26 +73,56 @@ fn worded(scratch: &str) -> Vec<String> {
 }
 
 /// Each line told of the notes under the state folder `home` holds,
-/// beside how it opens: the folder's with its way out, and a note's
-/// for each of [`NAMES`], each of `whys` and each thing that
-/// follows, which opens with its path and its reason.
-fn lines(home: &str, whys: &[String]) -> Vec<(String, String)> {
+/// after how it opens and how it ends: the folder's with its way
+/// out, and a note's for each of `names`, each of `whys` and each
+/// thing that follows, which opens with its path and its reason
+/// and ends with what ends that line, or with the shape a note
+/// names a machine in, which a person copies.
+fn lines(home: &str, names: &[&str], whys: &[String]) -> Vec<[String; 3]> {
     let folder = Path::new(home).join("pineapple").join(CARRIED);
     let of_folder = format!("{}: the plan this daemon read", folder.display());
-    let mut lines = vec![(of_folder, of_plan(&folder, TAKEN_AWAY))];
-    for name in NAMES {
+    let taken = TAKEN_AWAY.trim_start_matches("; ").to_owned();
+    let mut lines = vec![[of_folder, taken, of_plan(&folder, TAKEN_AWAY)]];
+    let shape = format!("a note there gives it, naming each as {SHAPE}");
+    for name in names {
         let note = folder.join(format!("{name}.json"));
+        let ends = ENDS[usize::from(name.starts_with("stop-all-"))];
         for why in whys {
             let opens = format!("{}: it reads as no note ({why}), so ", note.display());
-            let follows = [afresh(name), unowed("the resume"), unowed("the end")];
-            lines.extend(follows.map(|follows| (opens.clone(), of_note(&note, why, &follows))));
+            let follows = [
+                (afresh(name), ends),
+                (unowed("the resume"), shape.as_str()),
+                (unowed("the end"), shape.as_str()),
+            ];
+            lines.extend(follows.map(|(follows, ends)| {
+                [
+                    opens.clone(),
+                    ends.to_owned(),
+                    of_note(&note, why, &follows),
+                ]
+            }));
         }
     }
     lines
 }
 
+/// How many of `lines` the journal keeps without their middle, and
+/// those of them, as kept, that don't open with their path and
+/// reason or don't end with the way out that line owes.
+fn cut(lines: &[[String; 3]]) -> (usize, Vec<String>) {
+    let kept = lines.iter().map(|[opens, ends, line]| {
+        let said = one_line(line, BROKE);
+        let whole = said == *line;
+        let kept = whole || (said.starts_with(opens) && said.ends_with(ends));
+        (whole, (!kept).then_some(said))
+    });
+    let (whole, lost): (Vec<bool>, Vec<Option<String>>) = kept.unzip();
+    let cut = whole.iter().filter(|whole| !**whole).count();
+    (cut, lost.into_iter().flatten().collect())
+}
+
 #[test]
-fn each_line_is_said_whole_at_a_homes_state_folder_each_stops_name_and_each_reason() {
+fn a_pressed_or_slack_heard_stops_lines_are_said_whole_at_a_homes_state_folder() {
     let whys = worded("unseen-whole");
     assert_eq!(
         whys,
@@ -88,18 +137,32 @@ fn each_line_is_said_whole_at_a_homes_state_folder_each_stops_name_and_each_reas
         "the reader words each way a note reads as none, one that was read and \
          is no text apart from one not to be read"
     );
-    let cut: Vec<String> = lines("/home/a-longer-name/.local/state", &whys)
+    let cut: Vec<String> = lines(HOME, &NAMES, &whys)
         .into_iter()
-        .map(|(_, line)| line)
+        .map(|[_, _, line]| line)
         .filter(|line| one_line(line, BROKE) != *line)
         .collect();
     assert!(
         cut.is_empty(),
-        "the folder's line with its way out, and a note's line for each kind of \
-         stop's name, each reason the reader words, a long one of the machine's, \
-         and each thing that follows, is said whole under a home's state folder: \
-         none loses its middle to the most a line keeps of one path's words: \
-         {cut:#?}"
+        "the folder's line with its way out, and a note's line for a stop pressed \
+         and one heard from Slack, each reason the reader words, a long one of the \
+         machine's, and each thing that follows, is said whole under a home's \
+         state folder of ordinary length: none loses its middle to the most a \
+         line keeps of one path's words: {cut:#?}"
+    );
+}
+
+#[test]
+fn a_github_heard_stops_longer_name_has_a_line_cut_at_a_homes_folder_keep_its_way_out() {
+    let whys = worded("unseen-github");
+    let lines = lines(HOME, &[GITHUB], &whys);
+    assert_eq!(
+        (lines.len(), cut(&lines)),
+        (19, (2, vec![])),
+        "a stop heard from GitHub is named at greater length than one pressed or \
+         heard from Slack, so under a home's state folder its resume's line and its \
+         end's, for a long reason of the machine's, lose their middle, and each \
+         still opens with its path and its reason and ends with the shape whole"
     );
 }
 
@@ -111,31 +174,15 @@ fn a_line_that_loses_its_middle_to_a_longer_folder_keeps_its_reason_and_its_way_
         "/home/{}/.local/state",
         "a-name-as-long-as-a-login-gets-x".repeat(4)
     );
-    let ends = [
-        TAKEN_AWAY.trim_start_matches("; ").to_owned(),
-        "this line ends once a machine is noted for it, or the note is taken away".to_owned(),
-        "this line ends once a machine is noted for it, as none its press holds is, or the \
-         note is taken away"
-            .to_owned(),
-        format!("a note there gives it, naming each as {SHAPE}"),
-    ];
-    let lines = lines(&home, &whys);
-    let lost: Vec<String> = lines
-        .iter()
-        .filter_map(|(opens, line)| {
-            let said = one_line(line, BROKE);
-            let kept = said != *line
-                && said.starts_with(opens)
-                && ends.iter().any(|end| said.ends_with(end));
-            (!kept).then_some(said)
-        })
-        .collect();
-    assert!(
-        lost.is_empty(),
+    let lines = lines(&home, &NAMES, &whys);
+    assert_eq!(
+        (lines.len(), cut(&lines)),
+        (37, (37, vec![])),
         "each line under a state folder long enough that it loses its middle \
-         still opens with its path and its reason, and ends with its way out \
-         whole: what ends the line, or the shape a note names a machine in, \
-         which a person copies: {lost:#?}"
+         still opens with its path and its reason, and ends with the way out \
+         that line owes, whole: what ends the folder's line, a pressed stop's \
+         or a heard one's, or the shape a note names a machine in, which a \
+         person copies"
     );
 }
 

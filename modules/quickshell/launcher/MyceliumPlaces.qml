@@ -49,9 +49,10 @@ Scope {
     // first served, `(row, acts)` to that key, else "": a cell asking what he can't answer
     // here is gone to, and its drawer's line says so as its foot does.
     property var returns: null
-    // What a row holds beyond the acts served it, `(row)` to a function of its acts' rows
-    // giving the rows a step into it shows, else null: a closed orchestrator's talks are
-    // the shell's to list, as Talk's field is.
+    // What a row holds beyond the acts served it, `(row)` to its `rows`, a function of its
+    // acts' rows giving the rows a step into it shows, and `none`, whether there are none
+    // beyond those acts, said without making any; else null: a closed orchestrator's
+    // talks are the shell's to list, as Talk's field is.
     property var under: null
     // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
@@ -500,6 +501,7 @@ Scope {
             // served row after the place went, read at every change of a collection.
             delete lentOut[left];
             delete lentNone[left];
+            delete bare[left];
         }
     }
 
@@ -654,8 +656,51 @@ Scope {
         if (more === null)
             return {};
         const acts = acted(ready, row, key);
-        const rows = () => more(acts());
-        return { verbs: rows, targets: rows };
+        const rows = () => more.rows(acts());
+        // One served no act with nothing listed under it either, as a closed orchestrator
+        // nothing reopens that he never talked to, holds nothing a step could show: it
+        // stepped into an empty list. So it holds none and is a line (lineOf), until
+        // something comes under it (underMoved), which is why each such row is kept here
+        // with what it was made as (B3QV1X, 2026-12-15). Only one its place serves is
+        // kept: one a search found apart is made again with its answer, and is let go by
+        // nothing here, so kept it was asked after at every talk and never made again.
+        const actless = ready.actsOf(row).length === 0;
+        const line = actless && more.none();
+        if (actless && ready.held?.[key] !== undefined) {
+            bare[ready.place] = bare[ready.place] ?? {};
+            bare[ready.place][key] = { row: row, line: line };
+        } else if (bare[ready.place]) {
+            delete bare[ready.place][key];
+        }
+        return line ? {} : { verbs: rows, targets: rows };
+    }
+    // Whether Agents lists nothing under a row served no act, or null where its place
+    // serves that row no more, which is forgotten.
+    function nothingUnder(row, place, key) {
+        if (!serves(place, key))
+            return null;
+        const more = typeof under === "function" ? under(row) ?? null : null;
+        return more === null || more.none();
+    }
+    // What Agents lists under a row has changed, as a talk comes to a closed orchestrator
+    // or its last is forgotten: a row made a line for holding nothing was made once and
+    // stood, as one lent was (lentCame). Those whose making no longer says what is under
+    // them are made again, and no other row, each forgotten before it's let go, as
+    // lentMoved forgets, with each its place serves no more. Says how many it let go.
+    readonly property var bare: ({})
+    function underMoved() {
+        const turned = Mycelium.turned(bare,
+            (one, place, key) => places.nothingUnder(one.row, place, key));
+        let gone = 0;
+        for (const [place, keys] of turned)
+            keys.forEach(key => delete bare[place][key]);
+        for (const [place, keys] of turned) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
     }
 
     // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
@@ -720,7 +765,8 @@ Scope {
     // says there's nothing more: Return shut the launcher on a line he'd only come to
     // read, as on any row with no act (B3QV1X, 2026-12-14). What makes such a row a line,
     // and nothing for any other: `first` is its first act, null for none, and `fields`
-    // what it is given beside the served row, its rows under it among them.
+    // what it is given beside the served row, its rows under it among them, which a row
+    // with none under it now is given none of (beneath).
     function lineOf(first, fields) {
         return first === null && typeof fields.verbs !== "function"
             ? { idle: true, still: true, stillWhy: places.nothingMore } : {};

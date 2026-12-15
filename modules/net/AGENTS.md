@@ -525,8 +525,9 @@ word net's finder takes back to it, as `home devices` does.
 
 ## The TV's Remote
 
-`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`
-and `home devices NAME wake` (`src/television/`, through Home's commands
+`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`,
+`home devices NAME wake` and `home devices NAME power on|standby`
+(`src/television/`, through Home's commands
 in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -541,7 +542,12 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
+`net.powered/1` (`device`, `power`, `sent`) under `--json`. Power sets
+where the power key only toggles: on is a wake, and standby presses the
+key only while the TV's page says now that it's on, never by what the
+record last said, which is up to a minute old; a TV not saying it's on
+is left in standby with nothing sent.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

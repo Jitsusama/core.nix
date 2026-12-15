@@ -542,6 +542,9 @@ ShellRoot {
     // AI Spend's row for the plan's budget, which it holds none of until a case has it so:
     // while the screen is shared Spend reads its quiet place, which holds no budget.
     property var budget: null
+    // The talks Agents lists under a closed orchestrator, which it holds none of until a
+    // case has it so.
+    property var talks: []
 
     // Reopen, which the daemon serves on no row: Agents leads an ended cell with it, and
     // the row that reopens them all with the act its `held` names.
@@ -586,6 +589,8 @@ ShellRoot {
                 : ours.budget === "plan" ? root.budget : null;
         }
         lenderOf: name => name === "spend" ? theSpend : null
+        under: row => row.held?.closed ? { rows: acts => acts.concat(root.talks),
+                none: () => root.talks.length === 0 } : null
         leads: row => row.held?.act === root.reopensAll
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
@@ -662,6 +667,10 @@ ShellRoot {
             budgetWanting();
         else if (waiting === "a collection saying its things changed")
             budgetCame();
+        else if (waiting === "a closed orchestrator with nothing under it")
+            mooredBare();
+        else if (waiting === "a closed orchestrator served no more")
+            mooredGone();
         else if (waiting === "a lift refused")
             liftRefused();
     }
@@ -1274,7 +1283,7 @@ ShellRoot {
             ["Starts", false, undefined, true, "nothing more here", "undefined"]);
         // Its drawer is the row's own, read whether or not it has an act: read of its acts,
         // a row served none had no drawer, and he couldn't read why it can't be reopened.
-        // With nothing under it here it is a line; Agents lists its talks under it.
+        // With no talk under it, it is a line; Agents lists its talks under it.
         const moored = places.made(places.watched[root.healthRow.watches], moorings.row,
             moorings.key);
         const moor = typeof moored?.drawer === "function" ? moored.drawer() : null;
@@ -1573,6 +1582,61 @@ ShellRoot {
         Expect.same("a collection saying its things changed has the row left a line for want"
             + " of its own made again, stepping into that row's",
             names(held?.verbs?.() ?? []), ["Raise"]);
+        // The closed orchestrator neither folder is left for, served on Health's watch as
+        // the daemon tells any row that came, placed after every row the seam has there.
+        const moored = Object.assign({}, moorings, { row: Object.assign({}, moorings.row,
+                { key: moorings.key, place: "health", order: 99999, depth: 0 }) });
+        linesBy.health.write(`${JSON.stringify({ changed: [moored] })}\n`);
+        linesBy.health.flush();
+        root.waiting = "a closed orchestrator with nothing under it";
+    }
+
+    // A closed orchestrator served no act, with no talk under it, holds nothing a step could
+    // show: it stepped into an empty list. It is a line, as any row with no act is, made
+    // again as a talk comes under it and as its last goes, it alone.
+    function mooredBare() {
+        const bare = named(places.rowsOf("health"), "Moorings");
+        if (!bare)
+            return;
+        const beside = named(places.rowsOf("health"), "Budgets");
+        const none = places.underMoved();
+        // The launcher reads a place's rows again as they're let go, inside that call, and
+        // the row made there is kept anew: forgotten after the call it was lost, and stood
+        // a step into nothing once its last talk went.
+        const read = () => places.rowsOf("health");
+        places.watched.health.placingsChanged.connect(read);
+        root.talks = [theAgents.thing({ key: "talk:MOOR01:1", name: "Haul the nets in" })];
+        const came = places.underMoved();
+        const held = named(places.rowsOf("health"), "Moorings");
+        Expect.same("a closed orchestrator with no act and no talk is a line that keeps its"
+            + " drawer, made again as a talk comes under it, it alone, and steps into its talks",
+            [bare.idle, bare.still, bare.stillWhy, typeof bare.verbs === "function",
+                typeof bare.drawer, none, came, held?.still, names(held?.verbs?.() ?? []),
+                named(places.rowsOf("health"), "Budgets") === beside, places.underMoved()],
+            [true, true, "nothing more here", false, "function", 0, 1, undefined,
+                ["Haul the nets in"], true, 0]);
+        root.talks = [];
+        const went = places.underMoved();
+        places.watched.health.placingsChanged.disconnect(read);
+        const left = named(places.rowsOf("health"), "Moorings");
+        Expect.same("and is a line again once its last talk is gone",
+            [went, left?.still, typeof left?.verbs === "function", places.underMoved()],
+            [1, true, false, 0]);
+        linesBy.health.write(`${JSON.stringify({ changed: [], gone: [moorings.key] })}\n`);
+        linesBy.health.flush();
+        root.waiting = "a closed orchestrator served no more";
+    }
+
+    // One its place serves no more is forgotten as what is under rows next moves: kept, it
+    // was asked after at every talk moved for as long as the shell ran.
+    function mooredGone() {
+        if (named(places.rowsOf("health"), "Moorings"))
+            return;
+        const kept = Object.keys(places.bare.health ?? {});
+        Expect.same("a closed orchestrator its place serves no more is forgotten as what is"
+            + " under rows next moves, and lets nothing go",
+            [kept, places.underMoved(), Object.keys(places.bare.health ?? {})],
+            [[moorings.key], 0, []]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

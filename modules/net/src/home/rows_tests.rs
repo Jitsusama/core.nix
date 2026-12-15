@@ -137,28 +137,51 @@ fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
         vec!["chosen"],
         "the TV, on, didn't say its power stands on"
     );
-    let louder = row(&rows, &format!("{TELEVISION}:volume-up"));
-    assert_eq!(
+    // Each key's row is named by one table and presses by another, so
+    // every key the daemon presses is held to its name, its verb and the
+    // words that find it, lest a row say one key and press another.
+    for (pressed, name, verb, keywords) in [
         (
-            &louder["name"],
-            &louder["kind"],
-            &louder["acts"],
-            &louder["note"],
+            "volume-up",
+            "Louder",
+            "verb:home-louder",
+            "volume volume up",
         ),
         (
-            &json!("Louder"),
-            &json!("press"),
-            &json!([{
-                "key": "verb:home-louder",
-                "ask": {
-                    "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
-                    "key": "volume-up",
-                },
-            }]),
-            &json!([{"said": "Living Room"}]),
+            "volume-down",
+            "Quieter",
+            "verb:home-quieter",
+            "volume volume down",
         ),
-        "Louder wasn't a press of its key, saying whose it is by its device alone"
-    );
+        ("play", "Play", "verb:home-resume", "remote play"),
+        ("pause", "Pause", "verb:home-pause", "remote pause"),
+    ] {
+        let press = row(&rows, &format!("{TELEVISION}:{pressed}"));
+        assert_eq!(
+            (
+                &press["name"],
+                &press["kind"],
+                &press["acts"],
+                &press["note"],
+                &press["held"],
+            ),
+            (
+                &json!(name),
+                &json!("press"),
+                &json!([{
+                    "key": verb,
+                    "ask": {
+                        "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
+                        "key": pressed,
+                    },
+                }]),
+                &json!([{"said": "Living Room"}]),
+                &json!({"keywords": keywords}),
+            ),
+            "{name} wasn't a press of {pressed}, found by its words, saying whose it is by its \
+             device alone"
+        );
+    }
     assert_eq!(
         row(&rows, &format!("{THERMOSTAT}:mode:cool"))["note"],
         json!([{"said": "thermostat 1"}, {"said": "Mode"}]),
