@@ -284,6 +284,8 @@ ShellRoot {
     }
     // A repository no answer has ever named.
     readonly property string gone: "github:joel/gone"
+    // One whose network is found in neither place later than `gone`'s.
+    readonly property string late: "github:joel/late"
 
     // This machine's row in Machines, as its side says it.
     readonly property string harbour: "1 needs you \u00b7 5 cells \u00b7 19% of 16 cores"
@@ -330,6 +332,10 @@ ShellRoot {
             machineAgain();
         else if (waiting === "a door left behind")
             leftBehind();
+        else if (waiting === "a later door left behind")
+            leftLater();
+        else if (waiting === "a stamp dropped out of Code")
+            leftCode();
         else if (waiting === "Machine's door with nobody answering")
             machineUnanswered();
         else if (waiting === "Machine's door gone")
@@ -530,6 +536,10 @@ ShellRoot {
                 theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:networks",
                 "network:repo.kelp"], "row:network/repo.kelp:cells", 1]);
         cell();
+        // A second door kept, stamped ahead of the clock: its while is
+        // over at no firing until the case says so.
+        doors.networkKept[late] = "repo.late";
+        doors.networkLeft[late] = Number.MAX_SAFE_INTEGER;
         root.moved = 0;
         wait("a door left behind");
     }
@@ -543,6 +553,43 @@ ShellRoot {
             + "while after, by the doors' own asking with nobody asking for that "
             + "repository again, and Code was told", [gone in doors.networkKept,
                 gone in doors.networkLeft, doors.repositoryDoor(gone)], [false, false, null]);
+        Expect.same("one stamped later is kept at that firing, its while not over",
+            [late in doors.networkKept, late in doors.networkLeft], [true, true]);
+        // Its while over now, and nobody asks for it: only a timer set
+        // going again at the firing before forgets it.
+        doors.networkLeft[late] = 1;
+        root.moved = 0;
+        wait("a later door left behind");
+    }
+
+    // The firing that kept a later stamp set the timer going again.
+    function leftLater() {
+        if (root.moved === 0)
+            return;
+        Expect.same("a door stamped later is forgotten at a firing of its own, the timer "
+            + "having been set again for it, and Code was told",
+            [late in doors.networkKept, late in doors.networkLeft], [false, false]);
+        // Stamped in Code, which he then leaves: nobody asks for the
+        // repository out of Code, and its stamp would stand past its while.
+        doors.networkKept[gone] = "repo.gone";
+        doors.repositoryDoor(gone);
+        root.stepsInCode = theLauncher.held;
+        theLauncher.held = [];
+        root.moved = 0;
+        wait("a stamp dropped out of Code");
+    }
+    // The steps he held in Code, to step back into.
+    property var stepsInCode: []
+
+    // Out of Code the timer drops a stamp and keeps its door.
+    function leftCode() {
+        if (gone in doors.networkLeft)
+            return;
+        Expect.same("out of Code a stamp is dropped with nobody asking, and its door is kept: "
+            + "left standing, it had the door forgotten at its first asking back in Code",
+            gone in doors.networkKept, true);
+        delete doors.networkKept[gone];
+        theLauncher.held = root.stepsInCode;
         theLauncher.open = false;
         wait("the shut launcher");
     }

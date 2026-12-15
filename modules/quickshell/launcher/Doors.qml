@@ -338,15 +338,21 @@ Provider {
         // Each repository still stamped is asked for itself: Code asks
         // only for the one he is in, and a stamp nobody asked about again
         // stood past its while, so a later passing of that network was
-        // forgotten at its first asking.
+        // forgotten at its first asking. Code is told only where a stamp
+        // was let go, its door forgotten or found again: a firing that
+        // found each still inside its while had Code list its rows again
+        // for nothing.
         onTriggered: {
+            let letGo = false;
             for (const key of Object.keys(provider.networkLeft)) {
                 if (provider.inCode)
                     provider.repositorySays(key);
                 else
                     delete provider.networkLeft[key];
+                letGo = letGo || !(key in provider.networkLeft);
             }
-            provider.repositoriesMoved();
+            if (letGo)
+                provider.repositoriesMoved();
         }
     }
     // Whether the network kept for `key`, in neither place now, is one to
