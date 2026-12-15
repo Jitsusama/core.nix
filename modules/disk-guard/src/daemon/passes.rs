@@ -691,7 +691,7 @@ impl Guard {
     /// is told to the beats' status as it ends.
     fn filesystem(&self, wall: f64, path: &Path, images: Vec<PathBuf>) -> (Filesystem, Read) {
         let read = Read::default();
-        let (measure, last, stepped) = (Arc::clone(&self.measure), Arc::clone(&read), self.stepped);
+        let (measure, last, stepped) = (self.stepping(), Arc::clone(&read), self.stepped);
         let (beaten, bands) = (Arc::clone(&self.beaten), self.config.bands.clone());
         let home = self.home.clone();
         let measure = move |path: &Path| {
@@ -726,7 +726,7 @@ impl Guard {
         if band >= Band::NearlyFull {
             return Pacer::hurried(clock, self.beating());
         }
-        let (watched, measure) = (path.to_owned(), Arc::clone(&self.measure));
+        let (watched, measure) = (path.to_owned(), self.stepping());
         let pressed = move || {
             measure(&watched).is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
         };
