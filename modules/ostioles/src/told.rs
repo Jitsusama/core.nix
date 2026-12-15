@@ -13,6 +13,10 @@
 //! it is seldom there to read its answer. A session's command that
 //! asks and ends is unread too, so that kind is within its reach: what
 //! is kept apart is the session that asks and waits, as most do.
+//!
+//! And of its own start, once, where the daemon itself reads as a
+//! session's: every show it passes on is then refused by its window,
+//! and nothing else would say why.
 
 use serde_json::Value;
 // What was said written so it breaks no line, as a program's path is.
@@ -117,6 +121,21 @@ pub fn journalled(
     format!("a show of {cell} asked by {by} was {how}{of}{since}")
 }
 
+/// What the journal is told as the daemon starts, where `own` says
+/// its own process reads as a pi session's: a window reads who
+/// passed it a show, which is the daemon, and refuses each one. None
+/// where it reads as the person's, or can't be read at all.
+#[must_use]
+pub fn started(own: Option<&Refused>) -> Option<String> {
+    let why = own.filter(|why| matches!(why, Refused::ASessionS { .. }))?;
+    Some(format!(
+        "this daemon was started as a pi session's command is, so each window will refuse \
+         the shows it passes on as not the person's: {}; start it by its unit, as \
+         `systemctl --user restart ostioles` does",
+        why.journalled()
+    ))
+}
+
 /// What was `written` between quotes: a quote in it is written as its
 /// escape already, so where it ends is the journal's to say.
 fn quoted(written: impl AsRef<str>) -> String {
@@ -129,6 +148,33 @@ mod tests {
 
     use super::*;
     use crate::caller::refusal;
+
+    #[test]
+    fn a_start_is_said_only_where_the_daemon_reads_as_a_sessions() {
+        let (mark, own) = ("SUBAGENT_RUN_ID", 4312);
+        let its_starters = Refused::ASessionS {
+            asked: own,
+            mark,
+            carrier: 900,
+        };
+
+        let said = started(Some(&its_starters)).unwrap_or_default();
+
+        assert!(
+            said.contains("process 900, which started it, carries SUBAGENT_RUN_ID"),
+            "what carries the name is said: {said}"
+        );
+        assert!(
+            said.ends_with("`systemctl --user restart ostioles` does"),
+            "and it ends on the way to take: {said}"
+        );
+        assert_eq!(started(None), None, "one that reads as the person's");
+        assert_eq!(
+            started(Some(&Refused::Unread(own))),
+            None,
+            "one that can't be read isn't said to be a session's"
+        );
+    }
 
     #[test]
     fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {

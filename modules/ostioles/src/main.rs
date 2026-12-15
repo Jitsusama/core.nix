@@ -32,8 +32,13 @@
 //! process that asked is read, as the kernel names it, and one that runs
 //! for a pi session is refused (../who-asked). The journal is told who
 //! asked a show and how it was answered: each one passed on, and the
-//! refused ones paced by their kind (told.rs). What is open is anyone's of his
-//! account to read, as its socket's mode has it.
+//! refused ones paced by their kind (told.rs). What is open is
+//! anyone's of his account to read, as its socket's mode has it.
+//!
+//! A window reads who passed it a show in the same way, and that is
+//! this daemon. Started by a session's command it carries what one
+//! does, and every show it passes on is refused, so as it starts it
+//! reads itself and says so to the journal once.
 //!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
@@ -63,7 +68,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -76,6 +81,7 @@ use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
 use ostioles::show::{self, SHOW};
 use ostioles::{Heard, MOST, UNTAKEN, told};
+use rustix::process::getuid;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
@@ -387,6 +393,15 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     // The windows as last listed, which a show is answered from.
     let listed: Arc<Mutex<Vec<Value>>> = Arc::default();
     let journal: Arc<Journal> = Arc::default();
+    // Read as a window will read it, each time it passes a show on.
+    let own = caller::judged(
+        Path::new(caller::PROCESSES),
+        getuid().as_raw(),
+        std::process::id(),
+    );
+    if let Some(a_sessions) = told::started(own.as_ref().err()) {
+        journal.tell(WARNING, &a_sessions);
+    }
     let show = {
         let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
         let journal = Arc::clone(&journal);
