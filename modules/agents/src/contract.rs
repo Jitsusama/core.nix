@@ -41,9 +41,18 @@ pub fn now_ms() -> i64 {
 /// Lays beside the collection `inputs` hold a status whose heartbeat
 /// is of the contract's moment, so that spend-watch vouches for it.
 pub fn vouching(inputs: &mut Inputs) {
+    vouching_read(inputs, Value::Null);
+}
+
+/// The same, the status saying `read` as when its watch last read
+/// every log (`logsReadAt`), where that is anything at all.
+pub fn vouching_read(inputs: &mut Inputs, read: Value) {
     let (heard, now) = (std::time::Instant::now(), now_ms());
     inputs.spend_watch.collected(inputs.spend.clone());
-    let beat = json!({"heartbeat": now / 1000});
+    let mut beat = json!({"heartbeat": now / 1000});
+    if !read.is_null() {
+        beat["logsReadAt"] = read;
+    }
     inputs.spend_watch.beat(Some(&beat), true, (heard, now));
     inputs.spend_watch.show(&mut inputs.spend, heard);
 }

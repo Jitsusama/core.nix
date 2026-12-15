@@ -739,6 +739,44 @@ fn a_quest_the_book_by_quest_leaves_out_is_read_by_its_sessions_id() {
     );
 }
 
+// The watch said when it last read every log in its collection, which
+// it then wrote again at every pass; it says so in its status.
+#[test]
+fn the_watchs_last_whole_read_is_its_statuss_where_that_says_one() {
+    let today = |status: Value, collection: Value| {
+        let mut inputs = contract::inputs_but(|realm| {
+            let began = contract::now_ms() - 60 * 60 * 1000;
+            realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(began);
+            realm["spend"]["logsReadAt"] = collection;
+        });
+        contract::vouching_read(&mut inputs, status);
+        spend(&inputs, "SKIF01")[1].clone()
+    };
+    let (fresh, stale) = (json!("2026-12-14T11:58:30Z"), json!("2026-12-14T11:00:00Z"));
+    let (none, unread) = (json!(["none"]), json!(["\u{2026}"]));
+    assert_eq!(
+        [
+            today(fresh.clone(), Value::Null),
+            today(fresh.clone(), stale.clone()),
+            today(stale, fresh.clone()),
+            today(Value::Null, fresh.clone()),
+            today(json!(1_797_249_510), fresh),
+            today(Value::Null, Value::Null),
+        ],
+        [
+            none.clone(),
+            none.clone(),
+            unread.clone(),
+            none.clone(),
+            none,
+            unread
+        ],
+        "a cell no book names is none by the status's read, whatever the collection \
+         says beside it; by the collection's where the status says none in text, as a \
+         watch of before does; and unread where neither says one"
+    );
+}
+
 // Sessions of one quest share its address, and each was summed by its
 // own id; read by the quest, each says the quest's whole figure.
 #[test]

@@ -1,13 +1,14 @@
 //! Spend-watch's collection, held back from the places once its watch
-//! has stopped. The collection bears no stamp of the pass that wrote
-//! it (`logsReadAt` is when its logs were last read whole, which can
-//! be many passes old), since it is written only when its text
-//! differs, so one a stopped watch left
-//! behind read as today for as long as the file lay there. What says
+//! has stopped. The collection is no word of whether its watch runs:
+//! it is written only when its text differs, so one a stopped watch
+//! left behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
 //! heartbeat moves at each write: as a pass begins, as each of its
 //! steps ends half a minute after the last beat, and every half minute
-//! between passes (spend-watch's guide, Rent).
+//! between passes (spend-watch's guide, Rent). The status says too when
+//! the watch last read every log (`logsReadAt`), which a collection of
+//! 15 December said instead and so was written again at every pass:
+//! where the status says it, that is the one read (`logs_read_at`).
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
@@ -113,6 +114,10 @@ pub struct Watch {
     /// running time: the read that heard another heartbeat, or the
     /// first read less the age its stamp then had.
     ran: Option<Instant>,
+    /// When the watch last read every log, as the status last read
+    /// says it in text: none from a watch that says it in its
+    /// collection alone, or that has read no day whole yet.
+    logs_read_at: Option<Value>,
     /// Whether the collection was read again since it was last shown.
     read: bool,
     /// Whether the watch had stopped as the collection was last shown
@@ -150,6 +155,11 @@ impl Watch {
         if !there {
             self.ran = None;
             return;
+        }
+        // Carried by each beat between passes, so read at every one.
+        if let Some(status) = status {
+            let read = status.get("logsReadAt").filter(|read| read.is_string());
+            self.logs_read_at = read.cloned();
         }
         let Some(beat) = stamp(status).filter(|beat| self.beat != Some(*beat)) else {
             return;
@@ -200,6 +210,13 @@ impl Watch {
     #[must_use]
     pub fn vouched(&self) -> bool {
         matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
+    }
+
+    /// When the watch last read every log, where its status says so:
+    /// what a reader of the collection's own `logsReadAt` takes first.
+    #[must_use]
+    pub fn logs_read_at(&self) -> Option<&Value> {
+        self.logs_read_at.as_ref()
     }
 
     /// The collection a stopped watch left, held back from `show`:

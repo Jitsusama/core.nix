@@ -114,7 +114,10 @@ impl<'a> Trust<'a> {
         if spend["sessionsOverNames"] != NAMED {
             return Err(UNNAMED);
         }
-        let stamp = &spend["logsReadAt"];
+        // The status says it since the collection's made the watch write
+        // that again at every pass; a watch of before says it there.
+        let status = inputs.spend_watch.logs_read_at();
+        let stamp = status.unwrap_or(&spend["logsReadAt"]);
         let read_at = stamp.is_string().then(|| clock::ms_of(stamp)).flatten();
         let read_at = read_at.ok_or(UNSTAMPED)?;
         let age = realm.now_ms.checked_sub(read_at);
