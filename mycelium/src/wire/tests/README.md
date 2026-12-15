@@ -6,7 +6,10 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   says it among who asked it, written back as it was read. And that
   a start the person asked says none, whether its line says an id,
   no id or one twice; and that one said as no id, or twice, costs
-  a cell's start that word alone.
+  a cell's start that word alone. And that the node that counted a
+  start keeps what says which session asked it, as it keeps what
+  says how a hold stood or which surface asked, and keeps nothing
+  for who asked alone.
 - `behind.rs`: that the person is behind the session that asks a
   start, as a start and a sprout say it and the socket reads it and
   writes it back. And that who asked a start goes unsaid without
@@ -44,9 +47,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 - `made_said.rs`: a maker's word of a machine it made and the
   node's answer to it, as the socket reads each and writes it back,
   a word that is none of the three refused, and the call that says
-  a word of a place as a shell and the command read it: a place
-  that opens with an equals sign between quotes, and one that opens
-  with a dash after two dashes.
+  a word of a place as a shell and the command read it: every
+  place after two dashes, and one that opens with an equals sign
+  between quotes.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

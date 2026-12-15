@@ -1,0 +1,58 @@
+.pragma library
+// What the doors into Agents from the launcher's other places read of the
+// rows the agents daemon serves (Doors.qml): which of them a host's row
+// leads to, and how its own rows stand with the door among them. Kept
+// apart from Doors.qml so Qt's own engine runs its cases
+// (tests/doors.qml), with no daemon and no launcher.
+
+// The shape the node gives a repository's network (networks_place.rs).
+const REPOSITORY = "repository";
+
+// The row of the network a repository's cells stand in, among `rows`, the
+// rows of Networks and of its fold of repositories at rest as served: the
+// one that says the key Code keys the repository by (`held.repository`),
+// which only the daemon ties to a network's name. None for no key, and
+// none where no row says it, which is a repository no cell works in, so
+// no rule here ever makes a network's name of a repository's.
+function networkOf(rows, key) {
+    const wanted = String(key ?? "");
+    if (wanted === "") {
+        return null;
+    }
+    return rows.find(row => row?.held?.shape === REPOSITORY && row.held.repository === wanted
+        && String(row.held.name ?? "") !== "") ?? null;
+}
+
+// This machine's row among `rows`, Machines' as served, where it holds a
+// cell: the one the node says is here, by the name it calls the machine,
+// never the hostname. None until the node has said which machine this
+// is, and none for a machine holding no cell, since a door with nothing
+// behind it isn't drawn.
+function hereOf(rows) {
+    return rows.find(row => row?.held?.here === true && String(row.held.name ?? "") !== ""
+        && Number(row.held.cells ?? 0) > 0) ?? null;
+}
+
+// A host's own `rows` with its `door` after them, or as they are where
+// there's none. The door comes last so the rows above it keep their
+// places when it joins a moment after them.
+function withDoor(rows, door) {
+    return door === null ? rows : rows.concat([door]);
+}
+
+// A host's `acts` with `act`, the door to the cell its row is of, where
+// it's second once the launcher leads a step with what Return does
+// (Catalogue.js's leading and closingFirst): after what Return does
+// there, never in its place. That's after the first of them where the
+// first is Return's, as it is where `verb`, the verb the row itself says,
+// is the first's, or where none is given; and first of them where it
+// isn't, since the launcher then moves or adds Return's act ahead of it.
+// As they are where there's no such act.
+function withAct(acts, act, verb) {
+    if (act === null) {
+        return acts;
+    }
+    const returns = verb === undefined ? 0 : acts.findIndex(one => one.verb === verb);
+    const at = returns === 0 ? 1 : 0;
+    return acts.slice(0, at).concat([act], acts.slice(at));
+}

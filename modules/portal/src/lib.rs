@@ -42,6 +42,7 @@
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
+//! - `served`: the window's own record, served to programs that ask it.
 //! - `shell`: the desktop shell's door that brings a closed cell back.
 //! - `shows`: the cell a window shows, said to the shell while it's looked at.
 //! - `sprout`: the node's command that starts new work in a cell.
@@ -102,6 +103,7 @@ pub mod record;
 pub mod seek;
 pub mod seen;
 pub mod select;
+pub mod served;
 pub mod shell;
 pub mod shows;
 pub mod sprout;

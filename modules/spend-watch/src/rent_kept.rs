@@ -404,14 +404,11 @@ fn took(
         None if full && !gained.is_empty() => gained.len(),
         None => return Ok(0),
     };
-    let mut first = place::recounts(history, now);
+    let mut unmarked = place::unmarked(history, now);
     // A reading from the file's start goes on, over as many passes as it
     // takes, until the length the file had as it began is passed.
-    let until = if read == 0 {
-        length
-    } else {
-        kept(ANEW).unwrap_or(0)
-    };
+    let held = if read == 0 { Some(length) } else { kept(ANEW) };
+    let until = held.unwrap_or(0);
     // A last sample ahead of the clock stands only as that reading's
     // mark, and is let go for the first line that ends past the length.
     // It stays the last through the hold: nothing the clock allows is
@@ -428,7 +425,7 @@ fn took(
                 continue;
             }
             if marks && ends > until {
-                (last, marks, first) = (None, false, Some(place::First::LetGo));
+                (last, marks, unmarked) = (None, false, Some(place::Unmarked::LetGo));
             }
             let sample = serde_json::from_slice::<Sample>(line).ok();
             let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
@@ -440,8 +437,9 @@ fn took(
             let before = last
                 .as_ref()
                 .and_then(|last| Some((parse(&last.at)?, last)));
-            if let Some(why) = first.filter(|_| before.is_none()) {
-                say(place::recount(&renting.samples, begins, why));
+            if let Some(why) = unmarked.filter(|_| before.is_none()) {
+                let lies = place::Lies::of(held, begins);
+                say(place::first_taken(&renting.samples, (begins, lies), why));
             }
             match before {
                 Some((then, _)) if at <= then => continue,
@@ -657,8 +655,8 @@ fn unlisted(kept: bool, ahead: Option<f64>, met: Option<f64>) -> String {
             });
             format!(
                 "The last sample counted is stamped {}, ahead of the clock{read}: nothing is \
-                 said of now, and a file read from its start counts nothing older than that \
-                 stamp.",
+                 said of now, and a reading from the file's start passes over every line the \
+                 file has held whole since that reading began while the stamp stays ahead.",
                 rfc3339(at.floor())
             )
         }
@@ -682,7 +680,10 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
 /// Whether `hours` counted are kept is the summing's own answer,
 /// handed in: asked again here, an arm for hours that couldn't be
 /// asked stood that no pass reached, since the summing fails on them
-/// first (round 000435, F4, F10).
+/// first (round 000435, F4, F10). That answer and the journal's own
+/// (`place.rs`) are one under the watch's table, whose hour is never
+/// null; a table of another shape, left by other hands, may part them
+/// (round 000440, F11).
 fn notes(
     history: &History,
     renting: &Renting,

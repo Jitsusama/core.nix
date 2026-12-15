@@ -90,6 +90,33 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
     landed
 }
 
+/// What Health reads of Spec and of Asked For now, by cadence's two
+/// headlines and open work's count, and whether a well is unsure for
+/// them (`Signs::unsure`).
+fn asked_and_spec(realm: &Realm) -> (Option<health::Reading>, signs::Asked, bool) {
+    let measured = &realm.inputs.measured;
+    let spoken = &realm.inputs.words.places;
+    let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
+    let open_work = signs::Half::of(measured.open_work_here(), open_work);
+    // A headline cadence stopped renewing is no reading of now, its
+    // watch still held: judged at each making, by this daemon's clock.
+    let [spec, asked] = [&measured.spec, &measured.asked]
+        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
+    let off = signs::counted(asked, "off");
+    // Only both headlines read end a wait: cadence answers a new watch
+    // at once with what it holds, unread too, and reads after.
+    let both = signs::counted(spec, "out").is_some() && off.is_some();
+    let awaited = measured.awaits_cadence(both, std::time::Instant::now());
+    // Past the wait too, a cadence that is on this machine and hasn't
+    // said both may yet say an ill: a read slower than the wait would
+    // else show all well between the unread mark and its count.
+    let short = measured.cadence_here() && !both;
+    let cadence = signs::Half::of(measured.cadence_here(), off);
+    let asked = signs::asked(spoken, cadence, open_work, awaited);
+    let unsure = short || asked.unsure;
+    (signs::spec(spoken, spec), asked, unsure)
+}
+
 /// Reads the realm once as the places take it and hands it to `read`,
 /// with no closed orchestrator: of the places, only Networks lists
 /// those.
@@ -152,20 +179,16 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets = inputs.budgets.as_ref();
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
-    let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
-    // A headline cadence stopped renewing is no reading of now, its
-    // watch still held: judged at each making, by this daemon's clock.
-    let [spec, asked] = [&measured.spec, &measured.asked]
-        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
+    let (spec, asked, unsure) = asked_and_spec(realm);
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         receptors,
         budgets,
-        spec: signs::spec(spoken, spec),
-        asked: signs::asked(spoken, asked, open_work),
-        awaited: measured.awaits_cadence(std::time::Instant::now()),
+        spec,
+        asked: asked.reading,
+        unsure,
     };
     let survey = Survey {
         spoken,
@@ -293,13 +316,13 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
 
 /// Agents' top (the place `mycelium`), whose Health part says the
 /// worst of the checks: on screen while it is made, as Health is, where
-/// the whole's summary, made while the launcher is shut, is not. Said
-/// before it is made, as Health says it, so its first making knows
-/// cadence's headlines are asked and not yet in hand.
+/// the whole's summary, made while the launcher is shut, is not. A
+/// name under it makes no place, and asks no watch of cadence.
 #[must_use]
 pub fn top(realm: &Realm, rest: &[String]) -> Option<Made> {
+    let made = crate::mycelium::made(realm, rest)?;
     realm.inputs.measured.shows_health();
-    crate::mycelium::made(realm, rest)
+    Some(made)
 }
 
 /// `footprint`, and what each machine takes and holds on disk, all of
@@ -686,8 +709,8 @@ mod tests {
         assert_eq!(
             ["spec", "asked"].map(|id| side(&inputs, id)),
             [json!("\u{2026}"), json!("\u{2026}")],
-            "a watch let go takes cadence's back, and open work's 19 alone is not said as \
-             the sum"
+            "a watch let go takes cadence's back, and with nothing watching it open work's \
+             19 alone is said neither as the sum nor yet as a floor"
         );
         let asked = json!({"key": "head:asked", "open": 7, "off": 1, "unread": false});
         let asked = Headline {
@@ -701,7 +724,8 @@ mod tests {
         assert_eq!(
             side(&inputs, "asked"),
             json!("\u{2026}"),
-            "its file gone, cadence's 1 alone is not said either"
+            "its file gone and Spec's headline not in hand, so cadence still awaited, \
+             cadence's 1 alone is said neither as the sum nor yet as a floor"
         );
     }
 
@@ -716,9 +740,23 @@ mod tests {
 
     /// What Health says in each place it is said from one making: on the
     /// top's row with its role, on its own head, and to Home's drawer.
+    /// A row that says unread wears the part's own mark and gives the
+    /// drawer's fact no hue, which is held here for every such making.
     fn healths_lines(inputs: &crate::inputs::Inputs) -> ([String; 3], Value) {
         let records = made(inputs, &["mycelium", "health", "summary:mycelium"]);
         let top = &keyed(&records, "row:mycelium:health")["row"];
+        if top["hue"] == "muted" {
+            let facts = &keyed(&records, "summary:mycelium")["summary"]["drawer"]["facts"];
+            let mut facts = facts.as_array().into_iter().flatten();
+            let fact = facts.find(|fact| fact["name"] == "Health");
+            let worn = (&top["glyph"], fact.map(|fact| &fact["hue"]));
+            let own = json!(inputs.words.places.glyph("agents:health"));
+            assert_eq!(
+                worn,
+                (&own, Some(&Value::Null)),
+                "unread, the row wears Health's own mark and the fact no hue"
+            );
+        }
         let said = |items: &Value| -> Vec<String> {
             let items = items.as_array().into_iter().flatten();
             let said = items.filter_map(|item| item["said"].as_str());
@@ -747,69 +785,189 @@ mod tests {
         inputs
     }
 
-    #[test]
-    fn healths_top_and_head_say_one_line_and_no_count_short_of_cadence() {
-        let mut inputs = well_but_for_cadence();
-        let started = Instant::now();
+    /// Hears cadence's two headlines, Spec's with none out and Asked
+    /// For's with `off`, each read or as cadence serves one unread.
+    fn heads(inputs: &mut crate::inputs::Inputs, off: u64, unread: bool) {
+        let stands = Stands::Watched;
+        for (place, count) in [("spec", "out"), ("asked", "off")] {
+            let mut head = json!({"key": format!("head:{place}"), "unread": unread});
+            head[count] = json!(if place == "asked" { off } else { 0 });
+            let told = Said::Head(place, Some(Headline { head, stands }));
+            inputs.measured.hear(Told::Cadence(told), Instant::now());
+        }
+    }
+
+    /// Hears open work's count with `active` no one is on, or its file
+    /// gone where none: as its follower tells it.
+    fn open_work(inputs: &mut crate::inputs::Inputs, active: Option<u64>) {
+        let secs = contract::now_ms() / 1000 - 60;
+        let count = active.map(
+            |active| json!({"heartbeat": secs, "items": 111, "active": active, "stopped": false}),
+        );
+        inputs.measured.hear(Told::OpenWork(count), Instant::now());
+    }
+
+    /// Has cadence's watch asked `ago` seconds before now and wanted
+    /// still, by a maker that showed Health then and again now.
+    fn asked_cadence(inputs: &mut crate::inputs::Inputs, ago: u64) -> Arc<Wanted> {
+        let now = Instant::now();
+        let asked = now.checked_sub(std::time::Duration::from_secs(ago));
         let shown = Arc::new(Wanted::default());
         inputs
             .measured
-            .hear(Told::Shows(Arc::clone(&shown)), started);
-        shown.want(started);
-        let after = |seconds: u64| started + std::time::Duration::from_secs(seconds);
-        assert_eq!(
-            [1, 10, 13].map(|seconds| inputs.measured.awaits_cadence(after(seconds))),
-            [true, false, true],
-            "awaited from the asking; unread for a cause of cadence's once the two paces a \
-             watch may go unanswered have passed; awaited again once nothing watches it"
-        );
-        let heads = |inputs: &mut crate::inputs::Inputs, off: u64| {
-            let stands = Stands::Watched;
-            for (place, head) in [
-                (
-                    "spec",
-                    json!({"key": "head:spec", "out": 0, "unread": false}),
-                ),
-                (
-                    "asked",
-                    json!({"key": "head:asked", "off": off, "unread": false}),
-                ),
-            ] {
-                let told = Said::Head(place, Some(Headline { head, stands }));
-                inputs.measured.hear(Told::Cadence(told), Instant::now());
-            }
-        };
-        let unread = ["\u{2026}"; 3].map(str::to_owned);
+            .hear(Told::Shows(Arc::clone(&shown), true), now);
+        shown.want(asked.expect("a clock that has run that long"));
+        shown.want(now);
+        shown
+    }
+
+    #[test]
+    fn healths_top_and_head_say_one_line_and_no_count_short_of_cadence() {
+        let unread = (["\u{2026}"; 3].map(str::to_owned), json!("muted"));
+        let ill = |said: &str| ([said; 3].map(str::to_owned), json!("warning"));
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(2));
+        asked_cadence(&mut inputs, 0);
         assert_eq!(
             healths_lines(&inputs),
-            (unread.clone(), json!("muted")),
+            unread,
             "cadence asked and not yet in hand, open work's 2 is no count of Asked For, \
              and nothing ill read is not all well: unread, muted, in all three"
         );
-        heads(&mut inputs, 238);
-        let read = ["Asked For 240 with no one on it"; 3].map(str::to_owned);
+        heads(&mut inputs, 238, true);
         assert_eq!(
             healths_lines(&inputs),
-            (read, json!("warning")),
-            "cadence's 238 and open work's 2 in the one count, the same in all three"
-        );
-        inputs.measured.hear(Told::OpenWork(None), Instant::now());
-        let well = ["all well"; 3].map(str::to_owned);
-        assert_eq!(
-            healths_lines(&inputs).0,
-            well,
-            "half read, cadence's 238 alone is no count: Asked For is unread for a cause, \
-             cadence has answered, and the rest is well"
+            unread,
+            "cadence answers a new watch at once with the stale headlines it holds, \
+             unread, and reads after: that ends no wait, and nothing is said well"
         );
         for place in crate::heads::PLACES {
             let none = Told::Cadence(Said::Head(place, None));
             inputs.measured.hear(none, Instant::now());
         }
         assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "nor does a headline taken back inside the wait"
+        );
+        heads(&mut inputs, 238, false);
+        assert_eq!(
+            healths_lines(&inputs),
+            ill("Asked For 240 with no one on it"),
+            "cadence's 238 and open work's 2 in the one count, the same in all three"
+        );
+        open_work(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            ill("Asked For 238+ with no one on it"),
+            "open work's file gone, cadence's 238 is said as the floor it is, in its hue: \
+             an ill known is not hidden, nor said as the sum"
+        );
+        heads(&mut inputs, 0, false);
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "cadence counting none beside open work unread is no well known"
+        );
+        open_work(&mut inputs, Some(0));
+        assert_eq!(
             healths_lines(&inputs).0,
-            well,
-            "a watch that answered since it was asked and holds neither now is unread for \
-             a cause of cadence's, as on Health's own page"
+            ["all well"; 3].map(str::to_owned),
+            "both read and both counting none, all is well"
+        );
+    }
+
+    #[test]
+    fn past_the_wait_a_cadence_unread_leaves_open_works_count_a_floor() {
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(19));
+        let shown = asked_cadence(&mut inputs, 11);
+        let (now, read) = (Instant::now(), false);
+        assert!(
+            shown.wanted_at(now) && !inputs.measured.awaits_cadence(read, now),
+            "asked past the two paces a watch may go unanswered, and watched still"
+        );
+        assert_eq!(
+            healths_lines(&inputs),
+            (
+                ["Asked For 19+ with no one on it"; 3].map(str::to_owned),
+                json!("warning")
+            ),
+            "cadence here and unread past the wait, open work's 19 is the floor, and leads"
+        );
+        heads(&mut inputs, 4, true);
+        assert_eq!(
+            healths_lines(&inputs).0[0],
+            "Asked For 19+ with no one on it",
+            "a headline cadence serves unread past the wait counts for nothing still"
+        );
+        let unread = (["\u{2026}"; 3].map(str::to_owned), json!("muted"));
+        open_work(&mut inputs, Some(0));
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "open work counting none beside cadence unread is no well known"
+        );
+        // Asked For's headline read, Spec's still not: a read slower than the wait.
+        let stands = Stands::Watched;
+        let head = json!({"key": "head:asked", "off": 0, "unread": false});
+        let told = Said::Head("asked", Some(Headline { head, stands }));
+        inputs.measured.hear(Told::Cadence(told), Instant::now());
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "all with someone on it and Spec unread past the wait: cadence is here and may \
+             yet say an ill, so no all well shows between the unread mark and its count"
+        );
+        let mut bare = well_but_for_cadence();
+        bare.measured.open_work = None;
+        asked_cadence(&mut bare, 11);
+        assert_eq!(
+            healths_lines(&bare),
+            unread,
+            "cadence here and unread past the wait with no open work on this machine: \
+             knowing less never reads better than knowing one half is none"
+        );
+    }
+
+    #[test]
+    fn cadence_is_awaited_only_where_it_is_on_this_machine_and_at_each_opening() {
+        let mut inputs = well_but_for_cadence();
+        let started = Instant::now();
+        let after = |seconds: u64| started + std::time::Duration::from_secs(seconds);
+        let shown = Arc::new(Wanted::default());
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown), false), started);
+        shown.want(started);
+        assert!(
+            !inputs.measured.awaits_cadence(false, after(1)),
+            "its socket not there as the daemon began and no headline ever served, cadence \
+             isn't on this machine: nothing is waited for, asked or not"
+        );
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown), true), started);
+        let awaits = |inputs: &crate::inputs::Inputs, seconds: &[u64]| -> Vec<bool> {
+            let awaits = |seconds: &u64| inputs.measured.awaits_cadence(false, after(*seconds));
+            seconds.iter().map(awaits).collect()
+        };
+        assert_eq!(
+            awaits(&inputs, &[1, 10, 13]),
+            [true, false, true],
+            "awaited from the asking; unread for a cause of cadence's once the two paces a \
+             watch may go unanswered have passed; awaited again once nothing watches it"
+        );
+        // A second opening, after the watch rested.
+        shown.want(after(30));
+        assert_eq!(
+            awaits(&inputs, &[31, 40]),
+            [true, false],
+            "an opening after a rest is awaited from its own asking, not the first's"
+        );
+        assert!(
+            !inputs.measured.awaits_cadence(true, after(31)),
+            "and both headlines read end any wait"
         );
     }
 
@@ -821,16 +979,30 @@ mod tests {
         };
         assert_eq!(
             fact(&inputs),
-            json!("all well"),
-            "on a machine that follows no cadence, its checks unread hold nothing back"
+            json!("Asked For 2 with no one on it"),
+            "on a machine with no cadence, open work's count is the whole of Asked For"
         );
+        open_work(&mut inputs, Some(0));
         let shown = Arc::new(Wanted::default());
-        inputs.measured.hear(Told::Shows(shown), Instant::now());
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown), false), Instant::now());
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "and with none counted all is well, its follower begun and its socket not \
+             there: a source not on this machine holds nothing back"
+        );
+        inputs
+            .measured
+            .hear(Told::Shows(shown, true), Instant::now());
+        open_work(&mut inputs, Some(2));
         assert_eq!(
             fact(&inputs),
             json!("\u{2026}"),
-            "where cadence is followed and nothing watches it, the launcher shut, Spec and \
-             Asked For may hold an ill: neither a count of open work alone nor all well"
+            "where cadence is here and nothing watches it, the launcher shut, Spec and \
+             Asked For may hold an ill: neither open work's 2 as a count or a floor, nor \
+             all well"
         );
     }
 
@@ -841,7 +1013,7 @@ mod tests {
         let started = Instant::now();
         inputs
             .measured
-            .hear(Told::Shows(Arc::clone(&shown)), started);
+            .hear(Told::Shows(Arc::clone(&shown), true), started);
         let before = inputs.measured.tellings();
         inputs.measured.hear(Told::Cadence(Said::Still), started);
         assert_ne!(
@@ -858,6 +1030,15 @@ mod tests {
             !shown.wanted_at(Instant::now()),
             "the summary is made while the launcher is shut, and no other place shows Health"
         );
+        let tide = contract::named();
+        let under = inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms()).named(&tide);
+            super::top(&realm, &["nowhere".to_owned()]).is_none()
+        });
+        assert!(
+            under && !shown.wanted_at(Instant::now()),
+            "a name under the top makes no place, and asks no watch of cadence"
+        );
         made(&inputs, &["mycelium"]);
         assert!(
             shown.wanted_at(Instant::now()),
@@ -866,7 +1047,7 @@ mod tests {
         let shown = Arc::new(Wanted::default());
         inputs
             .measured
-            .hear(Told::Shows(Arc::clone(&shown)), started);
+            .hear(Told::Shows(Arc::clone(&shown), true), started);
         made(&inputs, &["health"]);
         assert!(shown.wanted_at(Instant::now()), "Health shows its checks");
     }
@@ -1053,11 +1234,24 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, as one on hold writes it, and a file
-        // that parses and holds no cut by session.
+        // and no machine rented, and a file that parses and holds no
+        // cut by session.
         let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
-        let on_hold = json!({
+        // One on hold: as spend-watch's own examples write it whole, as
+        // a build from before the key wrote it, and by the key alone.
+        let older = json!({
             "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let by_key = json!({"hold": true, "findings": [], "sessionsOver": {}});
+        let held = [
+            written(HOLD_RENTING),
+            written(HOLD_RENTING_NOTHING),
+            older,
+            by_key,
+        ];
+        let held = held.map(|held| {
+            let why = "a watch on hold read no day, so none would be a figure made up";
+            (Some(held), why)
         });
         let shapeless = json!({"today": "$0", "findings": []});
         let null = json!({"today": "$0", "findings": [], "sessionsOver": null});
@@ -1072,10 +1266,6 @@ mod tests {
         );
         let unseen = [
             (
-                Some(on_hold),
-                "a watch on hold read no day, so none would be a figure made up",
-            ),
-            (
                 Some(shapeless),
                 "nor did a file with no cut by session, where a figure is read",
             ),
@@ -1089,6 +1279,7 @@ mod tests {
             ),
             (None, "nor did one whose collection isn't there"),
         ];
+        let unseen: Vec<_> = held.into_iter().chain(unseen).collect();
         for (spend, why) in &unseen {
             inputs.spend.clone_from(spend);
             assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
@@ -1104,6 +1295,57 @@ mod tests {
                 inputs.spend
             );
         }
+    }
+
+    /// What a spend-watch on hold writes, whole, as its own cases hold
+    /// it to its turn (modules/spend-watch/contract/collection): over a
+    /// config that rents, and over one that rents nothing.
+    const HOLD_RENTING: &str =
+        include_str!("../../spend-watch/contract/collection/hold-renting.json");
+    const HOLD_RENTING_NOTHING: &str =
+        include_str!("../../spend-watch/contract/collection/hold-renting-nothing.json");
+
+    /// One of spend-watch's examples, read.
+    fn written(example: &str) -> Value {
+        serde_json::from_str(example).expect("spend-watch's example is JSON")
+    }
+
+    #[test]
+    fn a_hold_that_says_not_whether_it_rents_leaves_rent_unread_and_never_none() {
+        let drawer = |spend: Value| {
+            let inputs = contract::inputs_but(|realm| realm["spend"] = spend.clone());
+            let records = made(&inputs, &["mycelium", "drawer:mycelium:machines"]);
+            let found = records
+                .iter()
+                .find(|one| one["key"] == "drawer:mycelium:machines");
+            found.map(|record| record["drawer"].clone())
+        };
+        // A build from before `rents` wrote no rent on hold whatever it
+        // rented: its one finding says it holds, and nothing says more.
+        let older = json!({
+            "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let unread = json!({"name": "Rent", "said": "\u{2026}"});
+        let older = drawer(older).expect("rent unread earns Machines its drawer");
+        assert_eq!(
+            [older["facts"][1].clone(), older["nerd"].clone()],
+            [unread.clone(), Value::Null],
+            "whether it rents isn't known, so rent is unread, with no note to fold: {older}"
+        );
+        let renting = drawer(written(HOLD_RENTING)).expect("its note earns the drawer");
+        assert_eq!(
+            [
+                renting["facts"][1].clone(),
+                json!(renting["nerd"].as_array().map(Vec::len))
+            ],
+            [unread, json!(1)],
+            "a hold that rents says rent unread over its own note: {renting}"
+        );
+        assert_eq!(
+            drawer(written(HOLD_RENTING_NOTHING)),
+            None,
+            "and one that says it rents nothing has no rent to say unread"
+        );
     }
 
     /// The record `key` among `records`.
@@ -1199,11 +1441,10 @@ mod tests {
         fn aged(realm: &mut Value) {
             realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
         }
-        // As spend-watch writes rent on hold where its config rents.
+        // As spend-watch writes its collection on hold where its config
+        // rents.
         fn on_hold(realm: &mut Value) {
-            let rent = &mut realm["spend"]["rent"];
-            (rent["unread"], rent["hours"]) = (json!(true), json!([]));
-            rent["notes"] = json!(["spend-watch is on hold, so rent isn't read."]);
+            realm["spend"] = written(HOLD_RENTING);
         }
         let places = [
             "mycelium",
@@ -1224,13 +1465,10 @@ mod tests {
                 .as_object_mut()
                 .map(|spend| spend.remove("rent"));
         });
-        // A watch on hold over a config that rents nothing: no rent at all.
-        let held_bare = contract::inputs_but(|realm| {
-            realm["spend"]["findings"] = json!([{"key": "held", "name": "Watch on hold"}]);
-            realm["spend"]
-                .as_object_mut()
-                .map(|spend| spend.remove("rent"));
-        });
+        // A watch on hold over a config that rents nothing: no rent at
+        // all, and its own word that it rents none.
+        let held_bare =
+            contract::inputs_but(|realm| realm["spend"] = written(HOLD_RENTING_NOTHING));
         let mut shared = contract::inputs();
         shared.sharing = true;
         // Stale, Machines' drawer is made, and is where a figure would hide.

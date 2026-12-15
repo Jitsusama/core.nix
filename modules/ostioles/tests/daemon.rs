@@ -1,0 +1,761 @@
+//! The daemon over its socket, following windows that stand in for
+//! ostioles: hello says the folder it follows answers; a window open
+//! before the daemon started is in its first answer; one opened after is
+//! told to a watch, as its own socket says it, nulls and all, under its
+//! own key; what a window says of itself anew is told; a window whose
+//! socket went, and one killed with its socket left behind, is told gone;
+//! the window touched last is listed first; a record said at one window's
+//! socket under another's key is no window's, and neither is a socket
+//! named for a process other than the one that listens on it; a window
+//! that never answers holds up no answer; names it follows no longer
+//! keep no window out, however many; a name laid over and over is the
+//! journal's once; a folder that can't be watched is said so, and for
+//! each reason it can't be; its first answer waits on a window slow to
+//! answer; and, started as systemd starts it, it answers on the socket
+//! handed to it.
+//!
+//! The page of what an ostiole answers keeps examples beside it, each an
+//! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
+//! one address are asked of the daemon here and must be answered as they
+//! read, so the daemon and a client's stand-in built from the same file
+//! hold to one reading; an example of a side this doesn't know fails the
+//! case, where passing it over would leave it answered by nobody.
+//!
+//! A window standing in is this test program run again as a process of
+//! its own (`a_window_standing_in`), since a window's socket is named for
+//! its process and a window that ends is a process that ended. It serves
+//! through daemon-serve, as an ostiole does, one `window` record at the
+//! socket of its own number in the folder it's told, and takes one ask no
+//! ostiole does, `says`, by which a case moves what it says of itself.
+
+use std::fs::File;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use daemon_client::{Client, Daemon, until};
+use daemon_serve::asks::Domain;
+use daemon_serve::serve::{self, Shared};
+use ostioles::MOST;
+use serde_json::{Value, json};
+
+/// The case that is a window standing in, run only as another starts it.
+const STANDING_IN: &str = "a_window_standing_in";
+
+/// Names the folder a window standing in makes its socket in.
+const WINDOWS: &str = "OSTIOLES_TEST_WINDOWS";
+
+/// Names what a window standing in says of itself, beside its key, kind
+/// and process: JSON, a field named `key` said in place of its own.
+const SAYS: &str = "OSTIOLES_TEST_SAYS";
+
+/// Names the process a window standing in names its socket and its key
+/// for, where that is to be another's than its own.
+const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
+
+/// A window as its own socket's hello names it.
+const WINDOW: Domain = Domain {
+    name: "ostiole-window",
+    kinds: &["window"],
+    sole: &[],
+    named_only: &[],
+};
+
+/// A window standing in: serves its one record until it's killed. As a
+/// case of its own it does nothing, having been told no folder.
+#[test]
+#[ignore = "a window standing in, run only as a case starts it"]
+fn a_window_standing_in() {
+    let Some(folder) = std::env::var_os(WINDOWS) else {
+        return;
+    };
+    let process = match std::env::var(NAMED_FOR) {
+        Ok(named) => named.parse().expect("a process is named by its number"),
+        Err(_) => std::process::id(),
+    };
+    let says = std::env::var(SAYS).expect("a window standing in is told what it says");
+    let says = serde_json::from_str(&says).expect("what it says is JSON");
+    let record = Arc::new(Mutex::new(said_first(process, &says)));
+    // What serves its record, which its own ask reaches once it's made.
+    let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
+    let own = {
+        let (serving, record) = (Arc::clone(&serving), Arc::clone(&record));
+        Box::new(move |said: &Value| {
+            if said["ask"] != "says" {
+                return None;
+            }
+            let mut record = record.lock().expect("its record is held");
+            laid_over(&mut record, &said["fields"]);
+            serving.get()?.change(vec![record.clone()], json!({}));
+            Some(json!({"said": true}))
+        })
+    };
+    let shared = Shared::new(WINDOW, own);
+    let _ = serving.set(Arc::clone(&shared));
+    // Its record is held before its socket is there to ask.
+    let first = record.lock().expect("its record is held").clone();
+    shared.change(vec![first], json!({}));
+    let socket = PathBuf::from(folder).join(process.to_string());
+    let listener = serve::listen(&socket).expect("the window's socket is made");
+    serve::accept(shared, listener);
+    loop {
+        std::thread::park();
+    }
+}
+
+/// A window's record as it first says it: its key, kind and process, and
+/// over them what it was told to say.
+fn said_first(process: u32, says: &Value) -> Value {
+    let mut record = json!({
+        "key": format!("window:{process}"), "kind": "window", "process": process,
+    });
+    laid_over(&mut record, says);
+    record
+}
+
+/// Lays each of `fields` over `record`, a null as a null.
+fn laid_over(record: &mut Value, fields: &Value) {
+    for (field, value) in fields.as_object().into_iter().flatten() {
+        record[field] = value.clone();
+    }
+}
+
+/// What an ostiole on the cell at `address` says of itself, touched
+/// `touched` milliseconds into the epoch.
+fn on(address: &str, touched: u64) -> Value {
+    json!({
+        "terminal": 4242,
+        "shows": {"address": address, "session": "0199-aa", "name": "A Cell", "machine": null},
+        "opening": null,
+        "typing": "cell",
+        "focused": false,
+        "touched": touched,
+        "buffers": [address],
+        "since": 1000,
+    })
+}
+
+/// The file in the daemon's folder that holds what it told the journal.
+const JOURNAL: &str = "journal";
+
+/// The first of the numbers a case names for no process: past the most
+/// the kernel gives one.
+const NO_PROCESS: u32 = 4_000_000_000;
+
+/// A window standing in, killed once it's dropped.
+struct Window {
+    child: Child,
+    /// The process its socket and its key are named for.
+    named: u32,
+    socket: PathBuf,
+}
+
+impl Window {
+    /// A window opened in `windows` that says `says` of itself, once its
+    /// socket is there.
+    fn open(windows: &Path, says: &Value) -> Window {
+        Window::started(windows, says, None)
+    }
+
+    /// A program that is no window of `process`'s, which lays a socket
+    /// in `windows` under that process's number and says `says` there
+    /// under its key.
+    fn posing_as(windows: &Path, process: u32, says: &Value) -> Window {
+        Window::started(windows, says, Some(process))
+    }
+
+    fn started(windows: &Path, says: &Value, posing_as: Option<u32>) -> Window {
+        let mut command = Command::new(std::env::current_exe().expect("this test has a path"));
+        command
+            .args([STANDING_IN, "--exact", "--ignored", "--quiet"])
+            .env(WINDOWS, windows)
+            .env(SAYS, says.to_string())
+            .stdout(Stdio::null());
+        if let Some(process) = posing_as {
+            command.env(NAMED_FOR, process.to_string());
+        }
+        let child = command.spawn().expect("a window standing in starts");
+        let named = posing_as.unwrap_or(child.id());
+        let socket = windows.join(named.to_string());
+        let window = Window {
+            child,
+            named,
+            socket,
+        };
+        until("the window's socket never came", || window.socket.exists());
+        // Its socket is on the disk a moment before it answers there, and
+        // the daemon waits a second on a window's first answer, so a case
+        // has a window only once it answers: what is left to chance is a
+        // window that runs and then stalls a whole second.
+        let hello = Client::connect(&window.socket).ask(&json!({"id": 1, "ask": "hello"}));
+        assert_eq!(hello["domain"], WINDOW.name, "what it answers: {hello}");
+        window
+    }
+
+    /// The key its record is served by.
+    fn key(&self) -> String {
+        format!("window:{}", self.named)
+    }
+
+    /// Its record whole, as it says it once it says `says`.
+    fn record(&self, says: &Value) -> Value {
+        said_first(self.named, says)
+    }
+
+    /// Has it say `fields` of itself from now.
+    fn says(&self, fields: &Value) {
+        let said =
+            Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "says", "fields": fields}));
+        assert_eq!(said["said"], true, "the window took what it says: {said}");
+    }
+
+    /// Takes its socket away, as an ostiole does as it ends, while it
+    /// runs on and keeps every connection it has.
+    fn takes_its_socket_away(&self) {
+        std::fs::remove_file(&self.socket).expect("its socket goes");
+    }
+
+    /// Kills it outright, its socket left where it was, and waits for it
+    /// to have gone, so no process of its number is left.
+    fn is_killed(&mut self) {
+        self.child.kill().expect("the window is killed");
+        self.child.wait().expect("the window has ended");
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        // One a case killed or ended has nothing left to kill.
+        if matches!(self.child.try_wait(), Ok(None)) {
+            self.is_killed();
+        }
+    }
+}
+
+/// The daemon running, over a folder of its own.
+struct Running {
+    daemon: Daemon,
+}
+
+impl Running {
+    /// The daemon started as `launcher` starts it, `{socket}` in it the
+    /// daemon's socket, or by itself with none; `before` is run first,
+    /// given the windows' folder, for what is there as it starts.
+    fn through<Before>(
+        name: &str,
+        launcher: &[&str],
+        before: impl FnOnce(&Path) -> Before,
+    ) -> (Running, Before) {
+        let folder = std::env::temp_dir().join(format!("ostioles-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(folder.join("daemons")).expect("the daemons' folder is made");
+        let windows = folder.join("portal/windows");
+        let before = before(&windows);
+        let socket = folder.join("daemons/ostioles.sock");
+        let program = env!("CARGO_BIN_EXE_ostioles");
+        let mut command = match launcher.split_first() {
+            Some((first, arguments)) => {
+                let mut command = Command::new(first);
+                for argument in arguments {
+                    command.arg(argument.replace("{socket}", &socket.to_string_lossy()));
+                }
+                command.arg(program);
+                command
+            }
+            None => Command::new(program),
+        };
+        command.arg(&socket).arg("--windows").arg(&windows);
+        // What it tells the journal, kept for a case to read.
+        let journal = File::create(folder.join(JOURNAL)).expect("its journal is made");
+        command.stderr(journal);
+        let daemon = Daemon::start(&mut command, socket, folder);
+        (Running { daemon }, before)
+    }
+
+    /// The daemon started by itself, with no window open.
+    fn start(name: &str) -> Running {
+        Running::through(name, &[], |_| ()).0
+    }
+
+    /// Where each window's socket is.
+    fn windows(&self) -> PathBuf {
+        self.daemon.folder().join("portal/windows")
+    }
+
+    /// How many lines of what it told the journal so far hold `words`.
+    fn told(&self, words: &str) -> usize {
+        let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
+            .expect("its journal is read");
+        journal.lines().filter(|line| line.contains(words)).count()
+    }
+
+    /// A client watching the windows, and those it was answered with.
+    fn watching(&self) -> (Client, Vec<Value>) {
+        let mut client = self.daemon.client();
+        let said = client.ask(&json!({"id": 1, "ask": "watch", "kind": "window"}));
+        let records = said["records"].as_array().cloned().unwrap_or_default();
+        (client, records)
+    }
+
+    /// The keys of the windows listed now, in the order listed.
+    fn listed(&self) -> Vec<String> {
+        let said = self
+            .daemon
+            .client()
+            .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        let records = said["records"].as_array().cloned().unwrap_or_default();
+        let key = |record: &Value| record["key"].as_str().unwrap_or_default().to_owned();
+        records.iter().map(key).collect()
+    }
+}
+
+#[test]
+fn hello_says_the_folder_it_follows_answers() {
+    let running = Running::start("hello");
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "hello"}));
+
+    assert_eq!(said["version"], 1, "the interface's version: {said}");
+    assert_eq!(said["domain"], "ostioles", "its domain: {said}");
+    assert_eq!(
+        said["sources"],
+        json!({"windows": "answering"}),
+        "how the windows' folder stands: {said}"
+    );
+}
+
+#[test]
+fn a_window_open_before_it_started_is_in_its_first_answer() {
+    let says = on("K7QF2M", 5000);
+    let (running, window) =
+        Running::through("open-before", &[], |windows| Window::open(windows, &says));
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([window.record(&says)]),
+        "the first answer holds the window as its socket says it"
+    );
+}
+
+#[test]
+fn a_window_opened_after_is_told_as_its_socket_says_it() {
+    let running = Running::start("opened-after");
+    let (mut client, records) = running.watching();
+    assert_eq!(records, Vec::<Value>::new(), "no window is open yet");
+
+    let says = on("K7QF2M", 5000);
+    let window = Window::open(&running.windows(), &says);
+
+    assert_eq!(
+        client.changed(&window.key()),
+        window.record(&says),
+        "the window, under its own key, its nulls as it says them"
+    );
+}
+
+#[test]
+fn what_a_window_says_anew_is_told() {
+    let running = Running::start("says-anew");
+    let (mut client, _) = running.watching();
+    let says = on("K7QF2M", 5000);
+    let window = Window::open(&running.windows(), &says);
+    client.changed(&window.key());
+
+    let turned = json!({"shows": null, "opening": "B3QV1X", "touched": 6000});
+    window.says(&turned);
+
+    let told = client.changed(&window.key());
+    assert_eq!(
+        told.get("shows"),
+        Some(&Value::Null),
+        "the cell it shows, said as none and not left out: {told}"
+    );
+    assert_eq!(told["opening"], "B3QV1X", "the cell it opens: {told}");
+    assert_eq!(told["touched"], 6000, "when it was touched: {told}");
+    assert_eq!(
+        told["buffers"],
+        json!(["K7QF2M"]),
+        "what it didn't say anew: {told}"
+    );
+}
+
+#[test]
+fn a_window_whose_socket_went_is_told_gone_though_it_runs_on() {
+    let running = Running::start("went");
+    let (mut client, _) = running.watching();
+    let window = Window::open(&running.windows(), &on("K7QF2M", 5000));
+    client.changed(&window.key());
+
+    window.takes_its_socket_away();
+
+    assert_eq!(
+        client.gone(),
+        [json!(window.key())],
+        "the window whose socket went"
+    );
+}
+
+#[test]
+fn a_window_killed_is_told_gone_though_its_socket_stays() {
+    let running = Running::start("killed");
+    let (mut client, _) = running.watching();
+    let mut window = Window::open(&running.windows(), &on("K7QF2M", 5000));
+    client.changed(&window.key());
+
+    window.is_killed();
+
+    assert_eq!(client.gone(), [json!(window.key())], "the window killed");
+    assert!(
+        window.socket.exists(),
+        "its socket was taken away, which is its window's to do"
+    );
+}
+
+#[test]
+fn the_window_touched_last_is_listed_first() {
+    let running = Running::start("touched-last");
+    let earlier = Window::open(&running.windows(), &on("K7QF2M", 5000));
+    let later = Window::open(&running.windows(), &on("B3QV1X", 7000));
+    let both = [later.key(), earlier.key()];
+    until("the two windows were never listed, the later first", || {
+        running.listed() == both
+    });
+
+    earlier.says(&json!({"touched": 9000}));
+
+    let turned = [earlier.key(), later.key()];
+    until("the window touched since was never listed first", || {
+        running.listed() == turned
+    });
+}
+
+#[test]
+fn a_record_under_another_windows_key_is_no_windows() {
+    let mut says = on("K7QF2M", 9000);
+    says["key"] = json!("window:1");
+    // Open as the daemon starts, so its first answer comes once this
+    // socket has said its record, and would hold it were it any window's.
+    let (running, _posing) =
+        Running::through("anothers-key", &[], |windows| Window::open(windows, &says));
+    assert_eq!(running.listed(), Vec::<String>::new(), "its first answer");
+
+    let window = Window::open(&running.windows(), &on("B3QV1X", 5000));
+
+    until("the window under its own key was never listed", || {
+        running.listed().contains(&window.key())
+    });
+    assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn a_socket_named_for_another_process_is_no_windows() {
+    // This test's own process lives, and is no window. The socket under
+    // its number is there as the daemon starts, so its first answer comes
+    // once that socket was tried, and would hold it were it a window's.
+    let (running, _posing) = Running::through("anothers-name", &[], |windows| {
+        Window::posing_as(windows, std::process::id(), &on("K7QF2M", 9000))
+    });
+    assert_eq!(running.listed(), Vec::<String>::new(), "its first answer");
+
+    let window = Window::open(&running.windows(), &on("B3QV1X", 5000));
+
+    until(
+        "the window that listens at its own name was never listed",
+        || running.listed().contains(&window.key()),
+    );
+    assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn names_it_follows_no_longer_keep_no_window_out() {
+    // As many names as it follows windows at once, each a file that is
+    // no socket, named for a number past any the kernel gives a process.
+    let (running, ()) = Running::through("crowded", &[], |windows| {
+        std::fs::create_dir_all(windows).expect("the windows' folder is made");
+        let most = u32::try_from(MOST).expect("the most followed is a small number");
+        for name in 0..most {
+            let named = windows.join((NO_PROCESS + name).to_string());
+            std::fs::write(named, "").expect("a name is laid there");
+        }
+    });
+
+    let window = Window::open(&running.windows(), &on("K7QF2M", 9000));
+
+    until(
+        "a window opened after as many names were given up was never listed",
+        || running.listed().contains(&window.key()),
+    );
+    assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn a_name_laid_over_and_over_is_the_journals_once() {
+    let running = Running::start("laid-again");
+    // The daemon's socket is there before it has made the windows'
+    // folder, and making one that is there already is no failure of
+    // either's.
+    std::fs::create_dir_all(running.windows()).expect("the windows' folder is made");
+    // The first process lives, is no window, and isn't this test, which
+    // listens on a socket under its number.
+    let named = running.windows().join("1");
+    let lay = || {
+        let socket = UnixListener::bind(&named).expect("a socket is made under the name");
+        socket
+            .set_nonblocking(true)
+            .expect("it's asked without waiting");
+        // The daemon having reached it, it has read who listens.
+        until("the daemon never tried the name laid", || {
+            socket.accept().is_ok()
+        });
+        std::fs::remove_file(&named).expect("the name is taken away");
+    };
+
+    for _ in 0..5 {
+        lay();
+    }
+
+    let anothers = "is listened on by";
+    until("the journal was never told whose the socket is", || {
+        running.told(anothers) > 0
+    });
+    assert_eq!(
+        running.told(anothers),
+        1,
+        "one line says it, and the next of its kind waits a minute"
+    );
+}
+
+#[test]
+fn a_window_that_never_answers_holds_up_no_answer() {
+    // A socket this test's own process listens on and never answers.
+    let (running, _silent) = Running::through("silent", &[], |windows| {
+        std::fs::create_dir_all(windows).expect("the windows' folder is made");
+        UnixListener::bind(windows.join(std::process::id().to_string()))
+            .expect("a socket is made there")
+    });
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(said["records"], json!([]), "what it was answered: {said}");
+}
+
+#[test]
+fn its_first_answer_waits_on_a_window_slow_to_answer() {
+    // A window this test's own process stands in for, which takes the
+    // daemon's watch only a while after the daemon's own socket is
+    // there to ask: an answer that didn't wait on it holds no window.
+    let own = std::process::id();
+    let record = said_first(own, &on("K7QF2M", 5000));
+    let (running, ()) = Running::through("slow-window", &[], |windows| {
+        let listener =
+            serve::listen(&windows.join(own.to_string())).expect("the window's socket is made");
+        let asked_at = windows
+            .parent()
+            .and_then(Path::parent)
+            .expect("the windows' folder is in the daemon's")
+            .join("daemons/ostioles.sock");
+        let shared = Shared::new(WINDOW, Box::new(|_: &Value| None));
+        shared.change(vec![record.clone()], json!({}));
+        std::thread::spawn(move || {
+            until("the daemon's socket was never made", || asked_at.exists());
+            // Long enough that a daemon which didn't wait has answered
+            // the ask sent as its socket came, and well inside the
+            // second a window's first answer is waited on.
+            std::thread::sleep(Duration::from_millis(150));
+            serve::accept(shared, listener);
+        });
+    });
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([record]),
+        "the first answer holds the window that was slow to say itself"
+    );
+}
+
+#[test]
+fn a_folder_that_cant_be_watched_is_said_so() {
+    // A file where the folder's own folder would be, so none can be made.
+    let (running, ()) = Running::through("unwatched", &[], |windows| {
+        let above = windows.parent().expect("the folder is in another");
+        std::fs::write(above, "").expect("a file is left in its place");
+    });
+
+    let mut client = running.daemon.client();
+    let hello = client.ask(&json!({"id": 1, "ask": "hello"}));
+    let listed = client.ask(&json!({"id": 2, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        hello["sources"],
+        json!({"windows": "not answering"}),
+        "how the windows' folder stands: {hello}"
+    );
+    assert_eq!(listed["records"], json!([]), "what it lists: {listed}");
+}
+
+#[test]
+fn a_folder_unwatched_for_another_reason_since_is_the_journals_too() {
+    let running = Running::start("unwatched-anew");
+    // It answers once the folder has said what is in it, so it is there.
+    running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "hello"}));
+    let windows = running.windows();
+    let aside = windows.with_extension("aside");
+
+    std::fs::rename(&windows, &aside).expect("the folder is moved aside");
+    std::os::unix::fs::symlink(&aside, &windows).expect("a link is laid in its place");
+
+    until("the journal was never told the folder went", || {
+        running.told("the folder went") > 0
+    });
+    until(
+        "the journal was never told why the folder stays unwatched",
+        || running.told("it is a link") > 0,
+    );
+}
+
+#[test]
+fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
+    let says = on("K7QF2M", 5000);
+    let (running, window) = Running::through(
+        "handed",
+        &["systemd-socket-activate", "--listen={socket}"],
+        |windows| Window::open(windows, &says),
+    );
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([window.record(&says)]),
+        "the window open as its first ask started it"
+    );
+}
+
+/// The page's examples, each an ask and what it is answered.
+fn examples() -> Vec<Value> {
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../portal/contract/asks.jsonl");
+    let examples = std::fs::read_to_string(beside).expect("the page's examples are read");
+    let example = |line: &str| serde_json::from_str(line).expect("an example is a line of JSON");
+    examples.lines().map(example).collect()
+}
+
+/// The windows an example speaks of, each standing in, with the key and
+/// the process its example gives it.
+struct Exampled {
+    windows: Vec<(Window, Value, Value)>,
+}
+
+impl Exampled {
+    /// Opens a window in `windows` for each of `records`, an example's,
+    /// which says what its record does under its own key and process.
+    /// The last is opened first, so the order they are listed in is none
+    /// they were opened in, nor their processes' numbers'.
+    fn open(windows: &Path, records: &[Value]) -> Exampled {
+        let opened = |record: &Value| {
+            let mut says = record.clone();
+            for own in ["key", "kind", "process"] {
+                says.as_object_mut()
+                    .expect("a record is an object")
+                    .remove(own);
+            }
+            let window = Window::open(windows, &says);
+            (window, record["key"].clone(), record["process"].clone())
+        };
+        Exampled {
+            windows: records.iter().rev().map(opened).collect(),
+        }
+    }
+
+    /// The keys the windows standing in are served by.
+    fn keys(&self) -> Vec<String> {
+        self.windows
+            .iter()
+            .map(|(window, ..)| window.key())
+            .collect()
+    }
+
+    /// `answer` as its example reads: each window's own key and process
+    /// said as the example's.
+    fn as_exampled(&self, answer: &Value) -> Value {
+        let mut answer = answer.clone();
+        for record in answer["records"].as_array_mut().into_iter().flatten() {
+            let own = |(window, ..): &&(Window, Value, Value)| record["key"] == window.key();
+            if let Some((_, key, process)) = self.windows.iter().find(own) {
+                record["key"] = key.clone();
+                record["process"] = process.clone();
+            }
+        }
+        answer
+    }
+}
+
+#[test]
+fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
+    let mut answered = Vec::new();
+    for (line, example) in examples().iter().enumerate() {
+        match example["of"].as_str() {
+            Some("ostioles") => {}
+            // A window's own socket and its line door are the portal's
+            // to answer.
+            Some("window" | "door") => continue,
+            of => panic!("an example is of {of:?}, which no side known here answers: {example}"),
+        }
+        let (asked, reads) = (&example["ask"], &example["answer"]);
+        let running = || Running::start(&format!("example-{line}"));
+        match asked["ask"].as_str() {
+            Some("hello") => {
+                let mut said = running().daemon.client().ask(asked);
+                let mut reads = reads.clone();
+                // When it started is its own, and no example's to give.
+                assert!(said["since"].is_u64(), "when it started: {said}");
+                said["since"].take();
+                reads["since"].take();
+                assert_eq!(said, reads, "{}", example["case"]);
+            }
+            Some("list") => {
+                let running = running();
+                let records = reads["records"].as_array().expect("a list reads records");
+                let exampled = Exampled::open(&running.windows(), records);
+                until("the example's windows were never all listed", || {
+                    running.listed().len() == exampled.keys().len()
+                });
+                let said = running.daemon.client().ask(asked);
+                assert_eq!(exampled.as_exampled(&said), *reads, "{}", example["case"]);
+            }
+            // The daemon takes no show yet, as the page's list of what
+            // stands says.
+            Some("show") => continue,
+            ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
+        }
+        answered.push(example["case"].clone());
+    }
+    assert_eq!(
+        answered,
+        ["hello", "every window open, each as it says itself"],
+        "the examples of the one address that were asked"
+    );
+}

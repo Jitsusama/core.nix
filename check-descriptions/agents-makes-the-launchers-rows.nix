@@ -143,8 +143,9 @@
   drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
-  over those notes, and nothing of it where
-  spend-watch holds none, on hold too, or the screen is shared, nine checks
+  over those notes, or over none where a watch on hold writes no rent and doesn't
+  say whether it rents, and nothing of it where spend-watch holds none on a pass
+  or on a hold that says it rents nothing, or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
@@ -155,7 +156,11 @@
   stopped and at no other time, a look its first act, Starts stepping in to it then
   and holding no act otherwise, with open
   work's count of what should be moving summed into Asked For only where both are
-  read, no all well said while cadence's headlines are awaited, one whose source is
+  read, one count alone said as a floor with a plus once cadence's wait is over and
+  never as the sum, no all well said while a cadence on this machine hasn't said
+  both its headlines or while a source of Asked For is here and unread, a wait that
+  only both headlines read or its ten seconds end and that a machine without
+  cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines

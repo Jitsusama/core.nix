@@ -4,7 +4,7 @@
 # (modules/quickshell/checks/sessions.nix): it ends as the real one says a
 # window answered (modules/portal's main.rs), by the cell's name, since the
 # case can lay no window of its own. A cell whose name ends SHOWN is
-# shown, 0; one that ends NONE had no ostiole answer, 69; one that ends
+# shown, 0; one that ends NONE had no ostiole answer, or one too slow to, 69; one that ends
 # REFUSED was refused, 77; one that ends NEVER is never answered, the
 # program still waiting when the case is over. Any other ask is asked wrongly, 64: one of
 # another process than the ostiole used last, which OSTIOLE_USED_LAST

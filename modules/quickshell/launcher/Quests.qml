@@ -341,14 +341,15 @@ Provider {
         const session = quest.session;
         const ongoing = session
             ? Sessions.running.find(one => one.address === session.address) : undefined;
-        // One parked is woken in its own window, never joined by a second.
+        // One parked is woken and gone to as any Go To's is (wakeToGo): in
+        // an ostiole, or with none installed in its own window, never a second.
         const resting = session && !ongoing
             ? Sessions.parked.find(one => one.address === session.address) : undefined;
         if (ongoing) {
             Sessions.goTo(ongoing);
         } else if (resting) {
             starting(quest, "wake");
-            Sessions.wake(resting);
+            Sessions.wakeToGo(resting, resting);
         } else {
             starting(quest, "start");
             Sessions.start(quest.id, quest.folder, false, quest.title);
@@ -458,7 +459,8 @@ Provider {
                     Sessions.start(quest.id, quest.folder, true, quest.title);
                 }
             }) : null;
-        return [thing({
+        // A quest with a session is that cell's, found after what Return does.
+        return provider.withItsCell([thing({
             key: first,
             verb: Words.verb(first),
             name: Words.name(first),
@@ -475,7 +477,7 @@ Provider {
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
             fact("folder", homely, "where a session starts", quest.folder)
-        ].filter(row => row !== null);
+        ].filter(row => row !== null), session?.address, quest.title ?? "");
     }
 
     // Where a session on `quest` may start, as Start a Session's right

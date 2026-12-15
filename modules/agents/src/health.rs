@@ -129,11 +129,12 @@ pub struct Signs<'a> {
     pub spec: Option<Reading>,
     /// How what was asked for reads, by its daemon's.
     pub asked: Option<Reading>,
-    /// Whether cadence's headlines are followed here and not in hand
-    /// for no fault of cadence's: their watch isn't held, or was asked
-    /// a moment ago and hasn't answered yet (measured.rs). Spec and
-    /// Asked For are unread then, and no ill of them is ruled out.
-    pub awaited: bool,
+    /// Whether a well is unsure though no ill is read: cadence is on
+    /// this machine and its headlines aren't both read, awaited or
+    /// past its wait (measured.rs); or a half of Asked For is here
+    /// and unread with no count over none beside it (signs.rs). No
+    /// ill is ruled out then.
+    pub unsure: bool,
 }
 
 /// No check's reading in hand yet: every one of them says "…".
@@ -145,7 +146,7 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
     budgets: None,
     spec: None,
     asked: None,
-    awaited: false,
+    unsure: false,
 };
 
 /// One check: its id, where it steps in to, and how it reads, none while
@@ -256,7 +257,7 @@ pub fn place(survey: &Survey) -> Made {
     let asked = json!({"ask": {"ask": "pause", "scope": "all"}});
     let pause = page::act(spoken, PLACE, "pause-all", ("agents:pause-all", asked));
     rows.push(pause.after_a_gap().with("sure", true).made());
-    let glance = glance_of(spoken, &checks, survey.signs.awaited);
+    let glance = glance_of(spoken, &checks, survey.signs.unsure);
     page::headed(PLACE, &glance, rows)
 }
 
@@ -266,7 +267,7 @@ pub fn place(survey: &Survey) -> Made {
 /// strip of the nine, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
-    glance_of(survey.spoken, &checks(survey), survey.signs.awaited)
+    glance_of(survey.spoken, &checks(survey), survey.signs.unsure)
 }
 
 /// How high the strip draws a check: bad the tallest, one worth a look
@@ -280,24 +281,25 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
-/// `awaited` says cadence's headlines are followed and not yet in hand
-/// (`Signs::awaited`). An ill that is read leads all the same.
-fn glance_of(spoken: &Spoken, checks: &[Check], awaited: bool) -> Glance {
+/// `unsure` says a well can't be said though no ill is read
+/// (`Signs::unsure`). An ill that is read leads all the same.
+fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
     let mut ill: Vec<&Check> = checks.iter().filter(|check| check.ill()).collect();
     // The worst first; checks alike keep their order.
     ill.sort_by_key(|check| std::cmp::Reverse(check.health()));
     let Some(worst) = ill.first() else {
         // With the node away, or before it has said a machine, its
         // machines are unread, and an ill among them is not ruled out:
-        // nothing ill is then not well. So it is while cadence's
-        // headlines are awaited, which may say an ill in a moment.
-        // Another check unread holds nothing back: its source may not
+        // nothing ill is then not well. So it is while a cadence on
+        // this machine hasn't said both its headlines, which may say
+        // an ill yet, and while a half of Asked For is here and
+        // unread. Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.
         let machines_read = checks
             .iter()
             .any(|check| check.id == "machines" && check.health() != Health::Unread);
-        if machines_read && !awaited {
+        if machines_read && !unsure {
             return Glance {
                 side: vec![said(spoken.word("agents:health/allWell"))],
                 ..Glance::default()
@@ -601,7 +603,7 @@ mod tests {
             }),
             spec: good("all in spec"),
             asked: good("all with someone on it"),
-            awaited: false,
+            unsure: false,
         }
     }
 
@@ -1148,12 +1150,12 @@ mod tests {
         );
         assert_eq!(glance.hue, None);
         // Cadence's headlines asked and not yet in hand, or not watched.
-        let awaited = Signs {
-            awaited: true,
+        let unsure = Signs {
+            unsure: true,
             ..UNREAD_SIGNS.clone()
         };
         let waiting = Survey {
-            signs: &awaited,
+            signs: &unsure,
             ..survey
         };
         let glance = super::glance(&waiting);
@@ -1163,7 +1165,7 @@ mod tests {
             "while cadence may yet say an ill, nothing ill read is not all well"
         );
         let stuck = Survey {
-            signs: &awaited,
+            signs: &unsure,
             ..read.survey()
         };
         let glance = super::glance(&stuck);

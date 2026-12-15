@@ -178,6 +178,16 @@
       "glyph": "branch"
     },
     {
+      "id": "verb:code:cells",
+      "command": "edit",
+      "argument": "cells",
+      "in": "code:repository",
+      "name": "Cells",
+      "term": "Agents/cell",
+      "verb": "more",
+      "glyph": "agent"
+    },
+    {
       "id": "verb:code:switch",
       "command": "switch",
       "in": "code:branch",

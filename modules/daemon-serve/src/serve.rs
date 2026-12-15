@@ -8,7 +8,8 @@
 //! Each connection is served on a thread of its own, its lines written by
 //! another, so a client that stops reading holds no other back; one with
 //! more than a few hundred lines unread is hung up on, which is said once
-//! on standard error, for the daemon's journal.
+//! on standard error, for the daemon's journal, or where a program that
+//! is no daemon has them said (`hear_hang_ups`).
 //!
 //! A watch may be paced, as the shut launcher paces Agents': what moves
 //! is held back by key and told at most once a pace, all of it in one
@@ -220,8 +221,8 @@ pub struct Shared {
     health_too: OnceLock<HealthToo>,
     /// The kinds read as a get names them, and what reads them.
     read: OnceLock<(&'static [&'static str], Read)>,
-    /// What writes each hang-up's line where a case hears it, when one
-    /// says; `saying` otherwise.
+    /// What writes each hang-up's line where a program or a case has
+    /// them said, when one says; `saying` otherwise.
     said: OnceLock<Saying>,
     /// What writes each hang-up's line to standard error.
     saying: Saying,

@@ -77,6 +77,10 @@ NO_PLACES = "the boot before this one kept no places, so this start reopens none
 REOPEN_ALL = (
     "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 )
+# What each ostiole that runs says of itself, a line each: the real Ostiole keeps a file
+# under the login's runtime folder for as long as it runs (modules/portal's stands.rs).
+# Found, not globbed: the account's shell fails a pattern that matches nothing.
+OSTIOLES = "find $XDG_RUNTIME_DIR/portal/open -type f -exec cat {} + 2>/dev/null; true"
 # How the node says a kept hold stands where a boot now would bring its session back: its
 # line is of this boot and its hold lies here, or its line is an earlier boot's, asked again.
 BROUGHT_BACK = ("stands", "asked")
@@ -230,9 +234,8 @@ def reopened_all(desktop: Desktop) -> str:
 def gone_to(desktop: Desktop, address: str) -> str:
     """Find a cell in Agents by its address, press Return on it, and give what its row told.
 
-    A cell is no row of the launcher's list, which holds Agents' parts alone, so it's found
-    as Joel finds one, by typing in Agents, once the agents daemon has heard of it from the
-    node. Its Return goes to it, which opens a window on one that has none.
+    A cell is no row of the launcher's list, so it's found as Joel finds one, by typing in
+    Agents, once the agents daemon has heard of it from the node. Its Return goes to it.
     """
     cell = f"cell:{address}"
 
@@ -521,8 +524,8 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
     Which session had a window isn't known then, and each would get one. With the node told
     to begin none, nothing runs until Reopen Them All, which begins each once, in a window.
     With that word off the node's look begins each with no window: they are then none to
-    reopen, each is a cell found in Agents, and going to it opens a window joined to its hold
-    and begins none a second time.
+    reopen, each is a cell found in Agents, and going to it ends in an ostiole on its hold,
+    never a window of its own, and begins none a second time.
     """
     cleared(desktop)
     sessions = ("0b02-one", "0b02-two")
@@ -547,11 +550,8 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
 
     retry(decided, timeout=BACK)
     before = {one: begun(desktop, one) for one in sessions}
-    offered = [
-        row
-        for row in desktop.as_account("qs ipc call launcher list").splitlines()
-        if "0b02" in row or "reopen" in row.lower()
-    ]
+    listed = desktop.as_account("qs ipc call launcher list").splitlines()
+    offered = [row for row in listed if "0b02" in row or "reopen" in row.lower()]
     print(
         f"the node is {'told to begin none' if word else 'left to begin each'} after a boot"
         f" that kept no places; begun before his press: {before}; the launcher offers:"
@@ -565,23 +565,26 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
     assert not sitting(desktop, "0b02-"), (
         f"a boot that kept no places opened a window unasked: {sitting(desktop, '0b02-')}"
     )
-    # His press: Reopen Them All where none runs; where the node began each with no window
-    # they are none to reopen, and each is a cell of Agents, found by its address, whose
-    # Return goes to it, which opens its window.
-    presses = [REOPEN_ALL] if word else [f"BOOT{at:02}" for at in (0, 1)]
-    ran = [reopened_all(desktop)] if word else [gone_to(desktop, cell) for cell in presses]
+    # His press: Reopen Them All where none runs, which gives each a window. Where the node
+    # began each with no window they are none to reopen, and each is a cell of Agents, found
+    # by its address, whose Return goes to it in an ostiole: the first press opens one on its
+    # cell, and the second turns that one to its own, so one ostiole stands, on the cell
+    # pressed last, and no session has a window of its own.
+    for press in [REOPEN_ALL] if word else [f"BOOT{at:02}" for at in (0, 1)]:
+        ran = reopened_all(desktop) if word else gone_to(desktop, press)
 
-    def in_windows(last: bool) -> bool:
-        says_its_record(desktop, sessions, said)
-        now = sitting(desktop, "0b02-")
-        whole = set(sessions) <= set(now)
-        assert whole or not last, (
-            f"his press of {presses}, answered {ran}, gave no window to each of {sessions}:"
-            f" {now}; the launcher offered {offered}; the shell said:\n{journalled(desktop)}"
-        )
-        return whole
+        def reached(last: bool, press: str = press, ran: str = ran) -> bool:
+            says_its_record(desktop, sessions, said)
+            # Each ostiole's line is its terminal's process, then its cell.
+            now, shown = sitting(desktop, "0b02-"), desktop.as_account(OSTIOLES).split()[1::2]
+            whole = set(sessions) <= set(now) if word else shown == [press] and not now
+            assert whole or not last, (
+                f"his press of {press}, answered {ran}, left windows {now} and ostioles on"
+                f" {shown}; the launcher offered {offered}; the shell said:\n{journalled(desktop)}"
+            )
+            return whole
 
-    retry(in_windows, timeout=BACK)
+        retry(reached, timeout=BACK)
     for one in sessions:
         starts = begun(desktop, one)
         assert len(starts) == 1, f"{one} was begun {len(starts)} times by his press: {starts}"

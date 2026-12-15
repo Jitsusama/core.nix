@@ -18,6 +18,37 @@ fn this_mac_s_kernel_says_its_memory_s_room() {
     );
 }
 
+// A harness's shell carries a runtime folder of its own, while launchd
+// gives the account's guard the folder macOS keeps. The case runs again
+// with that variable set, so it holds whatever its runner carries: run
+// as it stood, it passed without the system's folder being asked for
+// wherever the runner's TMPDIR was the account's own. An account macOS
+// names no folder for, as one a build runs as may be, goes by the
+// variable, as the guard does: taken as a failure, that answer left
+// the guard unbuilt there.
+#[test]
+fn this_mac_s_command_looks_for_the_account_s_status_where_macos_keeps_it() {
+    const RUNTIME: &str = "XDG_RUNTIME_DIR";
+    let harness = Path::new("/harness/run");
+    if std::env::var_os(RUNTIME).as_deref() != Some(harness.as_os_str()) {
+        let case = "macos::this_mac_s_command_looks_for_the_account_s_status_where_macos_keeps_it";
+        crate::said_in(case, RUNTIME, "/harness/run");
+        return;
+    }
+    let named = disk_guard::macos::account_temp();
+    let kept = named.clone().filter(|kept| kept.is_absolute());
+    let status = disk_guard::cli::Env::from_environment().status;
+    assert_eq!(
+        status,
+        kept.as_deref()
+            .unwrap_or(harness)
+            .join("disk-guard/status.json"),
+        "with a harness's runtime folder in its environment, the command looks for the \
+         account's status at {status:?}: not in the folder macOS keeps for the account's \
+         temporary files, or not by the variable where macOS names none: {named:?}"
+    );
+}
+
 #[test]
 fn this_process_reads_as_itself() {
     let mut mapped = tempfile::NamedTempFile::new().unwrap();

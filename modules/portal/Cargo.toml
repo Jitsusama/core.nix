@@ -42,5 +42,7 @@ toml = "0.8"
 unicode-width = "0.2"
 
 [dev-dependencies]
+# One who asks the window's own socket, as any daemon's is asked.
+daemon-client = { path = "../daemon-client" }
 # How long a timed step may take on a host as busy as the one testing.
 test-pace = { path = "../test-pace" }

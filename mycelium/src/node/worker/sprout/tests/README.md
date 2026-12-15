@@ -18,6 +18,13 @@ to an area, each a module of `tests.rs` that shares its helpers:
   hundred on a node), the log saying so; at once where nothing of
   its hold lies here or its program has ended; and no address where
   two sessions say its hold. Each on a paused clock.
+- `asker.rs`: which session asked a sprout, as its start says it.
+  The one session the node lists in the asking hold, at a worker
+  socket, on its own line and in the start a machine beside is
+  asked, though the hold counts no terminals; and the session the
+  kernel and its presence prove asks, at the node's own socket. A
+  session that answers to another cell than the start counts toward
+  is left out of its line.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking
@@ -216,7 +223,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   said until when.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
-  where it counts its terminals; what the asking session said the
+  where it counts its terminals, which session asked kept alone
+  where it counts none; what the asking session said the
   person typed, kept as said and dropped whole where it could not be
   so, the lane starting all the same; a line that says it twice, or
   in no shape the node reads, starting too and said in the log, at a

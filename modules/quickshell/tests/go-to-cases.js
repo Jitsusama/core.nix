@@ -36,12 +36,23 @@ function held(machine, id, address) {
     return record(machine, id, { held: id, presence: { session: id, addresses: [address] } });
 }
 
+// One its holder keeps parked here, as it went to sleep.
+function napping(machine, id, address) {
+    return record(machine, id, { held: id, state: "ended", standing: "parked",
+        presence: { session: id, addresses: [address], state: "parked" } });
+}
+
 // What the node answers an ask over the daemon interface: the sessions to a
-// watch of them, nothing to a watch of anything else, and that it runs to
-// the rest.
+// watch of them, nothing to a watch of anything else, that it steered what
+// it was asked to, and that it runs to the rest.
 function answered(ask, sessions) {
     if (ask.ask === "watch") {
         return { id: ask.id, records: ask.kind === "session" ? sessions : [] };
+    }
+    if (ask.ask === "steer") {
+        return String(ask.address).endsWith("DENIED")
+            ? { id: ask.id, error: { message: "its holder can't be reached" } }
+            : { id: ask.id, steered: { machine: sessions[0]?.machine ?? "" } };
     }
     return { id: ask.id, version: 1, domain: "node", state: "running" };
 }

@@ -277,13 +277,18 @@ and its folder's name), the door finds no row of Code's.
   that went by a live one's address says neither. In a lens with a
   figure, the figure follows. Last of all, every cell's row says what
   it spent today, wherever it is listed or found, in spend-watch's
-  own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
-  the first to give way): none where spend-watch says none of it or
-  a day under a cent, none on an ended cell, and none while the
-  screen is shared. A watch that says no spans says each session's
-  day alone, which the row reads in their stead, where the cell's
-  page takes such a file as a day not read. In the costliest lens that figure is the lens's
-  own, said once at `keep` 3. In the heaviest lens it follows what
+  own figure as its page's Today says it ("$7.88", `keep` 1, the
+  first to give way): none where spend-watch says none of it or a
+  day under a cent, none on an ended cell, and none while the screen
+  is shared. A row keeps no place for money: it says an amount only
+  where its page's Today says one, read by one function, and ends
+  with nothing where that says "none" or "…", so a file with no cut
+  by session, or a hold's, says no amount on a row either. Its
+  drawer's Spent Today reads the day's book by a rule of its own
+  still, and says an amount over such a file. In the costliest lens
+  that figure is the lens's own, said once at `keep` 3, and a cell
+  only the day's book names is listed after every cell with an
+  amount. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the
   money the first to go. A cell page's headline, being its
@@ -333,9 +338,10 @@ and its folder's name), the door finds no row of Code's.
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
 ostiole he used last, where one is open and answers (`ostiole --to PID
-ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
-host's viewer), in its own window, opened as before; and only a cell that
-runs on another machine opens a new ostiole, in place of its bare join.
+ADDRESS`); else in a new ostiole on the cell, wherever it runs. With an Ostiole
+installed no Go To opens a pi window of the cell's own, but for a cell
+parked here that no holder keeps this boot, which is reopened in one
+until Reopen ends in an ostiole too.
 
 ### The Standings
 
@@ -943,10 +949,17 @@ Where the collection holds no rent, no word of rent is said at all, and
 a lent machine's AI Spend still opens on "…", what it costs being
 unread. Where the screen is shared, whatever rent the collection holds,
 no word of rent is said either, and that row's side says nothing. A
-spend-watch on hold whose config rents nothing writes no rent, and so
-did a build from before unread rent was written at all, on hold or on a
-pass whose hours it couldn't sum; nothing in the collection tells them
-apart, so each reads as renting nothing. The two daemons are built and
+spend-watch on hold says so by `hold` at its collection's top, or, in a
+build from before that key, by its one finding keyed `held`; the
+daemon reads either. One whose config rents nothing writes no rent and
+says `rents` false, and reads as renting nothing. A hold that writes no
+rent and says no `rents` is a build's from before unread rent was
+written at all, which wrote none on hold whatever it rented: whether
+there is rent to read isn't known there, so Machines gives the fact
+Rent saying "…" with no note under it, rather than nothing as of an
+account that rents none. That older build wrote none either on a pass
+whose hours it couldn't sum, which nothing in its collection tells, so
+that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the
 new watch's first pass or hold writes it again.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the
@@ -1130,16 +1143,23 @@ never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
 machine, and where the daemon follows no node.
 
-While cadence is followed here and neither headline is in hand for no
-fault of cadence's, the two are awaited: nothing watches them, the
-launcher shut, or their watch was asked under ten seconds ago and has
-said nothing since. An ill of theirs is then not ruled out, so Health
-with no ill read says "…", never "all well": on its own head, on the
-top's row, which wears Health's own mark in `muted`, and in the fact
-the summary gives Home's drawer. An ill that is read is said and leads
-all the same. Once cadence has answered, or those ten seconds have
-passed, a headline not in hand is unread for a cause of cadence's and
-holds nothing back, as any check whose source is silent.
+Cadence is on this machine where its socket's file was there as the
+daemon started, or it has ever served a headline; elsewhere Health
+waits for nothing of it, and the journal says so as the daemon starts.
+While it is here and its two headlines aren't both read for no fault
+of cadence's, the two are awaited: nothing watches them, the launcher
+shut, or their watch was asked under ten seconds ago. A headline
+served unread and one taken back end no wait, since cadence answers a
+new watch at once with what it holds and reads after. An ill of theirs
+is then not ruled out, so Health with no ill read says "…", never "all
+well": on its own head, on the top's row, which wears Health's own
+mark in `muted`, and in the fact the summary gives Home's drawer. An
+ill that is read is said and leads all the same. Past those ten
+seconds a headline not in hand is unread for a cause of cadence's, and
+Health still says "…" with no ill read, since a cadence on this
+machine may yet say one: a read slower than the wait would else show
+"all well" between "…" and its count. What Asked For says then is
+below.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1167,7 +1187,9 @@ watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
 count back; one served ahead that the clock then passes whole ran out
-too, though no pace fell inside its span. A reading that ran out while no
+too, though no pace fell inside its span, once a pace finds the clock
+past it, which the journal is told with its two seconds. A reading that
+ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1192,20 +1214,30 @@ the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
 one count, "{count} with no one on it", and all with someone on them
-where both say none. It is read only where both are: one count alone
-would be said as the sum, short of the other, so with either unread it
-says "…". Open work's own count is still said on its own row.
+where both say none. A source that isn't on this machine counts for
+nothing, and the other's count is the whole: cadence as above, open
+work until its count is first heard. With one here and unread, one
+count alone is never said as the sum, short of the other. While
+cadence is awaited Asked For says "…". Past that, a count over none
+is said as the floor it is, with a plus, "19+ with no one on it", in
+its hue and leading Health as any ill does, since an ill known and
+unsaid is an ill hidden; a count of none beside one unread, or no
+count at all with a source here and unread, is "…", and Health with no
+ill read then says "…" too, never "all well": knowing less never reads
+better than knowing one count is none. Open work's own count is still
+said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, or cadence's
-headlines are awaited, and no check is ill, it says "…": nothing ill
-is then not all well, and the top's row wears Health's mark in
-`muted`. Another check unread holds nothing back, since its source may
-not be on this machine at all. The top's row, this head and the
-summary's fact are made by the one rule from the one reading, and say
-the same.
+Machines is unread, the node away or yet to say a machine, or a
+cadence on this machine hasn't said both its headlines, or a source of
+Asked For is here and unread, and no check is ill, it says "…":
+nothing ill is then not all well, and the top's row wears Health's
+mark in `muted`.
+Another check unread holds nothing back, since its source may not be
+on this machine at all. The top's row, this head and the summary's
+fact are made by the one rule from the one reading, and say the same.
 
 ## Carried
 
@@ -1263,22 +1295,30 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** ends in the first of four windows that holds. (1) The cell's
+- **Go To** ends in the first of three windows that holds. (1) The cell's
   own window, where one is open on this desk, is raised. (2) Else the
   ostiole he used last shows the cell and is raised: the open ones are the
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is asked the
-  same ahead of it, never raised on its file's word, since an ostiole
-  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
-  host's viewer), its own window opens as before, which the next Go To
-  raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. An ostiole is
-  asked only for a cell (3) or (4) has a way to open: one with no hold
-  here, or no words to view or join it by, is refused as it's pressed. A
-  press the ostiole is asked for went; what (3) or (4) then can't open
-  all the same is told as it comes.
+  answered or one too slow to, 64 asked wrongly), and one already on the
+  cell is asked the same ahead of it, never raised on its file's word,
+  since an ostiole killed outright leaves its file. (3) Else a new ostiole
+  opens on the cell, wherever it runs (`ostiole -- ADDRESS`), which the
+  next Go To raises, never a second; any end of `--to` but 0 comes here.
+  With no Ostiole installed a cell this desk holds opens its own window
+  (its hold here, or a pi host's viewer) and one on another machine its
+  bare join. A cell its holder keeps parked here is woken by the press, and
+  once the node says it took the wake a new ostiole opens on it, as (3),
+  and waits for the cell to run; its wake opens no window of its own, and a
+  wake refused opens none. Where the focus moved since the press, or the
+  node answered after thirty seconds, the ostiole opens without the focus,
+  and one already on the cell isn't raised. One no holder
+  keeps this boot is reopened where it left off, in a pi window of its own.
+  An ostiole is asked only for a cell (3) has a way to open: one with no
+  hold here, or no words to view or join it by, is refused as it's pressed.
+  A press the ostiole is asked for went; what (3) then can't open all the
+  same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

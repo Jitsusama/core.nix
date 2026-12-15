@@ -201,6 +201,19 @@ pub struct Collection {
     /// watch on hold or hours unsummed say it unread, with why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rent: Option<crate::rent_kept::Rent>,
+    /// Whether a watch on hold wrote this, with nothing read behind
+    /// it: a key of its own, so a reader needn't tell a hold by how its
+    /// row is worded, which no case of the reader's could hold to this
+    /// one's. Left out of the collection a pass makes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hold: bool,
+    /// On hold, whether the config rents machines: `rent` is then
+    /// unread, and where none are rented it is left out, as an older
+    /// build's hold left it out of both. [`held`] sets it with `rent`,
+    /// the two being one fact, and the collection a pass makes leaves
+    /// it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rents: Option<bool>,
     /// How today stands on AI spend's own row, wherever it's listed: its
     /// dollars with their period, as All AI Spend says them, and how that
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
@@ -1175,6 +1188,8 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         rent: None,
+        hold: false,
+        rents: None,
         today: today_said(picture),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
@@ -1262,8 +1277,14 @@ fn quiet(
 /// The collection while a newer spend-watch keeps the history: one row
 /// saying so, the same while the screen is shared, since it holds no
 /// amount, and no reports to step into, since none were read, but the
-/// summary that answers "spend" at home, which says so too.
-pub fn held(shape: i64) -> Collection {
+/// summary that answers "spend" at home, which says so too. It says
+/// `hold` as a key, for a reader that isn't the shell, and with it
+/// whether the config rents, `renting`: `rents`, and rent unread with
+/// why where it does, so the machines aren't taken for ones that cost
+/// nothing while the watch waits. Left to the caller to set after, a
+/// hold could be made saying `hold` and no `rents`, which the guide
+/// says only an older build writes (round 000448, F3, F7, F11, F16).
+pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
     let mut made = line("held", "Watch on hold", "newer history");
     made.note = "a newer spend-watch keeps it; run that one".into();
     made.copy = format!(
@@ -1292,7 +1313,9 @@ pub fn held(shape: i64) -> Collection {
         reports: BTreeMap::from([("summary".to_owned(), summary)]),
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
-        rent: None,
+        rent: crate::rent_kept::held(renting),
+        hold: true,
+        rents: Some(renting.is_some()),
         today: String::new(),
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
@@ -1313,7 +1336,7 @@ mod tests {
 
     #[test]
     fn a_held_watch_says_why_and_nothing_else() {
-        let held = held(crate::history::SCHEMA + 1);
+        let held = held(crate::history::SCHEMA + 1, None);
         assert_eq!(held.findings.len(), 1);
         assert_eq!(held.quiet, held.findings);
         let row = &held.findings[0];
@@ -1339,6 +1362,33 @@ mod tests {
         assert!(
             !headline.contains('$'),
             "a held watch gave a figure: {headline}"
+        );
+    }
+
+    // A hold is made saying whether its config rents, with rent unread
+    // where it does and left out where it doesn't: `hold` with no
+    // `rents` is what the guide says only an older build writes, and
+    // the maker alone built it, the hold's turn setting the rest after
+    // (round 000448, F3, F7, F11, F16).
+    #[test]
+    fn a_hold_is_made_saying_whether_its_config_rents() {
+        use serde_json::json;
+        let rent = json!({"samples": "/var/lib/samples.jsonl", "shapes": {}});
+        let renting: crate::rent::Renting =
+            serde_json::from_value(rent).expect("a config's rent reads");
+        let said = |renting: Option<&crate::rent::Renting>| {
+            let held = serde_json::to_value(held(1, renting)).expect("a collection is JSON");
+            let rent = held.get("rent").map(|rent| rent["unread"].clone());
+            (held["hold"].clone(), held["rents"].clone(), rent)
+        };
+        assert_eq!(
+            (said(Some(&renting)), said(None)),
+            (
+                (json!(true), json!(true), Some(json!(true))),
+                (json!(true), json!(false), None)
+            ),
+            "a hold was made without saying whether its config rents, or with rent other \
+             than unread where it rents and left out where it doesn't"
         );
     }
 

@@ -8630,6 +8630,17 @@ Scope {
     // given, as a find made with the launcher shut gives it.
     readonly property string keptForMore: "kept for more"
     function choiceFound(choice, words, need, letters, opened) {
+        // A row found by its place alone (`placedOnly`) is no find of the
+        // top's: it still stands in `keyed`, so the place that holds it
+        // lists it, a walk by its id reaches it, and what's typed inside
+        // that place finds it as any row there. Machine's Cells, the door
+        // to this machine's cells in Agents, is one (2026-12-14, B3QV1X
+        // 912f65b8, Y2YBTS a2e0d677): a step's rows are made before the
+        // step is held, so to stand before Machines from the first frame
+        // it's offered wherever the launcher is, and typed at home "cells"
+        // would otherwise find it beside Agents' own Cells.
+        if (choice.placedOnly === true)
+            return null;
         // A part whose whole is all that's named is found in it, and kept
         // for a word past the whole's name.
         if (choice.of && partHidden(choice, words))

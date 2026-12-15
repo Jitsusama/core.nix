@@ -31,6 +31,8 @@
   portal and then the cell and puts the terminal's own title back however it ends, works
   every key its key file lists where the file says it does, as the act or verb the file
   names, and no other key a mode could take, gives its line way in one order as the window
-  narrows with the mode never drawn over, and refuses a name no cell or several answer to,
+  narrows with the mode never drawn over, answers the daemon interface at a socket of its
+  window's own with one record of how that window stands, told to each watch as it changes,
+  and refuses a name no cell or several answer to,
   a node that isn't answering or says nothing, and a line with no terminal
 ''

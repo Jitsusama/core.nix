@@ -15,21 +15,18 @@
 //! take the brackets round it, and `i"` and `a"` and theirs the
 //! quotes.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Seek, named, not_here, parts};
+use super::{Does, Mode, Modes, Seek, named, not_here};
 use crate::keys;
 use crate::language;
 use crate::words::Word;
 
-/// What the line says of a selection the screen ended.
-const CHANGED: &str = "the screen changed under what was selected";
+mod went;
 
-/// How long that word has stood, from the frame that first drew
-/// it, before he can have seen it: chosen, not measured.
-const UNSEEN: Duration = Duration::from_millis(500);
+pub(super) use went::Went;
 
 /// What a selection takes in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,39 +107,6 @@ impl Modes {
         self.flash.is_some()
     }
 
-    /// Hears that the screen holds the selection no more: the cell
-    /// drew over it or the window changed size, so nothing stands to copy, and the
-    /// line says why the selection went with no key of his.
-    pub fn unselected(&mut self) {
-        if self.selects.take().is_some() {
-            self.note = Some(parts(&[CHANGED]));
-        }
-    }
-
-    /// Lets the line's note go at a key of his in Normal, and says
-    /// whether it was the word that the screen ended his selection
-    /// which no frame has shown him for [`UNSEEN`] by `now`: the
-    /// key was pressed for the selection, not for what it does
-    /// with none.
-    pub(super) fn lets_the_note_go(&mut self, now: Instant) -> bool {
-        let note = self.note.take();
-        let seen = |(drawn, first): &(Vec<String>, Instant)| {
-            note.as_ref() == Some(drawn) && now.saturating_duration_since(*first) > UNSEEN
-        };
-        let went = note.as_deref().is_some_and(|note| note == [CHANGED]);
-        went && !self.read.as_ref().is_some_and(seen)
-    }
-
-    /// Spends a key that begins typing, pressed for a selection he
-    /// hasn't seen go: `o` for its other end, `i` for an object,
-    /// Return. What it would type into is a session, where a key
-    /// meant for the window is not his to take back. The line
-    /// says again why the selection went.
-    pub(super) fn spent_on_what_went(&mut self) -> Vec<Does> {
-        self.note = Some(parts(&[CHANGED]));
-        vec![]
-    }
-
     /// Hears that the screen holds again what was last selected, and
     /// the kind it is: a selection stands from then, as his editor's
     /// does after `gv`, whether one stood or none.
@@ -181,6 +145,8 @@ impl Modes {
     /// give the cell the keys, which ends the selection, as his
     /// editor's end one and type (Neovim 0.12.6, `vlIX` and `VAX`).
     pub(super) fn selecting(&mut self, key: &KeyEvent, now: Instant, span: Span) -> Vec<Does> {
+        // One stands, so none that went is still believed to.
+        self.went = None;
         // A key waiting for its second, the leader among them, is
         // finished as normal finishes it.
         if self.pair.is_some() {
@@ -277,7 +243,6 @@ impl Modes {
 mod tests {
     use std::time::Duration;
 
-    use alacritty_terminal::term::TermMode;
     use crossterm::event::Event;
 
     use super::super::tests::{letter, normal, noted, pi};
@@ -614,45 +579,6 @@ mod tests {
             let mut modes = normal();
             pressed(&mut modes, &[letter(waits), letter('o')]);
             assert_eq!(modes.mode, Mode::Normal, "o typed after {waits}");
-        }
-    }
-
-    /// A key that begins typing, pressed before he can have seen
-    /// the line say that the screen ended his selection, was
-    /// pressed for the selection: `o` for its other end, `i` for
-    /// an object. It types nothing and the line says again why;
-    /// half a second after a frame first drew that, it types.
-    #[test]
-    fn a_key_pressed_for_a_selection_he_has_not_seen_go_types_nothing() {
-        let changed = ["the screen changed under what was selected"];
-        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
-        for typed in [
-            letter('o'),
-            letter('O'),
-            letter('i'),
-            key(KeyCode::Enter, NONE),
-        ] {
-            let (mut modes, old) = (normal(), Instant::now());
-            // Another word of the line's was read long before.
-            modes.note = Some(vec!["Gate on a Room ended".to_owned()]);
-            modes.drawn(old);
-            let now = old + Duration::from_secs(9);
-            pressed(&mut modes, &[letter('v')]);
-            modes.unselected();
-            // No frame has drawn the line's word of this yet.
-            let did = modes.take(&typed, quiet, now);
-            assert_eq!(did, [], "{typed:?} with the word undrawn");
-            assert_eq!(modes.mode, Mode::Normal, "{typed:?} got the keys");
-            assert_eq!(noted(&modes), changed, "{typed:?}, word undrawn");
-            // Nor has he read it in the half second after one has.
-            modes.drawn(now);
-            let (drawn, soon) = (now, now + Duration::from_millis(500));
-            assert_eq!(modes.take(&typed, quiet, soon), [], "{typed:?} soon");
-            assert_eq!(noted(&modes), changed, "{typed:?} soon after");
-            // Past that the key is pressed for what it does.
-            let seen = drawn + Duration::from_millis(501);
-            assert_eq!(modes.take(&typed, quiet, seen), gave, "{typed:?} seen");
-            assert_eq!(modes.mode, Mode::Cell, "{typed:?} kept the keys");
         }
     }
 

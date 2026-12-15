@@ -182,7 +182,7 @@ async fn a_makers_word_that_a_machine_is_stopped_keeps_nothing_while_a_link_hold
 async fn a_makers_words_are_one_line_of_two_hundred_characters_at_the_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
-    let call = "`mycelium made tern-place stopped --by WORDS`";
+    let call = "`mycelium made --by WORDS -- tern-place stopped`";
     let long = "x".repeat(201);
     let held_off = format!("until noon {}", link::membership::HOLD_OFF);
     let rested = format!("nothing ran on it; {}", link::at_rest::SAID);
@@ -259,7 +259,7 @@ async fn a_makers_word_of_a_place_the_book_holds_no_make_at_is_refused_naming_th
         assert_eq!(
             refused,
             "a place is one line of at most 200 characters, as the maker's program named it \
-             when it made the machine: `mycelium made PLACE stopped --by WORDS`",
+             when it made the machine: `mycelium made --by WORDS -- PLACE stopped`",
             "{place:?} is refused naming the call"
         );
     }
@@ -346,13 +346,16 @@ async fn a_refusal_names_its_call_with_the_place_as_one_word_of_a_shell() {
     for (place, call) in [
         (
             "zones/a/tern:1",
-            "`mycelium made zones/a/tern:1 stopped --by WORDS`",
+            "`mycelium made --by WORDS -- zones/a/tern:1 stopped`",
         ),
         (
             "tern's place",
-            "`mycelium made 'tern'\\''s place' stopped --by WORDS`",
+            "`mycelium made --by WORDS -- 'tern'\\''s place' stopped`",
         ),
-        ("$(tern);", "`mycelium made '$(tern);' stopped --by WORDS`"),
+        (
+            "$(tern);",
+            "`mycelium made --by WORDS -- '$(tern);' stopped`",
+        ),
         ("-tern", "`mycelium made --by WORDS -- -tern stopped`"),
         ("--help", "`mycelium made --by WORDS -- --help stopped`"),
     ] {
@@ -450,7 +453,7 @@ async fn a_release_is_said_only_by_the_person_or_the_session_the_make_was_made_f
             refused,
             format!(
                 "only {may} may say {machine} is released, and {who} asks, so nothing is kept: \
-                 one who may says it by `mycelium made {place} released --by WORDS`"
+                 one who may says it by `mycelium made --by WORDS -- {place} released`"
             ),
             "{who} of {machine}"
         );
@@ -539,7 +542,7 @@ async fn a_makers_word_is_refused_naming_the_call_where_the_book_cant_be_read_or
         unwritten.starts_with("the book couldn't be written (")
             && unwritten.ends_with(
                 "so it holds the make of tern at \"tern-place\" standing yet: ask again, \
-                 `mycelium made tern-place released --by WORDS`"
+                 `mycelium made --by WORDS -- tern-place released`"
             ),
         "the refusal says the make stands and ends on the call: {unwritten}"
     );
@@ -551,7 +554,8 @@ async fn a_makers_word_is_refused_naming_the_call_where_the_book_cant_be_read_or
     assert!(
         unread.starts_with("the book of machines made can't be read (")
             && unread.ends_with(
-                "so nothing is kept: ask again, `mycelium made tern-place stopped --by WORDS`"
+                "so nothing is kept: ask again, \
+                 `mycelium made --by WORDS -- tern-place stopped`"
             ),
         "the refusal ends on the call: {unread}"
     );
@@ -561,7 +565,8 @@ async fn a_makers_word_is_refused_naming_the_call_where_the_book_cant_be_read_or
     assert!(
         unread.starts_with("the book of machines made can't be read (")
             && unread.ends_with(
-                "so nothing is kept: ask again, `mycelium made tern-place released --by WORDS`"
+                "so nothing is kept: ask again, \
+                 `mycelium made --by WORDS -- tern-place released`"
             ),
         "a release said of it is refused alike: {unread}"
     );
@@ -691,7 +696,7 @@ async fn the_nodes_own_socket_takes_a_makers_word_and_judges_a_release_by_who_as
         line_asked(&socket, says("tern-place", "released")).await,
         json!({"Err": "only the person or ASKER1, which it was made for, may say tern is \
                        released, and WCJQSG asks, so nothing is kept: one who may says it by \
-                       `mycelium made tern-place released --by WORDS`"}),
+                       `mycelium made --by WORDS -- tern-place released`"}),
         "a release of another session's make is refused in words that end on what works"
     );
     assert_eq!(

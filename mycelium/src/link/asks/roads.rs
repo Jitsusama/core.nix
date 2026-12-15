@@ -23,11 +23,11 @@ fn a_cell_tells(what: &str) -> String {
 /// what was asked and the ask doesn't say that a cell made it. A
 /// worker's start says nothing of who asked it that this end goes
 /// by, since that word is kept only from the machine that made this
-/// one. A room's run doesn't either: its node says an agent asks
-/// one wherever it couldn't tell who did, and the person's own goes
-/// to a room as an agent's. So this tells its reader to do nothing,
-/// and says what a session that meets it does ([`TELLS`]) and
-/// `what` it tells.
+/// one. A made machine's run doesn't either: its node says an agent
+/// asks one wherever it couldn't tell who did, and the person's own
+/// goes to a made machine as an agent's. So this tells its reader to
+/// do nothing, and says what a session that meets it does ([`TELLS`])
+/// and `what` it tells.
 pub(super) fn a_session_tells(whose: &str, what: &str) -> String {
     format!(
         "no ask of a {whose}'s lifts that, and that isn't the person's to do by hand: {TELLS}, \
@@ -78,8 +78,8 @@ pub(super) fn of_an_older_end(other: &str) -> String {
     a_cell_tells(&format!("naming {other}"))
 }
 
-/// Why a run a room beside asked isn't let, and what its asker does
-/// next: the log is told why alone, and the room both.
+/// Why a run a made machine asked isn't let, and what its asker does
+/// next: the log is told why alone, and the made machine both.
 pub(super) struct Unrun {
     /// Why it isn't let.
     pub(super) why: String,
@@ -94,18 +94,18 @@ impl Unrun {
         Self::next(why, format!("ask it again {how}"))
     }
 
-    /// Not let for `why`, where no ask of a room's is: a session
-    /// that asked it tells its orchestrator `what`.
+    /// Not let for `why`, where no ask of a made machine's is: a
+    /// session that asked it tells its orchestrator `what`.
     pub(super) fn told(why: impl Into<String>, what: &str) -> Self {
-        Self::next(why, a_session_tells("room", what))
+        Self::next(why, a_session_tells("made machine", what))
     }
 
     /// Not let for `why`, nothing having proved `machine`, where the
     /// run says it is the person's: the person's road first, to
     /// ask it `from` where its runs are taken, and then that no ask
-    /// of a room's lifts what went unproved and `what` a session
-    /// that meets this tells, since a room's node says a person
-    /// asked wherever the run's own words do.
+    /// of a made machine's lifts what went unproved and `what` a
+    /// session that meets this tells, since a made machine's node
+    /// says a person asked wherever the run's own words do.
     pub(super) fn unproved_persons(
         why: impl Into<String>,
         from: &str,
@@ -113,8 +113,8 @@ impl Unrun {
         what: &str,
     ) -> Self {
         let next = format!(
-            "{from}; no ask of a room's lifts that nothing proved {machine}, and that isn't the \
-             person's to do by hand: {TELLS}, {what}"
+            "{from}; no ask of a made machine's lifts that nothing proved {machine}, and that \
+             isn't the person's to do by hand: {TELLS}, {what}"
         );
         Self::next(why, next)
     }
@@ -125,8 +125,8 @@ impl Unrun {
         Self { why, next }
     }
 
-    /// The refusal whole, as the room `machine` that asked `here` hears
-    /// it.
+    /// The refusal whole, as the made machine `machine` that asked
+    /// `here` hears it.
     pub(super) fn said(&self, here: &str, machine: &str) -> String {
         let Self { why, next } = self;
         format!("{here} runs nothing for {machine}: {why}: {next}")

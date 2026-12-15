@@ -1084,6 +1084,15 @@
       "glyph": "web"
     },
     {
+      "id": "verb:agent:cell",
+      "command": "edit",
+      "argument": "cell",
+      "in": "agents",
+      "name": "Its Cell",
+      "verb": "more",
+      "glyph": "agent"
+    },
+    {
       "id": "verb:agent:take-back",
       "command": "take",
       "in": "agents",

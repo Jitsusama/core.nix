@@ -58,7 +58,7 @@ ShellRoot {
         id: theLauncher
 
         property bool open: true
-        readonly property var sources: [quests]
+        property var sources: [quests]
     }
 
     Launcher.Queue {
@@ -155,6 +155,18 @@ ShellRoot {
             expect("a step in says what the queue knows of it",
                 names(parts) === "Quest, Session, Command, Class, Needs, Memory, Since, Last Run",
                 names(parts));
+            // The doors into Agents, stood in, naming the cell a row would open
+            // and placing it by the verb it's told, as launcher/Doors.js does.
+            const cell = (acts, address, _name, verb) => {
+                const at = acts.findIndex(one => one.verb === verb) === 0 ? 1 : 0;
+                return acts.slice(0, at).concat([{ name: `Its Cell ${address}` }], acts.slice(at));
+            };
+            theLauncher.sources = [quests, { settings: { name: "doors" }, withCell: cell }];
+            expect("in a launcher that holds the doors, its cell is ahead of all but the Session "
+                + "row the launcher leads its step with, as what Return does",
+                names(house.verbs()).startsWith("Its Cell QUEUE1, Quest, Session, Command, "),
+                names(house.verbs()));
+            theLauncher.sources = [quests];
             expect("its quest by its title", parts[0].side === "Make Tea", parts[0].side);
             parts[0].run();
             expect("opened as Quests opens it", root.questOpened, "not opened");
