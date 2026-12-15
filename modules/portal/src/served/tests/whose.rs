@@ -64,7 +64,7 @@ pub(super) fn a_session_s(caller: &UnixStream) -> Asker {
 }
 
 /// What a session's command started with its names taken off.
-fn started_by_a_session_s(caller: &UnixStream) -> Asker {
+pub(super) fn started_by_a_session_s(caller: &UnixStream) -> Asker {
     let started = |asked| Refused::ASessionS {
         asked,
         mark: MARK,

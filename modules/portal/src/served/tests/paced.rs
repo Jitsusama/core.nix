@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use super::super::pace::Pace;
 use super::super::show;
-use super::whose::{a_session_s, show as gate, unread, window};
+use super::bounds::full_saying;
+use super::whose::{a_session_s, show as gate, started_by_a_session_s, unread, window};
 use super::*;
 use crate::journal::tests::{gone, listening, next};
 
@@ -67,10 +68,45 @@ fn the_refusal_journalled_a_minute_on_says_how_many_went_unsaid_since() {
         other.contains(said),
         "another kind was journalled as {other:?}"
     );
+    // Nor is what a session's command started, which is refused
+    // for the same name and is another kind all the same.
+    let _ = refuse(started_by_a_session_s, 9);
+    let started = next(&heard).unwrap_or_default();
+    let said = "GATE01: refused, process 900, which started it, carries PI_BASH_CALL\n";
+    assert!(
+        started.contains(said),
+        "what one started was journalled as {started:?}"
+    );
     let _ = refuse(a_session_s, 60);
     let next_said = next(&heard).unwrap_or_default();
     let said = "GATE01: refused, it carries PI_BASH_CALL; \
         7 more like it went unsaid since the last\n";
     assert!(next_said.contains(said), "a minute on: {next_said:?}");
+    gone(&folder);
+}
+
+#[test]
+fn a_show_a_full_window_refuses_is_journalled_with_who_asked_and_once_in_its_minute() {
+    let (heard, journal, folder) = listening("pc");
+    let state = State::of("pc");
+    let (_served, kept, mut caller, _held) = full_saying(&state, whose::his, journal);
+    for id in [90, 91] {
+        let said = caller.ask(&json!({"id": id, "ask": "show", "address": "GATE01"}));
+        let (code, _) = refusal(&said);
+        assert_eq!(code, "busy", "show {id} of a full window: {said}");
+    }
+    let first = next(&heard).unwrap_or_default();
+    let said = " to show GATE01: refused, this window holds eight shows unanswered already\n";
+    assert!(
+        first.contains(said),
+        "the first was journalled as {first:?}"
+    );
+    let asker = format!("\nPORTAL_ASKED_BY={}\n", std::process::id());
+    assert!(first.contains(&asker), "who asked it: {first:?}");
+    let came = first.contains("\nPORTAL_ASKED_CAME=refused\n");
+    assert!(came, "what came of it: {first:?}");
+    assert_eq!(next(&heard), None, "a second was journalled in its minute");
+    let told = kept.try_iter().count();
+    assert_eq!(told, 0, "the window was told of a show it had no room for");
     gone(&folder);
 }
