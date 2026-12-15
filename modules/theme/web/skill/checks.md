@@ -66,9 +66,11 @@ through axe-core and its own console.
    that clips, a band from edge to edge of the window), counts a list
    laid out as a row as a row, and tells a main with nothing to measure
    so. A head, a nav and a foot are left alone only where they frame the
-   whole page; among its words each is a block, as a note set aside and
-   a floated figure are. It names each block that leaves the column by its width and how
-   far in it starts beside the column's own. Run `pixels.js`
+   whole page, standing in main itself or in a box that holds over half
+   its letters; among its words each is a block, as a note set aside
+   (`aside`) and a floated figure are. It names each block that leaves
+   the column by its width and how far in it starts beside the column's
+   own. Run `pixels.js`
    the same way, at the phone's width and the desk's, before `layout.js`
    on a page freshly loaded, since it counts every shift since the load
    and would count the folds layout.js opens as the page's own: the page
