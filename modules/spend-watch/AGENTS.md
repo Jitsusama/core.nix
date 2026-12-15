@@ -285,8 +285,10 @@ feed speaks.
   that rents nothing, with four exceptions: a watch built before
   unread rent was written at all writes none on hold, which nothing
   in that build's collection tells from a hold over a config that
-  rents nothing, so a reader takes it as renting nothing too, as the
-  agents daemon's does, and can't hold it; that build writes none
+  rents nothing, so a reader can't know which: the agents daemon's
+  says rent unread under a hold that says no `rents` and writes no
+  rent, and takes one that says `rents` false as renting nothing;
+  that build writes none
   either on a pass whose hours can't be summed, which no row tells
   and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it

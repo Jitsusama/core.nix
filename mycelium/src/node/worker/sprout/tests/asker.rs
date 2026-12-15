@@ -10,6 +10,28 @@ use super::typed::{line_of, stands};
 use super::*;
 use crate::node::asking_hold::{Asking, said_asking};
 
+/// Holds that `line`, a start's own in the book of the node that
+/// counted it, keeps who asked with the session `01b2` that asked,
+/// and nothing of how a hold stood, of what was said typed or of
+/// who is behind its asker.
+pub(super) fn keeps_which_session_asked_alone(line: &Value) {
+    let asked = line
+        .get("asked")
+        .expect("wanted who asked kept on its line");
+    assert_eq!(
+        asked.get("asker"),
+        Some(&json!("01b2")),
+        "wanted the session that asked kept: {line}"
+    );
+    for key in ["joined", "unjoined_since", "typed", "behind"] {
+        assert_eq!(
+            asked.get(key),
+            None,
+            "wanted no `{key}` kept of a hold that counts no terminals: {line}"
+        );
+    }
+}
+
 // An agent reads what a session it started said only where a node
 // can hold that read against which session asked the start, so a
 // start has to say it. At a worker socket the kernel names the

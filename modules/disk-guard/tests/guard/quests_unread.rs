@@ -9,7 +9,6 @@ use disk_guard::band::Band;
 use disk_guard::daemon::Guard;
 use std::fs;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 
 /// Set where a case runs again as a process of its own, to how far it
 /// goes there: a guard says its log's lines on its process's standard
@@ -101,24 +100,7 @@ fn said_by(case: &str, far: &str) -> String {
     said_in(&format!("quests_unread::{case}"), SAYING, far)
 }
 
-/// What a guard's process says on its standard error as the case at
-/// `case`, its module named, runs again there with `saying` set to
-/// `far`.
-pub(crate) fn said_in(case: &str, saying: &str, far: &str) -> String {
-    let ran = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "--test-threads=1", case])
-        .env(saying, far)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    let (told, said) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert!(ran.status.success(), "{told}\n{said}");
-    assert!(told.contains("1 passed"), "the case didn't run: {told}");
-    said.into_owned()
-}
+pub(crate) use crate::said_in;
 
 /// The lines among `said` that say a quest won't read, each checked
 /// to ask for a hand and to name the quest.
