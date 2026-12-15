@@ -2231,8 +2231,14 @@ mod tests {
     mod says_its_boot;
 
     // The commit a machine's system was built from, and since when.
-    mod says_what_it_starts_under;
     mod says_what_it_was_built_from;
+
+    // The commit the harness a machine's sessions start under was
+    // built from, and since when.
+    mod says_what_it_starts_under;
+
+    // A word another node said, read whatever its shape.
+    mod hears_a_word_of_any_shape;
 
     // How the mark of the person, here or away, is read off its
     // file.
@@ -2404,7 +2410,7 @@ mod tests {
     fn a_state_that_is_no_word_reads_as_out_of_reach_as_well() {
         for (state, shown) in [
             (serde_json::json!(1), "a number"),
-            (serde_json::Value::Null, "nothing"),
+            (serde_json::Value::Null, "null or past reading"),
             (serde_json::json!(true), "a yes or no"),
             (serde_json::json!(["resting"]), "a list"),
             (serde_json::json!({"resting": {"until": 5}}), "a map"),
@@ -2616,7 +2622,7 @@ mod tests {
         for (said, shown) in [
             (serde_json::json!("people"), "`people`"),
             (serde_json::json!(3), "a number"),
-            (serde_json::Value::Null, "nothing"),
+            (serde_json::Value::Null, "null or past reading"),
         ] {
             let mut machine = in_state("kestrel", "ready".into());
             machine["held_for"] = said;
