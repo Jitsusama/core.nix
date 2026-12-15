@@ -498,8 +498,9 @@ QtObject {
                 Showing.stillRead([], rows({ sideWaits: true })),
                 Showing.stillRead([read], [{ sideWaits: false }, null])],
             [true, true, false]);
-        expect("and the launcher tells a terminal by that rule alone",
-            view.includes("        return Showing.stillRead(sources, trail.concat(listed));\n")
-                && view.split("stillReading === true").length, 1);
+        expect("and the launcher reads the rows a terminal saw by that rule, holding none"
+            + " of its own",
+            [view.includes("        return Showing.stillRead(sources, trail.concat(listed));\n"),
+                view.includes("stillReading === true")], [true, false]);
     }
 }

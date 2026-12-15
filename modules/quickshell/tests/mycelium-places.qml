@@ -21,6 +21,7 @@ import QtQuick
 import "Expect.js" as Expect
 import "launcher" as Launcher
 import "launcher/Mycelium.js" as Mycelium
+import "launcher/Showing.js" as Showing
 
 ShellRoot {
     id: root
@@ -160,22 +161,27 @@ ShellRoot {
     }
 
     // The row's place is watched afresh, its watch answering the row with a count.
+    property int lentBefore: 0
     function waitBegins(at) {
         root.waiter = at;
+        root.lentBefore = lends.length;
         saidAt[waits.key] = ["257", ""];
         again("a figure at the side");
     }
 
     // What the row drew at its side each time its place was heard, and when: `[side,
-    // whether it waits, at]`, one said again left out. A row made apart from the list
-    // while the list's own waits, as a door's page is, is read once beside it.
+    // whether it waits, at]`, one said again left out. Whether it waits is read as a
+    // terminal's show reads it (Showing.js's stillRead), so the row made here is the one
+    // that rule is held to, and a waiting side it couldn't tell fails these cases. A row
+    // made apart from the list while the list's own waits, as a door's page is, is read
+    // once beside it.
     readonly property var drew: []
     property string apart: ""
     function sideRead() {
         if (waits === null)
             return;
         const row = named(waits.top ? places.rows() : places.rowsOf("health"), waits.name);
-        const read = [row?.side ?? null, row?.sideWaits === true];
+        const read = [row?.side ?? null, Showing.stillRead([], [row])];
         const last = drew[drew.length - 1];
         if (last === undefined || last[0] !== read[0] || last[1] !== read[1])
             drew.push(read.concat([Date.now()]));
@@ -248,8 +254,10 @@ ShellRoot {
             marked - kept >= root.waited, `${marked - kept} ms after the side kept`);
         if (waits.lent) {
             const read = named(places.rowsOf("health"), waits.name);
-            Expect.expect("and the row read was the launcher's own, lent",
-                lends.includes("{\"own\":\"spec\"}") && read.key === root.spec.key, read.key);
+            const asked = lends.slice(root.lentBefore);
+            Expect.expect("and the row read was the launcher's own, asked for in these cases",
+                asked.includes("{\"own\":\"spec\"}") && read.key === root.spec.key,
+                `${read.key}, lent ${asked}`);
         }
         delete saidAt[waits.key];
         if (waiter + 1 < waiters.length) {
