@@ -133,7 +133,10 @@ fn an_answering_round_says_no_silence() {
         },
         "an answer kept something of the silence before it"
     );
-    assert_eq!(told, None, "an answer was journalled as a silence");
+    assert!(
+        told.is_none(),
+        "an answer was journalled as a silence: {told:?}"
+    );
 }
 
 fn file(name: &str) -> Record {

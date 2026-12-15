@@ -48,10 +48,9 @@ impl Spell {
         let silent = now.saturating_sub(since);
         let told = self.told && !fresh;
         let due = !told && said.state == SourceState::Unreachable && silent >= switch::SILENT_FOR;
-        let last = self
-            .answered_at
-            .map(|at| format!(", and last answered {} ago", span(now.saturating_sub(at))))
-            .unwrap_or_default();
+        let last = self.answered_at.map_or_else(String::new, |at| {
+            format!(", and last answered {} ago", span(now.saturating_sub(at)))
+        });
         let line = due.then(|| {
             format!(
                 "the switch hasn't answered for {}{last}; at home, turning it off and on at its \

@@ -6,7 +6,8 @@ use super::*;
 
 use crate::history::{Moment, recall};
 
-use crate::model::{ConcernKind, Device, End, Internet, Link, Medium};
+use crate::model::{ConcernKind, Device, End, Internet, Link, Medium, SourceState};
+use crate::sources::switch;
 
 const RECORD: &str = include_str!("../tests/network.json");
 
@@ -469,6 +470,7 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
     let mut bare = network();
     busy(&mut bare, "eero:2003", 64);
     slow_cable(&mut bare);
+    silent_switch(&mut bare);
     // A day recalled as the daemon does each minute, so the busiest share
     // is said in minutes and the recent loss in hours.
     let mut recalled = bare.clone();
@@ -486,6 +488,7 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
         ConcernKind::Ceiling,
         ConcernKind::Fills,
         ConcernKind::Lost,
+        ConcernKind::Unanswered,
     ];
     for kind in every {
         match kind {
@@ -494,7 +497,8 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
             | ConcernKind::Slow
             | ConcernKind::Ceiling
             | ConcernKind::Fills
-            | ConcernKind::Lost => {}
+            | ConcernKind::Lost
+            | ConcernKind::Unanswered => {}
         }
     }
     let mut spliced = Vec::new();
@@ -531,6 +535,17 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
         [0, 2],
         "a recalled day splices in the busiest share and the recent loss"
     );
+}
+
+/// The switch's source in `network` silent at home for `switch::SILENT_FOR`,
+/// its modem answering as the record has it.
+fn silent_switch(network: &mut Network) {
+    let since = network.collected_at - switch::SILENT_FOR;
+    for source in &mut network.sources {
+        if source.name == switch::NAME {
+            (source.state, source.since) = (SourceState::Unreachable, Some(since));
+        }
+    }
 }
 
 #[test]

@@ -10,7 +10,7 @@ use crate::figures;
 use crate::model::{
     self, Chokepoint, Concern, ConcernKind, Device, Internet, Link, Medium, Network, Path, Role,
 };
-use crate::sources::modem;
+use crate::sources::{modem, switch};
 
 /// A radio busy this share of the time or more is a concern: past it,
 /// everything the radio carries waits its turn often enough to be felt,
@@ -58,7 +58,12 @@ pub fn work_out(network: &mut Network) {
     for (device, path) in network.devices.iter_mut().zip(paths) {
         device.path = path;
     }
-    network.concerns = crate::model::worst_first(concerns(network));
+    let mut concerns = concerns(network);
+    // A switch silent past an hour at home wants hands at it, which no
+    // figure shows, so it's said beside them; here, since the daemon works
+    // a minute out again once its day is recalled.
+    concerns.extend(switch::unanswered(&network.sources, network.collected_at));
+    network.concerns = crate::model::worst_first(concerns);
 }
 
 /// For each device the links reach from the modem, the next device on its

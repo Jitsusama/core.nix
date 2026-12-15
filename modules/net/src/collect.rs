@@ -102,12 +102,6 @@ pub fn network(said: Said, now: u64) -> Network {
         offline: eero.offline,
     };
     room::work_out(&mut network);
-    // A switch silent past an hour at home wants hands at it, which no
-    // reading room works out shows, so it's said beside what room found.
-    if let Some(silent) = switch::unanswered(&network.sources, now) {
-        network.concerns.push(silent);
-        network.concerns = model::worst_first(std::mem::take(&mut network.concerns));
-    }
     network
 }
 
