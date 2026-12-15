@@ -752,6 +752,8 @@ pub fn merge_kept(record: &mut Record, file: &Path) {
 /// the file is missing, unreadable or no refresh's, as a first refresh
 /// finds it.
 pub fn kept_seen(file: &Path) -> Option<Seen> {
+    // A file not read carries no dates, so each repository unread now is
+    // dated by this refresh and fails no sooner than at a first refresh.
     let text = std::fs::read_to_string(file).ok()?;
     serde_json::from_str::<Seen>(&text)
         .ok()
