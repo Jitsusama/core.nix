@@ -11,10 +11,23 @@ use crate::door;
 impl Journal {
     /// Says that the cell at `address` was asked for at the door by
     /// the process `by`, where the socket said which, and why it
-    /// wasn't shown where the window `refused`. An ask the window
-    /// heard too late refused nothing, and its caller was told the
-    /// window didn't answer: it is said as unanswered here too.
-    pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&door::Refusal>) {
+    /// wasn't shown where it `refused`.
+    pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&str>) {
+        let came = refused.map_or(("shown", None), |why| ("refused", Some(why)));
+        self.asked(address, by, came);
+    }
+
+    /// Says that the cell at `address` was asked for at the door by
+    /// the process `by` and that nothing was said of it, and `why`:
+    /// an ask the window heard too late refused nothing, and its
+    /// caller was told the window didn't answer.
+    pub fn unanswered(&self, address: &str, by: Option<u32>, why: &str) {
+        self.asked(address, by, ("unanswered", Some(why)));
+    }
+
+    /// The entry of an ask from outside: what `came` of it in one
+    /// word a program reads, and why where it wasn't shown.
+    fn asked(&self, address: &str, by: Option<u32>, came: (&str, Option<&str>)) {
         let address = kept(address);
         let name = by.and_then(door::called).unwrap_or_default();
         let who = match by {
@@ -22,15 +35,9 @@ impl Journal {
             Some(pid) => format!("{} ({pid})", kept(&name)),
             None => "a process the door didn't name".to_owned(),
         };
-        let how = refused.map(|refusal| match refusal.code {
-            door::Code::TooLate => "unanswered",
-            door::Code::NoCell | door::Code::NodeSilent => "refused",
-        });
-        let why = refused.zip(how);
-        let why = why.map(|(refusal, how)| format!(": {how}, {}", kept(&refusal.words)));
-        let came = why.unwrap_or_default();
-        let message = format!("asked from outside by {who} to show {address}{came}");
-        let came = how.unwrap_or("shown");
+        let (came, why) = came;
+        let why = why.map_or_else(String::new, |why| format!(": {came}, {}", kept(why)));
+        let message = format!("asked from outside by {who} to show {address}{why}");
         let fields = [
             ("PORTAL_ASKED", address),
             (
@@ -46,7 +53,6 @@ impl Journal {
 #[cfg(test)]
 mod tests {
     use super::super::tests::{gone, listening, next};
-    use crate::door::{Code, Refusal};
 
     #[test]
     fn an_ask_from_outside_is_an_entry_with_who_asked_and_what_came_of_it() {
@@ -64,11 +70,8 @@ mod tests {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
         // A process that has gone has no name to say: its number does.
-        let none = Refusal {
-            code: Code::NoCell,
-            words: "it holds no cell at NOPE01".to_owned(),
-        };
-        journal.outside("NOPE01", Some(u32::MAX), Some(&none));
+        let none = "it holds no cell at NOPE01";
+        journal.outside("NOPE01", Some(u32::MAX), Some(none));
         let entry = next(&heard).expect("an entry for one refused");
         let refused = format!(
             "MESSAGE=asked from outside by process {} to show NOPE01: refused, it holds no cell at NOPE01\n",
@@ -81,11 +84,7 @@ mod tests {
         }
         // One heard too late refused nothing: its caller was told
         // the window didn't answer, and the journal says the same.
-        let late = Refusal {
-            code: Code::TooLate,
-            words: "its window heard too late to answer".to_owned(),
-        };
-        journal.outside("MIRROR", None, Some(&late));
+        journal.unanswered("MIRROR", None, "its window heard too late to answer");
         let entry = next(&heard).expect("an entry for one heard late");
         let unanswered = "MESSAGE=asked from outside by a process the door didn't name to show \
             MIRROR: unanswered, its window heard too late to answer\n";

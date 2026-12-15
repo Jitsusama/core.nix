@@ -55,8 +55,14 @@ impl<Out: Write> Window<Out> {
                 ),
             ),
         };
-        self.journal
-            .outside(&asked.address, asked.by, came.as_ref().err());
+        let (address, by) = (asked.address.as_str(), asked.by);
+        match &came {
+            Err(late) if late.code == door::Code::TooLate => {
+                self.journal.unanswered(address, by, &late.words);
+            }
+            Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
+            Ok(_) => self.journal.outside(address, by, None),
+        }
         // A caller that has given up is told nothing.
         let _ = asked.answer.send(came);
     }
