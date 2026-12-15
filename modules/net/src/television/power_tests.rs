@@ -219,6 +219,65 @@ fn a_failed_press_offers_standby_again_never_the_bare_key_or_a_wake() {
     );
 }
 
+// The daemon serves a TV as answering on `heard` alone, so each way a
+// power set ends is pinned here: a wake is heard only where the TV's own
+// page then said on, a press always, as it went over a connection the TV
+// answered, and a standby that sent nothing only where its page said so.
+#[test]
+fn a_power_set_is_heard_only_where_the_tv_itself_answered() {
+    let tv = living();
+    let set = |sent, heard, line: &str| Set {
+        sent,
+        heard,
+        line: line.to_owned(),
+    };
+    for (came, wanted) in [
+        (
+            Came::Woke { heard: true },
+            set(true, true, "Living is awake.\n"),
+        ),
+        (
+            Came::Woke { heard: false },
+            set(
+                true,
+                false,
+                "Sent Living its wake; eero gives it no address, so net can't hear it wake.\n",
+            ),
+        ),
+        (
+            Came::Unaddressed,
+            set(
+                false,
+                false,
+                "eero gives Living no address now, so it isn't on the network to be on; \
+                 nothing was pressed.\n",
+            ),
+        ),
+        (
+            Came::Stood(Stood::Pressed),
+            set(true, true, "Living went to standby.\n"),
+        ),
+        (
+            Came::Stood(Stood::Left { heard: true }),
+            set(
+                false,
+                true,
+                "Living says it's in standby; nothing was pressed.\n",
+            ),
+        ),
+        (
+            Came::Stood(Stood::Left { heard: false }),
+            set(
+                false,
+                false,
+                "Living didn't answer, as a TV in standby doesn't; nothing was pressed.\n",
+            ),
+        ),
+    ] {
+        assert_eq!(came.answered(&tv), wanted, "{came:?} was said otherwise");
+    }
+}
+
 #[test]
 fn the_answer_says_the_device_its_power_and_whether_anything_was_sent_and_heard() {
     let tv = living();

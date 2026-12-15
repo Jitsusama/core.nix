@@ -5818,18 +5818,23 @@ fn a_runaway_is_frozen_at_the_first_of_its_files_on_the_full_disk() {
     );
 }
 
-// Two disks full with nothing left, and a writer with a file open
-// on each: it is frozen for the first of them as the guard keeps
-// its disks, whichever of its files the folder lists first. Frozen
-// for the disk of the first file met, the disk a writer was thawed
-// for went by the order its files were listed in.
-#[test]
-fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
+/// Two disks full with nothing left, the scratch folder's numbered
+/// `scratch` and the one beside it `beside`, and a runaway with
+/// three files open, the look of each answered as on the lower
+/// numbered of the two where `lower` says so of how many looks
+/// came before it. Answers how many disks the guard keeps, which
+/// folder's disk the runaway is frozen for, none where it isn't
+/// frozen, and how many of its files were looked up.
+fn frozen_between(
+    (scratch, beside): (u64, u64),
+    lower: fn(usize) -> bool,
+) -> (usize, Option<&'static str>, usize) {
     let home = Home::new();
     let manager = Manager::default();
-    let other = home.root.join("other");
-    fs::create_dir_all(&other).unwrap();
-    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let folders = (home.root.join("scratch"), home.root.join("other"));
+    let named = folders.clone();
+    fs::create_dir_all(&folders.0).unwrap();
+    fs::create_dir_all(&folders.1).unwrap();
     let config = Config::parse(&format!(
         r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
              "bands": {{ "filling": "100%", "nearly_full": "100%",
@@ -5847,49 +5852,71 @@ fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
     for more in ["700/fd/4", "700/fd/5"] {
         crate::procs::link(&proc, more, filling.to_str().unwrap());
     }
-    // The folder beside the home's is on a disk of its own, and the
-    // writer's first file walked is on the later of the two.
-    let pool = disk_guard::pool::pool;
-    let (real, made) = (
-        pool(&home.root).unwrap(),
-        pool(Path::new("/dev/null")).unwrap(),
-    );
     let (looks, files) = (FileLooks::default(), proc.join("700/fd"));
-    let (looked, beside) = (looks.clone(), other.clone());
+    let looked = looks.clone();
     guard.lookup_with(std::sync::Arc::new(move |path| {
-        if path.starts_with(&beside) {
-            return Ok(made);
+        if path.starts_with(&files) {
+            let mut looked = looked.lock().unwrap();
+            looked.push(path.to_owned());
+            let lower = lower(looked.len() - 1);
+            let (low, high) = (scratch.min(beside), scratch.max(beside));
+            return Ok(if lower { low } else { high });
         }
-        if !path.starts_with(&files) {
-            return pool(path);
+        match path {
+            path if path.starts_with(&folders.0) => Ok(scratch),
+            path if path.starts_with(&folders.1) => Ok(beside),
+            path => disk_guard::pool::pool(path),
         }
-        let mut looked = looked.lock().unwrap();
-        looked.push(path.to_owned());
-        Ok(if looked.len() == 1 {
-            real.max(made)
-        } else {
-            real.min(made)
-        })
     }));
     running_away(&home, &mut guard, &app(uid()));
     let status = home.status();
-    let disks: Vec<_> = (status["filesystems"].as_array().unwrap().iter())
-        .filter_map(|disk| disk["path"].as_str())
-        .collect();
-    let beside = other.to_str().unwrap();
-    let homes = disks.iter().find(|disk| **disk != beside).copied();
-    let first = if made < real { Some(beside) } else { homes };
+    let disks = status["filesystems"].as_array().unwrap().len();
+    let frozen = status["frozen"][0]["path"].as_str();
+    let frozen = frozen.map(|path| match Path::new(path) {
+        path if path == named.0 => "scratch",
+        path if path == named.1 => "other",
+        _ => "neither",
+    });
+    (disks, frozen, looks.lock().unwrap().len())
+}
+
+// Two disks full with nothing left: a runaway is frozen for the
+// first of them, as the guard keeps its disks, that it has a file
+// open on, whichever of its files the folder lists first, and its
+// files are walked no further than the first on the first of the
+// two. Frozen for the disk of the first file met, the disk a
+// writer was thawed for went by the order its files were listed
+// in; walked until a file was found on each, one on a disk that
+// wouldn't answer held the freeze off; and looked for on the first
+// alone, a runaway filling the second was never frozen.
+#[test]
+fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
+    // Numbers no device has, the scratch folder's the lower and
+    // then the higher, so neither order is the machine's to give.
+    let (low, high) = (u64::MAX - 2, u64::MAX - 1);
+    let later_first: fn(usize) -> bool = |before| before > 0;
+    let walks = [later_first, |_| true, |_| false];
+    let read =
+        [(low, high), (high, low)].map(|numbers| walks.map(|lower| frozen_between(numbers, lower)));
     assert_eq!(
-        (
-            disks.len(),
-            status["frozen"][0]["path"].as_str(),
-            looks.lock().unwrap().len()
-        ),
-        (2, first, 2),
-        "a runaway with a file open on each of two disks full with nothing left \
-         wasn't frozen for the first of them the guard keeps, or was for the disk \
-         of the first file listed; or its files were walked past the first on \
-         that disk: {status}"
+        read,
+        [
+            [
+                (2, Some("scratch"), 2),
+                (2, Some("scratch"), 1),
+                (2, Some("other"), 3)
+            ],
+            [
+                (2, Some("other"), 2),
+                (2, Some("other"), 1),
+                (2, Some("scratch"), 3)
+            ]
+        ],
+        "of two disks full with nothing left, a runaway whose first file walked is \
+         on the later and the rest on the first wasn't frozen for the first at its \
+         second file; or one with every file on the first wasn't at its first; or \
+         one with every file on the later wasn't frozen for the later, all three \
+         looked up; with the scratch folder's disk the first, and then the later"
     );
 }
 

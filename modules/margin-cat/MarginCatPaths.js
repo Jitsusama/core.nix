@@ -30,13 +30,11 @@ const TIPS = 14;
 const holds = Ways.holds;
 const staged = Posed.staged;
 
-// Each column of a workspace, from its tiles ({ left, top, width, height,
-// column, row }, niri's tile_pos_in_workspace_view, tile_size and place in
-// its scrolling layout, and its window's `id`) in its own view, moved `dy`
-// down: across from `left` to `right`, from its `top` to its `bottom`, and
-// its `rows` stacked from the top, each with its window's `id` and `row`,
-// 1 at the column's top. A tile with no column, floating, is no ground to
-// stand on.
+// Each column of a workspace, from its tiles ({ left, top, width, height, column, row },
+// niri's tile_pos_in_workspace_view, tile_size and place in its scrolling layout, and its
+// window's `id`) in its own view, moved `dy` down: across from `left` to `right`, from its
+// `top` to its `bottom`, and its `rows` stacked from the top, each with its window's `id` and
+// `row`, 1 at the column's top. A tile with no column, floating, is no ground to stand on.
 function columns(tiles, dy) {
     const by = {};
     for (const tile of tiles ?? []) {
@@ -60,8 +58,7 @@ function columns(tiles, dy) {
     })).sort((one, other) => one.left - other.left);
 }
 
-// `x` kept on the screen, where its width is given; a walk worked out
-// alone, with no screen, is held only at the left.
+// `x` kept on the screen, where its width is given; with no screen it's held only at the left.
 function onScreen(x, at) {
     return Math.min(Math.max(x, 0), (at.across ?? Infinity) - at.wide);
 }
@@ -121,17 +118,16 @@ function along(way, x, cols) {
     Ways.goes(way, x, ground(x));
 }
 
-// Its last steps onto its seat `to`, and no further, and a crouch a moment
-// as it stops: never past it and back with its paws still (Joel,
-// 2026-11-14 17:19: "i never want the kitty to skid into place").
+// Its last steps onto its seat `to`, and no further, and a crouch a moment as it stops: never
+// past it and back with its paws still (Joel, 2026-11-14 17:19: "i never want the kitty to
+// skid into place").
 function arrives(way, to) {
     Ways.goes(way, to.x, to.y);
     holds(way, "lands", MarginCat.LANDS);
 }
 
-// Along a route's `stops` (MarginCatRoutes.js) over `now`'s columns from
-// the first, where it is: up and down sides, along ledges and tops, over
-// edges and across gaps with a leap.
+// Along a route's `stops` (MarginCatRoutes.js) over `now`'s columns from the first, where it
+// is: up and down sides, along ledges and tops, over edges and across gaps with a leap.
 function follows(way, stops, now) {
     let was = stops[0];
     for (const [i, stop] of stops.entries()) {
@@ -140,8 +136,7 @@ function follows(way, stops, now) {
         const next = stops[i + 1];
         const level = stop.kind === "side" && Math.abs(stop.y - way.y) < 1e-6;
         if (i === 0 || (stop.how === "climbs" && next?.how === "climbs")) {
-            // Where it sets off, or on its way up or down a side to
-            // where it climbs on to, in one climb, its gaps leapt.
+            // Where it sets off, or partway up or down a side it climbs in one, its gaps leapt.
             continue;
         }
         if (stop.kind === "float" || was.kind === "float") {
@@ -149,15 +144,17 @@ function follows(way, stops, now) {
         } else if (stop.how === "climbs" && Math.abs(stop.y - way.y) < 1e-6) {
             // A dive onto the side took her all the way: she stays as she clings.
         } else if (stop.how === "climbs") {
-            // Up to a top she comes over, she climbs till her head's past its corner (offSide).
-            const under = next?.how === "mantles" && dir < 0 ? Posed.reaches(way.at.tall) : 0;
+            // Up to a top she comes over, she climbs till her head's past its corner; down
+            // to a ledge under her side's window, to where its side ends (offSide).
+            const inward = next?.how === "mantles" || next?.how === "hops";
+            const under = dir > 0 ? (inward ? -way.at.tall : 0)
+                : next?.how === "mantles" ? Posed.reaches(way.at.tall) : 0;
             Ways.clings(way, stop.side, dir);
-            if (stop.y + under < way.y || dir > 0) {
+            if ((stop.y + under - way.y) * dir > 0) {
                 Ways.climb(way, now[was.c], stop.y + under, RISES / 2);
             }
         } else if (stop.how === "goes") {
-            // A ledge has no gaps to leap, and no columns given, it
-            // walks at the height it's at.
+            // A ledge has no gaps to leap, and no columns given, it walks at the height it's at.
             along(way, stop.x, stop.row === 0 ? now : []);
         } else if (stop.kind === "floor") {
             Ways.falls(way, onto);
@@ -234,47 +231,50 @@ function ontoSide(way, stop, { climbs = 0, heads = 0, cols }) {
 
 // Onto a ledge at `stop`: hauled up over the top of the side she's on (`was`), hopped in off
 // it, or leapt across to from it or from another ledge. Up over its top from as far under
-// it as she climbs to (follows) she bends over the corner (Posed.bends), at her pace where
-// she climbed to it, and walks on, landing only
-// where she stops, as she does leapt off it across a gap (onward()). Off a side any other
-// way she crouches as she clung and goes through the drawings that round its corner
-// (Posed.rounds): head down she steps across level, head up she comes down reaching.
+// it as she climbs to (follows) she bends over the corner (Posed.bends); come down a side
+// head first to a ledge right beside her, no more than her height below, she steps down
+// onto it (Posed.alights); either at her pace where she climbed to it, walking on and
+// landing only where she stops, as she does leapt off it across a gap (onward()). Off a
+// side any other way she crouches as she clung and goes through the drawings that round
+// its corner (Posed.leaves): head up she comes down reaching.
 function offSide(way, stop, was, now) {
+    const { wide, tall } = way.at;
     const clung = was.kind === "side" && way.turn !== 0
         ? { facing: way.facing, turn: way.turn } : null;
     const down = clung !== null && clung.facing * clung.turn > 0;
     const up = stop.how === "mantles" && clung !== null && !down
-        && way.y - was.y > Posed.reaches(way.at.tall) - 1e-6;
-    const hauls = up && strides(way);
+        && way.y - was.y > Posed.reaches(tall) - 1e-6;
+    const steps = down && Math.abs(stop.y - way.y) < tall + 1e-6
+        && Math.abs(stop.x - way.x) < wide + 1e-6;
+    const hauls = (up || steps) && strides(way);
+    const leapt = stop.how === "leaps" && !steps;
     const faces = stop.how === "leaps" ? Math.sign(stop.x - way.x) || way.facing : -was.side;
     way.facing = clung ? way.facing : faces;
-    if (stop.how === "leaps") {
+    if (leapt) {
         holds(way, "crouches", MarginCat.CROUCHES);
     }
     way.facing = faces;
     way.turn = 0;
-    if (stop.how === "leaps") {
-        Ways.across(way, stop, stop.how,
-            down ? way.y : Ledges.ceiling(now, way, stop, way.at.wide));
+    if (leapt) {
+        Ways.across(way, stop, stop.how, down ? way.y : Ledges.ceiling(now, way, stop, wide));
     } else {
-        Ways.leap(way, stop, up ? 0 : RISES / (stop.how === "hops" ? 2 : 1), stop.how);
+        Ways.leap(way, stop, up || steps ? 0 : RISES / (stop.how === "hops" ? 2 : 1), stop.how);
     }
     if (up) {
         Posed.bends(way, was, false, hauls);
+    } else if (steps) {
+        Posed.alights(way, clung, hauls);
     } else if (clung) {
-        const stages = Posed.rounds(way.facing, clung, false);
-        staged(way, stop.how !== "leaps" || down ? stages
-            : stages.concat([Object.assign({}, stages[1], { pose: "falling" })]),
-        stop.how === "leaps" ? { flows: true } : {});
+        Posed.leaves(way, clung, leapt, down);
     }
     if (!hauls) {
         holds(way, "lands", MarginCat.LANDS);
     }
 }
 
-// Its last steps to its seat `to` from the ledge a route left it on: along
-// the tops, its seat on one, or along its ledge; or, `to` the way onto a
-// floating window (Floats.onto), to where it gets on (`via`) and on.
+// Its last steps to its seat `to` from the ledge a route left it on: along the tops, its seat
+// on one, or along its ledge; or, `to` the way onto a floating window (Floats.onto), to where
+// it gets on (`via`) and on.
 function seats(way, to, now) {
     const plan = to.via ? to : null;
     const goes = plan?.via ?? to;

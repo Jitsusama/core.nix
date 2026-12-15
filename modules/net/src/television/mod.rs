@@ -549,7 +549,8 @@ fn woken_line(device: &Device, heard: bool) -> String {
 }
 
 /// Wakes the TV, as `wake` does but saying nothing of it once it woke.
-/// Whether it was heard waking: one eero gives no address can't be.
+/// Whether it was heard waking, by its own page: one eero gives no
+/// address can't be, and another box's page saying on isn't it.
 fn woken(context: &Context, network: &Network, device: &Device) -> Result<bool, Failure> {
     let mac = television(device, allowed_before)?;
     let address = address(device);
@@ -566,7 +567,7 @@ fn woken(context: &Context, network: &Network, device: &Device) -> Result<bool, 
     let waiting = context.wait(&format!("waking {}", device.name)).ok();
     let woke = heard_waking(
         Instant::now() + WOKEN,
-        |longest| awake(address, longest),
+        |longest| awake(address, mac, longest),
         // The first send's failure was said above; one failing later
         // leaves the sends before it standing.
         || {
@@ -626,9 +627,17 @@ fn woken_answer(device: &Device, heard: bool) -> Value {
     json!({"schema": "net.woken/1", "device": device.id, "heard": heard})
 }
 
-/// Whether the TV at `address` says it's on, asked as the daemon asks it,
-/// for `longest` at most and following no redirect.
-fn awake(address: IpAddr, longest: Duration) -> bool {
+/// Whether `page` is the TV with hardware address `mac` saying it's on.
+/// Another box at its address, another Samsung TV among them, says
+/// nothing of it, as the round holds the same page to the same address.
+fn on_as(page: &str, mac: &str) -> bool {
+    samsung::answered_by(page, mac) && samsung::on_now(page)
+}
+
+/// Whether the TV with hardware address `mac` says it's on at `address`,
+/// asked as the daemon asks it, for `longest` at most and following no
+/// redirect.
+fn awake(address: IpAddr, mac: &str, longest: Duration) -> bool {
     let agent: ureq::Agent = crate::sources::unproxied()
         .timeout_global(Some(longest))
         .max_redirects(0)
@@ -644,7 +653,7 @@ fn awake(address: IpAddr, longest: Duration) -> bool {
                 .limit(samsung::LONGEST)
                 .read_to_string()
         })
-        .is_ok_and(|page| samsung::on_now(&page))
+        .is_ok_and(|page| on_as(&page, mac))
 }
 
 /// Why a TV's apps weren't listed, or one opened or closed, when the TV

@@ -18,11 +18,9 @@
 //! `$XDG_STATE_HOME/net/day.jsonl` (src/history.rs), so the record can say
 //! what a modem channel lost lately and when each radio was busiest.
 //!
-//! It serves the record, split by kind, less what the file alone keeps
-//! (src/serve.rs), on the socket
-//! systemd holds for it at `$XDG_RUNTIME_DIR/daemons/net.sock`, through
-//! daemon-serve, so a page or the launcher watches what moves rather
-//! than reading the file each minute.
+//! It serves the record, split by kind, less what the file alone keeps (src/serve.rs), on the
+//! socket systemd holds for it at `$XDG_RUNTIME_DIR/daemons/net.sock`, through daemon-serve, so
+//! a page or the launcher watches what moves rather than reading the file each minute.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -189,7 +187,8 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
         if let Some(said) = &met.said {
             eprintln!("{said}");
         }
-        let televisions = tvs.ask(&heard, &at_home, met.away);
+        // Stamped first, so an act ending while the TVs are asked outlasts this round.
+        let (tvs_asked, televisions) = (time::now(), tvs.ask(&heard, &at_home, met.away));
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
@@ -233,7 +232,7 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
         if let Some(said) = record.keep(&(written + "\n")) {
             eprintln!("{said}");
         }
-        held.network(&network);
+        held.round(&network, tvs_asked);
         thread::sleep(EVERY);
     }
 }

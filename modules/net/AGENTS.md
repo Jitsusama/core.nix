@@ -244,7 +244,10 @@ opens itself, which never took a proxy.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. The first look after it wakes and the
+  app costs an ask or two. Such a look makes, in what's left of it, the
+  asks a sweep cut short left, and every sixtieth asks the apps it
+  answered as its own too; it asks nothing else. The first look after
+  it wakes and the
   sixtieth look since ask after every app net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
   it first says it has none, or while it owns to none and holds only
@@ -293,7 +296,10 @@ opens itself, which never took a proxy.
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
-  `apps` stay those the last look found through such a minute. A TV
+  `apps` stay those the last look answered as apps through five failed
+  looks in a row, and are none after. Such a minute reads as an input
+  does: the Apps row says nothing beside it, and each app is offered
+  to open alone. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -443,7 +449,10 @@ or standby, as it says it while answering, its apps, and its volume,
 remote and input keys, each a word `press` takes. Its apps are those it
 answered as an app at a look, named from `src/television/apps.txt`,
 with the one on its screen; never an ask a slow or refusing TV left to
-make again, which a sweep cut short holds. A set point's bounds are what
+make again, which a sweep cut short holds. One it answered leaves them
+once an ask of it is refused by a 4xx not meaning later, or answered
+with what isn't an app's page, and at the hourly look once its ask fails at all;
+it's asked again, and back the look it answers. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
@@ -489,7 +498,7 @@ itself, since the kit's ending holds no answer a command writes, and
 journals its line, so a standby that pressed nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps what the round said, and one that answered nothing is
+hear it at keeps all the round said, its power too, and one that answered nothing is
 served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
@@ -568,10 +577,13 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
-`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
-was heard taking it or saying standby, which a wake to a TV with no
-address, or a TV in standby answering nothing, can't be) under
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`, by
+the TV's own page, giving its hardware address, saying on) and
+`net.powered/1` (`device`, `power`, `sent`, `heard`: its own page saying
+on after a wake or standby where nothing was pressed, or answering on
+the connection its key went over, which says it answered, not that it
+took the key; a wake to a TV with no address, or a TV in standby
+answering nothing, can't be heard) under
 `--json`. Power sets where the power key only toggles: on is a wake,
 and standby presses the key only while the TV's own page, asked now
 and again once where unanswered, gives its hardware address and says

@@ -277,17 +277,22 @@ QtObject {
             Marks.tone({ kind: "wants", now: false, hushed: true }), "muted");
         expect("a hushed want needed now is still the alert",
             Marks.tone({ kind: "wants", now: true, hushed: true }), "alert");
-        // A program's want is hushed but for a notice of its to Joel, one the
-        // notices daemon says chimes, unread since he was last in its window.
+        // A program's want is hushed but for a notice of its for Joel, one the
+        // notices daemon says chimes or is a reply in a thread he follows,
+        // unread since he was last in its window.
         const notice = (at, more) => Object.assign({ app: "Slack", at: at, chimes: true,
-            read: false }, more);
+            followed: false, read: false }, more);
         expect("one to him, unread since he was in its window, waits",
-            Marks.toHim([notice(200)], "slack", 100), true);
+            Marks.forHim([notice(200)], "slack", 100), true);
+        expect("so does a reply in a thread he follows, which makes no sound",
+            Marks.forHim([notice(200, { chimes: false, followed: true })], "slack", 100), true);
         expect("nor one read, one from before he was there, nor one only counted",
-            Marks.toHim([notice(200, { read: true }), notice(50),
+            Marks.forHim([notice(200, { read: true }), notice(50),
+                notice(200, { followed: true, read: true }),
+                notice(50, { chimes: false, followed: true }),
                 notice(200, { chimes: false })], "slack", 100), false);
         expect("nor another program's",
-            Marks.toHim([notice(200, { app: "Mail" })], "slack", 100), false);
+            Marks.forHim([notice(200, { app: "Mail" })], "slack", 100), false);
 
         // Something on air that goes stays a while, muted, where it was, so
         // a camera let go is still seen to have been on; left on or

@@ -56,6 +56,9 @@ AGENTS_POLICER = 1300
 # leave there: a few stray packets, where a hundredth of a 10 MB download is 100 kB.
 PAST_CAP = "bulk past the cap"
 PAST_CAP_MOST = 15_000
+# The flag the client's stand-in calls-heard says a call is on by: agents' cap holds only while
+# a call may be on, so a check of where agents' downloads land raises it.
+CALL_FLAG = "/run/call-is-on"
 # The most bursts, a second or so each, a call may take to read as one inside a typed hold.
 CALL_TRIES = 5
 # The machines' own programs, for units systemd-run makes: a system unit's
@@ -135,6 +138,17 @@ class Connection:
     def datagrams(self, port: int, n: int = 300, to: str | None = None) -> str:
         """Give a script sending small datagrams to a port, at the server unless told."""
         return f"for i in {{1..{n}}}; do echo x > /dev/udp/{to or self.far}/{port}; done"
+
+    def in_a_call(self, ifb: str, check: Callable[[], None]) -> None:
+        """Run a check of agents' downloads on an IFB with a call on, once their cap holds."""
+        capped = f"tc filter show dev {ifb} parent 1: | grep -q 'classid {AGENTS_DOWN_CLASS}'"
+        self.client.succeed(f"touch {CALL_FLAG}")
+        try:
+            self.client.wait_until_succeeds(capped, timeout=SHAPING)
+            check()
+        finally:
+            self.client.succeed(f"rm -f {CALL_FLAG}")
+            self.client.wait_until_fails(capped, timeout=SHAPING)
 
     def qdiscs(self, dev: str) -> list[Json]:
         """Give the client's queues on a device, with their counts."""
@@ -407,7 +421,10 @@ def test_jobs(connection: Connection) -> None:
         if "counter" in e
     )
     assert counted > 0, f"no bulk packet arrived marked CS1: {rules}"
-    connection.lands("bulk", "jobs.slice", connection.download, dev=connection.ifb("eth1"))
+    ifb = connection.ifb("eth1")
+    connection.in_a_call(
+        ifb, lambda: connection.lands("bulk", "jobs.slice", connection.download, dev=ifb)
+    )
     connection.lands("bulk", "background.slice", connection.datagrams(9000))
 
 
@@ -456,9 +473,13 @@ def test_guest(connection: Connection) -> None:
         return send
 
     connection.reaches("bulk", "a guest", guest(connection.upload), "eth1", LEAST_TRANSFER)
-    connection.reaches(
-        "bulk", "a guest", guest(connection.download), connection.ifb("eth1"), LEAST_TRANSFER
-    )
+    ifb = connection.ifb("eth1")
+
+    def downloads() -> None:
+        """Check that what the guest downloads lands in bulk, held to agents' cap."""
+        connection.reaches("bulk", "a guest", guest(connection.download), ifb, LEAST_TRANSFER)
+
+    connection.in_a_call(ifb, downloads)
     client.succeed("nft delete table ip guest", "ip link delete vethguest", "ip netns delete guest")
 
 
@@ -840,7 +861,7 @@ def test_tunnel(tunnel: Connection) -> None:
     client.succeed("nft list counter inet shaper relayvpn | grep -Eq 'bytes [0-9]{7,}'")
     inner_down = f"exec 3<>/dev/tcp/10.9.0.2/5202; {BIN}/cat <&3 > /dev/null"
     back = tunnel.ifb("wg0")
-    tunnel.lands("bulk", "jobs.slice", inner_down, dev=back)
+    tunnel.in_a_call(back, lambda: tunnel.lands("bulk", "jobs.slice", inner_down, dev=back))
     tunnel.lands("best effort", "app.slice", inner_down, dev=back)
 
 
@@ -932,7 +953,10 @@ def test_replug(replugged: Replugged) -> None:
         "nft list set inet shaper uplinks | grep -q eth2", timeout=SHAPING
     )
     connection.lands("bulk", "jobs.slice", connection.upload, dev="eth2")
-    connection.lands("bulk", "jobs.slice", connection.download, dev=replugged.plugged_ifb)
+    plugged = replugged.plugged_ifb
+    connection.in_a_call(
+        plugged, lambda: connection.lands("bulk", "jobs.slice", connection.download, dev=plugged)
+    )
 
 
 def restart_keeps_the_queues(on_eth2: Connection) -> None:

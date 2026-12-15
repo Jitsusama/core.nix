@@ -9,6 +9,11 @@ use super::*;
 /// Time enough for any made-up TV's answers.
 const AMPLE: Duration = Duration::from_secs(60);
 
+/// The ids `names`, as a screen holds them.
+fn owned(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
 #[test]
 fn an_apps_page_saying_another_app_or_an_unsayable_name_is_no_app() {
     // The TV gives the same page at each ask, so it says no app of the
@@ -421,6 +426,64 @@ fn a_tv_owning_apps_owns_them_through_asks_left_to_make_again() {
         "a TV watched on an app stopped owning to its apps as they went a look at a time, \
          so their going waited out the old count"
     );
+    // Each app it answered once leaves its list once the TV says it hasn't it, and `a`, whose
+    // ask broke off, stays until then.
+    assert_eq!(
+        [watched.has, going.has, gone.has],
+        [owned(&["a", "b", "c", "d"]), owned(&["a"]), Vec::new()],
+        "an app the TV said it hasn't stayed among those it answered as apps"
+    );
+}
+
+// A TV woken straight into an app, its first sweep cut short, has asks held to make again
+// while that app holds its screen: they're made in what's left of each look, or Home would
+// list only the few apps that answered in time for the whole of the viewing. One the TV
+// then says it hasn't leaves its own.
+#[test]
+fn a_tv_watched_on_one_app_makes_the_asks_a_cut_short_sweep_left() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let asked = Mutex::new(Vec::new());
+    let last = Screen {
+        showing: Some(app("c", "C", true, true)),
+        running: vec!["c".to_owned()],
+        installed: Some(its_apps()),
+        has: vec!["a".to_owned(), "c".to_owned()],
+        since_swept: 3,
+        owned: true,
+    };
+    let watched = looked(&ids, &last, AMPLE, |id| {
+        asked.lock().expect("the asks were kept").push(id);
+        let on = id == "c";
+        Ok((id != "d").then(|| app(id, &id.to_uppercase(), on, on)))
+    })
+    .expect("the TV answered");
+    assert_eq!(
+        (
+            taken(&asked),
+            watched.showing.as_ref().map(|app| app.id.as_str()),
+            watched.installed.clone(),
+            watched.has.clone(),
+            watched.since_swept
+        ),
+        (
+            vec!["b", "c", "d"],
+            Some("c"),
+            Some(owned(&["a", "b", "c"])),
+            owned(&["a", "b", "c"]),
+            4
+        ),
+        "a look on the same app left the asks held, or kept an app the TV said it hasn't"
+    );
+    let again = looked(&ids, &watched, AMPLE, |id| {
+        asked.lock().expect("the asks were kept").push(id);
+        Ok(Some(app(id, &id.to_uppercase(), id == "c", id == "c")))
+    })
+    .expect("the TV answered");
+    assert_eq!(
+        (taken(&asked), again.has),
+        (vec!["c"], owned(&["a", "b", "c"])),
+        "with no ask held, a look on the same app asked more than its own"
+    );
 }
 
 #[test]
@@ -554,6 +617,11 @@ fn a_slow_tv_carries_a_cut_short_sweep_on_at_the_next_doubling() {
         "apps the TV said it hasn't were held while it found none, those left unasked once \
          it found one weren't, or that look started the hour"
     );
+    assert_eq!(
+        [first.has, second.has, third.has],
+        [Vec::new(), Vec::new(), vec!["k".to_owned()]],
+        "an ask held to make again was listed as an app"
+    );
 }
 
 #[test]
@@ -615,5 +683,81 @@ fn one_answer_among_failures_keeps_every_share_asking() {
         taken(&asked).len(),
         5,
         "one share's failures were counted as every share's"
+    );
+}
+
+/// A TV that answered `a` to `d` as its apps, at `since` looks since its
+/// hourly one, its screen on `showing` if any.
+fn answered_all(since: u32, showing: Option<&str>) -> Screen {
+    Screen {
+        showing: showing.map(|id| app(id, &id.to_uppercase(), true, true)),
+        running: showing.map(str::to_owned).into_iter().collect(),
+        installed: Some(its_apps()),
+        has: its_apps(),
+        since_swept: since,
+        owned: true,
+    }
+}
+
+// An app the TV refuses with a 403 it may give at each ask, as for one it
+// no longer has, leaves the list at once; one met with a 500, which may
+// mean later, stays. Both stay among those it may have, asked again, so
+// the refused one is back the look it answers.
+#[test]
+fn an_app_refused_for_good_leaves_the_list_until_it_answers_again() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let refusing = Mutex::new(true);
+    let ask = |id: &str| match id {
+        "b" if *refusing.lock().expect("held") => Err(format!("{REFUSED}: 403")),
+        "c" => Err(format!("{REFUSED}: 500")),
+        _ => Ok(Some(app(id, &id.to_uppercase(), false, false))),
+    };
+    let refused = looked(&ids, &answered_all(1, None), AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        (refused.installed.clone(), refused.has.clone()),
+        (Some(its_apps()), owned(&["a", "c", "d"])),
+        "an app refused for good stayed listed, or one put off left, or either wasn't kept"
+    );
+    *refusing.lock().expect("held") = false;
+    let back = looked(&ids, &refused, AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        back.has,
+        its_apps(),
+        "an app refused once didn't come back when it answered"
+    );
+}
+
+// An app the TV answered once and fails on at every ask after is listed
+// until the hourly look, which asks each and lists only those it answers:
+// on an input, and while an app holds the screen, whose looks between
+// ask only that app.
+#[test]
+fn an_app_failing_at_every_ask_leaves_the_list_at_the_hourly_look() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let asked = Mutex::new(Vec::new());
+    let ask = |id: &'static str| {
+        asked.lock().expect("held").push(id);
+        match id {
+            "c" => Err(format!("{REFUSED}: 500")),
+            "e" => Ok(None),
+            _ => Ok(Some(app(id, &id.to_uppercase(), id == "a", id == "a"))),
+        }
+    };
+    let mut has = Vec::new();
+    for since in [RESWEEP - 2, RESWEEP - 1] {
+        let input = looked(&ids, &answered_all(since, None), AMPLE, ask).expect("answered");
+        let watched = looked(&ids, &answered_all(since, Some("a")), AMPLE, ask);
+        let watched = watched.expect("the TV answered");
+        has.push((input.has, watched.has, taken(&asked)));
+    }
+    let (kept, every) = (owned(&["a", "b", "d"]), "a a b b c c d d e".split(' '));
+    assert_eq!(
+        has,
+        [
+            (its_apps(), its_apps(), vec!["a", "a", "b", "c", "d"]),
+            (kept.clone(), kept, every.collect::<Vec<_>>())
+        ],
+        "an app failing at every ask outlived the hourly look, or left before it, or a \
+         watched look between asked more than its app"
     );
 }

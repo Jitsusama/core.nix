@@ -50,7 +50,7 @@ impl<S: Store> Shared<S> {
                 bid.person
             ));
         }
-        let held = self.biddings.bid(bid, jiff::Timestamp::now());
+        let held = self.biddings.bid(bid, &from, jiff::Timestamp::now());
         held.map(Response::Bidding)
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }

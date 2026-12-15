@@ -83,6 +83,20 @@ feed speaks.
   its own clock. A log made in the moments before a pass, in a folder
   the walks had settled, can wait a pass. The key is left out until a
   read has been whole, by a watch on hold and by an older watch.
+  `questsOver` holds the same four spans for each quest that spent
+  this month, or in the last seven days, by its whole id: the sum of
+  what each session spent while it had that quest loaded, a run's
+  agents with the session that started them, whatever the sessions'
+  ids. A cell outlives its sessions, so a reader takes a cell's spend
+  there by its quest; by its newest session's id it read that
+  session's alone. It is the quest's own spend and none of a quest
+  under it. Spend on no quest is no quest's, so the quests' sum can
+  be under the sessions': a session is on the quest its log last
+  named, and until it names one on the quest whose workspace it
+  began in, or on none. `questsOverNames` says `month` and is read as
+  `sessionsOverNames` is, of quests whose sessions' logs this watch
+  reads; a watch on hold holds `questsOver` empty and leaves the
+  names' key out.
   Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach

@@ -45,7 +45,7 @@ impl Asking {
             Asking::Room => ("measure", "measures", "measure of"),
             Asking::Place => ("lookup", "looks up", "lookup of"),
             Asking::Open => (
-                "lookup as a writer's open file",
+                "lookup",
                 "looks up a writer's open file",
                 "lookup of a writer's open file",
             ),
@@ -92,6 +92,18 @@ impl Out {
         Out { asking, ..self }
     }
 
+    /// Its path as a line that opens with it names it. A writer's
+    /// file is said as one before its name: the name is the
+    /// writer's to give, and first on the line, its words read as
+    /// the guard's own.
+    fn named(&self) -> String {
+        let path = crate::said(&self.path);
+        match self.asking {
+            Asking::Open => format!("a writer's open file {path}"),
+            Asking::Room | Asking::Place | Asking::Write => path,
+        }
+    }
+
     /// What a beat that finds it out at `now` says of it: the second
     /// to, and no other. Said by none, a guard whose beats don't
     /// measure a disk for as long as it doesn't answer had no line
@@ -111,7 +123,7 @@ impl Out {
         // Its path is worked out for a line alone, here and where it
         // returns: nearly every asking is said nothing of.
         (self.found == 2).then(|| {
-            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
+            let (path, lasted) = (self.named(), span(now - self.since));
             format!(
                 "{WARNING_LEVEL}disk-guard: {path} hasn't answered a {asked} for \
                  {lasted}; until it does {waits}"
@@ -160,7 +172,7 @@ impl Out {
     pub(super) fn answered(self, now: f64, failed: Option<&io::Error>) -> Option<String> {
         let asked = self.asking.words().0;
         (self.found >= 2).then(|| {
-            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
+            let (path, lasted) = (self.named(), span(now - self.since));
             match failed {
                 None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
                 Some(why) => format!(
@@ -211,7 +223,11 @@ impl Out {
     /// kind, beside the silent disk or of it. Said of a measure a
     /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
-    /// of a step held beside it.
+    /// of a step held beside it. A writer's open file is under no
+    /// disk by its name, so every writer's file asked while this
+    /// is out shares a plain line and a warning, each naming the
+    /// first asked then: the last word may name a file that
+    /// answered, or another writer's.
     pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let warns = now - self.since >= MET;
         let onto = match asking {
@@ -602,7 +618,9 @@ mod tests {
         let failed = out.answered(150.0, Some(&io::Error::other("stale")));
         let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
         let open = (file, Asking::Open);
-        let follows = [100.5, 100.6, 103.0].map(|now| heartbeats.followed(open, now));
+        let other = (Path::new("/data/other"), Asking::Open);
+        let asks = [(open, 100.5), (open, 100.6), (open, 103.0), (other, 104.0)];
+        let follows = asks.map(|(asked, now)| heartbeats.followed(asked, now));
         let warns = crate::WARNING_LEVEL;
         let idle = "the guard does nothing, and its status goes unstamped";
         assert_eq!(
@@ -611,14 +629,14 @@ mod tests {
                 [
                     None,
                     Some(format!(
-                        "{warns}disk-guard: /data/log (deleted) hasn't answered a lookup as \
-                         a writer's open file for 40 s; until it does the guard's steps \
-                         wait on it, and its status goes unstamped"
+                        "{warns}disk-guard: a writer's open file /data/log (deleted) \
+                         hasn't answered a lookup for 40 s; until it does the guard's \
+                         steps wait on it, and its status goes unstamped"
                     ))
                 ],
                 Some(format!(
-                    "{warns}disk-guard: /data/log (deleted) failed its lookup as a \
-                     writer's open file after 50 s: stale"
+                    "{warns}disk-guard: a writer's open file /data/log (deleted) failed \
+                     its lookup after 50 s: stale"
                 )),
                 [
                     Some(format!(
@@ -632,11 +650,13 @@ mod tests {
                          for 3 s, and the step now looks up a writer's open file \
                          /data/log (deleted): while neither answers {idle}"
                     )),
+                    None
                 ]
             ),
-            "a writer's open file the step is out looking up wasn't named as one; or \
-             one whose name lies under the heartbeat's silent disk was said as under \
-             it, or said twice before the disk was warned of"
+            "a writer's open file the step is out looking up wasn't named as one \
+             before its name; or one whose name lies under the heartbeat's silent \
+             disk was said as under it, or said twice before the disk was warned \
+             of; or a second file of the walk was said after the warning"
         );
         assert!(
             run.is_some_and(|run| run.ends_with(
@@ -734,6 +754,8 @@ mod tests {
         let asked = || Out::asked(odd, 100.0, By::Step).of(Asking::Place);
         let twice = |out: &mut Out| [out.unanswered(110.0), out.unanswered(140.0)];
         let (mut out, mut failed, mut run) = (asked(), asked(), asked());
+        let mut open = asked().of(Asking::Open);
+        let opened = twice(&mut open)[1].take();
         let unanswered = twice(&mut out)[1].take();
         let _ = twice(&mut failed);
         let _ = run.unanswered(110.0);
@@ -749,6 +771,8 @@ mod tests {
             kept.back(150.0),
             silent.followed((Path::new("/home"), Asking::Room), 103.0),
             beside.followed((odd, Asking::Place), 103.0),
+            opened,
+            open.answered(150.0, None),
         ];
         let whole = |line: &Option<String>| {
             let line = line.as_deref().unwrap_or_default();
@@ -756,12 +780,13 @@ mod tests {
         };
         assert_eq!(
             lines.each_ref().map(whole),
-            [true; 7],
+            [true; 9],
             "a folder whose name holds a line break was named as it is, or not at \
              all: by the second beat to find it out, by a beat that names a run, as \
              it answered, as it failed, as the heartbeat's thread came back from a \
              write there, or by a step that went out behind a measure of it or \
-             looking it up: {lines:?}"
+             looking it up; or a writer's open file so named was, by the second \
+             beat or as it answered: {lines:?}"
         );
     }
 }
