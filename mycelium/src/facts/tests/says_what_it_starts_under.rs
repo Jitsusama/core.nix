@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::super::{Sources, measure};
+use super::super::{Sources, SystemFiles, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
 /// A commit, whole.
@@ -23,8 +23,13 @@ fn profile(home: &Path) -> PathBuf {
 /// What is measured of a machine whose harness's profile is
 /// `profile`.
 fn a_machine_whose_profile_is(profile: &Path) -> Sources {
-    let _ = profile;
-    Sources::nowhere()
+    Sources {
+        system: SystemFiles {
+            harness: profile.to_owned(),
+            ..SystemFiles::nowhere()
+        },
+        ..Sources::nowhere()
+    }
 }
 
 /// A build under `home` named `name`, which names `commit` as the
