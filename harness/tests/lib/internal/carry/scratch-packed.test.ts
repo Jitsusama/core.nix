@@ -13,13 +13,13 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { writeHandover } from "../../../../lib/internal/carry/handover.ts";
 import {
 	packedBeside,
 	packScratch,
 	scratchArchiveOf,
 } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { cacheWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
-import { writeWhole } from "../../../../lib/internal/write-whole.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
 
@@ -69,13 +69,27 @@ describe("the archive a carry packs of its quest's scratch", () => {
 	it("is read by whoever reads the done file written beside it", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md", "what was read\n");
-		writeWhole(join(at.into, `${SESSION}.done.json`), "{}\n");
-		const readBy = (name: string): string =>
-			(statSync(join(at.into, name)).mode & 0o777).toString(8);
+		const readBy = (file: string): string =>
+			(statSync(file).mode & 0o777).toString(8);
+		// The umask is set here, to one that leaves a group everything: one
+		// of 077 would have every mode read alike, the owner's alone.
+		const umask = process.umask(0o007);
+		try {
+			const done = writeHandover(at.into, {
+				session: SESSION,
+				quest: "QEST-20261215-SCRTCH",
+				cwd: "~/src/app",
+				sessionFile: `${SESSION}.jsonl`,
+				trees: [],
+			});
 
-		await packed(at);
+			await packed(at);
 
-		expect(readBy(NAME)).toBe(readBy(`${SESSION}.done.json`));
+			expect(readBy(done)).toBe("660");
+			expect(readBy(join(at.into, NAME))).toBe(readBy(done));
+		} finally {
+			process.umask(umask);
+		}
 	});
 
 	it("holds each plain file and each folder, an empty one too", async () => {
