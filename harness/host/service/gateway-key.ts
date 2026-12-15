@@ -16,8 +16,9 @@
  * restarts. A host told none, with no key in its environment, fails
  * each request saying which setting names one, and asks the config
  * again at the next, until a command it is told prints a key, which
- * it then keeps until the gateway refuses that key, and asks again
- * then: a machine given its settings after its host started needs no
+ * it then keeps until that command fails or the gateway refuses
+ * that key, and asks again then: a machine given its settings after
+ * its host started needs no
  * second restart, and neither does one that named its command
  * wrongly the first time, whether that one failed or printed
  * something that was no key.
@@ -96,6 +97,13 @@ export interface GatewayKeyOptions {
 	 * go, so the host's journal can say the config is read again.
 	 */
 	refusedLate?: () => void;
+	/**
+	 * Told each time a command told late and kept since fails and is
+	 * let go, so the journal says the config is read again: a host
+	 * that kept a command for days would otherwise leave it with no
+	 * line, and one whose config tells none by then with no reason.
+	 */
+	failedLate?: () => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -136,7 +144,7 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		},
 		options.toldNow,
 		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
-		options.refusedLate,
+		{ refused: options.refusedLate, failed: options.failedLate },
 	);
 	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
@@ -266,9 +274,11 @@ export const NO_TOKEN_COMMAND =
  * named wrongly is mended in the config alone, whether it failed or
  * printed something else. A refusal that lands while a kept command
  * runs lets it go all the same, since the key refused was that
- * command's too. A kept command that fails is let go as well: it
- * brings no key the gateway could refuse, so nothing else would
- * send the host to its config. A refusal says no key, so one that
+ * command's too. A kept command that fails is let go as well,
+ * telling `failed`: it brings no key the gateway could refuse, so
+ * nothing else would send the host to its config. Each is told at
+ * the letting go alone, so a command that keeps failing is said
+ * once. A refusal says no key, so one that
  * comes late, of a key an earlier command printed, lets the command
  * kept since go too, at the cost of one more run. A command told as
  * the host started is the host's until it restarts, refused or not.
@@ -277,7 +287,10 @@ function resolverOf(
 	started: ToldCommand,
 	toldNow: (() => ToldCommand) | undefined,
 	withinMs: number,
-	refusedLate: (() => void) | undefined,
+	letGo: {
+		readonly refused: (() => void) | undefined;
+		readonly failed: (() => void) | undefined;
+	},
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
 	// Whether the host is told its command late: it started told
@@ -290,7 +303,7 @@ function resolverOf(
 	const refused = () => {
 		if (!late || !kept) return;
 		kept = false;
-		refusedLate?.();
+		letGo.refused?.();
 	};
 	const resolve = async () => {
 		// Whether this resolve asks the config: only such a one keeps
@@ -310,7 +323,10 @@ function resolverOf(
 		try {
 			key = await printedBy(program, words, withinMs, late);
 		} catch (error) {
-			if (late) kept = false;
+			if (late && kept) {
+				kept = false;
+				letGo.failed?.();
+			}
 			throw error;
 		}
 		if (asking) kept = true;
@@ -324,7 +340,11 @@ function resolverOf(
  * one word of plain ASCII characters ({@link ONE_WORD}), so what
  * holds a blank, a second line or any other character is no key: a
  * request would carry it in a header its sender refuses before the
- * gateway is asked, and no refusal would let the command go.
+ * gateway is asked, and no refusal would let the command go. Nor
+ * is a word past {@link KEY_AT_MOST} characters, which a gateway
+ * turns away as a header too long and not as a key refused, or one
+ * that opens with an exclamation mark, which pi takes as a command
+ * to run for a key wherever a variable holds it.
  * `readAgain` says the config is read again at the next resolve, for
  * the words of a program that isn't found.
  */
@@ -363,11 +383,16 @@ const UNRESOLVED = "Gateway key could not be resolved";
 /** The longest line of a command's own that a request's failure carries. */
 const SAID_AT_MOST = 200;
 
+/** The most characters a key has: a signed token runs to a thousand or so. */
+const KEY_AT_MOST = 8192;
+
 /**
  * What a key is: one word of ASCII's printing characters, which is
- * all a request's header carries whole.
+ * all a request's header carries whole, {@link KEY_AT_MOST} of them
+ * at most and the first no exclamation mark, as a key from the
+ * environment may open with none either ({@link usable}).
  */
-const ONE_WORD = /^[!-~]+$/u;
+const ONE_WORD = new RegExp(`^(?!!)[!-~]{1,${KEY_AT_MOST}}$`, "u");
 
 /**
  * A character no plain line has: a control, a format character such
@@ -414,9 +439,12 @@ function lastSaid(
  * failure would carry to where a model reads them. `readAgain` says
  * the config is read again at the next resolve, so a program's name
  * mended there needs no restart. `more` says it printed more than a
- * key is: a blank, a second line or a character that isn't plain
- * ASCII. Where it ended well, that is said before any line of its
- * own, which follows as its last.
+ * key is: a blank, a second line, a character that isn't plain
+ * ASCII, a word too long or one that opens with an exclamation
+ * mark. Where it ended well, that is said before any line of its
+ * own, which follows as its last. The words end by whose it is to
+ * run the command by hand: a model reads them too, and would run a
+ * program whose work is printing the key.
  */
 function whyNoKey(
 	command: readonly string[],
@@ -449,7 +477,7 @@ function whyNoKey(
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
 			: more
-				? "printed more than a key, which is one word of plain ASCII characters,"
+				? `printed more than a key, which is one word of at most ${KEY_AT_MOST} plain ASCII characters and opens with no exclamation mark,`
 				: "printed no key";
 	const why =
 		said === undefined
@@ -457,5 +485,5 @@ function whyNoKey(
 			: said === null
 				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
 				: `saying last: ${said}`;
-	return `${named} ${ended} ${why}; run it by hand as the host's user to see`;
+	return `${named} ${ended} ${why}; it is for the person to run by hand, as the host's user, to see why`;
 }
