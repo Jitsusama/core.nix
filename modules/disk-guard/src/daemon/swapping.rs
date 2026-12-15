@@ -111,11 +111,11 @@ impl Guard {
                 let day = read.iter().find(|(place, _)| place == path);
                 day.and_then(|(_, day)| *day)
             };
-            let places: Vec<_> = places
-                .into_iter()
-                .map(|path| (day(&path), path))
-                .map(|(day, path)| (path, day))
-                .collect();
+            let dated = |path: PathBuf| {
+                let day = day(&path);
+                (path, day)
+            };
+            let places: Vec<_> = places.into_iter().map(dated).collect();
             let now = wall_now();
             least.beat(now, places);
             if let (Some(written), Some(said)) = (written.as_mut(), said) {

@@ -102,7 +102,7 @@ fn heartbeat_of(written: &Path) -> Option<f64> {
 // pass at rest asks its disk every second, and a step asks every
 // folder and disk. Its thread reaches its status between them,
 // as it comes to write it, or a beat of a pass's pacer, so two
-// beats running that each meet an asking are no run: named
+// beats that each meet an asking are no run: named
 // there, a disk that answers was warned of. A step with no news
 // writes no status for half a minute and has reached it all the
 // same: counted by the status's stamp, a guard whose steps each
@@ -126,16 +126,16 @@ fn a_step_found_out_at_two_beats_with_its_status_reached_between_is_a_guard_at_w
     guard.beaten.lock().unwrap().asks(40.0, By::Step);
     said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
     let named = format!(
-        "{}disk-guard: the heartbeat's thread found the step out at 2 beats running, \
-         over 30 s, the step's thread reaching neither its status nor a beat of a \
-         pass between them: it is out now on a lookup of /d, for 9 s",
+        "{}disk-guard: the heartbeat's thread found the step out at 2 of its last 2 \
+         beats, over 30 s, the step's thread reaching neither its status nor a beat \
+         of a pass between them: it is out now on a lookup of /d, for 9 s",
         crate::WARNING_LEVEL
     );
     assert_eq!(
         (unwritten, said),
         (true, vec![vec![], vec![], vec![], vec![named]]),
         "the step's second write of its status had news, so the case proves nothing \
-         of one with none; or a step found out at two beats running was named though \
+         of one with none; or a step found out at two beats was named though \
          its thread reached its status between them with no news to write, or a \
          pacer's beat was made between them; or wasn't at the beat after, with \
          neither reached since"

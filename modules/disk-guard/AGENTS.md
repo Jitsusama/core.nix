@@ -2769,32 +2769,34 @@ or launchd, and [`home.nix`][2] the account's.
   named. Held as out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
-  heartbeat's beats running that find the step out, the step's
-  thread reaching neither its status nor a beat of a pass
-  between them, are named as a run, with how long it is and
-  what the step is out on then, though the beat before found
-  another: a step whose folders took seconds each to look up
+  heartbeat's beats that find the step out, the step's thread
+  reaching neither its status nor a beat of a pass between
+  them, are named as a run, with how many of the beats found
+  it so, over how long, and what the step is out on then,
+  though the beat before found another: a step whose folders
+  took seconds each to look up
   reached its status at none of them, with no line of any.
   That thread reaches its status as it comes to write it,
   whether it writes or has no news to, part way through a step
   as at its end, and a beat of a pass as its pacer begins one;
   the status's stamp isn't the measure, since a step with no
   news stamps none for half a minute. A step that fails before
-  it reaches its status counts nothing. A run is named at its
-  second beat, and after at twice the length one was last
-  named at. An asking named only so, gone by the beat after,
+  it reaches its status counts nothing. A run is named at the
+  second beat to find the step out, and after at twice as many
+  as a line was last said at. An asking named only so, gone by
+  the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as
   any. A named run's end is said by the beat that finds the
   step's thread reached either, and timed to that beat from
   the first that found the step out. A beat that finds the
-  step in ends the count of beats running and says nothing:
-  the step is between two askings there, or at a write nothing
-  holds as out, and its thread has reached nothing; counted
-  on, two beats minutes apart that each met an asking were
-  beats running. Nor does it bring the naming back to two
-  beats, which warned of a step in at one beat of three every
-  minute and a half. With either reached between them, the
+  step in is one of the run's beats and says nothing: the step
+  is between two askings there, or at a write nothing holds as
+  out, and its thread has reached nothing. It ends no count:
+  beginning the run anew, it warned of a step in at one beat
+  of three every minute and a half, and where the beats that
+  found the step out had to run on, once in all. With either
+  reached between them, the
   guard is at work, and two beats that each met an asking are
   no run. Other looks
   the step's thread makes are held by nothing, among them:
