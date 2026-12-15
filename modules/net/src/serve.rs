@@ -139,15 +139,21 @@ impl Served {
     /// Serves this round's network and Home's rows of it, keeping the uplink.
     /// A thermostat an act set since the round read it is served as the act
     /// left it, answering as the round found, until a round reads it after.
+    /// It's kept through a round that lists no such device, as one that
+    /// couldn't read eero's record lists none, and given up on a round
+    /// that lists the device with no thermostat, as after a forget.
     pub fn network(&self, network: &Network) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = network.clone();
         held.set.retain(|id, reading| {
-            let found = network.devices.iter_mut().find(|device| &device.id == id);
-            let Some(said) = found.and_then(|device| device.thermostat.as_mut()) else {
+            let Some(device) = network.devices.iter_mut().find(|device| &device.id == id) else {
+                return true;
+            };
+            let Some(said) = device.thermostat.as_mut() else {
                 return false;
             };
-            // A round stamps as it begins and an act after its read-back, so a tie is before.
+            // A round's thermostat read is stamped as it begins and an act's after its
+            // read-back, so a tie is before.
             let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
             if kept {
                 *said = figures(reading, said.answering);
@@ -164,7 +170,10 @@ impl Served {
     }
 
     /// Serves what a done act changed of the device `id`, and Home's rows
-    /// with it, before the act is answered.
+    /// with it, before the act is answered. A thermostat is said answering,
+    /// since it just answered the act. Where the house served now holds no
+    /// such device, or none of the act's kind on it, nothing is served or
+    /// kept, though the act is still answered done, since its write landed.
     pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
