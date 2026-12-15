@@ -37,6 +37,7 @@
 // and a run of its own.
 import QtQuick
 import "ActsSaid.js" as ActsSaid
+import "Ahead.js" as Ahead
 import "Beside.js" as Beside
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
@@ -1843,6 +1844,40 @@ QtObject {
             }
         }
         check(failures, "every laying put off says what it waits on", unsaid.join(" "), "");
+        // Each chord's place kept with rows is drawn ahead once home is,
+        // while the shut card holds home and nothing may see the screen.
+        const aheadCard = { unable: "", opened: false, shut: true, homeHeld: true,
+            shared: false, kept: [{ name: "on", led: false, rows: 7 },
+                { name: "notices", led: true, rows: 0 }, { name: "emoji", led: false, rows: 9 },
+                { name: "asks", led: false, rows: 0 }] };
+        const drawsAhead = change => JSON.stringify(Ahead.places(
+            Object.assign({}, aheadCard, change)));
+        const drawsNone = why => JSON.stringify({ names: [], why: why });
+        check(failures, "a shut card holding home has each place kept with rows drawn ahead",
+            drawsAhead({}), JSON.stringify({ names: ["on", "emoji"], why: "" }));
+        check(failures, "none is where home's own frames didn't come, which says frames don't",
+            drawsAhead({ unable: "home's own frames didn't come" }),
+            drawsNone("home's own frames didn't come"));
+        check(failures, "nor once an opening has drawn the card", drawsAhead({ opened: true }),
+            drawsNone("an opening had drawn the card"));
+        check(failures, "nor under a card that isn't shut", drawsAhead({ shut: false }),
+            drawsNone("the card wasn't shut"));
+        check(failures, "nor where the card doesn't hold home, which it's put back to after",
+            drawsAhead({ homeHeld: false }), drawsNone("home wasn't held"));
+        check(failures, "nor while the screen may be shared, the card being drawn whole",
+            drawsAhead({ shared: true }), drawsNone("the screen may be shared"));
+        check(failures, "and with no place kept with rows it says that",
+            drawsAhead({ kept: [{ name: "notices", led: true, rows: 0 }] }),
+            drawsNone("no chord's place was kept with rows"));
+        check(failures, "every place drawn is said by its count alone",
+            Ahead.said({ drawn: 9, of: 9, at: "home", why: "" }),
+            "places drawn ahead after home, 9 of 9");
+        check(failures, "a drawing cut short says at which place and by what",
+            Ahead.said({ drawn: 4, of: 9, at: "emoji", why: "by an opening" }),
+            "places drawn ahead after home, 4 of 9, cut short at emoji by an opening");
+        check(failures, "and none due says why",
+            Ahead.said({ drawn: 0, of: 0, at: "", why: "the screen may be shared" }),
+            "places drawn ahead after home, none, as the screen may be shared");
         // A run of notices is laid within two seconds and a half of its
         // first, not when it goes quiet: an ask after that leaves the try
         // already waited for to run. Asks come here every 300 ms from
