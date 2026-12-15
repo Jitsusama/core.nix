@@ -532,6 +532,53 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
     }
 }
 
+// Where its error output is a journal's, as under the unit a maker's
+// program runs in, each refusal of the command's own is one line
+// the journal keeps as an error, and ends on its call.
+#[test]
+fn made_marks_its_own_refusals_errors_where_a_journal_reads_them() {
+    use std::os::unix::fs::MetadataExt as _;
+    let home = tempfile::tempdir().expect("a home");
+    for (words, call) in [
+        (&["made", "-h", "stopped", "--by", BY][..], TAUGHT),
+        (&["made", "tern-place", "stopped", "--by"][..], JOINED),
+    ] {
+        let journal = home.path().join("journal");
+        let stream = std::fs::File::create(&journal).expect("a journal");
+        let facts = stream.metadata().expect("its facts");
+        let ended = mycelium(home.path(), words)
+            .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
+            .stdout(Stdio::piped())
+            .stderr(stream)
+            .output()
+            .expect("the command runs");
+        let said = std::fs::read_to_string(&journal).expect("what it said");
+        assert_eq!(
+            ended.status.code(),
+            Some(64),
+            "{words:?} is no call: {said}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&ended.stdout),
+            "",
+            "{words:?} prints nothing"
+        );
+        assert_eq!(
+            said.lines().count(),
+            1,
+            "{words:?} is refused in one line: {said}"
+        );
+        assert!(
+            said.starts_with("<3>mycelium: "),
+            "{words:?}: marked an error, as the journal reads one: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(call),
+            "{words:?}: and ends on the call, whole: {said}"
+        );
+    }
+}
+
 // Written bare, a dash before letters that are not all short flags
 // of the command's is a place, and so is a long word the command
 // has no flag of: the node is asked a word of it, with whose words
