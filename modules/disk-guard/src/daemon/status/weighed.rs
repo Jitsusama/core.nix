@@ -99,6 +99,47 @@ fn a_steps_word_and_a_beats_are_weighed_by_the_order_of_their_measures() {
     );
 }
 
+// A step writes more than once, as a pass begins and ends and at
+// its own end, each time its own row anew against what the write
+// before left the beats: what the first weighed, the second keeps.
+// A read in the midst of the beats' outage moves where the outage
+// began past that read, or every write after a later failure dates
+// it later still; and a row that takes the beats' later failure
+// keeps its place, or the write after puts the older reason back.
+#[test]
+fn a_steps_second_write_keeps_what_its_first_weighed() {
+    let twice = |mine: fn() -> FilesystemStatus, beat: FilesystemStatus, later: Option<u32>| {
+        let mut written = mine();
+        written.heeds(&beat, 100.0, None);
+        // A beat that fails again between the two writes.
+        if let (Some(later), Some(said)) = (later, written.unmeasured.as_mut()) {
+            said.last = at(later);
+        }
+        let mut again = mine();
+        again.heeds(&written, 100.0, None);
+        again.unmeasured.map(|said| (said.since, said.why))
+    };
+    let why = |last: u32| format!("failed at {last}");
+    assert_eq!(
+        [
+            twice(
+                || row(500, 70, None),
+                row(400, 50, Some((60, 90))),
+                Some(95)
+            ),
+            twice(
+                || row(500, 5, Some((20, 60))),
+                row(400, 5, Some((30, 70))),
+                None
+            ),
+        ],
+        [Some((90.0, why(90))), Some((20.0, why(70)))],
+        "a step's second write dates an outage its read came in the midst of later \
+         than its first did, after a beat that failed again; or says an older reason \
+         than the beats' later failure its first write took"
+    );
+}
+
 // A step whose read ended the outage the beats found first begins
 // the next with what its own measure said of how the disk fills: the
 // beats' own was set aside before a measure that read.
@@ -223,22 +264,27 @@ fn a_clock_set_back_between_two_measures_misorders_nothing() {
 }
 
 // A row that takes a beat's worse band says no longer that its last
-// pass found nothing left: that pass ran in the milder band. One
-// that takes a band no worse says it still.
+// pass found nothing left: that pass ran in the milder band. Nor
+// does it say its passes wait for the writers' hold, which a nearly
+// full disk doesn't. One that takes a band no worse says both still.
 #[test]
 fn a_row_that_takes_a_beats_worse_band_no_longer_says_its_pass_found_nothing_left() {
     let took = |band: Band| {
         let mut mine = row(500, 5, None);
-        mine.exhausted = true;
+        (mine.exhausted, mine.held, mine.waiting) = (true, true, true);
         let mut beat = row(40, 50, None);
         beat.band = band;
         mine.heeds(&beat, 100.0, None);
-        (mine.band, mine.free, mine.exhausted)
+        (mine.band, mine.free, mine.exhausted, mine.waiting)
     };
     assert_eq!(
         [took(Band::CriticallyFull), took(Band::Healthy)],
-        [(Band::CriticallyFull, 40, false), (Band::Healthy, 40, true)],
+        [
+            (Band::CriticallyFull, 40, false, false),
+            (Band::Healthy, 40, true, true)
+        ],
         "a row didn't take the band and the room a beat read after its own, or says \
-         still that a pass found nothing left in a worse band, or no longer in its own"
+         still that a pass found nothing left or waits for a hold in a worse band, or \
+         no longer in its own"
     );
 }

@@ -587,8 +587,9 @@ impl Guard {
         Box::new(move || {
             let now = wall_now();
             // A beat that finds the status in other hands leaves it to
-            // them: a step writing it stamps it, and behind a beat
-            // whose disk won't answer a pass's own would never end.
+            // them: behind a beat whose disk won't answer, a pass's
+            // own would wait at its first with nothing cleared. Its
+            // step waits for the status all the same as the pass ends.
             let mut beaten = match beaten.try_lock() {
                 Ok(beaten) => beaten,
                 Err(TryLockError::Poisoned(left)) => left.into_inner(),

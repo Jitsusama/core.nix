@@ -2613,6 +2613,11 @@ or launchd, and [`home.nix`][2] the account's.
   only once a beat or a step fails. A beat that finds the status in
   other hands, a step writing it or another beat measuring, gives
   way and writes nothing, the next coming ten or thirty seconds on.
+  A step gives way to none: behind a heartbeat held by a disk that
+  won't answer, a pass clears on, its own beats giving way and
+  stamping nothing, and its step waits for the status as the pass
+  ends, before the journal has its line, until that measure
+  returns.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The
@@ -2622,7 +2627,11 @@ or launchd, and [`home.nix`][2] the account's.
   set aside again after an outage of any length, and one set
   forward drops it at once; and the journal dates a step's outage by
   the steps alone, so its line may say an earlier beginning than
-  the status does. The guard says the failure as a warning
+  the status does, or a later one, and of an outage only the beats
+  saw it says nothing. The desktop is told from the step's own
+  word, before the beats' is heeded, so a notice the status file
+  holds for a band a beat read reaches no desktop while the step
+  can't measure. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
