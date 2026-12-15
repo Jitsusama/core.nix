@@ -91,8 +91,8 @@ impl<Out: Write> Window<Out> {
             let left = self.by == By::Outside && self.opening.take().is_some();
             if left {
                 // No key of his left it unopened, so what he typed
-                // as the two asks came is nobody's to its end.
-                self.modes.called_off();
+                // as the two asks came is nobody's to its end, as
+                // at a cell shown from outside.
                 self.modes.opened_unnamed(Instant::now());
             }
             if left || self.sought().is_some() {
