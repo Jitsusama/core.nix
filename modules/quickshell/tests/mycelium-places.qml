@@ -93,15 +93,32 @@ ShellRoot {
     // telling straight after that answer, "" for none: the unread mark and then its
     // count, as the daemon says a figure it reads only once the place is watched. By the
     // record's key, `[first, then]`. Spec is served without its step, so it's drawn as
-    // served, until a case has the launcher's own row lent for it.
+    // served, until a case has the launcher's own row lent for it. A row saying the mark
+    // is served as the daemon serves one unread: under another mark, muted, with no graph.
     readonly property var saidAt: ({})
+    readonly property var wornUnread: ({ glyph: "agent", hue: "muted" })
     function saying(key) {
         const one = record(key);
         const side = { side: [{ said: saidAt[key][0] }] };
         const stepped = one.row.place === "mycelium" || waits?.lent === true;
-        return Object.assign({}, one, {
-            row: Object.assign({}, one.row, side, stepped ? {} : { acts: [] })
-        });
+        const row = Object.assign({}, one.row, side, stepped ? {} : { acts: [] });
+        if (saidAt[key][0] === "\u2026") {
+            delete row.graph;
+            Object.assign(row, wornUnread);
+        }
+        return Object.assign({}, one, { row: row });
+    }
+    // What a row wears beside its side, as one line: its mark, its hue and its graph's
+    // shape. `lookServed` is the waiting row's as the seam serves it read, and
+    // `lookUnread` its look served unread.
+    function lookOf(glyph, hue, graph) {
+        return [glyph, hue, graph?.shape ?? "no graph"].join(" ");
+    }
+    readonly property string lookUnread: lookOf(Theme.glyph[wornUnread.glyph], wornUnread.hue,
+        null)
+    function lookServed() {
+        const row = record(waits.key).row;
+        return lookOf(Theme.glyph[row.glyph], row.hue, row.graph);
     }
     // What the daemon tells straight after its whole answer to the watch of `ask`.
     function toldAfter(ask) {
@@ -182,9 +199,10 @@ ShellRoot {
             return;
         const row = named(waits.top ? places.rows() : places.rowsOf("health"), waits.name);
         const read = [row?.side ?? null, Showing.stillRead([], [row])];
+        const look = lookOf(row?.glyph, row?.hue, row?.graph);
         const last = drew[drew.length - 1];
-        if (last === undefined || last[0] !== read[0] || last[1] !== read[1])
-            drew.push(read.concat([Date.now()]));
+        if (last === undefined || last[0] !== read[0] || last[1] !== read[1] || last[3] !== look)
+            drew.push(read.concat([Date.now(), look]));
         const ready = places.watched.health;
         if (read[1] && !waits.top && apart === "")
             root.apart = String(ready.thing(ready.served(waits.key), waits.key, {})?.side);
@@ -193,6 +211,12 @@ ShellRoot {
     function sides() {
         return [drew.map(one => one[0]).filter((side, at, all) => side !== all[at - 1]),
             drew.some(one => one[1])];
+    }
+    // Each look it wore in turn, and each it wore while its side waited.
+    function looks() {
+        const turns = all => all.filter((look, at) => look !== all[at - 1]);
+        return [turns(drew.map(one => one[3])),
+            turns(drew.filter(one => one[1]).map(one => one[3]))];
     }
     // The row's place watched no more, the launcher shut for the top and Health left for
     // the machine's page, and watched again once its watch has ended, a case then waiting
@@ -233,6 +257,8 @@ ShellRoot {
         Expect.same(`${waits.as} keeps the side it last drew through an unread first answer,`
             + " and its figure is drawn as if first, the mark never",
             sides(), [["257", "19+"], true]);
+        Expect.same(`and ${waits.as} wears its mark, hue and graph throughout, the unread`
+            + " row's never drawn", looks(), [[lookServed()], [lookServed()]]);
         saidAt[waits.key] = ["\u2026", ""];
         again("the mark, no figure come");
     }
@@ -248,6 +274,8 @@ ShellRoot {
             return;
         Expect.same(`with no figure the last of ${waits.as} stands for the wait, then the mark`
             + " does", sides(), [["19+", "\u2026"], true]);
+        Expect.same(`and ${waits.as} wears what it wore for the wait, then the unread row's`
+            + " whole", looks(), [[lookServed(), lookUnread], [lookServed()]]);
         const kept = drew.find(one => one[1])[2];
         const marked = drew[drew.length - 1][2];
         Expect.expect("and the mark is drawn no sooner than the wait",

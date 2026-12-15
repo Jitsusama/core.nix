@@ -112,6 +112,39 @@ QtObject {
         Expect.same("a second answer begins no wait of its own: the mark stands from the first's",
             watched(null, [[first, unread], [first + 60, unread], [first + 120, null]]),
             [["", 120], ["", 60], ["\u2026", 0]]);
+        // What a row draws with its side, its mark, hue, graph and note, waits with it: held
+        // alone, Health's words stood while its mark, colour and strip went and came back
+        // with the figure (B3QV1X, 2026-12-15). Each step says which of the two it drew
+        // and its side.
+        const ill = { glyph: "caution", hue: "alert", graph: { shape: "strip" }, note: "" };
+        const unsaid = { glyph: "agent", hue: "muted", note: "" };
+        const looked = (held, steps) => {
+            const rows = FirstRead.unwatched();
+            if (held !== null) {
+                FirstRead.drawn(rows, "health", side(held), 0, ill);
+            }
+            FirstRead.begun(rows);
+            return steps.map(([now, served]) => {
+                if (served !== null) {
+                    FirstRead.heard(rows, now);
+                }
+                const figure = served !== null && served !== unread;
+                const drew = FirstRead.drawn(rows, "health", served ?? unread, now,
+                    figure ? ill : unsaid);
+                const which = drew.parts === ill ? "ill"
+                    : drew.parts === unsaid ? "unsaid" : "none";
+                return `${which} ${drew.items.map(one => one.said).join(" ")}`;
+            });
+        };
+        Expect.same("a row keeps the mark, hue, graph and note it drew with the side it keeps:"
+            + " none changes where the figure comes inside the wait",
+            looked("257", [[first, unread], [first + 20, side("19+")]]), ["ill 257", "ill 19+"]);
+        Expect.same("with no figure all stand as drawn for the wait, then the unread row whole",
+            looked("257", [[first, unread], [first + 119, null], [first + 120, null],
+                [first + 200, null]]), ["ill 257", "ill 257", "unsaid \u2026", "unsaid \u2026"]);
+        Expect.same("a row that drew nothing before is drawn as served but for its side, held"
+            + " empty", looked(null, [[first, unread], [first + 20, side("19+")]]),
+            ["unsaid ", "ill 19+"]);
         const again = FirstRead.unwatched();
         FirstRead.heard(again, first);
         FirstRead.drawn(again, "health", side("257"), first);
