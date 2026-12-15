@@ -92,6 +92,26 @@ it("takes a thermostat that didn't answer as not answering, whatever its block l
   assert.ok(is.kind === "thermostat" && !is.answering);
 });
 
+// net's watch hears records in key order, which may put a console before a thermostat or between
+// it and a TV, so the places on the network keep the order told, whatever their kinds.
+it("keeps the places on the network in the order net tells them, whatever their kinds", () => {
+  const hall = RECORDS.filter((each) => each["id"] === HALL);
+  const others = RECORDS.filter((each) => each["id"] !== HALL);
+  assert.equal(hall.length, 1, "the made-up house holds no Hall");
+  const first = house([...CONSOLES, ...RECORDS], AWAY);
+  assert.deepEqual(
+    first.places.map((each) => each.id),
+    [SWITCH, HALL, LIVING, DECK],
+    "a console told first was put after the thermostat and TV",
+  );
+  const between = house([...hall, ...CONSOLES, ...others], AWAY);
+  assert.deepEqual(
+    between.places.map((each) => each.id),
+    [HALL, SWITCH, LIVING, DECK],
+    "a console told between them was put after both",
+  );
+});
+
 it("makes a game console on the network a place by its role, after it those away", () => {
   const read = played();
   assert.deepEqual(
