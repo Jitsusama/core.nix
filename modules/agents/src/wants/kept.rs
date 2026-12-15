@@ -370,15 +370,20 @@ impl Kept {
     }
 
     /// Lets go the asks past `AT_MOST`: those whose session is unheard
-    /// first, which an ended session's stay for good, and among them
-    /// the one asked longest ago, each with the journal's line. One
-    /// whose session is heard is made again of its presence, so it
-    /// costs him nothing and goes unsaid.
+    /// first, which an ended session's stay for good; among them one
+    /// he answered before one he didn't, since an answer let go costs
+    /// him a press when its session is back and an ask let go is off
+    /// his list unmet; and of those the one asked longest ago, each
+    /// with the journal's line. One whose session is heard is made
+    /// again of its presence, so it costs him nothing and goes unsaid.
     fn bounded(&mut self) -> Vec<String> {
         let mut lines = Vec::new();
         while self.asks.len() > AT_MOST {
             let since = |one: &Stood| one.record["since"].as_str().unwrap_or("").to_owned();
-            let first = |at: &usize| (!self.asks[*at].unheard, since(&self.asks[*at]));
+            let first = |at: &usize| {
+                let one = &self.asks[*at];
+                (!one.unheard, one.answer.is_none(), since(one))
+            };
             let Some(oldest) = (0..self.asks.len()).min_by_key(first) else {
                 break;
             };
@@ -1076,18 +1081,46 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// As many asks as are kept at most, of S0 on, each a millisecond
+    /// after the last.
+    fn the_most() -> Vec<Value> {
+        let since = |at: usize| format!("2026-12-15T12:00:00.{at:03}Z");
+        (0..AT_MOST)
+            .map(|at| asks(&format!("S{at}"), &since(at), "aa"))
+            .collect()
+    }
+
+    /// An ask he answered is let go before one he never met: his
+    /// answer costs him a press again, the ask would be off his list.
+    #[test]
+    fn past_the_most_kept_one_he_answered_goes_before_one_he_did_not() {
+        let mut kept = Kept::default();
+        let _ = kept.heard(&the_most(), |_| Heard::Unheard, NOON);
+        let _ = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
+        let answer = json!({"want": "question@2026-12-15T12:00:00.005Z", "value": "yes"});
+        assert!(
+            kept.answered("S5", &answer, NOON + 2),
+            "the answer wasn't kept"
+        );
+        let heard = [asks("SKIFF", "2026-12-15T11:00:00.000Z", "aa")];
+        let lines = kept.heard(&heard, |_| Heard::Unheard, NOON + 3);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains("S5 asked")
+                && lines[0].contains("his answer to it never given"),
+            "the one let go wasn't the ask he answered, said so: {lines:?}"
+        );
+        let stood = kept.standing(heard.to_vec());
+        assert!(
+            stood.iter().any(|one| one["address"] == "S0"),
+            "the oldest ask he never answered was let go ahead of one he answered"
+        );
+    }
+
     #[test]
     fn past_the_most_kept_the_oldest_of_an_unheard_session_is_let_go_and_said() {
         let mut kept = Kept::default();
-        let many: Vec<Value> = (0..AT_MOST)
-            .map(|at| {
-                asks(
-                    &format!("S{at}"),
-                    &format!("2026-12-15T12:00:00.{at:03}Z"),
-                    "aa",
-                )
-            })
-            .collect();
+        let many = the_most();
         let none = kept.heard(&many, |_| Heard::Unheard, NOON);
         let quiet = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
         assert_eq!(
