@@ -476,6 +476,22 @@ def test_a_link_alone_in_a_row_and_a_bands_own_line_are_no_blocks(desk: Page) ->
     assert read(desk, f'<p>{WORDS}</p><div style="{band}">Read on 15 December.</div>') == []
 
 
+def test_a_button_alone_in_a_row_is_a_line_on_the_columns_edge(desk: Page) -> None:
+    """A frame holding one line and no block is a control: on an edge of the column it passes."""
+    button = '<a href="/next" style="padding: 8px 16px; border: 1px solid">Read on</a>'
+    for where in ("flex-start", "center", "flex-end"):
+        row = f'<div style="display: flex; justify-content: {where}">{button}</div>'
+        assert read(desk, f"<p>{WORDS}</p>{row}") == [], where
+    # Set 40 px in from the column's edge it is a second edge, as a line of words is.
+    inset = f'<div style="display: flex; padding-inline-start: 40px">{button}</div>'
+    found = read(desk, f"<p>{WORDS}</p>{inset}")
+    assert len(found) == 1, found
+    assert found[0].startswith('a frame ("Read on") is '), found
+    # A frame that holds a paragraph is a block of the page however short its line.
+    note = f'<div style="display: flex"><div style="border: 1px solid"><p>{CARD}</p></div></div>'
+    assert [line.split(" (")[0] for line in read(desk, f"<p>{WORDS}</p>{note}")] == ["a frame"]
+
+
 def test_a_table_or_a_row_of_drawings_set_in_a_line_is_a_block(desk: Page) -> None:
     """No way of setting a table or a row of drawings in a line frees it from the column."""
     table = TABLE.replace("<table>", '<table style="display: inline-table; inline-size: 400px">')
