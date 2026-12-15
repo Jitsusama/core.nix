@@ -1723,9 +1723,9 @@ describe("spawn into a host", () => {
 		expect(unread).not.toContain("https://changes.tideline.example");
 	});
 
-	// The loader's own words for a file that isn't JSON quote the file
-	// where it broke, a command's words among it.
-	it("says a config that isn't JSON in fixed words, never the file's own", async () => {
+	// JSON's own parser quotes the file where it broke, a command's
+	// words among it, and the report is read by a model.
+	it("says a config that isn't JSON without the file's own words", async () => {
 		const { state } = await questNamed("Alpha");
 		const path = packageConfigPath();
 		mkdirSync(join(path, ".."), { recursive: true });
@@ -1734,7 +1734,7 @@ describe("spawn into a host", () => {
 			await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
 		);
 		expect(report).toContain(
-			`Warning: Could not read package config at ${path}: it isn't JSON; the defaults stand until it is mended\n`,
+			`Warning: Could not parse package config at ${path}: it isn't JSON\n`,
 		);
 		expect(report).not.toContain("kestrel");
 		expect(report).not.toContain("print-key");

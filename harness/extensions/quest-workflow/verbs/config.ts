@@ -528,7 +528,8 @@ function hiddenSaid(
  * for one that never named any. Both are read from the home folder's
  * own config (`own`), as the fence and a host read them, whatever
  * config home pi was started with, so the lines say what those two go
- * by; a host reads the command once, as it starts. The command is
+ * by; a host told a command as it starts keeps it until it restarts,
+ * and one told none reads it at its next request. The command is
  * said by its program and how many words follow, never the words.
  */
 function launcherFactsSaid(own: ConfigLoadResult): string[] {
@@ -563,29 +564,13 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	];
 }
 
-/**
- * That a config didn't load and at which step, in fixed words: the
- * loader's own may quote the file, a command's words among it, and
- * the report is read by a model.
- */
-function unloadedSaid(loaded: ConfigLoadResult & { ok: false }): string {
-	const how = {
-		read: "it couldn't be opened",
-		kind: "it isn't a plain file",
-		empty: "it holds nothing, where a config that names nothing holds {}",
-		parse: "it isn't JSON",
-		envelope: "its root, its version or its sections isn't in the shape read",
-	}[loaded.how ?? "read"];
-	return `Could not read package config at ${loaded.path}: ${how}; the defaults stand until it is mended`;
-}
-
 /** Report the resolved config path and effective values. */
 async function configReport(): Promise<QuestResult> {
 	const configPath = packageConfigPath();
 	const loaded = await loadPackageConfig(configPath);
 	const section = loaded.ok
 		? getSection(loaded.config, QUEST_WORKFLOW_SLUG, parseQuestWorkflowConfig)
-		: { value: {} as QuestWorkflowConfig, warning: unloadedSaid(loaded) };
+		: { value: {} as QuestWorkflowConfig, warning: loaded.error };
 	const summary = summarizeQuestConfig({
 		config: section.value,
 		configPath,
