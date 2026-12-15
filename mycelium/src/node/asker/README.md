@@ -23,3 +23,5 @@ What `../asker.rs` keeps apart from itself:
   declared for it, and dropped of any other, its log saying why.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it.
+- `tests/spoken.rs`: why a pi host's word for its spawner isn't
+  taken, each reason held whole.
