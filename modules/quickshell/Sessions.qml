@@ -362,9 +362,9 @@ Singleton {
     // another was begun beside a first that was begun later too (a
     // council, 2026-12-15); it is listed once its begin has landed
     // (beginLanded). And a listing's answer is for the first as it
-    // stood when asked, which it may stand as no more: shown
-    // meanwhile, its window is the press's answer and nothing more is
-    // begun; another begun since by a later press, this press is
+    // stood when asked, which it may stand as no more: come to run
+    // meanwhile, shown or let go as late (rowsShown), that one is
+    // the press's answer and nothing more is begun; another begun since by a later press, this press is
     // judged anew, beside that one; let go, the listing judges it as
     // it would have, so a press the foot answered with start it again
     // begins it where nothing holds it. Where
@@ -408,8 +408,8 @@ Singleton {
                 return;
             }
             if (root.rowsDue[first.id] === undefined && root.foundRunning(first.id)) {
-                console.info(`sessions: began none for ${press.act}: the one begun before was `
-                    + "shown while what is held here was listed: "
+                console.info(`sessions: began none for ${press.act}: the one begun before came `
+                    + "to run while what is held here was listed: "
                     + Viewers.idSaid(first.id, wordsShown));
                 return;
             }
