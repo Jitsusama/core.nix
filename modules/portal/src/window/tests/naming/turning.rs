@@ -719,20 +719,23 @@ fn a_session_that_ended_and_is_shown_still_is_asked_for_again_from_a_list_and_fr
 #[test]
 fn a_line_said_from_outside_as_the_window_turns_keeps_the_line_of_the_turn() {
     let mut opened = turning_to_the_gate();
-    let (answer, answered) = mpsc::channel();
-    let line = crate::door::Line {
-        words: "nothing else needs you".to_owned(),
-        by: None,
-        at: Instant::now(),
-        answer,
-    };
-    let said = Told::Outside(crate::door::Outside::Say(line));
-    let ended = opened.window.hear(said).expect("it hears");
-    assert_eq!(ended, None, "a line said from outside ended the window");
-    assert_eq!(answered.try_recv(), Ok(Ok(())), "what its caller is told");
     let turns = ["opening Gate on a Room", "Esc leaves it"];
-    let said = ["said from outside", "nothing else needs you"];
-    notes(&opened, &[turns, said].concat());
+    // A second takes the place of the first, and not of the turn's.
+    for words in ["nothing else needs you", "the gate is coming"] {
+        let (answer, answered) = mpsc::channel();
+        let line = crate::door::Line {
+            words: words.to_owned(),
+            by: None,
+            at: Instant::now(),
+            answer,
+        };
+        let said = Told::Outside(crate::door::Outside::Say(line));
+        let ended = opened.window.hear(said).expect("it hears");
+        assert_eq!(ended, None, "a line said from outside ended the window");
+        assert_eq!(answered.try_recv(), Ok(Ok(())), "what its caller is told");
+        let said = ["said from outside", words];
+        notes(&opened, &[turns, said].concat());
+    }
     // And the key it names leaves the turn still.
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(opened.window.opening, None, "Escape left no turn");
