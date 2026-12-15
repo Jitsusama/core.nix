@@ -409,7 +409,13 @@ first, then what it says now, then its entry on the network (`net
 devices NAME`), and that device's page on the network ends its own
 figures with the line back to its place, so each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
-`net.device/1`, null for a device only on the network. Each act is a
+`net.device/1`, null for a device only on the network. Each line names
+the device by its name only where that name finds it again and no
+other: one two devices share, one spelling another device's id or
+address, one opening with a hyphen, one holding a character a terminal
+drops or one past 32 cells is named by its address, or its id where
+another device answers there too (`views::naming`), so a line an agent
+runs whole reaches the device it was read beside. Each act is a
 leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no

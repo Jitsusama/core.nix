@@ -47,7 +47,9 @@ pragma ComponentBehavior: Bound
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Doors.js" as Doors
+import "MeshAddress.js" as MeshAddress
 import "ReadyRows.js" as Ready
 
 Provider {
@@ -145,23 +147,29 @@ Provider {
     // shell's life, it stays where it was pressed and the foot says that
     // Agents is unread, with no way back kept: it landed in Agents' top,
     // itself unread, and said nothing, which read as a door that opened
-    // the wrong place (B3QV1X, 927138b3).
+    // the wrong place (B3QV1X, 927138b3). It answers whether it went, so
+    // Ctrl+], whose way back the launcher keeps, keeps none of a press
+    // that stayed either (Held.js's ofLanding).
     readonly property string unreached: `${Words.name("agents")} ${provider.unread}`
     function through(walk, tagged) {
         const launcher = provider.launcher;
         if (!launcher)
-            return;
+            return false;
         const rows = provider.agents ? walk(provider.agents) : [];
         if (rows.length === 0) {
             console.info("launcher: a door reached no row of Agents");
             launcher.say([["\u21b5", provider.unreached]]);
-            return;
+            return false;
         }
         const came = { held: launcher.held, here: launcher.placeLeft() };
-        launcher.goTo({ trail: ["collection:agents"].concat(rows.map(row =>
-            launcher.steadyId(row))), spot: "" });
+        // The walk ends in the last of them (`onto`), so one pressed inside
+        // Agents, as Its Cell on a landing is, goes on from the steps he
+        // stands on, where it walked from home (B3QV1X, 2026-12-15).
+        launcher.goTo({ trail: ["collection:agents"].concat(rows.slice(0, -1).map(row =>
+            launcher.steadyId(row))), onto: rows[rows.length - 1], spot: "" });
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
+        return true;
     }
 
     // A door's row: named and marked by the words of `id`, saying `items`
@@ -274,6 +282,20 @@ Provider {
         Object.assign(door.returns, says);
         provider.sided(Object.assign({}, Object.assign(door, says)));
     }
+    // A step the launcher kept for a way back lists the row it was last
+    // handed, and a side told while he was elsewhere reached no step: so
+    // back in Machine the door is handed as it stands now, unread until
+    // this watch answers, and no figure of the watch before stands there.
+    // Once the launcher has set its steps, which this follows.
+    onInMachineChanged: {
+        if (provider.inMachine)
+            Qt.callLater(provider.machineHanded);
+    }
+    function machineHanded() {
+        const door = provider.machineDoor;
+        if (door !== null && provider.inMachine)
+            provider.sided(Object.assign({}, door));
+    }
 
     // A repository's Cells, for the repository Code keys `key`: its
     // network's row as Networks says it, or for one whose cells all rest
@@ -299,16 +321,30 @@ Provider {
     // as its cells came to rest. So it is kept unread for `leaving`, and
     // forgotten only where it is still in neither after.
     readonly property var networkLeft: Object.create(null)
-    readonly property int leaving: 1000
+    // Set shorter by the cases alone, so none waits a second out.
+    property int leaving: 1000
     Timer {
         id: left
 
         interval: provider.leaving + provider.leaving / 4
-        onTriggered: provider.repositoriesMoved()
+        // Each repository still stamped is asked for itself: Code asks
+        // only for the one he is in, and a stamp nobody asked about again
+        // stood past its while, so a later passing of that network was
+        // forgotten at its first asking.
+        onTriggered: {
+            for (const key of Object.keys(provider.networkLeft)) {
+                if (provider.inCode)
+                    provider.repositorySays(key);
+                else
+                    delete provider.networkLeft[key];
+            }
+            provider.repositoriesMoved();
+        }
     }
     // Whether the network kept for `key`, in neither place now, is one to
     // forget: both watches have answered, and it was in neither a while
-    // ago too. `now` is the clock's reading.
+    // ago too. `now` is the launcher's own clock's reading (KeyTimes),
+    // which no setting of the clock on the wall stretches or skips.
     function networkGone(key, now) {
         if (![networks, rested].every(ready => ready.link?.answeredThisWatch === true)) {
             delete provider.networkLeft[key];
@@ -330,7 +366,7 @@ Provider {
         const row = moving ?? Doors.networkOf(provider.fresh(rested), key);
         if (row === null) {
             const kept = provider.networkKept[key];
-            if (kept !== undefined && provider.networkGone(key, Date.now())) {
+            if (kept !== undefined && provider.networkGone(key, KeyTimes.now())) {
                 delete provider.networkKept[key];
                 delete provider.networkLeft[key];
                 return null;
@@ -393,7 +429,7 @@ Provider {
     // cell, and is listed after what Return does on its row (`withCell`).
     readonly property string cellVerb: "verb:agent:cell"
     function cellAct(address, name) {
-        const cell = Doors.addressed(address);
+        const cell = MeshAddress.capitals(address);
         if (cell === "" || provider.agents === null)
             return null;
         return provider.thing({
@@ -405,6 +441,7 @@ Provider {
             hue: "action",
             stays: true,
             changes: false,
+            through: true,
             run: () => provider.through(agents => agents.cellWalk(cell, String(name || cell)), true)
         });
     }

@@ -40,8 +40,11 @@ left by a process of that number that was killed, is taken away before it
 is made, and the socket goes as the window ends by itself.
 
 No caller is heard until the window takes shows: one that comes sooner
-waits, and is answered as any other is. As a window ends it holds no
-record, and each watch of it is told its key is gone.
+waits, and is answered as any other is. As a window ends by itself it
+holds no record, and each watch of it is sent that its key is gone. A
+window may end before a watch has read that, and one the system ends
+sends nothing: a watch whose connection ends has lost its window either
+way, and that is the one sure sign of it.
 
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
@@ -102,10 +105,13 @@ isn't made. Its record says so before the ask is answered, so a caller
 that lists it next reads what it was just told. A window that still waits
 for that very cell to come to its node says `opening` too, and opens it
 then; its record names no cell until it does. A window asked for the
-cell it shows while it opens another leaves that one unopened: the cell
-asked for last is the one shown. An ask is answered within five seconds
-or refused as `too-slow`. A `show` may be the first line on its
-connection: no `hello` is owed before it.
+cell it shows while it opens another that an ask began leaves that one
+unopened: of two asks, the cell asked for last is the one shown. An open
+no ask began goes on, his own key's and the window's turn from a session
+that ended alike: the window says `shown` and opens that cell when it
+comes. An ask is answered within five seconds or refused as `too-slow`.
+A `show` may be the first line on its connection: no `hello` is owed
+before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
@@ -164,16 +170,16 @@ is all it can do here, and a session's unfenced command can start one
 through the login's service manager.
 
 A show the window refuses for who asked it is said in the window's
-journal, with the process that asked, the cell it named and why. Each
-reason is said once a minute at most, and the next line of it ends with
-how many like it went unsaid since the last. A caller the window hangs
-up on, and a show refused `busy`, are each said there at that pace too.
-Its field `PORTAL_ASKED` holds the address, and is empty where the ask
-named no cell as a cell is named. A window whose own process carries one
+journal, with the process that asked, the cell it named and why. Its
+field `PORTAL_ASKED` holds the address, and is empty where the ask named
+no cell as a cell is named. Each reason is said once a minute at most,
+and the next line of it ends with how many like it went unsaid since the
+last. A caller the window hangs up on, and a show refused `busy`, are
+each said there at that pace too. A window whose own process carries one
 of those names says so in its journal once, as its socket is first
 served: if he began that window, his login's environment holds a
 session's names, and every show asked from that login is refused, his
-own press too, until a window is begun from a login without them.
+own press too, until what asks is begun from a login without them.
 
 ## The One Address
 

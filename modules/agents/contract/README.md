@@ -952,7 +952,18 @@ way. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over
-it; what it cost today and this month stay as rent says them. Where
+it, for as long as rent says stopped; and one the node says is stopped
+or released that rent saw running in a sample taken before the daemon
+first heard of the stop says "…" the same, its listed rate a running
+machine's. Once rent has sampled since and still sees it running, its
+rate is said again as rent's word: a machine that goes on costing
+after it was let go is what Machines is there to show. The node's
+record carries no moment its state changed, so the moment is the
+daemon's own first hearing, kept in memory: one started since the stop
+counts it from its start. Of one
+out of reach the node says neither, and rent's word stands. What it
+cost today and this month stay as rent says them, and on its page the
+withheld mark gives way first where the row is short of room. Where
 spend-watch marks a rate as leaving out something its table has no
 rate for (`rent.unpriced` true for the whole, a machine's own
 `unpriced` for its row), the figure is a floor and wears a plus,
@@ -969,8 +980,10 @@ that doesn't read or with one marked `unpriced`, the sum would be short of it an
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
 rent then says nothing of which machines are rented: written unread
-or with no hour and listing none, as a watch on hold writes it, or left
-out by a hold that doesn't say it rents nothing. Which of the fold is
+or with no hour and listing none, as a watch on hold writes it; saying
+no moment it was sampled, as a watch yet to sample writes it, or one
+whose last sample is ahead of the clock; or left out by a hold that
+doesn't say it rents nothing. Which of the fold is
 rented is not known there. Rent that summed its hours and listed no
 machine is a list of none however old, and rules out his own. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
@@ -1124,7 +1137,10 @@ interface and leaves its list unread, one read before too, until that
 watch says its records again; the receptors' list is held to the same,
 and the journal says each refusal once, by its list's name, until a
 reading between. Records that are no list say nothing of one, as the
-watch itself takes them.
+watch itself takes them. The rule is held of those three lists'
+records alone: a machine's record that says no key is dropped and the
+machines' list still reads, and so is a change with no key, said after
+a list that read.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a
@@ -1210,8 +1226,9 @@ from its read. A pass writes no status until it ends, and the
 heartbeat before it may be most of a minute old as it begins, so a
 pass of much over a minute can read as a stop until it does, and so
 does a watch starting, until its first pass. A watch whose passes fail
-goes on beating, and its last collection is vouched for as long. The
-journal says each judgement, stopped and running again, once.
+goes on beating for eleven minutes, and its last collection is vouched
+for as long. The journal says each judgement, stopped and running
+again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent
@@ -1254,7 +1271,8 @@ cadence, Spec while unread, and Asked For while unread or said as a
 floor, serve a drawer and Peek whose facts say which source is short,
 one fact for each, named by the source. Cadence says "not answering"
 where no headline of that place is in hand, and "not read yet" where
-cadence answers and says the place unread or its reading ran out,
+cadence answers and doesn't say the place read (`unread` false, as
+its check reads it) or its reading ran out,
 with cadence's own `why` after a dot where it gives one ("not read
 yet · failed") and, once a reading's last second has passed, a fact
 Since with that second as `{"as": "moment", "at": ms}`, kept for as

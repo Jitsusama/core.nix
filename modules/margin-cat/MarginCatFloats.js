@@ -218,7 +218,7 @@ function drops(way, cols, at) {
     falls(way, { x: way.x, y: ground.y });
     Ways.holds(way, "lands", MarginCat.LANDS);
     if (ground.kind === "floor") {
-        Ways.holds(way, "shakes", Falls.SHAKES);
+        Falls.shakes(way);
     }
 }
 

@@ -3,6 +3,7 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
+use super::unmeasured::Moment;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -17,7 +18,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
@@ -167,7 +168,7 @@ impl Status {
             differs |= beat.is_some_and(|beat| filesystem.heeds(beat, now, home));
         }
         let rooms: Vec<_> = (self.filesystems.iter())
-            .map(|filesystem| filesystem.told(now))
+            .map(|filesystem| filesystem.written(now))
             .collect();
         self.says = crate::words::machine(&rooms, home);
         // Worked out from each disk's band, which a beat's word moves.
@@ -248,6 +249,20 @@ pub fn news(written: &Status, status: &Status, now: f64) -> bool {
         ..status.clone()
     };
     steady != *written
+}
+
+/// A disk a beat is out measuring, which is held as out no longer
+/// where its measure unwinds: left so, no beat after measured it.
+/// An answer is taken by the beat itself, with the status held.
+struct Asked<'a>(&'a Mutex<Beaten>, &'a Path);
+
+impl Drop for Asked<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            beaten.returned(self.1);
+        }
+    }
 }
 
 /// Writes the status file a guard left again with a fresh heartbeat and
@@ -512,12 +527,11 @@ impl Guard {
                     unmeasured: None,
                     read: watched.read,
                 };
-                if let Some(mut unmeasured) = unmeasured {
+                if let Some(unmeasured) = unmeasured {
                     // A pass on another disk keeps the next step hours
                     // away, and a beat that measures this one before
                     // then has no fill of its own to say.
-                    unmeasured.aside = Some(status.ahead_at(at));
-                    status.last_seen(unmeasured);
+                    status.held_by_step(at, unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
                 status.says = crate::words::filesystem(&status.written(now), home);
@@ -587,6 +601,18 @@ impl Guard {
     /// own it stamps the one the last guard left, so a restart, whose
     /// first step can take minutes, never reads as a guard that stopped.
     pub fn beating(&self) -> Box<dyn FnMut() + Send> {
+        self.beating_by(Arc::clone(&self.measure), true)
+    }
+
+    /// The beat of `beating`, whose measures are made by `measure`:
+    /// the heartbeat's thread keeps each disk's day from the same
+    /// measure its beat makes, and asks none a second time. A pass's
+    /// pacer's beat `steps`: it is made on the step's own thread.
+    pub(super) fn beating_by(
+        &self,
+        measure: crate::filesystem::Measure,
+        steps: bool,
+    ) -> Box<dyn FnMut() + Send> {
         let Some(path) = self.status_path.clone() else {
             return Box::new(|| {});
         };
@@ -595,36 +621,50 @@ impl Guard {
         let home = self.home.clone();
         let state = self.state().to_owned();
         let stayed = Arc::clone(&self.remeasure.stayed);
-        let measure = Arc::clone(&self.measure);
         Box::new(move || {
-            let now = wall_now();
-            // A beat that finds the status in other hands leaves it to
-            // them: behind a beat whose disk won't answer, a pass's
-            // own would wait at its first with nothing cleared. The
-            // step waits for the status all the same, at every write.
-            let mut beaten = match beaten.try_lock() {
-                Ok(beaten) => beaten,
-                Err(TryLockError::Poisoned(left)) => left.into_inner(),
-                Err(TryLockError::WouldBlock) => return,
+            let held = || beaten.lock().unwrap_or_else(PoisonError::into_inner);
+            // A disk is asked with the status let go: held through
+            // its measure, one that won't answer kept the step from
+            // every write of the status, a pass at work unjournalled.
+            // Each line is said with the status held, so that a disk
+            // hasn't answered is never said after its answer is.
+            let asked = {
+                let mut beaten = held();
+                let (asked, unanswered) = beaten.asks(wall_now());
+                for unanswered in unanswered {
+                    say!("{unanswered}");
+                }
+                asked
             };
-            let Beaten { status, missed } = &mut *beaten;
-            let saved = match status.as_mut() {
+            for disk in &asked {
+                if !held().begins(disk, wall_now(), steps) {
+                    continue;
+                }
+                let _unwound = Asked(&beaten, disk);
+                let found = measure(disk);
+                let at = Moment::now(wall_now());
+                let mut beaten = held();
+                let judged = (&bands, home.as_deref());
+                if let Some(answered) = beaten.answered(disk, (&found, at), judged) {
+                    say!("{answered}");
+                }
+            }
+            let (mut beaten, now) = (held(), wall_now());
+            // The step's own thread out on a measure clears nothing
+            // until it answers. Stamped by the heartbeat's thread
+            // all the while, a guard one silent disk held for a day
+            // read as at work; unstamped, the desktop calls it
+            // silent, as it did while that measure held the status.
+            if beaten.waits() {
+                return;
+            }
+            let saved = match beaten.status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {
-                    let beaten_for = now - status.heartbeat;
-                    status.heartbeat = now;
-                    for filesystem in &mut status.filesystems {
-                        // A band's forecast is a span from when it was
-                        // made, so it counts down beat by beat through a
-                        // long pass rather than standing still.
-                        filesystem.forecast = filesystem
-                            .forecast
-                            .map(|left| left - beaten_for)
-                            .filter(|left| *left > 0.0);
-                        let (found, judged) =
-                            (measure(&filesystem.path), (&bands, home.as_deref()));
-                        Beaten::takes(missed, filesystem, &found, judged, now);
-                    }
+                    // Stamped as it is written, once its measures
+                    // have answered: stamped before them, a disk slow
+                    // to answer aged the heartbeat by as long.
+                    status.beats(now);
                     let rooms: Vec<_> = status
                         .filesystems
                         .iter()
