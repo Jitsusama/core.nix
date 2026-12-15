@@ -659,16 +659,18 @@ describe("a real-model answer, as it comes back", () => {
 	});
 
 	// The network's words are no place a key is known to lie: the failure's
-	// and its cause's are both said, scrubbed and cut as a refusal's are.
+	// and its cause's are both said, scrubbed and then cut, as a refusal's
+	// are. The key is longer than what stands for it and the cause's lies
+	// across the cut, so cut first its start would be handed on.
 	it("keeps the key from a cut answer's failure and its cause, and hands on their start alone", async () => {
-		const key = "tern-osprey-kestrel";
+		const key = "tern-osprey-kestrel-shoal-skiff-tideline-kestrel";
 		const base = "http://127.0.0.1:9";
 		const real = globalThis.fetch;
 		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
 			// By its whole origin: pi's side may be at a port opening the same.
 			const to = told[0] instanceof Request ? told[0].url : String(told[0]);
 			if (new URL(to).origin !== base) return real(...told);
-			const cause = new Error(`reset at ${key} ${"x".repeat(600)}`);
+			const cause = new Error(`reset at ${"x".repeat(332)}${key} tern`);
 			const body = new ReadableStream<Uint8Array>({
 				pull: (controller) =>
 					controller.error(new Error(`fell at ${key}`, { cause })),
@@ -677,13 +679,12 @@ describe("a real-model answer, as it comes back", () => {
 		});
 		const side = await soakSide({ baseUrl: base, key, model: "haiku" });
 
-		// Cut before a word of the answer was sent, pi's request fails
-		// at its head or in its body, by which the cut reaches first.
+		// Cut before a word was sent, pi's request fails at its head or body.
 		await expect(
 			asked(side.base).then((answer) => answer.text()),
 			"pi's side is cut too",
 		).rejects.toThrow();
-		const whole = `${ANSWER_CUT_OFF} Its stream ended saying: fell at ${KEY_SAID_BACK}: reset at ${KEY_SAID_BACK} ${"x".repeat(600)}`;
+		const whole = `${ANSWER_CUT_OFF} Its stream ended saying: fell at ${KEY_SAID_BACK}: reset at ${"x".repeat(332)}${KEY_SAID_BACK} tern`;
 		expect(side.refusals[0]?.said).toBe(whole.slice(0, 500));
 	});
 });
