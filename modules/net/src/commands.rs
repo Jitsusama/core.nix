@@ -49,7 +49,7 @@ pub fn help() -> Help {
 /// Every device, and one by its name: a collection answering to its
 /// singular too, as eero's are.
 fn devices() -> Help {
-    Help::new("devices", "every device, or one in full")
+    let listed = Help::new("devices", "every device, or one in full")
         .alias("device")
         .argument(
             "<name>",
@@ -70,7 +70,24 @@ fn devices() -> Help {
             Exit::Unavailable,
             "there's no record of the home network yet, or the device is off it",
         )
-        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set");
+    MOVED.into_iter().map(moved).fold(listed, Help::subcommand)
+}
+
+/// The acts once typed after `net devices NAME`, now Home's.
+const MOVED: [&str; 6] = ["thermostat", "press", "apps", "wake", "pair", "forget"];
+
+/// An act moved to Home, kept unlisted so a line typed before is told
+/// where it went rather than that its word is one too many.
+fn moved(act: &str) -> Help {
+    Help::new(
+        act,
+        "moved to home devices NAME, where the house's acts are",
+    )
+    .argument("[words...]", "read by nothing, since the act is Home's now")
+    .exit(Exit::Usage, "always, naming the line to type to home")
+    .unlisted()
+    .never_done()
 }
 
 /// Who fills this machine's uplink: its own sockets, not the network's.
@@ -140,7 +157,7 @@ mod tests {
         let lines = examples(&net);
         assert!(
             lines.iter().any(|line| line == "home devices Hall heat 21"),
-            "Home's examples weren't walked under net's"
+            "Home's examples weren't among those walked"
         );
         for line in lines {
             let mut words = line.split(' ');
@@ -152,5 +169,33 @@ mod tests {
             let walked = tree::walk(help, &args);
             assert!(walked.is_ok(), "{line} is refused: {:?}", walked.err());
         }
+    }
+
+    /// A line typed to `net devices NAME` before its act moved is walked
+    /// to net's body, which names the line to type to Home instead.
+    #[test]
+    fn an_act_typed_to_net_before_it_moved_says_where_it_went() {
+        let net = super::help();
+        for act in super::MOVED {
+            let args: Vec<String> = ["devices", "Living Room", act, "power"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+            let walked = tree::walk(&net, &args);
+            assert!(
+                walked.is_ok(),
+                "net devices NAME {act} is refused: {:?}",
+                walked.err()
+            );
+        }
+        let said = crate::moved("Living Room", "thermostat");
+        assert_eq!(
+            (said.what.as_str(), said.then.as_deref()),
+            (
+                "net devices NAME thermostat moved to home",
+                Some("home devices 'Living Room' read")
+            ),
+            "the old thermostat line wasn't sent to Home's read"
+        );
     }
 }

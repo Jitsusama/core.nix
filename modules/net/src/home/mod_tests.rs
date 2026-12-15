@@ -168,7 +168,7 @@ fn the_house_is_a_line_each_saying_what_it_is_does_and_is_set_to() {
             "a device in the house is missing: {text}"
         );
         assert!(
-            !words.contains("eero"),
+            !words.contains("Study"),
             "a device only on the network is in the house: {text}"
         );
     }

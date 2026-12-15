@@ -7,26 +7,23 @@ use terminal_kit::{Exit, Help};
 
 /// Home's root, which `home` answers to and `net home` leads to.
 pub fn help() -> Help {
-    Help::new(
-        "home",
-        "the house: each device by what it is, with the controls made for it",
-    )
-    .example(
-        "home devices",
-        "each device in the house: what it is and does",
-    )
-    .example(
-        "home devices Hall",
-        "one in full: its controls, then what it says now",
-    )
-    .example("home devices Hall heat 21", "the thermostat heats to 21°C")
-    .example("home devices --json", "every device, as net.home/1")
-    .subcommand(devices())
-    .exit(
-        Exit::Unavailable,
-        "there's no record of the home network yet",
-    )
-    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+    Help::new("home", "the house's devices, each with its own controls")
+        .example(
+            "home devices",
+            "each device in the house: what it is and does",
+        )
+        .example(
+            "home devices Hall",
+            "one in full: its controls, then what it says now",
+        )
+        .example("home devices Hall heat 21", "the thermostat heats to 21°C")
+        .example("home devices --json", "every device, as net.home/1")
+        .subcommand(devices())
+        .exit(
+            Exit::Unavailable,
+            "there's no record of the home network yet",
+        )
+        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
 /// Every device in the house, and one by its name, with its acts.
@@ -40,7 +37,6 @@ fn devices() -> Help {
         "<name>",
         "a device's name, in any case, one of its addresses, or its id",
     )
-    .example("home devices", "each device as a line: what it is and does")
     .example(
         "home devices Hall",
         "its mode and set points, then the house now",
@@ -266,7 +262,7 @@ fn press() -> Help {
 fn apps() -> Help {
     Help::new(
         "apps",
-        "the apps a TV has, which is on screen and which run, or open or close one",
+        "a TV's apps: on screen, running, or one to open or close",
     )
     .argument(
         "[act]",

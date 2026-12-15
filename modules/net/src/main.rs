@@ -108,6 +108,12 @@ fn run(context: &Context) -> Result<(), Failure> {
                 views::device(&network, device, now(), &context.out, context.room)
             })
         }
+        [
+            "devices" | "device",
+            name,
+            act @ ("thermostat" | "press" | "apps" | "wake" | "pair" | "forget"),
+            ..,
+        ] => Err(moved(name, act)),
         ["home", rest @ ..] => run_home(context, rest),
         _ => Err(unknown()),
     }
@@ -116,7 +122,8 @@ fn run(context: &Context) -> Result<(), Failure> {
 /// Runs what Home's words ask (home/), typed to `home` or after `net home`.
 fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
     match words {
-        ["devices" | "device"] => {
+        // Typed bare, as `net` shows the network, `home` shows the house.
+        [] | ["devices" | "device"] => {
             let network = record()?;
             show(context, &home::devices_json(&network), || {
                 home::devices(&network, now(), &context.out, context.room)
@@ -136,14 +143,19 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
             let network = record()?;
             homekit::thermostat(context, named(&network, name)?, &[])
         }
+        // What follows a setting goes on whole, so a value forgotten or one
+        // too many is refused by what a thermostat takes.
         [
             "devices" | "device",
             name,
             change @ ("mode" | "heat" | "cool"),
-            to,
+            rest @ ..,
         ] => {
             let network = record()?;
-            homekit::thermostat(context, named(&network, name)?, &[*change, *to])
+            let asked: Vec<&str> = std::iter::once(*change)
+                .chain(rest.iter().copied())
+                .collect();
+            homekit::thermostat(context, named(&network, name)?, &asked)
         }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
@@ -191,6 +203,18 @@ fn outside(device: &Device) -> Failure {
         "net devices {}",
         terminal_kit::failure::shell_word(&device.name)
     ))
+}
+
+/// Why an act once typed after `net devices NAME` is refused: it moved to
+/// Home, where the line to type now is.
+fn moved(name: &str, act: &str) -> Failure {
+    let typed = if act == "thermostat" { "read" } else { act };
+    Failure::new(Exit::Usage, format!("net devices NAME {act} moved to home"))
+        .because("a device's controls are Home's; the network keeps its links and addresses")
+        .try_this(format!(
+            "home devices {} {typed}",
+            terminal_kit::failure::shell_word(name)
+        ))
 }
 
 /// What Home says to words it doesn't take.

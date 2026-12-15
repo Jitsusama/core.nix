@@ -119,10 +119,10 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
         })
         .collect();
     if rows.is_empty() {
-        return pen.voice(
-            "No device in the house is known yet: a thermostat joins once it's paired, \
-             and a TV once it answers.",
-        );
+        return layout::joined(vec![vec![
+            pen.voice("No device in the house is known yet."),
+            pen.voice("A thermostat joins once it's paired, and a TV once it answers."),
+        ]]);
     }
     layout::joined(vec![layout::table_in(
         &DEVICES,
