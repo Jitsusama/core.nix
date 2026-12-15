@@ -53,10 +53,13 @@ use serde_json::{Value, json};
 use crate::receptor::Source;
 use crate::stimuli::{Desk, QUIET_FOR};
 
+mod asked;
 mod desked;
 mod ground;
 mod said;
 
+pub use asked::{Asked, asked_by};
+use asked::{asked_rightly, may_say_asked};
 pub use desked::Desked;
 pub use ground::Ground;
 use ground::holding;
@@ -178,6 +181,14 @@ pub struct Change {
         deserialize_with = "said_login"
     )]
     pub by: Option<String>,
+    /// How its review was asked of the person, where GitHub's receptor
+    /// said it: of the person's login, or through a team they are in.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "asked::said_way"
+    )]
+    pub asked: Option<Asked>,
 }
 
 /// The author a change's `by` holds: a string alone, so a `by` that
@@ -211,6 +222,7 @@ impl Item {
                 reason,
                 since,
                 by: None,
+                asked: None,
             }),
             Named::Event(event) => Self::Event(Event {
                 event,
@@ -257,12 +269,23 @@ impl Item {
         }
     }
 
-    /// It, kept with `author` as what its receptor said wrote it; an
-    /// event keeps none.
-    fn said_by(self, author: Option<String>) -> Self {
+    /// How its receptor said its review was asked, where it said: a
+    /// change's alone.
+    #[must_use]
+    pub fn asked(&self) -> Option<&Asked> {
+        match self {
+            Self::Change(change) => change.asked.as_ref(),
+            Self::Event(_) => None,
+        }
+    }
+
+    /// It, kept with `author` as what its receptor said wrote it and
+    /// `asked` as how its review was asked; an event keeps neither.
+    fn said_by(self, author: Option<String>, asked: Option<Asked>) -> Self {
         match self {
             Self::Change(change) => Self::Change(Change {
                 by: author,
+                asked,
                 ..change
             }),
             Self::Event(_) => self,
@@ -280,12 +303,11 @@ impl Item {
     pub fn words(&self, source: Source) -> String {
         let claim = self.claim();
         match self.reason() {
-            Reason::ReviewAsked => {
-                format!(
-                    "{}: your person's review is asked on {claim}",
-                    source.name()
-                )
-            }
+            Reason::ReviewAsked => format!(
+                "{}: your person's review is asked on {claim}{}",
+                source.name(),
+                self.asked().map(Asked::words).unwrap_or_default()
+            ),
             Reason::SummaryWritten => format!(
                 "{}: a summary is written of your person's call for calendar event {claim}",
                 source.name()
@@ -366,7 +388,9 @@ fn read_at(opened: impl AsFd, source: Source, realm: &str) -> Option<Vec<Item>> 
         && written.realm == realm
         && written.items.len() <= MOST_ITEMS
         && written.items.iter().all(|item| {
-            may_name(source, &item.named(), item.reason()) && may_say_by(source, item.by())
+            may_name(source, &item.named(), item.reason())
+                && may_say_by(source, item.by())
+                && may_say_asked(source, item.asked())
         });
     sound.then_some(written.items)
 }
@@ -454,6 +478,24 @@ pub fn write_by(
     items: &[(Named, Reason, Option<String>)],
     now: Timestamp,
 ) -> io::Result<PathBuf> {
+    write_asked(folder, source, realm, items, &BTreeMap::new(), now)
+}
+
+/// As [`write_by`], each change kept with how `asked` says its review
+/// was asked, and one it says nothing of kept with no way.
+///
+/// # Errors
+///
+/// As [`write_by`], or, as [`is_missaid`] tells apart, as
+/// [`asked_by`] refuses what `asked` says.
+pub fn write_asked(
+    folder: &Path,
+    source: Source,
+    realm: &str,
+    items: &[(Named, Reason, Option<String>)],
+    asked: &BTreeMap<Named, Asked>,
+    now: Timestamp,
+) -> io::Result<PathBuf> {
     if items.len() > MOST_ITEMS {
         return Err(refused(format!(
             "a receptor keeps at most {MOST_ITEMS} items, not {}",
@@ -471,6 +513,7 @@ pub fn write_by(
         )));
     }
     said_rightly(source, items)?;
+    asked_rightly(source, items, asked)?;
     let opened = crate::receptor::owned(folder)?;
     let was: BTreeMap<(Named, Reason), Timestamp> = read_at(&opened, source, realm)
         .unwrap_or_default()
@@ -488,7 +531,7 @@ pub fn write_by(
                 .get(&(named.clone(), *reason))
                 .copied()
                 .map_or(now, |since| since.min(now));
-            Item::new(named.clone(), *reason, since).said_by(by.clone())
+            Item::new(named.clone(), *reason, since).said_by(by.clone(), asked.get(named).cloned())
         })
         .filter(|item| fresh(item, now))
         .collect();

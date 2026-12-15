@@ -2,6 +2,8 @@
 
 What `../feed.rs` keeps apart from itself for its length:
 
+- `asked.rs`: how a change came to ask the person's review, directly
+  or through a team, as GitHub's receptor says it and a cell is told.
 - `desked.rs`: one desk's cell fed one change no live cell here
   claims, and the words it is told of it.
 - `ground.rs`: the ground a feeding is said on, its first line, and

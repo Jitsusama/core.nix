@@ -21,7 +21,7 @@ impl std::fmt::Display for Missaid {
 
 impl std::error::Error for Missaid {}
 
-fn missaid(why: impl Into<String>) -> io::Error {
+pub(super) fn missaid(why: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, Missaid(why.into()))
 }
 

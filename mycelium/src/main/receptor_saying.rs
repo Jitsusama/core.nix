@@ -51,6 +51,11 @@ pub(super) struct ReceptorSaid {
     /// the reviews receptor as `owner/name#N@ADDRESS`.
     #[arg(long = "item", value_name = "CHANGE", requires = "owners")]
     items: Vec<String>,
+    /// How the review of one of its changes was asked of the person,
+    /// as `owner/name#N=directly` or `owner/name#N=through:ORG/SLUG`,
+    /// repeated for each; said by GitHub's receptor alone.
+    #[arg(long = "asked", value_name = "CHANGE=WAY", requires = "items")]
+    asked: Vec<String>,
     /// A calendar event a call's summary is written for, by its id,
     /// repeated for each. Calls' receptor alone names events, and its
     /// items are written whole each time it says it reads or is quiet,
@@ -135,6 +140,8 @@ pub(super) fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()>
         Source::Calls if matches!(state, State::Reading | State::Quiet) => Some(events),
         _ => None,
     };
+    let asked = mycelium::feed::asked_by(source, &said.asked, items.as_deref().unwrap_or(&[]))
+        .map_err(|error| asked_wrongly_by(error.to_string()))?;
     let now = jiff::Timestamp::now();
     let record = Record {
         source,
@@ -162,7 +169,7 @@ pub(super) fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()>
     // wrote a change is the writer's alone to judge, and what it
     // refuses of that was asked wrongly.
     let kept = items
-        .map(|items| mycelium::feed::write_by(&folder, source, &realm, &items, now))
+        .map(|items| mycelium::feed::write_asked(&folder, source, &realm, &items, &asked, now))
         .transpose()
         .map_err(|error| {
             if mycelium::feed::is_missaid(&error) {
