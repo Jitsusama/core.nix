@@ -117,7 +117,7 @@ one_line "two lines were left as they were"
 holding "$here/state" "a run left more than the line" 1
 
 # A clock that reads before the commit was made is wrong, so the run
-# fails and writes nothing: the next activation tries again.
+# fails and writes nothing: the next run tries again.
 ahead=$((after + 100000))
 if "$since" "$one" "$here/early/since" "$ahead" 2> "$here/said"; then
   fail "a clock before the commit's moment passed"
@@ -151,32 +151,56 @@ status=0
 [ "$status" = 64 ] || fail "a floor of nineteen digits ended $status, not 64"
 
 # The line's folder is its own: one that is a link, another account's
-# or shared by a sticky mark is refused as it stands, its mode and what
-# it holds left alone, and each refusal ends on what its asker does.
-mend="name a FILE in a folder this account made for it"
+# or one other accounts may write in, under a sticky mark or under
+# none, is refused as it stands, its mode and what it holds left alone.
+# Each refusal ends on what its asker does: a machine's keeper, who
+# names no FILE, mends the folder, and a hand names another.
+mend="or name a FILE in a folder this account made for it"
 ln -s "$here/state" "$here/linked"
 printf '%s 1700000000\n' "$one" > "$file"
 if "$since" "$other" "$here/linked/since" 2> "$here/said"; then
   fail "a folder that is a link passed"
 fi
 grep -q "is a link" "$here/said" || fail "a folder that is a link wasn't said so"
-grep -q ": $mend\$" "$here/said" || fail "a folder that is a link didn't end on the mend"
+grep -q ": mount what it leads to there in its place, $mend\$" "$here/said" ||
+  fail "a folder that is a link didn't end on the mend"
 holds "$one 1700000000" "a folder that is a link had its line written"
-mkdir "$here/shared"
-chmod 1777 "$here/shared"
-: > "$here/shared/.since.theirs"
-if "$since" "$one" "$here/shared/since" 2> "$here/said"; then
-  fail "a folder shared by a sticky mark passed"
-fi
-grep -q "sticky mark" "$here/said" || fail "a shared folder wasn't said so"
-grep -q ": $mend\$" "$here/said" || fail "a shared folder didn't end on the mend"
-of_mode "$here/shared" 1777
-holding "$here/shared" "a shared folder was cleared or written in" 1
+for mode in 1777 777 775 757; do
+  mkdir "$here/shared"
+  chmod "$mode" "$here/shared"
+  : > "$here/shared/.since.theirs"
+  if "$since" "$one" "$here/shared/since" 2> "$here/said"; then
+    fail "a folder of the mode $mode, which other accounts write in, passed"
+  fi
+  grep -q "other accounts may write in" "$here/said" ||
+    fail "a folder of the mode $mode wasn't said as one others write in"
+  grep -q ": take their leave to write there away, $mend\$" "$here/said" ||
+    fail "a folder of the mode $mode didn't end on the mend"
+  of_mode "$here/shared" "$mode"
+  holding "$here/shared" "a folder of the mode $mode was cleared or written in" 1
+  rm -r "$here/shared"
+done
 if "$since" "$one" /nix/store/since 2> "$here/said"; then
   fail "another account's folder passed"
 fi
 grep -q "another account's" "$here/said" || fail "another account's folder wasn't said so"
-grep -q ": $mend\$" "$here/said" || fail "another account's folder didn't end on the mend"
+grep -q ": give it to this account, $mend\$" "$here/said" ||
+  fail "another account's folder didn't end on the mend"
+
+# A line that is a link is refused as it stands, though what it leads
+# to is this commit's line whole: where it leads is another's to move,
+# and the mode the line is given would follow it there.
+mkdir "$here/led"
+printf '%s 1700000000\n' "$one" > "$here/aim"
+chmod 600 "$here/aim"
+ln -s "$here/aim" "$here/led/since"
+if "$since" "$one" "$here/led/since" 1700000000 2> "$here/said"; then
+  fail "a line that is a link passed"
+fi
+grep -q "is a link.*: remove the link\$" "$here/said" ||
+  fail "a line that is a link wasn't said so, ending on the mend"
+of_mode "$here/aim" 600
+[ -L "$here/led/since" ] || fail "a line that is a link was written over"
 
 # A folder standing where the line should fails the run and takes
 # nothing in.
@@ -204,8 +228,9 @@ status=0
 [ ! -e "$here/worded" ] || fail "a floor that is no count made the folder"
 
 # A first word that is no commit as git writes one, forty of 0-9 and
-# a-f, ends 64 and writes nothing: the node takes no other.
-for word in "${one%?}" "${one}0" "${one%?}G" "${one%?} " ""; do
+# a-f, ends 64 and writes nothing: the node takes no other. One in
+# capitals is a commit to git and none here.
+for word in "${one%?}" "${one}0" "${one%?}G" "${one%?} " "${one^^}" ""; do
   status=0
   "$since" "$word" "$here/worded/since" 2> /dev/null || status=$?
   [ "$status" = 64 ] || fail "the commit «$word» ended $status, not 64"
