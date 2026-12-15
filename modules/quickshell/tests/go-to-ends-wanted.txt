@@ -1,3 +1,10 @@
-raised the ostiole already on LATELYSHOWN, window 50
-left the ostiole already on LATELYSHOWN where it is, window 50: the focus moved since the press
-opened an ostiole on NAPMOVED, held here, left where it opened: the focus moved since the press
+Go To raised the ostiole turned to TURNSHOWN, window 51
+Go To asked nothing more of TURNSHOWN: an ostiole is still being asked to show it
+Go To raised the ostiole already on LATELYSHOWN, window 50
+Go To left the ostiole already on LATELYSHOWN where it is, window 50: the focus moved since
+Go To opened an ostiole on NAPMOVED, held here, left where it opened: the focus moved since
+Go To left the viewer of SEENREFUSED where it is, window 62: the focus moved since the press
+Go To opened an ostiole on HOSTREFUSED, held here
+Go To raised the ostiole opened on HOSTREFUSED, window 61
+Go To opened an ostiole on AWAYNONE, on elsewhere
+Go To left the ostiole opened on NAPLISTED where it is, window 62: the focus moved since

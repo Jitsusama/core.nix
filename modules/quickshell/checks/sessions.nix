@@ -89,9 +89,6 @@ let
   # (modules/quickshell/tests/stand-ins/ostioles-at.qml). `laid` is
   # what the case needs under the runtime folder or in its environment
   # before it runs.
-  goToCase =
-    name: case: laid:
-    goToCaseHeard name case laid [ ];
   # The same, with `wrote` the lines the shell itself must have written
   # by the time it has run, each without the "sessions: " it opens with
   # (modules/quickshell/tests/sessions-wrote.sh).
@@ -129,9 +126,6 @@ let
       # ends no case, and a timer of an answered ask did so unseen at every
       # Go To (2026-12-15).
       ${ranJudged qs}
-      # Each end the check wants told to the journal whatever the reports
-      # option, one a line of `ended` where `laid` wrote it.
-      ${lib.getExe pkgs.bash} ${../tests/go-to-ends-heard.sh} said ended || failed=1
       ${lib.getExe pkgs.bash} ${../tests/sessions-wrote.sh} said \
         ${lib.escapeShellArgs wrote} || failed=1
       ${verdict}
@@ -620,7 +614,7 @@ in
   # (modules/quickshell/tests/sessions-go-to-focuses.qml), with the node and
   # niri stood in.
   go-to-brings-a-windowless-session-forward =
-    goToCase "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
+    goToCaseHeard "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
       ''
         # The talk line, read as text for where it tells the sessions it
         # took the keys and gave them back; the pacing case reads the
@@ -628,8 +622,14 @@ in
         cp ${../TalkLine.qml} talk-line-view.txt
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1
-        echo "left window 67 where it opened: the focus moved" > ended
-      '';
+      ''
+      # A window left where it opened, told to the journal with reports
+      # off: one that came too late, one after his keys moved.
+      [
+        "Go To's window 63 left where it opened: it took"
+        "Go To's window 64 left where it opened: the focus moved"
+        "Go To's window 67 left where it opened: the focus moved"
+      ];
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
   # else in a new ostiole on the cell, one parked here as its wake is taken
@@ -640,8 +640,12 @@ in
       # What the Ostiole's entry runs, asked to turn a window to a cell: it
       # ends as the cell's name says a window answered.
       ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
+      # An end of each kind, as the journal is told it with reports off,
+      # one a line.
+      ends = builtins.readFile ../tests/go-to-ends-wanted.txt;
+      wrote = lib.splitString "\n" (lib.removeSuffix "\n" ends);
     in
-    goToCase "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
+    goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
       # second on none yet and the one used last, and the file of a third
       # killed outright, which answers nothing; and what is no ostiole's
@@ -660,9 +664,7 @@ in
       echo "700 LATELYSHOWN" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
       export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
-      # An end of each kind, as the journal is told it with reports off.
-      cp ${../tests/go-to-ends-wanted.txt} ended
-    '';
+    '' wrote;
 
   # The ostiole his Reopen Them All ends in is one the one address lists,
   # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),

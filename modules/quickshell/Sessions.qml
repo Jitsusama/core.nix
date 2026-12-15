@@ -415,11 +415,11 @@ Singleton {
     // to the journal whatever the reports option: on a person's own machine
     // the reports are off, and a press that raised an ostiole, opened one
     // or left a window where it stood said nothing there of how it ended
-    // (2026-12-15). `reported` is what the tests wait on where its words
-    // open with Go To themselves.
-    function goToEnded(words, reported) {
-        Report.say(reported ?? words);
-        console.info(`sessions: Go To ${words}`);
+    // (2026-12-15). One string for both, so the two can't drift: the
+    // journal's line opens with Go To where the words don't.
+    function goToEnded(words) {
+        Report.say(words);
+        console.info(`sessions: ${words.startsWith("Go To") ? words : `Go To ${words}`}`);
     }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
@@ -431,11 +431,9 @@ Singleton {
         goingTo = null;
         const waited = Date.now() - going.at;
         if (root.keysWent(going.from))
-            goToEnded(`left window ${window.id} where it opened: the focus moved`,
-                `Go To's window ${window.id} left where it opened: the focus moved`);
+            goToEnded(`Go To's window ${window.id} left where it opened: the focus moved`);
         else if (waited >= goToPatience)
-            goToEnded(`left window ${window.id} where it opened: it took ${waited} ms`,
-                `Go To's window ${window.id} left where it opened: it took ${waited} ms`);
+            goToEnded(`Go To's window ${window.id} left where it opened: it took ${waited} ms`);
         else
             Niri.act({ FocusWindow: { id: window.id } });
     }
@@ -5707,6 +5705,8 @@ Singleton {
         // since leaves this one its own.
         if (ostioleTurning === address) {
             ostioleFrom = root.keysAt();
+            console.info(`sessions: Go To asked nothing more of ${address}: an ostiole is `
+                + "still being asked to show it");
             return true;
         }
         ostioleTurning = address;
@@ -5794,14 +5794,18 @@ Singleton {
             goToEnded(`raised the ostiole opened on ${session.address}, window ${listed.id}`);
             return true;
         }
-        if (Date.now() - (attaching[named] ?? 0) < viewPatience)
+        if (Date.now() - (attaching[named] ?? 0) < viewPatience) {
+            console.info(`sessions: Go To opened no second ostiole on ${session.address}: `
+                + "the one asked for is still coming");
             return true;
+        }
         attaching = Object.assign({}, attaching, { [named]: Date.now() });
         const into = root.goesTo(session);
         root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
             why === "" ? into : root.unfocused(into), named);
         goToEnded(`opened an ostiole on ${session.address}, `
-            + (session.here ? "held here" : `on ${session.machine}`)
+            + (session.here ? "held here"
+                : `on ${Viewers.idSaid(String(session.machine ?? ""), wordsShown)}`)
             + (why === "" ? "" : `, left where it opened: ${why}`));
         return true;
     }
