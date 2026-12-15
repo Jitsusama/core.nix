@@ -3145,8 +3145,17 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     read as one that left the row out. Return and Ctrl+] both go through to the page,
     under Machines, by the name the node calls this machine; Ctrl+O and Ctrl+T come back to
     Machine on the row that was pressed.
+
+    Its side moves each second, this machine's busy share never resting, so the door is one
+    row whose new side the shell hands the launcher to draw in place: its figures reach the
+    card, not only the row held.
     """
     name = here()
+
+    def drawn_as_held(shown: Json) -> bool:
+        side = str((shown["selected"] or {}).get("side", ""))
+        drawn = shell.as_account(shell.ipc("drawnTexts"))
+        return "cell" in side and any(part in drawn for part in side.split(" \u00b7 "))
 
     def in_machine(shown: Json) -> bool:
         return bool(shown["path"][-1:] == ["Machine"] and "Cells" in shown["rows"])
@@ -3186,6 +3195,7 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     shell.down_to("Cells")
     # It stands unread from the opening's first frame, its figures a watch's answer later.
     shell.launcher_until(lambda shown: "cell" in (shown["selected"] or {}).get("side", ""))
+    shell.launcher_until(drawn_as_held)
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", name])
     shell.normal()
