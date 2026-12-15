@@ -259,7 +259,8 @@ reader.
   of its own asked of the node as a place, a help flag beside
   another word refused in one line that ends on that call, behind a
   flag of mycelium's as well, both of its own refusals one line at a
-  terminal, help printed where a help flag is its one word, another
+  terminal and marked an error where a journal reads them, help
+  printed where a help flag is its one word, another
   command's help and its `--by` given no words left as its own, a
   flag after `--by`, two dashes or nothing refused naming the call
   that joins them, which is run, and its help leading with the call
