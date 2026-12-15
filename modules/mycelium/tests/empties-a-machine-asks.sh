@@ -112,7 +112,8 @@ says "moved skiff to osprey" "with waits asked for"
 # A machine that isn't fit is refused at 77 before anything is asked:
 # the one left not ready or older than this carry, the landing one not
 # listed, not ready, older, carrying a taint whose effect is `never`,
-# lacking something, over or saturated.
+# not saying that a carry onto it lays a session's trees, lacking
+# something, over or saturated.
 # CASE and what it says, then which machine is other than fit and what
 # is laid over it, or `gone` where it isn't listed.
 unfit() {
@@ -164,6 +165,45 @@ unfit "the landing machine tainted never" \
 unfit "the landing machine tainted never twice" \
 	"$tainted (stepping, a trial); name a machine that carries none" \
 	osprey "{\"declared\":{\"taints\":[$never,$trial]}}"
+# What a carry onto a machine takes is that machine's own line, a word
+# the list hands on as it was said. A session's carry reads it as
+# laying its trees only where it is an object of 400 characters or
+# fewer whose `takes` is the number 1 and whose `roomTrees` is `true`,
+# so the program holds a landing machine to the same.
+says_none="$takes_none it doesn't say what a carry onto it takes,"
+lays_none="$takes_none it doesn't say a carry onto it lays a session's trees,"
+would_refuse="so a session holding a tree would refuse to land there; name a machine that says it"
+# What is laid over a machine that says SAID of what a carry takes.
+takes() {
+	jq -nc --arg said "$1" '{declared: {carry_takes: $said}}'
+}
+# CASE and what it says, where the landing machine's line is SAID.
+taking() {
+	local line
+	line=$(takes "$3")
+	unfit "$1" "$2" osprey "$line"
+}
+unfit "the landing machine saying nothing of what a carry takes" \
+	"$says_none $would_refuse" osprey '{"declared":{"carry_takes":null}}'
+taking "the landing machine saying it in an empty word" "$says_none $would_refuse" ""
+taking "the landing machine saying it is unsaid" "$says_none $would_refuse" unsaid
+taking "the landing machine saying a carry lays no tree" \
+	"$lays_none $would_refuse" '{"takes":1,"roomTrees":false}'
+taking "the landing machine saying it lays trees in a word" \
+	"$lays_none $would_refuse" '{"takes":1,"roomTrees":"true"}'
+taking "the landing machine saying it by another count" \
+	"$lays_none $would_refuse" '{"takes":2,"roomTrees":true}'
+taking "the landing machine saying its count in a word" \
+	"$lays_none $would_refuse" '{"takes":"1","roomTrees":true}'
+taking "the landing machine saying what is no object" "$lays_none $would_refuse" '[1,true]'
+taking "the landing machine saying what doesn't read" \
+	"$lays_none $would_refuse" 'takes 1, roomTrees true'
+unfit "the landing machine saying only that it does" \
+	"$lays_none $would_refuse" osprey '{"declared":{"carry_takes":true}}'
+unfit "the landing machine saying only that it doesn't" \
+	"$says_none $would_refuse" osprey '{"declared":{"carry_takes":false}}'
+long=$(jq -nc '{takes: 1, roomTrees: true, more: ("a" * 363)}')
+taking "the landing machine saying it past 400 characters" "$lays_none $would_refuse" "$long"
 unfit "the landing machine lacking" \
 	"$takes_none a session there would lack a fence; name a machine that lacks nothing" \
 	osprey '{"room":{"lacks":["a fence"]}}'
@@ -182,5 +222,38 @@ listing "$one"
 run --all
 ends 0 "the landing machine tainted prefer_not"
 says "moved skiff to osprey" "the landing machine tainted prefer_not"
+
+# What a carry takes is asked of the landing machine alone, at 400
+# characters as under them, and whatever else its line says.
+fresh
+silent=$(machine kestrel '{"declared":{"carry_takes":null}}')
+made "$silent" "$osprey"
+listing "$one"
+run --all
+ends 0 "the machine left saying nothing of what a carry takes"
+says "moved skiff to osprey" "the machine left saying nothing of what a carry takes"
+
+fresh
+full=$(jq -nc '{takes: 1, roomTrees: true, more: ("a" * 362)}')
+((${#full} == 400)) || fail "the line meant to be 400 characters is ${#full}"
+line=$(takes "$full")
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+listing "$one"
+run --all
+ends 0 "the landing machine saying it in 400 characters"
+says "moved skiff to osprey" "the landing machine saying it in 400 characters"
+
+# Asked dry, a landing machine is held to the same, so no dry run says
+# it would carry a session onto a machine its carry would refuse.
+fresh
+line=$(takes '{"takes":1,"roomTrees":false}')
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+listing "$one"
+run --all --dry
+ends 77 "dry onto a machine saying a carry lays no tree"
+closes "$lays_none $would_refuse" "dry onto a machine saying a carry lays no tree"
+asked_nothing "dry onto a machine saying a carry lays no tree"
 
 echo "empties-a-machine-asks: every case held"
