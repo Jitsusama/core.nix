@@ -313,7 +313,7 @@ function callUntold(ended) {
     if (ended === 0 || ended === 1) {
         return "";
     }
-    let why = `it ended ${ended}`;
+    let why = `it ended with status ${ended}`;
     if (ended === null) {
         why = "it couldn't be run";
     } else if (ended === undefined) {
