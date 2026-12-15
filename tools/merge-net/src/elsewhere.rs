@@ -116,6 +116,17 @@ impl Plan {
     pub fn quiet(&self, check: &str) -> Option<u64> {
         self.tests.get(check).copied()
     }
+
+    /// How many more tests a round runs at once than its own count.
+    pub fn wide(&self) -> usize {
+        self.tests.len().min(0)
+    }
+}
+
+/// Whether a run of `check` at `commit` failed on another machine and
+/// was counted there, by the notes kept under `state`.
+pub fn failed_at(state: &Path, commit: &str, check: &str) -> bool {
+    note(state, commit, check).is_dir()
 }
 
 /// The plan `text` says, or what is wrong with it.
@@ -429,6 +440,8 @@ pub struct With<'a> {
 pub enum Sent {
     /// The run passed there and is counted.
     Passed,
+    /// The run failed there, with this exit, and is counted.
+    Failed(i32),
     /// Nothing needs the run now.
     Dropped,
     /// It runs here, and the net's log says why.

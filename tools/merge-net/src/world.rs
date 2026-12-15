@@ -1588,6 +1588,7 @@ impl World for Real {
         if picked.is_empty() {
             match self.built_elsewhere(commit, check, log, &dropped) {
                 Sent::Passed => return Some(0),
+                Sent::Failed(code) => return Some(code),
                 Sent::Dropped => return None,
                 Sent::Here => {}
             }
