@@ -21,6 +21,8 @@ pub(in crate::daemon) struct Beaten {
     pub(in crate::daemon) status: Option<Status>,
     pub(in crate::daemon) missed: Missing,
     out: Vec<Out>,
+    /// How many of the heartbeat's beats running found the step out.
+    stepless: u32,
 }
 
 /// What a beat needs beside the status to take a measure: the
@@ -60,16 +62,31 @@ impl Beaten {
     /// left to name it. It finds each of the step's out, whether
     /// the status says its path or not, as at a guard's first step
     /// and of a disk first watched: left uncounted, nothing named
-    /// the disk that kept a guard from its first status. Only the
+    /// the disk that kept a guard from its first status. The second
+    /// of its beats running to find the step out names what the
+    /// step is out on then, though the beat before found another
+    /// (`Out::found_running`). Only the
     /// other's is heeded: a thread makes its measures one after
     /// another, so none of its own is out as its beat asks.
     pub(super) fn asks(&mut self, now: f64, by: By) -> (Vec<PathBuf>, Vec<String>) {
-        let Beaten { status, out, .. } = self;
+        let Beaten {
+            status,
+            out,
+            stepless,
+            ..
+        } = self;
         let (mut asked, mut said) = (Vec::new(), Vec::new());
         if by == By::Heartbeat && out.iter().any(|out| out.by == By::Step) {
-            let steps = out.iter_mut().filter(|out| out.by == By::Step);
-            said.extend(steps.filter_map(|out| out.unanswered(now)));
+            *stepless = stepless.saturating_add(1);
+            let second = *stepless == 2;
+            for out in out.iter_mut().filter(|out| out.by == By::Step) {
+                let found = out.unanswered(now);
+                said.extend(found.or_else(|| second.then(|| out.found_running(now))?));
+            }
             return (asked, said);
+        }
+        if by == By::Heartbeat {
+            *stepless = 0;
         }
         for disk in status.iter().flat_map(|status| &status.filesystems) {
             let others = |out: &&mut Out| out.by != by && out.path == disk.path;
@@ -148,8 +165,9 @@ impl Beaten {
         row.unmeasured.is_none().then_some(row.read)
     }
 
-    /// Whether the step is out on a measure, and the guard clears
-    /// nothing until it answers.
+    /// Whether the step is out on what it asks, a measure or a
+    /// folder's lookup, and the guard clears nothing until it
+    /// answers.
     pub(in crate::daemon) fn waits(&self) -> bool {
         self.out.iter().any(|out| out.by == By::Step)
     }
@@ -295,7 +313,7 @@ fn takes(
 mod tests {
     use super::super::stepped::{of_two_disks, room};
     use super::super::weighed::row;
-    use super::{Beaten, By, Moment, Out, takes};
+    use super::{Asking, Beaten, By, Moment, Out, takes};
     use crate::band::Space;
     use crate::config::Bands;
     use crate::daemon::tests::at;
@@ -398,6 +416,54 @@ mod tests {
                  disk as out no longer"
             );
         }
+    }
+
+    // Each asking of a step is out by itself, and a beat names one
+    // at the second to find it so. A step whose folders took
+    // seconds each to look up was found out at every beat on
+    // another: the status went unstamped for as long as the step
+    // took, and no line named a folder. The second beat running to
+    // find the step out names what it is out on then, once a run,
+    // and a beat that finds it in begins the next.
+    #[test]
+    fn a_step_found_out_at_two_beats_running_is_named_whatever_it_is_out_on() {
+        let mut beaten = Beaten::default();
+        let looks = [
+            ("/a", 0.0, true),
+            ("/b", 30.0, true),
+            ("/c", 60.0, false),
+            ("/a", 120.0, true),
+            ("/b", 150.0, true),
+        ];
+        let mut said = Vec::new();
+        for (folder, now, out_next) in looks {
+            let folder = Path::new(folder);
+            beaten.steps((folder, Asking::Place), now);
+            said.push(beaten.asks(now + 9.0, By::Heartbeat).1);
+            let out = beaten.returned(folder, By::Step).unwrap();
+            said.push(out.answered(now + 10.0, None).into_iter().collect());
+            if !out_next {
+                // A beat that finds the step in.
+                said.push(beaten.asks(now + 30.0, By::Heartbeat).1);
+            }
+        }
+        let warns = crate::WARNING_LEVEL;
+        let named = format!(
+            "{warns}disk-guard: /b hasn't answered a lookup for 9 s, at the second beat \
+             running to find the step out; until it does the guard's steps wait on it, \
+             and its status goes unstamped"
+        );
+        let answered = "disk-guard: /b answered its lookup after 10 s".to_owned();
+        let run = [vec![], vec![], vec![named], vec![answered]];
+        let quiet: [Vec<String>; 3] = Default::default();
+        let expected = [&run[..], &quiet[..], &run[..]].concat();
+        assert_eq!(
+            said, expected,
+            "a step found out at two beats running, on another folder at each, wasn't \
+             named at the second with what it was out on then and that answer said \
+             after; or was named again at the third; or a beat that found it in \
+             didn't begin the count anew"
+        );
     }
 
     // The heartbeat's thread stamps the status so that a guard at

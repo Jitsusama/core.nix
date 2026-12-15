@@ -258,6 +258,44 @@ fn a_folder_the_step_is_out_looking_up_is_named_as_a_lookup() {
     );
 }
 
+// A step looks up which disk each folder lies on before it
+// measures any. Held as out by nothing, the look left the
+// heartbeat's thread to stamp the status all the while a folder
+// wouldn't be looked up, the disk above it answering every beat:
+// the beat made within a look asks no disk and writes nothing.
+#[test]
+fn the_heartbeats_thread_writes_nothing_while_the_step_looks_a_folder_up() {
+    let (home, mut guard) = of_two_disks();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let asks = Arc::clone(&asked);
+    guard.measure_with(Arc::new(move |path| {
+        asks.lock().unwrap().push(path.to_owned());
+        Ok(room(60))
+    }));
+    let written = home.path().join("status.json");
+    let mut beat = guard.beats();
+    let look = (Path::new("/one/cache"), Asking::Place);
+    let within = super::held_as_out(&guard.beaten, look, || {
+        beat();
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        Ok((asked, heartbeat_of(&written)))
+    });
+    let held = guard.beaten.lock().unwrap().waits();
+    beat();
+    let after = (
+        std::mem::take(&mut *asked.lock().unwrap()),
+        heartbeat_of(&written).is_some(),
+    );
+    let both = vec![PathBuf::from("/one"), PathBuf::from("/two")];
+    assert_eq!(
+        (within.unwrap(), held, after),
+        ((vec![], None), false, (both, true)),
+        "the heartbeat's thread asked a disk or wrote a status while the step was out \
+         looking a folder up; or the step was held as out once the look answered, or \
+         a beat made then left a disk unasked or wrote no status"
+    );
+}
+
 // The step gives up no measure, so it goes out whoever else is:
 // behind the heartbeat's thread, first to a disk that won't
 // answer, it left no beat to count that disk out, and the guard

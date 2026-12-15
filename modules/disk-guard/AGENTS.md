@@ -2694,14 +2694,18 @@ or launchd, and [`home.nix`][2] the account's.
   no beat to say so. It says so as a warning once the
   heartbeat's measure is a second out; sooner, the two have
   only met, as they do on disks that answer, which is said
-  plainly, with no answer after. Either is said once of each
-  thing the step asks, a disk beside, that very disk or a
-  folder it looks up, so the last line names what the step is
-  held at: said of the first alone, it named a disk that had
-  answered where a second beside it, or the silent disk by
-  another of its paths, held the step. A disk asked again after
-  it was named is not named again, so there an earlier line
-  holds its name. A disk both threads reach within that second,
+  plainly, with no answer after. Either is said of the first
+  folder the step looks up and of the first disk it measures,
+  and once more as it comes to measure the silent disk itself,
+  after which no disk beside it is named: six lines at the most
+  of one measure of the heartbeat's, since said of each thing
+  asked a disk slow at one measure was warned of once for every
+  folder watched. So the last line names the silent disk, and
+  what the step is held at only where that is the first it
+  asked of its kind or the silent disk itself: a step held at a
+  later folder or disk, or at one it asked again, leaves a last
+  line that names one that answered. A disk both threads reach
+  within that second,
   and that never answers, is so left on a plain line: no thread
   is left to warn of it, and the desktop's two minutes are what
   tells.
@@ -2719,9 +2723,16 @@ or launchd, and [`home.nix`][2] the account's.
   step there, the status goes unstamped, and the folder is
   named. Held as out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
-  all the while. What is asked of a folder that failed its
-  lookup, whether its disk is mounted where it was, and of a
-  disk first watched, where it is mounted, is held by nothing.
+  all the while. Each asking is out by itself, so the second of
+  the heartbeat's beats running to find the step out names what
+  it is out on then, though the beat before found another: a
+  step whose folders took seconds each to look up went
+  unstamped with no line of any. The step's other looks are
+  held by nothing: whether the disk of a folder that failed its
+  lookup is mounted where it was, where a disk first watched is
+  mounted and which image backs it, the store's disk asked
+  again for its garbage, and the disk of each path the
+  machine's guard says it collects on.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

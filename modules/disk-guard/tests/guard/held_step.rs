@@ -267,8 +267,9 @@ fn followed_out(
     // on what follows if it won't answer. What is the code's to
     // say is the pairing: the measure's answer is said after a
     // warning, and after no plain line; what the thread asks
-    // first, which its first line says; and each thing it asks
-    // said once at a level.
+    // first, which its first line says; no asking said twice at
+    // a level; and six lines at the most, however many folders
+    // and disks the thread asks.
     let plain = format!("disk-guard: the heartbeat's measure of {disk} is out as the step ");
     let warns = format!(
         "{}disk-guard: {disk} hasn't answered the heartbeat's measure for ",
@@ -290,7 +291,7 @@ fn followed_out(
     let asked: BTreeSet<_> = said[..followed].iter().map(asks).collect();
     assert!(
         said.first().is_some_and(|line| line.contains(&first))
-            && followed >= 1
+            && (1..=6).contains(&followed)
             && asked.len() == followed
             && said.len() == followed + usize::from(warned)
             && said[followed..]
@@ -298,8 +299,9 @@ fn followed_out(
                 .all(|line| line.starts_with(&answers)),
         "a thread of the step's that went out behind the heartbeat's, held at its \
          measure of {disk}, didn't say that the heartbeat's measure of the disk was \
-         out and what the step asks, each once and first that it {}, with that \
-         measure's answer said after a warning and after nothing else: {said:?}",
+         out and what the step asks, each once, six lines at the most and first \
+         that it {}, with that measure's answer said after a warning and after \
+         nothing else: {said:?}",
         first.trim()
     );
 }
@@ -348,7 +350,10 @@ fn a_pacers_beat_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
     guard.step(&after(wall(), 0.0), &CALM).unwrap();
     // The beat asks no disk the heartbeat's thread is out on, so
     // the first it measures is the one beside it.
-    let beside = |asked: &[PathBuf]| format!(" measures {}: ", asked[0].display());
+    let beside = |asked: &[PathBuf]| {
+        let first = asked.first().map(|first| first.display().to_string());
+        format!(" measures {}: ", first.unwrap_or_default())
+    };
     followed_out((name, &beside), &home, guard, |guard| guard.beating()());
 }
 
