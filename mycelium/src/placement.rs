@@ -2718,6 +2718,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod lends;
     use super::*;
     use std::collections::BTreeMap;
 

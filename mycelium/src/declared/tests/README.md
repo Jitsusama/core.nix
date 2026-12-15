@@ -10,6 +10,10 @@ its length, each a module of it:
   what it is called, for a person to read; one said in a shape that
   isn't read is left out alone, the rest stands, and the log is told
   once.
+- `lends.rs`: a machine declares the share of its cores it lends to
+  runs while it holds sessions, a number from none of them to all,
+  said again as it was declared; one said in any other shape is left
+  out alone, and the rest stands.
 - `on_no_pipe.rs`: a machine's declaring is read from a plain file
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads
