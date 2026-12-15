@@ -79,8 +79,8 @@ fn passes(asker: UnixStream, mut node: UnixStream, gets: &Gets) {
         let _ = back.shutdown(Shutdown::Both);
     });
     for line in BufReader::new(asker).lines().map_while(Result::ok) {
-        let asked = serde_json::from_str::<Value>(&line);
-        if asked.is_ok_and(|asked| asked["ask"] == "get") {
+        let said = serde_json::from_str::<Value>(&line);
+        if said.is_ok_and(|said| said["ask"] == "get") {
             gets.asked.fetch_add(1, Ordering::SeqCst);
             let kept = gets.kept.lock().expect("whether gets are kept");
             drop(gets.given.wait_while(kept, |kept| *kept));
