@@ -377,22 +377,53 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
     let door = door_of_one_that_waits(&runtime);
     // Its node holds no cell yet and none comes while it is asked,
     // so what its callers are told is the wait's own answer.
-    let asked = Timed::start();
-    let (_, code, said) = asks(&runtime, &["--to", &door, "GATE01"], None);
+    told_at_once(&runtime, &door);
+}
+
+/// How long an idle host may take to ask a waiting portal's door
+/// twice and be answered: two programs begun and ended, far short
+/// of the five seconds a caller gives a window that says nothing.
+const TWO_ASKS: Duration = Duration::from_secs(1);
+
+/// Asks the `door` of a portal that waits for the gate to show the
+/// gate and then the mirror, and holds that each is told as it
+/// asks: the gate that it is opening there, the mirror let go.
+fn told_at_once(runtime: &Path, door: &str) {
+    let asked = Timed::start().short_of(portal::door::PATIENCE);
+    let (_, code, said) = asks(runtime, &["--to", door, "GATE01"], None);
     assert_eq!(code, Some(0), "the cell it waits for: {said}");
-    let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
+    let (_, code, said) = asks(runtime, &["--to", door, "MIRROR"], None);
     assert_eq!(code, Some(69), "a cell it doesn't wait for: {said}");
     assert!(
         said.contains("let the ask go unheard"),
         "a show of another cell wasn't let go: {said}"
     );
-    // Each was told as it asked, and neither after the five
-    // seconds a caller gives a window that says nothing.
     assert!(
-        asked.within(portal::door::PATIENCE),
+        asked.within(TWO_ASKS),
         "a caller was held: the two {}",
-        asked.said(portal::door::PATIENCE)
+        asked.said(TWO_ASKS)
     );
+}
+
+// A node that took the wait's connection and said nothing held the
+// wait's one thread for as long as a node may take to say anything,
+// and a show was heard only between two such asks: its caller gave
+// up first, and his Go To opened a second window.
+#[test]
+fn a_portal_waiting_on_a_node_that_says_nothing_answers_a_show_all_the_same() {
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let socket = home.0.join("node.sock");
+    let silent = UnixListener::bind(&socket).expect("a node to stand in");
+    // Each connection is taken and kept, and nothing is said on it.
+    std::thread::spawn(move || {
+        let kept: Vec<_> = silent.incoming().map_while(Result::ok).collect();
+        drop(kept);
+    });
+    let _portal = begun(&home, &socket, &["--wait"]);
+    let door = door_of_one_that_waits(&runtime);
+    told_at_once(&runtime, &door);
 }
 
 /// The door of the one portal under `runtime`, named as its line
