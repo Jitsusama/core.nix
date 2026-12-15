@@ -79,7 +79,7 @@ pub(super) fn unread(caller: &UnixStream) -> Asker {
 }
 
 /// One the kernel names no process for.
-fn unnamed(_: &UnixStream) -> Asker {
+pub(super) fn unnamed(_: &UnixStream) -> Asker {
     Asker {
         caller: None,
         refused: Some(Refused::Unnamed),

@@ -8,7 +8,7 @@ use std::time::Instant;
 use super::super::pace::Pace;
 use super::super::show;
 use super::bounds::full_saying;
-use super::whose::{a_session_s, show as gate, started_by_a_session_s, unread, window};
+use super::whose::{a_session_s, show as gate, started_by_a_session_s, unnamed, unread, window};
 use super::*;
 use crate::journal::tests::{gone, listening, next};
 
@@ -76,6 +76,15 @@ fn the_refusal_journalled_a_minute_on_says_how_many_went_unsaid_since() {
     assert!(
         started.contains(said),
         "what one started was journalled as {started:?}"
+    );
+    // Nor is one the kernel names no process for, by one that
+    // ended: each of the four reasons is a kind of its own.
+    let _ = refuse(unnamed, 10);
+    let nameless = next(&heard).unwrap_or_default();
+    let said = "GATE01: refused, the kernel names no process that asked\n";
+    assert!(
+        nameless.contains(said),
+        "one no process was named for was journalled as {nameless:?}"
     );
     let _ = refuse(a_session_s, 60);
     let next_said = next(&heard).unwrap_or_default();
