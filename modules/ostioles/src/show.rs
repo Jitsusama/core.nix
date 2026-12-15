@@ -40,6 +40,13 @@
 //! was can no longer be read (../who-asked): an asker that writes its
 //! show and ends is passed on or refused as the two fall out.
 //!
+//! No more than a few shows are passed on at once ([`AT_ONCE`]), each
+//! a thread that may wait its six seconds on a window, so a program
+//! that asks them as fast as it can spends no more of the daemon than
+//! that. One past as many is refused at once as `busy`, no window
+//! asked, and a show holds its place only while a window is there to
+//! ask: with none open it is refused as it was, however many wait.
+//!
 //! What a refusal of the daemon's own says back of the ask is only what
 //! reads as an address or a key, so no words asked in their place are
 //! said as the daemon's.
@@ -47,6 +54,7 @@
 use std::io::{self, BufReader, ErrorKind};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -67,9 +75,9 @@ pub const WAITS: Duration = Duration::from_secs(6);
 /// (../../portal/src/served), and far past what his presses come to.
 pub const AT_ONCE: usize = 16;
 
-/// The shows being passed on now.
+/// How many shows are being passed on now, over every asker's.
 #[derive(Default)]
-pub struct Waiting;
+pub struct Waiting(AtomicUsize);
 
 /// A place among the shows passed on at once, let go as it's dropped.
 pub struct Place<'a>(&'a Waiting);
@@ -79,7 +87,17 @@ impl Waiting {
     /// dropped, or none where each is taken.
     #[must_use]
     pub fn place(&self) -> Option<Place<'_>> {
-        Some(Place(self))
+        let held = self.0.fetch_add(1, Ordering::SeqCst);
+        // One past as many is counted for the moment it takes to be
+        // let go here, which refuses only a show come at that moment.
+        let place = Place(self);
+        (held < AT_ONCE).then_some(place)
+    }
+}
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        self.0.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -124,7 +142,6 @@ fn passing(
     waiting: &Waiting,
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> (Value, Option<u32>) {
-    let _ = waiting;
     // What doesn't read as an address is refused here as a window
     // would refuse it, and before it's said that none is open.
     let Some(address) = asked["address"].as_str().filter(|address| plain(address)) else {
@@ -133,16 +150,30 @@ fn passing(
         return (refused("bad-address", none), None);
     };
     let named = asked.get("window").filter(|named| !named.is_null());
+    let tried = taking(windows, address, named);
+    let cell = said_back(address).unwrap_or("the cell asked for");
+    // A place is held only while a window is there to ask, so what
+    // is refused with none to try is refused however many wait.
+    let _place = if tried.is_empty() {
+        None
+    } else if let Some(place) = waiting.place() {
+        Some(place)
+    } else {
+        let full = format!(
+            "the one address is passing on {AT_ONCE} shows already, as many as it does at \
+             once, so the show of {cell} went to no window: ask again in a moment"
+        );
+        return (refused("busy", &full), None);
+    };
     let by = Instant::now() + waits;
     // The first window that let the show go, and what it said.
     let mut let_go = None;
-    for window in taking(windows, address, named) {
+    for window in tried {
         let Some(process) = process_of(window) else {
             continue;
         };
         let key = window["key"].as_str().and_then(said_back);
-        let (key, cell) = (key.unwrap_or(WINDOW), said_back(address));
-        let cell = cell.unwrap_or("the cell asked for");
+        let key = key.unwrap_or(WINDOW);
         let came = passed(
             &sockets.join(process.to_string()),
             process,

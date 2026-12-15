@@ -66,6 +66,7 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
         Some("node-silent") => "a show refused as node-silent",
         Some("too-slow") => "a show refused as too-slow",
         Some("no-answer") => "a show refused as no-answer",
+        Some("busy") => "a show refused as busy",
         _ => "a show refused otherwise",
     })
 }
@@ -152,6 +153,7 @@ mod tests {
             "node-silent",
             "too-slow",
             "no-answer",
+            "busy",
         ] {
             assert_eq!(
                 paced_as(&refused_as(code), None, None),

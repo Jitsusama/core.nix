@@ -23,13 +23,16 @@
 //! takes it and answers as that window did (show.rs). Each is answered on
 //! a thread of its own from the windows as last listed, so a window slow
 //! to answer holds up neither the loop nor the next ask, and with no
-//! window open it's refused without waiting on anything.
+//! window open it's refused without waiting on anything. No more than
+//! a few are passed on at once, and one past as many is refused at
+//! once, so a program that asks them as fast as it can spends no more
+//! threads than that.
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
 //! for a pi session is refused (../who-asked). The journal is told who
 //! asked a show and how it was answered: each one passed on, and the
-//! refused ones paced by their code. What is open is anyone's of his
+//! refused ones paced by their kind (told.rs). What is open is anyone's of his
 //! account to read, as its socket's mode has it.
 //!
 //! Its socket is answered only once what is open when it starts has been
