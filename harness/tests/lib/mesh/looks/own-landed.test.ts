@@ -29,7 +29,6 @@ import {
 	MOST_PULLS_ASKED,
 	NO_ANSWER,
 	type OwnChange,
-	onTrunkSince,
 	ownChanges,
 	ownQueryFor,
 	SLOW_ASK_MS,
@@ -504,32 +503,6 @@ describe("the count of a quest's changes", () => {
 			unanswered: 0,
 		});
 	});
-
-	it("counts those on trunk since a time, one whose host says no time by when it was read", () => {
-		keepProposed(dir, QUEST, [pull(1), pull(2), pull(3), pull(4), pull(5)]);
-		keepStands(change(pull(1)), {
-			state: "merged",
-			readAt: NOON,
-			mergedAt: NOON - 10 * MINUTE,
-			onTrunk: true,
-		});
-		keepStands(change(pull(2)), {
-			state: "merged",
-			readAt: NOON,
-			mergedAt: NOON - MINUTE,
-			onTrunk: true,
-		});
-		keepStands(change(pull(3)), { state: "merged", readAt: NOON });
-		keepStands(change(pull(4)), { state: "open", readAt: NOON });
-		keepStands(change(pull(5)), { state: "closed", readAt: NOON });
-
-		expect([
-			onTrunkSince(kept()),
-			onTrunkSince(kept(), NOON - MINUTE),
-			onTrunkSince(kept(), NOON),
-			onTrunkSince(kept(), NOON + 1),
-		]).toEqual([3, 2, 1, 0]);
-	});
 });
 
 describe("an answer that comes late", () => {
@@ -653,19 +626,6 @@ describe("a change merged beneath another", () => {
 		});
 	});
 
-	it("counts as on trunk since a time by when the change it went into reached it", () => {
-		keepProposed(dir, QUEST, [pull(1), pull(2), pull(3)]);
-		mergedOnto(3, "someone/two", "someone/three", NOON - 9 * MINUTE, false);
-		mergedOnto(2, "someone/one", "someone/two", NOON - 8 * MINUTE, false);
-		mergedOnto(1, "main", "someone/one", NOON - 5 * MINUTE, true);
-
-		expect([
-			onTrunkSince(kept()),
-			onTrunkSince(kept(), NOON - 5 * MINUTE),
-			onTrunkSince(kept(), NOON - 5 * MINUTE + 1),
-		]).toEqual([3, 3, 0]);
-	});
-
 	it("stays beneath while the change it went into is open", () => {
 		keepProposed(dir, QUEST, [pull(1), pull(2)]);
 		mergedOnto(2, "someone/one", "someone/two", NOON - 8 * MINUTE, false);
@@ -681,7 +641,6 @@ describe("a change merged beneath another", () => {
 			onMain: 0,
 			beneath: 1,
 		});
-		expect(onTrunkSince(kept())).toBe(0);
 	});
 
 	// Merged into a branch after that branch's own change merged, it is

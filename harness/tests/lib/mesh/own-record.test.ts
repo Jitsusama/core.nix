@@ -33,6 +33,7 @@ import {
 	waitsNamed,
 } from "../../../lib/mesh/own-record.ts";
 import { addWaiting, type WaitingItem } from "../../../lib/mesh/waiting.ts";
+import type { QuestStatus } from "../../../lib/quest/index.ts";
 import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
 
 const NOON = Date.parse("2026-12-15T12:00:00Z");
@@ -65,11 +66,16 @@ const mission = (at: number, end: Record<string, string>) => ({
 function quest(
 	id: string,
 	extra: Record<string, unknown> = {},
-	over: { parent?: string; primaryPlanId?: string } = {},
+	over: {
+		parent?: string;
+		primaryPlanId?: string;
+		status?: QuestStatus;
+	} = {},
 ): string {
 	seedQuest(questState(), "Calm Water", {
 		id,
 		parent: over.parent ?? null,
+		...(over.status ? { status: over.status } : {}),
 		...(over.primaryPlanId ? { primaryPlanId: over.primaryPlanId } : {}),
 		...(Object.keys(extra).length > 0 ? { _extra: extra } : {}),
 	});
@@ -160,7 +166,7 @@ describe("a session's own record, counted", () => {
 		]);
 	});
 
-	it("counts as open the plan's unchecked items, the changes that may be open and what waits on the person, each once", () => {
+	it("counts as open the plan's unchecked items, the quests under it still live, the changes that may be open and what waits on the person, each once", () => {
 		const id = quest(
 			"QEST-20261215-ABC123",
 			{ asker: "person" },
@@ -179,8 +185,13 @@ describe("a session's own record, counted", () => {
 		addWaiting(places().waiting, waits(id, "a"));
 		addWaiting(places().waiting, waits(id, "b"));
 		addWaiting(places().waiting, waits("QEST-20261215-OTHER1", "c"));
+		quest("QEST-20261215-LIVE01", {}, { parent: id });
+		quest("QEST-20261215-LIVE02", {}, { parent: id, status: "paused" });
+		quest("QEST-20261215-DONE03", {}, { parent: id, status: "concluded" });
+		quest("QEST-20261215-GONE04", {}, { parent: id, status: "retired" });
+		quest("QEST-20261215-DEEP05", {}, { parent: "QEST-20261215-LIVE01" });
 
-		expect(ownRecordCounted(places(), id, QUIET).open).toBe(2 + 2 + 2);
+		expect(ownRecordCounted(places(), id, QUIET).open).toBe(2 + 2 + 2 + 2);
 	});
 
 	it("counts no plan item where the quest names no primary plan or its file is gone", () => {
@@ -230,6 +241,19 @@ describe("a session's own record, counted", () => {
 
 	it("counts every change the record says is on trunk where no mission is stated", () => {
 		const id = quest("QEST-20261215-ABC123");
+		proposed(id, pull(1), { state: "merged", onTrunk: true, mergedAt: 1 });
+		proposed(id, pull(2), { state: "merged", onTrunk: true });
+
+		const read = ownRecordCounted(places(), id, QUIET);
+
+		expect([read.landed.unknown, read.mission]).toEqual([2, undefined]);
+	});
+
+	it("counts every change on trunk, and no mission, where the mission's time can't be read", () => {
+		const id = quest("QEST-20261215-ABC123", {
+			...mission(NOON, { "done-when": "the ledger closes daily for a week" }),
+			"mission-at": "some time in the winter",
+		});
 		proposed(id, pull(1), { state: "merged", onTrunk: true, mergedAt: 1 });
 		proposed(id, pull(2), { state: "merged", onTrunk: true });
 
