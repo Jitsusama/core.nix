@@ -73,11 +73,30 @@ module:
   its minute, moves nothing of it. Another worker's word of a
   session held so, as one carried to it says, waits that minute out
   and is kept, and waits out an end said 24 seconds after it and
-  held again by a link made anew. And word that the other end's
-  node is away or back, which this end's hello says it reads none
-  of, is let go and said once a link; and a presence that says what
-  its node holds its session stuck on is kept as one that says
-  none, with no word of it in the store.
+  held again by a link made anew. And a presence that says what its
+  node holds its session stuck on is kept as one that says none,
+  with no word of it in the store. In `away.rs`, word that the
+  other end's node is away holds the sessions it names that the
+  link keeps out of reach, from when the node went, and ends none;
+  it takes back each end held for a session's presence, one a Have
+  left unnamed among them, and a Have that leaves such a session
+  out lets nothing of it go. From word that the node answers each
+  has a minute to say its presence and is let go at the look after
+  where it says none, at a home node and at any other end. An away
+  inside that minute takes each such hold back, but for an end the
+  other end said; a link ended inside it leaves the hold to its
+  machine's watch at a home node alone; the log says the going and
+  the answer once a minute, a going after an answer it said among
+  them, and how the sessions fared; and such a word that can't be
+  read is let go, its link standing. In
+  `said_since.rs`, what the other end says of such a session after:
+  an end said is held or carried out as any is and settles what was
+  held, an away names no session whose end was said, and a Have
+  that names one living keeps it, marked still, where one that
+  leaves it out moves nothing of it; a link ended inside the
+  minute says how they fared till then, the line of it counts a
+  hold taken back and held anew once, and a presence held back of
+  a session an away names owes no proof of a carry.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
