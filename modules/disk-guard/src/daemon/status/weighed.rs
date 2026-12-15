@@ -258,6 +258,24 @@ fn a_fill_set_aside_is_said_for_two_hours_from_the_failure_that_set_it_aside() {
     );
 }
 
+/// A disk at `/one` that filled by a byte a second to 400 free of
+/// its thousand, its room read at the wall's `read`.
+fn filling(read: f64) -> crate::daemon::Watched {
+    let room = crate::band::Space {
+        total: 1000,
+        free: 400,
+        btrfs: None,
+    };
+    let mut disk = crate::daemon::tests::watched_at("/one", Band::Healthy, Some(room));
+    disk.fill.observe(0.0, 1000);
+    disk.fill.observe(600.0, 400);
+    disk.read = Moment {
+        wall: read,
+        ..at(1)
+    };
+    disk
+}
+
 // A row's times are counted from the measure that read its room,
 // and its sentence says them from then: a pass's own last read of
 // its disk comes long after its step began. Counted from the
@@ -269,19 +287,7 @@ fn a_row_says_when_it_fills_from_the_measure_that_read_its_room() {
     let home = tempfile::tempdir().unwrap();
     let mut guard = crate::daemon::tests::watching(home.path());
     let mut written = |read: f64| {
-        let room = crate::band::Space {
-            total: 1000,
-            free: 400,
-            btrfs: None,
-        };
-        let mut disk = crate::daemon::tests::watched_at("/one", Band::Healthy, Some(room));
-        disk.fill.observe(0.0, 1000);
-        disk.fill.observe(600.0, 400);
-        disk.read = Moment {
-            wall: read,
-            ..at(1)
-        };
-        guard.watched.insert(1, disk);
+        guard.watched.insert(1, filling(read));
         // Said of the guard's own home, as its status is: with
         // none, the words differ by where the case runs.
         let home = guard.home.clone();
@@ -341,18 +347,7 @@ fn a_row_read_before_its_step_began_is_told_from_the_steps_beginning() {
 fn a_step_sets_its_fill_aside_as_of_its_read_for_two_hours_from_its_first_failure() {
     let home = tempfile::tempdir().unwrap();
     let mut guard = crate::daemon::tests::watching(home.path());
-    let room = crate::band::Space {
-        total: 1000,
-        free: 400,
-        btrfs: None,
-    };
-    let mut disk = crate::daemon::tests::watched_at("/one", Band::Healthy, Some(room));
-    disk.fill.observe(0.0, 1000);
-    disk.fill.observe(600.0, 400);
-    disk.read = Moment {
-        wall: 4000.0,
-        ..at(1)
-    };
+    let mut disk = filling(4000.0);
     for wall in [9000.0, 9500.0] {
         let tick = crate::clock::Tick {
             wall,

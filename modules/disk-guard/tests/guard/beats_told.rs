@@ -95,7 +95,7 @@ fn what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes() {
 #[test]
 fn beats_failing_as_a_pass_ends_begin_the_outage_the_next_steps_go_on_in() {
     if std::env::var(SAYING).is_ok() {
-        let (home, mut guard, _) = stepped_as_its_pass_closes(false, None);
+        let (home, mut guard, _, _) = stepped_as_its_pass_closes(false, None);
         let (wall, monotonic) = (tick().wall + 5.0, tick().monotonic + 5.0);
         let next = Tick {
             wall,

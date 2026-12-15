@@ -102,7 +102,9 @@ pub struct Aside {
 /// disk, for that step to tell the journal, which no beat tells:
 /// when the first failed, when the last did and, where one read
 /// after that, when it read, each in wall seconds; why the last
-/// failed, and how many did.
+/// failed, and how many did. A pass's own measure that fails is
+/// counted with them and said as a beat: it is told as one is,
+/// between two of the step's writes.
 #[derive(Debug, PartialEq)]
 struct Missed {
     since: f64,
@@ -122,7 +124,8 @@ pub(super) struct Missing(BTreeMap<PathBuf, Missed>);
 
 impl Missing {
     /// Takes a beat's measure of the disk at `path` at `now`, in wall
-    /// seconds, which failed with `error` where it did.
+    /// seconds, or a pass's own, which failed with `error` where it
+    /// did.
     pub(super) fn beat(&mut self, path: &Path, error: Option<&io::Error>, now: f64) {
         let Some(error) = error else {
             if let Some(missed) = self.0.get_mut(path) {

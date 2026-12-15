@@ -13,17 +13,48 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-/// Set in the process whose lines a case reads.
+/// Set in the process whose lines a case reads, to the case's name.
 const SAYING: &str = "DISK_GUARD_TEST_WEIGHED_SAYS";
+
+/// What that process says before how many of its measures failed.
+const FAILED: &str = "measures the case failed: ";
+
+/// What the process of the case `name` said of its disk's measures
+/// as it ran again, and how a line of them counts that process's
+/// failed measures, each a beat that went unread. None in that
+/// process itself, which says its `failed` for this to read: a beat
+/// of a pass's own pacer, due ten seconds in, fails a measure more
+/// in one run than in another.
+fn said_of_failed(name: &str, failed: impl std::fmt::Display) -> Option<(Said, String)> {
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        disk_guard::tell(&mut std::io::stderr(), format_args!("{FAILED}{failed}"));
+        return None;
+    }
+    let said = crate::said_in(name, SAYING, name);
+    let failed = said.lines().find_map(|line| line.strip_prefix(FAILED));
+    let counted = match failed.expect("the case's process says how many measures it failed") {
+        "1" => "1 beat went unread, at ".to_owned(),
+        failed => format!("{failed} beats went unread, the first at "),
+    };
+    Some((measures_said(&said), counted))
+}
+
+/// Each line a process said of a measure: whether it warns, and
+/// what follows the failure's own words.
+type Said = Vec<(bool, String)>;
 
 /// A beat for a measure to run, as one comes in the midst of a pass,
 /// and whether the disk fails its measures, as it does while that
-/// beat is made, and one was asked of it meanwhile.
+/// beat is made, and one was asked of it meanwhile; with how many
+/// measures of the disk failed, and whether the beat is made no
+/// longer, the pass's measure after it having been asked.
 #[derive(Default)]
 struct Within {
     beat: Mutex<Option<Box<dyn FnMut() + Send>>>,
     failing: AtomicBool,
     asked: AtomicBool,
+    failed: AtomicU64,
+    spent: AtomicBool,
 }
 
 impl Within {
@@ -38,15 +69,20 @@ impl Within {
     /// whether it asked a measure: one made within another beat's
     /// measure finds that measure out, and asks none.
     fn beats(&self) -> bool {
-        let Some(mut beat) = self.beat.lock().unwrap().take() else {
-            return true;
-        };
+        let beat = self.beat.lock().unwrap().take();
+        let mut beat = beat.expect("a beat to make: none is made within itself or once spent");
         self.asked.store(false, Ordering::Relaxed);
         self.failing.store(true, Ordering::Relaxed);
         beat();
         self.failing.store(false, Ordering::Relaxed);
         *self.beat.lock().unwrap() = Some(beat);
         self.asked.load(Ordering::Relaxed)
+    }
+
+    /// A measure that fails, counted.
+    fn failed(&self) -> std::io::Result<disk_guard::band::Space> {
+        self.failed.fetch_add(1, Ordering::Relaxed);
+        Err(std::io::Error::other("no room read"))
     }
 }
 
@@ -65,7 +101,7 @@ impl Within {
 /// either: a beat made within it finds its measure out and asks
 /// none, and is made again within the pass's measure.
 fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, Since) {
-    let (home, _, since) = stepped_as_its_pass_closes(early, closing);
+    let (home, _, since, _) = stepped_as_its_pass_closes(early, closing);
     (home.status(), since)
 }
 
@@ -75,13 +111,14 @@ type Since = [Option<f64>; 2];
 
 /// The home and the guard of `beaten_as_its_pass_closes`, as its
 /// step ends, with since when the status said the disk unmeasured
-/// after the early beat and after the first once the entry went.
-/// Every measure the guard makes after fails where the pass's last
-/// did.
+/// after the early beat and after the first once the entry went,
+/// and how many measures failed through the step. Every measure
+/// the guard makes after fails where the pass's last did, and
+/// makes no beat.
 pub(crate) fn stepped_as_its_pass_closes(
     early: bool,
     closing: Option<u64>,
-) -> (Home, Guard, Since) {
+) -> (Home, Guard, Since, u64) {
     let home = Home::new();
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
@@ -94,9 +131,9 @@ pub(crate) fn stepped_as_its_pass_closes(
         held(&serde_json::from_str(&status).unwrap()).1
     };
     guard.measure_with(Arc::new(move |_| {
-        let failed = || Err(std::io::Error::other("no room read"));
+        let closes = || closing.map_or_else(|| beats.failed(), |free| Ok(room(free)));
         if beats.fails() {
-            return failed();
+            return beats.failed();
         }
         if out.exists() {
             let nth = made.fetch_add(1, Ordering::Relaxed);
@@ -110,8 +147,14 @@ pub(crate) fn stepped_as_its_pass_closes(
             }
             return Ok(room(if nth == 0 { 10 } else { 12 }));
         }
+        // What each beat's status said stays as that beat wrote it:
+        // read again at every later measure, it was whatever the
+        // status said at the guard's last.
+        if beats.spent.load(Ordering::Relaxed) {
+            return closes();
+        }
         if !beats.beats() {
-            return failed();
+            return beats.failed();
         }
         found.lock().unwrap()[1] = said();
         if early {
@@ -122,12 +165,13 @@ pub(crate) fn stepped_as_its_pass_closes(
             );
         }
         beats.beat.lock().unwrap().take();
-        closing.map_or_else(failed, |free| Ok(room(free)))
+        beats.spent.store(true, Ordering::Relaxed);
+        closes()
     }));
     *within.beat.lock().unwrap() = Some(guard.beating());
     guard.step(&tick(), &CALM).unwrap();
     let since = *since.lock().unwrap();
-    (home, guard, since)
+    (home, guard, since, within.failed.load(Ordering::Relaxed))
 }
 
 // A step writes again as its pass ends, hours after it measured: by
@@ -135,8 +179,9 @@ pub(crate) fn stepped_as_its_pass_closes(
 // step held it, a disk no beat could measure was said measured. The
 // room a pass read is as new as the measure that read it and not as
 // the pass's end: a pass that ends on a measure that fails holds a
-// room from before the beats' failure, which stands, over the room
-// the pass read last, newer than the one the beats held.
+// room from before the beats' failure, which stands, with the room
+// the pass read last: the beats' status was told that room as it
+// was read, so the two hold one room and the case tells none apart.
 #[test]
 fn a_pass_that_ends_on_a_measure_that_fails_keeps_the_beats_word_over_its_own_room() {
     let (status, [_, beaten]) = beaten_as_its_pass_closes(false, None);
@@ -268,10 +313,15 @@ fn a_step_that_fails_after_a_beat_read_dates_its_outage_from_that_failure() {
 // outage the first began, so the disk is unmeasured since the first
 // to fail after it: untold, the beats held one outage through the
 // read, and the step that read between dated the next from their
-// last failure.
+// last failure. The journal's outage is the step's own and spans
+// that read: it counts the early beat with those after, where the
+// status dates the disk from the first after.
 #[test]
 fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_after() {
-    let (status, [early, after]) = beaten_as_its_pass_closes(true, None);
+    let name = "weighed::\
+                a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_after";
+    let (home, _, [early, after], failed) = stepped_as_its_pass_closes(true, None);
+    let status = home.status();
     let (free, since, why) = held(&status);
     assert_eq!(
         (
@@ -285,6 +335,15 @@ fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_a
          {after:?}, and not since the early beat's {early:?}, with the room the pass \
          read: {status}"
     );
+    let Some((said, counted)) = said_of_failed(name, failed) else {
+        return;
+    };
+    assert!(
+        said.len() == 1 && said[0].0 && said[0].1.contains(&counted),
+        "the journal wasn't told once, as a warning, of one outage that counts the \
+         beat before the pass's read with those after it, each measure that failed, \
+         {counted:?}: {said:?}"
+    );
 }
 
 // A pass's measure that fails is a word as a beat's is. The step
@@ -292,16 +351,23 @@ fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_a
 // said so: written from the pass's last read, it was said measured
 // until the step after. It is counted with the beats the journal is
 // told of: uncounted, the status said a disk unmeasured that the
-// journal held no line of.
+// journal held no line of. The disk is unmeasured from the first
+// measure to fail, the pass's own, and no earlier, as its last read
+// or the step's beginning are. A beat of the pass's pacer, due ten
+// seconds in, fails its measure too and says the disk unmeasured
+// whatever the pass told: the journal's count is held to the
+// measures that failed, and the case in the crate holds the telling.
 #[test]
 fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
     let name = "weighed::a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured";
     let (home, before) = (Home::new(), wall());
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
-    let made = AtomicU64::new(0);
+    let (made, failed) = (AtomicU64::new(0), Arc::new(Mutex::new(Vec::new())));
+    let asked = Arc::clone(&failed);
     guard.measure_with(Arc::new(move |_| {
         if !out.exists() {
+            asked.lock().unwrap().push(wall());
             return Err(std::io::Error::other("no room read"));
         }
         let nth = made.fetch_add(1, Ordering::Relaxed);
@@ -317,22 +383,23 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
     guard.step(&behind, &CALM).unwrap();
     let status = home.status();
     let (free, since, why) = held(&status);
-    let within = since.is_some_and(|since| before <= since && since <= wall());
+    let failed = failed.lock().unwrap().clone();
+    let first = failed.first().copied();
+    let from = |since: f64| first.is_some_and(|first| first <= since) && since <= wall();
     assert_eq!(
-        (free, within, why.as_deref()),
+        (free, since.is_some_and(from), why.as_deref()),
         (Some(room(12).free), true, Some("no room read")),
         "a pass whose last measure failed, with no beat since its last read, left the \
-         disk said measured, or not since within its step by the wall's clock, or not \
-         with the room the pass read last: {status}"
+         disk said measured, or not since its first measure to fail by the wall's \
+         clock, asked at {first:?}, or not with the room the pass read last: {status}"
     );
-    if std::env::var_os(SAYING).is_some() {
+    let Some((said, counted)) = said_of_failed(name, failed.len()) else {
         return;
-    }
-    let said = measures_said(&crate::said_in(name, SAYING, "1"));
+    };
     assert!(
-        said.len() == 1 && said[0].0 && said[0].1.contains(" went unread, "),
+        said.len() == 1 && said[0].0 && said[0].1.contains(&counted),
         "a pass's measure that failed with no beat since wasn't told to the journal \
-         once, as a warning, counted with what the beats missed: {said:?}"
+         once, as a warning, counted with what the beats missed, {counted:?}: {said:?}"
     );
 }
 
@@ -404,10 +471,10 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
          wasn't taken once it came, or was written with a heartbeat from before the \
          pacer's, or the beat after it measured nothing"
     );
-    if std::env::var_os(SAYING).is_some() {
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
         return;
     }
-    let said = crate::said_in(name, SAYING, "1");
+    let said = crate::said_in(name, SAYING, name);
     let said: Vec<_> = (said.lines())
         .filter(|line| line.contains(" answered a measure ") || line.contains(" its measure "))
         .collect();
