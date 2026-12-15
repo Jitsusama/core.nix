@@ -1957,6 +1957,17 @@ Provider {
         return source("ask") === null ? acts : acts.concat([explainAct(
             `verb:on:waiting:explain:on:look:${one.id}`, cell, beside)]);
     }
+    // A look's `acts` with Its Cell, the door to the page in Agents of the
+    // cell behind it, where the doors place it in the row's step
+    // (Provider.qml's withItsCell), `verb` the verb its row says: a look
+    // led to its cell's window and never to its page, where every other
+    // row of one cell does (VQWU3R, 2026-12-15). As they are while no
+    // cell is held for it.
+    function withLookCell(one, acts, verb) {
+        const cell = lookCell(one);
+        return cell === null ? acts
+            : provider.withItsCell(acts, cell.address, cell.title ?? "", verb);
+    }
 
     // What a look's Open is named on its row, waiting or in History: in the
     // look's own words where it says them, else Go To for a terminal's and
@@ -2634,7 +2645,9 @@ Provider {
             name: choice.label,
             glyph: Words.glyph("verb:on:look:answer"),
             hue: "action"
-        }, answering(choice), followsOf(choice)))).concat([thing(Object.assign({
+        // Its Cell comes after Open, never among the choices a pick rests on.
+        }, answering(choice), followsOf(choice)))).concat(provider.withLookCell(one, [thing(
+            Object.assign({
             key: `verb:on:look:open:${one.id}`,
             verb: Words.verb(opens),
             // What Joel presses, in the look's own words where it says them;
@@ -2651,7 +2664,7 @@ Provider {
         // nothing and then answers nothing (wholeEnded), and before it ended so its row
         // had no ending at all where its file never came.
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
-        }, when))], provider.cellActs(one),
+        }, when))].concat(provider.cellActs(one),
             waits && one.want === undefined && LookStands.clears(one) ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2663,7 +2676,8 @@ Provider {
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
                 ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
-                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []);
+                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
+            Words.verb(opens)));
         const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
@@ -2981,7 +2995,8 @@ Provider {
     // the launcher keeps its place: Return opens it as the shell's own
     // does, the look as the shell holds it, so one gone quiet is written
     // opened, and its drawer says who it's from. Its acts hold Open, then
-    // Talk, Go To and Explain It on the cell behind it (cellActs), as a
+    // Talk, Go To and Explain It on the cell behind it (cellActs), with
+    // Its Cell where the doors place it (withLookCell), as a
     // waiting look's do, so a look done with still leads to the cell that
     // sent it, as it is now; one naming no cell, by the one its session
     // goes by (Looks.js's cellNamed).
@@ -2991,7 +3006,7 @@ Provider {
         // its only way to its cell.
         const one = () => provider.lookHeld(held);
         const opens = held.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
-        const inside = () => [thing({
+        const inside = () => provider.withLookCell(one(), [thing({
             key: `verb:on:look:open:${held.id}`,
             verb: Words.verb(opens),
             // As its waiting row named it, so Explain It points to it by
@@ -3001,7 +3016,7 @@ Provider {
             hue: "action",
             later: true,
             run: () => provider.openServed(one())
-        })].concat(provider.cellActs(one()));
+        })].concat(provider.cellActs(one())), Words.verb(opens));
         return {
             key: `on:look:${held.id}`,
             look: held.id,
