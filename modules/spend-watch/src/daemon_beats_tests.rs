@@ -97,7 +97,7 @@ fn a_pass_says_the_watch_runs_as_it_begins_unless_none_has_worked_for_long() {
         "a pass begun when none had worked for as long as the heartbeat goes on said \
          the watch runs"
     );
-    let within = now + FAILING - Duration::from_secs(1);
+    let within = now + FAILING.saturating_sub(Duration::from_secs(1));
     let beat = Beat::begun(&config, Some(&last), within)
         .expect("a pass begun a second short of that held no status to say again");
     let written = said(dir.path()).expect("a pass said no status as it began");
@@ -197,7 +197,7 @@ fn the_loop_wakes_for_a_beat_half_a_minute_after_the_last() {
     );
     assert_eq!(
         [
-            until_beat(secs(700), FAILING - secs(1)),
+            until_beat(secs(700), FAILING.saturating_sub(secs(1))),
             until_beat(secs(700), FAILING)
         ],
         [secs(0), HEARTBEAT],
