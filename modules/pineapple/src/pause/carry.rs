@@ -280,7 +280,7 @@ pub struct Carried {
     /// (`landed`).
     pub of_note: Option<Noted>,
     /// Whether the machine holds what `failed` says it couldn't be
-    /// given, or may from an ask before ([`Landed`]): its line says
+    /// given, or may from an ask of it ([`Landed`]): its line says
     /// which, and one that holds it is said as given it.
     pub landed: Landed,
 }

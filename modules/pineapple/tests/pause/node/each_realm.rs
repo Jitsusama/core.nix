@@ -217,13 +217,15 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
                 "left builder (in personal) out of the stop {ALL}: "
             ))
             && first[2].starts_with(&format!(
-                "<4>couldn't give builder (in work) the stop {ALL}, tried again in a minute"
+                "<4>couldn't give builder (in work) the stop {ALL}, which it may hold from \
+                 this ask or one before, tried again in a minute"
             ))
             && !first[2].contains("in work: ")
             && first[3] == format!("gave builder (in personal) the stop {ALL}"),
         "one machine the press's road asks in two realms is journalled in each: \
          its node, asked in each, left it out in each, and where its run then \
-         failed says that realm beside its name and not in why, and where it took \
+         failed says that realm beside its name and not in why, and that it may \
+         hold the stop, the run having failed once it began, and where it took \
          the stop says the other: {first:#?}"
     );
     assert_eq!(
@@ -252,14 +254,14 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
         )));
     }
     let hourly = format!(
-        "<4>couldn't give builder (in work) the stop {ALL}, which it may hold from an ask \
-         before, tried again in an hour"
+        "<4>couldn't give builder (in work) the stop {ALL}, which it may hold from this \
+         ask or one before, tried again in an hour"
     );
     assert!(
         later.len() == 1 && later[0].starts_with(&hourly),
         "past that hour it is told again, with the wait its failures in that \
-         realm have grown to since, and as a machine that may hold the stop from \
-         an ask before, its first run having failed once it began: {later:#?}"
+         realm have grown to since, and as a machine that may hold the stop \
+         still: {later:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

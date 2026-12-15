@@ -505,9 +505,9 @@ impl Told {
 /// A machine that took the stop, where only how it took it
 /// couldn't be noted ([`Landed::Now`]), is said as given it and
 /// asked again while its note fails, and never as one that
-/// couldn't be given it; one that couldn't be, and was asked
-/// before, is said as one that may hold it from then
-/// ([`Landed::Before`]). Either is rationed as the failure it
+/// couldn't be given it; one that couldn't be, where that ask or
+/// one before it may have landed, is said as one that may hold it
+/// ([`Landed::Maybe`]). Either is rationed as the failure it
 /// tells of ([`Told::tells`]).
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
@@ -521,7 +521,7 @@ fn carried_line(one: &Carried, wait: u64) -> String {
     };
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
     let before = match one.landed {
-        Landed::Before => ", which it may hold from an ask before",
+        Landed::Maybe => ", which it may hold from this ask or one before",
         Landed::No | Landed::Now => "",
     };
     match (why, one.of_note) {

@@ -329,7 +329,9 @@ fn named_asked(paused: &Value, machine: &Reached) -> bool {
 /// Whether the press's record of the stop on everything kept under
 /// `name` beneath `state` names `machine` as asked already, so that
 /// it may hold the stop from an ask before, whatever the next comes
-/// to. Read with no lock, for a line's words alone.
+/// to. Read with no lock, for a line's words alone. The record errs
+/// toward naming a machine: it names one as asked ahead of each ask,
+/// and keeps it so where the note after took no write.
 pub(super) fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
     both::standing(state, name).is_some_and(|stop| named_asked(&stop.paused, machine))
 }

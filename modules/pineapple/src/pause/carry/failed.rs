@@ -75,10 +75,16 @@ impl Failed {
 pub enum Landed {
     /// Nothing says it holds the stop.
     No,
-    /// It may, from an ask before this one: the press's record named
-    /// it as asked already, and an ask that can't have landed says
-    /// nothing of the one before it, which may have (`later.rs`).
-    Before,
+    /// It may, from this ask or one before it: this one failed where
+    /// it may have landed all the same (`Took::reached`), or the
+    /// press's record named the machine as asked already, and an ask
+    /// that can't have landed says nothing of the one before it,
+    /// which may have (`later.rs`). The record names more machines
+    /// than were reached where a note of it took no write, the
+    /// press's last or the one after an ask that never ran, so this
+    /// errs toward a machine said as one that may hold a stop no ask
+    /// put there, which is asked again all the same.
+    Maybe,
     /// It does: it answered that it holds the stop, and only how it
     /// took it couldn't be noted in the press's record, for want of
     /// a lock or a write (`UNNOTED` in `later.rs`).

@@ -467,13 +467,13 @@ impl Carrier {
             // Read before the ask, which names it as asked: one named
             // so already may hold the stop from an ask before.
             let before = if later::asked_before(here.state, name, one) {
-                Landed::Before
+                Landed::Maybe
             } else {
                 Landed::No
             };
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
-            let failed = match asked {
+            let (failed, may) = match asked {
                 Err(Unasked::Nothing) => continue,
                 Err(Unasked::Held) => {
                     held = Some(answered);
@@ -490,7 +490,7 @@ impl Carrier {
                 }
                 Err(Unasked::Unsent(why)) => {
                     self.hold_alone(one.place(), name, answered);
-                    Some(why)
+                    (Some(why), before)
                 }
                 Ok(Asked {
                     took,
@@ -504,6 +504,10 @@ impl Carrier {
                     if away {
                         gone.insert(keyed(one.place()));
                     }
+                    // An ask that failed where it may have landed is
+                    // one the machine may hold the stop from, as much
+                    // as from any before it.
+                    let may = if took.reached { Landed::Maybe } else { before };
                     let fared = (&took, fell.as_ref());
                     let failed = self.asked_later(one.place(), name, answered, fared);
                     if let Some(why) = unnoted {
@@ -516,16 +520,17 @@ impl Carrier {
                         // It holds the stop, and only the note of how
                         // it took it failed: said as given, not as one
                         // that couldn't be. A run landed there, which
-                        // ends the longer wait its failing runs set.
+                        // ends the longer wait the road's failing runs
+                        // set, and no wait another stop's gives grew.
                         let taken = keyed(one.place());
                         self.slow.retain(|(slowed, _), _| *slowed != taken);
                         carried.push(tried(name, one, failed, Landed::Now));
                         continue;
                     }
-                    failed
+                    (failed, may)
                 }
             };
-            carried.push(tried(name, one, failed, before));
+            carried.push(tried(name, one, failed, may));
         }
         self.slow.retain(|(slowed, _), _| !gone.contains(slowed));
         match held {

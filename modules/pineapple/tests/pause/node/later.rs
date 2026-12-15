@@ -373,10 +373,11 @@ fn a_lock_that_cant_be_opened_is_told_of_a_machine_asked_before_as_one_that_may_
 
     assert_eq!(
         (landed(&dropped), landed(&shut), runs_on(&here, "bare")),
-        (vec![Landed::No], vec![Landed::Before], 1),
-        "a run whose link dropped once it began leaves the machine named as asked, \
-         so a look that can't so much as open the lock, and asks it nothing, tells \
-         of it as a machine that may hold the stop from the ask before"
+        (vec![Landed::Maybe], vec![Landed::Maybe], 1),
+        "a run whose link dropped once it began may have landed, which its own \
+         line says, and leaves the machine named as asked, so a look that can't so \
+         much as open the lock, and asks it nothing, tells of it as a machine that \
+         may hold the stop still"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -524,7 +525,33 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
 }
 
 #[test]
-fn a_machine_whose_run_failed_unnoted_too_is_told_as_one_not_given_the_stop() {
+fn an_ask_that_never_ran_is_told_of_a_machine_nothing_says_holds_the_stop() {
+    let state = scratch("node-later-never-ran-told");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["bare"]);
+    here.unreached = Some("machine=bare");
+
+    let looks = [1_000, 1_000 + AGAIN_MS].map(|at| {
+        let gives = look(&mut carrier, &named, &state, at, &mut here);
+        (landed(&gives), pressed(&state, "bare"))
+    });
+
+    assert_eq!(
+        looks,
+        [
+            (vec![Landed::No], Some(false)),
+            (vec![Landed::No], Some(false))
+        ],
+        "a run that never ran on the machine can't have landed, so it is told as \
+         one that couldn't be given the stop and no more, and is kept as not \
+         asked: the ask a minute on, failing the same way, finds no ask before \
+         it to say the machine may hold the stop from"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_run_failed_unnoted_too_is_told_as_one_that_may_hold_the_stop() {
     let state = scratch("node-later-unnoted-failed");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["macbook"]);
@@ -549,9 +576,10 @@ fn a_machine_whose_run_failed_unnoted_too_is_told_as_one_not_given_the_stop() {
             runs_on(&here, "macbook"),
             pressed(&state, "macbook"),
         ),
-        (true, true, Landed::No, 1, Some(true)),
-        "a machine whose run failed, where that couldn't be noted either, is told \
-         as one that couldn't be given the stop, with both, its run's failure \
+        (true, true, Landed::Maybe, 1, Some(true)),
+        "a machine whose run failed once it began, where that couldn't be noted \
+         either, is told as one that couldn't be given the stop and may hold it \
+         from that run, never as one given it, with both, its run's failure \
          first: {gives:?}"
     );
     let _ = fs::remove_dir_all(&state);
@@ -577,8 +605,9 @@ fn a_machine_given_the_stop_unnoted_is_journalled_so_and_then_as_one_that_may_ho
              so it stays named as asked, which a resume undoes: "
         ),
         format!(
-            "<4>couldn't give macbook the stop {ALL}, which it may hold from an ask before, \
-             tried again in a minute, told again hourly while it fails the same way: \
+            "<4>couldn't give macbook the stop {ALL}, which it may hold from this ask or \
+             one before, tried again in a minute, told again hourly while it fails the same \
+             way: \
              couldn't note that it is asked, so it wasn't asked to stop: "
         ),
     ];
@@ -624,7 +653,7 @@ fn a_run_that_lands_unnoted_ends_the_longer_wait_its_failing_runs_set() {
         (
             Some(2 * AGAIN_MS),
             vec![Landed::Now],
-            vec![Landed::Before],
+            vec![Landed::Maybe],
             Some(AGAIN_MS)
         ),
         "a run that landed, though unnoted, ends the wait its failing runs had \
