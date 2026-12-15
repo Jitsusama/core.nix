@@ -11,3 +11,10 @@ mechanism fired beside how often its condition held.
   counted and which are not, and that the count writes no entry,
   sends no message, changes no request and breaks no turn where its
   file or the session's log can't be read.
+- **`classifier.test.ts`**: the compaction classifier's count, driven
+  through pi's event for a compaction applied. Its seeded cases are
+  a machine whose compactions have no classifier, which says so
+  once, and a compaction that had one, which ends the silence. After
+  them come which compactions are counted, that two lines counted in
+  one moment are both kept, and that pi is answered before anything
+  is kept and without waiting on the desktop.

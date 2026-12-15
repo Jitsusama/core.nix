@@ -4071,10 +4071,17 @@ the asking node's machine alone, as a sprout's is (below). A start
 that machine runs within its strict fence's launcher is refused so
 too, strict or not, and whether or not its tree is cut, since that
 fence won't let a command write home, and so is one there that names
-no folder, or names home itself, as `tern would begin this
-start at home, which its strict fence won't let it write, so the start
-must name the folder of the work it's for`; one where pi fences itself
-begins in its home as ever. `strict` is false where it
+no folder, or names home itself, as `` tern would begin this start
+at home, which its strict fence won't let it write, so the start
+must name the folder of the work it's for: `mycelium start --folder
+DIR -- COMMAND` ``; one where pi fences itself begins in its home as
+ever. The node that asked reads that refusal by how it opens, up to
+the colon, as nothing begun there, so it reads one that ends before
+the colon the same, as a node of an older kit says it. Known wrong:
+a node of an older kit reads only those shorter words so, and takes
+the longer ones as a start that may have begun: it tells its asker
+the refusal where it would have placed the start again, and counts a
+carry's start as sent. `strict` is false where it
 isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself

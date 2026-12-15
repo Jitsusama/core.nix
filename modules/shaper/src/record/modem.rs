@@ -28,8 +28,12 @@ const EVERY: Duration = Duration::from_secs(300);
 const APART: Duration = Duration::from_secs(60);
 /// How long a page may take to connect, and each read or write of it.
 const WAIT: Duration = Duration::from_secs(3);
-/// The most of an answer read, far past any page's few kilobytes.
-const MOST_BYTES: u64 = 1 << 20;
+/// The most of an answer read: a CODA's largest page, its log of twenty
+/// entries, was 4.5 KB on 15 December, so this holds a log many times
+/// that. An answer past it is cut and read as null. It's kept near what
+/// a page is because anything on a network that copies the router's
+/// address answers here, and each answer goes into the record's file.
+const MOST_BYTES: u64 = 64 << 10;
 /// The pages read, each by the name its answer is kept under.
 const PAGES: [(&str, &str); 7] = [
     ("system", "/data/getSysInfo.asp"),
@@ -77,11 +81,10 @@ fn page(at: &str, path: &str) -> Option<Value> {
     let mut stream = TcpStream::connect_timeout(&to, WAIT).ok()?;
     stream.set_read_timeout(Some(WAIT)).ok()?;
     stream.set_write_timeout(Some(WAIT)).ok()?;
-    write!(
-        stream,
-        "GET {path} HTTP/1.0\r\nHost: {at}\r\nConnection: close\r\n\r\n"
-    )
-    .ok()?;
+    // The ask goes in one write: `write!` on a bare stream sends each piece
+    // of its format as a packet of its own.
+    let ask = format!("GET {path} HTTP/1.0\r\nHost: {at}\r\nConnection: close\r\n\r\n");
+    stream.write_all(ask.as_bytes()).ok()?;
     let mut answer = Vec::new();
     stream.take(MOST_BYTES).read_to_end(&mut answer).ok()?;
     serde_json::from_str(body(&answer)?.trim()).ok()
@@ -247,6 +250,52 @@ mod tests {
         );
         let unchanged = line(1_700_000_000_000, "due", pages, None);
         assert!(unchanged.get("log").is_none(), "an unchanged log was kept");
+    }
+
+    /// The log page read from a stand-in that answers one ask with a 200
+    /// whose body is `answer`.
+    fn served(answer: String) -> Option<Value> {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let at = listener.local_addr().expect("its address").to_string();
+        let serving = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("an ask");
+            // The ask is read to its end: a socket closed with some of it
+            // unread is reset, which takes the answer from the reader too.
+            let mut ask = Vec::new();
+            let mut piece = [0; 512];
+            while !ask.ends_with(b"\r\n\r\n") {
+                match stream.read(&mut piece) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => ask.extend_from_slice(&piece[..n]),
+                }
+            }
+            // A reader that stops at its bound shuts the rest out.
+            let whole = format!("HTTP/1.0 200 OK\r\n\r\n{answer}");
+            let _ = stream.write_all(whole.as_bytes());
+        });
+        let read = page(&at, "/data/status_log.asp");
+        serving.join().expect("the stand-in ended");
+        read
+    }
+
+    #[test]
+    fn a_page_is_read_to_many_times_a_real_log_and_no_further() {
+        let entry = r#"{"index":1,"time":"12/14/26 10:58:59","event":"DHCP Renew"}"#;
+        let log = |entries: usize| format!("[{}]", vec![entry; entries].join(","));
+        let real = log(200);
+        assert!(real.len() > 10_000, "the long log is {} bytes", real.len());
+        assert_eq!(
+            served(real).map(|read| read.as_array().map(Vec::len)),
+            Some(Some(200)),
+            "a log of two hundred entries wasn't read whole"
+        );
+        let past = log(2_000);
+        assert!(
+            u64::try_from(past.len()).expect("a length") > MOST_BYTES,
+            "the endless log is {} bytes",
+            past.len()
+        );
+        assert_eq!(served(past), None, "an answer past the bound was kept");
     }
 
     #[test]

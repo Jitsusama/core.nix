@@ -88,9 +88,10 @@ pub struct App {
 pub struct Screen {
     pub showing: Option<App>,
     pub running: Vec<String>,
-    /// The ids the TV said it has at the look that asked after every app
-    /// net knows, with those net didn't learn either way of, which each look
-    /// after asks in their place; none until that look. A TV that sleeps
+    /// The ids the TV may have: those it said it has at the look that asked
+    /// after every app net knows, and the asks held to make again, those
+    /// net didn't learn either way of, which each look after asks in their
+    /// place; none until that look. `has` is those it answered as apps. A TV that sleeps
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
@@ -472,9 +473,11 @@ fn asked_in_turn<'a>(
 
 /// The screen now, asked through `ask` after `ids`, all within `within`.
 /// The apps on screen or running at the `last` look are asked first, and
-/// while one of them is still on screen nothing more is, so most minutes'
-/// looks are a few asks. Otherwise the apps the TV said it has are asked,
-/// but those the first round heard of; or, at the first look and the
+/// while one of them is still on screen nothing more is but the asks a
+/// sweep left to make again, so most minutes' looks are a few asks and a
+/// TV woken straight into an app still learns the apps it has.
+/// Otherwise the apps the TV said it has are asked, but those the first
+/// round heard of; or, at the first look and the
 /// `RESWEEP`th since, every one net knows, which says which it has, as
 /// at each look a power of two since the TV first said it has none, or
 /// while it owns to none and holds only a cut-short sweep's asks.
@@ -509,15 +512,7 @@ fn looked_by<'a>(
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
     let first = found(&likeliest, by, &ask);
     if first.apps.iter().any(|app| app.on_screen) {
-        let mut screen = screen_of(&first.apps, last.installed.clone());
-        screen.has = answered(
-            last.installed.as_deref().unwrap_or_default(),
-            &first.apps,
-            last,
-        );
-        screen.since_swept = last.since_swept + 1;
-        screen.owned = true;
-        return Ok(screen);
+        return Ok(watched(ids, last, first, &likeliest, by, &ask));
     }
     let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
@@ -545,8 +540,8 @@ fn looked_by<'a>(
             ([first, then].concat(), next)
         }
         Some(installed) if next < RESWEEP => {
-            let has = |id: &&str| installed.iter().any(|one| one == id);
-            (ids.iter().copied().filter(has).collect::<Vec<_>>(), next)
+            let listed = |id: &&str| installed.iter().any(|one| one == id);
+            (ids.iter().copied().filter(listed).collect::<Vec<_>>(), next)
         }
         _ => (ids.to_vec(), 0),
     };
@@ -595,6 +590,49 @@ fn looked_by<'a>(
     screen.since_swept = if swept || emptied { 0 } else { since_swept };
     screen.owned = owned;
     Ok(screen)
+}
+
+/// The screen while an app the `last` look saw is still on it, as the
+/// `first` round of asks after `likeliest` found: the asks a sweep left to
+/// make again, the ids of the TV's own it never answered as an app, are
+/// made in what's left of the look until `by`. Without them a TV woken
+/// into an app, whose first sweep was cut short, would list only the few
+/// that answered in time for as long as that app held its screen. An id
+/// asked now that the TV says it hasn't leaves its own, and with them
+/// what it answered as an app.
+fn watched<'a>(
+    ids: &[&'a str],
+    last: &Screen,
+    first: Sweep,
+    likeliest: &[&'a str],
+    by: Instant,
+    ask: &(impl Fn(&'a str) -> Result<Option<App>, String> + Sync),
+) -> Screen {
+    let own = last.installed.as_deref().unwrap_or_default();
+    let held: Vec<&'a str> = ids
+        .iter()
+        .copied()
+        .filter(|id| own.iter().any(|one| one == id) && !last.has.iter().any(|one| one == id))
+        .filter(|id| !likeliest.contains(id))
+        .collect();
+    let sweep = first.and(found(&held, by, ask));
+    let asked = |id: &str| likeliest.iter().chain(&held).any(|one| *one == id);
+    let gone = |id: &String| {
+        asked(id)
+            && !sweep.apps.iter().any(|app| app.id == *id)
+            && !sweep.unsaid().any(|one| one == id.as_str())
+    };
+    let kept = |own: &Vec<String>| own.iter().filter(|id| !gone(id)).cloned().collect();
+    let installed = last.installed.as_ref().map(kept);
+    let mut screen = screen_of(&sweep.apps, installed);
+    screen.has = answered(
+        screen.installed.as_deref().unwrap_or_default(),
+        &sweep.apps,
+        last,
+    );
+    screen.since_swept = last.since_swept + 1;
+    screen.owned = true;
+    screen
 }
 
 /// The ids of `installed` the TV answered as an app, among `apps` now or

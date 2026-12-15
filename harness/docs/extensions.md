@@ -49,8 +49,8 @@ folder. All but `advisor`, `convention-context` and
 
   `firings-workflow` counts how often a mechanism fired beside the
   times its condition held, in one file for the machine, and says
-  once when a day's holdings met no firing; the cache warmer is the
-  one mechanism counted so far. In ten days of one cloud machine's
+  once when a day's holdings met no firing; the cache warmer and the
+  compaction classifier are counted so far. In ten days of one cloud machine's
   sessions neither cache warmer kept an idle session's cache, and
   nothing showed an act that never happened: 2,039 wakes each wrote
   their whole conversation to the cache again. It adds no tool, no
