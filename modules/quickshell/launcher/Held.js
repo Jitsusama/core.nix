@@ -42,6 +42,50 @@ function remade(steps, from, rows, ways) {
     return { steps: made, leave: -1, all: true };
 }
 
+// The steps with `row` in the place of each row they list by its key, or
+// null where none lists one. A thing its source holds says something new
+// beside it and is handed over made anew (Provider.qml's sided): only the
+// steps that list it are made again, and of those only that row, so the
+// rows beside it stay the ones they were.
+function sided(steps, row) {
+    // A row with no key names none, and would take every keyless row's place.
+    if (!row || row.key === undefined) {
+        return null;
+    }
+    const lists = step => (step.rows ?? []).some(one => one.key === row.key);
+    if (!steps.some(lists)) {
+        return null;
+    }
+    return steps.map(step => !lists(step) ? step : Object.assign({}, step, {
+        rows: step.rows.map(one => one.key === row.key ? row : one)
+    }));
+}
+
+// What following a row that lands answers once its landing `ran`: that it
+// stayed, where the landing answered false as a door that reached no row
+// of Agents does, and that it was followed otherwise.
+function ofLanding(ran) {
+    return ran === false ? "stayed" : true;
+}
+
+// Whether a row followed, as that `went`, keeps a way back: one that stayed has none.
+function keepsWayBack(went) {
+    return went !== "stayed";
+}
+
+// Whether a row's Return does an act that `inside`, the rows its step
+// holds, lacks, so it couldn't be chosen there (Joel, 2026-10-28: "enter
+// is supposed to be the default action, but that means that action should
+// be selectable within"). A door's Return is the door itself going
+// through, which says so (`through`), and no act: Tab finds nothing in a
+// door, so it has no step to hold one.
+function returnUnheld(row, inside) {
+    if (!row.returns || (row.lands === true && row.returns.through === true)) {
+        return false;
+    }
+    return !inside.some(one => one.key === row.returns.key);
+}
+
 // What a row offers a step into, from `rows`, what's inside it, or null
 // for nothing: no rows is nothing, unless its vocabulary names `places`
 // (Agents with no agent running still leads to its Quests), or it says

@@ -711,6 +711,8 @@ gather {
     ./modules/mycelium/acts/checks.nix
     ./modules/mycelium/changes-github/checks.nix
     ./modules/mycelium/checks.nix
+    ./modules/mycelium/empties/checks.nix
+    ./modules/mycelium-built-from/checks.nix
     ./modules/mycelium/sense-reader/checks.nix
     ./modules/name-lookups/checks.nix
     ./modules/name-service/checks.nix

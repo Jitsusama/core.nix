@@ -440,5 +440,5 @@ function joined(from, best, old) {
     // Till it drops into sight it can find its way again from where it
     // set off (MarginCatPaths.js's replans()).
     return { from, to: after.to, facing: after.facing, stride: after.stride, beats,
-        ends: after.ends + drops, cell: old.cell, drops };
+        ends: after.ends + drops, cell: old.cell, grain: old.grain, drops };
 }

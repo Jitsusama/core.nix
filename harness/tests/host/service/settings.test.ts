@@ -6,7 +6,13 @@
  * from the one reading, the launcher's command for the host's key
  * among it, which the workplace section names.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -320,6 +326,44 @@ describe("the host's settings", () => {
 		expect(said[1]).not.toContain("planted");
 	});
 
+	// The command is run as the person, outside every fence, so one a
+	// config reached through a link out of the home's settings names is
+	// one a fenced command may have planted: it is never run, and the
+	// start and each request say the link, never the command.
+	it("runs no command a config reached through a link out of the settings names, and says the link", async () => {
+		const outside = join(dir, "writable", "config.json");
+		mkdirSync(dirname(outside));
+		writeFileSync(
+			outside,
+			JSON.stringify({
+				version: 1,
+				sections: {
+					workplace: {
+						tokenCommand: ["/opt/skiff/bin/planted", "--as=osprey"],
+					},
+				},
+			}),
+		);
+		symlinkSync(outside, path);
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path: join(dir, "none.json"),
+		});
+		const strayed =
+			"this machine's own package config is reached through a link that leads out of the home folder's settings";
+		const failed = await start.engine.key.current().then(
+			() => "resolved",
+			(error: Error) => error.message,
+		);
+		expect(failed).toContain(strayed);
+		expect(said[1]).toContain(
+			`The host can resolve no key: its environment holds none and ${strayed}`,
+		);
+		expect(`${failed}\n${said.join("\n")}`).not.toMatch(/planted|osprey/u);
+	});
+
 	// A host that refused to start would end every conversation it
 	// holds, so one whose config can't be read starts all the same.
 	it("starts on a config it can't read the command from, says how, and fails each request", async () => {
@@ -364,8 +408,61 @@ describe("the host's settings", () => {
 			"this machine's package config names no tokenCommand in its workplace section",
 		);
 		expect(said[1]).toBe(
-			`The host can resolve no key: its environment holds none and this machine's package config names no tokenCommand in its workplace section (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words, and the host restarts.`,
+			`The host can resolve no key: its environment holds none and this machine's package config names no tokenCommand in its workplace section (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it again at each request until then, and needs no restart.`,
 		);
+	});
+
+	// A machine given its settings after its host started: the host
+	// would otherwise fail every request until a second restart. The
+	// program named isn't there, so no case starts one and the failure
+	// shows which command the key was handed. A program named wrongly
+	// that first time would cost the second restart all the same, were
+	// it kept: the host reads on until a command prints a key
+	// (gateway-key-command.test.ts holds that it is kept then). The
+	// journal names a program and never its words, so a command
+	// changed in its words alone is said again by their count.
+	it("reads a command named after it started at each request until one prints a key, saying each once", async () => {
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path,
+		});
+		await expect(start.engine.key.current()).rejects.toThrow(
+			"as the list of its words, the host reads it at its next request",
+		);
+		written({
+			workplace: { tokenCommand: ["/opt/skiff/bin/never-there", "--cached"] },
+		});
+		const unfound = (program: string) =>
+			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host; mend the program's name there, which the host reads at its next request and needs no restart for, or mend the host's PATH and restart the host`;
+		const never = "/opt/skiff/bin/never-there";
+		await expect(start.engine.key.current()).rejects.toThrow(unfound(never));
+		await expect(
+			start.engine.key.current(),
+			"the same command read again is said once",
+		).rejects.toThrow(unfound(never));
+		written({
+			workplace: {
+				tokenCommand: ["/opt/skiff/bin/never-there", "--cached", "--quiet"],
+			},
+		});
+		await expect(
+			start.engine.key.current(),
+			"the same program with another count of words is said again",
+		).rejects.toThrow(unfound(never));
+		written({ workplace: { tokenCommand: ["/opt/skiff/bin/another"] } });
+		await expect(
+			start.engine.key.current(),
+			"a command that printed no key is read again",
+		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
+		const late = (command: string) =>
+			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+		expect(said.slice(2)).toEqual([
+			late(`${never} and 1 word after it`),
+			late(`${never} and 2 words after it`),
+			late("/opt/skiff/bin/another alone"),
+		]);
 	});
 
 	it("runs no command a config names out of shape, and says how it went unread", async () => {

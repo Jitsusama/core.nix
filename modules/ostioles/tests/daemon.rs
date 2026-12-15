@@ -11,15 +11,18 @@
 //! keep no window out, however many; a name laid over and over is the
 //! journal's once; a folder that can't be watched is said so, and for
 //! each reason it can't be; its first answer waits on a window slow to
-//! answer; and, started as systemd starts it, it answers on the socket
-//! handed to it.
+//! answer; started as systemd starts it, it answers on the socket
+//! handed to it; and, started carrying a session's name, it says so to
+//! the journal as it starts.
 //!
 //! And a show of a cell asked of it: with no window open it's refused;
 //! it goes to the window touched last, which then says the cell; a
 //! window already on the cell takes it instead; a window named takes it,
 //! and one named that isn't open is refused; what a window refuses is
-//! said in its own words; and it's passed on with no wait of the
-//! daemon's own. And who
+//! said in its own words; it's passed on with no wait of the
+//! daemon's own; one past as many as are passed on at once is
+//! refused at once, whoever asked the others; and a window killed as
+//! it holds one is passed over for the next. And who
 //! asks it: a show a pi session's command asks, or one such a command
 //! started, is refused and no window is asked, while that command reads
 //! the windows as any does.
@@ -44,7 +47,7 @@
 //! show it takes as an ostiole does: it says the cell from then, and
 //! answers as shown where it held the cell and as opening where it
 //! didn't, or refuses in the words it was started with, or says nothing
-//! at all.
+//! at all, and then says of itself how many shows it holds unanswered.
 //!
 //! An asker standing in is this test program run again too
 //! (`an_asker_standing_in`), since the daemon reads who asks a show from
@@ -64,6 +67,7 @@ use std::fs::File;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -72,6 +76,7 @@ use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
+use ostioles::show::AT_ONCE;
 use serde_json::{Value, json};
 use test_pace::Timed;
 
@@ -94,7 +99,7 @@ const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
 const REFUSES: &str = "OSTIOLES_TEST_REFUSES";
 
 /// Set for a window standing in that takes each show and says nothing
-/// to it, ever.
+/// to it, ever: it says of itself, as `holds`, how many it took so.
 const SAYS_NOTHING: &str = "OSTIOLES_TEST_SAYS_NOTHING";
 
 /// A window as its own socket's hello names it.
@@ -124,6 +129,8 @@ fn a_window_standing_in() {
         .ok()
         .map(|refusal| serde_json::from_str(&refusal).expect("what it refuses with is JSON"));
     let says_nothing = std::env::var_os(SAYS_NOTHING).is_some();
+    // How many shows it took and said nothing to.
+    let holds = AtomicUsize::new(0);
     // What serves its record, which its own ask reaches once it's made.
     let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
     let own = {
@@ -141,6 +148,14 @@ fn a_window_standing_in() {
                         return Some(json!({"error": refusal}));
                     }
                     if says_nothing {
+                        // Counted with its record held, so of two
+                        // shows taken at once the later count is the
+                        // one its record is left saying.
+                        let mut record = record.lock().expect("its record is held");
+                        let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
+                        laid_over(&mut record, &json!({"holds": holds}));
+                        serving.get()?.change(vec![record.clone()], json!({}));
+                        drop(record);
                         loop {
                             std::thread::park();
                         }
@@ -266,6 +281,12 @@ impl Window {
         Window::started(windows, says, None, &Shows::Refused(refusal))
     }
 
+    /// A window opened as `open` opens one, which takes every show and
+    /// says nothing to it, ever.
+    fn silent(windows: &Path, says: &Value) -> Window {
+        Window::started(windows, says, None, &Shows::SaidNothingTo)
+    }
+
     fn started(windows: &Path, says: &Value, posing_as: Option<u32>, shows: &Shows) -> Window {
         let mut command = standing_in(STANDING_IN);
         command
@@ -325,6 +346,14 @@ impl Window {
         let said =
             Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
         said["records"][0]["shows"]["address"].clone()
+    }
+
+    /// How many shows it says it holds unanswered, asked at its own
+    /// socket.
+    fn holds(&self) -> Value {
+        let said =
+            Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        said["records"][0]["holds"].clone()
     }
 
     /// Takes its socket away, as an ostiole does as it ends, while it
@@ -812,6 +841,66 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
     );
 }
 
+#[test]
+fn started_carrying_a_sessions_name_it_says_so_as_it_starts() {
+    // The first of a session's names, so it is the one read whatever
+    // else this test's own starters carry; `env` sets it and becomes
+    // the daemon.
+    let (running, ()) = Running::through("carries", &["env", "PI_BASH_CALL=1"], |_| ());
+
+    // Its socket is there a moment before it has said everything.
+    until(
+        "the journal was never told the daemon carries a session's name",
+        || running.told("it carries PI_BASH_CALL") > 0,
+    );
+    assert_eq!(
+        running.told("each window will refuse the shows it passes on"),
+        1,
+        "what comes of it is said, and once"
+    );
+    // Started by hand it took the socket's name, which its unit
+    // started again doesn't take back while this one runs.
+    assert_eq!(
+        running.told("it holds the one address until it ends, so end it, process"),
+        1,
+        "one started by hand is told to end, which is what gives the name back"
+    );
+}
+
+#[test]
+fn handed_its_socket_carrying_a_sessions_name_it_says_how_the_name_is_taken_out() {
+    let (running, ()) = Running::through(
+        "carries-handed",
+        &[
+            "systemd-socket-activate",
+            "--listen={socket}",
+            "--setenv=PI_BASH_CALL=1",
+        ],
+        |_| (),
+    );
+
+    // Its first ask starts it.
+    let _ = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    until(
+        "the journal was never told the daemon carries a session's name",
+        || running.told("it carries PI_BASH_CALL") > 0,
+    );
+    assert_eq!(
+        running.told("`systemctl --user unset-environment PI_BASH_CALL`"),
+        1,
+        "one its unit started is told the command that takes the name out"
+    );
+    assert_eq!(
+        running.told("so end it, process"),
+        0,
+        "one handed its socket holds no name it took, and is told to end all the same"
+    );
+}
+
 /// The page's examples, each an ask and what it is answered.
 fn examples() -> Vec<Value> {
     let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../portal/contract/asks.jsonl");
@@ -1104,6 +1193,88 @@ fn a_show_is_passed_on_with_no_wait_of_the_daemons_own() {
         said["shown"]["window"],
         json!(later.key()),
         "and it was the window touched last that took it: {said}"
+    );
+}
+
+#[test]
+fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
+    let running = Running::start("show-busy");
+    let window = Window::silent(&running.windows(), &on("K7QF2M", 5000));
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    // Every asker is started before any asks, the one more among them:
+    // a show holds its place for the daemon's own wait and no longer,
+    // so on a busy host one asked as its asker started would have let
+    // its place go before the last had started.
+    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
+    let mut one_more = running.asker(&Whose::His);
+    // As many shows as are passed on at once, each an asker's of its
+    // own and each waited out by the window that says nothing.
+    let passed_on: Vec<_> = askers
+        .into_iter()
+        .map(|mut his| {
+            let show = show.clone();
+            std::thread::spawn(move || his.asks(&show))
+        })
+        .collect();
+    until("the window never held every show passed on", || {
+        window.holds() == AT_ONCE
+    });
+
+    let said = one_more.asks(&show);
+
+    assert_eq!(
+        said["error"]["code"], "busy",
+        "a show past as many as are passed on at once was answered {said}"
+    );
+    assert_eq!(
+        window.holds(),
+        AT_ONCE,
+        "the window was asked the show that was refused"
+    );
+    for passed_on in passed_on {
+        let said = passed_on.join().expect("its asker was answered");
+        assert_eq!(
+            said["error"]["code"], "too-slow",
+            "a show passed on beside as many as may be was answered {said}"
+        );
+    }
+}
+
+#[test]
+fn a_window_killed_as_it_holds_a_show_is_passed_over_for_the_next() {
+    let running = Running::start("show-killed");
+    let earlier = Window::open(&running.windows(), &on("B3QV1X", 5000));
+    let mut later = Window::silent(&running.windows(), &on("K7QF2M", 7000));
+    let both = [later.key(), earlier.key()];
+    until("the two windows were never listed, the later first", || {
+        running.listed() == both
+    });
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    let mut his = running.asker(&Whose::His);
+    let asked = std::thread::spawn(move || his.asks(&show));
+    until("the window touched last never held the show", || {
+        later.holds() == 1
+    });
+
+    // Its socket's name stays, and what it listened with goes as the
+    // kernel lets a killed process's go.
+    later.is_killed();
+
+    let said = asked.join().expect("its asker was answered");
+    assert_eq!(
+        said["shown"]["window"],
+        json!(earlier.key()),
+        "a window killed as it held the show ended it, and another would have taken it: {said}"
+    );
+    // The one line that says a window took the show before the one
+    // that answered it, for whoever reads back why a window moved.
+    assert_eq!(
+        running.told("which hung up on it and has ended"),
+        1,
+        "the journal doesn't say the show was taken by a window that then ended"
     );
 }
 

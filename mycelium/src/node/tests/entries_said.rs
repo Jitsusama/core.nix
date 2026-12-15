@@ -13,6 +13,8 @@ use super::*;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
+mod as_session;
+
 /// What a node says on one connection, a line at a time.
 pub(super) type Said = tokio::io::Lines<BufReader<UnixStream>>;
 
@@ -214,11 +216,13 @@ async fn the_persons_own_login_is_said_a_sessions_entries_as_the_reader_says_the
     );
 }
 
-// What a session wrote is the person's: an agent's process is
-// refused in the words a recall's refusal has, and no reader is
-// run for it.
+// What a session wrote is read to the person's own login and to
+// the session that started it, so an agent's process the node
+// proves no session for is refused: the refusal says who is read
+// what, that no session is proved to ask, and why none is, and no
+// reader is run for it.
 #[tokio::test]
-async fn only_the_persons_own_login_is_said_a_sessions_entries() {
+async fn an_agent_no_session_is_proved_for_is_refused_saying_who_is_read_what() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 5), "true");
     let _node = skiff(dir.path());
@@ -227,9 +231,11 @@ async fn only_the_persons_own_login_is_said_a_sessions_entries() {
     let mut said = asks(dir.path(), &entries_of("s-a")).await;
     assert_eq!(
         next(&mut said).await,
-        json!({"Err": "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't read a \
-                       session's entries: only the person's own login does"}),
-        "an agent is said nothing a session wrote"
+        json!({"Err": "this asker, judged a strictly fenced agent, can't read a session's \
+                       entries: the person's own login reads any session's, a session reads \
+                       those of a session it started, and no session is proved to ask here: \
+                       this asks from no session this node knows"}),
+        "wanted an agent proved no session refused, saying who is read what"
     );
     assert_eq!(handed(dir.path()), None, "and no reader heard its ask");
 }

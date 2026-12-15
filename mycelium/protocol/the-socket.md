@@ -59,7 +59,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
+| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
@@ -1929,8 +1929,8 @@ and through an end too old to carry it. A reader takes 0 as none, and
 believes a time more than a day after its own clock in nothing: no
 take lets such a build in.
 
-Its `built_from` is the commit of the repository its system was built
-from and since when, where `revision` is the node's own build and may
+Its `built_from` is the commit of core its system was built from
+and since when, where `revision` is the node's own build and may
 be of another commit: `commit`, its forty letters whole, and `since`,
 the second the switch that first brought that commit ran, in whole
 seconds since 1970 began. Whatever measures the machine reads them
@@ -1943,7 +1943,36 @@ changes no commit holds; where the file names no commit whole, which
 the node's log is told, each such line once an hour; from a node
 built before the word; and where a node hears a word that names no
 commit whole. A reader takes its absence as not known, never as not
-running that commit.
+running that commit. A word a node hears and can't read at all, a
+number past any it counts or one nested deeper than it reads, is
+none said and costs the record nothing else where the record is
+read from its text, as a link's frames and the socket's answers
+are. Where a line is held whole before it is read, as the lines a
+link's own process answers its node with are, such a word fails the
+line before any field of it is asked, and no field's reader mends
+that. `built_from` is the machine's own word of itself, read from
+files a session with root there can write: a reader shows it as what
+the machine says, and never takes it as proof of what it runs.
+
+Its `starts_under` is the commit of core the harness the next
+session on it starts under was built from, and since when: `commit`,
+its forty letters whole, and `since`, the second its harness's
+profile was pointed at that build, in whole seconds since 1970
+began. It says what the next session on that machine starts under,
+never what a session that runs there runs: a reader judging a
+running session asks that session. Whatever measures the machine
+reads them then, the commit from `share/agentic-harness/commit` in
+the build the profile `node-harness` names, forty of 0-9 and a-f
+and no more than a line's end after them, and the second from the
+profile's own time, the link's and never its build's. `since` is
+absent where the link's time can't be read. `starts_under` itself
+is absent where no profile stands, where its build is gone, and
+where its build names no commit, as every build does until what
+packages the harness writes that file; where the file names no
+commit whole, which the node's log is told as it is of the system's
+files; from a node built before the word; and where a node hears a
+word that names no commit whole. A reader takes its absence as not
+known. It is the machine's own word of itself, as `built_from` is.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -3538,18 +3567,39 @@ whether a kit is refused and when it says it was made, and no
 hearing, so kits made the same second tie in it. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
-so asks alike spread rather than herd, whoever pays for the machines: a
-worker machine this node holds for agents that declares `costs_money`
-is drawn among as one of the person's own is. A start's decision
-says so in its weights, as a `keeps` of 3.0 (`KEEPS_WEIGHT`):
-the headroom such a machine would have to keep to be chosen ahead of one
-with more, and more than any has, an idle machine's being 2.5. Weights
-that say a lower `keeps`, as a replay's may, fill such machines instead,
-by the terms `src/placement.rs` says beside `KEEPS_WEIGHT`. A run
-(`"Run"`) goes among those with the most too, and its decision's weights
-say no `keeps`. A `"Place"` is weighed as a start is,
-and is refused a full machine as one is, so it may name another machine
-than the run of that work goes to; but one whose work names `cores`,
+so asks alike spread rather than herd. Where the first and each within
+0.05 of it are worker machines this node holds for agents that declare
+`costs_money`, the choice is instead among such machines as good but
+for headroom that are fit to fill: the one that keeps the least and
+each within 0.05 above it, so the machine chosen may be one with less
+headroom than the first and its `chance` one in as many as that draw
+was among. What a machine keeps is its headroom before this start with
+its disk counted as empty, that is, its headroom with the half point a
+disk is worth given whole, whatever its disk holds: a disk filling or
+nearly full is a taint of its own, and weighed here as well it leaves
+a machine nearly idle, three quarters of its disk in use, nothing to
+be filled into. A machine is fit to fill while it is neither over nor
+saturated, no taint it carries would rather not have the work, it
+keeps 2.0 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is
+available and of its processors idle (`KEEPS_PART`), and fewer than
+four starts this node placed on it are ones it doesn't yet show
+(`PACKS_AT_ONCE`). Such a machine is paid for
+while it is up and stopped once it stands empty, so work fills one and
+leaves another to empty. Where none of them is fit to fill, or a
+machine that is none of them is within 0.05 of the first, one is
+chosen as above, among those with the most, so a machine of the
+person's own keeps the share of the draw it had: one of the person's
+in the cloud costs money too and is never let go, so it is never
+filled, and a node that holds no worker machine for agents fills
+nothing. A start's decision says what a machine filled keeps in its
+weights, as a `keeps` of 2.0; weights that say more than the 2.5 an
+idle machine keeps fill none. A run (`"Run"`) fills nothing
+either and goes among those with the most: no start is kept for a
+run, so nothing would move a burst of them on from the tightest
+machine, and its decision's weights say no `keeps`. A `"Place"` is
+weighed as a start is, and is refused a full machine as one is, so
+among machines being filled it may name a tighter one than the run of
+that work goes to; but one whose work names `cores`,
 needed or preferred, asks where a run would go, since a start is refused
 for naming them, so it is weighed as that run is: its weights say no
 `keeps`, it is refused no machine for the sessions it holds, and is
@@ -3560,8 +3610,9 @@ promises the run nothing. A node older than this weighs such an ask as a
 start, which shows as a `full` miss, one a run is never given. A
 `"PlaceToStart"` answered with another machine counts nothing until its
 `"Start"` arrives, so asks answered before the first of their starts
-arrives are drawn among the same machines. A node places by the weights
-it was built with; a lower `keeps` is a change to them. Headroom is one
+arrives are all told the same machine, past the four. A node places by
+the weights it was built with; a higher `keeps` is a change to them.
+Headroom is one
 sum, its weights
 named in `src/placement.rs` to be tuned:
 

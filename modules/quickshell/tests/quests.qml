@@ -725,6 +725,19 @@ ShellRoot {
                 listed: [{ quest: "QEST-20261003-PROMPT", address: "PROMPT" }] }];
             expect("no Orchestrate where it orchestrates already",
                 !names(prompt.verbs()).includes("Orchestrate"), names(prompt.verbs()));
+            // The doors into Agents, stood in to say what a quest hands them
+            // for Its Cell: one with no session hands no address, so the
+            // doors make no act of it.
+            const handed = [];
+            theLauncher.sources = [{ settings: { name: "doors" },
+                withCell: (acts, address, name, verb) => {
+                    handed.push([address ?? null, name, verb ?? null]);
+                    return acts;
+                } }];
+            prompt.verbs();
+            expect("a quest with no session hands the doors no address for Its Cell",
+                JSON.stringify(handed) === JSON.stringify([[null, "Retune the prompt", null]]),
+                JSON.stringify(handed));
             theLauncher.sources = [];
             const sides = facts.slice(2).map(row => row.side).join(", ");
             expect("what each says", sides
@@ -836,6 +849,20 @@ ShellRoot {
                 JSON.stringify(Niri.acted));
             expect("its step says so", held.verbs()[0].name === "Go To Its Session" && held.verbs()[0].verb === "go to",
                 held.verbs()[0].name);
+            // Its Cell is of the cell its session is: the doors are handed
+            // the address that session goes by, never the quest's id, and
+            // place the act themselves (Doors.js's withAct).
+            const handed = [];
+            theLauncher.sources = [{ settings: { name: "doors" },
+                withCell: (acts, address, name, verb) => {
+                    handed.push([names(acts.slice(0, 1)), address, name, verb ?? null]);
+                    return acts;
+                } }];
+            held.verbs();
+            expect("a quest with a session hands the doors its session's address for Its Cell",
+                JSON.stringify(handed) === JSON.stringify([["Go To Its Session", "WCJQSG",
+                    held.name, null]]), JSON.stringify(handed));
+            theLauncher.sources = [];
             // What a row is is read at each telling: its session in
             // another window, slept and woken with no row told, the launcher
             // is told its rows changed, and that row's line alone is worked

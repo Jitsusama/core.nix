@@ -22,6 +22,11 @@ fn a_record_is_written_whole_and_said_nothing_of() {
         "{}\n",
         "the record isn't what was kept"
     );
+    assert_eq!(
+        record.durably(),
+        Some(false),
+        "a plain keep was marked as the durable write"
+    );
     assert!(
         !folder.join("network.json.new").exists(),
         "the partial file outlived a write"
@@ -44,6 +49,11 @@ fn a_file_kept_durably_is_written_whole_into_a_folder_made_again() {
             fs::read_to_string(&file).expect("the file"),
             contents,
             "the file isn't what was kept"
+        );
+        assert_eq!(
+            record.durably(),
+            Some(true),
+            "a durable keep was marked as the plain write"
         );
     }
     assert!(

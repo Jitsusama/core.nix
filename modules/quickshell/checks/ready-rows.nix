@@ -34,7 +34,8 @@
   # The shell takes a place's rows as its daemon serves them ready, placing
   # only its rows by their order and wording every time form, side, note
   # and drawer, as modules/quickshell/tests/ready-rows.qml holds
-  # launcher/ReadyRows.js and launcher/Found.js to records made up there.
+  # launcher/ReadyRows.js and launcher/Found.js to records made up there,
+  # and launcher/FirstRead.js to a clock it steps.
   the-launcher-words-each-ready-row-it-is-served =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -48,6 +49,7 @@
         "launcher/Beneath.js"
         "launcher/EmojiDrawer.js"
         "launcher/EmojiSearch.js"
+        "launcher/FirstRead.js"
         "launcher/Found.js"
         "launcher/KeysServed.js"
         "launcher/Moved.js"

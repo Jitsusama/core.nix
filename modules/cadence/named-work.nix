@@ -52,7 +52,7 @@ in
       and the orchestrator's words for the work asked of it: one that
       lands as many changes in a row with nothing new for the person to
       see until its last. The hour leaves a session named here out of
-      its count of landings in a row that gave him nothing to see, so
+      its count of pieces in a row that gave him nothing to see, so
       its run asks nobody to steer it, and says every session named on
       a line of its own each hour, with its work's words and its run,
       never judged. Name the address `cadence landed` lists the run

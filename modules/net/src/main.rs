@@ -143,7 +143,7 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
             show(
                 context,
                 &home::device_json(&network, &place, device),
-                || home::device(&place, device, now(), &context.out, context.room),
+                || home::device(&network, &place, device, now(), &context.out, context.room),
             )
         }
         ["devices" | "device", name, "read"] => {

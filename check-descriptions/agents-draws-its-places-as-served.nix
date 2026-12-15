@@ -8,7 +8,12 @@
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which
-  lands under that thing's part of the top and keeps where Return was pressed; the place left is
+  lands under that thing's part of the top by a walk that ends in its page, says it lands,
+  and keeps where Return was pressed; the place left is
   watched no more though its rows are kept; a search is the daemon's, a cell no watch serves
-  among what it found; and a shut launcher watches Home's one record, paced
+  among what it found; a shut launcher watches Home's one record, paced; and Health at the
+  top as the launcher opens again, and Spec in Health stepped into again, each first answered
+  unread, keep the count last drawn until the count comes, the unread mark never drawn, or
+  with none come draw the mark no sooner than 100 ms on, each read as Agents hears its place,
+  while a row made apart from the list says the mark as served
 ''

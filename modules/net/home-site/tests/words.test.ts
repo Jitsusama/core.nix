@@ -1,0 +1,91 @@
+// Figures and ages as words, a word quoted as a shell takes it, and the word
+// a line names a device by, which finds that device again and no other, as
+// net's own lines do (modules/net's src/views/finding.rs).
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import {
+  ageSaid,
+  degrees,
+  escaped,
+  fragmentOf,
+  namedBy,
+  naming,
+  shellWord,
+  typedDegrees,
+} from "../words.ts";
+import { DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
+
+it("says degrees to the tenth with its unit, a minus sign below zero and none at zero", () => {
+  assert.equal(degrees(21.9), "21.9\u00a0\u00b0C");
+  assert.equal(degrees(-3), "\u22123.0\u00a0\u00b0C");
+  assert.equal(degrees(-0.01), "0.0\u00a0\u00b0C");
+  assert.equal(typedDegrees(22), "22");
+  assert.equal(typedDegrees(21.5), "21.5");
+});
+
+it("says an age a moment ago under two minutes, then in its largest unit", () => {
+  assert.equal(ageSaid(100, 160, "ago"), "a moment ago");
+  assert.equal(ageSaid(0, 600, "ago"), "10 minutes ago");
+  assert.equal(ageSaid(0, 3 * 3600, "ago"), "3 hours ago");
+  assert.equal(ageSaid(0, 3 * 86_400, "for"), "3 days");
+});
+
+it("makes a record's words safe in markup", () => {
+  assert.equal(escaped('<b a="1">&'), "&lt;b a=&quot;1&quot;&gt;&amp;");
+});
+
+it("quotes a word for a shell as terminal-kit does", () => {
+  assert.equal(shellWord("Hall"), "Hall");
+  assert.equal(shellWord("10.0.0.30"), "10.0.0.30");
+  assert.equal(shellWord("Living Room"), "'Living Room'");
+  assert.equal(shellWord("Joel's TV"), "'Joel'\\''s TV'");
+  assert.equal(shellWord("a\\b"), "'a'\\\\'b'");
+  assert.equal(shellWord(""), "''");
+  assert.equal(shellWord("=x"), "'=x'");
+  assert.equal(shellWord("--json"), "--json");
+});
+
+it("names a device by its name where that finds it and no other", () => {
+  assert.equal(naming(house(), place(HALL)), "Hall");
+  assert.equal(naming(house(), place(LIVING)), "'Living Room'");
+});
+
+it("names a device by its address where its name would find another, or nothing", () => {
+  const cases: readonly (readonly [string, string])[] = [
+    ["Den", "eero's name"],
+    ["10.0.0.41", "the phone's address"],
+    ["mac:02:00:00:00:00:41", "the phone's id"],
+    ["--json", "an option"],
+    ["Living\u200bRoom", "a name with a letter unseen"],
+    ["a".repeat(40), "a name past a row"],
+    ["Living  Room", "two blanks running"],
+  ];
+  for (const [name, what] of cases) {
+    const read = house(renamed(LIVING, name));
+    assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", what);
+  }
+});
+
+it("names a device by its id where another device answers at its address too", () => {
+  const shared = RECORDS.map((record) =>
+    record.key === `device:${DEN}` ? { ...record, addresses: ["10.0.0.90"] } : record,
+  );
+  const read = house(renamed(LIVING, "Den", shared));
+  assert.equal(naming(read, place(LIVING, read)), "mac:02:00:00:00:00:90");
+});
+
+it("names a device by its name in any case, as net's finder takes it", () => {
+  const read = house(renamed(DEN, "living room"));
+  assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", "two share it in some case");
+});
+
+it("names a device in an address the way the network page does, and reads it back", () => {
+  const read = house();
+  assert.equal(fragmentOf(read, place(LIVING)), "living-room");
+  assert.equal(namedBy(read, "#device=living-room")?.id, LIVING);
+  assert.equal(namedBy(read, "#device=nowhere"), undefined);
+  assert.equal(namedBy(read, "#device=%E0%A4%A"), undefined, "a fragment that doesn't decode");
+  const twice = house(renamed(DEN, "Living-Room"));
+  assert.equal(fragmentOf(twice, place(LIVING, twice)), LIVING);
+});

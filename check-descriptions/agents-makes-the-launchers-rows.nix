@@ -138,9 +138,21 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
+  a rate spend-watch marks as leaving something out said as a floor with a plus
+  and never bare, a machine's with a note under it saying why,
+  no rate on the row or the page of a machine rent saw stopped that the node
+  reaches, as Idle says none over it, nor of one the node says is stopped that
+  rent saw running before the daemon heard of the stop, rent's rate said again
+  once it has sampled since, a stop's hearing lowered to a clock gone back and
+  forgotten once the machine is out of reach,
   the idle's summed over those still running and said as unread short of a lent
-  one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
-  or one rent last listed or any at all where it lists none while rent is unread, a
+  one rent doesn't list or any it lists as stopped, unpriced or running at a rate
+  too small to say, which its own row and page say as unread too beside a day
+  that is said, and of a lent one
+  or one rent last listed or any at all where rent says nothing of which are rented,
+  a stale list of none still ruling out his own, rent that says no moment it was
+  sampled listing nothing, a machine's own page saying its
+  rent unread wherever Idle withholds over it, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,
@@ -152,7 +164,14 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, the row
+  headlines say, watched only while Health or Agents' top is on screen, Spec saying
+  how many readings nothing counts yet under no tick with cadence's phrase in its
+  drawer where all it counted are in spec, Spec and Asked For saying in a drawer
+  which source is short once the wait for cadence is over, in cadence's own phrase
+  where it read the place short of a source and with the second a reading ran out
+  for as long as none stands, Machines saying all in
+  reach only where none is out of reach and nothing well of those out of reach
+  before the cells' list has answered, the row
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read
@@ -162,8 +181,10 @@
   never as the sum, no all well said while a cadence on this machine hasn't said
   both its headlines or while a source of Asked For is here and unread or the node
   has yet to answer its cells or its carries or its receptors or how its starts
-  stand, a network's own Health held to the cells' watch the same, a list unread
-  after records that don't each say a key, a wait that
+  stand, a network's own Health held to the cells' watch the same and keeping its
+  last word through a node away only of a list that read as its watch went, a word
+  a refusal heard since ends and a node that answers never keeps, a list unread
+  after records that don't each say a key, the receptors' too, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
@@ -194,6 +215,8 @@
   ends with what it spent today where spend-watch says so and the screen isn't shared,
   spend-watch's collection read as one not written, and its rent as rent unread, once
   no heartbeat has landed beside it for two minutes of the machine's running time,
+  a status that can't be opened vouching for nothing and one that lands after a look
+  found it gone counting from its read,
   the costliest lens saying it once and the heaviest after what the cell holds, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held

@@ -24,6 +24,7 @@ import QtQuick
 import KeyTimes
 import "launcher" as Launcher
 import "Expect.js" as Expect
+import "KeyActs.js" as KeyActs
 
 ShellRoot {
     id: root
@@ -116,15 +117,18 @@ ShellRoot {
         return { key: room.key, kind: "row",
             row: Object.assign({}, room.row, { side: [{ said: said }] }) };
     }
-    // The row screens/answers.rs serves behind "room light"'s answer.
-    readonly property var roomAnswer: ({ key: "row:displays:answer:room:eDP-1", kind: "row",
-        row: {
+    // The row screens/answers.rs serves behind "room light"'s answer,
+    // its part saying `said`: it says what its part does, and copies it
+    // but where that is an ellipsis.
+    function roomAnswering(said) {
+        return { key: "row:displays:answer:room:eDP-1", kind: "row", row: {
             key: "row:displays:answer:room:eDP-1", thing: "displays:answer:room:eDP-1",
             place: "displays", kind: "fact", order: 4002, name: "Built-in Screen", glyph: "",
             hue: "machine", parent: "row:displays:answer:room", depth: 1,
-            side: [{ said: "312 lx" }], held: { output: "eDP-1", part: "row:displays:room:eDP-1" },
-            acts: [{ key: "verb:copy", copy: "312 lx" }]
-        } })
+            side: [{ said: said }], held: { output: "eDP-1", part: "row:displays:room:eDP-1" },
+            acts: said === "\u2026" ? [] : [{ key: "verb:copy", copy: said }]
+        } };
+    }
     readonly property var level: ({ key: "row:displays:choice:eDP-1:brightness-50",
         kind: "row", row: {
             key: "row:displays:choice:eDP-1:brightness-50",
@@ -240,7 +244,7 @@ ShellRoot {
                             root.scale("DP-1", "1.5\u00d7", 2050),
                             root.answering("DP-1", "Dell Inc. U2723QE", "1.5\u00d7", 4000),
                             root.answering("eDP-1", "Built-in Screen", "2\u00d7", 4001),
-                            root.roomAnswer] };
+                            root.roomAnswering("312 lx")] };
                     } else if (ask.ask === "screen" && ask.option === root.refusedOption) {
                         answer = { id: ask.id, error: { code: "unknown-option",
                             said: "DP-1 Harbour takes no such" } };
@@ -533,20 +537,25 @@ ShellRoot {
             displays.setTo(40)?.note.includes("80") === true,
             JSON.stringify(displays.setTo(40)?.note));
         waiting = "the room unsaid";
-        tell([roomSaying("\u2026")]);
+        tell([roomSaying("\u2026"), roomAnswering("\u2026")]);
     }
 
     // The Room Light says an ellipsis through a look's first second, its
     // lux still to come though the Brightness is read. Asked by its word
-    // then, it is still being asked, so Return waits and copies no
-    // ellipsis; once its lux is said it answers that.
+    // then, it is still being asked, and what Return and Ctrl+Y put for
+    // it (KeyActs.answerPut, the launcher's one rule for both) is
+    // nothing, though it shows the ellipsis; once its lux is said it
+    // answers that, and puts it.
     function roomUnsaid() {
         const unsaid = displays.answer("room light");
         Expect.expect("\"room light\" over a lux still to come is being asked, the Brightness read",
             unsaid?.asking === true && displays.servedBrightness?.share === 80,
             JSON.stringify([unsaid?.asking, unsaid?.headline, displays.servedBrightness]));
+        Expect.same("and Return puts nothing for it, which shows an ellipsis",
+            [unsaid === null ? "no answer" : KeyActs.answerPut(unsaid), unsaid?.headline],
+            ["", "\u2026"]);
         waiting = "the room said";
-        tell([roomSaying("298 lx")]);
+        tell([roomSaying("298 lx"), roomAnswering("298 lx")]);
     }
 
     function roomSaid() {
@@ -554,6 +563,8 @@ ShellRoot {
         Expect.expect("and once its lux is said it answers that, asked no longer",
             said?.asking === false && said?.headline === "298 lx",
             JSON.stringify([said?.asking, said?.headline]));
+        Expect.same("and Return puts its lux",
+            said === null ? "no answer" : KeyActs.answerPut(said), "298 lx");
         made = displays.spotsStamp;
         waiting = "the monitor lit again";
         tell([screen("DP-1", "Dell Inc. U2723QE", 2048, true)]);

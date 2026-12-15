@@ -11,7 +11,8 @@
  *       "timedProjects": ["WORD"],
  *       "hidden": [{ "home": "PATH/FROM/HOME/", "route": "ONE LINE" }],
  *       "changeHost": "HOST",
- *       "tokenCommand": ["PROGRAM", "WORD"]
+ *       "tokenCommand": ["PROGRAM", "WORD"],
+ *       "modelProxy": "https://HOST/PATH"
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a

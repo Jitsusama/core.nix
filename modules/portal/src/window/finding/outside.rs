@@ -8,6 +8,17 @@
 //! asked, since no key of his in this window did: so the session
 //! of a look that cell points him at isn't told he saw it, as it
 //! is where a key of his goes there.
+//!
+//! What its caller is told is what the window did. A cell it
+//! can't ask its node for is refused, not said to be opening. One
+//! asked for that it shows already is the cell asked for last, so
+//! an open another ask from outside began is called off and the
+//! answer that comes to that one opens nothing; an open his own
+//! key began is no program's to call off and goes on, and so does
+//! any open, whoever began it, while a session that ended is all
+//! that keeps the window. And its record says how it stands by
+//! then before the caller is answered, so a caller that reads the
+//! record next reads what it was just told.
 
 use std::io::Write;
 use std::time::Instant;
@@ -42,7 +53,7 @@ impl<Out: Write> Window<Out> {
                 door::Code::TooLate,
                 "its window heard too late to answer".to_owned(),
             ),
-            Some(cell) => Ok(self.shows_as_asked(cell)),
+            Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,
                 format!("it holds no cell at {}", asked.address),
@@ -63,27 +74,48 @@ impl<Out: Write> Window<Out> {
             Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
             Ok(_) => self.journal.outside(address, by, None),
         }
+        self.serves();
         // A caller that has given up is told nothing.
         let _ = asked.answer.send(came);
     }
 
     /// Opens `cell` in place of the one shown with the keys the
     /// window's, as a command that names it does; the cell shown
-    /// already is left as it is, a list over it put away. It says
-    /// which of the two came of it.
-    fn shows_as_asked(&mut self, cell: Cell) -> door::Came {
+    /// already is left as it is, a list over it put away and a cell
+    /// that an ask from outside began to open in its place called
+    /// off. It says which of the two came of it, or that its node
+    /// can be asked for nothing.
+    fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
-            if self.sought().is_some() {
+            // One his key began is his, and while the session shown
+            // has ended the open is all that keeps the window,
+            // whoever began it or took it over: both go on.
+            let keeps = self.gone.is_some();
+            let left = self.by == By::Outside && !keeps && self.opening.take().is_some();
+            if left {
+                // No key of his left it unopened, so what he typed
+                // as the two asks came is nobody's to its end, as
+                // at a cell shown from outside.
+                self.modes.opened_unnamed(Instant::now());
+            }
+            if left || self.sought().is_some() {
                 self.modes.stand(&[SHOWN]);
             }
-            return door::Came::Shown;
+            return Ok(door::Came::Shown);
         }
+        let address = cell.address.clone();
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.ask_to_open(cell, By::Outside);
-        if self.opening.is_some() {
-            self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        if self.opening.is_none() {
+            // No node that is slow to answer: the window has no
+            // way left to ask it, and the line has said so.
+            let code = door::Code::NodeSilent;
+            let cant = "it can no longer ask its node, so it opens no cell at";
+            let words = format!("{cant} {address}; ask another window or open one");
+            return Err(door::Refusal { code, words });
         }
-        door::Came::Opening
+        self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        Ok(door::Came::Opening)
     }
 
     /// Says of the cell just shown that it was shown from outside,

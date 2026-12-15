@@ -3,6 +3,9 @@
 What `../exchange.rs` keeps in files of their own: its tests past those
 in its own `tests`, under `tests/`, and:
 
+- `emptied.rs`: a worker's copy of a record's file that holds
+  nothing, where this end's holds something: never taken, and let
+  be, nothing laid beside it here and nothing over the worker's.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its

@@ -51,12 +51,19 @@ in
     # Its socket, held by systemd whether or not the daemon runs, so a
     # program asking while it starts, or starts again, waits on it rather
     # than finding no socket; asking starts it, should it have stopped.
+    # Its name goes once systemd holds it no longer, stopped or failed,
+    # so a program finds nothing there and does what it does with no
+    # daemon, where a name nothing answers would have it wait. What
+    # reads nothing there can't tell a daemon stopped from one never
+    # laid, so then only this unit's own standing, ostioles.socket,
+    # says one is meant here and isn't held.
     systemd.user.sockets.ostioles = {
       Unit.Description = "Where programs ask about ostiole windows";
       Socket = {
         ListenStream = "%t/daemons/ostioles.sock";
         SocketMode = "0600";
         DirectoryMode = "0700";
+        RemoveOnStop = true;
       };
       Install.WantedBy = [ "sockets.target" ];
     };

@@ -21,52 +21,29 @@ freed by its tag alone; and how the column is chosen, held by no case.
 A fourth round found what a share of the page's letters let by or refused
 wrongly, and the probe was laid again on one rule: each box that draws
 edges of its own (a frame, a cell of things side by side, a part that
-scrolls) holds a column of its own, measured as the page's is. Its cases
-close the file. The probe's text comes from WEB_SKILL, as the check
-running this sets it, and its browser and tab from probe_browser.py,
-loaded as a plugin.
+scrolls) holds a column of its own, measured as the page's is. A fifth
+round read that cut and found what a box still hid or was wrongly refused
+for: a cell walked into before it was read as a block, words set straight
+in a box, a wrapper that could scroll and had nothing to, a table set in
+a line, a framed note passed as a chip, and a line read in other
+coordinates than a box. Three rounds more found a page's grid freed by
+one pair side by side and words set straight in main weighing nothing,
+whose cases close the file, and buttons and chips misread and a page
+not left as it was found, whose cases are column-lines-test.py's. The
+page each case opens comes from column_page.py, and its browser and
+tab from probe_browser.py, loaded as a plugin.
 """
 
 from typing import TYPE_CHECKING
 
 import pytest
-from probe_browser import answered, text_of
+from column_page import CARD, ON_THE_COLUMN, PROBE, STYLE, TABLE, WORDS, cards, drawing, read
+from probe_browser import answered
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = text_of("column.js")
-# A column 720 px wide in the middle of the window, as the kit's measure
-# sets one at a desk, and 16 px in from a phone's edges.
-COLUMN = 720
-STYLE = (
-    "body { margin: 0; font: 20px/1.5 sans-serif; } main { padding-inline: 16px; }"
-    " main > *, .on { box-sizing: border-box; max-inline-size: 720px; margin-inline: auto; }"
-    " table { inline-size: 100%; border-collapse: collapse; } svg { display: block; }"
-    " .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }"
-    " .cards > * { margin: 0; }"
-)
-WORDS = "A sandbox granted the cache fetched from it and reached nothing else at all. " * 3
-CARD = "The reviewer asks whether the change does what was asked of it."
-TABLE = "<table><tr><th>Kind</th><th>Count</th></tr><tr><td>Reads</td><td>12</td></tr></table>"
 SIDE_BY_SIDE = "things side by side"
-ON_THE_COLUMN = f"where the page's column is {COLUMN} px wide, 360 px in"
-
-
-def drawing(width: str, height: int = 200) -> str:
-    """Give a drawing `width` across and `height` px tall."""
-    size = f"inline-size: {width}; block-size: {height}px"
-    return f'<svg style="{size}"><rect width="9" height="9"/></svg>'
-
-
-def cards(count: int) -> str:
-    """Give a row of `count` cards, two to a line."""
-    return f'<div class="cards">{"".join(f"<p>{CARD}</p>" for _ in range(count))}</div>'
-
-
-def read(tab: Page, body: str, style: str = "", kind: str = "") -> list[str]:
-    """Open `body` as a page's main under the column's style, and give what the probe answers."""
-    return answered(tab, PROBE, STYLE + style, f"<main>{body}</main>", kind)
 
 
 def test_the_page_of_15_december_is_named_for_its_row_and_its_lone_card(desk: Page) -> None:
@@ -355,16 +332,6 @@ def test_a_box_that_clips_what_sticks_out_of_it_is_looked_into(desk: Page) -> No
     assert found[0].startswith('words ("The reviewer asks'), found
 
 
-def test_a_button_or_a_chip_set_in_a_line_is_no_block_of_the_page(desk: Page) -> None:
-    """A link drawn as a button lays out its own insides and is still a run of words."""
-    button = "display: inline-flex; gap: 8px; padding: 8px 16px; border: 1px solid"
-    plain = f'<div><a href="/next" style="{button}">Read on</a></div>'
-    assert read(desk, f"<p>{WORDS}</p>{plain}") == []
-    mark = '<svg width="16" height="16"><rect width="9" height="9"/></svg>'
-    marked = f'<div><a href="/next" style="{button}">{mark}<span>Read on</span></a></div>'
-    assert read(desk, f"<p>{WORDS}</p>{marked}") == []
-
-
 def test_a_row_whose_cards_each_sit_in_a_box_with_no_box_is_still_a_row(desk: Page) -> None:
     """Cards each wrapped in display: contents share their rows, and the lone last is named."""
     wrapped = "".join(f'<div style="display: contents"><p>{CARD}</p></div>' for _ in range(3))
@@ -406,7 +373,8 @@ def test_a_page_with_no_main_is_told_so(desk: Page) -> None:
 
 def test_a_main_holding_nothing_to_measure_is_told_so(desk: Page) -> None:
     """A main in which the probe finds no block hasn't passed."""
-    found = read(desk, "<span>Nothing here is a block of a page.</span>")
+    unseen = '<span style="visibility: hidden">Words nobody sees.</span>'
+    found = read(desk, f"<div>{drawing('20px', 20)}</div>{unseen}")
     assert found == ["a <main> holding words, a table or a drawing, for its column to be measured"]
 
 
@@ -442,7 +410,9 @@ def test_each_of_two_frames_holds_its_own_column(desk: Page) -> None:
 
 def test_a_part_that_scrolls_holds_a_column_of_its_own(desk: Page) -> None:
     """What scrolls sideways in its own line is measured inside, unless a table is all it holds."""
-    found = read(desk, f'<p>{WORDS}</p><div style="overflow-x: auto"><p>{WORDS}</p>{ASTRAY}</div>')
+    wide = drawing("1200px")
+    scrolled = f'<div style="overflow-x: auto">{wide}<p>{WORDS}</p>{ASTRAY}</div>'
+    found = read(desk, f"<p>{WORDS}</p>{scrolled}")
     assert len(found) == 1, found
     assert found[0].startswith('words ("A sandbox granted'), found
     assert "where the column inside the part that scrolls it is in is 720 px wide" in found[0]
@@ -467,30 +437,6 @@ def test_each_thing_set_side_by_side_holds_a_column_of_its_own(desk: Page) -> No
     assert len(found) == 1, found
     assert found[0].startswith('words ("A sandbox granted'), found
     assert "where the column inside the cell it is in is " in found[0], found
-
-
-def test_a_link_alone_in_a_row_and_a_bands_own_line_are_no_blocks(desk: Page) -> None:
-    """A link set at a row's end and a line a band says itself are no second widths."""
-    link = '<div style="display: flex; justify-content: flex-end"><a href="/next">Read on</a></div>'
-    assert read(desk, f"<p>{WORDS}</p>{link}") == []
-    band = "max-inline-size: none; margin-inline: -16px; background: #eee; text-align: center"
-    assert read(desk, f'<p>{WORDS}</p><div style="{band}">Read on 15 December.</div>') == []
-
-
-def test_a_button_alone_in_a_row_is_a_line_on_the_columns_edge(desk: Page) -> None:
-    """A frame holding one line and no block is a control: on an edge of the column it passes."""
-    button = '<a href="/next" style="padding: 8px 16px; border: 1px solid">Read on</a>'
-    for where in ("flex-start", "center", "flex-end"):
-        row = f'<div style="display: flex; justify-content: {where}">{button}</div>'
-        assert read(desk, f"<p>{WORDS}</p>{row}") == [], where
-    # Set 40 px in from the column's edge it is a second edge, as a line of words is.
-    inset = f'<div style="display: flex; padding-inline-start: 40px">{button}</div>'
-    found = read(desk, f"<p>{WORDS}</p>{inset}")
-    assert len(found) == 1, found
-    assert found[0].startswith('a frame ("Read on") is '), found
-    # A frame that holds a paragraph is a block of the page however short its line.
-    note = f'<div style="display: flex"><div style="border: 1px solid"><p>{CARD}</p></div></div>'
-    assert [line.split(" (")[0] for line in read(desk, f"<p>{WORDS}</p>{note}")] == ["a frame"]
 
 
 def test_a_table_or_a_row_of_drawings_set_in_a_line_is_a_block(desk: Page) -> None:
@@ -532,3 +478,196 @@ def test_words_in_a_box_with_no_box_of_its_own_weigh_in_the_columns_choice(desk:
     assert len(found) == 1, found
     assert found[0].startswith('words ("The reviewer asks'), found
     assert "where the page's column is 500 px wide, 470 px in" in found[0], found
+
+
+NARROW_TABLE = TABLE.replace("<table>", '<table style="inline-size: 500px">')
+
+
+def test_a_box_that_could_scroll_and_has_nothing_to_buys_no_column(desk: Page) -> None:
+    """Only what scrolls draws an edge: a table or words short of the column there are named."""
+    found = read(desk, f'<p>{WORDS}</p><div style="overflow-x: auto">{NARROW_TABLE}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith("a table ("), found
+    assert f"is 500 px wide, 360 px in, {ON_THE_COLUMN}" in found[0], found
+    found = read(desk, f'<p>{WORDS}</p><div style="overflow-x: auto">{ASTRAY}</div>')
+    assert len(found) == 1, found
+    assert f"is 500 px wide, 360 px in, {ON_THE_COLUMN}" in found[0], found
+
+
+def test_no_box_set_in_a_line_hides_a_table(desk: Page) -> None:
+    """A box set in a line that holds a block is looked into as any box is."""
+    found = read(desk, f'<p>{WORDS}</p><div style="display: inline-block">{NARROW_TABLE}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith("a table ("), found
+    assert f"is 500 px wide, 16 px in, {ON_THE_COLUMN}" in found[0], found
+
+
+def test_a_card_that_lays_out_a_row_of_its_own_is_a_row(desk: Page) -> None:
+    """A drawing beside a card's words is no second width in the card."""
+    card = f'<div style="display: flex; gap: 16px">{drawing("120px", 120)}<p>{CARD}</p></div>'
+    assert read(desk, f'<p>{WORDS}</p><div class="cards">{card}{card}</div>') == []
+
+
+def test_a_cell_that_is_one_block_is_not_looked_into(desk: Page) -> None:
+    """A list of terms standing as a card is words whole, its terms and their meanings its own."""
+    terms = f"<dl><dt>Kind</dt><dd>{CARD}</dd></dl>"
+    assert read(desk, f'<p>{WORDS}</p><div class="cards">{terms}{terms}</div>') == []
+
+
+def test_a_part_that_scrolls_a_row_of_cards_is_a_row(desk: Page) -> None:
+    """Cards set side by side in what scrolls them each hold their own column."""
+    card = f'<p style="flex: none; inline-size: 400px; margin: 0">{CARD}</p>'
+    row = f'<div style="overflow-x: auto; display: flex; gap: 16px">{card * 3}</div>'
+    assert read(desk, f"<p>{WORDS}</p>{row}") == []
+
+
+def test_words_set_straight_in_a_frame_are_measured_beside_what_it_holds(desk: Page) -> None:
+    """A frame's own words are its column, and a table short of them is named."""
+    table = TABLE.replace("<table>", '<table style="inline-size: 300px">')
+    found = read(desk, f'<p>{WORDS}</p><div style="{SHEET}">{WORDS}{table}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith("a table ("), found
+    assert f"is 300 px wide, 384 px in, {IN_A_FRAME}" in found[0], found
+
+
+BAND = "max-inline-size: none; margin-inline: -16px; background: #eee; padding: 8px 40px"
+
+
+def test_a_bands_own_words_are_held_to_the_column(desk: Page) -> None:
+    """Words set straight in a band across the window sit on the column, or one line on its axis."""
+    found = read(desk, f'<p>{WORDS}</p><div style="{BAND}">{WORDS}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A sandbox granted'), found
+    assert f"is 1360 px wide, 40 px in, {ON_THE_COLUMN}" in found[0], found
+    centred = f'<div style="{BAND}; text-align: center">Read on.</div>'
+    assert read(desk, f"<p>{WORDS}</p>{centred}") == []
+
+
+def test_more_than_four_off_their_column_are_counted(desk: Page) -> None:
+    """Six cards that each hold a narrow drawing are four lines and a count of the rest."""
+    held = [f"<div><p>{CARD}</p>{drawing(f'{100 + 10 * at}px')}</div>" for at in range(6)]
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{"".join(held)}</div>')
+    assert [line.split(" (")[0] for line in found[:4]] == ["a drawing"] * 4, found
+    assert found[4:] == ["and 2 more leave their column: mend these first"], found
+
+
+def test_a_rule_chooses_no_column(desk: Page) -> None:
+    """A short rule over a drawing in a frame leaves the drawing the frame's column."""
+    rule = '<hr style="inline-size: 200px">'
+    assert read(desk, f'<p>{WORDS}</p><div style="{SHEET}">{rule}{drawing("100%")}</div>') == []
+
+
+def test_a_frame_inside_a_frame_holds_a_column_of_its_own(desk: Page) -> None:
+    """The rule holds as deep as boxes go: a stray paragraph two frames in is named by the inner."""
+    inner = f'<div style="border: 4px solid; padding: 20px"><p>{WORDS}</p>{ASTRAY}</div>'
+    found = read(desk, f'<p>{WORDS}</p><div style="{SHEET}"><p>{WORDS}</p>{inner}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A sandbox granted'), found
+    assert "where the column inside the frame it is in is 624 px wide, 408 px in" in found[0], found
+
+
+def test_a_frame_that_places_its_own_is_measured_inside_its_border(desk: Page) -> None:
+    """A thick border on a box its blocks are placed against moves no block off its edges."""
+    frame = "border: 4px solid; position: relative"
+    padded = f'<div style="padding: 24px"><p>{WORDS}</p></div>'
+    assert read(desk, f'<p>{WORDS}</p><div style="{frame}">{TABLE}{padded}</div>') == []
+    short = '<p style="inline-size: fit-content">A short line.</p>'
+    held = f'<div style="{frame}; padding: 20px"><p>{WORDS}</p>{short}</div>'
+    assert read(desk, f"<p>{WORDS}</p>{held}") == []
+
+
+def test_one_line_set_in_several_runs_is_one_line(desk: Page) -> None:
+    """A line of plain words, a stress and a link is read as the one line it draws."""
+    line = '<p style="inline-size: fit-content">A <em>short</em> line <a href="#">here</a>.</p>'
+    assert read(desk, f"<p>{WORDS}</p><div>{line}</div>") == []
+
+
+def test_words_beside_a_drawing_in_one_block_are_no_line(desk: Page) -> None:
+    """A narrow block that draws a picture over its one line is a block, not a line."""
+    block = f'<p style="max-inline-size: 300px">{drawing("200px")}A caption.</p>'
+    found = read(desk, f"<p>{WORDS}</p><div>{block}</div>")
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A caption.") is 300 px wide, 360 px in'), found
+
+
+PAGE_GRID = "display: grid; grid-template-columns: 1fr 1fr; gap: 16px"
+STACKED = "where the column of the blocks stacked with it is 720 px wide, 360 px in"
+
+
+def test_one_pair_side_by_side_frees_no_page_laid_out_in_a_grid(desk: Page) -> None:
+    """The blocks that stand alone in a grid's lines stack, and share one column."""
+    pair = f'<p style="margin: 0">{CARD}</p><p style="margin: 0">{CARD}</p>'
+    whole = "grid-column: 1 / -1; margin: 0"
+    astray = f'<p style="{whole}; max-inline-size: 500px">{WORDS}</p>'
+    stacked = f'<p style="{whole}">{WORDS}{WORDS}</p>{astray}'
+    found = read(desk, f'<div style="{PAGE_GRID}">{pair}{stacked}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A sandbox granted'), found
+    assert f"is 500 px wide, 360 px in, {STACKED}" in found[0], found
+
+
+def test_a_head_that_holds_the_page_is_no_furniture_of_it(desk: Page) -> None:
+    """A head set beside a note that holds most of the page's letters is looked into."""
+    two = "display: grid; grid-template-columns: 2fr 1fr; gap: 16px; max-inline-size: none"
+    head = f"<header><p>{WORDS}</p>{ASTRAY}</header>"
+    found = read(desk, f'<div style="{two}">{head}<aside><p>{CARD}</p></aside></div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A sandbox granted'), found
+    assert "is 500 px wide, 16 px in, where the column inside the cell it is in" in found[0], found
+
+
+def test_words_set_straight_in_main_a_float_or_no_box_are_measured(desk: Page) -> None:
+    """Words in no paragraph are a block wherever they are set: main's own run the window."""
+    for loose in (f"{CARD} {CARD}", f'<div style="display: contents">{CARD} {CARD}</div>'):
+        found = read(desk, f"<p>{WORDS}</p>{loose}")
+        assert len(found) == 1, found
+        assert found[0].startswith('words ("The reviewer asks'), found
+        assert "is 1408 px wide, 16 px in" in found[0], found
+    floated = f'<div style="float: left; inline-size: 300px">{CARD}</div>'
+    found = read(desk, f"{floated}<p>{WORDS}</p>")
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+    assert "is 300 px wide" in found[0], found
+
+
+def test_words_set_straight_in_a_grids_item_are_named(desk: Page) -> None:
+    """A plain box that is a grid's item weighs its own words, as every block of a page grid is."""
+    item = f'<div style="max-inline-size: 500px">{WORDS}</div>'
+    found = read(desk, f'<p>{WORDS}{WORDS}</p><div style="display: grid">{item}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("A sandbox granted'), found
+    assert f"is 500 px wide, 360 px in, {ON_THE_COLUMN}" in found[0], found
+
+
+def test_loose_words_are_named_by_their_own_opening(desk: Page) -> None:
+    """The line quotes the words set straight in the box, not the paragraph that opens it."""
+    narrow = f'<p style="max-inline-size: 300px">{WORDS}</p>'
+    found = read(desk, f'<p>{WORDS}</p><div style="{SHEET}">{narrow}Stray words here.</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("Stray words here.") is 672 px wide, 384 px in'), found
+
+
+def test_a_line_is_read_where_its_box_is_laid_out(desk: Page) -> None:
+    """A part still arriving by its motion moves its line with its box, so the line passes."""
+    short = '<p style="inline-size: fit-content">A short line.</p>'
+    assert read(desk, f'<p>{WORDS}</p><div style="transform: translateX(60px)">{short}</div>') == []
+
+
+def test_a_bodys_border_is_counted_once(desk: Page) -> None:
+    """A block is told as far in as the window shows it, a border on the body counted once."""
+    found = read(desk, f"<p>{WORDS}</p>{ASTRAY}", " body { border-inline-start: 12px solid; }")
+    assert len(found) == 1, found
+    astray = "document.querySelector('p[style]')"
+    seen = desk.evaluate(f"Math.round({astray}.getBoundingClientRect().left)")
+    assert f"is 500 px wide, {seen} px in" in found[0], (seen, found)
+
+
+def test_like_blocks_are_counted_with_the_line_they_share(desk: Page) -> None:
+    """Six like cards, two to a line, say two lines, each with how many more say the same."""
+    card = f"<div><p>{CARD}</p>{drawing('120px')}</div>"
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{card * 6}</div>')
+    assert [line[-21:] for line in found] == [" (and 2 more like it)"] * 2, found
+    wide = (100, 110, 120, 130, 140, 150, 140, 150)
+    held = [f"<div><p>{CARD}</p>{drawing(f'{one}px')}</div>" for one in wide]
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{"".join(held)}</div>')
+    assert found[4:] == ["and 4 more leave their column: mend these first"], found
