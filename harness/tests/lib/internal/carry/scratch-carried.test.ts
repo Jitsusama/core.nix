@@ -245,6 +245,42 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 		expect(told[0]).toMatchObject({ stayedNeeded: 1 });
 	});
 
+	it("counts needed each a done file names as needed or out of shape, past the sixty-four and beside a count of its own", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		saysOfScratch(from, {
+			stayed: [
+				"no record",
+				{ path: "a why that is no text", why: 5 },
+				...Array.from({ length: 70 }, (_, at) => ({
+					path: `m-${String(at).padStart(2, "0")}`,
+					why: "a link",
+					needed: true,
+				})),
+			],
+			stayedNeeded: 1,
+		});
+
+		const { told } = await arriving(from);
+
+		expect(told[0]).toMatchObject({ stayedNeeded: 72 });
+	});
+
+	it("says on a name its packing wrote as codes as it is written there", async () => {
+		const scratch = left();
+		wrote(scratch, ".a\nb\\c", "odd\n");
+		const { from } = await carried(undefined, { scratch });
+		const packed = doneIn(from).scratch.stayed;
+
+		const { told } = await arriving(from);
+
+		expect(packed).toContainEqual({
+			path: ".a\\x0ab\\\\c",
+			why: "a hidden name",
+			needed: true,
+		});
+		expect(packedIn(told[0])?.stayed).toEqual(packed);
+	});
+
 	// A done file lies where a fenced command can write one.
 	it("takes a done file's word only as far as it is in shape: sixty-four names, each cut and on one line, the rest counted needed", async () => {
 		const { from } = await carried(undefined, { scratch: left() });

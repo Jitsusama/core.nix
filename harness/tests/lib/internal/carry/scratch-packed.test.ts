@@ -176,6 +176,28 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		});
 	});
 
+	it("counts as needed a plain file named as build output or the temporary folder is, and what has one of the harness's names", async () => {
+		const at = places();
+		wrote(at.scratch, "arrivals", "mine\n");
+		wrote(at.scratch, "labs/result-1.json", "{}\n");
+		wrote(at.scratch, "labs/target", "hosts\n");
+		wrote(at.scratch, "tmp", "a file\n");
+		wrote(at.scratch, "labs/node_modules/a/index.js");
+		symlinkSync("/nowhere/built", join(at.scratch, "labs/result"));
+
+		expect(await packed(at)).toMatchObject({
+			stayed: [
+				{ path: "arrivals", why: "a name the harness keeps", needed: true },
+				{ path: "labs/result-1.json", why: "build output", needed: true },
+				{ path: "labs/target", why: "build output", needed: true },
+				{ path: "tmp", why: "the quest's temporary folder", needed: true },
+				{ path: "labs/node_modules/", why: "build output", needed: false },
+				{ path: "labs/result", why: "build output", needed: false },
+			],
+			stayedNeeded: 4,
+		});
+	});
+
 	it("holds a name to what stays in whatever case, as a disk that folds case lays it", async () => {
 		const at = places();
 		wrote(at.scratch, "Handover/skiff/x.done.json");
