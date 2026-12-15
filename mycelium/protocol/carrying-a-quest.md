@@ -139,7 +139,10 @@ in order and says each step:
    holds and the session's file into the quest's scratch, in that
    handover, writes `<session>.done.json` there saying what it put (at
    least `session`; the harness adds its folder and trees, within its
-   home), and ends.
+   home, and as `scratch` the archive of its quest's scratch, which
+   that key's `file` names as `<session>.scratch.tar` beside the done
+   file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
+   with the paths that stayed behind named), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
