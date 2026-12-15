@@ -61,15 +61,7 @@ fn stub_on(machine: &str) -> Frame {
 
 /// The frame that says `body` of lane-1.
 fn lane_said(body: Value) -> Frame {
-    Frame::Presence {
-        session: "lane-1".to_owned(),
-        body,
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    }
+    Frame::presence("lane-1", body)
 }
 
 /// The machine skiff holds lane-1 under, and the machine that word

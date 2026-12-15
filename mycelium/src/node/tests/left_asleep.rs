@@ -1,14 +1,34 @@
 //! A park dated before now steered to a session parked this boot, its
-//! holder running: it is answered as put and left in the inbox, and
-//! does not wake the session, since it asks what is already so. A
-//! park dated ahead steered to the same session wakes it, and so do
-//! a pause, a stop, a resume and words, each steered once saying no
-//! time and once dated as the first park is, and each is left in the
-//! inbox once, as it was steered. So it is where the session's
-//! presence names its holder's wake file, and where only its park
-//! marker does.
+//! holder running and that holder's record saying its program runs:
+//! it is answered as put and left in the inbox, and does not wake the
+//! session, since it asks what is already so. A park dated ahead
+//! steered to the same session wakes it, and so do a pause, a stop, a
+//! resume and words, each steered once saying no time and once dated
+//! as the first park is, and each is left in the inbox once, as it
+//! was steered. So it is where the session's presence names its
+//! holder's wake file, and where only its park marker does. Where the
+//! holder's record says its program is parked too, the cases lie
+//! beside (`left_asleep/README.md`).
 
 use super::*;
+
+mod answered_bare;
+mod rest_parked;
+mod written_nowhere;
+
+/// Holds a session in `held` as `id` by a holder that runs, its
+/// record saying its program is parked, answering what lets its
+/// stand-ins go as the test ends.
+fn held_parked(held: &Path, id: &str) -> LetGo {
+    let (holder, program) = holds_for_real(held, id);
+    let let_go = LetGo(vec![holder, program]);
+    let record = held.join(format!("{id}.json"));
+    let mut kept: Value = serde_json::from_slice(&fs::read(&record).expect("the record is read"))
+        .expect("the record is JSON");
+    kept["parked"] = json!(true);
+    fs::write(&record, kept.to_string()).expect("the record says its program is parked");
+    let_go
+}
 
 /// A time before now.
 const PAST: &str = "2020-01-01T00:00:00Z";

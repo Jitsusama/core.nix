@@ -70,7 +70,50 @@ pub struct Asked {
     /// then shows nothing for it.
     pub at: Instant,
     /// Where the window says what came of it: shown, or why not.
-    pub answer: Sender<Result<(), String>>,
+    pub answer: Sender<Result<Came, Refusal>>,
+}
+
+/// What came of an ask the window took.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    /// The window shows the cell as it answers.
+    Shown,
+    /// It has begun to open the cell, and the join isn't made.
+    Opening,
+}
+
+/// Why a window wouldn't show a cell: a word for a program to
+/// read, and the words for whoever reads what it said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    /// Which refusal it is.
+    pub code: Code,
+    /// Why, as the door's line and the journal say it.
+    pub words: String,
+}
+
+/// The refusals a window makes of a cell it was asked to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Code {
+    /// Its node holds no cell at the address.
+    NoCell,
+    /// Its node isn't answering, and it holds no cell there.
+    NodeSilent,
+    /// It heard the ask once its caller had been told it was slow.
+    TooLate,
+}
+
+impl Code {
+    /// The code as an interface spells it: an ask heard too late
+    /// is one the window was too slow for, as its caller was told.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::NoCell => "no-cell",
+            Self::NodeSilent => "node-silent",
+            Self::TooLate => "too-slow",
+        }
+    }
 }
 
 /// The door of this portal, there until the portal ends.
@@ -157,8 +200,10 @@ fn answer(mut caller: UnixStream, tell: &impl Fn(Asked), patience: Duration) {
         answered.recv_timeout(patience)
     });
     let line = match came {
-        Ok(Ok(Ok(()))) => "shown\n".to_owned(),
-        Ok(Ok(Err(why))) | Err(why) => format!("{REFUSED}{why}\n"),
+        // A cell being opened is shown to this door's callers, who
+        // were built before the two were told apart.
+        Ok(Ok(Ok(Came::Shown | Came::Opening))) => "shown\n".to_owned(),
+        Ok(Ok(Err(Refusal { words: why, .. }))) | Err(why) => format!("{REFUSED}{why}\n"),
         Ok(Err(_)) => format!("{UNANSWERED}its window didn't answer in time\n"),
     };
     // A caller that has gone is told nothing.

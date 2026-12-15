@@ -36,19 +36,26 @@ impl<Out: Write> Window<Out> {
         // Heard only once its caller was told nothing came of it, as
         // by a window that was waiting for its node to be there.
         let late = asked.at.elapsed() > door::PATIENCE;
+        let wont = |code, words| Err(door::Refusal { code, words });
         let came = match cell {
-            _ if late => Err("its window heard too late to answer".to_owned()),
-            Some(cell) => {
-                self.shows_as_asked(cell);
-                Ok(())
-            }
-            None if self.answering => Err(format!("it holds no cell at {}", asked.address)),
-            None => Err(format!(
-                "its node isn't answering, and it holds no cell at {}",
-                asked.address
-            )),
+            _ if late => wont(
+                door::Code::TooLate,
+                "its window heard too late to answer".to_owned(),
+            ),
+            Some(cell) => Ok(self.shows_as_asked(cell)),
+            None if self.answering => wont(
+                door::Code::NoCell,
+                format!("it holds no cell at {}", asked.address),
+            ),
+            None => wont(
+                door::Code::NodeSilent,
+                format!(
+                    "its node isn't answering, and it holds no cell at {}",
+                    asked.address
+                ),
+            ),
         };
-        let refused = came.as_ref().err().map(String::as_str);
+        let refused = came.as_ref().err().map(|refusal| refusal.words.as_str());
         self.journal.outside(&asked.address, asked.by, refused);
         // A caller that has given up is told nothing.
         let _ = asked.answer.send(came);
@@ -56,19 +63,21 @@ impl<Out: Write> Window<Out> {
 
     /// Opens `cell` in place of the one shown with the keys the
     /// window's, as a command that names it does; the cell shown
-    /// already is left as it is, a list over it put away.
-    fn shows_as_asked(&mut self, cell: Cell) {
+    /// already is left as it is, a list over it put away. It says
+    /// which of the two came of it.
+    fn shows_as_asked(&mut self, cell: Cell) -> door::Came {
         if cell.address == self.cell.address {
             if self.sought().is_some() {
                 self.modes.stand(&[SHOWN]);
             }
-            return;
+            return door::Came::Shown;
         }
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.ask_to_open(cell, By::Outside);
         if self.opening.is_some() {
             self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
         }
+        door::Came::Opening
     }
 
     /// Says of the cell just shown that it was shown from outside,

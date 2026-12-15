@@ -86,8 +86,8 @@ fn unjudged(asker: &str, machine: &str, session: &str) -> Value {
 }
 
 // The refusal says back two ids and a machine's name, each as long
-// as it comes: within 240 characters where both ids are the 36 a
-// harness makes and the name is 34, and whole where each id is the
+// as it comes: 206 characters where both ids are the 36 a harness
+// makes and the name is 34, and whole where each id is the
 // longest its shape lets, 64 for the session that asks and 96 for
 // the one asked for.
 #[tokio::test]
@@ -105,11 +105,11 @@ async fn the_refusal_of_entries_asked_as_a_session_holds_ids_as_long_as_they_com
         unjudged(asker, machine, session),
         "wanted the refusal whole of ids a harness makes"
     );
-    let long = refused["Err"].as_str().map(str::len);
+    let long = refused.get("Err").and_then(Value::as_str).map(str::len);
     assert_eq!(
         long,
         Some(206),
-        "wanted that refusal within 240 characters: {refused}"
+        "wanted that refusal 206 characters long: {refused}"
     );
     let (asker, session) = ("a".repeat(64), "b".repeat(96));
     let mut said = asked_as(&node, &asker, json!({"session": session})).await;
