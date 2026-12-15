@@ -429,7 +429,7 @@ fn an_app_unsaid_at_the_first_look_is_asked_again_and_found() {
     assert_eq!(
         first.installed,
         Some(its_apps()),
-        "an app the TV didn't say of is taken for one it hasn't"
+        "an app net didn't learn either way of is taken for one the TV hasn't"
     );
     *shown.lock().expect("the screen was kept") = "c";
     let next = looked(&ids, &first, AMPLE, &tv).expect("the TV answered");
