@@ -827,7 +827,9 @@
       "said": {
         "good": "all in reach",
         "holding": "1 out of reach holds a cell",
-        "holdingMany": "{count} out of reach hold cells"
+        "holdingMany": "{count} out of reach hold cells",
+        "idle": "{count} out of reach hold no cell",
+        "idleOne": "1 out of reach holds no cell"
       }
     },
     {
@@ -881,6 +883,12 @@
       "name": "Asked For",
       "term": "Agents/Asked For",
       "said": { "good": "all with someone on it", "bad": "{count} with no one on it" }
+    },
+    {
+      "id": "agents:health:cadence",
+      "in": "agents:health",
+      "name": "Cadence",
+      "said": { "silent": "not answering" }
     },
     { "id": "agents:this-turn", "in": "agents", "name": "This Turn" },
     { "id": "agents:since", "in": "agents", "name": "Since" },

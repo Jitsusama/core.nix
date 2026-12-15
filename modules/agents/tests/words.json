@@ -1188,7 +1188,9 @@
       "said": {
         "good": "all in reach",
         "holding": "1 out of reach holds a cell",
-        "holdingMany": "{count} out of reach hold cells"
+        "holdingMany": "{count} out of reach hold cells",
+        "idle": "{count} out of reach hold no cell",
+        "idleOne": "1 out of reach holds no cell"
       },
       "term": "Machine/machine"
     },
@@ -1264,6 +1266,30 @@
         "good": "all with someone on it"
       },
       "term": "Agents/Asked For"
+    },
+    {
+      "id": "agents:health:cadence",
+      "in": "agents:health",
+      "name": "Cadence",
+      "said": {
+        "silent": "not answering"
+      }
+    },
+    {
+      "id": "spec:axis",
+      "in": "spec",
+      "said": {
+        "unread": "not read yet"
+      }
+    },
+    {
+      "id": "open-work:page",
+      "in": "agents",
+      "name": "Open Work",
+      "said": {
+        "silent": "count stopped coming",
+        "stopped": "record stopped coming"
+      }
     },
     {
       "id": "agents:name",
