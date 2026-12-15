@@ -44,6 +44,9 @@ const MOST_SAID = 120;
 /** How a change found in a program's script ends, after its path. */
 const CALLS_UNREAD = " (a program's script, whose calls can't be read)";
 
+/** What a program's change opens with, before the program it was handed to. */
+const SCRIPT_BY = "script by ";
+
 /** A line's end that says the call it writes goes on at the next. */
 const GOES_ON = /[,([{+\\]\s*$/;
 
@@ -82,7 +85,7 @@ export function programFindings(
 	);
 	const projects = [...named, ...pointed];
 	if (projects.length === 0) return [];
-	const said = `script by ${run.by ?? "path"} naming ${runs.join(",")} in ${run.path}${CALLS_UNREAD}`;
+	const said = `${SCRIPT_BY}${run.by ?? "path"} naming ${runs.join(",")} in ${run.path}${CALLS_UNREAD}`;
 	return [
 		{
 			command: text,
@@ -188,12 +191,19 @@ export function graveWrittenAt(
 }
 
 /**
- * Whether `change`, as {@link programFindings} words one, is of the
- * script at `path`: such a file was judged by its text, as
- * {@link graveWrittenAt} reads it again.
+ * Whether `change` is worded whole as {@link programFindings} words
+ * one of the script at `path`: such a file was judged by its text, as
+ * {@link graveWrittenAt} reads it again. A call's own words stand
+ * among the changes too and can open and end as one does, so between
+ * the two there must be the one word of what ran it, `naming` and the
+ * one word of the programs named: a call shaped so hands its cloud
+ * program `naming` or `in` as its first word.
  */
 export function ofProgramScript(change: string, path: string): boolean {
-	return change.endsWith(` in ${path}${CALLS_UNREAD}`);
+	const ending = ` in ${path}${CALLS_UNREAD}`;
+	if (!change.startsWith(SCRIPT_BY) || !change.endsWith(ending)) return false;
+	const said = change.slice(SCRIPT_BY.length, -ending.length).split(" ");
+	return said.length === 3 && said[1] === "naming";
 }
 
 /**

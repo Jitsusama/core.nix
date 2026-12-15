@@ -85,16 +85,28 @@ const LINE_SHOWN = 200;
 const MOST_NAMED = 3;
 
 /**
+ * How long the person's row is at most: what is left of a launcher's
+ * 120 characters after the 22 it opens the one call held for them
+ * with. Where it holds more calls than one it opens with more, and
+ * cuts the row's end.
+ */
+const ROW_TITLE = 98;
+
+/**
  * How much of a command the person's row says where no script file's
- * line is said: what is left of a launcher's 120 characters after the
- * words it and this guard open the row with.
+ * line is said: what {@link ROW_TITLE} leaves after this guard's own
+ * words and the mark of a cut.
  */
 const ROW_COMMAND = 72;
 
 /** How much of a path's end the person's row says. */
 const ROW_PATH = 24;
 
-/** How much of a call's words the person's row says. */
+/**
+ * How much of a call's words the person's row says at most; fewer
+ * where the file, its line and its count leave fewer of
+ * {@link ROW_TITLE}.
+ */
 const ROW_WORDS = 36;
 
 /** The opening of `text`, `most` characters of it, marked where it is cut. */
@@ -111,31 +123,34 @@ interface Tripped extends GraveWritten {
 }
 
 /**
- * What tripped the guard in a program's script `findings`' command
- * runs: the first of the files a grave change was found in and judged
- * by its text that, as `read` fetches it now, still writes a grave
- * call, with how many places read as one, the line of the first and
- * the words read there. A shell script is given no line: its calls are
- * read as a shell runs them and the person is shown each. Nothing
- * either where no file read again shows a call: a script judged with
- * the words it was run with, or changed since, shows none as it stands.
+ * What tripped the guard where the one grave change `findings` hold is
+ * of one program's script, judged by its text: as `read` fetches that
+ * file now, how many places in it read as a grave call, the line of
+ * the first and the words read there. Nothing where the command holds
+ * a grave change more, in its own words or in another file: a place
+ * of one file said for such a hold would stand for calls it is not. A
+ * script read as a shell runs it is given no line: the person is
+ * shown each of its calls. Nothing either where the file read again
+ * shows no call: a script judged with the words it was run with, or
+ * changed since, shows none as it stands.
  */
 function trippedIn(
 	findings: ProductionFindings & Partial<ScriptedFindings>,
 	read: ReadScript,
 ): Tripped | undefined {
-	const judgedByText = (findings.graveIn ?? []).filter((path) =>
-		findings.grave.some((change) => ofProgramScript(change, path)),
+	const [path, ...files] = findings.graveIn ?? [];
+	const [change, ...changes] = findings.grave;
+	if (path === undefined || change === undefined) return undefined;
+	if (files.length > 0 || changes.length > 0) return undefined;
+	if (!ofProgramScript(change, path)) return undefined;
+	const text = read(path);
+	if (text === undefined) return undefined;
+	const at = readWithin(MOST_OWN_READING, (budget) =>
+		graveWrittenAt(text, budget),
 	);
-	for (const path of judgedByText.slice(0, MOST_NAMED)) {
-		const text = read(path);
-		if (text === undefined) continue;
-		const at = readWithin(MOST_OWN_READING, (budget) =>
-			graveWrittenAt(text, budget),
-		);
-		if ("found" in at && at.found !== undefined) return { path, ...at.found };
-	}
-	return undefined;
+	return "found" in at && at.found !== undefined
+		? { path, ...at.found }
+		: undefined;
 }
 
 /**
@@ -143,9 +158,9 @@ function trippedIn(
  * the guard's own words and on one line: the command's first words,
  * or, where a program's script tripped it, the file by the end of its
  * path, the line of the first place read as a grave call, whether
- * more places read so, and that call's first words. The file's part
- * stands in place of the command, which is the file's name run, so
- * that it fits a launcher's line.
+ * more places read so, and that call's first words, as many as keep
+ * the row within {@link ROW_TITLE}. The file's part stands in place
+ * of the command, which holds no grave change but that file's.
  */
 function rowTitle(command: string, tripped?: Tripped): string {
 	if (tripped === undefined)
@@ -156,7 +171,9 @@ function rowTitle(command: string, tripped?: Tripped): string {
 			? `…${path.slice(-ROW_PATH)}`
 			: path;
 	const more = tripped.places > 1 ? `, first of ${tripped.places}` : "";
-	return `${TITLE}: ${file} line ${tripped.line}${more}: ${opening(tripped.words, ROW_WORDS)}`;
+	const before = `${TITLE}: ${file} line ${tripped.line}${more}: `;
+	const left = ROW_TITLE - before.length - 1;
+	return `${before}${opening(tripped.words, Math.min(ROW_WORDS, left))}`;
 }
 
 /**
@@ -229,8 +246,9 @@ function heldGrave(command: string, now: CloudJudgement): ScriptedFindings {
  * what `tripped` it in a program's script, the line ends with how many
  * places there read as a grave call, the line and the words of the
  * first, and why words such a file only writes out are held too. It
- * names no way to have the file read otherwise: which it is, is the
- * person's to tell.
+ * names no way to have the file read otherwise, and says nothing of
+ * what the person is shown, since on some roads nobody is: which it
+ * is, is the person's to tell.
  */
 export function refusalLine(
 	findings: ProductionFindings & Partial<ScriptedFindings>,
@@ -254,7 +272,7 @@ export function refusalLine(
 function trippedSaid(tripped: Tripped): string {
 	const places =
 		tripped.places === 1 ? "1 place reads" : `${tripped.places} places read`;
-	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so words it only writes out are held as a call it runs is; the person is shown the same line and words, to tell which.`;
+	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so words it only writes out are held as a call it runs is; which of the two this is, is the person's to tell.`;
 }
 
 /**
