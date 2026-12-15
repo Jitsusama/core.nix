@@ -154,6 +154,39 @@ pub fn same(a: &str, b: &str) -> bool {
     agree > 0.5
 }
 
+/// How many words that carry meaning two pains share, which says how
+/// much `same` had to go on: "where are we at?" and a curse are the same
+/// as dozens of pains by one word or two.
+pub fn shared(a: &str, b: &str) -> usize {
+    meaning(a).intersection(&meaning(b)).count()
+}
+
+/// His own words that he has said a thing before. Each is of his saying
+/// it, not of a fault happening again: "broken again" and "every time"
+/// are said of a fault he may be naming for the first time.
+const SAID_BEFORE: [&str; 12] = [
+    "keep saying",
+    "keep on saying",
+    "keep telling",
+    "keep on telling",
+    "keep asking",
+    "keep on asking",
+    "said multiple times",
+    "said many times",
+    "how many times",
+    "already said",
+    "said this before",
+    "shouting about",
+];
+
+/// Whether a message says, in his own words, that he has said it before,
+/// as on 14 December: "why do we keep running into this. i keep saying
+/// we need to have cloud machines able to".
+pub fn said_before(text: &str) -> bool {
+    let low = lowered(text);
+    SAID_BEFORE.iter().any(|mark| low.contains(mark))
+}
+
 /// Words too common to say what a pain is about, his frustration's among
 /// them: "broken again" is said of anything, so it can't make two pains
 /// one.
@@ -407,6 +440,50 @@ mod tests {
             "his words"
         );
         assert_eq!(heard("Mesh message [a] (fyi)"), None, "a peer's");
+    }
+
+    #[test]
+    fn his_word_that_he_said_it_before_is_told_from_a_fault_come_again() {
+        for text in [
+            "why do we keep running into this. i keep saying we need cloud machines",
+            "I Keep On Saying this",
+            "i have said multiple times that the gate runs first",
+            "how many times do i have to ask for this",
+            "i\u{2019}ve already said no dates",
+            "I have been shouting about this for weeks.",
+        ] {
+            assert!(said_before(text), "his word he said it before: {text}");
+        }
+        for text in [
+            "it broke yet again",
+            "this fails every time",
+            "the build is still broken",
+            "this has been slow for weeks",
+            "keep the gate as it is, saying nothing new",
+        ] {
+            assert!(
+                !said_before(text),
+                "a fault come again, or no fault: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_counts_the_words_of_meaning_two_pains_agree_on() {
+        assert_eq!(
+            shared("where are we at?", "where are we at overall?"),
+            1,
+            "a status ask shares one word of meaning with another"
+        );
+        assert_eq!(
+            shared(
+                "the record page looks wrong on the wide screen",
+                "Record page still looks wrong, wide screen btw"
+            ),
+            6,
+            "each word of meaning both say, whatever its case, and none of frustration's"
+        );
+        assert_eq!(shared("", "the record page"), 0, "nothing shares nothing");
     }
 
     #[test]

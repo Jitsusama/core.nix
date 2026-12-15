@@ -1380,6 +1380,9 @@ areas sharing one would hide one from a reader:
   strictens nothing and is said once in the log; and a dead
   presence whose process number a later hold was given names no
   hold to the book.
+- `names_a_hold/`: what else a node tells its book of starts and
+  says from it, each a module of that file: how a hold the node
+  began ended.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine

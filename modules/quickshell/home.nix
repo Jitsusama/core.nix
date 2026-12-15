@@ -1237,7 +1237,9 @@ in
       first stands stopped on Joel's keys, a question or a yes, so he hears
       it from across the room, with a notice that takes him to it; never
       for a blocked run or an item, while notices are held or the screen
-      is locked, nor for a want he's already looking at; nor while he's
+      is locked, nor for a want he's already looking at; nor while a call
+      is on, as the calls program says it (modules/calls), which is asked
+      as a bell comes due and rings it where it can't tell; nor while he's
       away, by either of two
       words: the machine's node marking him away from it
       (`jitsusama.mycelium.hereMark`), or the shell itself saying so,
@@ -1269,8 +1271,8 @@ in
       bell and a little different (Joel, 2026-12-11: "softer sound makes
       sense, and a slightly different one"): where the machine has pi,
       pi's low bell struck once and quieter (modules/pi/chime.nix). Held
-      as the bell is, while notices are held or he's away by the mark
-      or by the shell's own word (`sounds.wants`), and never made for
+      as the bell is, while notices are held, a call is on or he's away
+      by the mark or by the shell's own word (`sounds.wants`), and never made for
       one he's looking at. A machine that sets the bell
       to null gets none here either, unless it sets one, having asked
       for no sound from a session; and one without pi, where nothing

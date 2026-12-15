@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 mod kept;
+#[cfg(test)]
+mod seen;
 
 /// The status a step last wrote, none until this guard has written
 /// one, which each beat writes again fresh; what those beats

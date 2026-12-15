@@ -2068,6 +2068,35 @@ QtObject {
                 SessionLines.shellSays(true, false), SessionLines.shellSays(true, true),
                 SessionLines.shellSays(false, true), SessionLines.shellSays(false, false)],
             ["locked", "held", "hushed", "", "locked", "locked", "still", ""]);
+        // A call holds one free to ring (Joel, 2026-12-15: "silence the
+        // bell in calls for sure"), by the calls program's end: 0 says one
+        // is on and nothing else does, so a program that couldn't tell, ran
+        // into a signal, couldn't be run or never answered rings, each
+        // behind a line of its own. What holds a bell already keeps its own
+        // word whatever the program says, and no sound stays none.
+        expect("the want bell free to ring is held by a call, and by nothing short of one",
+            [0, 1, 69, -1, null, undefined].map(ended =>
+                WantRaisings.wantBellInCall("rung", ended)).concat(
+                ["held", "hushed", "locked", "stilled", ""].map(bell =>
+                    WantRaisings.wantBellInCall(bell, 0))),
+            ["called", "rung", "rung", "rung", "rung", "rung", "held", "hushed", "locked",
+                "stilled", ""]);
+        const untold = "sessions: the calls program didn't say whether a call is on, since ";
+        const asNone = ", so a sound is made as with none on";
+        expect("a calls program that didn't say is said, with why, and one that said is not",
+            [0, 1, 69, 2, -1, null, undefined].map(ended => WantRaisings.callUntold(ended)),
+            ["", "", `${untold}it ended with status 69${asNone}`,
+                `${untold}it ended with status 2${asNone}`,
+                `${untold}a signal ended it${asNone}`, `${untold}it couldn't be run${asNone}`,
+                `${untold}it gave no answer in time${asNone}`]);
+        expect("a sound held by a call says so, the bell's and an answer's",
+            [SessionLines.heldSince("called"),
+                SessionLines.wantSounded("called", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("called", "a/b", { kind: "question", answer: true },
+                    80)],
+            ["since a call is on",
+                "sessions: held the want bell for \"a/b\" (ask), since a call is on",
+                "sessions: held the answer's sound for \"a/b\", since a call is on"]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.

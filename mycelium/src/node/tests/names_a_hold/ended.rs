@@ -1,0 +1,121 @@
+//! How a hold a node began ended, as the node tells its book of
+//! starts: by the start that began the hold, once the holder the
+//! node started has ended, read of the outcome that holder kept
+//! where it kept one that reads.
+
+use std::os::unix::process::ExitStatusExt;
+use std::process::ExitStatus;
+
+use super::*;
+use crate::hold::outcome;
+
+/// Two holds skiff's book began on skiff itself.
+const HERE: &str = "3d9c41e7";
+const TORN: &str = "b70a2c55";
+
+/// Has skiff's node tell its book that the hold `held` it began
+/// ended `secs` seconds after its holder held it, the holder itself
+/// ending as the wait status `raw` says, as the start that begins a
+/// hold is handed to do. The one place these tests ask it.
+fn tells_end(skiff: &Shared<Memory>, held: &str, raw: i32, secs: u64) {
+    let (status, after) = (ExitStatus::from_raw(raw), Duration::from_secs(secs));
+    (skiff.tells_end())(held, Some(status), after);
+}
+
+/// How the book's file `book` says the hold `held` ended: on a line
+/// of its own, or on the line of the start that began it, whichever
+/// the book wrote.
+fn ended_in(book: &Path, held: &str) -> Option<Value> {
+    let said = fs::read_to_string(book).unwrap_or_default();
+    let mut lines = (said.lines()).filter_map(|line| serde_json::from_str::<Value>(line).ok());
+    lines.find_map(|line| {
+        let ended = line.get("ended")?;
+        let names = ended.get("held").or_else(|| line.get("held"))?;
+        (names == held).then(|| ended.clone())
+    })
+}
+
+// A start is answered the moment its holder holds. A program that
+// left with the code 78 four seconds later ended a hold no session
+// ever named, and nothing said that it had gone. The node that
+// began the hold is its holder's parent, the one process handed how
+// it ended, so its book says the end by that start.
+#[tokio::test]
+async fn a_hold_whose_program_left_as_it_began_is_said_ended_in_the_nodes_book() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let holder = dir.path().join("leaving-holder");
+    crate::stand_in::program(&holder, "#!/bin/sh\necho held\nexit 78\n");
+    let starter = Starter {
+        program: holder,
+        scope: start::Scope::None,
+        kit: None,
+        worker_socket: None,
+    };
+    let given = given_beside(&socket, Some(starter), None);
+    let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+    asks_as_person(&socket);
+
+    let held = held_by(&ask(socket.clone(), once_here(None)).await);
+
+    let book = socket.with_file_name("starts.jsonl");
+    // Nothing tells a test when the book's file takes a line, so it
+    // looks again every few milliseconds until the file says the end.
+    let said = async {
+        loop {
+            if let Some(ended) = ended_in(&book, &held) {
+                break ended;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let ended = tokio::time::timeout(PATIENCE, said).await;
+    let ended = ended.unwrap_or_else(|_| {
+        panic!(
+            "the book's file says how the hold {held} ended: {:?}",
+            crate::lines::said()
+        )
+    });
+    assert_eq!(
+        (ended.get("exit"), ended.get("signal")),
+        (Some(&json!(78)), None),
+        "the code its holder left with, as the node that started it was handed: {ended}"
+    );
+}
+
+// A holder keeps how its program ended and then ends as no failure
+// itself, so the holder's own end says nothing of the program: the
+// book is told what the holder kept, read where this node's holds
+// keep it, and how the holder ended only where that doesn't read.
+#[tokio::test]
+async fn the_book_is_told_a_programs_end_as_its_holder_kept_it_where_that_reads() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _store) = skiff_woven(dir.path(), &[]);
+    let book = dir.path().join("starts.jsonl");
+    skiff.held = dir.path().join("held");
+    fs::create_dir_all(&skiff.held).expect("the folder of its holds");
+    began(&skiff, the_persons(), ("skiff", HERE));
+    began(&skiff, the_persons(), ("skiff", TORN));
+    let kept = json!({
+        "id": HERE, "command": ["pi"], "code": 78,
+        "since": "2026-01-01T00:00:00Z", "at": "2026-01-01T00:00:04Z",
+    });
+    let kept = serde_json::from_value(kept).expect("an outcome");
+    outcome::write(&skiff.held, &kept).expect("how its program ended is kept");
+    fs::write(outcome::path(&skiff.held, TORN), "{").expect("an outcome cut short");
+
+    tells_end(&skiff, HERE, 0, 4);
+    tells_end(&skiff, TORN, 9, 1);
+
+    assert_eq!(
+        ended_in(&book, HERE),
+        Some(json!({"machine": "skiff", "held": HERE, "after_ms": 4000, "exit": 78})),
+        "the code its program left with, which its holder kept, by this machine and \
+         the hold"
+    );
+    assert_eq!(
+        ended_in(&book, TORN),
+        Some(json!({"machine": "skiff", "held": TORN, "after_ms": 1000, "signal": 9})),
+        "the signal that ended the holder, where what it kept doesn't read"
+    );
+}

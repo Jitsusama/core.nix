@@ -32,6 +32,7 @@
 //! Long because a run's sends, to owners and to the ledgers' keeper,
 //! each keep the heard state before the next, and they share it here.
 
+mod again;
 pub mod aside;
 mod counted;
 pub mod heard;
@@ -172,6 +173,22 @@ pub struct Hour {
     pub closed: usize,
     pub worst: Option<String>,
     pub worst_hits: usize,
+    /// Pains of the last day he had to say again: one saying the same
+    /// as a pain told closed before he said it, or one whose own words
+    /// say he has said it before (again.rs). A floor, as it says there.
+    #[serde(default)]
+    pub again: usize,
+    /// Those of the last week, the day's among them.
+    #[serde(default)]
+    pub again_week: usize,
+    /// The latest of the week's, in his words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again_latest: Option<String>,
+    /// How many of the week's each cell answers for, by its address in
+    /// capitals: the cell whose closing didn't hold, or with none
+    /// closed the cell the pain went to.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub again_of: BTreeMap<String, usize>,
     /// Turns that stalled him in the hour, heard though he said nothing.
     #[serde(default)]
     pub stalled: usize,

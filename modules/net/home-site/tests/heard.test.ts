@@ -1,11 +1,14 @@
 // What the home page heard of net's watches beside their records: what
 // each couldn't read, said until a whole answer comes in a later turn, and
-// whether the consoles away are drawn, as their own watch stands, and when
-// an address lands.
+// whether the consoles away are drawn, as their own watch stands, when an
+// address lands, and where the cursor goes through a gap, on the kit's own
+// walk, so the walk's move of a cursor whose row went is the real one.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { STRAY, type Standing } from "../../../local-sites/kit/feed.ts";
+import { THEME, windowed } from "../../../local-sites/kit/tests/outlined.ts";
+import { walked } from "../../../local-sites/kit/tests/walked.ts";
 import { Away, Heard, Kept, Landing } from "../heard.ts";
 import { houseOf } from "../model.ts";
 import { AWAY, DECK, LIVING, RECORDS } from "./house.ts";
@@ -112,49 +115,96 @@ it("keeps a device open while the consoles away aren't drawn, and no longer", ()
   assert.equal(away.holds(DECK, ids), true, "shut while the watch was stale");
   assert.equal(away.holds("tv", ids), false, "held a device that is drawn");
   assert.equal(away.holds(undefined, ids), false, "held with nothing open");
+  assert.equal(away.gap(ids.length), true, "no gap while the watch was stale");
   away.moved(true);
   away.stands(LIVE);
   assert.equal(away.holds(DECK, [...ids, DECK]), false, "held one drawn again");
+  assert.equal(away.gap(ids.length), false, "a gap once the watch drew again");
+  assert.equal(away.gap(0), true, "no gap while the house held no place");
 });
 
-/** A walk's cursor alone, which the walk moves to `elsewhere` while the device kept isn't drawn. */
-class Cursor {
-  cursor: string | null = null;
-  put = false;
-
-  putOn(id: string): void {
-    this.cursor = id;
-    this.put = true;
-  }
-
-  /** Draws the walk again around `kept`, as the page does, with `held` saying whether it holds. */
-  drawn(kept: Kept, held: boolean, elsewhere = "thermostat"): void {
-    kept.keep(this, held);
-    if (held) {
-      this.cursor = elsewhere;
+/**
+ * The kit's walk over a thermostat, a TV and a console away, the cursor on the console with
+ * `open` open, through the start of a gap that takes the console's row away for two drawings,
+ * as the page draws: the walk then has the cursor on a row still drawn.
+ */
+function blinked(open: readonly string[]) {
+  windowed(THEME, true);
+  const page = walked(["thermostat", "tv", DECK]);
+  const kept = new Kept();
+  page.walk.path = open;
+  page.walk.putOn(DECK);
+  page.again();
+  page.hidden.add(DECK);
+  kept.draw(page.walk, true, false);
+  kept.draw(page.walk, true, false);
+  /** The gap ends, the console's row drawn again unless `gone`. */
+  const ends = (gone = false): void => {
+    page.hidden.delete(DECK);
+    if (gone) {
+      page.there.pop();
     }
-    kept.settled(this);
-  }
+    kept.draw(page.walk, false, false);
+  };
+  return { ...page, kept, ends };
 }
 
-// The walk moves a cursor whose row isn't drawn to the first that is, and left there, Return
-// opened that row once the console came back and shut the console.
-it("puts the cursor back on a kept device drawn again, unless the reader moved it", () => {
-  const kept = new Kept();
-  const walk = new Cursor();
-  walk.putOn(DECK);
-  walk.drawn(kept, true);
-  walk.drawn(kept, true);
-  walk.drawn(kept, false);
+// The walk moves a cursor whose row isn't drawn to one that is, and left there, Return opened
+// that row once the console came back and shut the console.
+it("puts the cursor back on a console open through a gap, so Return shuts it", () => {
+  const { walk, ends, row } = blinked([DECK]);
+  assert.equal(walk.cursor, "thermostat", "the walk kept the cursor on the console's row");
+  ends();
   assert.equal(walk.cursor, DECK, "the cursor stayed where the walk moved it");
-  walk.drawn(kept, true);
-  walk.putOn("tv");
-  walk.drawn(kept, false);
-  assert.equal(walk.cursor, "tv", "the cursor the reader moved went back");
-  const unput = new Cursor();
-  unput.drawn(kept, true);
-  unput.drawn(kept, false);
-  assert.equal(unput.put, false, "a cursor no hand put was put");
+  assert.equal(row(DECK).line.scrolled, 1, "the window didn't follow the cursor back");
+  walk.press();
+  assert.deepEqual(walk.path, [], "Return opened another row rather than shut the console");
+});
+
+// It was kept only with a device open under it, so Return then shut the TV.
+it("puts the cursor back on a shut console through a gap, the TV open", () => {
+  const { walk, ends } = blinked(["tv"]);
+  assert.equal(walk.cursor, "tv", "the walk kept the cursor on the console's row");
+  ends();
+  assert.equal(walk.cursor, DECK, "the cursor stayed on the TV");
+  assert.deepEqual(walk.path, ["tv"], "the TV didn't stay open");
+});
+
+// Their act on the row the walk left the cursor on moves nothing that can be seen.
+it("leaves the cursor where the reader's act in a gap left it", () => {
+  const pressed = blinked([DECK]);
+  pressed.kept.walked();
+  pressed.walk.press();
+  pressed.ends();
+  assert.equal(pressed.walk.cursor, "thermostat", "the cursor left the row they opened");
+  assert.deepEqual(pressed.walk.path, ["thermostat"], "the row they opened shut");
+  const out = blinked([DECK]);
+  out.kept.walked();
+  out.walk.stepOut();
+  out.ends();
+  assert.equal(out.walk.cursor, "thermostat", "the cursor went to the console they left");
+});
+
+it("puts the cursor back once, and leaves it where the walk stands it after", () => {
+  const { walk, ends, there, again, kept } = blinked([DECK]);
+  ends(true);
+  assert.equal(walk.cursor, "thermostat", "the walk kept the cursor on a console gone");
+  there.push(DECK);
+  again();
+  kept.draw(walk, false, false);
+  assert.equal(walk.cursor, "thermostat", "the cursor went back a second time");
+});
+
+it("leaves a cursor no hand put where the walk stands it through a gap", () => {
+  windowed(THEME, true);
+  const { walk, hidden } = walked(["thermostat", "tv"]);
+  const kept = new Kept();
+  hidden.add("tv");
+  kept.draw(walk, true, false);
+  hidden.delete("tv");
+  kept.draw(walk, false, false);
+  assert.equal(walk.cursor, "thermostat", "the walk left no cursor on the first row");
+  assert.equal(walk.put, false, "a cursor no hand put was put");
 });
 
 /** Where `landing` lands in the house drawn while `away` stands as it does, by the place's id. */
