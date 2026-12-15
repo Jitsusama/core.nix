@@ -37,9 +37,10 @@ export const PERSON_TALKED = "priority:person-talked:v1";
  * its turn as an extension's message. `at`, an ISO time, says when
  * they gave it, and is read as a talk's is; `words` is true where
  * they answered in their own words, whose reply they wait for as for
- * a typed line's, and a pick's reply is no answer to them. Word that they only saw a
- * look is no answer and is never said, nor is an answer a gate or a
- * panel takes inside a run, which tells the session nothing of them.
+ * a typed line's, and a pick's reply is no answer to them. Word that
+ * they only saw a look is no answer and is never said, nor is an
+ * answer a gate or a panel takes inside a run, which tells the
+ * session nothing of them.
  */
 export const PERSON_ANSWERED = "priority:person-answered:v1";
 
