@@ -237,7 +237,7 @@ def margin_forgets(mark: str) -> Callable[[str], bool]:
     return forgets
 
 
-def ledge_holds(letters: int, offers: bool | None) -> Callable[[str], bool]:
+def ledge_holds(letters: int, *, offers: bool | None) -> Callable[[str], bool]:
     """Test the cat's report says this many letters are his to see beside her, and the puppy so.
 
     As many as the margin asks for, so a pile packed as she changes windows, which the

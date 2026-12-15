@@ -1122,7 +1122,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
-        puppy_stands = ledge_holds(1, True)
+        puppy_stands = ledge_holds(1, offers=True)
         desktop.reported("sits cat ", puppy_stands, asked)
         if desktop.values["shots"]:
             # The cat goes to its seat anew at each scale and the puppy brings the mail to it
@@ -1186,7 +1186,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     # Nobody waits any more, so the puppy puts its letter in its bag and goes with it.
-    desktop.reported("sits cat ", ledge_holds(0, None), stood)
+    desktop.reported("sits cat ", ledge_holds(0, offers=None), stood)
 
 
 def answered_in_place(desktop: Desktop, since: str) -> None:

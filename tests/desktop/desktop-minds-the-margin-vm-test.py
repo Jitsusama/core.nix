@@ -469,7 +469,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     since = desktop.mark()
     with desktop.told("held Pat"):
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
-    desktop.reported("sits cat ", ledge_holds(1, False), since)
+    desktop.reported("sits cat ", ledge_holds(1, offers=False), since)
     reads_them_all(desktop)
     # A critical notice put away unread waits in For You's Desktop, which then lies as a
     # letter, strong, since it wants Joel; read, it goes.
@@ -480,7 +480,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     # a shell running both joins. Shot once she has laid it, on the floor of this empty
     # workspace, the puppy holding none out, since a notice put away unread is nobody waiting on
     # his answer; read, it's gone from beside her too.
-    desktop.reported("sits cat ", ledge_holds(1, False), since)
+    desktop.reported("sits cat ", ledge_holds(1, offers=False), since)
     desktop.shoot("margin-for-you")
     # Over a fullscreen window she's nowhere, so no letter can lie, and what needs him now
     # stands in the corner as one instead, once she's been gone two seconds.
@@ -490,7 +490,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     desktop.close(under)
     since = desktop.mark()
     for_you_read(desktop)
-    desktop.reported("sits cat ", ledge_holds(0, None), since)
+    desktop.reported("sits cat ", ledge_holds(0, offers=None), since)
 
 
 def says_each_thing_once(desktop: Desktop) -> None:
@@ -774,7 +774,7 @@ def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Deskt
         shot_at_joels_scales(
             desktop,
             "margin-for-you-beside-a-camera",
-            lambda laid: desktop.reported("sits cat ", ledge_holds(1, False), laid),
+            lambda laid: desktop.reported("sits cat ", ledge_holds(1, offers=False), laid),
         )
         for_you_read(desktop, "camera")
     finally:
