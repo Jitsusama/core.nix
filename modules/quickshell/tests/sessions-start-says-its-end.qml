@@ -16,7 +16,8 @@ pragma ComponentBehavior: Bound
 // what he can do differs. Keys in use from before the press and through
 // it hold nothing back. One that says a start's id but began before the
 // press, or that sits in another hold than the one its start answered,
-// is not taken for the session the press began.
+// is not taken for the session the press began; one a host of pi's
+// runs, which sits in no hold, is taken by when its pi began.
 // A press that asks to hear its end is told it once,
 // by one word. The same start pressed while the first is due
 // begins nothing, said, and so does one pressed once the first was said
@@ -382,6 +383,19 @@ ShellRoot {
         { path: "its own pi, read as begun a moment before the press, is shown as it runs",
             does: () => root.runs(root.minted[9], "SPARLED",
                 Sessions.rowsDue[root.minted[9]].at - 500),
+            meant: root.meant([], { raised: [51], due: 0 }) },
+        { path: "one more start is begun, which a host of pi's takes up",
+            does: () => Sessions.start("QEST-HOST", root.folder, false, "Host"),
+            meant: root.meant(["Host: heldBegun"], { started: 1, due: 1 }) },
+        // A session a host runs is never said held, its process being
+        // the host's: held to its start's hold, it was never shown.
+        { path: "one a host runs, said to sit in no hold, is taken by when its pi began",
+            does: () => {
+                const one = root.told(root.minted[10], "HOSTED");
+                one.presence.hosted = { openedAt: Sessions.rowsDue[root.minted[10]].at };
+                delete one.held;
+                node.tell({ changed: [one] });
+            },
             meant: root.meant([], { raised: [51], due: 0 }) }
     ]
     property int step: -1
