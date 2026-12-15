@@ -61,9 +61,10 @@ fn a_day_counted_whole_says_its_figure_bare_and_no_minute_uncounted() {
         (
             "about $8.17",
             "about $8.17",
-            &json!({"today": 0.0, "month": 0.0})
+            &json!({"today": 0, "month": 0})
         ),
-        "a day and a month counted whole were said as short, or the key didn't say none"
+        "a day and a month counted whole were said as short, or the key didn't say none, \
+         in whole minutes"
     );
     assert_eq!(
         uncounted_notes(&rent),
@@ -87,7 +88,7 @@ fn minutes_between_two_samples_too_far_apart_make_the_figures_a_floor() {
         (
             "about $2.68+",
             "about $2.68+",
-            &json!({"today": 100.0, "month": 100.0})
+            &json!({"today": 100, "month": 100})
         ),
         "a day with a hundred minutes uncounted didn't say its figures as a floor, or the \
          key didn't hold the minutes"
@@ -104,8 +105,11 @@ fn minutes_between_two_samples_too_far_apart_make_the_figures_a_floor() {
 
 // A list over an hour old says nothing of now, so the minutes since
 // it are in no figure either: the day's and the month's are a floor
-// from the second the rate is unsaid, though every minute up to that
-// list was counted and the key says so.
+// from the second the rate is unsaid. Every minute up to that list
+// was counted, and the key, which counts no further than the list,
+// is left out from that second too: its noughts said a day counted
+// whole for as long as the sampler stayed down, the very outage it
+// was written for (round 000529, F26, F21, F12).
 #[test]
 fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
     let said = |now: f64| {
@@ -114,31 +118,107 @@ fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
         let (today, month, uncounted) = floors(&rent);
         (rate, today.to_owned(), month.to_owned(), uncounted.clone())
     };
-    let whole = json!({"today": 0.0, "month": 0.0});
-    let figure = |said: &str| (said.to_owned(), said.to_owned(), whole.clone());
-    let (bare, floor) = (figure("about $5.25"), figure("about $5.25+"));
+    let whole = json!({"today": 0, "month": 0});
+    let figure = |said: &str, key: Value| (said.to_owned(), said.to_owned(), key);
+    let bare = figure("about $5.25", whole);
+    let floor = figure("about $5.25+", Value::Null);
     assert_eq!(
         [said(150.0), said(150.0 + 1.0 / 60.0)],
         [
             (true, bare.0, bare.1, bare.2),
             (false, floor.0, floor.1, floor.2)
         ],
-        "a list an hour old said its day short, or one a second older said it whole"
+        "a list an hour old said its day short, or one a second older said it whole, by \
+         its words or by the key"
     );
 }
 
 // A list last read before the day began leaves no minute of the day
-// before it, and the count never goes under nought: the day's spent
-// nothing that was counted and says no figure, and the month's, short
-// of the hours since, is a floor.
+// before it: the day's spent nothing that was counted and says no
+// figure, the month's, short of the hours since, is a floor, and the
+// key is left out, where its nought for today said thirteen unsampled
+// hours a day counted whole. The count behind the notes never goes
+// under nought: no note says minutes of a day the list never reached.
 #[test]
-fn a_list_last_read_yesterday_says_no_minutes_under_nought() {
+fn a_list_last_read_yesterday_says_no_minutes_of_today() {
     let rent = said_at(&[-10.0, 40.0, 90.0], 1470.0);
     assert_eq!(
         floors(&rent),
-        ("", "about $5.25+", &json!({"today": 0.0, "month": 0.0})),
-        "a list last read the day before said minutes under nought, a figure for a day \
-         it counted nothing of, or the month whole"
+        ("", "about $5.25+", &Value::Null),
+        "a list last read the day before said how many minutes it left out, a figure \
+         for a day it counted nothing of, or the month whole"
+    );
+    assert_eq!(
+        uncounted_notes(&rent),
+        Vec::<&str>::new(),
+        "a list last read the day before noted minutes under nought"
+    );
+}
+
+// The day after an outage the day is counted whole and the month
+// still holds the hole: each figure wears its own span's sign, the
+// day's bare and the month's a floor, and the month's line is said
+// alone, in minutes while they are under ninety. As on 16 December,
+// with the 15th's minutes still in the month (round 000529, F10).
+#[test]
+fn a_gap_yesterday_leaves_today_whole_and_the_month_a_floor() {
+    let mut read = vec![-10.0, 40.0];
+    read.extend((0..28).map(|step| 110.0 + 50.0 * f64::from(step)));
+    read.push(1490.0);
+    let rent = said_at(&read, 1495.0);
+    assert_eq!(
+        floors(&rent),
+        (
+            "about $2.92",
+            "about $83+",
+            &json!({"today": 0, "month": 70})
+        ),
+        "a day counted whole after a gap the day before didn't say the day bare and the \
+         month a floor, each by its own minutes"
+    );
+    assert_eq!(
+        uncounted_notes(&rent),
+        [
+            "Of this month up to the last listing, 70 minutes lay between no two samples and \
+             count nothing."
+        ],
+        "the month's minutes weren't noted alone, in minutes"
+    );
+}
+
+// A history that can't be asked the seconds it counted can't say how
+// many minutes went uncounted, and a nought in their place would say
+// every figure whole: rent is then unread, with the history's reason
+// (round 000529, F1, F11).
+#[test]
+fn seconds_that_cannot_be_asked_say_rent_unread_and_why() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    for minutes in [-10.0, 40.0, 90.0] {
+        add(&renting.samples, listed(minutes).as_bytes());
+    }
+    let now = FIRST + 100.0 * 60.0;
+    let read = pass(&history, Some(&renting), &zone, now).expect("rent is said");
+    assert!(
+        !read.unread && read.uncounted.is_some(),
+        "rent read of a whole history didn't count its minutes: {read:?}"
+    );
+    history
+        .db
+        .execute("ALTER TABLE rent_seen RENAME COLUMN seconds TO other", [])
+        .expect("the seconds are renamed");
+    let rent = pass(&history, Some(&renting), &zone, now + 30.0).expect("rent is said");
+    assert!(
+        rent.unread && rent.uncounted.is_none(),
+        "a history that couldn't be asked its seconds said rent read: {rent:?}"
+    );
+    let why = "so none is said: no such column: seconds in SELECT COALESCE(SUM(seconds), 0)";
+    assert!(
+        rent.notes.len() == 1 && rent.notes[0].contains(why),
+        "rent unread for want of its seconds didn't say why in one note, by the count of \
+         minutes' own query: {:?}",
+        rent.notes
     );
 }
 
@@ -161,7 +241,7 @@ fn a_history_begun_inside_the_month_says_the_month_as_a_floor() {
         (
             "about $1.75+",
             "about $1.75+",
-            &json!({"today": 830.0, "month": 19550.0})
+            &json!({"today": 830, "month": 19550})
         ),
         "a history begun on the month's fourteenth day said the month whole"
     );
