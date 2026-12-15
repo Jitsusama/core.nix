@@ -1350,6 +1350,18 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.feltPast = lib.mkOption {
+    type = lib.types.int;
+    default = 8;
+    description = ''
+      How long a key or a drawer may take to its frame, in milliseconds,
+      before the launcher says it in the journal: 8, a frame at 120 Hz,
+      past which a key is felt. A check that reads those lines sets it
+      below zero, so every key is said and no case waits for a frame to
+      come slowly.
+    '';
+  };
+
   options.jitsusama.quickshell.launcher = {
     providers = lib.mkOption {
       type = lib.types.attrsOf (
@@ -2315,6 +2327,9 @@ in
           Singleton {
               readonly property var doNotDisturb: ${object config.jitsusama.quickshell.doNotDisturb}
               readonly property bool reports: ${lib.boolToString config.jitsusama.quickshell.reports}
+              // How slow a key is to its frame, in milliseconds, before
+              // its line is written to the journal.
+              readonly property int feltPast: ${toString config.jitsusama.quickshell.feltPast}
               // How the launcher's caret blinks, in milliseconds.
               readonly property var caret: ${object config.jitsusama.quickshell.caret}
               // How long keys wait, in milliseconds, from the key language

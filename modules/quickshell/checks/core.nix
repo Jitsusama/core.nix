@@ -241,11 +241,16 @@ in
   # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
-  # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
+  # (modules/quickshell/tests/lagging-keys-on-niri-test.py). The bar a key
+  # is said past is set below zero, so each key's line is written however
+  # soon its frame came: left at a frame's 8 ms, a program's drawer drew
+  # sooner six times over on a machine of 88 cores and the check went red
+  # once of three runs at one commit.
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";
     tests = ../tests/lagging-keys-on-niri-test.py;
     shell.reports = lib.mkForce false;
+    shell.feltPast = -1;
   };
 
   # Each of Super+E's groups has its emoji centred on its name as niri shows
