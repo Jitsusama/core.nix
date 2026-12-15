@@ -1789,6 +1789,72 @@ pub(crate) mod tests {
         );
     }
 
+    /// SKIFF asking him which tide at noon on 15 December, as the node
+    /// says a session: what the cases of an ask kept begin from.
+    fn skiff_asking() -> Value {
+        json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": {"kind": "question",
+                "said": "Which tide?", "since": "2026-12-15T12:00:00.000Z",
+                "ask": {"choices": [{"value": "ebb", "label": "Ebb"}]}}}})
+    }
+
+    /// That noon, in milliseconds.
+    const NOON: i64 = 1_797_336_000_000;
+
+    /// The want served of SKIFF as the rows are made at `ms`.
+    fn skiff_want(inputs: &Inputs, ms: i64) -> Option<Value> {
+        let mut served = crate::served::Served::default();
+        served.take(inputs.made_as(u128::try_from(ms).unwrap_or(0)));
+        served.get("want:agents:SKIFF").cloned()
+    }
+
+    /// One thing a source said, heard at `ms`.
+    fn heard_at(inputs: &mut Inputs, paths: &Paths, said: Heard, ms: i64) -> (bool, Lift) {
+        inputs.heard_all(
+            vec![said],
+            &mut Still::default(),
+            paths,
+            (Instant::now(), ms),
+        )
+    }
+
+    /// Put off while its session is unheard, an ask kept says so and is
+    /// kept so: no presence makes its record anew to say it, and unsaid
+    /// it stayed on his list for the hour he put it off.
+    #[test]
+    fn an_unheard_ask_he_puts_off_says_so_and_is_kept_so() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-off-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON);
+        let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+        let _ = heard_at(&mut inputs, &paths, gone, NOON + 1_000);
+        let stood = skiff_want(&inputs, NOON + 1_000).expect("the ask kept of a session gone");
+        assert_eq!(
+            stood["putOff"],
+            json!(false),
+            "an ask he hasn't put off says it is: {stood}"
+        );
+        let known = stood["known"].as_str().unwrap_or_default().to_owned();
+        let sum = stood["sum"].as_str().unwrap_or_default().to_owned();
+        let off = Heard::PutOffWant(known, sum, u128::try_from(NOON + 1_500).unwrap_or(0));
+        let _ = heard_at(&mut inputs, &paths, off, NOON + 1_500);
+        let put_off = skiff_want(&inputs, NOON + 1_500).expect("the ask he put off, kept on");
+        let (read, _) = wants::kept::Kept::read(&paths.kept.with_file_name(wants::kept::FILE));
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (
+                &put_off["putOff"],
+                &put_off["unheard"],
+                read == inputs.kept_wants
+            ),
+            (&json!(true), &json!(true), true),
+            "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
     /// What a session asks him is served on, saying its session is
     /// unheard, once the node says that session no more, and is read
     /// back by a daemon started again; his answer to it then takes it
@@ -1802,24 +1868,10 @@ pub(crate) mod tests {
         let folder = std::env::temp_dir().join(format!("agents-kept-wants-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let paths = paths_in(&folder);
-        let noon = 1_797_336_000_000_i64;
-        let asking = json!({"key": "session:a", "standing": "running",
-            "presence": {"addresses": ["SKIFF"], "wants": {"kind": "question",
-                "said": "Which tide?", "since": "2026-12-15T12:00:00.000Z",
-                "ask": {"choices": [{"value": "ebb", "label": "Ebb"}]}}}});
-        let want = |inputs: &Inputs, ms: i64| {
-            let mut served = crate::served::Served::default();
-            served.take(inputs.made_as(u128::try_from(ms).unwrap_or(0)));
-            served.get("want:agents:SKIFF").cloned()
-        };
-        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| {
-            inputs.heard_all(
-                vec![said],
-                &mut Still::default(),
-                &paths,
-                (Instant::now(), ms),
-            )
-        };
+        let noon = NOON;
+        let asking = skiff_asking();
+        let want = skiff_want;
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
         let mut inputs = Inputs::default();
         let said = Heard::Sessions(json!({"records": [asking.clone()]}));
         let _ = heard(&mut inputs, said, noon);
