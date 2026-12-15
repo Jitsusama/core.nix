@@ -93,7 +93,8 @@ reader finds the file before reading any.
 - `heard.rs`: a word another node said, read apart from its record
   by a reader of its own: one past reading costs a record read from
   text only itself, and one of any shape that reads costs no reader
-  its record.
+  its record. A record that keeps a word as it was said keeps it
+  through this too.
 
 ## Networks and What Waits
 
