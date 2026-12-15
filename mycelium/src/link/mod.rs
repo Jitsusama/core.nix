@@ -39462,6 +39462,14 @@ mod tests {
         json!(named.collect::<Vec<String>>())
     }
 
+    /// Lays `machine`'s mark of `quest` in `home` with its gifts not
+    /// held, so no look is told that a gift moved.
+    fn marked_unheld(home: &Places, machine: &str, quest: &str) {
+        let marks = home.state.join("given").join(machine);
+        std::fs::create_dir_all(&marks).expect("the folder of marks");
+        std::fs::write(marks.join(quest), "").expect("the mark");
+    }
+
     /// Gives `quest` in `home` to two rooms more than the most a quest are
     /// named, `rook-00` on: after osprey by name, an order three cases need.
     fn given_to_machines(home: &Places, quest: &str) {
@@ -39698,9 +39706,8 @@ mod tests {
                 && again.is_none(),
             "every room fits, so one linking is said nothing of: {again:?}"
         );
-        // And it brings no look at the marks: a room given the quest
-        // as another links is named by the next tenth look, as it was.
-        few.give("rook-03", CHILD).expect("given to a room");
+        // It brings no look at the marks: one laid by no gift waits.
+        marked_unheld(&few, "rook-03", CHILD);
         let _both = (linked, kept_link(&asks, "rook-01"));
         let before = looks;
         let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
@@ -40091,12 +40098,10 @@ mod tests {
         });
     }
 
-    // KP0L6A 53cdfec3, bound three: naming linked machines first
-    // adds nothing to what a node's looks cost it. A look that only
-    // a link's coming brought cuts anew what was last judged and
-    // judges nothing, each judgement being a walk up the quests'
-    // READMEs: a machine given a quest since reaches it by the next
-    // look that judges, as it did before.
+    // Naming linked machines first adds nothing to a look's cost:
+    // one that only a link's coming brought cuts anew what was last
+    // judged and judges nothing, so a machine marked since, by no
+    // gift, reaches the quest by the next look that judges.
     #[tokio::test(start_paused = true)]
     async fn a_look_that_a_link_brought_judges_no_machine_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -40113,8 +40118,8 @@ mod tests {
             .await
             .expect("skiff says what it shares");
         assert_eq!(reaching[CHILD], made_named(&[]), "the first by name");
-        // A room is given the quest above and links in one breath.
-        home.give("rook-34", TOP).expect("given to a room");
+        // A machine is marked, by no gift, as it links in one breath.
+        marked_unheld(&home, "rook-34", TOP);
         let _linked = kept_link(&asks, "rook-34");
         let before = looks;
         let (_, reaching) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
@@ -40128,14 +40133,10 @@ mod tests {
         );
     }
 
-    // Our council 000092: nothing held that a look a link's coming
-    // brought reads no mark, as the words say, nor that a set a
-    // later look at the marks found within the most is cut no more.
-    // A machine given a quest as a room links is named by the next
-    // look at the marks, never by the look the link brought, which
-    // would pair marks as they are with judgements as they were;
-    // and once marks are taken back so that all left are named, a
-    // link's coming says nothing.
+    // A look a link's coming brought reads no mark: one laid by no
+    // gift as a machine links is found by the next look at the marks,
+    // never by that one, which would pair marks as they are with
+    // old judgements; and with all left named, a link says nothing.
     #[tokio::test(start_paused = true)]
     async fn a_look_that_a_link_brought_reads_no_mark_and_cuts_no_set_found_whole_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -40150,9 +40151,8 @@ mod tests {
             .await
             .expect("skiff says what it shares");
         assert_eq!(given[CHILD], made_named(&[33]), "the room linked is named");
-        // A machine that sorts ahead of every room is given the quest
-        // and a room links in one breath.
-        home.give("osprey", CHILD).expect("given to a machine");
+        // A machine ahead of every other is marked, by no gift.
+        marked_unheld(&home, "osprey", CHILD);
         let _next = kept_link(&asks, "rook-32");
         let at_once = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
         assert_eq!(

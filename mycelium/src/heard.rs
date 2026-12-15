@@ -154,7 +154,21 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
 
 /// The word `said` hands, as [`word`] reads it, for a record that
 /// keeps the word as it was said: none where it says nothing or
-/// can't be read at all.
+/// can't be read at all. None too where it is or holds a map keyed
+/// by [`WRITTEN`]: a record says a kept word again, and a reader
+/// that takes what it hears with `serde_json`'s own reader of a
+/// value reads the text under that name as the word, or fails where
+/// no text is there, so such a word is passed on to no reader.
 pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Value>, D::Error> {
-    Ok(Some(word(said)?).filter(|word| !word.is_null()))
+    Ok(Some(word(said)?).filter(|word| !word.is_null() && !names_written(word)))
+}
+
+/// Whether `word` is or holds, however deep, a map keyed by
+/// [`WRITTEN`].
+fn names_written(word: &Value) -> bool {
+    match word {
+        Value::Object(held) => held.contains_key(WRITTEN) || held.values().any(names_written),
+        Value::Array(held) => held.iter().any(names_written),
+        _ => false,
+    }
 }

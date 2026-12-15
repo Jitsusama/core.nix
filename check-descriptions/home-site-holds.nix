@@ -1,6 +1,11 @@
 ''
   the home page typechecks on the kit at its strictest and builds, its tests passing: a place
-  made of each thermostat and TV alone, in the order net tells them, a record it can't read
+  made of each thermostat, TV and game console on the network alone, in the order net tells
+  them, then each console away, the one last on first and one never seen on last, one the devices
+  hold dropped, a console drawn as its pad, name and one light word and opened on to its model,
+  address and way, one away to when it was last on alone and one never seen on to nothing, the
+  consoles away drawn only while their watch is live and told whole since it broke and said not
+  shown, and why, while it can't be read, a record it can't read
   counted rather than drawn, a thermostat's figures and sensors in degrees Celsius, a TV's power,
   app on screen and apps read when its device was, one that told no apps holding none, a device
   that stopped answering said so first and drawn silent, what each is doing and where it's set

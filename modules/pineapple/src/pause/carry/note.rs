@@ -72,7 +72,7 @@ use super::super::one_line;
 use super::super::reach::Reached;
 use super::kept::{listed, unread_as};
 use super::waits::{Key, Place, keyed};
-use super::{CARRIED, Carried, Carrier, Gift, Noted, every};
+use super::{CARRIED, Carried, Carrier, Gift, Landed, Noted, every};
 
 /// What is noted of one stop.
 #[derive(Clone, Debug, Default)]
@@ -515,7 +515,7 @@ fn of_note(name: &str, gift: Gift, failed: Option<String>, how: Noted) -> Carrie
         failed,
         by_hand: None,
         of_note: Some(how),
-        landed: false,
+        landed: Landed::No,
     }
 }
 

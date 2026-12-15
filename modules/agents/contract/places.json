@@ -39,7 +39,7 @@
           },
           {
             "name": "Footprint",
-            "said": "146 cores · 1.40 TB held"
+            "said": "146 cores · 1.40 TB held · 43.5 GB a day"
           },
           {
             "hue": "alert",
@@ -282,6 +282,10 @@
         {
           "keep": 2,
           "said": "1.40 TB held"
+        },
+        {
+          "keep": 1,
+          "said": "43.5 GB a day"
         }
       ]
     }
@@ -5618,127 +5622,199 @@
     }
   },
   {
+    "key": "row:network/ties.reef02:spend:hour",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "$7.35",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:network/ties.reef02:spend:hour",
+      "kind": "figure",
+      "name": "This Hour",
+      "order": 5120,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "said": "$7.35"
+        }
+      ]
+    }
+  },
+  {
     "key": "row:network/ties.reef02:spend:cell:REEF02",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$12",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:spend:cell:REEF02",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Reef Survey",
-      "order": 5120,
-      "depth": 1,
+      "order": 8192,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "$12"
         }
-      ],
+      ]
+    }
+  },
+  {
+    "key": "row:network/ties.reef02:spend:week",
+    "kind": "row",
+    "row": {
       "acts": [
         {
-          "key": "verb:copy",
-          "copy": "$12"
+          "copy": "$428",
+          "key": "verb:copy"
         }
       ],
-      "parent": "row:network/ties.reef02:spend"
+      "depth": 1,
+      "key": "row:network/ties.reef02:spend:week",
+      "kind": "figure",
+      "name": "Week",
+      "order": 6144,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "said": "$428"
+        }
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:spend:cell:NETS01",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$11",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:spend:cell:NETS01",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Mend the Nets",
-      "order": 6144,
-      "depth": 1,
+      "order": 9216,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "$11"
         }
-      ],
+      ]
+    }
+  },
+  {
+    "key": "row:network/ties.reef02:spend:month",
+    "kind": "row",
+    "row": {
       "acts": [
         {
-          "key": "verb:copy",
-          "copy": "$11"
+          "copy": "$1,750",
+          "key": "verb:copy"
         }
       ],
-      "parent": "row:network/ties.reef02:spend"
+      "depth": 1,
+      "key": "row:network/ties.reef02:spend:month",
+      "kind": "figure",
+      "name": "Month",
+      "order": 7168,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "said": "$1,750"
+        }
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:spend:cell:TIDE01",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$7.88",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:spend:cell:TIDE01",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Tide Tables",
-      "order": 7168,
-      "depth": 1,
+      "order": 10240,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "$7.88"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "$7.88"
-        }
-      ],
-      "parent": "row:network/ties.reef02:spend"
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:spend:cell:REEF01",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$6.00",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:spend:cell:REEF01",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Chart the Reef",
-      "order": 8192,
-      "depth": 1,
+      "order": 11264,
+      "parent": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "$6.00"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "$6.00"
-        }
-      ],
-      "parent": "row:network/ties.reef02:spend"
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:footprint",
     "kind": "row",
     "row": {
-      "key": "row:network/ties.reef02:footprint",
-      "place": "network/ties.reef02",
-      "kind": "part",
-      "name": "Footprint",
-      "order": 9216,
-      "depth": 0,
-      "side": [
-        {
-          "said": "14.0 cores",
-          "keep": 2
-        },
-        {
-          "said": "9.00 GB",
-          "keep": 1
-        }
-      ],
-      "glyph": "processor",
-      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows"
+        }
+      ],
+      "depth": 0,
+      "glyph": "processor",
+      "hue": "machine",
+      "key": "row:network/ties.reef02:footprint",
+      "kind": "part",
+      "name": "Footprint",
+      "order": 12288,
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "keep": 2,
+          "said": "14.0 cores"
+        },
+        {
+          "keep": 1,
+          "said": "9.00 GB"
         }
       ]
     }
@@ -5747,135 +5823,135 @@
     "key": "row:network/ties.reef02:footprint:processor",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "14.0 cores",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:footprint:processor",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Processor",
-      "order": 10240,
-      "depth": 1,
+      "order": 13312,
+      "parent": "row:network/ties.reef02:footprint",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "14.0 cores"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "14.0 cores"
-        }
-      ],
-      "parent": "row:network/ties.reef02:footprint"
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:footprint:memory",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "9.00 GB",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:network/ties.reef02:footprint:memory",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Memory",
-      "order": 11264,
-      "depth": 1,
+      "order": 14336,
+      "parent": "row:network/ties.reef02:footprint",
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "9.00 GB"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "9.00 GB"
-        }
-      ],
-      "parent": "row:network/ties.reef02:footprint"
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:health",
     "kind": "row",
     "row": {
-      "key": "row:network/ties.reef02:health",
-      "place": "network/ties.reef02",
-      "kind": "part",
-      "name": "Health",
-      "order": 12288,
+      "acts": [],
       "depth": 0,
-      "side": [
-        {
-          "said": "1 stuck",
-          "hue": "warning"
-        }
-      ],
       "glyph": "caution",
       "hue": "warning",
-      "acts": []
+      "key": "row:network/ties.reef02:health",
+      "kind": "part",
+      "name": "Health",
+      "order": 15360,
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "hue": "warning",
+          "said": "1 stuck"
+        }
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:landed",
     "kind": "row",
     "row": {
+      "acts": [],
+      "depth": 0,
+      "glyph": "done",
+      "hue": "program",
       "key": "row:network/ties.reef02:landed",
-      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Landed",
-      "order": 13312,
-      "depth": 0,
+      "order": 16384,
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "1 today"
         }
-      ],
-      "glyph": "done",
-      "hue": "program",
-      "acts": []
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:name",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "ties.reef02",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "gap": true,
+      "identifies": true,
       "key": "row:network/ties.reef02:name",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Name",
-      "order": 14336,
-      "depth": 0,
+      "order": 17408,
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "ties.reef02"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "ties.reef02"
-        }
-      ],
-      "gap": true,
-      "identifies": true
+      ]
     }
   },
   {
     "key": "row:network/ties.reef02:shape",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "working together",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
       "key": "row:network/ties.reef02:shape",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Shape",
-      "order": 15360,
-      "depth": 0,
+      "order": 18432,
+      "place": "network/ties.reef02",
       "side": [
         {
           "said": "working together"
-        }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "working together"
         }
       ]
     }
@@ -5897,7 +5973,7 @@
       "key": "row:network/ties.reef02:last-changed",
       "kind": "figure",
       "name": "Last Changed",
-      "order": 16384,
+      "order": 19456,
       "place": "network/ties.reef02",
       "side": [
         {
@@ -5911,21 +5987,21 @@
     "key": "row:network/ties.reef02:act:map",
     "kind": "row",
     "row": {
-      "key": "row:network/ties.reef02:act:map",
-      "place": "network/ties.reef02",
-      "kind": "act",
-      "name": "Map",
-      "order": 17408,
-      "depth": 0,
-      "glyph": "web",
-      "hue": "action",
       "acts": [
         {
           "key": "verb:agent:map",
           "open": "https://tide.example/map#network=ties.reef02"
         }
       ],
-      "gap": true
+      "depth": 0,
+      "gap": true,
+      "glyph": "web",
+      "hue": "action",
+      "key": "row:network/ties.reef02:act:map",
+      "kind": "act",
+      "name": "Map",
+      "order": 20480,
+      "place": "network/ties.reef02"
     }
   },
   {
@@ -6605,113 +6681,185 @@
     }
   },
   {
+    "key": "row:machine/heron:spend:hour",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "$6.15",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:spend:hour",
+      "kind": "figure",
+      "name": "This Hour",
+      "order": 10240,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "$6.15"
+        }
+      ]
+    }
+  },
+  {
     "key": "row:machine/heron:spend:cell:REEF02",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$12",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:spend:cell:REEF02",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Reef Survey",
-      "order": 10240,
-      "depth": 1,
+      "order": 13312,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
       "side": [
         {
           "said": "$12"
         }
-      ],
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:week",
+    "kind": "row",
+    "row": {
       "acts": [
         {
-          "key": "verb:copy",
-          "copy": "$12"
+          "copy": "$380",
+          "key": "verb:copy"
         }
       ],
-      "parent": "row:machine/heron:spend"
+      "depth": 1,
+      "key": "row:machine/heron:spend:week",
+      "kind": "figure",
+      "name": "Week",
+      "order": 11264,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "$380"
+        }
+      ]
     }
   },
   {
     "key": "row:machine/heron:spend:cell:NETS01",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$11",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:spend:cell:NETS01",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Mend the Nets",
-      "order": 11264,
-      "depth": 1,
+      "order": 14336,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
       "side": [
         {
           "said": "$11"
         }
-      ],
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:month",
+    "kind": "row",
+    "row": {
       "acts": [
         {
-          "key": "verb:copy",
-          "copy": "$11"
+          "copy": "$1,590",
+          "key": "verb:copy"
         }
       ],
-      "parent": "row:machine/heron:spend"
+      "depth": 1,
+      "key": "row:machine/heron:spend:month",
+      "kind": "figure",
+      "name": "Month",
+      "order": 12288,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "$1,590"
+        }
+      ]
     }
   },
   {
     "key": "row:machine/heron:spend:cell:TIDE01",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "$7.88",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:spend:cell:TIDE01",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Tide Tables",
-      "order": 12288,
-      "depth": 1,
+      "order": 15360,
+      "parent": "row:machine/heron:spend",
+      "place": "machine/heron",
       "side": [
         {
           "said": "$7.88"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "$7.88"
-        }
-      ],
-      "parent": "row:machine/heron:spend"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint",
-      "place": "machine/heron",
-      "kind": "part",
-      "name": "Footprint",
-      "order": 13312,
-      "depth": 0,
-      "side": [
+      "acts": [
         {
-          "said": "100% of 96 cores",
-          "hue": "warning",
-          "keep": 3
-        },
-        {
-          "said": "71.0 GB of 384 GB",
-          "keep": 2
-        },
-        {
-          "said": "disk 62%",
-          "keep": 1
+          "key": "verb:more",
+          "step": "rows"
         }
       ],
+      "depth": 0,
+      "glyph": "processor",
       "graph": {
         "shape": "bar",
         "values": [1.0],
         "warn": true
       },
-      "glyph": "processor",
       "hue": "machine",
-      "acts": [
+      "key": "row:machine/heron:footprint",
+      "kind": "part",
+      "name": "Footprint",
+      "order": 16384,
+      "place": "machine/heron",
+      "side": [
         {
-          "key": "verb:more",
-          "step": "rows"
+          "hue": "warning",
+          "keep": 3,
+          "said": "100% of 96 cores"
+        },
+        {
+          "keep": 2,
+          "said": "71.0 GB of 384 GB"
+        },
+        {
+          "keep": 1,
+          "said": "disk 62%"
         }
       ]
     }
@@ -6720,279 +6868,279 @@
     "key": "row:machine/heron:footprint:processor",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:processor",
-      "place": "machine/heron",
-      "kind": "figure",
-      "name": "Processor",
-      "order": 14336,
-      "depth": 1,
-      "side": [
+      "acts": [
         {
-          "said": "100% of 96 cores",
-          "hue": "warning"
+          "copy": "100% of 96 cores",
+          "key": "verb:copy"
         }
       ],
+      "depth": 1,
       "graph": {
         "shape": "bar",
         "values": [1.0],
         "warn": true
       },
-      "acts": [
+      "key": "row:machine/heron:footprint:processor",
+      "kind": "figure",
+      "name": "Processor",
+      "order": 17408,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
         {
-          "key": "verb:copy",
-          "copy": "100% of 96 cores"
+          "hue": "warning",
+          "said": "100% of 96 cores"
         }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:memory",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:memory",
-      "place": "machine/heron",
-      "kind": "figure",
-      "name": "Memory",
-      "order": 15360,
-      "depth": 1,
-      "side": [
+      "acts": [
         {
-          "said": "71.0 GB of 384 GB"
+          "copy": "71.0 GB of 384 GB",
+          "key": "verb:copy"
         }
       ],
+      "depth": 1,
       "graph": {
         "shape": "bar",
         "values": [0.18],
         "warn": false
       },
-      "acts": [
+      "key": "row:machine/heron:footprint:memory",
+      "kind": "figure",
+      "name": "Memory",
+      "order": 18432,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
         {
-          "key": "verb:copy",
-          "copy": "71.0 GB of 384 GB"
+          "said": "71.0 GB of 384 GB"
         }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:disk",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:disk",
-      "place": "machine/heron",
-      "kind": "figure",
-      "name": "Disk",
-      "order": 16384,
-      "depth": 1,
-      "side": [
+      "acts": [
         {
-          "said": "62% of 2.00 TB"
+          "copy": "62% of 2.00 TB",
+          "key": "verb:copy"
         }
       ],
+      "depth": 1,
       "graph": {
         "shape": "bar",
         "values": [0.62],
         "warn": false
       },
-      "acts": [
+      "key": "row:machine/heron:footprint:disk",
+      "kind": "figure",
+      "name": "Disk",
+      "order": 19456,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
         {
-          "key": "verb:copy",
-          "copy": "62% of 2.00 TB"
+          "said": "62% of 2.00 TB"
         }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:pressure:cpu",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "4%",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:pressure:cpu",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Processor Pressure",
-      "order": 17408,
-      "depth": 1,
+      "order": 20480,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "4%"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "4%"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:pressure:memory",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "none",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:pressure:memory",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Memory Pressure",
-      "order": 18432,
-      "depth": 1,
+      "order": 21504,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "none"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "none"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:pressure:io",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "1%",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:pressure:io",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Disk Pressure",
-      "order": 19456,
-      "depth": 1,
+      "order": 22528,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "1%"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "1%"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:slice",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "34.0 cores · 61.0 GB",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:slice",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Agents' Slice",
-      "order": 20480,
-      "depth": 1,
+      "order": 23552,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "34.0 cores · 61.0 GB"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "34.0 cores · 61.0 GB"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:traffic",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:traffic",
-      "place": "machine/heron",
-      "kind": "figure",
-      "name": "Traffic",
-      "order": 21504,
-      "depth": 1,
-      "side": [
-        {
-          "said": "…"
-        }
-      ],
       "acts": [
         {
-          "key": "verb:copy",
-          "copy": "…"
+          "copy": "42.0 GB a day",
+          "key": "verb:copy"
         }
       ],
-      "parent": "row:machine/heron:footprint"
+      "depth": 1,
+      "key": "row:machine/heron:footprint:traffic",
+      "kind": "figure",
+      "name": "Traffic",
+      "order": 24576,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "42.0 GB a day"
+        }
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:queue",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "1 running",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:queue",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Queue",
-      "order": 22528,
-      "depth": 1,
+      "order": 25600,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "1 running"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "1 running"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:footprint:holds",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "…",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:footprint:holds",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "What Holds Disk",
-      "order": 23552,
-      "depth": 1,
+      "order": 26624,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "side": [
         {
           "said": "…"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "…"
-        }
-      ],
-      "parent": "row:machine/heron:footprint"
+      ]
     }
   },
   {
     "key": "row:machine/heron:health",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:health",
-      "place": "machine/heron",
-      "kind": "part",
-      "name": "Health",
-      "order": 24576,
-      "depth": 0,
-      "side": [
-        {
-          "said": "ready"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows"
+        }
+      ],
+      "depth": 0,
+      "glyph": "fine",
+      "hue": "program",
+      "key": "row:machine/heron:health",
+      "kind": "part",
+      "name": "Health",
+      "order": 27648,
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "ready"
         }
       ]
     }
@@ -7014,7 +7162,7 @@
       "key": "row:machine/heron:health:measured",
       "kind": "figure",
       "name": "Measured",
-      "order": 25600,
+      "order": 28672,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -7029,66 +7177,66 @@
     "key": "row:machine/heron:landed",
     "kind": "row",
     "row": {
+      "acts": [],
+      "depth": 0,
+      "glyph": "done",
+      "hue": "program",
       "key": "row:machine/heron:landed",
-      "place": "machine/heron",
       "kind": "part",
       "name": "Landed",
-      "order": 26624,
-      "depth": 0,
+      "order": 29696,
+      "place": "machine/heron",
       "side": [
         {
           "said": "1 today"
         }
-      ],
-      "glyph": "done",
-      "hue": "program",
-      "acts": []
+      ]
     }
   },
   {
     "key": "row:machine/heron:name",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "heron",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "gap": true,
+      "identifies": true,
       "key": "row:machine/heron:name",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Name",
-      "order": 27648,
-      "depth": 0,
+      "order": 30720,
+      "place": "machine/heron",
       "side": [
         {
           "said": "heron"
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "heron"
-        }
-      ],
-      "gap": true,
-      "identifies": true
+      ]
     }
   },
   {
     "key": "row:machine/heron:system",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": "NixOS 26.11 (Zokor) · x86_64",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
       "key": "row:machine/heron:system",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "System",
-      "order": 28672,
-      "depth": 0,
+      "order": 31744,
+      "place": "machine/heron",
       "side": [
         {
           "said": "NixOS 26.11 (Zokor) · x86_64"
-        }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": "NixOS 26.11 (Zokor) · x86_64"
         }
       ]
     }
@@ -7097,47 +7245,47 @@
     "key": "row:machine/heron:act:start",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:act:start",
-      "place": "machine/heron",
-      "kind": "act",
-      "name": "Start a Session Here",
-      "order": 29696,
-      "depth": 0,
-      "glyph": "agent",
-      "hue": "action",
       "acts": [
         {
-          "key": "verb:machines:start",
           "ask": {
             "ask": "start",
             "machine": "heron"
-          }
+          },
+          "key": "verb:machines:start"
         }
       ],
-      "gap": true
+      "depth": 0,
+      "gap": true,
+      "glyph": "agent",
+      "hue": "action",
+      "key": "row:machine/heron:act:start",
+      "kind": "act",
+      "name": "Start a Session Here",
+      "order": 32768,
+      "place": "machine/heron"
     }
   },
   {
     "key": "row:machine/heron:act:update",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:act:update",
-      "place": "machine/heron",
-      "kind": "act",
-      "name": "Update It",
-      "order": 30720,
-      "depth": 0,
-      "glyph": "update",
-      "hue": "action",
       "acts": [
         {
-          "key": "verb:machines:update",
           "ask": {
             "ask": "update",
             "machine": "heron"
-          }
+          },
+          "key": "verb:machines:update"
         }
       ],
+      "depth": 0,
+      "glyph": "update",
+      "hue": "action",
+      "key": "row:machine/heron:act:update",
+      "kind": "act",
+      "name": "Update It",
+      "order": 33792,
+      "place": "machine/heron",
       "sure": true
     }
   },
@@ -7145,20 +7293,20 @@
     "key": "row:machine/heron:act:copy-name",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:act:copy-name",
-      "place": "machine/heron",
-      "kind": "act",
-      "name": "Copy the Name",
-      "order": 31744,
+      "acts": [
+        {
+          "copy": "heron",
+          "key": "verb:machines:copy-name"
+        }
+      ],
       "depth": 0,
       "glyph": "copy",
       "hue": "action",
-      "acts": [
-        {
-          "key": "verb:machines:copy-name",
-          "copy": "heron"
-        }
-      ]
+      "key": "row:machine/heron:act:copy-name",
+      "kind": "act",
+      "name": "Copy the Name",
+      "order": 34816,
+      "place": "machine/heron"
     }
   },
   {
@@ -7508,16 +7656,16 @@
     }
   },
   {
-    "key": "head:footprint",
-    "kind": "head",
     "head": {
-      "said": "146 cores · 1.40 TB held",
       "graph": {
         "shape": "spark",
         "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
-      }
-    }
+      },
+      "said": "146 cores · 1.40 TB held · 43.5 GB a day"
+    },
+    "key": "head:footprint",
+    "kind": "head"
   },
   {
     "key": "row:footprint:processors",
@@ -7883,20 +8031,20 @@
     "key": "row:footprint:traffic",
     "kind": "row",
     "row": {
+      "acts": [],
+      "depth": 0,
+      "glyph": "traffic",
+      "hue": "machine",
       "key": "row:footprint:traffic",
-      "place": "footprint",
       "kind": "part",
       "name": "Traffic",
       "order": 13312,
-      "depth": 0,
+      "place": "footprint",
       "side": [
         {
-          "said": "…"
+          "said": "43.5 GB a day"
         }
-      ],
-      "glyph": "traffic",
-      "hue": "machine",
-      "acts": []
+      ]
     }
   },
   {
@@ -10649,6 +10797,227 @@
         }
       ],
       "thing": "cell:VOID01"
+    }
+  },
+  {
+    "head": {
+      "graph": {
+        "shape": "strip",
+        "values": [1.0, 0.6],
+        "warn": true
+      },
+      "said": "1 needs you · 1 of 2 moving"
+    },
+    "key": "head:lens/budget/proxy",
+    "kind": "head"
+  },
+  {
+    "key": "row:lens/budget/proxy:cell:TIDE01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        },
+        {
+          "copy": "QEST-20261203-TIDE01",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
+      "held": {
+        "address": "TIDE01",
+        "favourite": true,
+        "machine": "heron",
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/budget/proxy:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/budget/proxy",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797249240000
+        },
+        {
+          "keep": 3,
+          "said": "$7.88"
+        }
+      ],
+      "thing": "cell:TIDE01"
+    }
+  },
+  {
+    "key": "row:lens/budget/proxy:cell:REEF01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:agent:answer",
+          "step": "rows"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/REEF01"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF01"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "carry",
+            "quest": "QEST-20261201-REEF01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "copy": "QEST-20261201-REEF01",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF01",
+      "glyph": "waitsOnJoel",
+      "held": {
+        "address": "REEF01",
+        "favourite": false,
+        "machine": "osprey",
+        "session": "s-reef01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:lens/budget/proxy:cell:REEF01",
+      "kind": "cell",
+      "name": "Chart the Reef",
+      "note": [
+        {
+          "said": "land the survey tonight, or wait for the tide"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/budget/proxy",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797247740000
+        },
+        {
+          "keep": 3,
+          "said": "$6.00"
+        }
+      ],
+      "thing": "cell:REEF01"
     }
   },
   {

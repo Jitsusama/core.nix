@@ -106,8 +106,11 @@ machine a refusal names.
   a session's own carry, an agent's order and a program's carry of
   a session three failed carries brought back are each refused by
   osprey's name, held whole; the session's own is told that
-  nothing it asks lifts the wait. The count is laid as the node
-  keeps it and come by through no carry.
+  nothing it asks lifts the wait. An agent's look ahead of an order
+  of that session is refused by osprey's name too, in an order's
+  words, the session said by its id since the node's store keeps
+  it as skiff's. The count is laid as the node keeps it and come
+  by through no carry.
 - `older.rs`: a return noted of a carry that began before ones
   noted already. Asked of the count by itself, with no node: three
   carries begun within the hour still hold an agent's carry once

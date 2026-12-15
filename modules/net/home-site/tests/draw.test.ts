@@ -206,7 +206,7 @@ it("heads an auto thermostat's arc for its own end, run on past it or not", () =
   assert.notEqual(run(heating), run(dial({ doing: "heating", temperatureC: 20.2, points: [25] })));
 });
 
-it("draws a game console as its pad, its name and one light word, telling no age", () => {
+it("draws a game console as its pad, its name, one light word and how old eero's word is", () => {
   const html = drawn([], played());
   assert.deepEqual(ids(html), [HALL, LIVING, SWITCH, DECK]);
   holds(html, 'class="node place console on"');
@@ -214,13 +214,18 @@ it("draws a game console as its pad, its name and one light word, telling no age
   holds(html, 'class="drawing pad on"');
   holds(html, 'class="drawing pad away"');
   holds(html, '<span class="says">away</span><span class="when"></span>');
+  holds(
+    html,
+    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago',
+  );
   assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
-it("opens a console on to its model, address and way, and one away to when it was last on", () => {
+it("opens a console on to its model, address, who read it and way, one away to its last on", () => {
   const on = drawn([SWITCH], played());
   holds(on, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
   holds(on, '<dt>Address</dt><dd><code class="code" translate="no">10.0.0.47</code></dd>');
+  holds(on, "<dt>Read</dt><dd>from eero</dd>");
   holds(on, 'data-way="n"');
   assert.ok(!on.includes('class="node control"'), "a console offered a control");
   // A place away handed a model and an address, which the house never gives one, to show the

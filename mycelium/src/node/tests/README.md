@@ -958,6 +958,8 @@ areas sharing one would hide one from a reader:
   ordered, and its done file started from. The node is the one
   `carry_failed.rs`'s cases begin on, named osprey, its record
   rewritten to say the carry was osprey's.
+  `unstarted_named/brought.rs` holds the whys whoever ordered the
+  carry is told once osprey's node has failed it: ten, each whole.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed

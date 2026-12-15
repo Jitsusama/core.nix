@@ -206,8 +206,11 @@ ShellRoot {
     // with no `id` its session is the one the shell minted, which
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
+        // Its pi began long before the press, as one a hold resumes did:
+        // only a start is held to a pi begun since its press.
         { path: "a row reopened with two ostioles open, neither on its cell",
-            id: "s-one", address: "ROWONE",
+            id: "s-one", address: "ROWONE", more: { presence: { session: "s-one",
+                addresses: ["ROWONE"], owner: { startedAt: 1 } } },
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },
@@ -722,7 +725,7 @@ ShellRoot {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
                 if (one.untold !== true)
-                    tells(due, one.address);
+                    tells(due, one.address, one.more);
             }
             const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()

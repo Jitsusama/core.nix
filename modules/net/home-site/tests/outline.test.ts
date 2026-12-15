@@ -279,17 +279,15 @@ it("gives no line for an app whose id net wouldn't take, however well it's named
   );
 });
 
-it("says a game console on or away in one word, with no age and no control", () => {
+// One on is never asked, so how old eero's word of it is goes with it; one away has none.
+it("says a game console on or away in one word, eero's reading's age if on, no control", () => {
   const read = played();
-  for (const [id, doing] of [
-    [SWITCH, "on"],
-    [DECK, "away"],
+  for (const [id, doing, readAt] of [
+    [SWITCH, "on", 1_699_999_700],
+    [DECK, "away", undefined],
   ] as const) {
     const said = placeSaid(place(id, read));
-    assert.deepEqual(
-      [said.doing, said.says, said.readAt, said.points],
-      [doing, doing, undefined, []],
-    );
+    assert.deepEqual([said.doing, said.says, said.readAt, said.points], [doing, doing, readAt, []]);
     assert.deepEqual(controlsOf(read, place(id, read)), []);
   }
 });

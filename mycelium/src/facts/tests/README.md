@@ -24,9 +24,10 @@ The tests of what a machine says of itself past those in
   is no fact, and a moment that is not that commit's is left out,
   each told to the log in one line, once however often the machine
   is measured, and eight such lines an hour at the most. A file of
-  4096 bytes is read and one a byte longer is not. A link that leads
-  to no file is told to the log where no file at all is not. A
-  moment past any a calendar holds is left out alone. A record keeps a
+  4096 bytes is read and one a byte longer is not, and one far past
+  it is told by that bound. A link that leads to no file is told to
+  the log where no file at all is not. A moment past any a calendar
+  holds is left out alone, told in words of its own. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
   read from text only itself. A word is kept through each reader
@@ -50,8 +51,9 @@ The tests of what a machine says of itself past those in
   through the one reader is read. Under the keys a record keeps as
   said and the ones it reads into a shape of its own, a word past
   reading costs a record read from text only itself; one shaped as
-  the private name's map costs no reader its record, kept as the
-  object it looks like or read as none said; and one in another
+  the private name's map costs no reader its record and is read as
+  none said, a kept word that is or holds one being passed on to no
+  reader; and one in another
   shape under a typed key is none said. A word this build knows is
   kept under each key, and a key kept as said that says null is not
   said again. A record read from a value keeps a machine

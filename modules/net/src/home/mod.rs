@@ -2,13 +2,14 @@
 //! for it and the figures it gives, drawn from net's record alone, as the
 //! network's views are (../views). The network keeps what is about the
 //! network: links, addresses and traffic. Home keeps what a device is for:
-//! a thermostat's mode and set points, a TV's power and apps. Each place
+//! a thermostat's mode and set points, a TV's power, keys and apps. Each place
 //! names its device's id, its entry on the network, so the two link both
 //! ways.
 //!
-//! A control is declared rather than drawn by hand: its kind, its bounds
-//! or its choices, and where it stands now, so the command line, the
-//! launcher and the page each draw it alike from the one declaration.
+//! A control is declared rather than drawn by hand: its kind, its bounds,
+//! its choices or the keys it presses, and where it stands now, so the
+//! command line, the launcher and the page each draw it alike from the one
+//! declaration.
 //!
 //! ```text
 //! home devices [NAME]              each device in the house, or one in full
@@ -25,8 +26,8 @@
 //! here, and as `home`, the name net is installed under beside its own.
 //!
 //! The daemon serves the house to the launcher as ready rows too
-//! (`rows.rs`), each control's values a row whose ask it takes (`act.rs`),
-//! in the launcher's own words (`words.rs`).
+//! (`rows.rs`), each control's values and a TV's keys a row whose ask it
+//! takes (`act.rs`), in the launcher's own words (`words.rs`).
 
 pub mod act;
 mod commands;
@@ -89,7 +90,29 @@ pub enum Control {
         unit: &'static str,
         now: Option<f64>,
     },
+    /// Keys pressed rather than set, as a TV's volume is: it says no level
+    /// back, so nothing stands now.
+    Keys {
+        name: &'static str,
+        keys: Vec<&'static str>,
+    },
 }
+
+/// The words a TV's power is set to, as it says them itself.
+pub const POWER: [&str; 2] = ["on", "standby"];
+
+/// A TV's keys, by the control each is in, as `press` names them
+/// (src/television/mod.rs's `KEYS`, with power set rather than pressed).
+const TELEVISION_KEYS: [(&str, &[&str]); 3] = [
+    ("volume", &["volume-down", "mute", "volume-up"]),
+    (
+        "remote",
+        &[
+            "up", "down", "left", "right", "ok", "back", "home", "play", "pause",
+        ],
+    ),
+    ("input", &["source"]),
+];
 
 /// A device in the house, as Home shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -140,11 +163,20 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
         )
     } else {
         let television = device.television.as_ref()?;
+        let mut controls = vec![Control::Choice {
+            name: "power",
+            choices: POWER.to_vec(),
+            now: television.power.clone().filter(|_| television.answering),
+        }];
+        controls.extend(TELEVISION_KEYS.iter().map(|&(name, keys)| Control::Keys {
+            name,
+            keys: keys.to_vec(),
+        }));
         (
             Kind::Television,
             television.answering,
             device.read_at,
-            Vec::new(),
+            controls,
         )
     };
     Some(Place {

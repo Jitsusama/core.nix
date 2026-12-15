@@ -425,11 +425,14 @@ NAME` are still taken there and handed to Home as typed, `thermostat`
 as Home's own setting words or a read, so no line typed before stops
 working; any other word after a name is one too many. Each control is
 declared
-rather than drawn by hand, `home::Control`: a choice with its words, or
-a number with its least, most, step and unit, and where it stands now,
-so the launcher and the page draw it alike from `net.home/1` and
-`net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
-not yet the accessory's own.
+rather than drawn by hand, `home::Control`: a choice with its words, a
+number with its least, most, step and unit, or keys pressed rather than
+set, which stand nowhere, and where each stands now, so the launcher
+and the page draw it alike from `net.home/1` and `net.home-device/1`.
+A thermostat declares its mode and two set points; a TV its power, on
+or standby, as it says it while answering, and its volume, remote and
+input keys, each a word `press` takes. A set point's bounds are what
+net takes, 5 to 35°C, not yet the accessory's own.
 
 The daemon serves the house to the launcher's Home place as ready rows
 (`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
@@ -437,13 +440,24 @@ place `home`, which a watch names to hear: a row for each device, saying
 what it does and is set to, its figures in its drawer and when it was
 read as a time the shell words; inside it a row for each control; and
 inside each control a row for each value, a set point's every half
-degree three degrees either side of where it stands. Each value's act
-asks `{ "ask": "home", "do": "set", "device", "control", "to" }`, with
-the control's row as it will stand, so the launcher draws the change at
-once and puts it back if refused. The daemon answers it on a thread of
-its own (`src/home/act.rs`), finding the device in the record it last
-wrote and setting it through its pairing as `home devices NAME heat 21`
-does, `done` or an error whose `said` the row shows. Every word is the
+degree three degrees either side of where it stands; and inside a TV a
+row for each key its rows press, its volume up and down, play and
+pause, the rest of its remote waiting for a surface of the launcher's
+own, since a row moves the launcher's cursor, not the TV's. A value
+says whose it is, its device and control, as its note, and a key its
+device alone, since no row of its control's stands to name. Each
+value's act asks `{ "ask": "home", "do": "set", "device", "control",
+"to" }`, with the control's row as it will stand, so the launcher draws
+the change at once and puts it back if refused; a key's asks `{ "ask":
+"home", "do": "press", "device", "key" }`. The daemon answers each on a
+thread of its own (`src/home/act.rs`), finding the device in the record
+it last wrote: a thermostat set through its pairing as `home devices
+NAME heat 21` does, and a TV's act run as that very line, `home devices
+ID press KEY` or `wake`, through Home's own commands with no terminal, so
+the row does what the command does. A TV's power set to standby presses
+its power key only while it says it's on, since the key turns it either
+way. Each answers `done` or an error whose `said` the row shows. Every
+word is the
 launcher's, from the words file `net daemon --words` is handed
 (`launcher/words/home.json`); without one it serves no rows. Its tests
 read net's slice of it, `tests/words.json`, which
@@ -453,7 +467,9 @@ The house has a page of its own, [`home-site/`][home-site], served at
 `/home/` beside the network page and fed by the same `/feed/net`: each
 thermostat and TV drawn as itself, opened in place to its controls, each
 value showing the `home devices` line that sets it, which a press
-copies. It changes nothing itself, and names each device in a line by the
+copies, and each game console on or away, from the record's consoles and
+its `away` records, with no control of its own. It changes nothing
+itself, and names each device in a line by the
 word net's finder takes back to it, as `home devices` does.
 
 [home-site]: home-site/README.md
@@ -465,8 +481,11 @@ and `home devices NAME wake` (`src/television/`, through Home's commands
 in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
-They run from the command rather than the daemon, since only a person or
-an agent asked to presses a key. A key goes to the TV's first IPv4
+They run from the command, or from the daemon only as a row's act asked
+by a person's Return runs that very line, never on a round of its own,
+since only a person or an agent asked to presses a key. The first key
+it sends waits for Allow on the TV's screen as the command's does, said
+in the daemon's journal rather than at a terminal. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
