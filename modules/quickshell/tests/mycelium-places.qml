@@ -632,6 +632,15 @@ ShellRoot {
         Expect.same("one the launcher holds no row for stands as served and steps nowhere",
             [spend.side, spend.watches === undefined, !spend.verbs],
             ["$612 today \u00b7 as usual \u00b7 Week 84%", true, true]);
+        // Start New Work is served its step alone and this launcher lends no row for it,
+        // so it's left with no act: a line, as any served row with none is, where it alone
+        // wore its hue and Return on it shut the launcher. AI Spend still shows its drawer.
+        const start = named(rows, "Start New Work");
+        Expect.same("one it holds no row for, left with no act, is a line whose Return holds"
+            + " still", [start.idle, start.still, start.stillWhy, typeof start.run, !start.verbs],
+            [true, true, "nothing more here", "undefined", true]);
+        Expect.same("and one left with its drawer is no line", [spend.idle, spend.still],
+            [undefined, undefined]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["1 answer \u00b7 3 of 12 moving \u00b7 $214 today", true, 3]);
