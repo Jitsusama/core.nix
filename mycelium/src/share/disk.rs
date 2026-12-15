@@ -32,6 +32,8 @@ use super::pieces::{PIECE, piece_of};
 use super::settle::theirs_beside;
 use super::tree::{Content, Place, Quest, Shared, content};
 
+mod for_group;
+
 /// What stands for the account's home folder in a record's text as it
 /// crosses: a mark no person writes.
 pub(super) const HOME: &[u8] = b"\x01home\x01";
@@ -487,7 +489,8 @@ pub(super) fn is_name_byte(byte: u8) -> bool {
 /// session's write landing in between would be taken for this one, and
 /// never cross.
 ///
-/// The file is made at `mode`, or at the mode `path` has already, and only
+/// The file is made at `mode`, or at the mode `path` has already, as the
+/// folder it lands in has it ([`for_group::for_its_group`]), and only
 /// then written, so a secret is never readable by more than it should be.
 fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Option<Seen>> {
     let folder = path
@@ -508,6 +511,7 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
             .ok()
             .map(|held| held.permissions().mode() & PERMISSIONS),
     };
+    let mode = mode.map(|mode| for_group::for_its_group(folder, mode));
     // One left by an earlier process of the same id would keep its mode.
     let _ = fs::remove_file(&staged);
     let mut options = fs::OpenOptions::new();
