@@ -459,3 +459,36 @@ async fn a_line_of_a_session_untold_until_an_older_end_says_it_is_no_worker_goes
     let why = "wren said it is no worker, which is told each session";
     goes_again_once_wren_says(false, no_worker.declaring(), why).await;
 }
+
+// An answer follows its sender only to a worker this end reached by
+// its way in. Skiff is a lasting machine here, which passes each
+// line an end can use and so judges this one, and wren a worker it
+// reached by no way in: a session wren sent says it answers to
+// 7ARV2T, and an answer signed 7ARV2T for osprey's session stays on
+// skiff, up to a line said after it. Over such a link the far end
+// may only tell of a session another machine holds, and an answer
+// sent after it would go back the way it came.
+#[tokio::test]
+async fn an_answer_follows_its_sayer_to_no_worker_reached_by_no_way_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let ospreys = json!({"session": "osprey-1", "addresses": ["20KSI7"]});
+    skiff
+        .put_presence("osprey-1", "osprey", &ospreys)
+        .expect("a memory store puts");
+    let (_end, mut lines, mut writing) = skiff_linking(&skiff, (dir.path(), false), SIBLING).await;
+    says(&mut writing, &[reached_by("lane-1", &["7ARV2T"])]).await;
+    until(&skiff, |store| {
+        (store.presences().iter()).any(|one| one.session == "lane-1")
+    })
+    .await;
+    let (answer, marker) = (recent(0, "7ARV2T", 0), recent(0, "7ARV2T", 1));
+    let body = json!({"id": answer, "from": "7ARV2T", "to": ["@20KSI7"], "re": "asked"});
+    skiff.send_here(&answer, body);
+    said(&skiff, &marker, "#nobody");
+    let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+    assert!(
+        !early.iter().any(|frame| message_of(frame, &answer)),
+        "an answer for osprey's session followed its sayer to wren: {early:?}"
+    );
+}

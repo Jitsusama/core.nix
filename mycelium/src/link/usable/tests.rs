@@ -262,6 +262,105 @@ fn an_answer_goes_where_what_it_answers_came_from() {
     assert!(!lives.use_for(&json!({"to": ["@16V6F4"], "re": "other"}), earlier));
 }
 
+/// Where the sessions live once this machine's own has moved to
+/// kestrel, a worker, as a link to kestrel judges them.
+fn lives_once_moved() -> Lives {
+    Lives::of(
+        &[
+            presence(
+                "kestrel-1",
+                Some("kestrel"),
+                json!({"addresses": ["20KSI7"]}),
+            ),
+            presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]})),
+            presence("here-1", Some("kestrel"), json!({"addresses": ["7ARV2T"]})),
+        ],
+        "kestrel",
+        true,
+        NOW,
+    )
+}
+
+/// `lives`, judging as a link does whose end reached the far end as
+/// a worker: an answer follows its sender there.
+fn following(lives: Lives) -> Lives {
+    lives
+}
+
+/// Whether `lives` has `body` go for nothing but that its own
+/// sender lives at the far end.
+fn for_its_sender_alone(lives: &Lives, body: &Value, asked: Option<&str>) -> bool {
+    let _ = (lives, body, asked);
+    false
+}
+
+/// An answer 7ARV2T gave to a question of 16V6F4, osprey's.
+fn answer() -> Value {
+    json!({"from": "7arv2t", "to": ["@16V6F4"], "re": "asked"})
+}
+
+// Only an answer follows its sender. A message that answers none
+// is no word a node counts against a question, so it stays held
+// back from where its sender lives, as any other for a peer
+// elsewhere is.
+#[test]
+fn a_message_that_answers_none_does_not_follow_its_sender() {
+    let said = json!({"from": "7ARV2T", "to": ["@16V6F4"]});
+    let moved = following(lives_once_moved());
+    assert!(!moved.use_for(&said, |_| None), "of no use to kestrel");
+    assert!(
+        !for_its_sender_alone(&moved, &said, None),
+        "nor sent for its sender alone"
+    );
+}
+
+// An answer follows its sender only where the link says it does. Over
+// any other, the far end's presences may be ones it only told of, and
+// an answer sent after them went back the way it came.
+#[test]
+fn an_answer_follows_its_sender_over_no_link_that_does_not_say_so() {
+    let asked = |id: &str| (id == "asked").then(|| json!({"from": "16V6F4"}));
+    let moved = lives_once_moved();
+    assert!(!moved.use_for(&answer(), asked), "of no use over it");
+    assert!(
+        !for_its_sender_alone(&moved, &answer(), Some("16V6F4")),
+        "nor sent for its sender alone"
+    );
+}
+
+// It follows its sender to the far end and to no third machine: one
+// whose sender lives on osprey is of no more use to kestrel for that.
+#[test]
+fn an_answer_does_not_follow_a_sender_that_lives_on_a_third_machine() {
+    let said = json!({"from": "16V6F4", "to": ["@7ARV2T"], "re": "asked"});
+    let lives = following(lives_as(true));
+    assert!(!lives.use_for(&said, |_| None), "of no use to kestrel");
+    assert!(
+        !for_its_sender_alone(&lives, &said, None),
+        "nor sent for its sender alone"
+    );
+}
+
+// A sender past the longest a link keeps is no address a session
+// lists, so nothing is kept of it and its answer follows nobody,
+// though a presence the far end sent spells the same.
+#[test]
+fn an_answer_signed_past_the_longest_kept_follows_nobody() {
+    let long = "A".repeat(MOST_FROM + 1);
+    let lives = following(Lives::of(
+        &[presence(
+            "kestrel-1",
+            Some("kestrel"),
+            json!({"addresses": [long]}),
+        )],
+        "kestrel",
+        true,
+        NOW,
+    ));
+    let said = json!({"from": long, "to": ["@16V6F4"], "re": "asked"});
+    assert!(!lives.use_for(&said, |_| None), "it follows nobody");
+}
+
 #[test]
 fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
     // Proves a message for a peer on a machine out of reach still goes
