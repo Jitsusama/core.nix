@@ -106,6 +106,29 @@ fn keeps_a_stop_alone(asked: &str) -> String {
     format!("{{\"Ok\":{{\"MadeSaid\":{{\"kept\":{kept},\"words\":\"{words}\"}}}}}}")
 }
 
+/// Runs `mycelium made` with `words` at a node that keeps a stop,
+/// and holds that it ends 0 on the node's one line and that the
+/// node, heard on `asked`, was asked that `place` stopped, by `BY`.
+fn says_it_stopped(home: &Path, asked: &mpsc::Receiver<String>, words: &[&str], place: &str) {
+    let (printed, failed, code) = made_run(home, words);
+    assert_eq!(code, Some(0), "{words:?} says its word: {failed}");
+    assert_eq!(
+        printed, "tern reads stopped on its maker's word\n",
+        "{words:?}: the node's one line is printed"
+    );
+    let quoted = |text: &str| serde_json::to_string(text).expect("text is written");
+    let line = format!(
+        "{{\"MadeSaid\":{{\"place\":{},\"said\":\"stopped\",\"by\":{}}}}}\n",
+        quoted(place),
+        quoted(BY)
+    );
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).as_deref(),
+        Ok(line.as_str()),
+        "{words:?}: and the node is asked {place:?}, in those words"
+    );
+}
+
 // A machine its maker stops reads out of reach until the node next
 // dials it, so the maker's program says what it did, once.
 #[test]
@@ -284,8 +307,11 @@ fn made_names_a_call_that_follows_two_dashes_where_its_place_opens_with_a_dash()
 
 // The call the command names where no node answered is the one a
 // maker's program is taught, so it is run as a shell reads it: the
+// shell makes of it the taught shape's words and no other, and the
 // node is asked that place and that word, whatever the place opens
-// with or holds.
+// with or holds, what a shell would act on among it. The shell is
+// `sh`, which shows nothing of `=tern`: another shell reads that
+// word as a program's path where it is written bare.
 #[test]
 fn made_names_a_call_that_says_its_word_of_that_place_as_a_shell_reads_it() {
     let home = tempfile::tempdir().expect("a home");
@@ -299,6 +325,15 @@ fn made_names_a_call_that_says_its_word_of_that_place_as_a_shell_reads_it() {
         "-tern's",
         "-a b",
         " -h",
+        "$(tern);",
+        "$HOME",
+        "*",
+        "~",
+        "#tern",
+        "a\"b",
+        "a\\b",
+        "a;b|c&d",
+        "<tern>",
     ];
     let named: Vec<Vec<String>> = places
         .iter()
@@ -310,27 +345,13 @@ fn made_names_a_call_that_says_its_word_of_that_place_as_a_shell_reads_it() {
         .collect();
     let asked = node_answering(home.path(), keeps_a_stop_alone);
     for (place, named) in places.iter().zip(&named) {
-        let mut words = named.iter().map(String::as_str);
-        assert_eq!(words.next(), Some("made"), "{place}: the call is of made");
-        let words: Vec<&str> = words.collect();
-        let (printed, failed, code) = made_run(home.path(), &words);
         assert_eq!(
-            code,
-            Some(0),
-            "{place}: the call named, {words:?}, says its word: {failed}"
+            named,
+            &["made", "--by", BY, "--", place, "stopped"],
+            "{place}: a shell reads the call as the taught shape's words"
         );
-        assert_eq!(
-            printed, "tern reads stopped on its maker's word\n",
-            "{place}: the node's one line is printed"
-        );
-        let line = format!(
-            "{{\"MadeSaid\":{{\"place\":\"{place}\",\"said\":\"stopped\",\"by\":\"{BY}\"}}}}\n"
-        );
-        assert_eq!(
-            asked.recv_timeout(PATIENCE).as_deref(),
-            Ok(line.as_str()),
-            "{place}: and the node is asked that place, in those words"
-        );
+        let words: Vec<&str> = named.iter().skip(1).map(String::as_str).collect();
+        says_it_stopped(home.path(), &asked, &words, place);
     }
 }
 
@@ -346,24 +367,7 @@ fn made_says_a_word_of_a_place_that_opens_with_a_dash_where_it_follows_two_dashe
         "--", "-tern",
     ] {
         let words = ["--by", BY, "--", place, "stopped"];
-        let (printed, failed, code) = made_run(home.path(), &words);
-        assert_eq!(
-            code,
-            Some(0),
-            "{place} after two dashes is a place: {failed}"
-        );
-        assert_eq!(
-            printed, "tern reads stopped on its maker's word\n",
-            "{place}: the node's one line is printed"
-        );
-        let line = format!(
-            "{{\"MadeSaid\":{{\"place\":\"{place}\",\"said\":\"stopped\",\"by\":\"{BY}\"}}}}\n"
-        );
-        assert_eq!(
-            asked.recv_timeout(PATIENCE).as_deref(),
-            Ok(line.as_str()),
-            "{place}: and the node is asked that place"
-        );
+        says_it_stopped(home.path(), &asked, &words, place);
     }
 }
 
@@ -393,6 +397,7 @@ fn made_reads_a_bare_place_that_is_a_flag_of_its_own_as_that_flag() {
         ("--realm=x", false),
         ("--output=json", false),
         ("--by=x", false),
+        ("--help=x", false),
         ("--", false),
     ] {
         let (printed, failed, code) = made_run(home.path(), &[place, "stopped", "--by", BY]);
@@ -419,8 +424,10 @@ fn made_reads_a_bare_place_that_is_a_flag_of_its_own_as_that_flag() {
 }
 
 // A help flag beside any other word of the command's is no call,
-// wherever it stands among them: nothing is printed, no node is
-// asked, and its one line ends on the call that is taught.
+// wherever it stands among them, and neither is a cluster of short
+// letters that asks help as the command's one word: nothing is
+// printed, no node is asked, and its one line ends on the call that
+// is taught.
 #[test]
 fn made_refuses_a_help_flag_beside_a_word_naming_the_call_that_is_taught() {
     let home = tempfile::tempdir().expect("a home");
@@ -433,6 +440,8 @@ fn made_refuses_a_help_flag_beside_a_word_naming_the_call_that_is_taught() {
         &["--by", BY, "-h"][..],
         &["-h", "--help"][..],
         &["-h", "--output", "json"][..],
+        &["-hh"][..],
+        &["-ho"][..],
     ] {
         let (printed, failed, code) = made_run(home.path(), words);
         assert_eq!(code, Some(64), "{words:?} is no call: {failed}");
@@ -493,9 +502,23 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
             "{words:?} is refused in one line at 80 columns: {said}"
         );
         assert!(
-            said.trim_end().ends_with(call),
-            "{words:?}: which ends on the call, whole: {said}"
+            said.starts_with("mycelium: ") && said.trim_end().ends_with(call),
+            "{words:?}: which opens with the program's name and ends on the call, whole: {said}"
         );
+    }
+}
+
+// Written bare, a dash before letters that are not all short flags
+// of the command's is a place, and so is a long word the command
+// has no flag of: the node is asked a word of it, with whose words
+// they are before the place or after it.
+#[test]
+fn made_reads_a_bare_place_that_is_no_flag_of_its_own_as_a_place() {
+    let home = tempfile::tempdir().expect("a home");
+    let asked = node_answering(home.path(), keeps_a_stop_alone);
+    for place in ["-o=json", "-ojson", "-host", "-V", "--version", "--he"] {
+        says_it_stopped(home.path(), &asked, &[place, "stopped", "--by", BY], place);
+        says_it_stopped(home.path(), &asked, &["--by", BY, place, "stopped"], place);
     }
 }
 
@@ -509,6 +532,7 @@ fn made_prints_its_help_where_a_help_flag_is_its_one_word() {
         &["made", "--help"][..],
         &["help", "made"][..],
         &["--socket", "made", "made", "-h"][..],
+        &["--realm", "made", "made", "-h"][..],
     ] {
         let ended = mycelium(home.path(), words)
             .output()
@@ -523,6 +547,79 @@ fn made_prints_its_help_where_a_help_flag_is_its_one_word() {
         assert!(
             printed.contains("Usage: mycelium made"),
             "{words:?}: the command's own: {printed}"
+        );
+    }
+}
+
+// A flag of mycelium's before the command's name, its value the
+// command's name or another word, leaves a help flag beside a word
+// of the command's refused.
+#[test]
+fn made_refuses_a_help_flag_beside_a_word_behind_a_flag_of_myceliums() {
+    let home = tempfile::tempdir().expect("a home");
+    for words in [
+        &[
+            "--socket",
+            "made",
+            "made",
+            "-h",
+            "tern-place",
+            "stopped",
+            "--by",
+            BY,
+        ][..],
+        &[
+            "--realm",
+            "x",
+            "made",
+            "-h",
+            "tern-place",
+            "stopped",
+            "--by",
+            BY,
+        ][..],
+    ] {
+        let ended = mycelium(home.path(), words)
+            .output()
+            .expect("the command runs");
+        let failed = String::from_utf8_lossy(&ended.stderr);
+        assert_eq!(
+            ended.status.code(),
+            Some(64),
+            "{words:?} is no call: {failed}"
+        );
+        assert!(ended.stdout.is_empty(), "{words:?} prints no help");
+        assert!(
+            failed.trim_end().ends_with(TAUGHT),
+            "{words:?}: its line ends on the call that is taught: {failed}"
+        );
+    }
+}
+
+// The refusal is of this command's help alone: another command's
+// help is printed as its own where its line holds the word `made`
+// and more words after it.
+#[test]
+fn made_leaves_another_commands_help_as_it_is_where_its_line_holds_its_name() {
+    let home = tempfile::tempdir().expect("a home");
+    for words in [
+        &["web", "made", "say", "--help"][..],
+        &["web", "QEST-20261112-HARBOR", "say", "made", "tern", "-h"][..],
+        &["messages", "made", "--limit", "5", "-h"][..],
+    ] {
+        let ended = mycelium(home.path(), words)
+            .output()
+            .expect("the command runs");
+        let printed = String::from_utf8_lossy(&ended.stdout);
+        assert_eq!(
+            ended.status.code(),
+            Some(0),
+            "{words:?} prints help: {}",
+            String::from_utf8_lossy(&ended.stderr)
+        );
+        assert!(
+            printed.contains("Usage: mycelium") && !printed.contains("mycelium made"),
+            "{words:?}: that command's own, and none of made's: {printed}"
         );
     }
 }
@@ -547,22 +644,37 @@ fn made_says_nothing_of_another_commands_by_given_no_words() {
 }
 
 // Whose words they are is one word after `--by`: a flag of the
-// command's own there is refused as no call, never read as that
-// flag, in a line that ends on the call that joins them: joined to
-// `--by` by an equals sign it is the words.
+// command's or of mycelium's there, two dashes or no word at all
+// is refused as no call, never read as the words, in one line that
+// ends on the call that joins them; and that call, run with a flag
+// for its words, says the word in them.
 #[test]
 fn made_refuses_whose_words_they_are_where_a_flag_of_its_own_follows_by() {
     let home = tempfile::tempdir().expect("a home");
     let asked = node_answering(home.path(), keeps_a_stop_alone);
+    let mut named = Vec::new();
     for words in [
         &["--by", "-h", "--", "tern-place", "stopped"][..],
         &["--by", "--help", "--", "tern-place", "stopped"][..],
         &["tern-place", "stopped", "--by", "-h"][..],
         &["tern-place", "stopped", "--by", "--help"][..],
+        &["tern-place", "stopped", "--by"][..],
+        &["--by", "--", "tern-place", "stopped"][..],
+        &["--by", "--json", "--", "tern-place", "stopped"][..],
+        &["--by", "-o", "json", "--", "tern-place", "stopped"][..],
+        &["--by", "--output=json", "--", "tern-place", "stopped"][..],
+        &["--by", "--realm", "x", "--", "tern-place", "stopped"][..],
+        &["--by", "--realm=x", "--", "tern-place", "stopped"][..],
+        &["--by", "--socket", "x", "--", "tern-place", "stopped"][..],
     ] {
         let (printed, failed, code) = made_run(home.path(), words);
         assert_eq!(code, Some(64), "{words:?} is no call: {failed}");
         assert_eq!(printed, "", "{words:?} prints no help");
+        assert_eq!(
+            failed.trim_end().lines().count(),
+            1,
+            "{words:?} is refused in one line: {failed}"
+        );
         assert!(
             failed
                 .trim_end()
@@ -574,9 +686,23 @@ fn made_refuses_whose_words_they_are_where_a_flag_of_its_own_follows_by() {
             None,
             "{words:?}: and no node is asked a word"
         );
+        named = call_named(&failed, "-h");
     }
-    let (_, failed, code) = made_run(home.path(), &["--by=-h", "--", "tern-place", "stopped"]);
-    assert_eq!(code, Some(0), "joined to --by, -h is the words: {failed}");
+    let words: Vec<&str> = named
+        .iter()
+        .skip(1)
+        .map(|word| match word.as_str() {
+            "PLACE" => "tern-place",
+            "SAID" => "stopped",
+            other => other,
+        })
+        .collect();
+    let (_, failed, code) = made_run(home.path(), &words);
+    assert_eq!(
+        code,
+        Some(0),
+        "the call named, {words:?}, says -h as the words: {failed}"
+    );
     assert_eq!(
         asked.recv_timeout(PATIENCE).as_deref(),
         Ok("{\"MadeSaid\":{\"place\":\"tern-place\",\"said\":\"stopped\",\"by\":\"-h\"}}\n"),
