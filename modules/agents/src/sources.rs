@@ -1137,6 +1137,47 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    // A watch that stops writes nothing as it does, so no file lands to
+    // say so: only the clock at a wake finds its heartbeat gone silent.
+    #[test]
+    fn a_collection_is_held_back_at_the_wake_that_finds_its_heartbeat_silent() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-beat"));
+        // A noon, so no wake below is one a day turning makes rows at.
+        let noon = 1_794_312_000_000;
+        let mut inputs = Inputs::default();
+        let day = json!({"agentsToday": "$4"});
+        inputs.spend_watch.collected(Some(day));
+        let beat = json!({"heartbeat": noon / 1000});
+        inputs.spend_watch.beat(Some(beat), true);
+        let wake = |inputs: &mut Inputs, later: i64| {
+            let at = (Instant::now(), noon + later);
+            let (moved, _) = inputs.heard_all(Vec::new(), &mut Still::default(), &paths, at);
+            (moved, inputs.spend.is_some())
+        };
+        // The rows are made again each minute whatever was heard, so
+        // the wake that finds the heartbeat silent is set within one
+        // of a making: what moves the rows there is the watch alone.
+        assert_eq!(
+            [
+                wake(&mut inputs, 0),
+                wake(&mut inputs, 60_500),
+                wake(&mut inputs, 119_000),
+                wake(&mut inputs, 120_400),
+                wake(&mut inputs, 121_000)
+            ],
+            [
+                (true, true),
+                (true, true),
+                (false, true),
+                (true, false),
+                (false, false)
+            ],
+            "shown at the first wake and while its heartbeat is within the two minutes, \
+             held back by the wake past them with the rows made again, and nothing more \
+             to do at the next"
+        );
+    }
+
     // A places file left unread while its write is behind holds a line the
     // rows say, so its first landing moves them, and so does the landing
     // that's read again once the write caught up, though the file reads
