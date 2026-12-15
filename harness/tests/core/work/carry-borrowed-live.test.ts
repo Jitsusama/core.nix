@@ -91,7 +91,6 @@ describe("bundling a tree that views no remote, told its machine's store", () =>
 			kind: "nothing",
 			branch: "topic",
 			head: main,
-			left: [],
 			needs: [{ commit: main, on: "origin/main" }],
 		});
 	});
