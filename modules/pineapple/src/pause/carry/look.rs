@@ -506,9 +506,9 @@ impl Told {
 /// couldn't be noted ([`Landed::Now`]), is said as given it and
 /// asked again while its note fails, and never as one that
 /// couldn't be given it; one that couldn't be, where that ask or
-/// one before it may have landed, is said as one that may hold it
-/// ([`Landed::Maybe`]). Either is rationed as the failure it
-/// tells of ([`Told::tells`]).
+/// one before it may have landed, is said as one that may hold it,
+/// and from which ([`Landed::said`]). Either is rationed as the
+/// failure it tells of ([`Told::tells`]).
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let asked = one.realm.as_deref();
@@ -520,10 +520,6 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         None => (one_line(&one.name, " "), bare(&one.machine, asked)),
     };
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
-    let before = match one.landed {
-        Landed::Maybe => ", which it may hold from this ask or one before",
-        Landed::No | Landed::Now => "",
-    };
     match (why, one.of_note) {
         (None, Some(Noted::Forgotten)) => format!(
             "what was given or tried of {what} {name} is kept in mind no longer: no machine \
@@ -544,8 +540,9 @@ fn carried_line(one: &Carried, wait: u64) -> String {
             waited(wait),
         ),
         (Some(why), None) => format!(
-            "<4>couldn't give {machine} {what} {name}{before}, tried again in {}, told \
+            "<4>couldn't give {machine} {what} {name}{}, tried again in {}, told \
              again hourly while it fails the same way{}: {why}",
+            one.landed.said(),
             waited(wait),
             one.by_hand
                 .as_ref()
