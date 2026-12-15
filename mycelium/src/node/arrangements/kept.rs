@@ -5,9 +5,10 @@
 //! repository. One made here takes the place of the one held and is
 //! stamped later than it, and an ended one is kept as any other, so it
 //! stands where the arrangement it ended stood. One that stands never
-//! lapses. At most 1024 are kept, standing and ended together: a new
-//! one past that takes the place of the one ended longest ago, and
-//! where none is ended it is refused.
+//! lapses. At most 1024 are kept, standing and ended together, or the
+//! more its file listed as the node started: a new one past that takes
+//! the place of the one ended longest ago, and where none is ended it
+//! is refused.
 //!
 //! An arrangement the file can't take is refused and what stood
 //! stands, so what the node answers as kept is what its next start
@@ -44,7 +45,8 @@ pub const LIVE: [&str; 9] = [
     "at",
 ];
 
-/// The most arrangements kept, standing and ended together.
+/// The most arrangements kept, standing and ended together, where the
+/// file listed no more as the node started.
 pub const MOST: usize = 1024;
 
 /// How a refusal names the file a node keeps its arrangements in.
@@ -203,8 +205,8 @@ fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key
 /// What `said`, the entries `file` lists, say was arranged. Each is
 /// read from its own text, so one that says a field twice is none, as
 /// the type reads any. Of two by one key the one that replaces the
-/// other stands, and the other, which read, is counted among none that
-/// didn't.
+/// other stands, and the other, which read, isn't counted with those
+/// that didn't.
 fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
     let mut held = BTreeMap::new();
     let mut unread = 0_usize;
