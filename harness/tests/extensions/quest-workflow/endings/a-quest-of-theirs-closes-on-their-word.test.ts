@@ -237,6 +237,22 @@ describe("a quest the person asked for, closed by its own session", () => {
 		).toBeUndefined();
 	});
 
+	it("lowers the row of a conclude once the quest retires on their yes", async () => {
+		const { state, plans, concludes, retires, row, picks } = await quest();
+		await plans("- [ ] open item");
+		await concludes();
+		await retires();
+		expect(picks("Retire It"), "the pick was taken").toBe(true);
+
+		expect(await retires()).toMatchObject({ ok: true });
+
+		expect(state.questStatus).toBe("retired");
+		expect(
+			row(),
+			"a conclude's row stood on over a quest retired",
+		).toBeUndefined();
+	});
+
 	it("is held on a row at a retire, whatever stands open", async () => {
 		const { state, retires, row, picks } = await quest();
 
