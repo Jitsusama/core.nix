@@ -355,22 +355,40 @@ pub enum Lists {
 const GENERATIONS: &str = "/sys/kernel/mm/lru_gen/enabled";
 
 impl Lists {
-    /// The lists this kernel ranks by: the generations only where it
-    /// says its multi-gen LRU is on, and the older lists where it says
-    /// it's off, has none or doesn't say.
+    /// The lists this kernel ranks by: the older ones where it says its
+    /// multi-gen LRU is off or has none, and the generations where it
+    /// says it's on. Where what it says can't be read, the generations
+    /// too, and the journal says so: theirs is the smaller count of
+    /// idle cache, and an ask past what is idle goes on to what
+    /// programs use.
     pub fn here() -> Self {
-        Self::said_by(fs::read_to_string(GENERATIONS).ok().as_deref())
+        match fs::read_to_string(GENERATIONS) {
+            Ok(enabled) => Self::said_by(Some(&enabled)),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => Self::said_by(None),
+            Err(why) => {
+                eprintln!(
+                    "call-transcripts: {GENERATIONS} isn't read ({why}), so idle cache is \
+                     counted as under the generations, the smaller count"
+                );
+                Self::Generations
+            }
+        }
     }
 
     /// The lists a kernel ranks by whose `lru_gen/enabled` reads
     /// `enabled`, a mask in hexadecimal whose first bit is the switch;
-    /// none where the kernel has no such file.
+    /// none where the kernel has no such file, having been built
+    /// without the multi-gen LRU. A mask that reads as no number is
+    /// taken for the generations, whose count is the smaller.
     fn said_by(enabled: Option<&str>) -> Self {
-        let on = enabled
-            .map(|mask| mask.trim().trim_start_matches("0x"))
-            .and_then(|mask| u32::from_str_radix(mask, 16).ok())
-            .is_some_and(|mask| mask & 1 == 1);
-        if on { Self::Generations } else { Self::Older }
+        let Some(enabled) = enabled else {
+            return Self::Older;
+        };
+        let mask = enabled.trim().trim_start_matches("0x");
+        match u32::from_str_radix(mask, 16) {
+            Ok(mask) if mask & 1 == 0 => Self::Older,
+            _ => Self::Generations,
+        }
     }
 }
 
@@ -1930,10 +1948,31 @@ mod tests {
         assert_eq!(Lists::said_by(Some("0x0000\n")), Lists::Older);
         // The first bit is the switch: the others only say how it ages.
         assert_eq!(Lists::said_by(Some("0x0006\n")), Lists::Older);
-        assert_eq!(Lists::said_by(Some("")), Lists::Older);
-        assert_eq!(Lists::said_by(Some("yes")), Lists::Older);
+        // What reads as no mask is counted the smaller way.
+        assert_eq!(Lists::said_by(Some("")), Lists::Generations);
+        assert_eq!(Lists::said_by(Some("yes")), Lists::Generations);
         // A kernel built without the multi-gen LRU has no such file.
         assert_eq!(Lists::said_by(None), Lists::Older);
+    }
+
+    #[test]
+    fn the_accounts_asks_weigh_a_group_by_the_lists_its_kernel_ranks_by() {
+        let dir = tempfile::tempdir().unwrap();
+        let group = group_in(dir.path(), "jobs.slice", "100000", "0", "0");
+        fs::write(
+            group.join("memory.stat"),
+            "inactive_file 3000\nactive_file 4000\nfile_mapped 500\nfile_dirty 0\n\
+             file_writeback 0\n",
+        )
+        .unwrap();
+        let mut kernel = kernel_in(dir.path());
+        assert_eq!(kernel.idle(), Ok(figures(&[("jobs.slice", 2500)])));
+        kernel.lists = Lists::Older;
+        assert_eq!(
+            kernel.idle(),
+            Ok(figures(&[("jobs.slice", 6500)])),
+            "under the older lists a group's active cache wasn't weighed as idle"
+        );
     }
 
     #[test]

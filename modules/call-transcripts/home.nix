@@ -85,11 +85,15 @@ let
   realm = config.jitsusama.mycelium.realm or null;
   account = config.jitsusama.google.receptorAccount or null;
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # The summarizer's model: the one the machine makes room for where it
+  # names one (nixos.nix), so the room root makes is this model's.
+  summarizerModel =
+    osConfig.jitsusama.call-transcripts.summarizerModel or (pkgs.callPackage ./summarizer.nix { });
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
     pkgs.callPackage ./barred.nix { }
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer.nix { }}";
+      "${dictation}/bin/call-transcripts ask ${summarizerModel}";
 in
 {
   imports = [

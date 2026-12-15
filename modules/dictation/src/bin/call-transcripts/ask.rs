@@ -177,42 +177,68 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
     let cache = std::env::var_os("SUMMARIZER_CACHE").map(std::path::PathBuf::from);
     let mut kernel = freed::Kernel::here();
-    if let Some(socket) = std::env::var_os("SUMMARIZER_ROOM") {
-        roomed_by(size, &mut kernel, || room::asked_at(Path::new(&socket)))?;
-    }
-    load_into(size, &mut kernel, |_| {
+    let socket = std::env::var_os("SUMMARIZER_ROOM");
+    let machine = socket
+        .as_ref()
+        .map(|socket| || room::asked_at(Path::new(socket)));
+    load_after(size, &mut kernel, machine, |_| {
         bar::within(bar::HELD_FOR, bar::lift_here, || {
             LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
         })
     })
 }
 
+/// What `load` gives of a model of `size` bytes, into `memory`: the
+/// machine asked for its room first where `machine` asks it, and then
+/// `load_into` whatever the machine said, so its word that the room is
+/// made is never the load's leave. A load turned back short after the
+/// machine made its room is one whose asks were spent: the machine's
+/// cache went for it, and the next try is as far off.
+fn load_after<M: Memory, T>(
+    size: u64,
+    memory: &mut M,
+    machine: Option<impl FnOnce() -> Rooted>,
+    load: impl FnOnce(&mut M) -> Result<T, String>,
+) -> Result<T, Unloaded> {
+    let made = match machine {
+        Some(ask) => roomed_by(size, memory, ask)?,
+        None => false,
+    };
+    load_into(size, memory, load).map_err(|unloaded| match unloaded {
+        Unloaded::Short(why) if made => Unloaded::Spent(format!(
+            "{why}; the machine's cache had been asked for its room"
+        )),
+        other => other,
+    })
+}
+
 /// Has the machine make a model of `size` bytes its room, by `ask`,
-/// where `memory` has enough available and too little of it free: the
-/// gate first, as before the account's own asks, so root is asked for
-/// no cache a load couldn't follow. A machine that can't be asked
-/// turns nothing back: the journal says why, and the account's groups
-/// are asked as on a machine with no such making.
+/// where `memory` has enough available and too little of it free, and
+/// gives whether it made one: the gate first, as before the account's
+/// own asks, so root is asked for no cache a load couldn't follow. A
+/// machine that can't be asked, or that rests from a round, turns
+/// nothing back: the journal says why, and the account's groups are
+/// asked as on a machine with no such making, within their own bounds.
 fn roomed_by(
     size: u64,
     memory: &mut dyn Memory,
     ask: impl FnOnce() -> Rooted,
-) -> Result<(), Unloaded> {
+) -> Result<bool, Unloaded> {
     enough(size + MARGIN, memory, "")?;
     let free = memory.free().map_err(|why| unmeasured(&why))?;
     if free >= size + SPARE {
-        return Ok(());
+        return Ok(false);
     }
     match ask() {
-        Rooted::Made => Ok(()),
+        Rooted::Made => Ok(true),
         Rooted::Short(why) => Err(Unloaded::Short(why)),
         Rooted::Spent(why) => Err(Unloaded::Spent(why)),
-        Rooted::Unasked(why) => {
+        Rooted::Unasked(why) | Rooted::Rested(why) => {
             eprintln!(
                 "call-transcripts: the summarizer's room isn't made by the machine, so its \
                  account's groups are asked for it: {why}"
             );
-            Ok(())
+            Ok(false)
         }
     }
 }
@@ -488,9 +514,23 @@ mod tests {
         (loaded, memory.did.clone())
     }
 
+    /// What loading a model of 16 GiB into `memory` gives where the
+    /// machine's making of its room ends as `ended` first, and what was
+    /// done with the memory in order.
+    fn loaded_after(
+        memory: &mut Stood,
+        ended: Rooted,
+    ) -> (Result<&'static str, Unloaded>, Vec<&'static str>) {
+        let loaded = load_after(16 * GIB, memory, Some(|| ended), |memory| {
+            memory.did.push("load");
+            Ok("the model")
+        });
+        (loaded, memory.did.clone())
+    }
+
     /// What having the machine make a 16 GiB model's room in `memory`
     /// gives where its making ends as `ended`, and whether it was asked.
-    fn roomed(memory: &mut Stood, ended: Rooted) -> (Result<(), Unloaded>, bool) {
+    fn roomed(memory: &mut Stood, ended: Rooted) -> (Result<bool, Unloaded>, bool) {
         let mut asked = false;
         let gave = roomed_by(16 * GIB, memory, || {
             asked = true;
@@ -503,7 +543,7 @@ mod tests {
     fn the_machine_is_asked_for_a_room_only_where_one_is_short_and_a_load_could_follow() {
         // Free already: the machine's cache is left where it is.
         let mut memory = Stood::with(17 * GIB, 0);
-        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(()), false));
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(false), false));
         // Too little available even were the room made: the gate turns
         // the load back before root is asked for anything.
         let mut memory = Stood::with(2 * GIB, 0);
@@ -518,7 +558,7 @@ mod tests {
         assert!(!asked, "root was asked for cache no load could follow");
         // Short of the room with enough available: asked.
         let mut memory = Stood::with(2 * GIB, 0);
-        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(()), true));
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(true), true));
     }
 
     #[test]
@@ -533,19 +573,54 @@ mod tests {
             roomed(&mut memory, Rooted::Spent(short())).0,
             Err(Unloaded::Spent(short()))
         );
-        // A machine that couldn't be asked turns nothing back, and the
-        // account's own asks and gates follow as they always did.
-        assert_eq!(roomed(&mut memory, Rooted::Unasked(short())).0, Ok(()));
-        // Nor does its word that the room is made load anything: the
-        // memory free is read after it, and it is as short as it was.
-        assert_eq!(roomed(&mut memory, Rooted::Made).0, Ok(()));
-        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
-        assert!(
-            matches!(loaded, Err(Unloaded::Short(_))),
-            "a model loaded on root's word with {} bytes free: {loaded:?}",
-            memory.free
+        // A machine that couldn't be asked, or that rests from a round
+        // another began, turns nothing back, and the account's own asks
+        // and gates follow as they always did.
+        for ended in [Rooted::Unasked(short()), Rooted::Rested(short())] {
+            let mut memory = Stood::with(15 * GIB, 4 * GIB);
+            let (loaded, did) = loaded_after(&mut memory, ended);
+            assert_eq!(loaded, Ok("the model"));
+            assert_eq!(
+                did.iter().filter(|did| **did == "ask").count(),
+                2,
+                "the account's groups weren't asked for the room: {did:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_machines_word_that_the_room_is_made_is_never_the_loads_leave() {
+        // Made, and the memory is free: the load follows.
+        let mut memory = Stood::with(17 * GIB, 0);
+        assert_eq!(
+            loaded_after(&mut memory, Rooted::Made).0,
+            Ok("the model"),
+            "a room free already wasn't loaded into"
         );
-        assert!(!did.contains(&"load"));
+        // Made by its word, and the memory free as short as it was: the
+        // gates read it themselves, no load is begun, and the wait is a
+        // spent round's, the machine's cache having gone for it.
+        let mut memory = Stood::with(2 * GIB, 0);
+        let (loaded, did) = loaded_after(&mut memory, Rooted::Made);
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Spent(
+                "the summarizer waits for 16384 MiB free to load its model into, and 2048 MiB \
+                 is, the 0 MiB of idle cache above the floors too little to make it, so none \
+                 is asked for; the machine's cache had been asked for its room"
+                    .to_owned()
+            ))
+        );
+        assert!(!did.contains(&"load"), "the load was begun: {did:?}");
+        // With no machine to ask, the same shortfall is only short.
+        let mut memory = Stood::with(2 * GIB, 0);
+        let unasked = load_after(16 * GIB, &mut memory, None::<fn() -> Rooted>, |_| {
+            Ok("the model")
+        });
+        assert!(
+            matches!(unasked, Err(Unloaded::Short(_))),
+            "a load no machine was asked for ended {unasked:?}"
+        );
     }
 
     #[test]
@@ -554,7 +629,7 @@ mod tests {
         memory.unread_free = Some((0, "meminfo is gone".to_owned()));
         let (gave, asked) = roomed(&mut memory, Rooted::Made);
         assert!(matches!(gave, Err(Unloaded::Failed(_))), "gave {gave:?}");
-        assert!(!asked);
+        assert!(!asked, "the machine was asked with the memory free unread");
     }
 
     #[test]

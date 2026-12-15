@@ -18,7 +18,12 @@
 # it keeps from the asking). It takes nothing from whoever connects but
 # the connection: the model whose room it makes is the one named here,
 # so nothing an account passes reaches root. The most a connection can
-# do is cost the machine its idle cache once in ten minutes.
+# do is cost the machine its idle cache once in ten minutes: a round's
+# time is kept as its first ask is made, one making runs at a time, and
+# connections past systemd's limit are slowed, the socket left taking
+# them. An account that connects every ten minutes costs the machine
+# that cache each time and no more; the summarizer, turned back for
+# another's round, asks its own groups as it did before this.
 {
   config,
   lib,
@@ -48,10 +53,10 @@ in
     default = pkgs.callPackage ./summarizer.nix { };
     defaultText = lib.literalExpression "pkgs.callPackage ./summarizer.nix { }";
     description = ''
-      The folder of the model whose room the machine makes: the
-      summarizer's own (summarizer.nix), which home.nix gives the
-      account's service. Its size is the room's, with a gibibyte to
-      spare. Only read where summarizerDevice names a device.
+      The folder of the summarizer's model (summarizer.nix), whose room
+      the machine makes and which home.nix gives the account's service
+      from here. Its size is the room's, with a gibibyte to spare. Only
+      read where summarizerDevice names a device.
     '';
   };
 
@@ -66,6 +71,10 @@ in
         # One making at a time: a second asker is hung up on, and asks its
         # account's own groups as on a machine with no such socket.
         MaxConnections = 1;
+        # A flood of connections meets systemd's limit on polling first,
+        # 150 in two seconds, which pauses the socket till they pass; its
+        # limit on activations, 200, which would fail the socket until it
+        # was started again, is then never reached.
         SocketMode = "0660";
         SocketGroup = "wheel";
       };

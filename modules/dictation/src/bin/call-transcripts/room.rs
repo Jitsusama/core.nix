@@ -34,15 +34,17 @@
 //! more than the step under way. A round that asked for cache is
 //! followed by none for ten minutes, whoever asks, since any program
 //! of the account's may connect and each round costs the machine its
-//! cache.
+//! cache: its time is kept as its first ask is made, so a round ended
+//! at its work rests the next as one that ended by itself does. One
+//! turned back for that rest is said as `rested`, and the summarizer
+//! then asks its own groups as on a machine with no such making.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
-
-use terminal_kit::Failure;
 
 use crate::ask::{self, Unloaded};
 use crate::freed::{self, GROUPS, Lists, Memory, Reclaimed};
@@ -67,6 +69,8 @@ pub enum Rooted {
     Short(String),
     /// It's short still, after the kernel took asks for it.
     Spent(String),
+    /// No round was begun, one that asked having ended too lately.
+    Rested(String),
     /// The machine wasn't asked, or didn't say how it ended.
     Unasked(String),
 }
@@ -78,6 +82,7 @@ impl Rooted {
             Self::Made => "made".to_owned(),
             Self::Short(why) | Self::Unasked(why) => format!("short {why}"),
             Self::Spent(why) => format!("spent {why}"),
+            Self::Rested(why) => format!("rested {why}"),
         }
     }
 
@@ -88,6 +93,7 @@ impl Rooted {
             Some(("made", "")) => Self::Made,
             Some(("short", why)) if !why.is_empty() => Self::Short(why.to_owned()),
             Some(("spent", why)) if !why.is_empty() => Self::Spent(why.to_owned()),
+            Some(("rested", why)) if !why.is_empty() => Self::Rested(why.to_owned()),
             Some(_) => Self::Unasked(
                 "the machine's making of its room ended without saying how".to_owned(),
             ),
@@ -127,16 +133,40 @@ pub struct Machine<W: Write> {
     lists: Lists,
     /// Whoever waits for the room, told of each ask before it is made.
     waits: W,
+    /// The file whose time says when a round last asked for cache,
+    /// until this round's first ask has written it.
+    stamp: Option<PathBuf>,
+    /// How often each group at the top of the tree had said its floors
+    /// were taken from, as last read; none before the first read.
+    floors: Option<BTreeMap<PathBuf, u64>>,
+    /// How often a floor has been taken from since the first read.
+    rose: u64,
 }
 
 impl<W: Write> Machine<W> {
-    /// The machine this runs on, for whoever `waits`.
-    fn here(waits: W) -> Self {
-        Self {
-            groups: PathBuf::from(GROUPS),
-            proc: PathBuf::from("/proc"),
-            lists: Lists::here(),
+    /// The machine this runs on, for whoever `waits`, its round's time
+    /// kept in `stamp`.
+    fn here(waits: W, stamp: &Path) -> Self {
+        Self::in_tree(
+            Path::new(GROUPS),
+            Path::new("/proc"),
+            Lists::here(),
             waits,
+            stamp,
+        )
+    }
+
+    /// A machine whose tree of groups is in `groups` and whose kernel
+    /// says its memory in `proc`, ranking pages by `lists`.
+    fn in_tree(groups: &Path, proc: &Path, lists: Lists, waits: W, stamp: &Path) -> Self {
+        Self {
+            groups: groups.to_owned(),
+            proc: proc.to_owned(),
+            lists,
+            waits,
+            stamp: Some(stamp.to_owned()),
+            floors: None,
+            rose: 0,
         }
     }
 }
@@ -164,16 +194,32 @@ impl<W: Write> Memory for Machine<W> {
         Ok(u64::MAX)
     }
 
-    /// How often a soft floor anywhere was taken from, by the count of
-    /// each group at the top of the tree, which takes in those inside
-    /// it; none where none of them says.
+    /// How often a soft floor anywhere has been taken from since this
+    /// was first read, by the count of each group at the top of the
+    /// tree, which takes in those inside it; none where none of them
+    /// says. Each group is held to its own count at the read before,
+    /// so one that ended between two reads hides no other's rise, and
+    /// one that began between them counts whole.
     fn taken(&mut self, _: &str) -> Option<u64> {
-        let counts: Vec<u64> = freed::inside(&self.groups)
+        let now: BTreeMap<PathBuf, u64> = freed::inside(&self.groups)
             .ok()?
-            .iter()
-            .filter_map(|group| freed::floor_taken_from(group).ok())
+            .into_iter()
+            .filter_map(|group| {
+                let count = freed::floor_taken_from(&group).ok()?;
+                Some((group, count))
+            })
             .collect();
-        (!counts.is_empty()).then(|| counts.iter().sum())
+        if now.is_empty() {
+            return None;
+        }
+        if let Some(before) = &self.floors {
+            self.rose += now
+                .iter()
+                .map(|(group, count)| count.saturating_sub(before.get(group).copied().unwrap_or(0)))
+                .sum::<u64>();
+        }
+        self.floors = Some(now);
+        Some(self.rose)
     }
 
     fn ask(&mut self, _: &str, bytes: u64) -> io::Result<()> {
@@ -181,6 +227,18 @@ impl<W: Write> Memory for Machine<W> {
         writeln!(self.waits, "asks for {} MiB", bytes >> 20)
             .and_then(|()| self.waits.flush())
             .map_err(|why| io::Error::new(why.kind(), "nobody waits for its room any more"))?;
+        // The round's time is kept before its first ask, not at its
+        // end: one ended at its work has cost the machine cache too. A
+        // round that can't be marked is said, and still made: the next
+        // is then held back by nothing.
+        if let Some(stamp) = self.stamp.take()
+            && let Err(why) = fs::write(&stamp, "")
+        {
+            eprintln!(
+                "call-transcripts: the round's time isn't kept in {}: {why}",
+                stamp.display()
+            );
+        }
         freed::asked_in(&self.groups, bytes)
     }
 
@@ -196,26 +254,12 @@ impl<W: Write> Memory for Machine<W> {
 /// Makes the room of the model in `dir` out of the machine's idle
 /// cache, for whoever is on this process's standing output, and says
 /// there how it ended. `stamp` is the file whose time says when a round
-/// last asked for cache.
-///
-/// # Errors
-///
-/// Never: a room it couldn't make is said on the connection, and the
-/// journal has why.
-pub fn serve(dir: &Path, stamp: &Path) -> Result<(), Failure> {
+/// last asked for cache. It fails in no way: a room it couldn't make is
+/// said on the connection, and the journal has why.
+pub fn serve(dir: &Path, stamp: &Path) {
     let ended = match ask::size_of(dir) {
-        Ok(size) => rested(stamp, SystemTime::now()).unwrap_or_else(|| {
-            let (ended, asked) = made(size, &mut Machine::here(io::stdout()));
-            // A round that can't be marked is said, and still answered:
-            // the next is then held back by nothing.
-            if let Some(why) = asked.then(|| fs::write(stamp, "")).and_then(Result::err) {
-                eprintln!(
-                    "call-transcripts: the round's time isn't kept in {}: {why}",
-                    stamp.display()
-                );
-            }
-            ended
-        }),
+        Ok(size) => rested(stamp, SystemTime::now())
+            .unwrap_or_else(|| made(size, &mut Machine::here(io::stdout(), stamp))),
         Err(why) => Rooted::Short(format!("its model's size isn't read: {why}")),
     };
     eprintln!(
@@ -224,11 +268,10 @@ pub fn serve(dir: &Path, stamp: &Path) -> Result<(), Failure> {
     );
     // Nobody left to hear it is no failure of the making.
     let _ = writeln!(io::stdout(), "{}", ended.line());
-    Ok(())
 }
 
-/// Why no round is begun at `now`, where one that asked for cache ended
-/// within [`REST`] of it by `stamp`'s time; none where none did, the
+/// Why no round is begun at `now`, where one asked for cache within
+/// [`REST`] of it by `stamp`'s time; none where none did, the
 /// stamp isn't there or its time can't be read.
 fn rested(stamp: &Path, now: SystemTime) -> Option<Rooted> {
     let asked = fs::metadata(stamp)
@@ -236,8 +279,8 @@ fn rested(stamp: &Path, now: SystemTime) -> Option<Rooted> {
         .ok()?;
     let ago = now.duration_since(asked).ok()?;
     (ago < REST).then(|| {
-        Rooted::Short(format!(
-            "a round of asks for its room ended {} s ago, and none is begun within {} min of one",
+        Rooted::Rested(format!(
+            "a round asked for its room {} s ago, and none is begun within {} min of one",
             ago.as_secs(),
             REST.as_secs() / 60
         ))
@@ -246,28 +289,27 @@ fn rested(stamp: &Path, now: SystemTime) -> Option<Rooted> {
 
 /// Makes a model of `size` bytes its room out of `memory`, as ask.rs
 /// makes one before a load and with its lines, and gives how that
-/// ended and whether the kernel took an ask.
-fn made(size: u64, memory: &mut dyn Memory) -> (Rooted, bool) {
+/// ended.
+fn made(size: u64, memory: &mut dyn Memory) -> Rooted {
     let unread = |why: String| Rooted::Short(format!("the memory free isn't read: {why}"));
     let room = size + ask::SPARE;
     let free = match memory.free() {
         Ok(free) => free,
-        Err(why) => return (unread(why), false),
+        Err(why) => return unread(why),
     };
     if free >= room {
         eprintln!("call-transcripts: {}", ask::room_free(room, free));
-        return (Rooted::Made, false);
+        return Rooted::Made;
     }
     if let Err(short) = ask::within_reach(size, free, memory) {
-        return (turned_back(short), false);
+        return turned_back(short);
     }
     let asked = ask::make_room(room, free, memory);
-    let ended = match memory.free() {
+    match memory.free() {
         Ok(free) if free >= size => Rooted::Made,
         Ok(free) => turned_back(ask::short_of_the_model(size, free, asked)),
         Err(why) => unread(why),
-    };
-    (ended, asked)
+    }
 }
 
 /// How a making ended that ask.rs's gates turned back as `unloaded`.
@@ -314,14 +356,10 @@ mod tests {
     }
 
     /// The machine whose tree of groups is in `dir`, ranked by the
-    /// older lists, with whoever `waits`.
+    /// older lists, with whoever `waits`, its round's time kept in
+    /// `asked` there.
     fn machine_in<W: Write>(dir: &Path, waits: W) -> Machine<W> {
-        Machine {
-            groups: dir.to_owned(),
-            proc: dir.to_owned(),
-            lists: Lists::Older,
-            waits,
-        }
+        Machine::in_tree(dir, dir, Lists::Older, waits, &dir.join("asked"))
     }
 
     #[test]
@@ -361,12 +399,33 @@ mod tests {
         stat(dir.path(), 0);
         let mut machine = machine_in(dir.path(), Vec::new());
         assert_eq!(machine.taken(MACHINE), None, "no group said a count");
-        group(&dir.path().join("user.slice"), 0, 0, 0, 3);
-        group(&dir.path().join("system.slice"), 0, 0, 0, 4);
+        let (user, system) = (
+            dir.path().join("user.slice"),
+            dir.path().join("system.slice"),
+        );
+        group(&user, 0, 0, 0, 3);
+        group(&system, 0, 0, 0, 4);
         // One that doesn't count its floor hides no other's count.
         fs::create_dir(dir.path().join("init.scope")).unwrap();
         fs::write(dir.path().join("init.scope").join("memory.current"), "0\n").unwrap();
-        assert_eq!(machine.taken(MACHINE), Some(7));
+        assert_eq!(
+            machine.taken(MACHINE),
+            Some(0),
+            "what was taken before this round was counted against it"
+        );
+        group(&user, 0, 0, 0, 5);
+        assert_eq!(machine.taken(MACHINE), Some(2));
+        // A group that ended since, its count gone with it, hides no
+        // other's rise; one that began since counts whole.
+        fs::remove_dir_all(&system).unwrap();
+        group(&user, 0, 0, 0, 6);
+        assert_eq!(
+            machine.taken(MACHINE),
+            Some(3),
+            "a group's end hid a floor taken from in another"
+        );
+        group(&dir.path().join("filler.slice"), 0, 0, 0, 1);
+        assert_eq!(machine.taken(MACHINE), Some(4));
     }
 
     #[test]
@@ -374,11 +433,26 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("memory.reclaim"), "").unwrap();
         let mut machine = machine_in(dir.path(), Vec::new());
+        let stamp = dir.path().join("asked");
+        assert!(!stamp.exists(), "a round was marked with nothing asked");
         machine.ask(MACHINE, 3 * GIB).unwrap();
         assert_eq!(machine.waits, b"asks for 3072 MiB\n");
         assert_eq!(
             fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
             format!("{} swappiness=0", 3 * GIB)
+        );
+        // The round is marked as its first ask is made: one ended at
+        // its work a moment later still rests the next.
+        let first = fs::metadata(&stamp)
+            .expect("the first ask left the round unmarked")
+            .modified()
+            .unwrap();
+        assert_eq!(
+            rested(&stamp, first + Duration::from_secs(1)),
+            Some(Rooted::Rested(
+                "a round asked for its room 1 s ago, and none is begun within 10 min of one"
+                    .to_owned()
+            ))
         );
     }
 
@@ -409,28 +483,30 @@ mod tests {
             "",
             "the machine's cache was asked for with nobody waiting for the room"
         );
-        // And the making ends there, short, with no ask counted.
-        let (ended, asked) = made(4 * GIB, &mut machine);
+        // And the making ends there, short, its round unmarked.
+        let ended = made(4 * GIB, &mut machine);
         assert!(
             matches!(ended, Rooted::Short(_)),
             "ended otherwise: {ended:?}"
         );
-        assert!(!asked, "an ask nobody heard was counted as taken");
+        assert!(
+            !dir.path().join("asked").exists(),
+            "an ask nobody heard marked a round"
+        );
     }
 
     #[test]
     fn a_room_free_already_is_made_with_nothing_asked() {
         let mut memory = Stood::with(18 * GIB, 0);
-        assert_eq!(made(16 * GIB, &mut memory), (Rooted::Made, false));
-        assert!(memory.asked.is_empty());
+        assert_eq!(made(16 * GIB, &mut memory), Rooted::Made);
+        assert_eq!(memory.asked, [] as [u64; 0]);
     }
 
     #[test]
     fn a_room_the_machines_idle_cache_cant_reach_is_short_with_nothing_asked() {
         let mut memory = Stood::with(2 * GIB, 13 * GIB);
-        let (ended, asked) = made(16 * GIB, &mut memory);
         assert_eq!(
-            ended,
+            made(16 * GIB, &mut memory),
             Rooted::Short(
                 "the summarizer waits for 16384 MiB free to load its model into, and 2048 MiB \
                  is, the 13312 MiB of idle cache above the floors too little to make it, so \
@@ -438,7 +514,6 @@ mod tests {
                     .to_owned()
             )
         );
-        assert!(!asked);
         assert!(
             memory.asked.is_empty(),
             "cache was asked for a room out of reach"
@@ -448,7 +523,7 @@ mod tests {
     #[test]
     fn a_room_the_asks_make_is_made_and_one_they_leave_short_is_spent() {
         let mut memory = Stood::with(2 * GIB, 20 * GIB);
-        assert_eq!(made(16 * GIB, &mut memory), (Rooted::Made, true));
+        assert_eq!(made(16 * GIB, &mut memory), Rooted::Made);
         assert_eq!(
             memory.free,
             17 * GIB,
@@ -457,16 +532,14 @@ mod tests {
         // The cache says it's there, and three steps of it are given.
         let mut memory = Stood::with(2 * GIB, 20 * GIB);
         memory.gives = 3 * GIB;
-        let (ended, asked) = made(16 * GIB, &mut memory);
         assert_eq!(
-            ended,
+            made(16 * GIB, &mut memory),
             Rooted::Spent(
                 "the summarizer waits for 16384 MiB free to load its model into, and 5120 MiB \
                  is after its room's asks"
                     .to_owned()
             )
         );
-        assert!(asked);
     }
 
     #[test]
@@ -475,10 +548,7 @@ mod tests {
         memory.unread_free = Some((0, "meminfo is gone".to_owned()));
         assert_eq!(
             made(16 * GIB, &mut memory),
-            (
-                Rooted::Short("the memory free isn't read: meminfo is gone".to_owned()),
-                false
-            )
+            Rooted::Short("the memory free isn't read: meminfo is gone".to_owned())
         );
     }
 
@@ -488,6 +558,7 @@ mod tests {
             Rooted::Made,
             Rooted::Short("it waits for 3 MiB".to_owned()),
             Rooted::Spent("it waits for 3 MiB after its room's asks".to_owned()),
+            Rooted::Rested("a round asked 3 s ago".to_owned()),
         ] {
             assert_eq!(Rooted::said_as(Some(&ended.line())), ended);
         }
@@ -503,7 +574,10 @@ mod tests {
                 "{last:?} was read as an ending"
             );
         }
-        assert!(matches!(Rooted::said_as(None), Rooted::Unasked(_)));
+        assert!(
+            matches!(Rooted::said_as(None), Rooted::Unasked(_)),
+            "no line at all was read as an ending"
+        );
     }
 
     #[test]
@@ -520,9 +594,8 @@ mod tests {
         let asked = fs::metadata(&stamp).unwrap().modified().unwrap();
         assert_eq!(
             rested(&stamp, asked + Duration::from_secs(599)),
-            Some(Rooted::Short(
-                "a round of asks for its room ended 599 s ago, and none is begun within 10 \
-                 min of one"
+            Some(Rooted::Rested(
+                "a round asked for its room 599 s ago, and none is begun within 10 min of one"
                     .to_owned()
             ))
         );
@@ -561,8 +634,13 @@ mod tests {
             Rooted::Short("it waits".to_owned())
         );
         // A making that died mid-round says no ending.
-        assert!(matches!(heard("asks for 1024 MiB\n"), Rooted::Unasked(_)));
-        assert!(matches!(heard(""), Rooted::Unasked(_)));
+        for cut_off in ["asks for 1024 MiB\n", ""] {
+            let ended = heard(cut_off);
+            assert!(
+                matches!(ended, Rooted::Unasked(_)),
+                "{cut_off:?} was heard as {ended:?}"
+            );
+        }
     }
 
     #[test]
