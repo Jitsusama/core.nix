@@ -515,7 +515,7 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let rent = survey
         .rent
         .and_then(|rent| rent.machine(survey::name_of(machine)));
-    let rent = rent.and_then(|rent| rent.an_hour(spoken, stood.reached()));
+    let rent = rent.and_then(|rent| rent.an_hour(spoken, survey::runs(machine)));
     let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
         let hue = if stood.holds() > 0 { "alert" } else { "muted" };

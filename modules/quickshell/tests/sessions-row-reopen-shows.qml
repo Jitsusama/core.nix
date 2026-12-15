@@ -28,8 +28,10 @@ pragma ComponentBehavior: Bound
 // as it did. A session he starts on a quest, his words carried to a new
 // one and a closed one resumed take the same road, the first two under
 // an id the shell mints, each saying which act it was for; words told
-// to a program of its own still open a window. It exits 0 once that
-// holds, and otherwise 1, saying what didn't. The check reads what the
+// to a program of its own still open a window. The road waits for a
+// switch of the shell's that is off as it begins: until a step turns
+// it on a row's Reopen and a start each open a window of its own. It
+// exits 0 once that holds, and otherwise 1, saying what didn't. The check reads what the
 // shell wrote for the lines of each end.
 import qs
 import Quickshell
@@ -187,8 +189,22 @@ ShellRoot {
     // with no `id` its session is the one the shell minted, which
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
+        // The road's switch is off as the shell begins, an Ostiole
+        // installed: each press opens a window of its own, as it did.
+        { path: "a row reopened before the road's switch is on",
+            id: "s-off", address: "",
+            meant: () => ({ raised: [], begun: ["a window of its own"],
+                said: ["resumed session s-off", "joined session s-off held as h-row"],
+                shows: [], due: [] }) },
+        { path: "a session started before the road's switch is on", address: "",
+            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
+            meant: () => ({ raised: [], begun: ["a window of its own"],
+                said: ["started a session on QEST-KEEL"], shows: [], due: [] }) },
         { path: "a row reopened with two ostioles open, neither on its cell",
             id: "s-one", address: "ROWONE",
+            sets: () => {
+                Sessions.ostioleStarts = true;
+            },
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },

@@ -972,7 +972,11 @@ way. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over
-it; what it cost today and this month stay as rent says them. Where
+it; and one the node says is stopped or released that rent last saw
+running says "…" the same, its listed rate a running machine's. Of one
+out of reach the node says neither, and rent's word stands. What it
+cost today and this month stay as rent says them, and on its page the
+withheld mark gives way first where the row is short of room. Where
 spend-watch marks a rate as leaving out something its table has no
 rate for (`rent.unpriced` true for the whole, a machine's own
 `unpriced` for its row), the figure is a floor and wears a plus,
@@ -1300,7 +1304,8 @@ cadence, Spec while unread, and Asked For while unread or said as a
 floor, serve a drawer and Peek whose facts say which source is short,
 one fact for each, named by the source. Cadence says "not answering"
 where no headline of that place is in hand, and "not read yet" where
-cadence answers and says the place unread or its reading ran out,
+cadence answers and doesn't say the place read (`unread` false, as
+its check reads it) or its reading ran out,
 with cadence's own `why` after a dot where it gives one ("not read
 yet · failed") and, once a reading's last second has passed, a fact
 Since with that second as `{"as": "moment", "at": ms}`, kept for as

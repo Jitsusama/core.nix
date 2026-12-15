@@ -44,8 +44,7 @@
       const { x, y, width, height } = element.getBoundingClientRect();
       return { left: x + scrollX, top: y + scrollY, width, height };
     }
-    let left = 0;
-    let top = 0;
+    let [left, top] = [0, 0];
     for (let at = element; at !== null; at = at.offsetParent) {
       const counted = at === element || at === page.body;
       left += at.offsetLeft + (counted ? 0 : at.clientLeft);
@@ -211,7 +210,7 @@
       } else if (child.matches(pictures) || (inLine && !blocky(child)) || box.width <= 1) {
         // A mark, a run of words in a line, or what is kept for a screen reader.
       } else if (button(child) && !opened.has(child)) {
-        block("a frame", framed(child) ? box : contentOf(child));
+        block("a frame", framed(child) || painted(style) ? box : contentOf(child));
       } else if (table || (scrolling && tabled(child))) {
         block("a table");
       } else if (scrolling) {
@@ -277,13 +276,13 @@
   // What one line draws: words' own two ends, unless they stand beside
   // a drawing in one block, and the box of a button or a chip. A button
   // is a control that holds one line and no block, whatever lays out its
-  // mark and its label, and one that draws no frame is read inside its
-  // padding, where they stand. A chip is a frame that holds the same and
-  // is as wide as it would be left to itself and no wider, its mark
-  // counted: a framed note set to a width of its own, a least one too,
-  // is a frame, however short its line. The width a box would take is
-  // asked of the browser through its style, with no motion to wait out,
-  // and the style is put back to the letter.
+  // mark and its label, and one that draws no frame, a picture behind
+  // it and an outline counted as one, is read inside its padding, where
+  // they stand. A chip is a frame that holds the same and is as wide as
+  // it would be left to itself and no wider, its mark counted: a framed
+  // note set to a width of its own, a least one too, is a frame. The
+  // width a box would take is asked of the browser through its style, and
+  // the style is put back to the letter, with no motion begun either way.
   const controls = "a, button, summary, label";
   const bare = (element) => {
     const held = [];
@@ -291,14 +290,15 @@
     return held.every((one) => one.own !== undefined) && lineOf(element) !== undefined;
   };
   const button = (element) => element.matches(controls) && bare(element);
-  const free = { transition: "none", "inline-size": "max-content", "min-inline-size": "0" };
+  const painted = (style) => style.backgroundImage !== "none" || style.outlineStyle !== "none";
+  const free = ["transition: none", "inline-size: max-content", "min-inline-size: 0"];
   const hugs = (element, box) => {
     const was = element.getAttribute("style");
-    for (const [name, value] of Object.entries(free)) {
-      element.style.setProperty(name, value, "important");
-    }
+    element.style.cssText += free.map((one) => `;${one} !important`).join("");
     const alone = element.offsetWidth;
     element.style.cssText = was ?? "";
+    element.style.setProperty("transition", "none", "important");
+    element.getBoundingClientRect();
     if (was !== null) {
       element.setAttribute("style", was);
     } else if (element.hasAttribute("style")) {
@@ -324,7 +324,7 @@
   // words may run across the whole of what holds the column.
   const off = new Map();
   const noted = (lines, line) => lines.set(line, (lines.get(line) ?? 0) + 1);
-  const judge = (found, column, { whole, where, cure }) => {
+  const judge = (found, column, { whole, where, cure, tracks = [] }) => {
     const columnRight = column.left + column.width;
     const near = (one, other) => Math.abs(one - other) <= slack;
     const centred = ({ element, kind, box }) =>
@@ -334,12 +334,12 @@
       near(box.left + box.width / 2, column.left + column.width / 2);
     const aLine = (one) => {
       const line = drawn(one);
+      const edge = (at) => near(line.left, at.left) || near(line.right, at.left + at.width);
       return (
         line !== undefined &&
         line.left >= column.left - slack &&
         line.right <= columnRight + slack &&
-        (near(line.left, column.left) ||
-          near(line.right, columnRight) ||
+        ([column, ...tracks].some(edge) ||
           near((line.left + line.right) / 2, column.left + column.width / 2))
       );
     };
@@ -387,26 +387,28 @@
   // lays its own out side by side. The cells that stand alone in their
   // lines are stacked as a page's blocks are, and share one column: one
   // pair side by side frees no page laid out in a grid from the rule. A
-  // button or a chip alone in its line chooses no column of that stack,
-  // as buttons that wrap one to a line choose none: it is a line on the
-  // stack's column, or on the row's own edges where nothing else stacks.
-  // What is not words may run across the whole of such a box.
+  // button or a chip alone in its line chooses no column of that stack:
+  // it is a line on that column, or on the row's own edges where nothing
+  // else stacks, and a line may begin or end where a cell beside another,
+  // or a block in one, does. What is not words may run across such a box.
   const holds = { "a frame": "the frame", "a part that scrolls": "the part that scrolls" };
   const inner = "set every block inside it on that column, or across the whole of it";
   const insideOf = (name) => `the column inside ${name} it is in`;
   const rowsOf = (one) => {
     const lines = linesOf(one.element);
     const beside = [].concat(...lines.filter((cells) => cells.length > 1));
+    const tracks = [];
     const scopes = beside.map((cell) => {
       const held = [];
       walk([cell], one.frames && holdsMost(cell), held);
+      tracks.push(laid(cell), ...held.map((each) => each.box));
       return { box: cell, held, where: insideOf("the cell") };
     });
     const stacked = [];
     const alone = [].concat(...lines.filter((cells) => cells.length === 1));
     walk(alone, one.frames && holdsMost(one.element), stacked);
     const where = "the column of the blocks stacked with it";
-    return [...scopes, { box: one.element, held: stacked, where, stack: true }];
+    return [...scopes, { box: one.element, held: stacked, where, tracks }];
   };
   const heldIn = (one) => {
     if (one.kind === row || (one.kind in holds && sideBySide(one.element))) {
@@ -425,15 +427,15 @@
       if (one.kind === row) {
         filled(one);
       }
-      for (const { box, held, where, stack } of heldIn(one)) {
-        const lone = stack && held.length > 0 ? contentOf(box) : undefined;
-        const column = columnOf(stack ? held.filter((each) => !chip(each)) : held) ?? lone;
+      for (const { box, held, where, tracks } of heldIn(one)) {
+        const lone = tracks && held.length > 0 ? contentOf(box) : undefined;
+        const column = columnOf(tracks ? held.filter((each) => !chip(each)) : held) ?? lone;
         const edges = inside(box);
         const whole = (each) =>
           each.box.left <= edges.left + slack &&
           each.box.left + each.box.width >= edges.left + edges.width - slack;
         if (column !== undefined) {
-          judge(held, column, { whole, where, cure: inner });
+          judge(held, column, { whole, where, cure: inner, tracks });
         }
         within(held);
       }

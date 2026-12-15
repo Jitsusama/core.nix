@@ -55,8 +55,36 @@ fn picking(network: &Network, device: &Device) -> String {
         .clone()
 }
 
-/// `find_at` as of the record's own read, for the tests.
-#[cfg(test)]
+/// The widest name a line to type names a device by, in cells: wider,
+/// and the line no longer sits beside its label on an 80-cell page, so
+/// the page would break it across rows or shorten it, and neither finds
+/// the device again.
+const NAMED_UP_TO: usize = 32;
+
+/// The word a line to type names `device` by, so the line finds it again:
+/// its name, where `find_at` takes that name back to this very device and
+/// the name draws as written, short enough to sit on one row, and isn't
+/// read as an option; otherwise the word that picks it out of several.
+/// A name two devices share, one spelling another device's id or
+/// address, one opening with a hyphen or holding a character the pen
+/// drops, each falls back, so a line handed on reaches this device and
+/// no other. A page narrower than about 40 cells still breaks the line.
+#[must_use]
+pub fn naming(network: &Network, device: &Device) -> String {
+    let name = device.name.as_str();
+    let finds = find(network, name).is_ok_and(|found| found.id == device.id);
+    let quoted = terminal_kit::failure::shell_word(name);
+    let draws = terminal_kit::layout::typed(&quoted).is_some();
+    let fits = terminal_kit::layout::width(&quoted) <= NAMED_UP_TO;
+    if finds && draws && fits && !name.starts_with('-') {
+        name.to_owned()
+    } else {
+        picking(network, device)
+    }
+}
+
+/// `find_at` as of the record's own read: a line's word as a reader
+/// would run it now, and the tests'.
 pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure> {
     find_at(network, word, network.collected_at)
 }
