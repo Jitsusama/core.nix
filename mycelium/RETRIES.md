@@ -1357,7 +1357,12 @@ what one ask may hold, and for how long.
    name the count and never waits, so agents that all ask at once
    refuse one another and take no turn of the person's. An ask
    over a link holds its session's turn up to 385 s as item 2
-   says, and none of the node's. ITS COST: four asks by sessions
+   says, and none of the node's. A session that asks at the worker
+   socket (`src/node/worker/entries.rs`) is counted as the session
+   its hold is proved for and takes these same turns; the node's
+   log says a line of each ask begun there about once a minute
+   (`TOLD_AGAIN` in `src/node/worker/reads.rs`) and none of one
+   refused. ITS COST: four asks by sessions
    that a machine's reader took and never answered refuse every
    other session's read of that machine for up to 330 s, and never
    the person's. NOTHING ASKS AGAIN YET: no tool asks a node for a
