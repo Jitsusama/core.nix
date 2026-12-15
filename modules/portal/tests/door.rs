@@ -203,7 +203,7 @@ fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
     ]
     .into_iter()
     .chain(with.iter().copied())
-    .chain(["gate"])
+    .chain(["GATE01"])
     .map(str::to_owned)
     .collect();
     let size = Size {
@@ -296,10 +296,10 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
 }
 
 // A show asked of a portal that still waited for its cell was let
-// go, and its caller told so at once however often it asked again:
-// his launcher's Go To on a cell whose window was still coming.
+// go, or kept until its caller had given up, so his launcher's Go
+// To on a cell whose window was still coming opened a second one.
 #[test]
-fn a_portal_still_waiting_for_its_cell_keeps_the_show_its_door_is_asked_for() {
+fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_it() {
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let node = start(json!([]), session);
@@ -322,27 +322,24 @@ fn a_portal_still_waiting_for_its_cell_keeps_the_show_its_door_is_asked_for() {
         }
         std::thread::sleep(Duration::from_millis(20));
     };
-    let caller = {
-        let runtime = runtime.clone();
-        std::thread::spawn(move || asks(&runtime, &["--to", &door, "GATE01"], None))
-    };
-    // One let go is told so at once: this one is held still as
-    // its cell comes to the node.
-    std::thread::sleep(Duration::from_millis(300));
+    // Its node holds no cell yet and none comes while it is asked,
+    // so what its callers are told is the wait's own answer.
+    let asked = Timed::start();
+    let (_, code, said) = asks(&runtime, &["--to", &door, "GATE01"], None);
+    assert_eq!(code, Some(0), "the cell it waits for: {said}");
+    let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
+    assert_eq!(code, Some(69), "a cell it doesn't wait for: {said}");
     assert!(
-        !caller.is_finished(),
-        "a show asked of a wait was answered before its cell was there"
+        said.contains("let the ask go unheard"),
+        "a show of another cell wasn't let go: {said}"
     );
-    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "quiet");
-    node.say
-        .send(json!({"changed": [gate]}))
-        .expect("the stand-in hears");
-    let (_, code, said) = caller.join().expect("its caller ends");
+    // Each was told as it asked, and neither after the five
+    // seconds a caller gives a window that says nothing.
     assert!(
-        !said.contains("let the ask go unheard"),
-        "a show asked of a wait was let go: {said}"
+        asked.within(portal::door::PATIENCE),
+        "a caller was held: the two {}",
+        asked.said(portal::door::PATIENCE)
     );
-    assert_eq!(code, Some(0), "its caller wasn't told it is shown: {said}");
 }
 
 /// A portal begun on the gate, against a node standing in that
