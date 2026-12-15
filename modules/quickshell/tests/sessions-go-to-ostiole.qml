@@ -186,13 +186,14 @@ ShellRoot {
     property int asksFor: 0
     // Lays his keys: in use, a key of his come now and the press standing
     // laid as made five seconds ago, so no clock is waited on for the key
-    // to read as since it; or still and never used, as such a step ends.
+    // to read as since it; or heard of and long still, as such a step
+    // ends, since nothing ever heard of them reads as keys in use.
     function keysLaid(inUse) {
         if (inUse)
             Sessions.ostiolePress.at = Date.now() - 5000;
         Sessions.keysInUse = inUse;
         if (!inUse)
-            Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
+            Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     }
     // An ask the address kept back, held here while the rest are answered,
     // and how the shell shows a cell, kept while a step stands in for it.
