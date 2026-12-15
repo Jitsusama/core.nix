@@ -125,6 +125,7 @@ mod tests {
             ("http://sites.localhost:8484/tern#a\\b", "a backslash later"),
             ("http://sites.localhost:8484/a b", "a space"),
             ("http://sites.localhost:8484/a\u{7}b", "a control"),
+            ("http://sites.localhost:8484/a\u{feff}b", "a mark unseen"),
         ] {
             assert_eq!(on_the_web("page", target), None, "{why}: {target:?}");
         }
