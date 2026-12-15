@@ -185,14 +185,21 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Keeps that a look's session was told he saw it, by what it
-    /// was told: the node lists the look until its session has
+    /// Keeps that a look's session is told he saw it, by what it
+    /// is told: the node lists the look until its session has
     /// heard, and neither coming to its cell again before then nor
     /// the pair that opens it tells it more.
     fn told_once(&mut self, told: answer::Answer) {
         let all = &mut self.beheld.told;
         all.push(told);
         all.drain(..all.len().saturating_sub(TOLD));
+    }
+
+    /// Forgets that a look's session is told he saw it: what the
+    /// pair handed over opened nothing, or nothing was there to
+    /// tell it, so the pair pressed again tells it yet.
+    fn tells_yet(&mut self, told: &answer::Answer) {
+        self.beheld.told.retain(|kept| kept != told);
     }
 
     /// Asks the node what its sessions point him at, as a key of
@@ -310,17 +317,19 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec![none, ":Looks lists them".to_owned()]);
             return;
         };
-        // Its session is told he saw it once: told already, or
-        // waiting on an opening to be, the pair tells it no more.
-        let waits = |answer: &answer::Answer| {
-            let same = |tell: &Tell| tell.answer == *answer;
-            let waiting = |(_, tell): &(String, Option<Tell>)| tell.as_ref().is_some_and(same);
-            self.beheld.told.contains(answer) || self.lowering.iter().any(waiting)
-        };
-        if look.answer.as_ref().is_some_and(waits) {
+        // Its session is told he saw it once: told already, or to
+        // be once a page the pair handed over has opened, the pair
+        // tells it no more. Return on its row keeps no such word,
+        // and tells at each opening.
+        let told = |answer: &answer::Answer| self.beheld.told.contains(answer);
+        if look.answer.as_ref().is_some_and(told) {
             look.answer = None;
         }
+        let waited = self.lowering.len();
         self.points(&look);
+        if let Some(answer) = look.answer.filter(|_| self.lowering.len() > waited) {
+            self.told_once(answer);
+        }
     }
 
     /// Tells the session of each look on rows of the finder's list,
@@ -563,8 +572,8 @@ impl<Out: Write> Window<Out> {
                 let told = seen.map(|tell| {
                     let (by, answer) = (tell.by.clone(), tell.answer.clone());
                     let sent = self.lowers.send(tell).is_ok();
-                    if sent {
-                        self.told_once(answer);
+                    if !sent {
+                        self.tells_yet(&answer);
                     }
                     (by, sent)
                 });
@@ -576,6 +585,10 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Err(why) => {
+                // Nothing opened, so nobody is told: the pair may.
+                if let Some(tell) = seen {
+                    self.tells_yet(&tell.answer);
+                }
                 let failed = format!("couldn't open it: {why}");
                 let told = pressed.zip(opened.code);
                 let told = told.map(|(pressed, code)| self.tells_unopened(pressed, code));
