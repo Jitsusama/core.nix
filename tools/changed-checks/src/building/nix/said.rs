@@ -135,6 +135,23 @@ mod tests {
         }
     }
 
+    // The line that names every word that failed ends ` failed`. A
+    // builder's hook opens a line of its own in the same words and goes
+    // on to say why, which is a reason this doesn't read.
+    #[test]
+    fn a_line_that_only_opens_as_the_closing_one_leaves_nothing_red() {
+        let reason = "  Reason: builder failed with exit code 1.";
+        let closing = "error: build of '/nix/store/abc-check.drv^*' failed";
+        assert!(said(&[RED, reason, closing]).red().is_some());
+        for error in [
+            "error: build of '/nix/store/abc-dep.drv' on 'ssh-ng://builder' failed: timed out",
+            "error: build of '/nix/store/abc-dep.drv^*' failed: no space left",
+            "error: build of something else failed",
+        ] {
+            assert_eq!(said(&[RED, reason, error]).red(), None, "{error}");
+        }
+    }
+
     #[test]
     fn what_nix_began_to_build_is_kept_and_a_builders_own_line_is_not() {
         let said = said(&[
