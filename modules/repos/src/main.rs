@@ -263,7 +263,8 @@ fn seen_file(home: Option<&Path>) -> Result<PathBuf, Failure> {
 }
 
 /// Asks GitHub, through the machine's broker, after each repository's open
-/// changes, and keeps what it saw, written whole or not at all.
+/// changes, and keeps what it saw, written whole or not at all, each
+/// repository it couldn't read dated from the refresh kept before it.
 fn refresh(home: Option<&Path>, now: u64) -> Result<Seen, Failure> {
     let unreached =
         |why: String| Failure::new(Exit::Unavailable, "repos couldn't ask GitHub").because(why);
@@ -293,6 +294,7 @@ fn refresh(home: Option<&Path>, now: u64) -> Result<Seen, Failure> {
         |token, query| github::post(github::GRAPHQL, token, query),
     ));
     let file = seen_file(home)?;
+    seen.date_unread(github::kept_seen(&file).as_ref());
     github::keep_marked(&file, &mut seen, login().as_deref()).map_err(|why| {
         Failure::new(Exit::Failed, "repos couldn't keep what GitHub holds")
             .because(format!("{}: {why}", file.display()))
