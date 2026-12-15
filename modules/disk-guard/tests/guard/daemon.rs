@@ -5822,16 +5822,17 @@ fn a_runaway_is_frozen_at_the_first_of_its_files_on_the_full_disk() {
 /// `scratch` and the one beside it `beside`, and a runaway with
 /// three files open, the look of each answered as on the lower
 /// numbered of the two where `lower` says so of how many looks
-/// came before it. Answers how many disks the guard keeps, whether
-/// the runaway is frozen for the disk beside, none where it isn't
+/// came before it. Answers how many disks the guard keeps, which
+/// folder's disk the runaway is frozen for, none where it isn't
 /// frozen, and how many of its files were looked up.
 fn frozen_between(
     (scratch, beside): (u64, u64),
     lower: fn(usize) -> bool,
-) -> (usize, Option<bool>, usize) {
+) -> (usize, Option<&'static str>, usize) {
     let home = Home::new();
     let manager = Manager::default();
     let folders = (home.root.join("scratch"), home.root.join("other"));
+    let named = folders.clone();
     fs::create_dir_all(&folders.0).unwrap();
     fs::create_dir_all(&folders.1).unwrap();
     let config = Config::parse(&format!(
@@ -5852,7 +5853,7 @@ fn frozen_between(
         crate::procs::link(&proc, more, filling.to_str().unwrap());
     }
     let (looks, files) = (FileLooks::default(), proc.join("700/fd"));
-    let (looked, other) = (looks.clone(), folders.1.clone());
+    let looked = looks.clone();
     guard.lookup_with(std::sync::Arc::new(move |path| {
         if path.starts_with(&files) {
             let mut looked = looked.lock().unwrap();
@@ -5871,7 +5872,11 @@ fn frozen_between(
     let status = home.status();
     let disks = status["filesystems"].as_array().unwrap().len();
     let frozen = status["frozen"][0]["path"].as_str();
-    let frozen = frozen.map(|path| Path::new(path) == other);
+    let frozen = frozen.map(|path| match Path::new(path) {
+        path if path == named.0 => "scratch",
+        path if path == named.1 => "other",
+        _ => "neither",
+    });
     (disks, frozen, looks.lock().unwrap().len())
 }
 
@@ -5896,8 +5901,16 @@ fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
     assert_eq!(
         read,
         [
-            [(2, Some(false), 2), (2, Some(false), 1), (2, Some(true), 3)],
-            [(2, Some(true), 2), (2, Some(true), 1), (2, Some(false), 3)]
+            [
+                (2, Some("scratch"), 2),
+                (2, Some("scratch"), 1),
+                (2, Some("other"), 3)
+            ],
+            [
+                (2, Some("other"), 2),
+                (2, Some("other"), 1),
+                (2, Some("scratch"), 3)
+            ]
         ],
         "of two disks full with nothing left, a runaway whose first file walked is \
          on the later and the rest on the first wasn't frozen for the first at its \
