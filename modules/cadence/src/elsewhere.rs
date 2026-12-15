@@ -108,11 +108,14 @@ pub fn failing_elsewhere(answer: &str, this: &str) -> Vec<Failing> {
 /// or one of a machine that is off.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Crowded {
+    /// Its name as its row says it; empty where it says none that
+    /// reads, which is no other row's machine.
     pub machine: String,
     /// What it's over, as its node says: `cpu`, `memory`, `io`.
     pub over: Vec<String>,
     /// The machines of its realm over nothing that take builds or VM
-    /// tests, but one that is off, which is no room.
+    /// tests, but one that is off, which is no room; one whose row
+    /// says no name that reads by an empty name (round 000513, F1).
     pub roomy: Vec<String>,
     /// How many programs its node says it holds running; none where it
     /// doesn't say so as a whole number, as a node from before `holds`
@@ -282,7 +285,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
         .iter()
         .filter(|m| m["room"]["over"].is_array() && words(&m["room"]["over"]).is_empty())
         .filter(|m| takes(&m["room"]) && !not_of_now(m).0)
-        .filter_map(|m| m["name"].as_str().map(str::to_owned))
+        .map(|m| m["name"].as_str().unwrap_or_default().to_owned())
         .collect();
     Some(
         machines
@@ -369,32 +372,6 @@ mod tests {
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
              no work was counted as room"
-        );
-    }
-
-    /// A machine with room whose row says no name that reads is room
-    /// still, as one over its room with no such name is named still:
-    /// left out, a realm whose only room it was read as one with none,
-    /// and a machine over its room there was said to crowd nothing
-    /// (round 000513, F1, F6, F12, F18).
-    #[test]
-    fn a_machine_with_room_that_says_no_name_is_room_still() {
-        let read = |name: &str| {
-            let answer = format!(
-                r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
-                machine("laptop", r#""cpu""#, 0),
-                machine("x", "", 4).replace(r#""name":"x""#, name),
-            );
-            let rows = crowded(&answer).unwrap_or_default();
-            rows.iter()
-                .map(|row| (row.crowds(), row.roomy.clone()))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            [r#""name":null"#, r#""name":7"#, r#""nome":"x""#].map(read),
-            [(); 3].map(|()| vec![(true, vec![String::new()])]),
-            "a machine with room whose name is null, a number or not said wasn't \
-             counted as room, so the one over its room beside it crowded nothing"
         );
     }
 
@@ -815,5 +792,7 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod room_tests;
 #[cfg(test)]
 mod stop_tests;
