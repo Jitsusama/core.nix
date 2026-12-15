@@ -138,6 +138,11 @@ export interface HeldRow {
 	readonly more?: string;
 	/** What the answer that leaves it undone is called, where it has a name of its own. */
 	readonly leave?: string;
+	/**
+	 * Why it is held, as the words that follow "since", where that is
+	 * not that no line they typed asks for the act.
+	 */
+	readonly since?: string;
 }
 
 /**
@@ -236,7 +241,7 @@ function raiseRow(
 				lower();
 			},
 		},
-		`A session holds this for your word, since no line you typed asks for it: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
+		`A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
 	);
 	return lower;
 }

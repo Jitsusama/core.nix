@@ -10,15 +10,22 @@
  * memory of a rule stopped the next.
  *
  * So a quest says who asked for it as it is made ({@link
- * askerAtBirth}), and where a session means to conclude a quest of
- * theirs with something open, or to retire one, nothing is sealed:
- * the act is held on a row of the session's own (lib/guardian/
- * wanted.ts), which says what is open. Their yes there, or a yes
- * typed in the session's window while the row stands, closes it by
- * the same call; leaving it keeps it open; and closing what was open
- * needs no word of theirs. The row is for closing with something
- * open and never for blessing a quest that has nothing open, which
- * seals as it did.
+ * askerAtBirth}), and where a session means to conclude the quest it
+ * has loaded, one of theirs, with something open, or to retire it,
+ * nothing is sealed: the act is held on a row of the session's own
+ * (lib/guardian/wanted.ts), which says what is open. Their yes
+ * there, or a yes typed in the session's window while the row
+ * stands, closes it by the same call; leaving it keeps it open; and
+ * closing what was open needs no word of theirs. The row is for
+ * closing with something open and never for blessing a quest that
+ * has nothing open, which seals as it did.
+ *
+ * What this does not stop yet. Open is counted from the quest's own
+ * record, and none of what it counts is delivery: a quest whose plan
+ * is checked and whose changes are merged, with nothing of it on a
+ * machine of theirs, still concludes on no word of theirs. Nor is a
+ * quest held that a session closes by id without having it loaded,
+ * as another session's sweep does.
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody
@@ -165,17 +172,24 @@ export function sealHeld(
 		return undefined;
 	}
 	const key = `seal:${action}:${quest}`;
+	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
 	const open = (whom: string) =>
 		action === "conclude" ? openOn(state, quest, whom) : [];
 	if (action === "conclude" && open("the person").length === 0) {
 		// Nothing is open any more, so a row raised while something was
-		// goes: the quest concludes on no word of theirs.
+		// goes, a retire's with it: the quest concludes on no word of
+		// theirs, and no row is left standing over a quest that is closed.
 		dropWanted(session, key);
+		dropWanted(session, other);
 		return undefined;
 	}
 	if (noPersonHere() || !wantsShown()) return undefined;
 	if (!askedByPerson(state.questsRoot, quest)) return undefined;
-	if (yesTo(session, key, Date.now()) !== undefined) return undefined;
+	if (yesTo(session, key, Date.now()) !== undefined) {
+		// Their yes closes it, so the other act's row goes too.
+		dropWanted(session, other);
+		return undefined;
+	}
 	// A record that is not whole refuses the conclude by itself, and
 	// says what to put right: no row is raised for a call that can't go.
 	if (
@@ -185,13 +199,11 @@ export function sealHeld(
 		return undefined;
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
-	if (leftOnItsRow(session, key)) {
-		return refuse(
-			`The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${action} it or ask them another way, and carry on with its work.${action === "conclude" ? " Once nothing of it is open it concludes on no word of theirs." : ""}`,
-		);
-	}
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
-	noteWanted(
+	// Asked before their leaving is read: an act they left is asked anew
+	// once it has waited half a day, so a quest is not kept from closing
+	// for the life of the session by one answer.
+	const fresh = noteWanted(
 		session,
 		key,
 		action === "conclude"
@@ -201,14 +213,19 @@ export function sealHeld(
 		{
 			yes: action === "conclude" ? "Conclude It" : "Retire It",
 			leave: KEEP_IT_OPEN,
+			since: "you asked for this quest",
 			typed: session.hasUI === true,
 		},
 	);
-	const told =
-		"that is held on a row in their launcher, and you are told their answer at once: on their yes, do it by the same call. Don't ask them another way.";
+	if (!fresh && leftOnItsRow(session, key)) {
+		return refuse(
+			`The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${action} it or ask them another way, and carry on with its work.${action === "conclude" ? " Once nothing of it is open it concludes on no word of theirs." : ""}`,
+		);
+	}
+	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;
 	return refuse(
 		action === "conclude"
-			? `The person asked for ${named}, and it has ${with_("the person")}, so it is not concluded on this session's word alone: ${told} Or close what is open and conclude again, which needs no word of theirs.`
-			: `The person asked for ${named}, so it is not retired on this session's word alone: ${told}`,
+			? `The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`
+			: `The person asked for ${named}, so this session's word alone doesn't retire it. ${held}`,
 	);
 }
