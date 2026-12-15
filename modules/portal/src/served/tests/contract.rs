@@ -7,8 +7,22 @@
 //! says that no example has is red, and so is one an example has
 //! that the window doesn't say: the page's clients build on the
 //! file, and neither side tests against its own reading.
+//!
+//! A show is asked of a window standing in for the one the example
+//! is `given`, as the file's answers show that window's record: it
+//! shows the cell where the record says it shows it already and
+//! opens it otherwise, or does what the example's `when` says is
+//! so. What is answered is held to the example whole, its words
+//! among them: a refusal's code and words are the contract's, and
+//! only the window's key is this process's own.
+//!
+//! A line whose `of`, keys or `when` this replay doesn't know
+//! fails, as the page asks: none is passed as a case that ran.
+
+use std::sync::mpsc;
 
 use super::*;
+use crate::door::{Came, Code, Refusal};
 
 /// The examples, a line each.
 const ASKS: &str = include_str!("../../../contract/asks.jsonl");
@@ -16,6 +30,36 @@ const ASKS: &str = include_str!("../../../contract/asks.jsonl");
 /// Whose answers the file holds; a line of any other is a part of
 /// the contract no side replays, and is said rather than passed.
 const OF: [&str; 3] = ["window", "ostioles", "door"];
+
+/// The keys a line may hold.
+const KEYS: [&str; 7] = ["of", "case", "given", "when", "ask", "answer", "then"];
+
+/// What a line's `when` may say is so.
+const WHEN: [&str; 4] = ["no-cell", "node-silent", "window-slow", "asker-a-session"];
+
+/// Every example, with the line it is on, each held to an `of`,
+/// keys and a `when` this replay knows.
+fn examples() -> Vec<(usize, Value)> {
+    let lines = ASKS.lines().enumerate();
+    let examples = lines.map(|(at, line)| {
+        let example: Value = serde_json::from_str(line).expect("a line of JSON");
+        let of = example["of"].as_str().unwrap_or_default();
+        assert!(
+            OF.contains(&of),
+            "line {at} is of {of:?}, which none replays"
+        );
+        for key in example.as_object().into_iter().flat_map(|held| held.keys()) {
+            let known = KEYS.contains(&key.as_str());
+            assert!(known, "line {at} holds {key:?}, which none reads");
+        }
+        if let Some(when) = example.get("when") {
+            let known = when.as_str().is_some_and(|when| WHEN.contains(&when));
+            assert!(known, "line {at} is when {when}, which none makes so");
+        }
+        (at, example)
+    });
+    examples.collect()
+}
 
 /// The kind of value `value` is: for a record each key's kind, for
 /// a list the kinds its members are of, each once.
@@ -71,14 +115,8 @@ fn asked(example: &Value) -> Value {
 #[test]
 fn a_window_answers_each_ask_of_the_contract_s_that_isn_t_a_show_in_the_example_s_shape() {
     let mut replayed = 0;
-    for (at, line) in ASKS.lines().enumerate() {
-        let example: Value = serde_json::from_str(line).expect("a line of JSON");
-        let of = example["of"].as_str().unwrap_or_default();
-        assert!(
-            OF.contains(&of),
-            "line {at} is of {of:?}, which none replays"
-        );
-        if of != "window" || example["ask"]["ask"] == "show" {
+    for (at, example) in examples() {
+        if example["of"] != "window" || example["ask"]["ask"] == "show" {
             continue;
         }
         let case = example["case"].as_str().unwrap_or_default();
@@ -104,4 +142,86 @@ fn a_window_answers_each_ask_of_the_contract_s_that_isn_t_a_show_in_the_example_
         replayed += 1;
     }
     assert!(replayed > 0, "the contract gives a window no ask to replay");
+}
+
+/// The record the file's answers show for the window an example
+/// is `given`: what a watch is told after is no part of it.
+fn given(examples: &[(usize, Value)], example: &Value) -> Value {
+    let key = &example["given"][0];
+    let answers = examples
+        .iter()
+        .map(|(_, other)| &other["answer"]["records"]);
+    let mut records = answers.filter_map(Value::as_array).flatten();
+    let found = records.find(|record| record["key"] == *key);
+    let case = &example["case"];
+    found
+        .unwrap_or_else(|| panic!("{case}: no answer shows its window {key}"))
+        .clone()
+}
+
+/// What the window standing in says came of a show of `address`,
+/// as `window` stands and `when` says is so; none where it takes
+/// the ask and says nothing.
+fn came(window: &Value, when: Option<&str>, address: &str) -> Option<Result<Came, Refusal>> {
+    let wont = |code| {
+        let words = "as the line door says it".to_owned();
+        Some(Err(Refusal { code, words }))
+    };
+    match when {
+        Some("no-cell") => wont(Code::NoCell),
+        Some("node-silent") => wont(Code::NodeSilent),
+        Some(_) => None,
+        None if window["shows"]["address"] == address => Some(Ok(Came::Shown)),
+        None => Some(Ok(Came::Opening)),
+    }
+}
+
+#[test]
+fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
+    let mut replayed = 0;
+    let examples = examples();
+    for (at, example) in &examples {
+        let when = example["when"].as_str();
+        // Who asked is read by the head that refuses a show for it.
+        let unread = when == Some("asker-a-session");
+        if example["of"] != "window" || example["ask"]["ask"] != "show" || unread {
+            continue;
+        }
+        let case = example["case"].as_str().unwrap_or_default();
+        let mut wanted = example["answer"].clone();
+        let window = given(&examples, example);
+        let address = example["ask"]["address"].as_str().unwrap_or_default();
+        let says = came(&window, when, address);
+        // An address that is none is refused with no window told.
+        let tells = usize::from(wanted["error"]["code"] != "bad-address");
+        let (hear, heard) = mpsc::channel();
+        // A window that says nothing lets the ask go unanswered,
+        // which is told at once and not after its five seconds.
+        let tell = move |asked: Asked| {
+            let _ = hear.send(asked.address);
+            if let Some(came) = says.clone() {
+                let _ = asked.answer.send(came);
+            }
+        };
+        let state = State::of(&format!("s{at}"));
+        let terminal = window["terminal"].as_u64().map(u32::try_from);
+        let terminal = terminal.and_then(Result::ok);
+        let _served = Served::open(Some(&state.0), terminal).taking(tell);
+        let answer = caller(&state).ask(&example["ask"]);
+        if wanted["shown"].is_object() {
+            // The window that answers is the one given, which here
+            // is this process's own.
+            let named = &wanted["shown"]["window"];
+            assert_eq!(*named, window["key"], "{case}: which window");
+            wanted["shown"]["window"] = json!(key());
+        }
+        assert_eq!(answer, wanted, "{case}");
+        let told = heard.try_iter().count();
+        assert_eq!(told, tells, "{case}: how often the window was told");
+        replayed += 1;
+    }
+    assert!(
+        replayed > 0,
+        "the contract gives a window no show to replay"
+    );
 }

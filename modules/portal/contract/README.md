@@ -27,7 +27,9 @@ line off this list.
 - Served today: the one address, `ostioles`: its records, its watch and
   its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
-- Not served yet: `show` there.
+- Served: `show` there, for any program of the account that asks.
+- Not served yet: a window reading who asked. No `show` at a window's
+  socket is refused `not-the-persons` today, as none is at its line door.
 
 ## A Window's Socket
 

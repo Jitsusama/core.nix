@@ -1090,6 +1090,10 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           ++ lib.optional listsMachines self.homeModules.libvirt
           ++ lib.optional clearsToDos self.homeModules.to-do
           ++ lib.optional servesTheSafeWord self.homeModules.pineapple
+          # The Ostiole, as a workstation brings it, where a Go To is
+          # pressed on a cell with no window: it ends in the real one,
+          # joined to the cell's hold through this machine's node.
+          ++ lib.optional (area == "comes-back-after-a-boot") self.homeModules.portal
           ++ lib.optionals runsTheNode [
             self.homeModules.mycelium
             {

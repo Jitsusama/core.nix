@@ -14,6 +14,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::cell_spend::{self, Span};
 use crate::clock;
 use crate::drawer::{self, Under};
 use crate::figures;
@@ -279,29 +280,28 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 }
 
 /// What a cell spent today, for its row's side to end with: how much,
-/// and spend-watch's own figure as the cell's drawer says it, at the
-/// lowest keep, so the money is the first to give way on a narrow row
-/// and how it stands the last. None where spend-watch says none of it
-/// or says a day under a cent, which it words as nothing; none of a
-/// cell that ended; and none while the screen is shared, when no
-/// amount is served.
+/// and spend-watch's own figure as the cell's page says its Today, at
+/// the lowest keep, so the money is the first to give way on a narrow
+/// row and how it stands the last. A row has no place kept for money:
+/// it says an amount only where its page's Today says one, read by the
+/// one function (`cell_spend.rs`), and ends with nothing wherever
+/// that says none, unread or nothing at all, and of a cell that ended.
+/// A session only the day's book names is said with no amount to order
+/// by, so the costliest lens lists it after every cell with one, and
+/// ahead of those of whom nothing is read. The cell's drawer reads its
+/// Spent Today from the day's book by a rule of its own
+/// (`inputs.rs`), which says an amount still over a file this takes
+/// as a day not read.
 pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
-    let inputs = realm.inputs;
     if cell.stands == Standing::Ended {
         return None;
     }
-    let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
-    let id = cell.session.id();
-    let today = &watch["sessionsOver"][id]["today"];
-    // A watch that says no spans says each session's day alone, which
-    // the row reads in their stead, where the cell's page takes such a
-    // file as a day not read. How much is then unread, and the
-    // costliest lens orders it last.
-    let day = || watch["sessions"][id].as_str();
-    let said = today["said"].as_str().or_else(day)?;
-    let said = Some(said).filter(|said| !said.is_empty())?;
-    let dollars = today["dollars"].as_f64().unwrap_or(0.0);
-    Some((dollars, json!({"said": said, "keep": 1})))
+    match cell_spend::span(realm.inputs, cell.session.id(), "today") {
+        Span::Said(said, dollars) if !said.is_empty() => {
+            Some((dollars, json!({"said": said, "keep": 1})))
+        }
+        _ => None,
+    }
 }
 
 /// The role a cell's row wears: its standing's where that says something
