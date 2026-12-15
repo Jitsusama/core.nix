@@ -71,8 +71,8 @@ type ArrivalHome =
 			readonly copied?: readonly string[];
 			/**
 			 * What of its quest's scratch was laid and what stayed, where
-			 * its done file named an archive: the program that moved it
-			 * holds the machine it left where this says it wasn't laid.
+			 * its done file named an archive: where this says it wasn't
+			 * laid, what wasn't is on the machine it left and nowhere else.
 			 */
 			readonly scratch?: ArrivalRecord["scratch"];
 	  }

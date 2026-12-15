@@ -209,7 +209,7 @@ describe("what the machine hands an arrival on a room", () => {
 		};
 
 		expect(here.laid(), "none named, none said").toEqual({});
-		here.arriving.scratchLaid?.(laid);
+		here.arriving.scratchLaid?.(laid, "skiff");
 
 		expect(here.laid()).toEqual({ scratch: laid });
 		expect(warned).toEqual([

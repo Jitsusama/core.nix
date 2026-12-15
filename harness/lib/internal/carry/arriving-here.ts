@@ -89,9 +89,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 				said.push(line);
 				here.say(line);
 			},
-			scratchLaid: (laid) => {
+			scratchLaid: (laid, from) => {
 				scratch = laid;
-				const line = laidSaid(laid);
+				const line = laidSaid(laid, from);
 				if (line !== undefined) warn(line);
 			},
 		},

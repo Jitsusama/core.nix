@@ -103,20 +103,25 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		];
 
 		expect(
-			laidSaid({ laid: true, files: 3, bytes: 9, stayed: [] }),
+			laidSaid({ laid: true, files: 3, bytes: 9, stayed: [] }, "skiff"),
 		).toBeUndefined();
-		expect(laidSaid({ laid: true, files: 3, bytes: 9, stayed, more: 2 })).toBe(
+		expect(
+			laidSaid({ laid: true, files: 3, bytes: 9, stayed, more: 2 }, "skiff"),
+		).toBe(
 			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
 		);
 		expect(
-			laidSaid({
-				laid: false,
-				files: 0,
-				bytes: 0,
-				stayed: [{ path: NAME, why: "the archive isn't here" }],
-			}),
+			laidSaid(
+				{
+					laid: false,
+					files: 0,
+					bytes: 0,
+					stayed: [{ path: NAME, why: "the archive isn't here" }],
+				},
+				"skiff",
+			),
 		).toBe(
-			`its quest's scratch wasn't laid whole: ${NAME} (the archive isn't here)`,
+			`its quest's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
 		);
 	});
 

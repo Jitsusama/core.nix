@@ -3,15 +3,19 @@
  * and says what stayed.
  *
  * The session that leaves asks this once its jobs are stopped, so no
- * command of its own still writes there. The scratch is walked by
- * what each entry is on the disk, never through a link, and each file
- * is opened so that a link put in its place since is refused. What
- * goes and what stays is scratch-goes.ts's to say; this file holds to
- * its bounds in the order they bite:
+ * command of its own still writes there. A fenced command of another
+ * session of the quest still may, and a carry reads as the account,
+ * so the scratch is walked by what each entry is on the disk, never
+ * through a link, each file is opened so that a link put in its
+ * place since is refused, and a file opened is asked where it lies:
+ * one reached through a link put where a folder on its way stood
+ * since the walk stays. What goes and what stays is scratch-goes.ts's
+ * to say; this file holds to its bounds in the order they bite:
  *
  * - an entry right in the scratch that would take the archive past
- *   its count of entries stays whole, and the walk of it ends there,
- *   so a folder of a million files costs no more than the bound;
+ *   its count of entries stays whole, named alone, and the walk of
+ *   it ends at the first entry past the count; each folder met is
+ *   listed whole, and an entry that stays counts for nothing;
  * - past the archive's bytes the largest files stay, the largest
  *   first, so the many small ones a session wrote by hand go.
  *
@@ -23,7 +27,15 @@
  */
 
 import { constants, type Dirent } from "node:fs";
-import { type FileHandle, lstat, open, readdir, rm } from "node:fs/promises";
+import {
+	type FileHandle,
+	lstat,
+	open,
+	readdir,
+	readlink,
+	realpath,
+	rm,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { messageOf } from "./message.ts";
@@ -132,7 +144,8 @@ export async function packScratch(
 	if (within.length === 0 && stayed.length === 0) return undefined;
 	const file = join(packing.into, packing.name);
 	try {
-		const wrote = await written(file, within, stayed, bounds);
+		const root = await realpath(packing.scratch);
+		const wrote = await written(file, within, stayed, { bounds, root });
 		return { file: packing.name, ...wrote, ...saidOf(stayed) };
 	} catch (error) {
 		await rm(file, { force: true });
@@ -187,20 +200,18 @@ async function planned(
 		}
 		if (await isIdleTmp(packing.scratch, entry)) continue;
 		const own: Going[] = [];
+		const inside: Stayed[] = [];
 		const room = bounds.entries - going.length;
-		const fits = await walked(
-			packing,
-			entry,
-			"",
-			{ own, stayed, room },
-			bounds,
-		);
-		if (fits) going.push(...own);
-		else
-			stayed.push({
-				path: named(entry.name, entry),
-				why: WHY.pastEntries(bounds),
-			});
+		const walk = { own, stayed: inside, room };
+		if (await walked(packing, entry, "", walk, bounds)) {
+			going.push(...own);
+			stayed.push(...inside);
+			continue;
+		}
+		stayed.push({
+			path: named(entry.name, entry),
+			why: WHY.pastEntries(bounds),
+		});
 	}
 	return { within: withinBytes(going, stayed, bounds), stayed };
 }
@@ -345,28 +356,30 @@ function withinBytes(
 
 /**
  * Writes `going` as the archive at `file`, which must not stand yet,
- * naming in `stayed` each file that can't be read or outgrew a bound
- * since it was walked; answers the files written and their bytes.
+ * naming in `stayed` each file that can't be read, outgrew a bound or
+ * lies elsewhere since it was walked; answers the files written and
+ * their bytes.
  */
 async function written(
 	file: string,
 	going: readonly Going[],
 	stayed: Stayed[],
-	bounds: Bounds,
+	held: Holding,
 ): Promise<{ readonly files: number; readonly bytes: number }> {
+	const { bounds } = held;
 	const archive = await open(file, "wx", 0o600);
 	let files = 0;
 	let bytes = 0;
 	let size = 2 * BLOCK;
 	try {
 		for (const one of going) {
-			const held = one.folder ? Buffer.alloc(0) : await heldIn(one, bounds);
-			if (typeof held === "string") {
-				stayed.push({ path: one.path, why: held });
+			const read = one.folder ? Buffer.alloc(0) : await heldIn(one, held);
+			if (typeof read === "string") {
+				stayed.push({ path: one.path, why: read });
 				continue;
 			}
-			const takes = BLOCK + held.length + paddingAfter(held.length);
-			const header = headerOf({ ...one, size: held.length });
+			const takes = BLOCK + read.length + paddingAfter(read.length);
+			const header = headerOf({ ...one, size: read.length });
 			if (header === undefined || size + takes > bounds.archiveBytes) {
 				stayed.push({ path: one.path, why: WHY.pastBytes(bounds) });
 				continue;
@@ -376,11 +389,11 @@ async function written(
 				size += takes;
 				continue;
 			}
-			await archive.write(held);
-			await archive.write(Buffer.alloc(paddingAfter(held.length)));
+			await archive.write(read);
+			await archive.write(Buffer.alloc(paddingAfter(read.length)));
 			size += takes;
 			files += 1;
-			bytes += held.length;
+			bytes += read.length;
 		}
 		await archive.write(endOfArchive());
 	} finally {
@@ -389,11 +402,37 @@ async function written(
 	return { files, bytes };
 }
 
+/** What a file is held to as it is read: the bounds, and where it lies. */
+interface Holding {
+	readonly bounds: Bounds;
+	/** The scratch, as the disk names it through no link. */
+	readonly root: string;
+}
+
+/**
+ * Whether the file opened as `handle` lies at `one`'s path in the
+ * scratch at `root`: asked of the file as it is held open where a
+ * system gives that a path, and otherwise of its path, which leaves
+ * an instant.
+ */
+async function liesAt(
+	handle: FileHandle,
+	one: Going,
+	root: string,
+): Promise<boolean> {
+	const lies = await readlink(`/proc/self/fd/${handle.fd}`)
+		.catch(() => realpath(one.at))
+		.catch(() => undefined);
+	return lies === join(root, ...one.path.split("/"));
+}
+
 /** The bytes of the file `one`, or why it stays. */
-async function heldIn(one: Going, bounds: Bounds): Promise<Buffer | string> {
+async function heldIn(one: Going, holding: Holding): Promise<Buffer | string> {
+	const { bounds, root } = holding;
 	let handle: FileHandle | undefined;
 	try {
 		handle = await open(one.at, READ_AS_FILE);
+		if (!(await liesAt(handle, one, root))) return WHY.moved;
 		const stood = await handle.stat();
 		if (!stood.isFile()) return WHY.other;
 		if (stood.size > bounds.fileBytes) return WHY.large(bounds);

@@ -36,7 +36,7 @@ import {
 	type TreeLine,
 } from "./arrive-tree.ts";
 import { keepArrivedWants } from "./arrived-wants.ts";
-import { namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -167,8 +167,10 @@ export interface Arriving extends Placing {
 	 * Hears what of the quest's scratch was laid from the archive its
 	 * done file names, and what stayed (scratch-laid.ts); not asked
 	 * where the done file names none. The arrival is whole either way.
+	 * `from` is the machine that carried it, as its handover folder is
+	 * named.
 	 */
-	readonly scratchLaid?: (laid: ScratchLaid) => void;
+	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
 	/**
 	 * Where this machine keeps what each session waits on its person for
 	 * (arrived-wants.ts); its state's own folder unless a test names one.
@@ -620,11 +622,12 @@ function liesWithin(path: string, folder: string): boolean {
 
 /**
  * The done file, once it and every file it names are here, or nothing
- * once the wait for them has passed. The done file is given
- * {@link ARRIVAL_WAIT_MS}. The files it names are given that at the
- * least, and otherwise as long as {@link waitsUntil} gives the bytes
- * the done file says are still to come, counted from when the done
- * file was first read or one of them last came.
+ * once the wait for them has passed; where the archive of its quest's
+ * scratch is all it lacks by then, the done file still. The done file
+ * is given {@link ARRIVAL_WAIT_MS}. The files it names are given that
+ * at the least, and otherwise as long as {@link waitsUntil} gives the
+ * bytes the done file says are still to come, counted from when the
+ * done file was first read or one of them last came.
  */
 async function waitForHandover(
 	arriving: Arriving,
@@ -690,6 +693,9 @@ async function waitForHandover(
 				? { until: start + least, longest: false }
 				: waitsUntil({ start, came, least, owed: owed ?? 0, most });
 		if (now >= wait.until) {
+			if (read !== undefined && lacksScratchAlone(read, names ?? [])) {
+				return read;
+			}
 			const gaveUp =
 				owed === undefined
 					? `Nothing whole came to ${file} in ${minutes(now - start)} minutes`

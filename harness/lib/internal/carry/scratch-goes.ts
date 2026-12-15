@@ -17,6 +17,9 @@
  * - a hidden name, and a git checkout, by the `.git` it holds: a file
  *   nobody sees and a checkout's hooks are how a laid file is run
  *   later without anyone asking;
+ * - a file named for a secret, by the names a node refuses to hand a
+ *   worker ({@link namesASecret}): an archive shows a node one name,
+ *   its own, so what it holds is judged here;
  * - a link, a pipe, a socket or a device;
  * - a file past 64 MiB, and the largest files past 448 MiB in all,
  *   the archive's own bytes: a share takes one file of a scratch up
@@ -29,9 +32,12 @@
  *
  * The machine it lands on judges every name again by these rules: the
  * archive is the leaving session's word, and a fenced command can
- * write one.
+ * write one. A name is judged in lower case on both machines, since
+ * a disk that folds case lays `Handover` into the harness's own
+ * `handover`.
  */
 
+import { codesShown } from "../../mesh/one-line.ts";
 import { ARRIVALS } from "./arrival-record.ts";
 import { HANDOVER } from "./handover.ts";
 import { TAKEN_FROM } from "./runs-outbox.ts";
@@ -82,9 +88,12 @@ export const WHY = {
 	large: (bounds: Bounds) => `larger than ${sizeSaid(bounds.fileBytes)}`,
 	pastBytes: (bounds: Bounds) => `past ${sizeSaid(bounds.archiveBytes)} in all`,
 	pastEntries: (bounds: Bounds) => `past ${bounds.entries} entries in all`,
-	longPath: "a path longer than the archive names",
+	longPath: "a path longer than an archive can name",
 	kept: "a name the harness keeps",
+	secret: "named for a secret",
+	moved: "not where the walk found it",
 	newer: "newer here",
+	ahead: "dated ahead of this clock",
 } as const;
 
 /** `bytes` as a bound is said: in whole MiB where it is, else in bytes. */
@@ -99,20 +108,8 @@ const OUTSIDE_WRITES = "outside-writes.jsonl";
 const BUILT = ["target", "node_modules"];
 const NIX_LINK = /^result(-.*)?$/;
 
-/**
- * Whether an entry right in a scratch under one of the harness's
- * names is what the harness keeps there: its note of outside writes
- * is a file, the rest are folders.
- */
-export function isKeptAs(name: string, folder: boolean): boolean {
-	return folder !== (name === OUTSIDE_WRITES);
-}
-
-/**
- * Whether the entry named `name` right in a scratch has one of the
- * harness's own names, under which nothing goes.
- */
-export function isHarnessOwn(name: string): boolean {
+/** Whether `name`, as it is spelled, is one of the harness's own. */
+function isOwn(name: string): boolean {
 	return (
 		name === HANDOVER ||
 		name === ARRIVALS ||
@@ -123,14 +120,63 @@ export function isHarnessOwn(name: string): boolean {
 }
 
 /**
+ * Whether an entry right in a scratch under one of the harness's
+ * names is what the harness keeps there: it is spelled as the harness
+ * spells it, and its note of outside writes is a file, the rest are
+ * folders.
+ */
+export function isKeptAs(name: string, folder: boolean): boolean {
+	return isOwn(name) && folder !== (name === OUTSIDE_WRITES);
+}
+
+/**
+ * Whether the entry named `name` right in a scratch has one of the
+ * harness's own names in whatever case, under which nothing goes.
+ */
+export function isHarnessOwn(name: string): boolean {
+	return isOwn(name.toLowerCase());
+}
+
+const PRIVATE_KEYS = ["id_rsa", "id_ecdsa", "id_ed25519", "id_dsa"];
+const KEY_ENDS = [".pem", ".key", ".p12", ".pfx", ".tpm"];
+const SECRET_WORDS = ["token", "tokens", "credential", "credentials"];
+const CARRIED_ENDS = [".bundle", ".patch", ".jsonl", ".done.json"];
+
+/**
+ * Whether a file or folder named `name` holds a secret, as its name
+ * says: a harness's login, a private key, a certificate's or a TPM's
+ * key, a netrc, or one with the word token or credentials in its
+ * name that doesn't end as a carry's own files do. These are the
+ * names a node refuses to hand a worker.
+ */
+function namesASecret(name: string): boolean {
+	const lower = name.toLowerCase();
+	const ends = (end: string) => lower.endsWith(end);
+	const privateKey =
+		PRIVATE_KEYS.some((key) => lower.startsWith(key)) && !ends(".pub");
+	const worded = lower
+		.split(/[^a-z0-9]+/)
+		.some((word) => SECRET_WORDS.includes(word));
+	return (
+		privateKey ||
+		KEY_ENDS.some(ends) ||
+		lower === "auth.json" ||
+		lower === ".netrc" ||
+		(worded && !CARRIED_ENDS.some(ends))
+	);
+}
+
+/**
  * Why an entry named `name` stays whatever it is, `top` saying it
  * lies right in the scratch; nothing where its name keeps it from
  * nothing.
  */
 export function staysByName(name: string, top: boolean): string | undefined {
+	const lower = name.toLowerCase();
 	if (name.startsWith(".")) return WHY.hidden;
-	if (top && name === TMP) return WHY.tmp;
-	if (BUILT.includes(name) || NIX_LINK.test(name)) return WHY.built;
+	if (top && lower === TMP) return WHY.tmp;
+	if (BUILT.includes(lower) || NIX_LINK.test(lower)) return WHY.built;
+	if (namesASecret(name)) return WHY.secret;
 	return undefined;
 }
 
@@ -154,12 +200,15 @@ export function whyNotLaid(path: string): string | undefined {
 
 /**
  * `stayed` as a record says it: by path, the first
- * {@link STAYED_NAMED} named, each path cut, the rest counted.
+ * {@link STAYED_NAMED} named, each path cut and said on one line,
+ * whatever its name holds, the rest counted.
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
 	const sorted = [...stayed].sort((a, b) => (a.path < b.path ? -1 : 1));
 	const named = sorted.slice(0, STAYED_NAMED).map(({ path, why }) => ({
-		path: path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
+		path: codesShown(
+			path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
+		),
 		why,
 	}));
 	const more = sorted.length - named.length;

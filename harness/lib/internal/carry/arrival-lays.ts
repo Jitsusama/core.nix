@@ -33,9 +33,10 @@ export function layBeside(
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed. A done file
  * that names none is told nothing of: an older harness wrote it, or
- * the scratch held nothing. One that names an archive which isn't
- * beside it is told as not laid at once, and never waited for: a node
- * from before archives crossed sends none.
+ * the scratch held nothing. The arrival waited for the archive as for
+ * any file its done file names and came on without it once that wait
+ * passed (crossing.ts), so one that isn't beside it by now is told as
+ * not laid.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
@@ -46,6 +47,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 			scratch: arriving.scratch,
 			now: arriving.clock.now(),
 		}),
+		basename(arriving.from),
 	);
 }
 
