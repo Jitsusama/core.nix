@@ -66,8 +66,10 @@ onLinux {
   # from, and keeps the moment by a step that waits for /etc and is
   # handed the same commit, the file the node reads and the second the
   # commit was made. A unit runs the same command with the same words
-  # once more in each boot, after the clock is set, and no switch starts
-  # it again. Handed none, as a core taken by a path is, or anything
+  # once more in each boot, after the time target. A switch starts again
+  # what its targets want that isn't running and ends as failed where a
+  # unit stands failed, so the unit stays as run and ends well whatever
+  # the command says. Handed none, as a core taken by a path is, or anything
   # that isn't forty of 0-9 and a-f, as a dirty tree's word, it lays
   # none of the three; nor does it handed a floor that is no count of
   # seconds above nought. The module core gives is handed the commit
@@ -81,7 +83,8 @@ onLinux {
         "A NixOS machine handed a whole commit doesn't say it alone in /etc/mycelium/system.json "
         + "and keep when it first met it by a step after /etc handed that commit, the node's file "
         + "and the commit's moment; or no unit runs those same words once in a boot after the "
-        + "clock is set, left alone by a switch; or one handed none, a short one, one in capitals "
+        + "time target, staying as run so no switch starts it again and ending well whatever "
+        + "they say so it fails none; or one handed none, a short one, one in capitals "
         + "or one with more after it lays something, or one handed no floor, nought, one below "
         + "nought, a fraction or one in text does; or the module core gives isn't handed the "
         + "flake's own commit and moment; or the node's reader names other paths."
@@ -94,8 +97,9 @@ onLinux {
         && runs whole "${one} ${moment} ${toString made}"
         &&
           plain (unit whole).serviceConfig.ExecStart
-          == plain "${lib.getExe since} ${one} ${moment} ${toString made}"
+          == plain "-${lib.getExe since} ${one} ${moment} ${toString made}"
         && (unit whole).serviceConfig.Type == "oneshot"
+        && (unit whole).serviceConfig.RemainAfterExit == true
         && (unit whole).wantedBy == [ "multi-user.target" ]
         && (unit whole).wants == [ "time-sync.target" ]
         && (unit whole).after == [ "time-sync.target" ]
