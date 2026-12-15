@@ -87,6 +87,7 @@ fn record() -> Help {
             "as its unit runs it",
         )
         .option("--state DIR", "where the record is written")
+        .option("--networks FILE", "each network's modem, to read beside")
         .exit(Exit::Usage, WRONGLY)
 }
 
