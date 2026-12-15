@@ -52,13 +52,22 @@ function rests(row) {
 // above it, which makes it anew.
 function along(steps, trail, offers) {
     let kept = 0;
-    while (kept < steps.length && kept < trail.length && steps[kept].key === trail[kept]) {
+    while (kept < steps.length && kept < trail.length && stoodOn(steps[kept]) === trail[kept]) {
         kept += 1;
     }
     while (kept > 0 && kept < trail.length && !offers(steps[kept - 1], trail[kept])) {
         kept -= 1;
     }
     return kept;
+}
+
+// The steady id a held `step` stands on: its own, or its collection's
+// where the place was opened straight into, as Agents is by its chord,
+// whose step holds the collection with no key (the launcher's
+// placeStep).
+function stoodOn(step) {
+    const place = step?.row?.from?.settings?.name;
+    return step?.key ?? (place ? `collection:${place}` : "");
 }
 
 // Whether an act that keeps the launcher only goes somewhere: a row that

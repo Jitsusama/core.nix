@@ -391,6 +391,13 @@ ShellRoot {
             + "home", [Doors.along(stands(trail), deep, offers), Doors.along(stands(deep), deep,
                 offers), Doors.along(stands(trail), deep, () => false), asked],
             [1, 3, 0, [[trail[1], deep[2]], [trail[0], trail[1]]]]);
+        const chord = { row: { key: "", from: { settings: { name: "agents" } } }, rows: [] };
+        Expect.same("a place opened straight into, as Agents is by its chord, holds its "
+            + "collection with no key and stands on it all the same; a step with neither "
+            + "stands on nothing",
+            [Doors.along([chord, { key: "row:mycelium:landed" }], trail, all),
+                Doors.stoodOn(chord), Doors.stoodOn({ row: { key: "" } }),
+                Doors.stoodOn(undefined)], [1, "collection:agents", "", ""]);
         const said = verb => Doors.withAct([{ verb: "open" }, { verb: "go to" }], "cell", verb)
             .map(one => one.verb ?? one);
         Expect.same("and first where the launcher leads the step with what Return does",
