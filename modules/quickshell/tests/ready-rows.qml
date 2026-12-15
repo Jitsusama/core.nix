@@ -642,6 +642,10 @@ QtObject {
             { key: "verb:open", open: "https://example.org", also: reads },
             { key: "verb:copy", copy: "hi", also: reads }].map(Ready.alsoOf),
             [reads, reads, reads]);
+        Expect.same("and one served saying a key made it is sent saying none, as no key did",
+            Ready.alsoOf({ key: "verb:copy", copy: "hi",
+                also: { ask: "pause", address: "TIDE01", keyed: true } }),
+            { ask: "pause", address: "TIDE01" });
         Expect.same("an ask, a step or an act with none sends nothing besides", [
             { key: "verb:a", ask: { ask: "act" }, also: reads },
             { key: "verb:more", step: "rows", also: reads },
