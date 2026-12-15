@@ -100,8 +100,10 @@ pub fn other_end(stream: &UnixStream) -> Option<u32> {
 pub enum Line {
     /// The line, its end with it.
     Said(String),
-    /// The other end hung up, or what it said can't be read as words.
+    /// The other end hung up.
     Ended,
+    /// A line it said can't be read as words.
+    Unread,
     /// What it said ran past [`LONGEST`] with no end.
     TooLong,
     /// Its end hadn't come by when it was waited on until.
@@ -138,8 +140,7 @@ pub fn line(lines: &mut BufReader<&UnixStream>, by: Option<Instant>) -> Line {
         line.extend_from_slice(&said[..taken]);
         lines.consume(taken);
         if end.is_some() {
-            // What can't be read as words is no window's.
-            return String::from_utf8(line).map_or(Line::Ended, Line::Said);
+            return String::from_utf8(line).map_or(Line::Unread, Line::Said);
         }
         if line.len() >= LONGEST {
             return Line::TooLong;
@@ -195,11 +196,15 @@ mod tests {
     }
 
     #[test]
-    fn words_that_cant_be_read_are_an_end() {
+    fn a_line_that_cant_be_read_as_words_is_said_so_and_the_next_is_read() {
         let (ours, mut theirs) = connected("unread");
-        theirs.write_all(b"\xff\xfe\n").expect("bytes are said");
+        theirs
+            .write_all(b"\xff\xfe\none\n")
+            .expect("bytes are said");
+        let mut lines = BufReader::new(&ours);
 
-        assert_eq!(line(&mut BufReader::new(&ours), None), Line::Ended);
+        assert_eq!(line(&mut lines, None), Line::Unread);
+        assert_eq!(line(&mut lines, None), Line::Said("one\n".to_owned()));
     }
 
     #[test]

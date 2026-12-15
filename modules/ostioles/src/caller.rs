@@ -14,15 +14,21 @@
 //! on. A command that unset them for what it started would pass, so the
 //! processes that started the asker are read as well, for as far up as
 //! they are his account's. A show is refused where the asker or one of
-//! those carries a name, where the asker's own environment can't be read,
-//! and where the kernel names no process at all.
+//! those carries a name, where the asker's own environment or its
+//! starter can't be read, and where the kernel names no process at all.
+//! The refusal and the journal name the process that carries the name,
+//! so a person reading either knows which command to look at.
 //!
 //! This is a line of manners and no boundary: his launcher and his own
 //! shell carry none of the names and pass, and a process that left its
 //! starter behind before it asked passes too. It keeps a session's
 //! command from moving his windows by habit or mistake, and the journal
 //! says who asked each show, by the kernel's word, for whoever reads
-//! back how a window came to move.
+//! back how a window came to move. What the ask or a window said is
+//! written there between quotes, a quote in it escaped, so nothing said
+//! reads as the journal's own words. A show that was passed on is a
+//! line each time; refusals are paced by their code (journal.rs), since
+//! a command of a session's can ask as often as it likes.
 //!
 //! The process is held by a descriptor of its own while it's read, and
 //! must still be running after, so what was read was that process's and
@@ -33,7 +39,7 @@
 //! be read in its place, which a line of manners can bear.
 
 use std::fs;
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -43,6 +49,7 @@ use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
 use serde_json::Value;
 
 use crate::show::refused;
+use crate::socket;
 
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
@@ -103,7 +110,7 @@ pub struct Asker {
 /// a show it asks is the person's own.
 #[must_use]
 pub fn asker(stream: &UnixStream) -> Asker {
-    let Some(process) = named(stream) else {
+    let Some(process) = socket::other_end(stream) else {
         return Asker {
             caller: None,
             refused: Some(Refused::Unnamed),
@@ -140,36 +147,6 @@ fn ended(held: &OwnedFd) -> bool {
     !matches!(poll(&mut asked, Some(&at_once)), Ok(0))
 }
 
-/// The process at the other end of `stream`, as the kernel took it when
-/// the connection was made, or none where it names none this daemon can
-/// see.
-#[must_use]
-pub fn named(stream: &UnixStream) -> Option<u32> {
-    let mut said = libc::ucred {
-        pid: 0,
-        uid: 0,
-        gid: 0,
-    };
-    let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
-    // SAFETY: SO_PEERCRED writes one ucred, of the size `length` gives,
-    // into `said`, and the socket is open for the call.
-    let read = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&raw mut said).cast(),
-            &raw mut length,
-        )
-    };
-    if read != 0 {
-        return None;
-    }
-    // A process this daemon can't see, as one outside its own namespace
-    // of processes, is given as none.
-    u32::try_from(said.pid).ok().filter(|&process| process != 0)
-}
-
 /// What a process's status says of it that the reading turns on.
 struct Stood {
     /// The account it runs as.
@@ -183,7 +160,10 @@ fn stood(processes: &Path, process: u32) -> Option<Stood> {
     // A status that can't be read is a process that ended, or one the
     // kernel won't show this account: it is said as none, and the reading
     // of who started the asker ends there.
-    let status = fs::read_to_string(processes.join(process.to_string()).join("status")).ok()?;
+    let status = fs::read(processes.join(process.to_string()).join("status")).ok()?;
+    // A process names itself in any bytes it likes, and its name is a
+    // line of its status: what isn't words there is read past.
+    let status = String::from_utf8_lossy(&status);
     let first = |name: &str| -> Option<u32> {
         let said = status.lines().find_map(|line| line.strip_prefix(name))?;
         said.split_whitespace().next()?.parse().ok()
@@ -241,7 +221,12 @@ pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused>
     for _ in 0..DEEPEST {
         // One that can't be read, or is another account's, ends what is
         // his to read: the machine's own processes started his login.
+        // The asker's own must be read, though, or nothing says who
+        // started it.
         let Some(parent) = stood(processes, process).map(|stood| stood.parent) else {
+            if process == asked {
+                return Err(Refused::Unread(asked));
+            }
             break;
         };
         if stood(processes, parent).is_none_or(|stood| stood.account != account) {
@@ -253,7 +238,7 @@ pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused>
                 return Err(Refused::ASessionS {
                     asked,
                     mark,
-                    carrier: asked,
+                    carrier: parent,
                 });
             }
             Carries::Nothing => process = parent,
@@ -290,10 +275,23 @@ pub fn refusal(why: &Refused) -> Value {
              be read, so whose it is isn't known and nothing was shown: ask again from a \
              process the person's own account can read"
         ),
-        Refused::ASessionS { asked, mark, .. } => format!(
-            "a show is the person's own press, and process {asked} that asked, or one that \
-             started it, carries {mark}, as a pi session's commands do, so nothing was shown: \
-             lay a look on the cell for the person, whose press shows it"
+        Refused::ASessionS {
+            asked,
+            mark,
+            carrier,
+        } if carrier == asked => format!(
+            "a show is the person's own press, and process {asked} that asked carries {mark}, \
+             as a pi session's commands do, so nothing was shown: lay a look on the cell for \
+             the person, whose press shows it"
+        ),
+        Refused::ASessionS {
+            asked,
+            mark,
+            carrier,
+        } => format!(
+            "a show is the person's own press, and process {asked} that asked was started \
+             under process {carrier}, which carries {mark}, as a pi session's commands do, so \
+             nothing was shown: lay a look on the cell for the person"
         ),
     };
     refused(NOT_THE_PERSONS, &message)
@@ -303,8 +301,21 @@ pub fn refusal(why: &Refused) -> Value {
 /// which the line is paced by, or none where each is said.
 #[must_use]
 pub fn paced_as(said: &Value) -> Option<&'static str> {
-    let _ = said;
-    None
+    if said.get("shown").is_some() {
+        return None;
+    }
+    // A window refuses in a code of its own, which is any words it
+    // likes: the codes the page names are each a kind, and all others
+    // are one.
+    Some(match said["error"]["code"].as_str() {
+        Some(NOT_THE_PERSONS) => "a show refused as not-the-persons",
+        Some("no-window") => "a show refused as no-window",
+        Some("bad-address") => "a show refused as bad-address",
+        Some("no-cell") => "a show refused as no-cell",
+        Some("node-silent") => "a show refused as node-silent",
+        Some("too-slow") => "a show refused as too-slow",
+        _ => "a show refused otherwise",
+    })
 }
 
 /// What the journal is told of one show: the cell `asked` names, who
@@ -317,20 +328,21 @@ pub fn journalled(
     said: &Value,
     why: Option<&Refused>,
 ) -> String {
-    let _ = why;
+    // What was said is between quotes, and what wasn't is the journal's
+    // own words for it.
     let word = |said: &Value| match said.as_str() {
-        Some(said) if !said.is_empty() => written(said.as_bytes(), WORD),
+        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
         _ => "no word".to_owned(),
     };
     let cell = match asked["address"].as_str() {
-        Some(address) if !address.is_empty() => written(address.as_bytes(), WORD),
+        Some(address) if !address.is_empty() => quoted(written(address.as_bytes(), WORD)),
         _ => "no cell".to_owned(),
     };
     let by = match caller {
         None => "no process the kernel names".to_owned(),
         Some(Caller { process, program }) => {
-            let program = program.as_deref();
-            let program = program.unwrap_or("a program that can't be read");
+            let program = program.as_deref().map(quoted);
+            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
             format!("process {process}, {program},")
         }
     };
@@ -341,7 +353,25 @@ pub fn journalled(
     } else {
         "answered neither shown nor refused".to_owned()
     };
-    format!("a show of {cell} asked by {by} was {how}")
+    let since = match why {
+        None | Some(Refused::Unnamed) => String::new(),
+        Some(Refused::Unread(_)) => ": it ended or can't be read".to_owned(),
+        Some(Refused::ASessionS {
+            asked,
+            mark,
+            carrier,
+        }) if carrier == asked => format!(": it carries {mark}"),
+        Some(Refused::ASessionS { mark, carrier, .. }) => {
+            format!(": process {carrier}, which started it, carries {mark}")
+        }
+    };
+    format!("a show of {cell} asked by {by} was {how}{since}")
+}
+
+/// What was `written` between quotes: a quote in it is written as its
+/// escape already, so where it ends is the journal's to say.
+fn quoted(written: impl AsRef<str>) -> String {
+    format!("\"{}\"", written.as_ref())
 }
 
 #[cfg(test)]
@@ -602,13 +632,6 @@ mod tests {
         processes.holds(700, HIS, 1, &["PI_BASH_CALL=1"]);
 
         assert_eq!(processes.judged(), Ok(()));
-    }
-
-    #[test]
-    fn the_kernel_names_the_process_at_the_other_end() {
-        let (ours, _theirs) = UnixStream::pair().expect("a pair of sockets is made");
-
-        assert_eq!(named(&ours), Some(std::process::id()));
     }
 
     #[test]

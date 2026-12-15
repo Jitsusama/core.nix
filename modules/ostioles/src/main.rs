@@ -27,9 +27,10 @@
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
-//! for a pi session is refused (caller.rs). The journal is told of each
-//! show who asked it and how it was answered. What is open is anyone's
-//! of his account to read, as its socket's mode has it.
+//! for a pi session is refused (caller.rs). The journal is told who
+//! asked a show and how it was answered: each one passed on, and the
+//! refused ones paced by their code. What is open is anyone's of his
+//! account to read, as its socket's mode has it.
 //!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
@@ -79,6 +80,7 @@ use terminal_kit::{Exit, Failure, Help};
 /// them off a line's start.
 const ERROR: u8 = 3;
 const WARNING: u8 = 4;
+const INFO: u8 = 6;
 
 /// What `ostioles --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
@@ -382,8 +384,10 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     })?;
     // The windows as last listed, which a show is answered from.
     let listed: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let journal: Arc<Journal> = Arc::default();
     let show = {
         let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
+        let journal = Arc::clone(&journal);
         Box::new(move |asked: &Value, stream: &UnixStream| {
             let by = caller::asker(stream);
             let said = if let Some(why) = &by.refused {
@@ -396,7 +400,10 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                 show::shown(&sockets, &windows, asked, show::WAITS)
             };
             let told = caller::journalled(by.caller.as_ref(), asked, &said, by.refused.as_ref());
-            eprintln!("<6>ostioles: {told}");
+            match caller::paced_as(&said) {
+                Some(kind) => journal.say(INFO, kind, told),
+                None => journal.tell(INFO, &told),
+            }
             Some(said)
         })
     };
@@ -414,7 +421,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         leaving: BTreeSet::new(),
         waiting: BTreeSet::new(),
         tell,
-        journal: Arc::default(),
+        journal,
         follow: follows::follow,
     };
     // The socket, until it's answered.

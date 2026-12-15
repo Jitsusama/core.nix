@@ -8,6 +8,10 @@
 //! once a minute at most, and the next of that kind says how many like
 //! it went unsaid meanwhile. Kinds are paced apart, so one a program can
 //! cause at will never holds back another.
+//!
+//! One line is said each time: a show that was passed on, which moved a
+//! window of his at his own press, and is what a person reads back to
+//! learn how it came to move.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -88,8 +92,14 @@ impl Journal {
             .unwrap_or_else(PoisonError::into_inner)
             .said(kind, line, Instant::now());
         if let Some(line) = paced {
-            eprintln!("<{level}>ostioles: {line}");
+            self.tell(level, &line);
         }
+    }
+
+    /// Tells the journal `line` at the priority `level`, however many
+    /// were told before it.
+    pub fn tell(&self, level: u8, line: &str) {
+        eprintln!("<{level}>ostioles: {line}");
     }
 }
 
