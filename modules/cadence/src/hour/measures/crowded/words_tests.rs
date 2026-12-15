@@ -1,16 +1,10 @@
 //! The words a row sends that a line says: what a machine is over,
 //! and which machines have room.
 
-use super::tests::{NOW, OTHERS, QUIET, carried, machines, off_said, personal};
+use super::stop_tests::NONE;
+use super::tests::{NOW, OTHERS, QUIET, carried, machines, off, off_said, over as row, personal};
 use super::*;
 use crate::hour::owing::LINE_MOST;
-
-const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
-
-/// What it says where the stop it passed over says a time over ten
-/// minutes ahead of the hour.
-const PAST_AHEAD: &str = "as a link last carried it, past a stop another realm's row stamps over \
-                          ten minutes ahead of this hour,";
 
 /// The lines behind a laptop over its room on `over`, as its row
 /// words them, beside the machines with room `roomy`.
@@ -103,6 +97,12 @@ fn a_thing_a_machine_is_over_is_made_sayable_before_it_takes_a_place() {
          of a name's marks alone took one, or a word was cut before it was made \
          sayable"
     );
+    assert_eq!(
+        behind(&["-", "5"]),
+        over("5"),
+        "a word of digits alone took no place, where only one with no letter or digit \
+         takes none (round 000508, F5, F8)"
+    );
 }
 
 /// A word is said by twelve letters at most, the longest a node says
@@ -156,6 +156,17 @@ fn two_things_alike_in_their_first_twelve_letters_are_each_said_and_counted() {
         "two things a machine is over, alike in their first twelve letters, were said \
          or counted as one, or one sent twice as two"
     );
+    // Alike for longer than a name is: said already was still judged
+    // after a name's cut, so the same wrong stood at 63 letters (round
+    // 000508, F3, F9, F24).
+    let stem = "swap-pressure-stall".repeat(4);
+    let (some, full) = (format!("{stem}-some"), format!("{stem}-full"));
+    assert_eq!(
+        behind(&[&some, &full, "cpu", "io"]),
+        over("swap-pressu…, swap-pressu…, cpu and 1 more"),
+        "two things a machine is over, alike for longer than a name is, were said or \
+         counted as one"
+    );
 }
 
 /// A row over its room by no word that can be said is counted, as
@@ -174,10 +185,13 @@ fn a_machine_over_nothing_that_can_be_said_says_so() {
 /// The machines with room are made sayable before three are named,
 /// as what a machine is over is: taken first, three names with no
 /// letter of a name counted away the one that tells its owner where
-/// the work could go (round 000505, F8). Where none can be said the
-/// line counts them, since they have room all the same.
+/// the work could go (round 000505, F8). A machine with room is one
+/// whatever its name, so one whose name can't be said takes none of
+/// the three places and is counted with the rest: dropped uncounted
+/// once another could be said, three with room read as one (round
+/// 000508, F1, F7). Where none can be said the line counts them.
 #[test]
-fn the_machines_with_room_are_made_sayable_before_three_are_named() {
+fn the_machines_with_room_are_each_counted_and_three_that_can_be_said_named() {
     let line = |roomy: &str| [format!("laptop is over its room (cpu) while {roomy}")];
     assert_eq!(
         [
@@ -187,14 +201,86 @@ fn the_machines_with_room_are_made_sayable_before_three_are_named() {
             beside(&["cpu"], &["%", "%%"]),
         ],
         [
-            line("d has room"),
-            line("a, b, c and 2 more have room"),
+            line("d and 3 more have room"),
+            line("a, b, c and 4 more have room"),
             line("one whose name can't be said has room"),
             line("2 whose names can't be said have room"),
         ],
         "a machine with room whose name can't be said took one of the three places or \
-         was counted among the rest, or machines with room and no name that can be \
-         said weren't counted"
+         wasn't counted among the rest, or machines with room and no name that can \
+         be said weren't counted"
+    );
+    // Two rows are two machines though their names read alike once
+    // made sayable, or are one name; a name of digits is a name.
+    assert_eq!(
+        [
+            beside(&["cpu"], &["build 1", "build1"]),
+            beside(&["cpu"], &["mac", "mac"]),
+            beside(&["cpu"], &["10"]),
+        ],
+        [
+            line("build1, build1 have room"),
+            line("mac, mac have room"),
+            line("10 has room"),
+        ],
+        "two machines with room whose names read alike were said as one, or one \
+         named by digits alone wasn't named (round 000508, F5, F9, F16)"
+    );
+}
+
+/// The machines left out are worded by the same as those with room,
+/// and the line names each so a machine wrongly set aside shows: one
+/// whose name can't be said is counted there too. Beside one that
+/// could be said it went unnamed and uncounted, where the line before
+/// said a blank and counted it, and no case read a left-out list with
+/// such a name (round 000508, F2, F7, F15, F22).
+#[test]
+fn a_machine_left_out_is_counted_whatever_its_name() {
+    let says = |rows: &[String]| crowded(&[machines(rows)], &personal(NONE), &QUIET, "OWNER").says;
+    let idle = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| row(name, "ready"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        [
+            says(&[off("halted"), off("")]),
+            says(&[off("%")]),
+            says(&idle(&["lap top", "laptop"])),
+            says(&idle(&["a", "b", "c", "", "%"])),
+        ],
+        [
+            format!("{SAYS} (halted and 1 more are off, not judged)"),
+            format!("{SAYS} (one whose name can't be said is off, not judged)"),
+            format!("{SAYS} (laptop, laptop are over with no session on them, not counted)"),
+            format!("{SAYS} (a, b, c and 2 more are over with no session on them, not counted)"),
+        ],
+        "a machine left out whose name can't be said, or reads as another's, went \
+         uncounted beside one that can be said"
+    );
+}
+
+/// A counted machine whose name can't be said says so, as the
+/// machines with room do: its line opened with nothing, and its
+/// owner was asked to move work off a machine the ask didn't name
+/// (round 000508, F13, F18, F25).
+#[test]
+fn a_counted_machine_whose_name_cant_be_said_says_so() {
+    let behind = |name: &str| {
+        let held = row(name, "ready").replace(r#""holds":0,"#, r#""holds":1,"#);
+        crowded(&[machines(&[held])], &personal(NONE), &QUIET, "OWNER").behind
+    };
+    assert_eq!(
+        [behind(""), behind("%"), behind("-"), behind("7")],
+        [
+            ["one whose name can't be said is over its room (cpu) while mac has room"],
+            ["one whose name can't be said is over its room (cpu) while mac has room"],
+            ["one whose name can't be said is over its room (cpu) while mac has room"],
+            ["7 is over its room (cpu) while mac has room"],
+        ],
+        "a counted machine whose name can't be said opened its line with nothing or a \
+         mark, or one named by a digit wasn't named"
     );
 }
 
@@ -205,7 +291,13 @@ fn the_machines_with_room_are_made_sayable_before_three_are_named() {
 /// count. Twelve letters to a word were chosen for that, and only
 /// the number was held: a longer clause or a fourth would cut the
 /// stop away again with every case green (round 000505, F9, F15).
-/// Six letters are left for a count of millions.
+/// Six letters are left for a count of millions. The clauses are the
+/// line's own, and the case holds that the stop stamped ahead is the
+/// longest said of one and three cut words longer than the words for
+/// none: picked by hand, a longer clause left it green (round
+/// 000508, F4, F10). The machines with room come after and aren't in
+/// the sum: three names of 63 letters pass what an ask quotes, which
+/// cuts among them and says so (F17, F23).
 #[test]
 fn the_widest_line_says_its_stop_and_whose_count_inside_what_an_ask_quotes() {
     let name = "m".repeat(70);
@@ -217,10 +309,21 @@ fn the_widest_line_says_its_stop_and_whose_count_inside_what_an_ask_quotes() {
     let old = carried(&name, 7200, 2);
     let answers = [stop, bare, old].map(|row| machines(&[row]));
     let behind = crowded(&answers, &personal(NONE), &QUIET, "OWNER").behind;
+    let three = "swap-pressu…, swap-pressu…, swap-pressu… and 9 more";
     let said = format!(
-        "{} is over its room (swap-pressu…, swap-pressu…, swap-pressu… and 9 more) \
-         {PAST_AHEAD} {OTHERS},",
+        "{} is over its room ({three}){PAST_A_STOP_AHEAD} {OTHERS},",
         "m".repeat(63)
+    );
+    let stops = [PAST_A_STOP, PAST_AN_UNTIMED_STOP, PAST_A_STOP_AHEAD].map(str::len);
+    assert_eq!(
+        (
+            stops.iter().max(),
+            OVER_UNSAID.len() <= three.chars().count()
+        ),
+        (stops.last(), true),
+        "a stop stamped ahead is no longer the longest said of a stop, or three cut \
+         words and a count no longer the longest said of what a machine is over, so \
+         this case no longer builds the widest line"
     );
     assert_eq!(
         behind,

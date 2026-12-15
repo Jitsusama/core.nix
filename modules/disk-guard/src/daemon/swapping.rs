@@ -10,7 +10,7 @@
 //! account's alone: by each that writes a status, which is what names
 //! the disks it watches, so a guard run with none keeps no day.
 
-use super::status::Beaten;
+use super::status::{Beaten, By};
 use super::{Guard, wall_now};
 use crate::config::Scope;
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ impl Guard {
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
         let measure = reading(Arc::clone(&self.measure), Arc::clone(&read));
-        let mut beat = self.beating_by(measure, false);
+        let mut beat = self.beating_by(measure, By::Heartbeat);
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;
@@ -85,7 +85,19 @@ impl Guard {
             crate::written::Keeper::new(self.state().to_owned(), self.processes.clone(), block)
         });
         Box::new(move || {
+            // What a beat that unwound read is no reading of this
+            // one's: left, the place's older reading was found
+            // first and kept as this beat's day.
+            (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
+            // The step out on a measure, nothing is kept either:
+            // what the keepers write lies in the guard's state, on a
+            // disk it watches and as likely the one that holds the
+            // step, and out on that here this thread made no second
+            // beat to name the disk.
+            if (beaten.lock().unwrap_or_else(PoisonError::into_inner)).waits() {
+                return;
+            }
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
             // say, or that the beat left to another's measure, has no

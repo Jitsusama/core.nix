@@ -17,7 +17,7 @@ const PAST_UNTIMED: &str =
 const PAST_AHEAD: &str = "as a link last carried it, past a stop another realm's row stamps over \
                           ten minutes ahead of this hour,";
 
-const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
+pub(super) const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
 
 /// A machine one realm says is off and another's link last carried is
 /// off, as its node's own word says, unless the link is known to have

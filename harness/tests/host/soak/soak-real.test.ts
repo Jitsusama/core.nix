@@ -8,10 +8,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { firstAskOf, soakProvider } from "./soak-provider.ts";
 import {
+	ANSWER_CUT_OFF,
 	CUT_OFF,
 	KEY_SAID_BACK,
 	keyless,
 	passOn,
+	READ_CHARACTERS,
 	type Refusal,
 	SOAK_RULES,
 	shapeOf,
@@ -225,7 +227,9 @@ describe("a real-model answer, as it comes back", () => {
 		const key = 'tern"osprey\\kestrel/9';
 		const upstream = await proxy(
 			401,
-			JSON.stringify({ error: { message: `no such key: ${key}` } }),
+			// The marks outside the key are escaped too, and are handed on
+			// as they were spelt, or pi reads other words than were said.
+			JSON.stringify({ error: { message: `no "such" key\\: ${key}` } }),
 		);
 		const side = await soakSide({
 			baseUrl: upstream.base,
@@ -237,13 +241,16 @@ describe("a real-model answer, as it comes back", () => {
 
 		const handed: unknown = JSON.parse(await answer.text());
 		expect(handed).toEqual({
-			error: { message: `no such key: ${KEY_SAID_BACK}` },
+			error: { message: `no "such" key\\: ${KEY_SAID_BACK}` },
 		});
 		expect(side.refusals[0]?.said).not.toContain("osprey");
 	});
 
 	// Each row is a way a gateway says a key back; the last three are
-	// what the scrub leaves, so its reach is held from both sides.
+	// what the scrub leaves, so its reach is held from both sides. The
+	// three before those are keys whose own characters spell an
+	// escape: each is read whole only where a character may be read
+	// either way, as it stands or as its escape spells it.
 	it.each([
 		[
 			"a slash behind a backslash",
@@ -280,6 +287,24 @@ describe("a real-model answer, as it comes back", () => {
 			"tern%41osprey",
 			"key tern%41osprey.",
 			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a percent and two digits of its own, a long row after them",
+			"tern%41osprey-kestrel",
+			"key tern%41osprey-kestrel.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"two such of its own with a slash behind a backslash between",
+			"ab%41cd/e%42gh",
+			'{"error":"no key ab%41cd\\/e%42gh"}',
+			`{"error":"no key ${KEY_SAID_BACK}"}`,
+		],
+		[
+			"one such of its own beside a quote behind a backslash",
+			'ab%41cd"ef',
+			'{"error":"no key ab%41cd\\"ef"}',
+			`{"error":"no key ${KEY_SAID_BACK}"}`,
 		],
 		[
 			"seven of its characters, which are left",
@@ -320,6 +345,27 @@ describe("a real-model answer, as it comes back", () => {
 		expect(side.refusals).toEqual([
 			{ tag: "c0-t1", status: 502, said: CUT_OFF },
 		]);
+	});
+
+	// A gateway's error page is no API's refusal, and every character
+	// read is weighed against the key's on the soak's one loop.
+	it("reads no more of a refusal for a key than its bound, and hands on no more", async () => {
+		const key = "tern-osprey-kestrel";
+		const page = `${"s".repeat(READ_CHARACTERS - 4)}${key} and the shoal`;
+		const upstream = await proxy(502, page);
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key,
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		// Four of the key's characters stand before the bound: fewer
+		// than the eight that are taken out, so they are handed on.
+		expect(await answer.text(), "what pi is handed").toBe(
+			`${"s".repeat(READ_CHARACTERS - 4)}tern`,
+		);
 	});
 
 	// The upstream holds its port and hangs up on what it is sent, so
@@ -497,6 +543,72 @@ describe("a real-model answer, as it comes back", () => {
 		abort.abort();
 		await gone;
 		expect(side.refusals).toEqual([]);
+	});
+
+	// The soak aborts turns on purpose, and one aborted while a
+	// refusal's words still come is no fault of the upstream's.
+	it("lets the upstream go when pi aborts as a refusal is read, counting nothing", async () => {
+		let upstreamGone = () => {};
+		const gone = new Promise<void>((done) => {
+			upstreamGone = done;
+		});
+		const base = await listening((request, response) => {
+			response.writeHead(401, { "content-length": "400" });
+			response.write("the shoal is ");
+			request.on("close", upstreamGone);
+		});
+		// The soak's side has the refusal's head once its own request to
+		// the upstream is answered, and reads its words from then on.
+		let headRead = () => {};
+		const read = new Promise<void>((done) => {
+			headRead = done;
+		});
+		const real = globalThis.fetch;
+		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
+			const answer = await real(...told);
+			if (String(told[0]).startsWith(base)) headRead();
+			return answer;
+		});
+		const side = await soakSide({
+			baseUrl: base,
+			key: "the-key",
+			model: "haiku",
+		});
+		const abort = new AbortController();
+		const answer = asked(side.base, abort.signal).catch(() => undefined);
+		await read;
+		abort.abort();
+		await gone;
+		expect(await answer, "pi's own request ends with its abort").toBe(
+			undefined,
+		);
+		expect(side.refusals).toEqual([]);
+	});
+
+	// An answer is on the wire far longer than a refusal, so a gateway
+	// that hangs up is likelier to do it here, some way into a paid run.
+	it("counts an answer cut off before its end, in fixed words, cutting pi's side too", async () => {
+		const baseUrl = await listening(async (request, response) => {
+			for await (const _chunk of request) {
+				// Read to its end, so the close below is a clean one.
+			}
+			response.writeHead(200, {
+				"content-type": "text/event-stream",
+				"content-length": "400",
+			});
+			response.write("event: ping\ndata: {}\n\n", () => response.destroy());
+		});
+		const side = await soakSide({ baseUrl, key: "the-key", model: "haiku" });
+
+		const answer = await asked(side.base);
+
+		await expect(
+			answer.text(),
+			"pi's side ends as the upstream's did, so no half answer reads as a whole one",
+		).rejects.toThrow();
+		expect(side.refusals).toEqual([
+			{ tag: "c0-t1", status: 200, said: ANSWER_CUT_OFF },
+		]);
 	});
 });
 

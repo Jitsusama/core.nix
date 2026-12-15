@@ -8,7 +8,19 @@ import { test as it } from "node:test";
 import type { Record } from "../../../local-sites/kit/records.ts";
 import { outline, UNTOLD } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
-import { DEN, HALL, house, LIVING, mended, NOW, RECORDS, renamed } from "./house.ts";
+import {
+  DECK,
+  DEN,
+  HALL,
+  house,
+  LIVING,
+  mended,
+  NOW,
+  played,
+  RECORDS,
+  renamed,
+  SWITCH,
+} from "./house.ts";
 
 // A value's id as the outline writes it, the mode the thermostat is in, the TV's standby, and
 // the dial's lit run.
@@ -184,6 +196,42 @@ it("heads an auto thermostat's arc for its own end, run on past it or not", () =
   assert.match(cooling, RUN);
   assert.equal(run(cooling), run(dial({ doing: "cooling", temperatureC: 24.8, points: [25] })));
   assert.notEqual(run(heating), run(dial({ doing: "heating", temperatureC: 20.2, points: [25] })));
+});
+
+it("draws a game console as its pad, its name and one light word, telling no age", () => {
+  const html = drawn([], played());
+  assert.deepEqual(ids(html), [HALL, LIVING, SWITCH, DECK]);
+  holds(html, 'class="node place console on"');
+  holds(html, 'class="node place console away"');
+  holds(html, 'class="drawing pad on"');
+  holds(html, 'class="drawing pad away"');
+  holds(html, '<span class="says">away</span><span class="when"></span>');
+  assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
+});
+
+it("opens a console on to its model, address and way, and one away to when it was last on", () => {
+  const on = drawn([SWITCH], played());
+  holds(on, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
+  holds(on, '<dt>Address</dt><dd><code class="code" translate="no">10.0.0.47</code></dd>');
+  holds(on, 'data-way="n"');
+  assert.ok(!on.includes('class="node control"'), "a console offered a control");
+  const away = drawn([DECK], played());
+  holds(away, '<dt>Last on</dt><dd><span class="age" data-at="1699989200">3 hours ago</span>');
+  assert.ok(!away.includes("10.0.0."), "a console away gave an address");
+  assert.ok(!away.includes('data-way="n"'), "a console away led to an entry it has none of");
+});
+
+it("says no line reaches an app on screen whose id net wouldn't take, not where it stands", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "..", name: "Dots" },
+      apps: [{ id: "..", name: "Dots" }],
+    }),
+  );
+  const html = drawn([LIVING, `${LIVING} apps`], read);
+  holds(html, "no line is sure to reach it now");
+  assert.ok(!html.includes("where it stands"), "an app no line closes said nothing was left");
+  assert.ok(!html.includes("data-line"), "an app net wouldn't take gave a line");
 });
 
 it("draws a TV's standby light only while it waits in standby", () => {

@@ -356,8 +356,11 @@ holding a space, as one broken across two lines does, is counted too.
   says the first three things its machine is over, each by twelve letters at most, the last
   of them «…» where a word is cut, and counts the rest; a word with no letter or digit, or
   one said twice, takes no place and isn't counted, and two that read alike once cut are each
-  said and counted. The machines with room are named by the same, uncut; where a machine is
-  over no word a line can say, or none with room has a name one can, the line says so.
+  said and counted, however long they are alike. The machines with room, and those left out,
+  are each a machine whatever its name: the first three whose names a line can say are named,
+  uncut, and every other counted, and two whose names read alike are two. Where a machine is
+  over no word a line can say, none of them has a name one can, or the counted machine's own
+  name can't be said, the line says so.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.

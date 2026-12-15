@@ -6,7 +6,7 @@
 // copy and run. Nothing here touches the page, so every case is proven in
 // node; draw.ts makes the markup.
 
-import type { App, House, Place, Television, Thermostat } from "./model.ts";
+import type { App, Console, House, Place, Television, Thermostat } from "./model.ts";
 import { degrees, drawn, naming, shellWord, typedDegrees } from "./words.ts";
 
 /** A thermostat's modes, in the order its own screen offers them. */
@@ -27,7 +27,7 @@ const KEYS = [
 ] as const;
 
 /** What a device's drawing shows of what it's doing. */
-type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent";
+type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent" | "away";
 
 /** What a device's own row says: what it's doing, one phrase, and what its drawing shows. */
 interface PlaceSaid {
@@ -150,9 +150,25 @@ function televisionSaid(television: Television): PlaceSaid {
   };
 }
 
+/**
+ * A game console's row: one light word, on or away. When one away was last on is its opened
+ * part's, and one on is never asked, so its row tells no age.
+ */
+function consoleSaid(console: Console): PlaceSaid {
+  const doing: Doing = console.on ? "on" : "away";
+  return { doing, temperatureC: undefined, points: [], says: doing, readAt: undefined };
+}
+
 /** What `place`'s own row says. */
 function placeSaid(place: Place): PlaceSaid {
-  return place.is.kind === "thermostat" ? thermostatSaid(place.is) : televisionSaid(place.is);
+  switch (place.is.kind) {
+    case "thermostat":
+      return thermostatSaid(place.is);
+    case "television":
+      return televisionSaid(place.is);
+    default:
+      return consoleSaid(place.is);
+  }
 }
 
 /** The set points offered either side of `now`, on its steps and inside its bounds. */
@@ -220,20 +236,23 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
 const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._]*$/u;
 
 /**
- * An app as a line names it: its name where that finds it alone, else its id, or none. A name
- * another app of the TV's shares, one that is another app's id (net's finder takes an id
- * first), one that reads as an option and one that doesn't draw as written (a control inside
- * quotes is a key to a terminal that doesn't bracket a paste) are none of them safe, so each
- * is named by its id; an id net wouldn't take gives no line at all.
+ * An app as a line names it: none where net wouldn't take its id, since net asks the TV only
+ * after the apps its ids name and so holds no other by any word; else its name where that
+ * finds it alone, else its id. A name another app of the TV's shares, one that is another
+ * app's id (net's finder takes an id first), one that reads as an option and one that doesn't
+ * draw as written (a control inside quotes is a key to a terminal that doesn't bracket a
+ * paste) are none of them safe, so each is named by its id. The id is quoted as any word is,
+ * though every id net takes is plain, so a slip in the rule above gives a quoted word and
+ * never a command.
  */
 function appWord(apps: readonly App[], app: App): string | undefined {
+  if (!APP_ID.test(app.id)) {
+    return undefined;
+  }
   const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
   const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
   const named = sharing.length === 1 && !anothers && !app.name.startsWith("-") && drawn(app.name);
-  if (named) {
-    return shellWord(app.name);
-  }
-  return APP_ID.test(app.id) ? app.id : undefined;
+  return shellWord(named ? app.name : app.id);
 }
 
 /**
@@ -278,13 +297,16 @@ function televisionControls(place: Place, television: Television, word: string):
       name: "Apps",
       standing: onScreen?.name,
       takes: `${television.apps.length} it has`,
+      // The app on screen is marked where a line closes it. One no line names isn't, so its
+      // row says no line reaches it rather than that nothing is left to do; the control's own
+      // row still says it's on screen.
       values: television.apps.map((app) => {
         const shown = app.id === onScreen?.id;
         const called = appWord(television.apps, app);
         return {
           id: idOf(place, "apps", app.id),
           name: app.name,
-          chosen: shown,
+          chosen: shown && called !== undefined,
           line: called === undefined ? undefined : line("apps", shown ? "close" : "open", called),
         };
       }),
@@ -306,12 +328,20 @@ function televisionControls(place: Place, television: Television, word: string):
   return controls;
 }
 
-/** `place`'s controls, each value with the line that sets it, naming it so it alone is found. */
+/**
+ * `place`'s controls, each value with the line that sets it, naming it so it alone is found; a
+ * game console holds none yet.
+ */
 function controlsOf(house: House, place: Place): readonly Control[] {
   const word = naming(house, place);
-  return place.is.kind === "thermostat"
-    ? thermostatControls(place, place.is, word)
-    : televisionControls(place, place.is, word);
+  switch (place.is.kind) {
+    case "thermostat":
+      return thermostatControls(place, place.is, word);
+    case "television":
+      return televisionControls(place, place.is, word);
+    default:
+      return [];
+  }
 }
 
 export type { Control, ControlKind, Doing, PlaceSaid, Value };
