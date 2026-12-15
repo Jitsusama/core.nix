@@ -102,7 +102,11 @@ function fillPrompt(ctx: ExtensionContext | undefined, text: string): void {
 	);
 }
 
-/** How the id of a want a look stands as opens (look-want.ts). */
+/**
+ * How the id of an approval want opens. A look stands as one
+ * (look-want.ts), and so do a gate's approval and an act held on a
+ * row, so the opening alone names no look.
+ */
 const LOOK_WANT = wantId("approval", "");
 
 /**
@@ -128,6 +132,12 @@ function answersLook(
 	if (!one.want?.startsWith(LOOK_WANT)) return false;
 	return withSession(sessionKeyOf(ctx), () => {
 		const wants = sessionWants();
+		// Wants kept by a copy from before they could say are taken as
+		// saying no look, where look-want.ts takes them as saying one:
+		// there a look unlisted is lost, and here a gate's answer read
+		// as a look's ends a question nobody answered. So a true pick
+		// goes unsaid until the session starts again, and its question
+		// stands once more.
 		return raisedOn(wants).some((look) => wants.saidNow?.(look.lower) ?? false);
 	});
 }
