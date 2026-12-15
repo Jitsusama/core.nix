@@ -66,7 +66,8 @@ past=$(stretch 14 512 118)
 few=$(stretch 51 512 118 59)
 enough=$(stretch 51 512 118 60)
 coreless=$(jq -c '.mean.measured = 0' <<<"$many")
-stopped=$(jq -c --arg to "$(date -u -d '-11 minutes' +%FT%TZ)" '.to = $to' <<<"$many")
+long_since=$(date -u -d '-11 minutes' +%FT%TZ)
+stopped=$(jq -c --arg to "$long_since" '.to = $to' <<<"$many")
 
 # A stand-in mycelium whose `balance` says $1 and ends ${3:-0}, and whose
 # `send` answers ${2:-sent well}; and a notify-send that ends ${4:-0}.
@@ -147,7 +148,8 @@ for kept_as in 0000000089 $((now + 7200)) soon; do
 done
 
 # A busiest minute kept as no time is left out, with whatever it held.
-standin "$(jq -c '.busiest.at = "<b>no time</b> at all"' <<<"$many")"
+timeless=$(jq -c '.busiest.at = "<b>no time</b> at all"' <<<"$many")
+standin "$timeless"
 said=$("${asked[@]}") || fail "a busiest minute that is no time failed"
 [[ "$said" == *"the busiest minute had 512 of 4896 cores busy"* ]] ||
 	fail "a busiest minute that is no time read: $said"
@@ -155,16 +157,19 @@ said=$("${asked[@]}") || fail "a busiest minute that is no time failed"
 # What the work fills is rounded up: 520 busy cores are a little over
 # nine machines and fill ten, and 401 sessions at forty a machine fill
 # eleven, each with the two beside.
-standin "$(stretch 51 520 118)"
+busier=$(stretch 51 520 118)
+standin "$busier"
 said=$("${asked[@]}") || fail "a little over nine machines' cores failed"
 [[ "$said" == *"the work needed 12 ("* ]] || fail "a little over nine machines' cores needed: $said"
-standin "$(stretch 51 96 401)"
+crowded=$(stretch 51 96 401)
+standin "$crowded"
 said=$("${asked[@]}") || fail "many sessions failed"
 [[ "$said" == *"the work needed 13 ("* ]] || fail "many sessions needed: $said"
 
 # A machine that was up and said no cores is counted as needed: eleven
 # of fifty-one unsaid make the need twenty-two, and the line says so.
-standin "$(jq -c '.mean.measured = 40 | .mean.cores = 3840' <<<"$many")"
+unsaid=$(jq -c '.mean.measured = 40 | .mean.cores = 3840' <<<"$many")
+standin "$unsaid"
 said=$("${asked[@]}") || fail "machines that said no cores failed"
 [[ "$said" == *"the work needed 22 (29 more than needed)"* ]] ||
 	fail "machines that said no cores needed: $said"
@@ -248,7 +253,8 @@ said=$("${asked[@]}") || fail "a machine not long up failed"
 [ "$said" = "home · only 59 of the last 2 hours' minutes were read, too few to say how many machines the work needed" ] ||
 	fail "a machine not long up read: $said"
 [ ! -e "$work/sent" ] && [ ! -e "$work/shown" ] || fail "a machine not long up was told"
-standin "$(jq -c '.mean.ready = 0 | .mean.measured = 0 | .mean.cores = 0' <<<"$many")"
+at_rest=$(jq -c '.mean.ready = 0 | .mean.measured = 0 | .mean.cores = 0' <<<"$many")
+standin "$at_rest"
 said=$("${asked[@]}") || fail "a realm with no paid machine up failed"
 [ "$said" = "home · no paid machine was up · over the last 2 hours, 118 readings" ] ||
 	fail "a realm with no paid machine up read: $said"
