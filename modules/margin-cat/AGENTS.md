@@ -530,13 +530,28 @@ Joel, 2026-12-15 19:39Z: "he just starees at me". Sat by her it faced out of the
 him all through her answer. It now sits turned three quarters her way (`puppySettling`),
 and no drawing of its visit has it square on to him.
 
+Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
+drawing held and then swapped for the next: it stood, held one bow most of a second, was
+sat a frame later and sat frozen a second more, then faced the other way mid-trot. Now it's
+brought from each into the next, as he asked of everything on 14 Dec ("things don't ever
+just pop into view, I want them to be brought in"): it goes down into the bow through two
+drawings and wags in it, comes up through a stand to sit, looks up after her as she hops,
+wags where it sits as she flicks an ear, then gets up, turns about in a drawing of its own
+shown each way, and trots off. By her no drawing of it shows a third of a second, and none
+under two frames.
+
 - Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
   facing the cat"
-- Held by `margin-cat-puppy.qml`: "it bows as the cat eyes it, as long as the cat thinks
-  besides"
-- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits, the puppy sitting"
-- Held by `margin-cat-puppy.qml`: "then it turns and trots back behind the edge as the cat
-  watches"
+- Held by `margin-cat-puppy.qml`: "it goes down into its bow as the cat eyes it and wags
+  there, as long as she thinks"
+- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits; it gets up, sits
+  and looks up after her"
+- Held by `margin-cat-puppy.qml`: "and flicks an ear after, the puppy wagging where it sits"
+- Held by `margin-cat-puppy.qml`: "by the cat no drawing of it is held a third of a second,
+  nor under two frames"
+- Held by `margin-cat-puppy.qml`: "then it gets up, turns about and trots back behind the
+  edge as the cat watches"
+- Held by `margin-cat-puppy.qml`: "turning where it stood, moved not a cell until it trots"
 - Held by `margin-cat-puppy.qml`: "the cat never leaves its seat"
 - Held by `margin-cat-puppy.qml`: "all its visit it's side on or turned her way, never sat
   square on to Joel"
