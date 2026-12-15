@@ -53,7 +53,7 @@ const NESTED: usize = 8;
 
 /// The kinds of link, as a link's `uevent` names them (`DEVTYPE`), that
 /// carry the network of the links beneath them: a bridge, a bond, a VLAN
-/// or a macvlan. A VXLAN or MACsec link made over a card lists it beneath
+/// or a macvlan. A VXLAN or `MACsec` link made over a card lists it beneath
 /// too, but carries another network, a tunnel's, so only these are
 /// looked under.
 const CARRIERS: [&str; 4] = ["bridge", "bond", "vlan", "macvlan"];
