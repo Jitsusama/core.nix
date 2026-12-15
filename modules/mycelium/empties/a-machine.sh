@@ -539,7 +539,8 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	noted=$(<"$beside")
 	rm -f "$beside"
 	if ((gave != 0)); then
-		pass "$address" "$quest" "its quest wasn't given to $to: $(last_of "${noted:-$given}")"
+		said=$(last_of "${noted:-$given}")
+		pass "$address" "$quest" "its quest wasn't given to $to: $said"
 		continue
 	fi
 	if [[ -n "$noted" ]]; then
