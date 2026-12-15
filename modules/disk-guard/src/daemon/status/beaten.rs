@@ -145,6 +145,15 @@ impl Beaten {
         }
     }
 
+    /// The measure that read the room of the disk at `path`, where
+    /// the status the beats keep says it measured: the one word of a
+    /// beat that read with none failing since the step's last write.
+    pub(in crate::daemon) fn read_of(&self, path: &Path) -> Option<Moment> {
+        let mut rows = self.status.iter().flat_map(|status| &status.filesystems);
+        let row = rows.find(|said| said.path == path)?;
+        row.unmeasured.is_none().then_some(row.read)
+    }
+
     /// Whether the step's own thread is out on a measure, and the
     /// guard clears nothing until it answers.
     pub(super) fn waits(&self) -> bool {

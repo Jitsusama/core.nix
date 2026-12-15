@@ -2595,7 +2595,9 @@ or launchd, and [`home.nix`][2] the account's.
   longer ago than the two hours a fill is taken over: one step
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
-  it. A step sets them aside as of the
+  it. Where a beat read between two of a step's failures the row
+  is dated from the later, and what the step set aside with it.
+  A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
   measure this one a fill to say; where a beat read the disk since
@@ -2698,9 +2700,10 @@ or launchd, and [`home.nix`][2] the account's.
   beats keep as it goes, unless another disk is watched at its
   place by then, so no beat measures it after. What the beats
   missed is kept in memory alone until that write: a guard that
-  ends in the midst of a pass, stopped, killed or out of power,
-  tells none of it, and the guard after it dates the outage from
-  its own first step. The
+  ends before it, killed, out of power, or stopped in a survey or
+  past its patience, tells none of it, and the guard after it
+  dates the outage from its own first step; a pass that heeds a
+  stop ends, and its step writes and tells. The
   desktop is told from the step's own word, before the beats' is
   heeded, so a notice the status file holds for a band a beat read
   reaches no desktop while the step can't measure. The guard
@@ -2719,7 +2722,8 @@ or launchd, and [`home.nix`][2] the account's.
   warning, named by where it was watched, with the failures still
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
-  came last. A pass is
+  came last: a beat's read is known by the row the beats keep,
+  where none failed since the last write. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

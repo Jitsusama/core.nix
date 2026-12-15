@@ -25,7 +25,7 @@ const FAILED: &str = "measures the case failed: ";
 /// process itself, which says its `failed` for this to read: a beat
 /// of a pass's own pacer, due ten seconds in, fails a measure more
 /// in one run than in another.
-fn said_of_failed(name: &str, failed: impl std::fmt::Display) -> Option<(Said, String)> {
+pub(crate) fn said_of_failed(name: &str, failed: impl std::fmt::Display) -> Option<(Said, String)> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
         disk_guard::tell(&mut std::io::stderr(), format_args!("{FAILED}{failed}"));
         return None;
@@ -41,7 +41,7 @@ fn said_of_failed(name: &str, failed: impl std::fmt::Display) -> Option<(Said, S
 
 /// Each line a process said of a measure: whether it warns, and
 /// what follows the failure's own words.
-type Said = Vec<(bool, String)>;
+pub(crate) type Said = Vec<(bool, String)>;
 
 /// A beat for a measure to run, as one comes in the midst of a pass,
 /// and whether the disk fails its measures, as it does while that
