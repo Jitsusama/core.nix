@@ -115,3 +115,40 @@ def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
     kept = "(one) => [one.getAttribute('style'), one.style.length]"
     seen = desk.evaluate(f"[...document.querySelectorAll('main div')].map({kept})")
     assert seen == [[None, 0], ["background-color: #eee; inline-size: 300px", 2], [None, 0]], seen
+
+
+def test_a_button_drawn_by_a_picture_or_an_outline_is_read_by_its_box(desk: Page) -> None:
+    """A gradient or an outline draws a button's frame as a colour does: its box is the line."""
+    for paint in ("background-image: linear-gradient(#eee, #ddd)", "outline: 1px solid"):
+        button = f'<a href="/next" style="padding: 8px 16px; {paint}">Read on</a>'
+        for where in ("flex-start", "center", "flex-end"):
+            row = f'<div style="display: flex; justify-content: {where}">{button}</div>'
+            assert read(desk, f"<p>{WORDS}</p>{row}") == [], (paint, where)
+
+
+def test_a_button_alone_under_a_pair_is_a_line_on_an_edge_of_theirs(desk: Page) -> None:
+    """Under cells side by side a lone button may begin or end where one of them does."""
+    pair = f"<p>{CARD}</p><p>{CARD}</p>"
+    button = f'<a href="/next" style="grid-column: {{}}; justify-self: {{}}; {BUTTON}">Send</a>'
+    for track, end in ((2, "start"), (1, "end"), (1, "start"), (2, "end")):
+        row = f'<div class="cards">{pair}{button.format(track, end)}</div>'
+        assert read(desk, f"<p>{WORDS}</p>{row}") == [], (track, end)
+    # Or where the words inside one of them do: each cell here sets its own 16 px in.
+    cell = '<div style="padding-inline: 16px; justify-self: {}">{}</div>'
+    sized = f'<a href="/next" style="display: block; {BUTTON}">Send</a>'
+    padded = cell.format("stretch", f"<p>{CARD}</p>") * 2 + cell.format("start", sized)
+    assert read(desk, f'<p>{WORDS}</p><div class="cards">{padded}</div>') == [], "padded cells"
+    # Set 40 px into its track it begins where nothing does, and is named.
+    astray = button.format(2, "start; margin-inline-start: 40px")
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{pair}{astray}</div>')
+    assert [line[:16] for line in found] == ['a frame ("Send")'], found
+
+
+def test_a_least_width_that_moves_is_asked_and_left_at_rest(desk: Page) -> None:
+    """A box whose least width moves by a transition is put back with no motion begun."""
+    note = "background: #eee; inline-size: fit-content; padding: 4px 12px; min-inline-size: 160px"
+    read(desk, f'<p>{WORDS}</p><div><div style="{note}; transition: 9s">Draft</div></div>')
+    box = "document.querySelector('main div div')"
+    moving = "document.getAnimations().length"
+    seen = desk.evaluate(f"[getComputedStyle({box}).minInlineSize, {moving}]")
+    assert seen == ["160px", 0], seen
