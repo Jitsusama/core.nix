@@ -1,6 +1,6 @@
 //! What spend-watch says one cell spent over a span, read once for the
-//! cell's page and for its row in a list, so the two never say
-//! different amounts of one reading. Whether the collection read a day
+//! cell's page, for its row in a list and for its drawer, so no two of
+//! them say different amounts of one reading. Whether the collection read a day
 //! at all is the rule a network's and a machine's page read
 //! (`surveyed.rs`'s `spend_seen`); what it says of this cell is its
 //! book of spans, or for today its book of days where that names a
@@ -12,8 +12,9 @@ use crate::inputs::Inputs;
 use crate::survey::SpendSeen;
 use crate::surveyed::spend_seen;
 
-/// What a span of a cell's spend says.
-#[derive(Debug, PartialEq)]
+/// What a span of a cell's spend says, or what rebuilding its context
+/// cost today (`rebuilt`), which is said the same three ways.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Span<'a> {
     /// The screen is shared: no amount is said, and none is.
     Hidden,
@@ -31,17 +32,61 @@ pub enum Span<'a> {
 
 /// The collection, where it read a day that may be shown.
 pub fn read(inputs: &Inputs) -> Option<&Value> {
-    let seen = spend_seen(inputs.spend.as_ref(), inputs.sharing);
-    inputs.spend.as_ref().filter(|_| seen == SpendSeen::Read)
+    seen(inputs.spend.as_ref(), inputs.sharing)
+}
+
+/// The same of the collection `spend`, for a reader that holds it and
+/// whether the screen is shared apart from the rest it reads.
+pub fn seen(spend: Option<&Value>, sharing: bool) -> Option<&Value> {
+    spend.filter(|_| spend_seen(spend, sharing) == SpendSeen::Read)
 }
 
 /// What the watch says `session` spent over `period`, one of its spans'
 /// names: `hour`, `today`, `week`, `month`.
 pub fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
-    if inputs.sharing {
+    span_of(inputs.spend.as_ref(), inputs.sharing, session, period)
+}
+
+/// What `session` spent today where the watch says an amount of it, in
+/// the watch's words, and how much to order by: what its row ends with
+/// and its drawer's Spent Today says, and nothing wherever its page's
+/// Today says none, unread or nothing at all.
+pub fn amount<'a>(
+    spend: Option<&'a Value>,
+    sharing: bool,
+    session: &str,
+) -> Option<(&'a str, f64)> {
+    match span_of(spend, sharing, session, "today") {
+        Span::Said(said, dollars) if !said.is_empty() => Some((said, dollars)),
+        _ => None,
+    }
+}
+
+/// What the watch says rebuilding `session`'s context cost today, for
+/// its page's Context Rebuilt and its drawer's alike. Its book of today
+/// says it of each session that spent a cent today, in words, and in no
+/// words where that came under a cent. Of a session that book doesn't
+/// name nothing is read, whatever its spans say: one whose turns today
+/// drew on a plan spent nothing and may have rebuilt all the same, and
+/// one on a machine whose logs weren't brought today can't be told from
+/// one at rest. Nothing orders by it, so its amount is nothing.
+pub fn rebuilt<'a>(spend: Option<&'a Value>, sharing: bool, session: &str) -> Span<'a> {
+    if sharing {
         return Span::Hidden;
     }
-    let Some(watch) = read(inputs) else {
+    let day = seen(spend, sharing).map(|watch| &watch["sessionsToday"][session]);
+    match day.and_then(|day| day["rebuilt"].as_str()) {
+        Some(said) => Span::Said(said, 0.0),
+        None => Span::Unread,
+    }
+}
+
+/// A span of the collection `spend`, held as `seen` takes it.
+fn span_of<'a>(spend: Option<&'a Value>, sharing: bool, session: &str, period: &str) -> Span<'a> {
+    if sharing {
+        return Span::Hidden;
+    }
+    let Some(watch) = seen(spend, sharing) else {
         return Span::Unread;
     };
     let over = &watch["sessionsOver"][session][period];
@@ -66,6 +111,25 @@ mod tests {
     /// shown.
     fn today(inputs: &Inputs) -> (Span<'_>, bool) {
         (span(inputs, "s-tide01", "today"), read(inputs).is_some())
+    }
+
+    // What every row is made knowing of a session's day was read out of
+    // the day's book by a rule of its own, as a drawer's was.
+    #[test]
+    fn what_a_row_is_made_knowing_a_session_spent_is_the_amount_its_page_says() {
+        let spent = |inputs: &Inputs, id: &str| inputs.knowing(0, |known| (known.spent)(id));
+        let inputs = contract::inputs();
+        let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = json!(null));
+        assert_eq!(
+            (
+                spent(&inputs, "s-reef02"),
+                spent(&inputs, "s-skif01"),
+                spent(&spanless, "s-reef02"),
+            ),
+            (Some("$12".to_owned()), None, None),
+            "the span's word where the day's book says another, none of a session the \
+             watch doesn't name, and none of a day the file didn't read"
+        );
     }
 
     #[test]

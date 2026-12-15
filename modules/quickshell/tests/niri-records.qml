@@ -200,6 +200,23 @@ QtObject {
         Expect.expect("and is a change a list shows", told.listed, "it isn't");
         Expect.expect("and is let go", !(3 in held.windows), "it's still held");
 
+        // A view a gesture drags is read alike from the daemon's record and
+        // from niri's own event, and one a daemon kept from a gesture long
+        // let go still says it was let go.
+        Expect.same("a dragged view is read from the daemon's record and from niri's event",
+            [NiriRecords.dragOf({ key: "drag:2", workspace: 2, by: -120.5, velocity: -900,
+                held: true }),
+                NiriRecords.dragOf({ workspace_id: 2, by: -130, velocity: -1400, held: false }),
+                NiriRecords.dragOf({ workspace: 2 }), NiriRecords.dragOf({ by: 3 }),
+                NiriRecords.dragOf(undefined)],
+            [{ workspace: 2, by: -120.5, velocity: -900, held: true },
+                { workspace: 2, by: -130, velocity: -1400, held: false },
+                { workspace: 2, by: 0, velocity: 0, held: false }, null, null]);
+        told = NiriRecords.take(held, [{ key: "drag:2", workspace: 2, by: 4, velocity: 0,
+            held: true }], []);
+        Expect.same("and is no change of a window, a list or a layout",
+            [told.listed, told.layouts, told.spaces, told.opened.length], [false, false, false, 0]);
+
         // niri's own stream judges a session's window as the daemon does.
         const apps = ["pi-session", "pi-session.3", "pi-spawned.12",
             "pi-hosted.01a1be5c-fff0-70a1-9301-f505d5634bf6", "pi-hosted", "pi-hosted.",

@@ -2839,7 +2839,12 @@
     "key": "row:cell/TIDE01:rebuilt",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": "$1.20",
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:rebuilt",
       "kind": "figure",
@@ -2849,7 +2854,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "$1.20"
         }
       ]
     }
@@ -4862,6 +4867,10 @@
           "said": "s-tide01"
         },
         {
+          "name": "Context Rebuilt",
+          "said": "$1.20"
+        },
+        {
           "name": "Hears",
           "said": "#repo/kelp, #quest/tide"
         },
@@ -4916,6 +4925,10 @@
           "name": "Its Answer",
           "said": "Yes, to the north mark. · {time}",
           "words": true
+        },
+        {
+          "name": "Spent Today",
+          "said": "$3.00"
         },
         {
           "figure": {

@@ -24,13 +24,12 @@ Not all of this is served yet. Each head that serves a part takes its
 line off this list.
 
 - Served today: the line door (below), and the two files beside it.
-- Served today: the one address, `ostioles`, for what is open: its
-  records, its watch and its health.
+- Served today: the one address, `ostioles`: its records, its watch and
+  its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
 - Served: `show` there, for any program of the account that asks.
 - Not served yet: a window reading who asked. No `show` at a window's
   socket is refused `not-the-persons` today, as none is at its line door.
-- Not served yet: `show` at the one address.
 
 ## A Window's Socket
 
@@ -159,10 +158,13 @@ shows the address or is opening it, else the one of greatest `touched`;
 where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
-it can't connect to, or that hangs up with no answer, is passed over for
-the next. One that takes the ask
-and says nothing for six seconds is `too-slow`, and no other is tried,
-since the cell may yet come up in that one.
+it can't connect to, one whose socket another process listens on, and
+one that hangs up with no answer are each passed over for the next. One
+that takes the ask and says nothing is `too-slow`, and no other is
+tried, since the cell may yet come up in that one. One that takes no
+connection, or not the ask, in time is `too-slow` as well, with nothing
+shown. The daemon waits six seconds in all, however many windows it
+tries.
 
 What a window answers ends the ask, a refusal as much as a show:
 `no-cell` from the one asked is said back though a window on another
@@ -206,12 +208,18 @@ is answered one:
 - `shown`
 - `refused:`, a space and why, where the window wouldn't show the cell
 - `unanswered:`, a space and why, where the window said nothing in five
-  seconds
+  seconds, or let the ask go unheard as one that is ending does, which
+  the door says at once
+
+An address is 64 letters at the most; a longer one is refused as a line
+that asks nothing the door takes, and no window hears of it.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
-that door or it was too slow, and 64 where the line names no one address
-or a pi session's command ran it. A caller takes any word it doesn't know
+that door or the one there didn't say, and 64 where the line names no one
+address, of 64 letters at the most, or a pi session's command ran it. Its
+words tell the two 69s apart: that no ostiole of that process answered,
+or that the one there didn't say whether it shows the cell. A caller takes any word it doesn't know
 as no answer, never as a refusal, so a window that is busy is never taken
 for a cell that can't be shown.
 

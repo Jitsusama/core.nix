@@ -70,7 +70,11 @@ and `../README.md` says which file is its module:
   a session held so ended, said inside its minute, moves nothing of
   it. Another worker's word of a session held so, as one carried to
   it says, waits that minute out and is kept, and waits out an end
-  said 24 seconds after it and held again by a link made anew.
+  said 24 seconds after it and held again by a link made anew. And
+  word that the other end's node is away or back, which this end's
+  hello says it reads none of, is let go and said once a link; and
+  a presence that says what its node holds its session stuck on is
+  kept as one that says none, with no word of it in the store.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end

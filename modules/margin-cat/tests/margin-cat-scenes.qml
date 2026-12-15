@@ -265,19 +265,19 @@ QtObject {
         // stretch and it looks very unnatural."
         const poses = name => Plays.scene("paused", draws(0.5), "", { asked: name })
             .beats.map(beat => beat.pose);
-        const bows = ["standing", "stretchingA", "stretchingB"];
+        const bows = ["halfTurned", "standing", "stretchingA", "stretchingB"];
         const rises = bows.slice().reverse();
         expect("a stretch is gone into and come out of, a drawing at a time, pushed deeper between",
             poses("stretch"), [...bows, "stretching", "stretchingDeep", ...rises]);
         expect("after a yawn she bows into it and rises the way she came",
             poses("yawn"), ["yawning", ...bows, "stretching", ...rises]);
-        expect("as the screen unlocks she bows, holds it and rises, about a second in all",
+        expect("as the screen unlocks she bows, holds it and rises, a second and a third in all",
             [Plays.UNLOCKS.map(([pose]) => pose),
                 Plays.UNLOCKS.reduce((all, [, ms]) => all + ms, 0)],
-            [[...bows, "stretching", ...rises], 1050]);
+            [[...bows, "stretching", ...rises], 1300]);
         expect("each drawing between held an eighth of a second, never snapped past",
             Plays.UNLOCKS.filter(([pose]) => pose !== "stretching").map(([, ms]) => ms),
-            [125, 125, 125, 125, 125, 125]);
+            [125, 125, 125, 125, 125, 125, 125, 125]);
 
         const again = inPlace.every(name => chances.every(chance =>
             Plays.scene("paused", draws(chance), name).name !== name));

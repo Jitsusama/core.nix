@@ -24,6 +24,8 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
+mod arrange;
+pub use arrange::Arrange;
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
@@ -52,6 +54,8 @@ mod sprout;
 pub use sprout::Sprout;
 mod started;
 pub use started::{CutTree, Started};
+mod stay;
+pub use stay::Stay;
 mod starts_act;
 pub use starts_act::StartsAct;
 mod taking;
@@ -639,6 +643,10 @@ pub enum Request {
     /// as a surface the node proves asks it; answered the bidding as
     /// kept ([`Response::Bidding`]), and refused where none is proved.
     Bid(Bid),
+    /// Keep what the person arranges with an author for a repository,
+    /// as a surface the node proves asks it; answered the arrangement
+    /// as kept ([`Response::Arrangement`]).
+    Arrange(Arrange),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -886,9 +894,9 @@ pub enum Request {
     /// `asker`, which is no ask of the person's. Only the end of the
     /// link to `from` is to ask it. The request proves nothing of
     /// who asks, so a node judges `asker` only with the machine the
-    /// link proved, and one that judges no such ask refuses it. A
-    /// variant of its own: a node too old to know it refuses it
-    /// whole, so none answers it as [`Request::EntriesFor`].
+    /// link proved, by who its book of starts says asked the start
+    /// of that session's hold. A variant of its own: a node too old
+    /// to know it refuses it whole, never as [`Request::EntriesFor`].
     EntriesAs(EntriesAs),
     /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
@@ -1379,21 +1387,6 @@ pub fn title_refused(title: &str) -> Option<String> {
     } else {
         None
     }
-}
-
-/// A mark asked laid or lifted ([`Request::Stays`]): whose it is, which
-/// of the two, and who asked.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stay {
-    /// The machine whose mark it is.
-    pub machine: String,
-    /// Whether the mark is lifted, where it is laid otherwise.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lift: bool,
-    /// The machine that asked, as the end of its link with this
-    /// one says; absent where a client asks.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
 }
 
 /// Who asks a carry the person didn't: a program on the machine that
@@ -2134,9 +2127,8 @@ pub enum Response {
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
-    /// The quest's record asked for, with the document asked for of it
-    /// if one was, boxed since a document is larger than any other
-    /// answer.
+    /// The quest's record asked for, with the document asked for of it if
+    /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
@@ -2149,9 +2141,9 @@ pub enum Response {
         /// The machine it runs on.
         machine: String,
     },
-    /// The steer asked for, in its session's inbox on `machine`. A talk's
-    /// replies follow in its replies file on this machine, as they would
-    /// for a session here.
+    /// The steer asked for, in its session's inbox on `machine`; a wake, and
+    /// a park that asks what is already so, leave no line. A talk's replies
+    /// follow in its replies file on this machine, as for a session here.
     Steered {
         /// The machine the session runs on.
         machine: String,
@@ -2172,8 +2164,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line,
-        /// where it did. A node too old to say lays none.
+        /// The surface the node proved asks it and laid on its line, where
+        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
+        /// text reads here. A node too old to say lays none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
@@ -2258,6 +2251,9 @@ pub enum Response {
     /// The bidding the node keeps of a [`Request::Bid`], its person and
     /// its instant with it.
     Bidding(crate::record::bidding::Bidding),
+    /// The arrangement the node keeps of a [`Request::Arrange`], its
+    /// person and its instant with it; boxed, as the widest answer.
+    Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2738,6 +2734,7 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod arrange;
     mod asker;
     mod behind;
     mod bid;

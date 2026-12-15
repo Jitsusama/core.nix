@@ -421,7 +421,7 @@ impl Folders {
     /// in `folder` is `file`, is a file of this account's own that
     /// another account may write in place: what an end of a build
     /// from before writes, so what mends it is that end's and not a
-    /// seat's, which the words of the refusal alone don't tell apart.
+    /// session's, which the words of the refusal alone don't tell apart.
     pub(super) fn says_loose(&self, folder: &Folder, id: &str, file: &str) {
         let loose = self.strict() && folder.loose(file);
         if loose && due(&mut self.laid().loose, SAID_EVERY) {

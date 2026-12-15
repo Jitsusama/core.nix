@@ -3911,6 +3911,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             name: "cc".to_owned(),
             path: crate::odd(b"/mnt/d\xe9"),
             at: 3.0,
+            unrecorded: false,
         }],
         ..blank(2.0)
     };
@@ -5952,7 +5953,9 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     drop(froze_a_writer(&home, &manager));
     // Measured first, so nothing saves the memory but the freeze. What's
     // left is older: a failed freeze of another writer with its pid.
+    let (told, mut made) = (home.status()["frozen"][0].clone(), serde_json::Value::Null);
     memory_rewritten(&home, |saved| {
+        made = saved["frozen"][0].clone();
         saved["frozen"] = serde_json::json!([]);
         saved["unfrozen"] = serde_json::json!([[700, 1, 0.0]]);
     });
@@ -5979,6 +5982,28 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(pids, [700], "took one with no writer, or running: {frozen}");
     let taken = &home.memory()["frozen"];
     assert_eq!(taken[0]["pid"], 700, "taken, and unsaved: {taken}");
+    // Which disk it was frozen for is a guess, and both say so; of
+    // a freeze the guard made itself neither says anything, the
+    // mark left out as it is of a record an older guard saved.
+    let unmarked = |record: &serde_json::Value| {
+        (record["pid"] == 700).then(|| record.get("unrecorded").cloned())
+    };
+    assert_eq!(
+        (
+            &taken[0]["unrecorded"],
+            &frozen[0]["unrecorded"],
+            unmarked(&made),
+            unmarked(&told)
+        ),
+        (
+            &serde_json::json!(true),
+            &serde_json::json!(true),
+            Some(None),
+            Some(None)
+        ),
+        "a writer taken as frozen isn't saved and told as taken with no record, or one \
+         the guard froze is, or wasn't saved and told at all: {taken} {frozen} {made} {told}"
+    );
     drop(guard);
     thawed_with_room(&home, &manager);
 }
@@ -6756,9 +6781,117 @@ fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
 // one.
 #[test]
 fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one() {
+    let (home, journal) = let_go_unmeasured(|_| {});
+    assert_eq!(
+        (
+            thawed_in(&journal),
+            home.status()["filesystems"].as_array().map(Vec::len)
+        ),
+        (vec![(Some("critically-full"), false)], Some(0)),
+        "a writer somebody thawed, on a disk the guard has never measured, isn't let \
+         go once, journalled as on a critically full disk: {journal:?}"
+    );
+}
+
+// A disk the guard watches no longer is nobody's to fill: a writer
+// held for one is thawed by the guard itself, whoever thawed it
+// before, and journalled as on a healthy disk, not as on the full
+// one an unmeasured disk is held as.
+#[test]
+fn a_writer_held_for_a_disk_watched_no_longer_is_thawed_and_journalled_as_on_a_healthy_one() {
+    let (_, journal) = let_go_unmeasured(|saved| {
+        saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
+    });
+    assert_eq!(
+        thawed_in(&journal),
+        [(Some("healthy"), true)],
+        "a writer held for a disk the guard watches no longer isn't thawed once by the \
+         guard, journalled as on a healthy disk: {journal:?}"
+    );
+}
+
+// A writer taken with no record waits for every disk it has a file
+// open on, so one whose record names a disk watched no longer is
+// held on for the unmeasured disk its file is on, the record read
+// back as saved. Thawed by hand meanwhile, as its owner may thaw one
+// wrongly held, it is let go once, journalled as on the disk the
+// record moved to, and spared a freeze after. The start its record
+// keeps is the one a freeze sampled, and the one read back before
+// its files are: no other case holds the two readers together.
+#[test]
+fn a_writer_taken_with_no_record_and_thawed_by_hand_is_let_go_as_on_the_disk_that_held_it() {
+    let (home, journal) = let_go_unmeasured(taken_for_a_disk_watched_no_longer);
+    let memory = home.memory();
+    assert_eq!(
+        (
+            thawed_in(&journal),
+            memory["frozen"].as_array().map(Vec::len),
+            memory["spared"][0][0].as_u64()
+        ),
+        (vec![(Some("critically-full"), false)], Some(0), Some(700)),
+        "a writer taken with no record, with a file open on a disk nothing has measured, \
+         was thawed by the guard as its record's disk had room; or thawed by hand it \
+         isn't let go once, journalled as on the disk that held it, and spared: \
+         {journal:?} {memory}"
+    );
+}
+
+/// Marks the writer `saved` holds frozen as taken with no record, for
+/// a disk watched no longer.
+fn taken_for_a_disk_watched_no_longer(saved: &mut serde_json::Value) {
+    saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
+    saved["frozen"][0]["unrecorded"] = serde_json::json!(true);
+}
+
+const HELD_ON_SAID: &str = "DISK_GUARD_TEST_HELD_ON_SAID";
+
+// The log's line is the one thing that tells the owner of a writer
+// held on why. It is said once, as the record moves, and of a disk
+// nothing has measured it says the thaw waits for a measure: said to
+// wait for room, a disk with room sent its owner looking for none.
+#[test]
+fn a_writer_held_on_for_a_disk_nothing_has_measured_is_said_once_to_wait_for_its_measure() {
+    if std::env::var(HELD_ON_SAID).is_ok() {
+        let_go_unmeasured(taken_for_a_disk_watched_no_longer);
+        return;
+    }
+    let case = "daemon::a_writer_held_on_for_a_disk_nothing_has_measured_is_said_once_to_wait_for_\
+                its_measure";
+    let said = crate::said_in(case, HELD_ON_SAID, "1");
+    let held = |line: &str| {
+        let (unit, held) = line.split_once(", taken as frozen with no record, ")?;
+        let (_, waits) = held.strip_prefix("isn't thawed until /")?.split_once(' ')?;
+        Some((unit.to_owned(), waits.to_owned()))
+    };
+    let held: Vec<_> = said.lines().filter_map(held).collect();
+    let unit = "disk-guard-freeze-700.scope";
+    let waits =
+        format!("is measured and has room; `systemctl --user thaw {unit}` thaws it by hand");
+    assert_eq!(
+        held,
+        [(format!("disk-guard: {unit}"), waits)],
+        "a writer taken with no record and held on for a disk nothing has measured isn't \
+         said so once, as waiting for the disk's measure, with how to thaw it by hand: {said}"
+    );
+}
+
+/// The band each thaw in `journal` was journalled in, and whether
+/// the guard made it, rather than letting go a writer thawed already.
+fn thawed_in(journal: &[serde_json::Value]) -> Vec<(Option<&str>, bool)> {
+    (journal.iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| (line["band"].as_str(), line["outcome"] == "reclaimed"))
+        .collect()
+}
+
+/// The home and the journal of a guard that froze a writer, whose
+/// memory `kept` then rewrote, after the next guard, which can
+/// measure nothing, stepped with the writer thawed by somebody.
+fn let_go_unmeasured(kept: impl FnOnce(&mut serde_json::Value)) -> (Home, Vec<serde_json::Value>) {
     let home = Home::new();
     let manager = Manager::default();
     drop(froze_a_writer(&home, &manager));
+    memory_rewritten(&home, kept);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     guard.measure_with(std::sync::Arc::new(|_| {
@@ -6769,16 +6902,7 @@ fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one
         .store(true, std::sync::atomic::Ordering::Relaxed);
     guard.step(&resting(60.0), &CALM).unwrap();
     let journal = home.journal();
-    let thaws: Vec<_> = (journal.iter())
-        .filter(|line| line["kind"] == "thaw")
-        .map(|line| line["band"].as_str())
-        .collect();
-    assert_eq!(
-        (thaws, home.status()["filesystems"].as_array().map(Vec::len)),
-        (vec![Some("critically-full")], Some(0)),
-        "a writer somebody thawed, on a disk the guard has never measured, isn't let \
-         go once, journalled as on a critically full disk: {journal:?}"
-    );
+    (home, journal)
 }
 
 #[test]

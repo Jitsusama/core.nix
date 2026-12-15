@@ -20,6 +20,11 @@ let
   inherit (import ./shared.nix { inherit lib cfg; }) theme given number;
   behind = import ./behind.nix;
 
+  # Whether the desktop's picture is the theme's own. What a theme says of
+  # its picture goes for that picture alone: how light and how dark it
+  # gets, and how far a page may clear over it.
+  ownPicture = cfg.wallpaper.desktop == given "wallpaper" "desktop" null;
+
   themes = {
     osaka-jade = ./osaka-jade.toml;
     flexoki-light = ./flexoki-light.toml;
@@ -345,15 +350,33 @@ in
         # Osaka Jade's 0.88, a step short of that, over the lightest its
         # woods hold, muted, Lc 60.8 on the page, reads 57.4, and a
         # program's blue, yellow and bright black, 4.5:1 to 4.8:1, read
-        # 3.5:1 to 3.8:1.
-        default = given "window" "opacity" "0.92";
+        # 3.5:1 to 3.8:1. A machine that names a picture of its own is held
+        # over white until it says that picture's ends, so it clears by the
+        # 8% that holds over white and not by what the theme said of its
+        # own picture, and builds as it did.
+        # One whose theme keeps its page more whole than that keeps the
+        # theme's: over another picture a page never clears further than
+        # its theme said, and what isn't a number is left for its type to
+        # refuse.
+        default =
+          let
+            said = given "window" "opacity" "0.92";
+          in
+          if ownPicture || !number.check said || builtins.fromJSON said >= 0.92 then said else "0.92";
+        defaultText = lib.literalMD ''
+          the theme's over its own picture, or 0.92; over another, the theme's where that is 0.92
+          or more, or 0.92
+        '';
         description = ''
           How opaque the ground of a window that lets the desktop's picture
           through is, a terminal's page: clear enough to hint at the picture,
           with its text and marks drawn whole. Every other window is opaque,
           and so is a terminal's where the theme has no picture. A terminal's
           words are held to read through it over the lightest and the darkest
-          the picture gets (wallpaper.lightest, wallpaper.darkest).
+          the picture gets (wallpaper.lightest, wallpaper.darkest). What a
+          theme says here is for its own picture: a machine that names
+          another gets 0.92 unless it says, or the theme's where that is
+          more whole.
         '';
       };
     };
@@ -380,18 +403,17 @@ in
           key: most: unsaid:
           lib.mkOption {
             type = lib.types.strMatching "#[0-9A-Fa-f]{6}";
-            default =
-              if cfg.wallpaper.desktop == given "wallpaper" "desktop" null then
-                given "wallpaper" key unsaid.colour
-              else
-                unsaid.colour;
+            default = if ownPicture then given "wallpaper" key unsaid.colour else unsaid.colour;
             defaultText = lib.literalMD "the theme's, of its picture; ${unsaid.name} of another";
             description = ''
               The ${most} red, green and blue any part of the desktop's picture
               holds, as one colour. A terminal's words are held to read through
               its page over it (window.opacity). For the theme's own picture the
-              theme says it, and a check reads the picture to see that no part
-              of it lies past it. A theme that doesn't say is held over
+              theme says it, of the picture core's own lock of the wallpapers
+              holds, and for the theme core's machines draw by default a check
+              reads that picture to see that no part of it lies past it. A
+              machine that moves the wallpapers to another revision says the
+              ends of what it shows itself. A theme that doesn't say is held over
               ${unsaid.name}, and so is a machine that names another picture
               without saying that picture's own, which nothing reads.
             '';

@@ -92,14 +92,14 @@ fn a_caller_is_told_what_the_window_says_came_of_the_cell_it_asked_for() {
     assert_eq!(opening, Reply::Shown, "a cell the window is opening");
     // A line the door itself refuses reads as a refusal too.
     let unplain = ask(&runtime.0, own, "../GATE01", PATIENCE);
-    let takes = "it takes one line, show and a cell's address".to_owned();
+    let takes = "it takes one line, show and a cell's address of at most 64 letters".to_owned();
     assert_eq!(unplain, Reply::Refused(takes), "an address that is a path");
     assert_eq!(told.try_iter().count(), 2, "what the window heard after");
 }
 
 #[test]
 fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothing() {
-    let takes = "refused: it takes one line, show and a cell's address\n";
+    let takes = "refused: it takes one line, show and a cell's address of at most 64 letters\n";
     let lines: [&[u8]; 7] = [
         b"open GATE01\n",
         b"GATE01\n",
@@ -118,6 +118,15 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
     let (said, told) = said_to(&[b'a'; MOST + 1], PATIENCE);
     assert_eq!(said, "refused: its line is too long\n", "a long line");
     assert_eq!(told, [], "the window was told of a long line");
+    // An address is 64 letters at the most, and one of so many
+    // is asked of the window.
+    let long = format!("show {}\n", "a".repeat(65));
+    let (said, told) = said_to(long.as_bytes(), PATIENCE);
+    assert_eq!(said, takes, "what an address of 65 letters is answered");
+    assert_eq!(told, [], "the window was told of an address of 65");
+    let most = format!("show {}\n", "a".repeat(64));
+    let (said, told) = said_to(most.as_bytes(), PATIENCE);
+    assert_eq!(told.len(), 1, "an address of 64 letters: {said}");
     // The line a caller is held to is taken.
     let (said, told) = said_to(b"show GATE01\n", PATIENCE);
     assert_eq!(said, "shown\n", "the line it takes");
@@ -126,14 +135,16 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
 
 #[test]
 fn each_refusal_of_a_window_has_the_code_an_interface_spells_it_by() {
-    let spelt = [
-        (Code::NoCell, "no-cell"),
-        (Code::NodeSilent, "node-silent"),
+    // By a match, which stops building where a refusal is added
+    // and not spelt here.
+    let spelt = |code: Code| match code {
+        Code::NoCell => "no-cell",
+        Code::NodeSilent => "node-silent",
         // Its caller was told the window was too slow before it heard.
-        (Code::TooLate, "too-slow"),
-    ];
-    for (code, word) in spelt {
-        assert_eq!(code.word(), word, "how {code:?} is spelt");
+        Code::TooLate => "too-slow",
+    };
+    for code in [Code::NoCell, Code::NodeSilent, Code::TooLate] {
+        assert_eq!(code.word(), spelt(code), "how {code:?} is spelt");
     }
 }
 
@@ -167,6 +178,23 @@ fn an_end_that_says_nothing_is_given_up_on_in_the_time_it_is_given() {
     ours.read_to_string(&mut said).expect("an answer");
     let slow = "unanswered: its window didn't answer in time\n";
     assert_eq!(said, slow, "what a window too slow is said as");
+}
+
+#[test]
+fn a_window_that_lets_an_ask_go_is_said_so_at_once_and_not_as_slow() {
+    let (mut ours, theirs) = UnixStream::pair().expect("two ends");
+    // A window that is ending hears nothing more, and what it was
+    // told goes with nothing said of it.
+    let lets_go = |asked: Asked| drop(asked);
+    ours.write_all(b"show GATE01\n").expect("the line is taken");
+    let began = Instant::now();
+    answer(theirs, &lets_go, PATIENCE);
+    let took = began.elapsed();
+    assert!(took < PATIENCE, "an ask let go held the door {took:?}");
+    let mut said = String::new();
+    ours.read_to_string(&mut said).expect("an answer");
+    let gone = "unanswered: its window let the ask go unheard; ask it again, or ask another\n";
+    assert_eq!(said, gone, "what an ask let go is said as");
 }
 
 #[test]
@@ -219,8 +247,8 @@ fn the_door_is_the_account_s_alone_and_goes_as_the_portal_ends() {
     drop(door);
     assert!(!socket.exists(), "the door outlived its portal");
     let after = ask(&runtime.0, std::process::id(), "GATE01", PATIENCE);
-    let unanswered = matches!(after, Reply::Unanswered(_));
-    assert!(unanswered, "a door that has gone answered: {after:?}");
+    let none = matches!(after, Reply::NoDoor(_));
+    assert!(none, "a door that has gone answered: {after:?}");
 }
 
 #[test]

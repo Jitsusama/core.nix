@@ -220,7 +220,19 @@ feed speaks.
   a rate corrected later doesn't reach hours already kept; hours over
   sixty-two days old go. `collection.json` says `rent` from them: an
   hour now, today, this month, the last twenty hours, and each listed
-  machine's own with who asked for it where its name says. No bill is
+  machine's own with who asked for it where its name says. A machine
+  whose rate is short of something the table has no rate for, the
+  shape it runs on or a kind of disk it holds, says so in its row by
+  `unpriced: true`, a key left out of a row the table prices whole,
+  so a reader that sums the rows can withhold the sum. `rent` says
+  the same key at its top wherever the last sample holds anything
+  the table has no rate for, a loose disk's kind too, since its own
+  `rate`, `loose` and `said.rate` are then short. Both speak of the
+  last sample and this pass's table, not of the hours already kept.
+  A key left out proves a rate whole only in a collection written by
+  a build that holds both keys: before it, the notes' «The table has
+  no rate for» line alone says a rate short. A disk whose size is
+  out of bounds counts as nothing and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
@@ -282,7 +294,7 @@ feed speaks.
   The reader in this repository, the agents daemon's
   (`modules/agents/src/rent.rs`), holds both: it says rent unread
   where the mark is set or no hour is said. No `rent` at all is an account
-  that rents nothing, with four exceptions: a watch built before
+  that rents nothing, with five exceptions: a watch built before
   unread rent was written at all writes none on hold, which nothing
   in that build's collection tells from a hold over a config that
   rents nothing, so a reader can't know which: the agents daemon's
@@ -292,12 +304,16 @@ feed speaks.
   either on a pass whose hours can't be summed, which no row tells
   and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it
-  stands, as it does after a pass that fails before it sums; and
+  stands, as it does after a pass that fails before it sums; a hold
+  over a config from before the account rented says `rents` false
+  and writes none, which a reader takes as renting nothing all the
+  same, as the agents daemon's does, for as long as the hold lasts,
+  since nothing in that collection says more; and
   `show collection` says none. A watch on hold says so by a key of
   its own, `hold: true`, left out of a pass's collection, so a
   reader needn't tell a hold by how its row is worded; and with it
   `rents`, true where the config rents, when `rent` is there and
-  unread, and false where it rents nothing, when `rent` is left out.
+  unread, and false where it names no rent, when `rent` is left out.
   No `hold` is no proof of a pass: a build from before the key holds
   with the row keyed `held` alone, and the builds that hold are
   mostly older ones, booted over a newer history. So a reader tells
@@ -307,7 +323,9 @@ feed speaks.
   this build's maker sets `hold`, `rents` and `rent` as one. `rents`
   is the held watch's own config speaking, which may be older than
   the account's renting: false says that config names no rent, not
-  that the account rents nothing. `hold` and `rents` stand as `rent`
+  that the account rents nothing, the exception above of a hold
+  over a config from before the account rented, which a reader
+  can't tell. `hold` and `rents` stand as `rent`
   does until this run's first pass that works has written, through a
   hold since ended and through passes that fail; the status's row
   `held` under a fresh heartbeat says the hold is still on. The two
@@ -356,7 +374,8 @@ feed speaks.
   `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what
-  the file is known by. A file not known is read again from its
+  the file is known by; `src/rent_kept/rows.rs` makes each machine's
+  row. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
   counted, which every sample no later than is passed over: under no
   last sample that reads, one kept that is no sample or none kept
@@ -385,15 +404,42 @@ feed speaks.
   which the byte alone doesn't tell, since a reading from the start
   goes on over passes. Within the bytes the file has held since that
   reading began, which the line numbers, any span after it that was
-  counted before is counted again. Past them, as at a clock put
+  counted before is counted again. That length is the least the
+  file was met holding since: a pass that meets it shorter inside
+  such a reading lowers it and says so, from what it was last held
+  to (`is met holding`), with what comes of it by what of the last
+  sample stands: under one that stands no sample at or before it is
+  counted again, so the line asks nothing of its reader; under one
+  stamped ahead the stamp is let go for the first line that ends
+  past the lowered length; under none kept that reads a span
+  counted before is counted again if the file holds it past where
+  its reading stopped. The lowered length is kept before the line
+  is said, so a pass that can't keep it says nothing and fails, and
+  a watch stopped between the two says it never. Past it, as at a clock put
   right over a file only added to, the line says what follows was
-  gained since, and that it is counted again only if the writer
+  written since, and that it is counted again only if the writer
   wrote again what was counted before, which the watch can't know:
   a file written anew with what it held and met whole at a line's
   end, or one cut and grown again inside the reading, is said so
-  while a span is counted twice. So both lines are ones to act on
-  where the file was written anew: compare the month with the
-  samples. Where the history keeps no such length, as one a
+  while a span is counted twice. What tells such a past line from a
+  healthy one is a line of that file before it in the journal: its
+  place forgotten (`is read again from its start`, `is empty`, `is
+  gone`) or the file met short (`is met holding`). No line says how
+  far back to look: the last sample counted is kept without a word,
+  and under none that reads there is none, so the only bound is the
+  history's own beginning. The watch's start is no
+  bound: the place and the length are kept in the history and stand
+  through a restart, so the line may lie before one. With none
+  before it in a journal that reaches back to that beginning, as at
+  a clock put right, nothing was counted twice, unless a watch was
+  stopped between keeping a lowered length and saying it, which no
+  line shows; a journal that doesn't reach that far, as
+  one read from the last boot or one trimmed since, proves
+  nothing. No command sums the
+  samples, and the file may have been cut since. A span counted
+  twice stands in the month until the month turns: nothing takes
+  it out, and the hours go only after sixty-two days.
+  Where the history keeps no such length, as one a
   build of another shape left, the line can't say which and speaks
   of counting again. Every line of this kind is found by
   `has a sample taken`. Under a stamp ahead the pass that passes a

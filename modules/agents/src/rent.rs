@@ -142,6 +142,16 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
     spend?.get("rent").filter(|rent| rent.is_object())
 }
 
+/// The machines the rent `spend` holds lists, whether or not it is a
+/// reading of now: one it last listed was rented, and stays so in
+/// Idle's eyes while its figures can't be read.
+#[must_use]
+pub fn listed(spend: Option<&Value>) -> Vec<&str> {
+    let machines = held(spend).and_then(|rent| rent["machines"].as_object());
+    let names = machines.into_iter().flatten();
+    names.map(|(name, _)| name.as_str()).collect()
+}
+
 /// Whether `spend` is the collection a spend-watch on hold writes: it
 /// says `hold` true at its top, which a pass's leaves out, or its
 /// findings hold the one line keyed `held`, the only sign a build from

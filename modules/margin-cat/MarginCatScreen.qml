@@ -699,6 +699,85 @@ PanelWindow {
         function onTilesReadyChanged() {
             window.rangesOnceHeard();
         }
+
+        function onViewDragged(drag) {
+            window.dragTold(drag);
+        }
+    }
+    // A view under his fingers (Joel, 2026-12-14: "when i use my touchpad to
+    // move my window over and haven't committed to it yet, the cat stays
+    // fixed on the screen instead of staying in the window position it was
+    // in"). niri's layouts say where a tile rests, and say nothing while a
+    // gesture holds the view, so niri says the drag apart (Niri.viewDragged),
+    // and the cat, with all that plays beside it, is drawn that far aside of
+    // its place: its place stays its window's rest, as its walks and its
+    // rides reckon it. What's kept of the drag (MarginCatCarried.js's
+    // dragHeard), how far aside it's drawn now in logical pixels, and
+    // whether it's drawn afresh each frame.
+    property var dragKept: Carried.undragged()
+    property real aside: 0
+    property bool dragRuns: false
+    // niri's word of a view dragged. Only a tiled window of the workspace
+    // this screen shows carries the cat with it (Carried.dragCarries), and
+    // only a drag it was carried by from its hold is followed as it's let
+    // go, which dragHeard sees to. Never in the overview, where it's away
+    // and niri draws the workspace small.
+    function dragTold(drag: var): void {
+        if (space === null || drag.workspace !== space.id)
+            return;
+        if (drag.held && (Niri.overview
+                || !Carried.dragCarries(Niri.windows, standsOn(), space.id)))
+            return;
+        const now = Date.now();
+        const was = dragKept;
+        // His fingers on a view niri's spring was still sliding take it
+        // from where it is, which niri's word of how far counts from the
+        // rest the cat's place is at: the ride ends without moving it.
+        if (drag.held && was.phase !== "held" && carry !== null) {
+            carry = null;
+            lag = { x: 0, y: 0 };
+        }
+        dragKept = Carried.dragHeard(was, drag, now, MarginCat.behind(frameMs, "slide"));
+        if (dragKept === was)
+            return;
+        // Under the launcher's card nothing draws a frame beside his keys
+        // (stilled): it's put where niri said as each word comes, and at
+        // its place as the view is let go, as a ride under the card is.
+        if (stilled && !byHand) {
+            dragRuns = false;
+            if (!drag.held)
+                dragKept = Carried.undragged();
+            aside = drag.held ? drag.by : 0;
+        } else {
+            aside = Carried.dragged(dragKept, now, spring);
+            dragRuns = Carried.dragMoves(dragKept, now, slideMs);
+        }
+        say();
+    }
+    // A drag over: it's drawn at its place again.
+    function undrag(): void {
+        dragRuns = false;
+        if (dragKept.phase === "rests" && aside === 0)
+            return;
+        dragKept = Carried.undragged();
+        aside = 0;
+        say();
+    }
+    FrameAnimation {
+        running: window.dragRuns
+        onTriggered: {
+            const now = Date.now();
+            if (Carried.dragMoves(window.dragKept, now, window.slideMs)) {
+                window.aside = Carried.dragged(window.dragKept, now, window.spring);
+            } else if (window.dragKept.phase === "held") {
+                // His fingers stopped: it's where niri last said until
+                // niri's next word.
+                window.dragRuns = false;
+                window.aside = window.dragKept.by;
+            } else {
+                window.undrag();
+            }
+        }
     }
     readonly property var spring: Object.assign({}, Theme.motion.spring,
         { slowdown: Theme.motion.slowdown })
@@ -892,6 +971,8 @@ PanelWindow {
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
             hurried,
+            // The way it sits now, so a walk the other way turns it about first.
+            facedIn: facing,
             height: modelData.height,
             cols: Paths.columns(tiles, 0),
             before: heard.before ? Paths.columns(heard.before, 0) : null,
@@ -1086,6 +1167,8 @@ PanelWindow {
         spaceWas = space;
         if (was === null || space === null || was.id === space.id)
             return;
+        // A view dragged was the workspace's it left.
+        undrag();
         const way = Math.sign(space.idx - was.idx);
         const kept = place === null ? "nowhere" : way === 0 ? "level"
             : window.scene.asleep ? "asleep" : Niri.overview ? "overview"
@@ -1587,7 +1670,9 @@ PanelWindow {
             wide: size,
             tall: size,
             pause,
-            slowdown: Theme.motion.slowdown
+            slowdown: Theme.motion.slowdown,
+            // The way it sits now, so a play the other way turns it about first.
+            facedIn: facing
         };
     }
 
@@ -1775,6 +1860,16 @@ PanelWindow {
             lag = { x: 0, y: 0 };
             say();
         }
+        // A view let go slides no further under the card either, and one
+        // still held is where niri last said.
+        if (stilled && !byHand && dragRuns) {
+            if (dragKept.phase === "held") {
+                dragRuns = false;
+                aside = dragKept.by;
+            } else {
+                undrag();
+            }
+        }
         if (stilled && puppyFades.running && !byHand)
             goes(puppyFades);
         // The puppy's fade is never held: it went at once above.
@@ -1959,6 +2054,11 @@ PanelWindow {
         id: ledge
 
         anchors.fill: parent
+        // What lies beside her goes aside with her as a gesture drags her
+        // window's view.
+        transform: Translate {
+            x: window.snapped(window.aside)
+        }
         pixel: window.pixel
         ratio: window.ratio
         wide: window.size
@@ -2162,7 +2262,9 @@ PanelWindow {
             x: place.x,
             y: place.y,
             // Where it's drawn, behind its place as a scroll carries it.
-            drawn: { x: place.x + lag.x, y: place.y + lag.y },
+            // and aside of it as far as a gesture drags its window's view.
+            drawn: { x: place.x + lag.x + aside, y: place.y + lag.y },
+            aside,
             size: window.size,
             air: window.air,
             // A cell of its ways, in logical pixels, which its air is only where the gap has room.
@@ -2311,7 +2413,7 @@ PanelWindow {
         // On the screen's own pixels, so every cell's edge is sharp,
         // a hop's height too.
         x: window.place ? Math.round((window.place.x + window.lag.x) * window.ratio)
-            / window.ratio : 0
+            / window.ratio + window.snapped(window.aside) : 0
         // Held inside the margin, but on a move down, carried up off it
         // and climbing back: its ink inside, so in a leap from a seat on
         // the screen its square goes over the screen's top by the rows its
@@ -2421,6 +2523,10 @@ PanelWindow {
         width: at ? window.snapped(at.within.right) - window.snapped(at.within.left) : 0
         height: parent.height
         clip: true
+        // With its room, as far aside as a gesture drags the cat's window.
+        transform: Translate {
+            x: window.snapped(window.aside)
+        }
         opacity: remains
         visible: at !== null
 
@@ -2480,7 +2586,7 @@ PanelWindow {
     Item {
         id: yarnHit
 
-        x: window.yarnAt ? window.snapped(window.yarnAt.x) : 0
+        x: window.yarnAt ? window.snapped(window.yarnAt.x) + window.snapped(window.aside) : 0
         y: window.yarnAt ? window.snapped(window.yarnAt.y) : 0
         width: window.yarnKept && window.yarnAt !== null ? window.size : 0
         height: width

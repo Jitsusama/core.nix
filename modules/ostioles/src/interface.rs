@@ -1,7 +1,8 @@
 //! The ostioles daemon as its clients know it, in the shell's daemon
 //! interface (docs/daemons.md), which daemon-serve answers for it: the
 //! one kind of record it keeps, a `window` for each ostiole open, under
-//! the key its own window serves it by.
+//! the key its own window serves it by. Its one ask of its own, a show of
+//! a cell, is show.rs's.
 
 use daemon_serve::asks::Domain;
 

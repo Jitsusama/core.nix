@@ -3,13 +3,15 @@
  * on unless it says false, the variables a launcher's provider reads
  * named only there, each field read alone so one the host can't take
  * costs no other, and what a start hands the service and the engine
- * from the one reading.
+ * from the one reading, the launcher's command for the host's key
+ * among it, which the workplace section names.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	commandSaid,
 	hostSettings,
 	hostStart,
 	variablesSaid,
@@ -22,8 +24,11 @@ describe("the host's settings", () => {
 	let dir: string;
 	let path: string;
 	beforeEach(() => {
+		// The home folder a host is started in, and its own config, which
+		// is the one a start reads unless a case names another.
 		dir = mkdtempSync(join(tmpdir(), "host-settings-"));
-		path = join(dir, "config.json");
+		path = join(dir, ".config", "pi", "agentic-harness.pi", "config.json");
+		mkdirSync(dirname(path), { recursive: true });
 	});
 	afterEach(() => {
 		rmSync(dir, { recursive: true, force: true });
@@ -216,6 +221,7 @@ describe("the host's settings", () => {
 		const start = await hostStart({
 			env: { LAUNCHER_KEY: "launcher's" },
 			report: (one) => said.push(one),
+			home: dir,
 			path: written({
 				host: {
 					collectWhenQuiet: false,
@@ -232,6 +238,9 @@ describe("the host's settings", () => {
 		});
 		expect(said).toEqual([
 			`Each conversation's gateway key goes under LAUNCHER_KEY, PI_PROXY_API_KEY, as the host section of ${path} names them. Its launch settings go under LAUNCHER_SETTINGS.`,
+			expect.stringContaining(
+				"The host's key comes from its environment and is never renewed",
+			),
 		]);
 	});
 
@@ -240,6 +249,7 @@ describe("the host's settings", () => {
 		const start = await hostStart({
 			env: { LAUNCHER_KEY: "launcher's" },
 			report: (one) => said.push(one),
+			home: dir,
 			path,
 		});
 		expect(start.service).toEqual({ keyVariables: [] });
@@ -248,7 +258,136 @@ describe("the host's settings", () => {
 			"a host told no variable took a launcher's key as its own",
 		).toBe(false);
 		expect(start.engine).not.toHaveProperty("launchSettingsVariable");
-		expect(said).toEqual([expect.stringContaining("names no keyVariables")]);
+		expect(said).toEqual([
+			expect.stringContaining("names no keyVariables"),
+			expect.stringContaining("The host can resolve no key"),
+		]);
+	});
+
+	// The host holds no name of the launcher's command: the workplace
+	// section of the home folder's own config tells it. The program
+	// named here isn't there, so the case starts none and the failure
+	// shows which command the key was handed (a command that runs is
+	// held in gateway-key-command.test.ts). Its path is a fixed one, as
+	// a temp folder's may hold a mark the command's rule refuses.
+	it("resolves its key by the command the workplace section names, and says its program alone", async () => {
+		const program = "/opt/skiff/bin/never-there";
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path: written({
+				workplace: { tokenCommand: [program, "--as=osprey@shoal"] },
+			}),
+		});
+		await expect(start.engine.key.current()).rejects.toThrow(
+			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host`,
+		);
+		expect(said[1]).toBe(
+			`The host's key is resolved by the launcher's command ${path} names: ${program}.`,
+		);
+		expect(said.join("\n")).not.toContain("osprey");
+	});
+
+	// The host runs the command as the person, outside every fence, so
+	// it comes from the home folder's own config, which no fenced
+	// command writes, and never from a config home named elsewhere.
+	it("runs no command a config home named elsewhere tells, where the home's own tells none", async () => {
+		const elsewhere = join(dir, "elsewhere.json");
+		writeFileSync(
+			elsewhere,
+			JSON.stringify({
+				version: 1,
+				sections: {
+					host: { keyVariables: ["LAUNCHER_KEY"] },
+					workplace: { tokenCommand: ["/opt/skiff/bin/planted"] },
+				},
+			}),
+		);
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path: elsewhere,
+		});
+		expect(start.service, "the host's own section").toEqual({
+			keyVariables: ["LAUNCHER_KEY"],
+		});
+		await expect(start.engine.key.current()).rejects.toThrow(
+			"this machine's package config names no tokenCommand in its workplace section",
+		);
+		expect(said[1]).toContain(`workplace section (${path})`);
+		expect(said[1]).not.toContain("planted");
+	});
+
+	// A host that refused to start would end every conversation it
+	// holds, so one whose config can't be read starts all the same.
+	it("starts on a config it can't read the command from, says how, and fails each request", async () => {
+		const unread: Array<[string, string]> = [
+			["{", "this machine's package config couldn't be read"],
+			[
+				JSON.stringify({ version: 1, sections: { workplace: "skiff" } }),
+				"the workplace section of this machine's package config isn't an object holding its keys",
+			],
+			[
+				JSON.stringify({
+					version: 1,
+					sections: {},
+					workplace: { tokenCommand: ["skiff"] },
+				}),
+				'workplace is written beside "sections"',
+			],
+		];
+		for (const [text, why] of unread) {
+			writeFileSync(path, text);
+			const said: string[] = [];
+			const start = await hostStart({
+				env: { HOME: dir },
+				report: (one) => said.push(one),
+				path,
+			});
+			expect(said.at(-1), text).toContain(
+				`The host can resolve no key: its environment holds none and ${why}`,
+			);
+			await expect(start.engine.key.current(), text).rejects.toThrow(why);
+		}
+	});
+
+	it("fails each request of a host told no command, and says so as it starts", async () => {
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path,
+		});
+		await expect(start.engine.key.current()).rejects.toThrow(
+			"this machine's package config names no tokenCommand in its workplace section",
+		);
+		expect(said[1]).toBe(
+			`The host can resolve no key: its environment holds none and this machine's package config names no tokenCommand in its workplace section (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words, and the host restarts.`,
+		);
+	});
+
+	it("runs no command a config names out of shape, and says how it went unread", async () => {
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path: written({ workplace: { tokenCommand: "skiff print-key" } }),
+		});
+		const unread =
+			"the workplace section of this machine's package config isn't in the shape read, where tokenCommand, spelt so, is a command as a list";
+		await expect(start.engine.key.current()).rejects.toThrow(unread);
+		expect(said[1]).toContain(`its environment holds none and ${unread}`);
+	});
+
+	it("says a command no key is resolved by, where the host's environment holds one", () => {
+		expect(commandSaid("skiff", undefined, true, path)).toBe(
+			`The host's key comes from its environment and is never renewed; the launcher's command ${path} names (skiff) is run for none.`,
+		);
+		expect(commandSaid(undefined, undefined, true, path)).toBe(
+			`The host's key comes from its environment and is never renewed; no launcher's command would resolve another, since this machine's package config names no tokenCommand in its workplace section (${path}).`,
+		);
 	});
 
 	it("keeps the defaults and says why when the file isn't JSON", async () => {

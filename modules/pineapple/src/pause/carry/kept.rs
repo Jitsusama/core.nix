@@ -1,6 +1,7 @@
 //! What of the stops kept here the carrier gives: each that is live,
 //! Joel's own on everything among them (`every.rs`), and each noted as
-//! given whose record is kept here no longer.
+//! given whose record is kept here no longer; and what a look reads of
+//! them as it begins, before it gives anything ([`Carrier::begin`]).
 
 use std::fs;
 use std::io;
@@ -9,8 +10,57 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::super::reach::Reached;
-use super::CARRIED;
 use super::note::{self, Note};
+use super::{CARRIED, Carrier};
+use crate::pause::Plan;
+
+/// What a look read as it began, before it gave anything
+/// ([`Carrier::begin`]).
+pub(super) struct Seen {
+    /// Each live stop kept here, beside its record.
+    pub(super) stops: Vec<(String, Value)>,
+    /// Each stop noted as given that is kept here no longer.
+    pub(super) gone: Vec<String>,
+    /// What of its notes the look can't go by (`unseen.rs`).
+    pub(super) unseen: Vec<String>,
+}
+
+impl Carrier {
+    /// What a look at `at` reads under `state` before it gives
+    /// anything: the stops it gives and those it ends, and what of
+    /// its notes it can't go by under `plan`, for the journal to be
+    /// told ahead of a give that writes afresh a note that read as
+    /// none.
+    pub(super) fn begin(&mut self, plan: &Plan, state: &Path, at: u64) -> Seen {
+        // Read ahead of what the daemon takes as begun, and handed to
+        // it, so no stop is given by a look that hasn't taken it in,
+        // though the folder list in part alone.
+        let stops = live(&state.join("stops"));
+        let read = stops.iter().map(|(name, _)| name.as_str());
+        self.begun.look(state, read, &self.unwritten);
+        // Before anything ends the look, so a stop kept here no longer
+        // is forgotten though it was the last.
+        self.ask_again(&state.join("stops"), at);
+        self.passed_still(&state.join("stops"), &stops);
+        let mut gone = gone(state);
+        // A stop whose note couldn't be written is taken away as one
+        // noted is, once it is kept here no longer.
+        let unwritten: Vec<String> = self
+            .unwritten
+            .keys()
+            .filter(|name| !gone.contains(name) && kept_no_longer(&state.join("stops"), name))
+            .cloned()
+            .collect();
+        gone.extend(unwritten);
+        gone.sort();
+        let unseen = self.cant_go_by(plan.mycelium.is_some(), state, &stops, &gone);
+        Seen {
+            stops,
+            gone,
+            unseen,
+        }
+    }
+}
 
 /// Each live stop kept in `stops`, by its file name, beside its record:
 /// none in shadow, none carried in
@@ -60,7 +110,7 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 pub fn resume_owed(state: &Path) -> (Vec<Reached>, Option<String>) {
     let stops = state.join("stops");
     let folder = state.join(CARRIED);
-    let Some(mut noted) = listed(&folder) else {
+    let Ok(mut noted) = listed(&folder) else {
         return (Vec::new(), Some(folder.display().to_string()));
     };
     noted.sort();
@@ -184,16 +234,16 @@ fn named(entry: &fs::DirEntry) -> Option<String> {
 
 /// The name of each record in `folder`, of stops or of notes, read
 /// or not, where the machine says what is there: none with no folder
-/// there at all, and nothing where the folder can't be listed whole,
+/// there at all, and why not where the folder can't be listed whole,
 /// which says of no name that it isn't kept.
-pub(super) fn listed(folder: &Path) -> Option<Vec<String>> {
+pub(super) fn listed(folder: &Path) -> io::Result<Vec<String>> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
-        Err(_) => return None,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
     };
-    let entries: Vec<fs::DirEntry> = entries.collect::<io::Result<_>>().ok()?;
-    Some(entries.iter().filter_map(named).collect())
+    let entries: Vec<fs::DirEntry> = entries.collect::<io::Result<_>>()?;
+    Ok(entries.iter().filter_map(named).collect())
 }
 
 /// Whether `name` is one a record is kept under (src/record.rs), so it

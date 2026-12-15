@@ -115,7 +115,13 @@ impl Gate {
     /// that failed, but where the gate isn't passed. There the base
     /// stays the last good main, whose list judges the next.
     pub(super) fn base_after<'a>(self, base: &'a str, head: &'a str) -> &'a str {
-        if self == Self::Passed { head } else { base }
+        if self.keeps_base() { base } else { head }
+    }
+
+    /// Whether a round that failed so keeps its base, so the next
+    /// compares with that and not with the round's head.
+    pub(super) fn keeps_base(self) -> bool {
+        self != Self::Passed
     }
 
     /// How a round stands with two folders' gates, by how it stands

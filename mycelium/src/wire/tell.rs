@@ -27,8 +27,11 @@ pub struct Tell {
     pub proven: bool,
     /// Which of the person's surfaces asks it, as its asker says
     /// it: one word, kept only where the node proves the asker as
-    /// it proves a sprout's. Left out where it says none, so a
-    /// node built before it reads the steer as before.
+    /// it proves a sprout's. Any text reads here: a word no surface
+    /// is named by ([`super::Sprout::is_a_surface`]) the node drops,
+    /// telling the steer as one that named none. Left out where it
+    /// says none, so a node built before it reads the steer as
+    /// before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
 }

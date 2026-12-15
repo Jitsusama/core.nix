@@ -314,7 +314,7 @@ QtObject {
     // air over its window's top: it comes down onto it as the leap would
     // have and lands, never grabbing at a corner or shaking a fall off,
     // however near its window's end it was (Joel, 2026-12-14: "I really
-    // don't want my typing stopping anything"; a hop is three cells high).
+    // don't want my typing stopping anything"; a hop is five cells high).
     function cutShort(expect) {
         const { among } = world();
         const named = way => way.beats.map(beat => beat.name);

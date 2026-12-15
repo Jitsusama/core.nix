@@ -19,18 +19,25 @@
  * command holding only a stand-in. A machine without mint, or whose mint
  * gives none, hands none, and dt inside fails as it did before. Where no
  * owner here can be trusted, mint isn't asked at all.
+ *
+ * The package holds no host's name: Delta is the host the machine's
+ * config names as its change host (`../workplace/change-host.ts`),
+ * read from the home folder's own config each time mint is asked, as
+ * the fence reads what its machine hides, and only where no link leads
+ * that file out of the home's settings, so no fenced command can move
+ * the host mint is asked for. A machine whose config names none, or
+ * names one that can't be read, asks mint for nothing and hands no
+ * token, as a machine without mint does.
  */
 
 import { execFileSync } from "node:child_process";
+import { toldChangeHost } from "../workplace/change-host.ts";
 import {
 	type NoOwner,
 	noOwner,
 	systemFolders,
 	systemProgram,
 } from "./system-program.ts";
-
-/** Delta's host, as `WGH_HOST` names it, and the destination mint takes. */
-export const DELTA_HOST = "delta.shopify.io";
 
 /**
  * Where mint lies: dev's installer puts it in `/usr/local/bin`, which
@@ -65,11 +72,20 @@ const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 /** The longest token taken, well past a workplace token's 1 to 2 KiB. */
 const LONGEST = 8192;
 
-/** Gives Delta's token for a fenced command, or nothing. */
-export type DeltaTokenSource = () => string | undefined;
+/** What a fenced command is handed for Delta: its token, and the host it is for. */
+export interface DeltaHanded {
+	readonly token: string;
+	readonly host: string;
+}
 
-/** Asks mint for Delta's token, fresh or from its cache, throwing when it gives none. */
-export type MintAsk = (fresh: boolean) => string;
+/** Gives Delta's token and host for a fenced command, or nothing. */
+export type DeltaTokenSource = () => DeltaHanded | undefined;
+
+/**
+ * Asks mint for a token for `host`, fresh or from its cache, throwing
+ * when it gives none.
+ */
+export type MintAsk = (fresh: boolean, host: string) => string;
 
 /**
  * What mint runs with: who it runs as and where its broker listens, and
@@ -98,19 +114,15 @@ export function mintEnvironment(
  * It runs while pi waits, at most twice a quarter hour and up to
  * `PATIENCE_MS` each; mint answers from its cache in a few milliseconds.
  */
-function askMint(fresh: boolean): string {
+function askMint(fresh: boolean, host: string): string {
 	const mint = systemProgram("mint", MINT_FOLDERS);
 	if (!mint) throw new Error("no mint where only root puts it");
-	return execFileSync(
-		mint,
-		["token", DELTA_HOST, ...(fresh ? ["--fresh"] : [])],
-		{
-			encoding: "utf8",
-			timeout: PATIENCE_MS,
-			stdio: ["ignore", "pipe", "ignore"],
-			env: mintEnvironment(),
-		},
-	);
+	return execFileSync(mint, ["token", host, ...(fresh ? ["--fresh"] : [])], {
+		encoding: "utf8",
+		timeout: PATIENCE_MS,
+		stdio: ["ignore", "pipe", "ignore"],
+		env: mintEnvironment(),
+	});
 }
 
 /**
@@ -148,45 +160,53 @@ export function expiresAt(token: string): number | undefined {
  * fence is refused there before any command asks for a token, and that
  * refusal already says why (`sandbox.ts`). The guard stays so that a fence
  * built some other way still never runs a mint from an untrusted folder.
+ *
+ * `host` says the machine's change host as each answer is asked for,
+ * and the answer is kept with the host it was asked for: a config that
+ * names another host, or none, is heard at the next quarter hour, and
+ * no token is ever handed on beside a host it wasn't minted for.
  */
 export function deltaTokens(
 	ask: MintAsk = askMint,
 	now: () => number = Date.now,
 	unowned: () => NoOwner | undefined = () => noOwner(),
+	host: () => string | undefined = () => toldChangeHost(),
 ): DeltaTokenSource {
-	let held: { token: string | undefined; until: number } | undefined;
+	let held: { handed: DeltaHanded | undefined; until: number } | undefined;
 	const lasting = (token: string | undefined, at: number) =>
 		token !== undefined && (expiresAt(token) ?? 0) - at >= FRESH_BELOW_MS;
 	return () => {
 		const at = now();
-		if (held && at < held.until) return held.token;
-		if (unowned() !== undefined) {
-			held = { token: undefined, until: at + ASK_EVERY_MS };
+		if (held && at < held.until) return held.handed;
+		const told = unowned() === undefined ? host() : undefined;
+		if (told === undefined) {
+			held = { handed: undefined, until: at + ASK_EVERY_MS };
 			return undefined;
 		}
-		let token = tried(ask, false);
+		let token = tried(ask, false, told);
 		// A fresh one only replaces it when one comes: a token with an hour
 		// left still serves a command that ends sooner.
-		if (!lasting(token, at)) token = tried(ask, true) ?? token;
+		if (!lasting(token, at)) token = tried(ask, true, told) ?? token;
 		const expiry = token === undefined ? 0 : (expiresAt(token) ?? 0);
-		const handed = expiry > at ? token : undefined;
+		const handed =
+			token !== undefined && expiry > at ? { token, host: told } : undefined;
 		const next = at + ASK_EVERY_MS;
 		const until =
 			handed === undefined
 				? next
 				: Math.min(
 						next,
-						lasting(handed, at) ? expiry - FRESH_BELOW_MS : expiry,
+						lasting(handed.token, at) ? expiry - FRESH_BELOW_MS : expiry,
 					);
-		held = { token: handed, until };
+		held = { handed, until };
 		return handed;
 	};
 }
 
-/** mint's answer, trimmed, or nothing when it gives none. */
-function tried(ask: MintAsk, fresh: boolean): string | undefined {
+/** mint's answer for `host`, trimmed, or nothing when it gives none. */
+function tried(ask: MintAsk, fresh: boolean, host: string): string | undefined {
 	try {
-		const answer = ask(fresh).trim();
+		const answer = ask(fresh, host).trim();
 		return expiresAt(answer) === undefined ? undefined : answer;
 	} catch {
 		// No mint on this machine, its service down, or the broker said no:
@@ -195,9 +215,9 @@ function tried(ask: MintAsk, fresh: boolean): string | undefined {
 	}
 }
 
-/** What a fenced command is handed for Delta, given `token`. */
+/** What a fenced command is handed for Delta, given what was `handed`. */
 export function deltaVariables(
-	token: string | undefined,
+	handed: DeltaHanded | undefined,
 ): Record<string, string> {
-	return token ? { WGH_TOKEN: token, WGH_HOST: DELTA_HOST } : {};
+	return handed ? { WGH_TOKEN: handed.token, WGH_HOST: handed.host } : {};
 }

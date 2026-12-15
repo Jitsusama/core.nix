@@ -115,7 +115,8 @@ onLinux {
   # no row of stops there wherever it is put, a run of links holds to two
   # lines and one such run, the "?" stays a quiet mark, and a page to
   # read in a wide window is more than one narrow column, measured as
-  # drawn and not by the boxes round it.
+  # drawn and not by the boxes round it, and asked no wider past a desk's
+  # window than at it.
   first-probe-measures-the-first-screen =
     probed "first-probe-measures-the-first-screen" ./first-test.py
       {
@@ -158,7 +159,8 @@ onLinux {
   # The column probe (column-test.py): each block of a page to read that
   # leaves the column its words are set on is named, and a last row left
   # part empty, with the page of 15 December 2026 whose words, cards and
-  # lone last card stood at three widths as its first case.
+  # lone last card stood at three widths as its first case, and what a
+  # council's round found it let by, that day, after it.
   column-probe-holds-a-page-to-one-column =
     probed "column-probe-holds-a-page-to-one-column" ./column-test.py
       {
@@ -200,7 +202,9 @@ onLinux {
   # narrow one alone where that line is narrow, in a narrow column at a
   # desk too, and keeps its line where its page centres it; and the skill's
   # floor probe and the width half of its pixels probe answer nothing
-  # there, and each speaks where there's something to say. A page is
+  # there, and each speaks where there's something to say; a page of the
+  # parts on the grid craft.md lays answers nothing to its column probe
+  # at a desk, which names a table set narrower. A page is
   # shown only once the faces its words are set in have loaded, so no
   # shift is held here, and a case shows each way it is refused: a face
   # spoiled, a face that never arrives, the thread's numbers' face held

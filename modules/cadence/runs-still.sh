@@ -8,7 +8,14 @@
 # whole line on both sides, so a test's fixture or a comment holding
 # the same word can't stand in for one. How mycelium reads the two is
 # pinned with them: by the end of what a stop is said by, and by those
-# two alone.
+# two alone. So is the key cadence reads when a stop was last said
+# by, on both sides: renamed in mycelium, every stop would read as
+# saying no time and stand over every link that carried its machine
+# after, as before the measure read it, with nothing saying so. This
+# holds one tree's two sides to each other. The words
+# of a hold-off are written by the far machine's build, so a machine
+# still on a build from before a rewording reads as off until it
+# updates, and nothing here sees that.
 # It takes cadence's elsewhere.rs, then mycelium's
 # link/membership/held_off.rs, link/at_rest.rs and facts.rs.
 # runs-still-catches.sh shows it fails each change it guards.
@@ -33,3 +40,6 @@ line "$at_rest" 'pub const SAID: &str = "its link is let rest";'
 line "$facts" '        self.by.ends_with(crate::link::membership::HOLD_OFF)'
 line "$facts" '        self.by.ends_with(crate::link::at_rest::SAID)'
 line "$facts" '        self.holds_off() || self.rests()'
+line "$elsewhere" \
+  '                    stop_said: m["stopped"]["said"].as_i64().filter(|said| *said > 0),'
+line "$facts" '    pub said: i64,'

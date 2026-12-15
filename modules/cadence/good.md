@@ -290,11 +290,18 @@ holding a space, as one broken across two lines does, is counted too.
   machine's, is named and not judged: nothing is on it to move. One out of reach, or said
   stopped while it runs still, is judged by what a link last carried for the hour between
   two reads, and its line says so, counted or set aside; past that hour it is named and not
-  judged. Of two realms' rows of one machine the one that knows most words it: one of now, then
-  one of a machine that is off, then what a link last carried. Each node counts its own realm's
+  judged; one that says no time, or a time ahead, is judged where no row says its machine is
+  off. Of two realms' rows of one machine the one that knows most words it and says whether
+  it is judged: one of now, then one of a machine that is off, then what a link last carried,
+  the later first, then a row past the hour. One thing turns that: a link known to have
+  carried the machine after its stop was last said, at a time that reads, not ahead of the
+  hour, and over ten minutes after, is over the stop, since the machine ran after it; a stop
+  that says no time stands, and a machine counted over a stop says so in its line. Each
+  node counts its own realm's
   held sessions, so such a machine is set aside only where every row of it says it holds
   nothing, but one that says it is off: a row past the hour that held something still counts
-  a machine another row judges, and isn't named in its line. This machine isn't set aside
+  a machine another row judges, and isn't named in its line. A machine so counted, whose
+  wording row holds nothing, says another realm's row counted it. This machine isn't set aside
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no

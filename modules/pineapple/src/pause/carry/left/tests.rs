@@ -536,6 +536,9 @@ fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
         ),
         // A realm of one plain word, as a plan names one.
         ("room\u{200b}", "work", " work ahead of stops".to_owned()),
+        // And one that reads as no name, in quotes as the line's
+        // head says it.
+        ("room\u{200b}", "all", " 'all' ahead of stops".to_owned()),
         (
             "room\u{200b}",
             "work\u{200b}",
@@ -546,7 +549,8 @@ fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
             drop_of(machine, "stop-all-1", Some(realm)),
             format!("{by}{within}{AFTER}"),
             "a drop typed without its realm is asked of mycelium's own, so the bare \
-             drop names the realm as a shell takes it where that reads as it is, and \
+             drop names the realm as a shell takes it where that reads as it is, in \
+             quotes where it reads as no name, as the line's head says it, and \
              where it doesn't says it in quotes that end it, marked as a name is, \
              for {machine:?} {realm:?}"
         );

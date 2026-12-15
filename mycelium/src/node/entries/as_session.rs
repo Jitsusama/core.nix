@@ -1,32 +1,107 @@
 //! A session's entries asked as a session ([`EntriesAs`]): what a
 //! node answers the end of a link that asks them for a session on
-//! the machine at the link's other end.
+//! the machine at the link's other end. A session is read the
+//! entries of a session it started, and of no other: the session
+//! asked for must have begun in a hold by this node's own record
+//! ([`crate::node::ended::sessions_held`]), and this node's book
+//! of starts must say the session that asks asked the start that
+//! began that hold. Neither step reads what a presence says of
+//! which hold a session names: the asker is on another machine,
+//! so this judge is all that stands between it and the entries.
 
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
 
-use super::{Asking, Begun, Shared, say_on, unasked};
+use super::{Asking, Begun, Shared, afar_busy, follows_afar_busy, say_on, unasked};
+use crate::node::starts::Began;
 use crate::store::Store;
 use crate::wire::{Entered, EntriesAs};
 
 impl<S: Store> Shared<S> {
     /// The entries `asked` asks for as the session it names, as
-    /// their reader says them. This node judges no ask made as a
-    /// session, so it reads none.
+    /// this machine's reader says them, where the session that
+    /// asks started the one asked for
+    /// ([`Self::asked_the_start_of`]) and the ask is its maker's to
+    /// be answered, judged as an ask made for the person over a
+    /// link is ([`Shared::makers_alone`]): a start's line keeps a
+    /// machine that relayed it beside the session that asked it
+    /// only of a relay taken as its maker's, so no other machine's
+    /// ask can name a pair the book keeps. It takes a turn of the
+    /// asks made over links, as such an ask does
+    /// ([`Shared::entries_for`]), and a follow asked so never
+    /// stands.
     ///
     /// # Errors
     ///
     /// Where the entries asked are in no ask's shape ([`unasked`]),
-    /// in that shape's words; and of every other ask, that this
-    /// machine's node judges none made as a session, naming the
-    /// session that asked and the session asked for, each held to
-    /// an id's shape before it is said, and whose quest to ask.
-    fn entries_as(&self, asked: &EntriesAs) -> Result<mpsc::Receiver<Entered>, String> {
-        unasked(&asked.asked, &self.realm)?;
+    /// in that shape's words; what [`Self::asked_the_start_of`]
+    /// refuses with; [`super::recall::ONLY_ITS_MAKER`] of an asker
+    /// that named a pair the book keeps and isn't read as its maker's;
+    /// and what an ask made for the person over a link is refused
+    /// with past that.
+    async fn entries_as(&self, asked: &EntriesAs) -> Result<mpsc::Receiver<Entered>, String> {
+        let EntriesAs {
+            from,
+            asker,
+            asked,
+            proven,
+            made,
+        } = asked;
+        unasked(asked, &self.realm)?;
+        self.asked_the_start_of((from, asker), &asked.session)?;
+        self.makers_alone("entries", (from, *proven && *made))
+            .await?;
+        if let Some(machine) = self.runs_elsewhere(&asked.session) {
+            return Err(format!(
+                "that session runs on {machine}: a node asked over a link says the entries \
+                 of its own machine's sessions alone"
+            ));
+        }
+        let heard = if asked.follow {
+            self.read_by(asked.clone(), &self.follows_afar, follows_afar_busy, false)?
+        } else {
+            self.read_by(asked.clone(), &self.entries_afar, afar_busy, false)?
+        };
+        self.makers_answered("entries", from);
+        Ok(heard)
+    }
+
+    /// Whether the session `asker` on the machine `from` started
+    /// `session` here. The hold `session` began in is the one this
+    /// node's own record says is for it
+    /// ([`crate::node::ended::sessions_held::SessionsHeld::hold_of`]):
+    /// the node saw it begin there, or the hold's command names
+    /// it, and a presence written under an older id moves nothing.
+    /// Who asked the start that began that hold is the book's word
+    /// ([`crate::node::starts::Starts::began_as_by`]), held as a
+    /// pair: an id alone is another machine's word, and the book
+    /// keeps the machine that relayed a start beside the session
+    /// that machine's node proved asked it. That record is kept only
+    /// where sessions run as another account than this node, so
+    /// on any other machine no session is read to a far one.
+    ///
+    /// # Errors
+    ///
+    /// That this node saw `session` begin in no hold; that its
+    /// book of starts says another asked the start of that hold
+    /// ([`Began::ByAnother`]); or that the book keeps no word of
+    /// who did ([`Began::NotKnown`]). Each names the session that
+    /// asks, the session asked for and this machine, and ends on
+    /// whose quest to ask.
+    fn asked_the_start_of(&self, asking: (&str, &str), session: &str) -> Result<(), String> {
+        let (from, asker) = asking;
+        let here = self.machine.as_str();
+        let why = match self.in_holds.hold_of(session) {
+            None => "node saw it begin in no hold",
+            Some((held, _)) => match self.starts.began_as_by((Some(from), asker), (here, &held)) {
+                Began::ByIt => return Ok(()),
+                Began::ByAnother => "book of starts says another asked its start",
+                Began::NotKnown => "book of starts keeps no word of who started it",
+            },
+        };
         Err(format!(
-            "entries asked as session {} aren't judged by {}'s node, so none were read; ask \
-             session {}'s quest for them",
-            asked.asker, self.machine, asked.asked.session
+            "session {asker} reads none of session {session}'s entries: {here}'s {why}; ask \
+             its quest for them"
         ))
     }
 }
@@ -41,7 +116,7 @@ pub(super) async fn hand_on<S: Store>(
     lines: Asking,
     writing: OwnedWriteHalf,
 ) {
-    let begun = shared.entries_as(asked).map(|said| Begun {
+    let begun = shared.entries_as(asked).await.map(|said| Begun {
         machine: shared.machine.clone(),
         said,
         turn: None,

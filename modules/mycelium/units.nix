@@ -7,6 +7,7 @@
   lib,
   pkgs,
   servesIn,
+  kits,
 }:
 let
   # What a node's service adds to its environment where the machine
@@ -69,9 +70,14 @@ in
       );
       # The node's start written whole into one file, which refers to
       # every store path it names, its build, lend and kit among them, so
-      # rooting it keeps them all. What it serves is read through the
-      # config folder, outside the store, so the generation keeps that.
-      holds = pkgs.writeText "${name}-holds" start;
+      # rooting it keeps them all. A kit the node is given by a link, which
+      # its words name no store path of, is kept by the links to the kits
+      # this home lays, named on a line after them (kits.nix's `behind`):
+      # the node keeps the folder it checked as it started for its runs
+      # and its record, whatever the link leads to since, and those links
+      # lead to it. What it serves is read through the config folder, outside
+      # the store, so the generation keeps that.
+      holds = pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" ([ start ] ++ kits.behind words));
       store = lib.getExe' (
         if config.nix.package != null then config.nix.package else pkgs.nix
       ) "nix-store";

@@ -15,11 +15,11 @@
 .import "MarginCatWays.js" as Ways
 
 // Its hops along the top: how far each goes and how high, in cells, half its own length and
-// three sixteenths of it, as high as its leap's drawings leave clear over its ears
+// a quarter of it, a cell under what its leap's drawings leave clear over its ears
 // (Ways.ROOM_OVER), so the screen's edge cuts none on the top row (Joel, 2026-12-14: "the
 // cat's jump looks very low"); how many, as its room allows; and how long it crouches before
 // each and after, in ms, quicker than a lone hop's, since it bounces on.
-const HOPS = { cells: 8, rises: 3, least: 2, most: 3, crouches: 150, lands: 110 };
+const HOPS = { cells: 8, rises: 4, least: 2, most: 3, crouches: 150, lands: 110 };
 // Its dash: how far it runs out, in cells, from three of its lengths to fifteen, two
 // seconds' run at the most, stopping a length short of its room's end; how far past where it
 // sat it runs back, two lengths where there's room; and how long it looks about at each end,
@@ -111,7 +111,7 @@ function butterfly(at, dir, ahead, within) {
     }
     const past = cells => (dir > 0 ? x + at.wide + cells * c : x - at.wide - cells * c);
     const far = Math.floor(ahead / c) + 1;
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     const last = () => way.legs[way.legs.length - 1];
     let lain = past(BUTTERFLY.near);
     Ways.holds(way, "waits", Games.rolls(far - BUTTERFLY.near, BUTTERFLY.comes));

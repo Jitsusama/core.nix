@@ -14,7 +14,10 @@ pair level and then stacked, the thread's numbers and their size, its line
 under the name alone and its names a target tall. The fifth part, a
 drawing in two forms, came on 14 December 2026 from four sites that each
 wrote it by hand: its wide form alone is drawn where its own line is wide,
-its narrow form alone where that line is narrow, whatever the window.
+its narrow form alone where that line is narrow, whatever the window. On 15
+December 2026 a council's round found that nothing ran the skill's column
+probe over the parts: on the grid craft.md lays, a pair, a count and the
+rows each stood at the width of what it held, three widths beside the words'.
 
 A page's words stay hidden until every face of the families they are set in
 has loaded, and are shown only then, so no word is drawn in no face and
@@ -70,6 +73,7 @@ ASKED_MS = WAITED_MS
 # What a refusal says of a wait that ended by itself.
 ENDED = "no wait was given up"
 PHONE: ViewportSize = {"width": 390, "height": 844}
+DESK: ViewportSize = {"width": 1440, "height": 900}
 # A window between a phone's and a desk's, where a count's two columns are
 # at their narrowest.
 NARROW: ViewportSize = {"width": 600, "height": 844}
@@ -537,6 +541,22 @@ def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page)
     wide, small = (tab.evaluate(probes[probe]) for probe in ("pixels.js", "floor.js"))
     assert [line for line in wide if "div reaches 1601 px" in line] != []
     assert [line for line in small if "too small to read" in line] != []
+
+
+def test_a_page_of_the_kits_parts_passes_the_skills_column_probe_at_a_desk(tab: Page) -> None:
+    """The sheet's parts, and a table as the sheet leaves one, sit on the column craft.md lays."""
+    grid = re.search(r"```css\n(\.page \{.*?)```", (SKILL / "craft.md").read_text(), re.DOTALL)
+    assert grid, "craft.md no longer shows the page's grid in one css block"
+    table = "<table><tr><th>Kind</th><th>Count</th></tr><tr><td>Reads</td><td>12</td></tr></table>"
+    words = f"<p>{'The words a page says, set at its measure. ' * 6}</p>"
+    page = f'<style>{grid.group(1)}</style><div class="page">{words}{sample()}{table}</div>'
+    tab.set_viewport_size(DESK)
+    opened(tab, page)
+    said = tab.evaluate(text_of("column.js"))
+    assert said == [], "\n".join(said)
+    # The probe speaks on this page when there is something to say.
+    opened(tab, page.replace("<table>", '<table style="inline-size: 400px">'))
+    assert [line for line in tab.evaluate(text_of("column.js")) if "a table" in line] != []
 
 
 def test_the_threads_numbers_are_waited_for_in_a_face_of_their_own(tab: Page) -> None:

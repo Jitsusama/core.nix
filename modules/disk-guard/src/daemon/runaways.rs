@@ -5,6 +5,7 @@ use super::outage::{Told, lasted};
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
+use super::unrecorded::{has_room, holds_on, taken_as_frozen};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -50,11 +51,12 @@ fn journaled(journal: &mut Journal, line: &Line) {
     }
 }
 
-/// Thaws each frozen process whose disk has room again, and lets go of one
+/// Thaws each frozen process whose disk has room again, one taken with
+/// no record only once every disk it writes on has, and lets go of one
 /// somebody thawed already, journaling either; the rest stay frozen.
 pub(super) fn thaw(
     freeze: &mut dyn crate::freeze::Freeze,
-    watched: &BTreeMap<u64, Watched>,
+    (processes, watched): (&Path, &BTreeMap<u64, Watched>),
     memory: &mut Memory,
     journal: &mut Journal,
     tick: &Tick,
@@ -71,11 +73,10 @@ pub(super) fn thaw(
     // A line the full disk refuses ends nothing early: the list is taken
     // whole, so returning mid-way would forget every writer still frozen,
     // and the record saved next would leave them frozen for good.
-    for frozen in std::mem::take(&mut memory.frozen) {
+    for mut frozen in std::mem::take(&mut memory.frozen) {
         // A disk watched no longer has nobody frozen for it; one
         // nothing has measured yet isn't known to have room.
-        let roomy = band_of(&frozen.path)
-            .is_none_or(|band| band.is_some_and(|band| band < Band::NearlyFull));
+        let roomy = band_of(&frozen.path).is_none_or(has_room);
         // A question left unanswered is asked again a minute on, as a
         // failing freeze is, rather than at every five-second step, room
         // or not: each call to a manager that's away waits out its
@@ -99,6 +100,10 @@ pub(super) fn thaw(
             still.push(frozen);
             continue;
         }
+        // Read only for a thaw about to be made, and not at every
+        // step one is put off: each look opens every file its
+        // writer has open.
+        let roomy = roomy && !holds_on(&mut frozen, processes, watched);
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => {
@@ -267,39 +272,6 @@ fn adopt_the_unrecorded(
     Ok(())
 }
 
-/// The record of `sample`, frozen in `unit`: its disk the fullest it has a
-/// file open on, which says when it's thawed, or on none thawed at once.
-/// A disk nothing has measured ranks over a roomy one: taken for the
-/// healthy one it starts as, it lost to that one, and the writer was
-/// thawed at once onto a disk that may be full. It ranks under one
-/// known short of room, the stronger word of the two: held for the
-/// unmeasured one, the writer was thawed as soon as that one read
-/// roomy, onto the disk known to be full, and never frozen again.
-pub(super) fn taken_as_frozen(
-    processes: &Path,
-    watched: &BTreeMap<u64, Watched>,
-    unit: String,
-    sample: &writers::Sample,
-    wall: f64,
-) -> Frozen {
-    let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, sample.pid, **disk);
-    let disks = watched.iter().filter(open);
-    let fullest = disks.max_by_key(|(_, disk)| match disk.known_band() {
-        Some(short) if short >= Band::NearlyFull => (2, Some(short)),
-        None => (1, None),
-        roomy => (0, roomy),
-    });
-    let path = fullest.map(|(_, disk)| disk.path.clone());
-    Frozen {
-        unit,
-        pid: sample.pid,
-        start: sample.start,
-        name: sample.name.clone(),
-        path: path.unwrap_or_default(),
-        at: wall,
-    }
-}
-
 /// Records writer `this` as one a freeze may leave behind, and saves it,
 /// before systemd is asked, as a switch's stop can end the guard while it
 /// waits on a freeze: the next guard then freezes the writer where it
@@ -412,7 +384,8 @@ impl Guard {
         self.own_scopes.due = Some((tick.monotonic + wait, wait));
     }
 
-    /// Thaws what was frozen once its disk has room again, or lets it go
+    /// Thaws what was frozen once its disk has room again, one taken
+    /// with no record once every disk it writes on has, or lets it go
     /// when somebody thawed it by hand: as a step begins, on the bands
     /// it has just read, so a frozen writer waits on none of the step's
     /// surveys and passes. A pass that finds a disk with room again for
@@ -424,7 +397,7 @@ impl Guard {
         if let Some(freeze) = self.freeze.as_mut() {
             thaw(
                 freeze.as_mut(),
-                &self.watched,
+                (&self.processes, &self.watched),
                 &mut self.memory,
                 &mut self.journal,
                 tick,
@@ -441,8 +414,8 @@ impl Guard {
     }
 
     /// Freezes what's filling a critically full disk with nothing left to
-    /// take, and takes as frozen what a freeze left behind, which the
-    /// next step thaws once its disk has room. Only the account's own
+    /// take, and takes as frozen what a freeze left behind, which a
+    /// later step thaws once its disks have room. Only the account's own
     /// processes, outside its sessions, and never the guard.
     pub(super) fn runaways(&mut self, tick: &Tick) {
         // Who writes is sampled while any disk is short, freezing or not,
@@ -527,6 +500,7 @@ impl Guard {
                     name: writer.name.clone(),
                     path: path.clone(),
                     at: tick.wall,
+                    unrecorded: false,
                 });
                 Outcome::Reclaimed
             }

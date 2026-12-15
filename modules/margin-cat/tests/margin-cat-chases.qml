@@ -157,16 +157,64 @@ QtObject {
         // rather than a stride of her walk frozen.
         const thinks = walked.beats.find(beat => beat.name === "thinks");
         expect("where she stops to turn or think she stands, all four paws under her",
-            [Paths.frame(walked, 1).drawing, Paths.frame(walked, thinks.begins + 1).drawing,
+            [Paths.frame(walked, 67).drawing, Paths.frame(walked, thinks.begins + 1).drawing,
                 Paths.frame(walked, thinks.begins + 1).pose, Drawings.poses.standing.length],
             ["standing", "standing", "walkingB", 32]);
+        // Between facing Joel as she sits and in profile as she stands or
+        // crouches she's drawn half turned, sat still with her chest up and
+        // her head half round, so neither is snapped to (Joel, 2026-12-14:
+        // "ensure every frame transition looks beautiful").
+        const drawings = (route, from, to) => [from, to].map(t => Paths.frame(route, t).drawing);
+        const lands = walked.beats[walked.beats.length - 1];
+        expect("getting up from her sit she's half turned for four frames, then stands",
+            [drawings(walked, 0, 65), drawings(walked, 66, 139), Paths.frame(walked, 0).pose,
+                Drawings.poses.halfTurned.length],
+            [["halfTurned", "halfTurned"], ["standing", "standing"], "walkingB", 32]);
+        expect("sitting down she's crouched, then half turned for her last four frames",
+            [drawings(walked, lands.begins, lands.ends - 67),
+                drawings(walked, lands.ends - 66, lands.ends - 1),
+                Paths.frame(walked, lands.ends - 1).pose],
+            [["pouncing", "pouncing"], ["halfTurned", "halfTurned"], "pouncing"]);
+        const between = walked.beats.find(beat => beat.name === "crouches");
+        expect("and never between two drawings in profile, as her stand and her crouch",
+            drawings(walked, between.begins, between.ends - 1), ["pouncing", "pouncing"]);
+        const again = Paths.walk(on(150), on(50), cat({ hurried: true, facing: 1,
+            drawnIn: "walkingA", drawnInto: 0.2 }));
+        expect("nor set off again mid-stride, when she wasn't sat",
+            [again.beats[0].name, Paths.frame(again, 0).drawing !== "halfTurned"],
+            ["turns", true]);
+        const quick = Paths.walk(on(100), on(700), cat({ slowdown: 0.5 }));
+        expect("nor where a hold is too short to show its own drawing besides",
+            [quick.beats[0].ends < 99, Paths.frame(quick, 0).drawing], [true, "standing"]);
+        // Sat turned one way and setting off the other she's turned about
+        // first: facing him in the middle of her square, her tail swung
+        // behind her, so it's carried round her and never jumps from one
+        // side of her to the other (Joel, 2026-12-14: "I want to make sure
+        // that things don't ever just pop into view").
+        const back = Paths.walk(on(700), on(100), cat({ facedIn: 1 }));
+        expect("sat turned the other way she turns about, then half round, then stands",
+            [drawings(back, 0, 32), drawings(back, 33, 98), Paths.frame(back, 99).drawing,
+                Drawings.poses.turnedAbout.length],
+            [["turnedAbout", "turnedAbout"], ["halfTurned", "halfTurned"], "standing", 32]);
+        const same = Paths.walk(on(700), on(100), cat({ facedIn: -1 }));
+        expect("and sat turned the way she goes she only turns half round",
+            drawings(same, 0, 65), ["halfTurned", "halfTurned"]);
+        // It flies in from her right, where there's the more room.
+        const sat = Chases.play("butterfly", Seated.sat({ facedIn: 1 }));
+        const turned = Chases.play("butterfly", Seated.sat({ facedIn: -1 }));
+        const watch = route => route.beats.find(beat => beat.facing !== route.beats[0].facing);
+        expect("a play begins turned the way she sat, and she turns about only to play",
+            [sat.beats[0].facing, turned.beats[0].facing, watch(sat) === undefined,
+                Games.frame(turned, watch(turned).begins - 1).drawing,
+                Games.frame(turned, watch(turned).begins).drawing !== "turnedAbout"],
+            [1, -1, true, "turnedAbout", true]);
         expect("it stops on its seat and crouches, never sliding in",
             [Paths.frame(walked, going.ends).pose, Paths.frame(walked, going.ends).x],
             ["pouncing", 700]);
     }
 
     // Hops along its window's top: each from a crouch, half its length
-    // on and three cells up, to a crouch, three where there's room.
+    // on and four cells up, to a crouch, three where there's room.
     function hops(expect) {
         const played = Chases.play("hops", Seated.sat());
         const all = frames(played);
@@ -176,8 +224,8 @@ QtObject {
         expect("toward the more room, eight cells each, ending where it lands",
             [played.way, played.to, Chases.play("hops", Seated.sat({ seat: { x: 900, y: 20 } })).to],
             [1, { x: 124, y: 20 }, { x: 876, y: 20 }]);
-        // Three cells is what her leap's drawings leave clear over her ears
-        // and more (margin-cat-games.qml), so a hop on the screen's top row
+        // Four cells is a cell under what her leap's drawings leave clear over
+        // her ears (margin-cat-games.qml), so a hop on the screen's top row
         // rises its whole height and is never cut by its edge (Joel,
         // 2026-12-14: "the cat's jump looks very low").
         expect("no higher than her leap's drawings leave clear over her ears",
@@ -185,8 +233,8 @@ QtObject {
                 <= MarginCat.clearOver(Drawings.poses[name])),
                 all.filter(frame => frame.beat === "hops").every(frame => frame.clears)],
             [true, true]);
-        expect("each rising three cells and landing on the top again",
-            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [17, 20]);
+        expect("each rising four cells and landing on the top again",
+            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [16, 20]);
         expect("in whole cells, no drawing for less than two frames at 60 Hz",
             [all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)),
                 Math.min(...held(all, frame => frame.pose).slice(1, -1)) >= 33], [true, true]);
@@ -291,6 +339,15 @@ QtObject {
         expect("running in a gallop's drawings, never sliding",
             [Array.from(new Set(of("runs").map(frame => frame.pose))).sort(), neverSlides(all)],
             [gallop, true]);
+        // She bolts straight from watching it, sat, with no stand between, so
+        // her watch's last frames are the half turn (Joel, 2026-12-14: "ensure
+        // every frame transition looks beautiful").
+        const flits = played.beats.find(each => each.name === "follows");
+        const drawnAt = t => Games.frame(played, t).drawing;
+        expect("from watching it flit she turns half round for four frames, then bolts",
+            [drawnAt(flits.ends - 67), drawnAt(flits.ends - 66), drawnAt(flits.ends - 1),
+                drawnAt(flits.ends)],
+            ["earFlick", "halfTurned", "halfTurned", "runningA"]);
         expect("then it flies off behind the edge as the cat sits",
             [of("sends")[of("sends").length - 1].yarn.x > 990, of("sends")[0].pose,
                 Games.frame(played, played.ends).yarn], [true, "sitting", null]);
@@ -376,9 +433,9 @@ QtObject {
                 typed[2].beats.map(beat => beat.pose).slice(0, 3)],
             [["grooming", "licking", "grooming"],
                 ["scratchingA", "scratchingB", "scratchingA"]]);
-        expect("each pose held an eighth of a second or more, and the whole under two seconds",
+        expect("each pose held an eighth of a second or more, the whole under two and a half seconds",
             typed.map(played => played.beats.every(beat => beat.ms >= 125)
-                && played.beats.reduce((all, beat) => all + beat.ms, 0) < 2000),
+                && played.beats.reduce((all, beat) => all + beat.ms, 0) < 2500),
             [true, true, true, true]);
     }
 }

@@ -1,10 +1,44 @@
-//! One reading of every presence a store holds: what a store hands
+//! A session's presence as a store holds it, one a store let go, and
+//! one reading of every presence a store holds: what a store hands
 //! whoever reads it, shared until presence changes.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::Presence;
+use serde_json::Value;
+
 use super::stuck::Said;
+
+/// A session's presence, as the store holds it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Presence {
+    /// The session's id.
+    pub session: String,
+    /// The presence as its machine wrote it, shared with every other
+    /// reading of it until its file changes, since each pass over the
+    /// sessions reads them all and copying each was most of its cost.
+    pub body: Arc<Value>,
+    /// The machine it runs on, when that is another; `None` is this one.
+    pub elsewhere: Option<String>,
+    /// Whether it still lives: judged from its process on this machine,
+    /// and taken as so for a session elsewhere while a link carries it.
+    pub lives: bool,
+    /// Since when, in milliseconds since the epoch, no link has reached
+    /// the machine it runs on, so whether it lives is unknown; `None` while
+    /// a link carries it, and always for this machine's own.
+    pub unreachable_since: Option<i64>,
+}
+
+/// A session another machine ran whose presence a store let go, and
+/// when ([`super::Store::gone_when`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LetGo {
+    /// Its presence, as that machine last wrote it, living no more.
+    pub presence: Presence,
+    /// When it was let go here, in milliseconds since the epoch, as
+    /// the store kept it at the let-go.
+    pub at: i64,
+}
 
 /// Every presence a store held at one reading of it, shared by whoever
 /// reads the store until presence changes, so the links told of one change

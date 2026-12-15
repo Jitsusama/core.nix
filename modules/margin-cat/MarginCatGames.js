@@ -30,9 +30,9 @@ const PINS = 360;
 const SENDS = 1400;
 const LOOKS = 500;
 // A hop's crouch and landing (VKCF3Z, 5e211585), and how high it goes, in the cat's cells:
-// three, six rows of her drawing, a fifth of her height as she sits (Joel, 2026-12-14: "the
-// cat's jump looks very low"; it was one).
-const HOP = { crouches: 220, lands: 160, rises: 3 };
+// five, ten rows of her drawing, a third of her height as she sits and as high as her gap
+// has room for (Joel, 2026-12-14: "the cat's jump looks very low"; it was one, then three).
+const HOP = { crouches: 220, lands: 160, rises: 5 };
 // How far things go, in the cat's own cells: where the yarn stops beside
 // its paws, how far a bat sends it, how far a pounce leaps, how high it
 // leaps, and how much ground the yarn covers for each drawing of its roll,
@@ -156,7 +156,7 @@ function rolls(cells, least) {
 // the screen's `across` and `height`, what it `keeps` off (room), its
 // art's `cell`, its `wide` and `tall`, how
 // long it thinks (`pause`) and the theme's `slowdown`, as a walk takes them
-// (MarginCatPaths.js). `kind` is "hop", three cells straight up from a crouch,
+// (MarginCatPaths.js). `kind` is "hop", five cells straight up from a crouch,
 // landing crouched where it sat; "pounce", a leap at nothing it's sure of;
 // or "yarn". It plays toward the more room, and is null where there's too
 // little for it, so the scene moves on. It ends where it lands, facing the
@@ -167,7 +167,8 @@ function play(kind, at) {
         return null;
     }
     const c = at.cell;
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    // It begins turned the way it sat (`at.facedIn`), so it only turns about to play.
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     if (kind === "hop") {
         Ways.holds(way, "crouches", HOP.crouches);
         Ways.leap(way, at.seat, HOP.rises, "hops");
@@ -247,7 +248,7 @@ function fetch(at) {
         tracks: { waits: { from: past(far), to: near }, notices: lies, eyes: lies },
         rests: { x: near, facing: -dir }
     };
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
@@ -338,7 +339,7 @@ function drop(at, cols, floats) {
         rows: [{ top: one.top, bottom: one.bottom, id: one.id }], floats: true
     })));
     const lands = Falls.under(at.seat, ledges, at, 0);
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     if (lands.y > at.seat.y + 1e-6) {
         Ways.falls(way, { x: at.seat.x, y: lands.y });
     }

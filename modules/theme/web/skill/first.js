@@ -23,10 +23,12 @@
 //   seeing are what it works by, so its runs aren't counted.
 // - At 1280 px and wider a page to read's widest row spans half the window
 //   or more, so a wide screen isn't one narrow column: the kit's measure
-//   is that wide at a desk, and column.js holds every block to it. It is
-//   measured as
-//   drawn: a drawing or a table by its own box, the page's words by the
-//   lines they set, and things side by side together. A head's lines frame
+//   is that wide at a desk, and column.js holds every block to it. A
+//   window wider than a desk's 1440 px asks no more than that one does,
+//   since a line of prose reads no better for a wider screen. It is
+//   measured as drawn: a drawing or a table by its own box, the page's
+//   words by the lines they set or, where they wrap, the box they fill,
+//   and things side by side together. A head's lines frame
 //   the page and aren't counted, since a centred line's box is as wide as
 //   the window whatever it draws. An interface isn't held to it: the
 //   verdict was on a page to read, and a list worked by its rows keeps
@@ -48,10 +50,12 @@
   // the most a "?" control may measure each way and still be a quiet mark.
   const target = 44;
   const quiet = 48;
-  // The least window a wide screen's rule is held at, and the share of it
-  // the widest part spans.
+  // The least window a wide screen's rule is held at, the share of it the
+  // widest part spans, and the window past which the share asks no more: a
+  // column is as wide as a line of prose reads at, however wide the screen.
   const desk = 1280;
   const share = 0.5;
+  const widest = 1440;
 
   const quoted = (said) => said.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40);
   const shown = (element) =>
@@ -198,6 +202,17 @@
     boxes.push(...drawnMarks.map((mark) => mark.getBoundingClientRect()));
     return boxes.filter((box) => box.width > 1 && box.height > 1);
   };
+  // A box inside its own border and padding, where its words are set.
+  const insideOf = (element, box) => {
+    const style = getComputedStyle(element);
+    const px = (value) => Number.parseFloat(value) || 0;
+    return {
+      left: box.left + px(style.borderLeftWidth) + px(style.paddingLeft),
+      right: box.right - px(style.borderRightWidth) - px(style.paddingRight),
+      top: box.top,
+      bottom: box.bottom,
+    };
+  };
   const rowsOf = (boxes) => {
     const rows = [];
     for (const box of [...boxes].sort((one, other) => one.top - other.top)) {
@@ -325,7 +340,18 @@
     for (const part of page.querySelectorAll(`${drawn}, ${words}`)) {
       const framing = part.closest("header, nav, footer") !== null;
       const picture = part.matches(drawn);
-      const boxes = picture ? [part.getBoundingClientRect()] : boxesOf(part);
+      const lines = picture ? [] : boxesOf(part);
+      // Words that wrap fill the box they are set in, inside its padding,
+      // their lines' ragged ends and all: wrapped words are told by a line
+      // that comes within a fifth of that box of filling it. Short lines
+      // broken by hand, and one line alone, draw only themselves.
+      const outer = part.getBoundingClientRect();
+      const inner = picture ? outer : insideOf(part, outer);
+      const reach =
+        Math.max(0, ...lines.map((box) => box.right)) -
+        Math.min(inner.right, ...lines.map((box) => box.left));
+      const wraps = rowsOf(lines).length > 1 && reach >= (inner.right - inner.left) * 0.8;
+      const boxes = picture || wraps ? [inner, ...lines] : lines;
       if (shown(part) && (picture || !framing) && boxes.length > 0) {
         spans.push({
           left: Math.min(...boxes.map((box) => box.left)),
@@ -349,11 +375,13 @@
       }
       return sum;
     };
-    const widest = Math.max(0, ...spans.map(covered));
-    if (widest < wide * share) {
+    const spanned = Math.max(0, ...spans.map(covered));
+    const asked = Math.round(Math.min(wide, widest) * share);
+    if (spanned < asked - 1.5) {
       missing.push(
-        `the page's widest part is ${Math.round(widest)} px in a ${wide} px window, under half ` +
-          "of it: set the page's column at the kit's measure, and every block on it",
+        `the page's widest part is ${Math.round(spanned)} px in a ${wide} px window, under the ` +
+          `${asked} px a page's column spans at the least: set the page's column at the kit's ` +
+          "measure, and every block on it",
       );
     }
   }

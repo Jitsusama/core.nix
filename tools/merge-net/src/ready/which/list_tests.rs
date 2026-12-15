@@ -237,7 +237,7 @@ fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
             "on a machine lent for builds: {ASKED}{UNLESS}rumdl and `nix/tree.sh`, a \
              folder's note being among them, whose name no Rust under mycelium/ holds \
              beside an `include` macro; and, by the others, `cargo test --test written \
-             --test mission_written`"
+             --test mission_written --test idle_written`"
         )),
         "a head of which main moved a note, the list and a page wasn't left the list's \
          program, the note's runs and then the pages': {with_pages}"
