@@ -243,21 +243,8 @@ pub(super) async fn serve<S: Store>(
             since,
             recent,
         }) => {
-            let Some(holding) = holdings.held_by(client, &session) else {
-                let refused: Reply = Err(format!(
-                    "{session} isn't present through this process, so it watches nothing"
-                ));
-                let _ = write(&mut writing, &refused).await;
-                return;
-            };
-            let watch = Watch {
-                holding,
-                client,
-                groups,
-                since,
-            };
-            let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
-            watch.keep(&shared, &holdings, recent, lines, writing).await;
+            let asked = (session, groups, since, recent);
+            open_watch(&shared, &holdings, client, asked, (lines, writing)).await;
         }
         Ok(Asked::EndOwn {}) => own::tell_ending(&shared, client, writing).await,
         Ok(
@@ -302,6 +289,34 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &Reply::Err(format!("{NO_SUCH_ASK}: {error}"))).await;
         }
     }
+}
+
+/// Opens the watch `asked` by `client`, as its session, the groups it
+/// narrows to, its marker and its count: refused when that session
+/// isn't present through the client's process.
+async fn open_watch<S: Store>(
+    shared: &Shared<S>,
+    holdings: &Holdings,
+    client: (i32, Option<u64>),
+    asked: (String, Option<Pattern>, Option<String>, Option<usize>),
+    (lines, mut writing): (tokio::io::Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+) {
+    let (session, groups, since, recent) = asked;
+    let Some(holding) = holdings.held_by(client, &session) else {
+        let refused: Reply = Err(format!(
+            "{session} isn't present through this process, so it watches nothing"
+        ));
+        let _ = write(&mut writing, &refused).await;
+        return;
+    };
+    let watch = Watch {
+        holding,
+        client,
+        groups,
+        since,
+    };
+    let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
+    watch.keep(shared, holdings, recent, lines, writing).await;
 }
 
 /// A connection holding a presence.
@@ -585,7 +600,6 @@ impl<S: Store> Present<'_, S> {
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod asks;
-#[cfg(test)]
 use crate::group::Pattern;
 use asks::{Asked, Heard, Reply, Said};
 
