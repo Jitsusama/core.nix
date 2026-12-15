@@ -540,12 +540,12 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     // asks that it be within the hour.
     let of_last = last.as_ref().map_or(&[][..], |(_, last)| &last.machines);
     let machines = rows::rows(renting, of_last, &spent);
-    // What the table has no rate for, asked once: the top's key and
-    // the note that names them are of this one set, so neither says a
-    // rate whole that the other says short (round 000463, F6, F14).
-    let unpriced = last.as_ref().map(|(_, last)| renting.unpriced(last));
-    let unpriced = unpriced.unwrap_or_default();
-    let dropped = last.as_ref().map_or(0, |(_, last)| last.out_of_bounds());
+    // What the rate leaves out, asked once: the top's key and the
+    // notes that name and count it are of this one answer, so neither
+    // says a rate whole that the other says short (round 000463, F6,
+    // F14), and each row asks the same of its own machine.
+    let short = last.as_ref().map(|(_, last)| renting.short(last));
+    let short = short.unwrap_or_default();
     let listed = last.as_ref().filter(|(seen, _)| now - seen <= UNSEEN);
     let rate = listed.map(|_| loose + machines.values().map(|one| one.rate).sum::<f64>());
     let first: Option<i64> = history
@@ -570,11 +570,11 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     };
     let hours = first.is_some();
     let of_now = (last.as_ref(), ahead, hours);
-    let notes = notes::notes(history, renting, of_now, (&unpriced, dropped), zone, now);
+    let notes = notes::notes(history, renting, of_now, &short, zone, now);
     Ok(Rent {
         unread: false,
         rate,
-        unpriced: Some(!unpriced.is_empty() || dropped > 0),
+        unpriced: Some(short.any()),
         today: spent_today,
         month: spent_month,
         hours: by_hour,

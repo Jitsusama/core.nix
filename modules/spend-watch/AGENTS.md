@@ -238,10 +238,16 @@ feed speaks.
   A row's key left out says its rate whole only beside a top key
   that is there. A disk of no GB takes nothing from a rate whatever
   the table holds, so it marks nothing and its kind is named in no
-  note. A disk listed at a size below nothing or over a million GB
-  is a line gone wrong: the price drops it over a disk somebody
-  pays for, so it marks its row and the top whatever its kind, and
-  a note counts such disks. The keys speak of the table and of
+  note. A 0 is the cloud's own word, not a size gone unread: the
+  sampler writes each size as the cloud's list says it, and one it
+  can't read costs that minute's whole sample, never a 0 (its
+  keeper's word of 15 December). A disk listed at a size below
+  nothing, over a million GB or no number is a line gone wrong: the
+  price drops it over a disk somebody pays for, so it marks its row
+  and the top whatever its kind, and a note counts such disks. The
+  row, the top and the notes are said by one answer
+  (`Renting::short`, of a machine `short_of`), so none says a rate
+  whole that another says short. The keys speak of the table and of
   sizes alone: a machine in a state other than running pays nothing
   for its shape and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first

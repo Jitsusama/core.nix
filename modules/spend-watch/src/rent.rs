@@ -61,14 +61,32 @@ pub struct Sample {
     pub unattached: Vec<Disk>,
 }
 
-impl Sample {
-    /// How many of its disks, the machines' and the loose, are of a
-    /// size out of bounds ([`Disk::out_of_bounds`]), which the price
-    /// drops whatever their kind.
-    pub fn out_of_bounds(&self) -> usize {
-        let machines = self.machines.iter().flat_map(|machine| &machine.disks);
-        let disks = machines.chain(&self.unattached);
-        disks.filter(|disk| disk.out_of_bounds()).count()
+/// What a rate leaves out: what the table has no rate for, and the
+/// disks the price drops for their size. The one answer a machine's
+/// row, rent's top and the notes are each said by. The row asked one
+/// rule and the top another, the same two things written twice, and
+/// only the cases held them to each other (round 000472, F4).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Short {
+    /// The shapes of running machines and the kinds of disks the
+    /// table has no rate for, which count as nothing.
+    pub unpriced: BTreeSet<String>,
+    /// How many disks are of a size out of bounds
+    /// ([`Disk::out_of_bounds`]), dropped whatever their kind.
+    pub dropped: usize,
+}
+
+impl Short {
+    /// Whether the rate leaves anything out.
+    pub fn any(&self) -> bool {
+        !self.unpriced.is_empty() || self.dropped > 0
+    }
+
+    /// This with what `other` leaves out too.
+    fn and(mut self, other: Self) -> Self {
+        self.unpriced.extend(other.unpriced);
+        self.dropped += other.dropped;
+        self
     }
 }
 
@@ -108,15 +126,18 @@ impl Disk {
         self.gb > 0.0 && self.gb <= MOST_GB
     }
 
-    /// Whether its size is below nothing or over [`MOST_GB`]: a line
-    /// gone wrong, which the price drops over a disk somebody pays
-    /// for, so a rate is short of it whatever its kind. A disk of no
-    /// GB is neither this nor counted: it takes nothing from a rate
-    /// at any price, so no rate is short of it. The two were one
-    /// answer, and a rate short of a disk out of bounds was said
-    /// whole (round 000469, F1, F12, F14).
+    /// Whether its size is below nothing, over [`MOST_GB`] or no
+    /// number: a line gone wrong, which the price drops over a disk
+    /// somebody pays for, so a rate is short of it whatever its kind.
+    /// A disk of no GB is neither this nor counted: it takes nothing
+    /// from a rate at any price, so no rate is short of it. The two
+    /// were one answer, and a rate short of a disk out of bounds was
+    /// said whole (round 000469, F1, F12, F14). It is asked as what
+    /// isn't within the bounds: asked as below or over, a size that
+    /// is no number was neither, and nothing said it was dropped
+    /// (round 000472, F14).
     fn out_of_bounds(&self) -> bool {
-        self.gb < 0.0 || self.gb > MOST_GB
+        !(0.0..=MOST_GB).contains(&self.gb)
     }
 }
 
@@ -190,31 +211,33 @@ impl Renting {
         kinds.filter(|kind| !self.disks.contains_key(*kind))
     }
 
-    /// What of `machine` the table has no rate for and so counts as
-    /// nothing: its shape while it runs, and the kinds of its disks of
-    /// any size but none, running or not. The one rule both a
-    /// machine's row and the notes ask, so neither says a row whole
-    /// that the other says short.
-    fn lacks<'a>(&'a self, machine: &'a Machine) -> impl Iterator<Item = &'a String> {
-        let unpriced = machine.runs() && !self.shapes.contains_key(&machine.shape);
-        let shape = unpriced.then_some(&machine.shape);
-        shape.into_iter().chain(self.kinds_unpriced(&machine.disks))
+    /// What a rate of `disks` leaves out: the kinds the table has no
+    /// rate for, and those dropped for a size out of bounds, of a
+    /// kind with a rate or without.
+    fn short_of_disks(&self, disks: &[Disk]) -> Short {
+        Short {
+            unpriced: self.kinds_unpriced(disks).cloned().collect(),
+            dropped: disks.iter().filter(|disk| disk.out_of_bounds()).count(),
+        }
     }
 
-    /// Whether `machine`'s rate leaves out a shape or a kind of disk
-    /// the table has no rate for, or a disk dropped for a size out of
-    /// bounds, of a kind with a rate or without.
-    pub fn short_of(&self, machine: &Machine) -> bool {
-        self.lacks(machine).next().is_some() || machine.disks.iter().any(Disk::out_of_bounds)
+    /// What `machine`'s rate leaves out: its shape while it runs,
+    /// where the table has no rate for it, and what a rate of its
+    /// disks does, running or not.
+    pub fn short_of(&self, machine: &Machine) -> Short {
+        let mut short = self.short_of_disks(&machine.disks);
+        if machine.runs() && !self.shapes.contains_key(&machine.shape) {
+            short.unpriced.insert(machine.shape.clone());
+        }
+        short
     }
 
-    /// The shapes of running machines and the kinds of disks in `sample`
-    /// the table has no rate for, which count as nothing.
-    pub fn unpriced(&self, sample: &Sample) -> BTreeSet<String> {
+    /// What a rate of all `sample` lists leaves out: each machine's
+    /// and the loose disks' together.
+    pub fn short(&self, sample: &Sample) -> Short {
         let machines = sample.machines.iter();
-        let theirs = machines.flat_map(|machine| self.lacks(machine));
-        let loose = self.kinds_unpriced(&sample.unattached);
-        theirs.chain(loose).cloned().collect()
+        let theirs = machines.map(|machine| self.short_of(machine));
+        theirs.fold(self.short_of_disks(&sample.unattached), Short::and)
     }
 
     /// What each thing cost over the `seconds` between two samples: half

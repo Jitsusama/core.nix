@@ -3,9 +3,8 @@
 
 use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, met_of};
 use crate::history::History;
-use crate::rent::{Renting, Sample, UNSEEN};
+use crate::rent::{Renting, Sample, Short, UNSEEN};
 use crate::time::{Zone, hour_of, rfc3339};
-use std::collections::BTreeSet;
 
 /// Why no last sample speaks of `now`: none is `kept`, or the one kept
 /// is stamped `ahead` of the clock, or it doesn't read. One ahead is
@@ -55,14 +54,13 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
 /// first (round 000435, F4, F10). That answer and the journal's own
 /// (`place.rs`) are one under the watch's table, whose hour is never
 /// null; a table of another shape, left by other hands, may part them
-/// (round 000440, F11). What of the last sample is `unpriced`, and
-/// how many of its disks are `dropped` for a size out of bounds, are
-/// handed in too, the two rent's own key is said by.
+/// (round 000440, F11). What the last sample's rate is `short` of is
+/// handed in too, the one answer rent's own key is said by.
 pub(super) fn notes(
     history: &History,
     renting: &Renting,
     (last, ahead, hours): (Option<&(f64, Sample)>, Option<f64>, bool),
-    (unpriced, dropped): (&BTreeSet<String>, usize),
+    short: &Short,
     zone: &Zone,
     now: f64,
 ) -> Vec<String> {
@@ -117,6 +115,7 @@ pub(super) fn notes(
              and count nothing."
         ));
     }
+    let (unpriced, dropped) = (&short.unpriced, short.dropped);
     let named: Vec<String> = unpriced
         .iter()
         .take(NAMED)
