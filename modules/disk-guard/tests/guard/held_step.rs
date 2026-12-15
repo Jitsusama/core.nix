@@ -7,6 +7,7 @@ use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use crate::unmeasured::{held, watching};
 use disk_guard::daemon::Guard;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -190,24 +191,39 @@ fn a_first_step_held_at_its_measure_stamps_nothing_and_names_the_disk() {
 /// The thread a case makes the heartbeat's beat on, by its name.
 const BEATS: &str = "held-step-heartbeat";
 
+/// What a thread's first line says it does, of the disks it went
+/// on to measure.
+type First<'a> = &'a dyn Fn(&[PathBuf]) -> String;
+
 /// Has the step's own thread go out behind the heartbeat's, as
 /// `goes` has `guard` do it, and asserts what the process of the
 /// case `name` said of it. The heartbeat's beat is made on a
 /// thread of its own and held at its first measure until `goes`
 /// is over, by words passed between the two: no clock orders
-/// them.
-fn followed_out(name: &str, home: &Home, mut guard: Guard, goes: impl FnOnce(&mut Guard)) {
+/// them. `first` says what the thread's first line says it does,
+/// of the disks its thread went on to measure: a step looks up
+/// which disk its first folder lies on before it measures any,
+/// and a pacer's beat only measures.
+fn followed_out(
+    (name, first): (&str, First),
+    home: &Home,
+    mut guard: Guard,
+    goes: impl FnOnce(&mut Guard),
+) {
     let (went_out, went) = mpsc::channel();
     let (answers, answered) = mpsc::channel::<()>();
     let (out, until) = (Mutex::new(went_out.clone()), Mutex::new(answered));
     let silent: Arc<Mutex<Option<PathBuf>>> = Arc::default();
-    let asked = Arc::clone(&silent);
+    let stepped: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let (asked, measured) = (Arc::clone(&silent), Arc::clone(&stepped));
     guard.measure_with(Arc::new(move |path| {
         if std::thread::current().name() == Some(BEATS) {
             // Held until the step is over, and at no measure after.
             asked.lock().unwrap().get_or_insert_with(|| path.to_owned());
             out.lock().unwrap().send(true).unwrap();
             until.lock().unwrap().recv().ok();
+        } else {
+            measured.lock().unwrap().push(path.to_owned());
         }
         Ok(room(12))
     }));
@@ -244,31 +260,54 @@ fn followed_out(name: &str, home: &Home, mut guard: Guard, goes: impl FnOnce(&mu
         .collect();
     let silent = silent.lock().unwrap().clone().unwrap_or_default();
     let disk = silent.display();
+    let first = first(&stepped.lock().unwrap());
     // Which of its lines the step's thread says is by how long the
     // heartbeat's measure had been out, which is the machine's to
-    // say: each names the disk and what follows if it won't answer.
-    // What is the code's to say is the pairing: the measure's
-    // answer is said after a warning, and after no plain line.
+    // say: each opens on the disk that thread waits on, and ends
+    // on what follows if it won't answer. What is the code's to
+    // say is the pairing: the measure's answer is said after a
+    // warning, and after no plain line; what the thread asks
+    // first, which its first line says; and that a level says a
+    // lookup or a measure once of the silent disk and once
+    // beside it, eight lines at the most, however many folders
+    // and disks the thread asks.
+    let plain = format!("disk-guard: the heartbeat's measure of {disk} is out as the step ");
+    let warns = format!(
+        "{}disk-guard: {disk} hasn't answered the heartbeat's measure for ",
+        disk_guard::WARNING_LEVEL
+    );
     let follows = |line: &&str| {
-        line.contains(&format!(" {disk}"))
-            && line.contains(" the step ")
+        (line.starts_with(&plain) || line.starts_with(&warns))
             && line.ends_with("the guard does nothing, and its status goes unstamped")
     };
     let answers = format!("disk-guard: {disk} answered its measure after ");
     let followed = said.iter().take_while(|line| follows(line)).count();
-    let warned = said
-        .iter()
-        .any(|line| line.starts_with(disk_guard::WARNING_LEVEL));
+    let warned = said.iter().any(|line| line.starts_with(&warns));
+    // What a line says the step asks, but for which folder or disk
+    // and how long the measure was out: at which level, a lookup
+    // or a measure, and of the silent disk or beside it.
+    let asks = |line: &&str| {
+        let (_, asks) = line.split_once(" the step ")?;
+        let onto = [" under it: ", " itself: ", " it too: "];
+        let onto = onto.iter().any(|onto| asks.contains(onto));
+        Some((line.starts_with(&warns), asks.contains("looks up "), onto))
+    };
+    let asked: BTreeSet<_> = said[..followed].iter().map(asks).collect();
     assert!(
-        followed >= 1
+        said.first().is_some_and(|line| line.contains(&first))
+            && followed > 0
+            && asked.len() == followed
             && said.len() == followed + usize::from(warned)
             && said[followed..]
                 .iter()
                 .all(|line| line.starts_with(&answers)),
         "a thread of the step's that went out behind the heartbeat's, held at its \
          measure of {disk}, didn't say that the heartbeat's measure of the disk was \
-         out and what the step asks, with that measure's answer said after a warning \
-         and after nothing else: {said:?}"
+         out and what the step asks, a lookup and a measure once each at a level \
+         of the disk and once beside it, and first that it {}, with that \
+         measure's answer said after a warning and after \
+         nothing else: {said:?}",
+        first.trim()
     );
 }
 
@@ -282,9 +321,14 @@ fn a_step_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
     let (home, start) = (Home::new(), wall());
     let (mut guard, _) = watching(&home);
     guard.step(&after(start, 0.0), &CALM).unwrap();
-    followed_out(name, &home, guard, |guard| {
-        guard.step(&after(start, 5.0), &CALM).unwrap();
-    });
+    followed_out(
+        (name, &|_| " looks up ".to_owned()),
+        &home,
+        guard,
+        |guard| {
+            guard.step(&after(start, 5.0), &CALM).unwrap();
+        },
+    );
 }
 
 // A pacer's beat is made on the step's own thread, and goes out on
@@ -309,7 +353,13 @@ fn a_pacers_beat_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
     let mut guard = Guard::new(config, &home.places()).unwrap();
     guard.measure_with(Arc::new(|_| Ok(room(50))));
     guard.step(&after(wall(), 0.0), &CALM).unwrap();
-    followed_out(name, &home, guard, |guard| guard.beating()());
+    // The beat asks no disk the heartbeat's thread is out on, so
+    // the first it measures is the one beside it.
+    let beside = |asked: &[PathBuf]| {
+        let first = asked.first().map(|first| first.display().to_string());
+        format!(" measures {}: ", first.unwrap_or_default())
+    };
+    followed_out((name, &beside), &home, guard, |guard| guard.beating()());
 }
 
 /// Says, as the heartbeat's thread ends however it ends, that it

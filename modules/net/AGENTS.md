@@ -468,18 +468,19 @@ time, in the order they came, and another device's don't wait on them. A
 TV's power set to standby presses its power key only while it says it's
 on, since the key turns it either way. What a done act changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
-after the write, kept over any round's reading taken before it, and a
-TV's power as set. Without that the launcher, which holds the row drawn
-as it will stand for five seconds, would put a change that worked back
-until the next minute's round. Each answers `done` or an error whose
-`said` the row shows, with why where there is one, coded by how it
-failed: `refused`, `bad-ask`, `no-device`, `unavailable`, `try-again`,
-`no-record` or `failed`. Every word is the launcher's, from the words
-file `net daemon --words` is handed (`launcher/words/home.json`);
-without one, or with one holding none of Home's things, it serves no rows
-and takes no act, so its socket is read-only. Its tests read net's slice
-of it, `tests/words.json`, which `the-daemons-test-the-launchers-words`
-holds to the launcher's own.
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, and given up once a round
+holds no thermostat there; and a TV's power as set. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each
+answers `done` or an error whose `said` the row shows, with why where
+there is one, coded by how it failed: `refused`, `bad-ask`, `no-device`,
+`unavailable`, `try-again`, `no-record` or `failed`. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one, or with one holding none of
+Home's things, it serves no rows and takes no act, so its socket is
+read-only. Its tests read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
 
 The socket lends the house's pairings to whatever reaches it. A session
 pi fences reaches it only where its fence binds `%t/daemons`, and the

@@ -221,7 +221,7 @@ fn a_name_that_isnt_text_keeps_a_tree_from_being_moved_only_where_something_stan
     git_in(&repo, &["add", "-A"]);
     git_in(&repo, &["commit", "-qm", "a name that isn't text"]);
     let main = git_in(&repo, &["rev-parse", "HEAD"]);
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     // Something of nobody's stands there, which git can't be asked
     // of by a name that isn't text.
     fs::write(&odd, "nobody's\n").unwrap();
