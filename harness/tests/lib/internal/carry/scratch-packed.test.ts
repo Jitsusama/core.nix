@@ -12,6 +12,7 @@ import {
 	packScratch,
 	scratchArchiveOf,
 } from "../../../../lib/internal/carry/scratch-packed.ts";
+import { cacheWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
 
@@ -33,7 +34,7 @@ function places(): { readonly scratch: string; readonly into: string } {
 
 /** Packs the scratch at `scratch` into `into` under the session's name. */
 const packed = (
-	at: { readonly scratch: string; readonly into: string },
+	at: { readonly scratch: string; readonly into: string; apart?: string },
 	more: { taken?: readonly string[]; bounds?: Bounds } = {},
 ) => packScratch({ ...at, name: NAME, taken: more.taken ?? [], ...more });
 
@@ -419,6 +420,43 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			stayed: [{ path: `${apart}/`, why: APART, needed: true }],
 			stayedNeeded: 1,
 		});
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const file = join(at.scratch, "notes.md");
+		const beside = { into: places().into, scratch: file, apart };
+		expect((await packed(beside))?.stayed).toEqual([
+			{ path: "./", why: "not a folder", needed: true },
+			{ path: `${apart}/`, why: APART, needed: true },
+		]);
+	});
+
+	it("finds that folder by the scratch's name under the cache's own workspaces", async () => {
+		const at = places();
+		const apart = join(cacheWorkspacesRoot(), "QEST-20261215-SCRTCH");
+		made.push(apart);
+		wrote(apart, "clone/README.md", "work a session kept here\n");
+
+		expect((await packed(at))?.stayed).toEqual([
+			{ path: `${apart}/`, why: APART, needed: true },
+		]);
+	});
+
+	it("says nothing of such a folder that isn't there, holds nothing, or is the scratch by another name", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const cache = join(at.into, "cache");
+		mkdirSync(join(cache, "empty"), { recursive: true });
+		symlinkSync(at.scratch, join(cache, "linked"));
+		const stays = async (apart: string) => {
+			const into = places().into;
+			return (await packed({ ...at, into, apart }))?.stayed;
+		};
+
+		expect([
+			await stays(join(cache, "absent")),
+			await stays(join(cache, "empty")),
+			await stays(join(cache, "linked")),
+			await stays(at.scratch),
+		]).toEqual([[], [], [], []]);
 	});
 
 	it("says nothing of a scratch that holds only a tree the carry took, and that one held nothing beside a tree outside it", async () => {

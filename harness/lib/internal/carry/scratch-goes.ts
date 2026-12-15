@@ -138,6 +138,7 @@ export const WHY = {
 	kept: "a name the harness keeps",
 	secret: "named for a secret",
 	moved: "not where the walk found it",
+	apart: "outside the scratch a carry takes",
 	newer: "newer here",
 	ahead: "dated ahead of this clock",
 } as const;

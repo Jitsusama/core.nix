@@ -36,8 +36,9 @@ import {
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { basename, join, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
+import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDS,
@@ -81,6 +82,11 @@ export interface Packing {
 	readonly name: string;
 	/** The trees the carry takes, which go by their own road. */
 	readonly taken: readonly string[];
+	/**
+	 * The quest's folder under the cache's own workspaces; found by the
+	 * scratch's name unless a test names its own.
+	 */
+	readonly apart?: string;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
 }
@@ -98,7 +104,8 @@ export function scratchArchiveOf(session: string): string {
  * holding nothing that goes or stays, is said to have held nothing:
  * an arrival that is told nothing of a scratch can't tell that from
  * a done file an older harness wrote, and so says no count where the
- * count is none. Nothing where no scratch was named, and nothing of
+ * count is none; a folder of the quest that lies apart is something
+ * that stays. Nothing where no scratch was named, and nothing of
  * one that holds no more than a tree at `taken`: the walk passes such
  * a tree over, and whether its work went is the carry's to say.
  */
@@ -143,7 +150,8 @@ const READ_AS_FILE =
 /**
  * Packs the scratch into its archive and answers what a done file
  * says of it; nothing where the scratch isn't there, or is a folder
- * holding nothing that goes or stays. Where the archive can't be
+ * holding nothing that goes or stays, and no folder of the quest
+ * lies apart. Where the archive can't be
  * written it is taken away and the answer names it with nothing in
  * it and why, so the machine it lands on says it wasn't laid.
  */
@@ -157,7 +165,8 @@ export async function packScratch(
 	if (within.length === 0 && stayed.length === 0) return undefined;
 	const file = join(packing.into, packing.name);
 	try {
-		const root = await realpath(packing.scratch);
+		const none = within.length === 0;
+		const root = none ? packing.scratch : await realpath(packing.scratch);
 		const wrote = await written(file, within, stayed, { bounds, root });
 		return { file: packing.name, ...wrote, ...saidOf(stayed) };
 	} catch (error) {
@@ -189,8 +198,8 @@ export async function staysOf(
 
 /**
  * Walks the scratch: what goes within the bounds, and what stays;
- * nothing where the scratch isn't there. One that is there and is no
- * folder stays whole.
+ * nothing where the scratch isn't there and no folder of the quest
+ * lies apart. One that is there and is no folder stays whole.
  */
 async function planned(
 	packing: Packing,
@@ -201,11 +210,14 @@ async function planned(
 	const top =
 		(await entriesOf(packing.scratch).catch(unread)) ??
 		(await whyNoFolder(packing.scratch));
-	if (top === undefined) return undefined;
-	if (typeof top === "string") {
-		return { within: [], stayed: [{ path: "./", why: top }] };
+	const apart = await staysApart(packing);
+	if (top === undefined) {
+		return apart.length === 0 ? undefined : { within: [], stayed: apart };
 	}
-	const stayed: Stayed[] = [];
+	if (typeof top === "string") {
+		return { within: [], stayed: [{ path: "./", why: top }, ...apart] };
+	}
+	const stayed: Stayed[] = [...apart];
 	const going: Going[] = [];
 	for (const entry of top) {
 		if (isHarnessOwn(entry.name)) {
@@ -230,6 +242,27 @@ async function planned(
 		});
 	}
 	return { within: withinBytes(going, stayed, bounds), stayed };
+}
+
+/**
+ * The quest's folder under the cache's own workspaces, where the
+ * scratch lies under another root: a session is told its scratch is
+ * under the cache, and what it wrote there no carry takes, so the
+ * folder is named whole as staying. Nothing where it isn't there,
+ * holds nothing, or is the scratch by another name.
+ */
+async function staysApart(packing: Packing): Promise<Stayed[]> {
+	const { scratch } = packing;
+	const apart = packing.apart ?? join(cacheWorkspacesRoot(), basename(scratch));
+	const path = `${apart}/`;
+	try {
+		const there = await realpath(apart);
+		if (there === (await realpath(scratch).catch(() => scratch))) return [];
+		const held = await readdir(there);
+		return held.length === 0 ? [] : [{ path, why: WHY.apart }];
+	} catch (error) {
+		return errnoOf(error) === "ENOENT" ? [] : [{ path, why: unread(error) }];
+	}
 }
 
 /**
