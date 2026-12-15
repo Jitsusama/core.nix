@@ -61,6 +61,15 @@ const KEY: &str = "empties";
 /// what its latest look said of emptying.
 const SAID_IN: &str = "emptying.json";
 
+impl History {
+    /// Notes the carries this machine's node made to ease it that, as it
+    /// judges them now, haven't landed yet: each still told to its
+    /// session, or gone from here and not yet running where it went.
+    pub fn on_way(&mut self, on_way: Vec<Moved>) {
+        self.on_way = on_way;
+    }
+}
+
 /// `cells` as a look takes them: those it chooses among, which run or
 /// are parked this boot, and apart from them the rest, which no carry
 /// takes, since no holder starts one again.

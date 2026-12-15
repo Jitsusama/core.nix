@@ -776,13 +776,6 @@ impl History {
         self.daily
     }
 
-    /// Notes the carries this machine's node made to ease it that, as it
-    /// judges them now, haven't landed yet: each still told to its
-    /// session, or gone from here and not yet running where it went.
-    pub fn on_way(&mut self, on_way: Vec<Moved>) {
-        self.on_way = on_way;
-    }
-
     /// How many sessions `here` carried away to ease itself within the
     /// day before `now`, or why that can't be told, said of `here` by
     /// name where its node hasn't read the record of carries.
