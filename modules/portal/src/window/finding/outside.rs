@@ -11,6 +11,9 @@
 //!
 //! What its caller is told is what the window did. A cell it
 //! can't ask its node for is refused, not said to be opening. One
+//! it is opening already is said to be and nothing more: its node
+//! is asked nothing anew and the open stays whose it was, so a
+//! cell his own key began to open comes as his. One
 //! asked for that it shows already is the cell asked for last, so
 //! an open another ask from outside began is called off and the
 //! answer that comes to that one opens nothing; an open his own
@@ -85,8 +88,9 @@ impl<Out: Write> Window<Out> {
     /// window's, as a command that names it does; the cell shown
     /// already is left as it is, a list over it put away and a cell
     /// that an ask from outside began to open in its place called
-    /// off. It says which of the two came of it, or that its node
-    /// can be asked for nothing.
+    /// off, and one that is opening already goes on as it was. It
+    /// says which of the two came of it, or that its node can be
+    /// asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
             // One his key began is his, and while the session shown
@@ -104,6 +108,11 @@ impl<Out: Write> Window<Out> {
                 self.modes.stand(&[SHOWN]);
             }
             return Ok(door::Came::Shown);
+        }
+        if self.opening.as_deref() == Some(cell.address.as_str()) {
+            // Whoever began it, his key, an ask or the window's own
+            // turn: asked of its node again it would be the ask's.
+            return Ok(door::Came::Opening);
         }
         let address = cell.address.clone();
         let opening = format!("opening {}", cut(&cell.name, NAMED));

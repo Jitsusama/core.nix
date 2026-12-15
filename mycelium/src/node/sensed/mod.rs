@@ -160,6 +160,9 @@ struct Held {
     /// The records set aside, each until its sense is taken again
     /// or is wanted no longer.
     aside: aside::Aside,
+    /// The records of each session no cell is kept by now, each kept
+    /// a while for the session whose log rolled from it.
+    gone: rolled::Gone,
     /// What each room this node tells last asked of, kept a while
     /// past its ask and never put to rest.
     machines: machines::Machines,
@@ -280,13 +283,15 @@ impl Tray {
     /// than it did before records rested. Answers the line to say
     /// once every record that rested was taken up or let go, of how
     /// they went. One kept under another key by the same cell as the
-    /// same sense moves whole, at its count, to rest so ([`rekeyed`]).
+    /// same sense moves whole, at its count, to rest so ([`rekeyed`]),
+    /// and one a session that went held comes back so to the session
+    /// whose log rolled from it, a line saying so ([`rolled`]).
     /// Each record newly held, or moved unread, wakes the cells that
     /// wait to look: one may be past the count its cell waits after.
     /// What its changes hold stays, until no receptor has said it for
     /// a [`SAID_WITHIN`], judged here too so it goes where every
     /// receptor has stopped.
-    pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) -> Option<String> {
+    pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) -> Vec<String> {
         self.stand_asked(cells, &BTreeSet::new(), now)
     }
 
@@ -304,7 +309,7 @@ impl Tray {
         cells: &BTreeMap<String, Cell>,
         asked: &BTreeSet<(String, String)>,
         now: i64,
-    ) -> Option<String> {
+    ) -> Vec<String> {
         let at = at(now);
         let mut held = self.lock();
         let Held {
@@ -314,11 +319,13 @@ impl Tray {
             records,
             again,
             aside,
+            gone,
             unrested,
             ..
         } = &mut *held;
         *unrested |= let_go(units, now);
         *unrested |= again.let_go(now);
+        gone.lapse(now);
         let before = (*seq, records.len(), again.len());
         // A unit yet to be judged is none a record that rested was
         // told of, so no sense that may hold one takes its record up.
@@ -327,6 +334,7 @@ impl Tray {
         let mut standing = BTreeSet::new();
         let mut left = rekeyed::Left::of(records, cells, asked);
         for (session, cell) in cells {
+            let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
                 let stands = records.get(&key).is_some_and(|record| {
@@ -334,12 +342,11 @@ impl Tray {
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
                 let (cell, sense) = (&cell.address, &wanted.sense);
-                let back = (!stands).then(|| aside.taken(&key, cell, sense, units));
-                let (stood, before) = match back {
-                    Some(Some(aside::Back::Stood(stood))) => (Some(stood), None),
-                    Some(Some(aside::Back::Moved(before))) => (None, Some(before)),
-                    _ => (None, None),
-                };
+                let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
+                if let (Some(None), Some(from)) = (&back, from) {
+                    back = Some(gone.taken((from, &wanted.id), session, cell, sense, units));
+                }
+                let (stood, before) = aside::Back::split(back.flatten());
                 if let Some(stood) = stood {
                     // Read, it moves no count; either way it is said
                     // to rest and wakes the cells that wait: one may
@@ -395,16 +402,17 @@ impl Tray {
         }
         (*unrested, held_anew) = (*unrested || left.moved, held_anew || left.unread);
         aside.keep(records, &standing, asked, *seq);
+        let said = gone.keep(records, (cells, &standing), (*seq, now));
         records.retain(|key, _| standing.contains(key));
         // The count rests too, so a node that starts again counts on,
         // and a record that went rests no longer.
         *unrested |= before != (*seq, records.len(), again.len());
-        let line = again.line();
+        let lines = again.line().into_iter().chain(said).collect();
         drop(held);
         if held_anew {
             self.told.send_modify(|told| *told += 1);
         }
-        line
+        lines
     }
 
     /// Lets go of each record set aside, as [`Self::stand`] does of a
@@ -710,6 +718,7 @@ mod moved;
 mod record;
 mod rekeyed;
 mod rest;
+mod rolled;
 mod source;
 #[cfg(test)]
 mod tests;

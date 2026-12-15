@@ -36,7 +36,9 @@
 # pass is said in the unit's journal as it is done, with the asks made of
 # it, the bytes they answered and the seconds they took. The unit that
 # watches is held tighter than a pass asked for: it gives a machine
-# thirty seconds before the rest of its logs wait, and ends itself, 70,
+# thirty seconds of asks before the rest of its logs wait and each ask no
+# longer than is left of them, so a busy machine or a long log costs it
+# that pass and never its end, and ends itself, 70,
 # where one machine's part of a pass took over sixty seconds of asks or
 # answered over a mebibyte, where a run was refused, and where the node
 # refuses the watch, saying which; it is then started no more until

@@ -238,14 +238,14 @@ mod tests {
     ) -> (PathBuf, String, String, String) {
         let repo = scratch(name);
         let base = put(&repo, "both", BOTH);
-        git_in(&repo, &["branch", "head"]);
+        git_in(&repo, &["branch", "topic"]);
         let lay = |files: &[&str], words: &str| {
             let stood = git_in(&repo, &["rev-parse", "HEAD"]);
             files.iter().fold(stood, |_, file| put(&repo, file, words))
         };
         let mains = format!("main's\n{BOTH}");
         let (at, is) = (lay(earlier, &mains), lay(on_main, &mains));
-        git_in(&repo, &["checkout", "-q", "head"]);
+        git_in(&repo, &["checkout", "-q", "topic"]);
         let head = lay(on_head, &format!("{BOTH}the head's\n"));
         assert_ne!(base, is, "the case's main never moved");
         (repo, at, is, head)

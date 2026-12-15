@@ -24,6 +24,8 @@ read a cell's records. Each module beside it keeps one part apart:
   again or has waited long enough.
 - `aside.rs`: records set aside while no cell holds their sense.
 - `rekeyed.rs`: records found under a key no sense stands at now.
+- `rolled.rs`: what a session that went left, kept a minute for the
+  session whose log rolled over from it.
 - `machines.rs`: what a room is told of the units its own cells sense.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.

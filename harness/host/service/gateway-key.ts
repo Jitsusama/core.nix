@@ -102,8 +102,21 @@ export interface GatewayKeyOptions {
 	 * let go, so the journal says the config is read again: a host
 	 * that kept a command for days would otherwise leave it with no
 	 * line, and one whose config tells none by then with no reason.
+	 * `why` is what the journal may hold of the failure
+	 * ({@link NoKey}): the command's program and how it ended, never
+	 * its words or a line of its own, which the request alone carries.
 	 */
-	failedLate?: () => void;
+	failedLate?: (why: string) => void;
+	/**
+	 * Told the first time a command the host hasn't kept gives no
+	 * key, and again only once it has printed one since or another
+	 * command is run: one told as the host started, or one told late
+	 * and never kept, whose failures reach their requests alone
+	 * otherwise. `why` is what the journal may hold of the failure,
+	 * as `failedLate`'s is, and `late` whether the config is read
+	 * again at the next request.
+	 */
+	gaveNone?: (why: string, late: boolean) => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -144,7 +157,11 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		},
 		options.toldNow,
 		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
-		{ refused: options.refusedLate, failed: options.failedLate },
+		{
+			refused: options.refusedLate,
+			failed: options.failedLate,
+			gaveNone: options.gaveNone,
+		},
 	);
 	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
@@ -278,7 +295,10 @@ export const NO_TOKEN_COMMAND =
  * telling `failed`: it brings no key the gateway could refuse, so
  * nothing else would send the host to its config. Each is told at
  * the letting go alone, so a command that keeps failing is said
- * once. A refusal says no key, so one that
+ * once. A command that isn't kept and gives no key, told as the
+ * host started or told late, tells `gaveNone` the first time, so
+ * the host's journal holds that its requests fail, and how the
+ * command ended. A refusal says no key, so one that
  * comes late, of a key an earlier command printed, lets the command
  * kept since go too, at the cost of one more run. A command told as
  * the host started is the host's until it restarts, refused or not.
@@ -289,7 +309,8 @@ function resolverOf(
 	withinMs: number,
 	letGo: {
 		readonly refused: (() => void) | undefined;
-		readonly failed: (() => void) | undefined;
+		readonly failed: ((why: string) => void) | undefined;
+		readonly gaveNone: ((why: string, late: boolean) => void) | undefined;
 	},
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
@@ -300,6 +321,9 @@ function resolverOf(
 	// started, or one told since that has printed a key the gateway
 	// hasn't refused and hasn't failed since.
 	let kept = !late;
+	// The command last said to have given no key, whole, until it
+	// prints one: each is said once for a run of failures.
+	let saidFailing: string | undefined;
 	const refused = () => {
 		if (!late || !kept) return;
 		kept = false;
@@ -323,12 +347,18 @@ function resolverOf(
 		try {
 			key = await printedBy(program, words, withinMs, late);
 		} catch (error) {
+			const why = error instanceof NoKey ? error.journal : UNRESOLVED;
+			const whole = JSON.stringify(told.command);
 			if (late && kept) {
 				kept = false;
-				letGo.failed?.();
+				letGo.failed?.(why);
+			} else if (whole !== saidFailing) {
+				letGo.gaveNone?.(why, late);
 			}
+			saidFailing = whole;
 			throw error;
 		}
+		saidFailing = undefined;
 		if (asking) kept = true;
 		return key;
 	};
@@ -343,8 +373,9 @@ function resolverOf(
  * gateway is asked, and no refusal would let the command go. Nor
  * is a word past {@link KEY_AT_MOST} characters, which a gateway
  * turns away as a header too long and not as a key refused, or one
- * that opens with an exclamation mark, which pi takes as a command
- * to run for a key wherever a variable holds it.
+ * that opens with an exclamation mark, which stands for a command
+ * to run for a key wherever pi's config holds one, and which a key
+ * from the environment may open with neither.
  * `readAgain` says the config is read again at the next resolve, for
  * the words of a program that isn't found.
  */
@@ -363,12 +394,17 @@ function printedBy(
 				const key = stdout.trim();
 				const more = key !== "" && !ONE_WORD.test(key);
 				if (error || !key || more) {
-					const why = whyNoKey([program, ...words], stderr, error, {
-						withinMs,
-						readAgain,
-						more,
+					const command = [program, ...words];
+					// One plain word that is no key is one too long, and its
+					// length is no secret.
+					const long = more && PLAIN_WORD.test(key) ? key.length : undefined;
+					const how = { withinMs, readAgain, more, long };
+					const said = whyNoKey(command, stderr, error, how);
+					const kept = whyNoKey(command, stderr, error, {
+						...how,
+						journal: true,
 					});
-					reject(new Error(`${UNRESOLVED}: ${why}`));
+					reject(new NoKey(`${UNRESOLVED}: ${said}`, `${UNRESOLVED}: ${kept}`));
 					return;
 				}
 				resolve(key);
@@ -380,11 +416,32 @@ function printedBy(
 /** How every failed resolve begins. */
 const UNRESOLVED = "Gateway key could not be resolved";
 
+/**
+ * A told command's failure to give a key. Its message is what the
+ * request fails saying, which may carry the command's own last line
+ * to the session that asked ({@link lastSaid}). `journal` is what the
+ * host's journal may hold of it: the same, but for that line, since
+ * the journal holds a command's program and never a word of its own,
+ * and a line a launcher says may hold a word of the command or a key.
+ */
+class NoKey extends Error {
+	readonly journal: string;
+	constructor(said: string, journal: string) {
+		super(said);
+		this.journal = journal;
+	}
+}
+
 /** The longest line of a command's own that a request's failure carries. */
 const SAID_AT_MOST = 200;
 
-/** The most characters a key has: a signed token runs to a thousand or so. */
-const KEY_AT_MOST = 8192;
+/**
+ * The most characters a key has. A signed token runs to a thousand
+ * or so, and the header that carries it is turned away as too long
+ * where its whole line passes 8192 characters at a common proxy, its
+ * name and scheme counted, so the bound stands well under that.
+ */
+const KEY_AT_MOST = 4096;
 
 /**
  * What a key is: one word of ASCII's printing characters, which is
@@ -393,6 +450,9 @@ const KEY_AT_MOST = 8192;
  * environment may open with none either ({@link usable}).
  */
 const ONE_WORD = new RegExp(`^(?!!)[!-~]{1,${KEY_AT_MOST}}$`, "u");
+
+/** One word a key could be but for its length. */
+const PLAIN_WORD = /^(?!!)[!-~]+$/u;
 
 /**
  * A character no plain line has: a control, a format character such
@@ -441,8 +501,12 @@ function lastSaid(
  * mended there needs no restart. `more` says it printed more than a
  * key is: a blank, a second line, a character that isn't plain
  * ASCII, a word too long or one that opens with an exclamation
- * mark. Where it ended well, that is said before any line of its
- * own, which follows as its last. The words end by whose it is to
+ * mark; `long` is its length where it is one word too long, which
+ * is said, since run by hand such a print looks like a key. Where
+ * it ended well, that is said before any line of its own, which
+ * follows as its last. `journal` asks for what the host's journal
+ * may hold: no line of the command's own, only that it said one.
+ * The words end by whose it is to
  * run the command by hand: a model reads them too, and would run a
  * program whose work is printing the key.
  */
@@ -454,9 +518,11 @@ function whyNoKey(
 		readonly withinMs: number;
 		readonly readAgain: boolean;
 		readonly more: boolean;
+		readonly long?: number | undefined;
+		readonly journal?: boolean;
 	},
 ): string {
-	const { withinMs, readAgain, more } = how;
+	const { withinMs, readAgain, more, long, journal } = how;
 	const named = `the launcher's command (${command[0]}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
 		const mend = readAgain
@@ -470,20 +536,26 @@ function whyNoKey(
 	// own code (gateway-key-command.test.ts holds both).
 	const ranLong = error?.killed === true;
 	const printedMore = more && !error;
-	if (typeof said === "string" && !ranLong && !printedMore)
+	if (typeof said === "string" && !ranLong && !printedMore && !journal)
 		return `the launcher's command said: ${said}`;
+	const printed =
+		long === undefined
+			? `printed more than a key, which is one word of at most ${KEY_AT_MOST} plain ASCII characters and opens with no exclamation mark,`
+			: `printed one word of ${long} characters, which is longer than a key, ${KEY_AT_MOST} at most,`;
 	const ended = ranLong
 		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
 			: more
-				? `printed more than a key, which is one word of at most ${KEY_AT_MOST} plain ASCII characters and opens with no exclamation mark,`
+				? printed
 				: "printed no key";
 	const why =
 		said === undefined
 			? "and said nothing of why"
-			: said === null
-				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
-				: `saying last: ${said}`;
+			: journal
+				? "and said a last line, which a request's failure carries where it may and this journal never does"
+				: said === null
+					? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
+					: `saying last: ${said}`;
 	return `${named} ${ended} ${why}; it is for the person to run by hand, as the host's user, to see why`;
 }

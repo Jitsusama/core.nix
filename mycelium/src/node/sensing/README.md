@@ -17,5 +17,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   gathering holds as parked is asked once by the node when a record of
   its own moves, and woken by its park's wake file: 0 to 30 s after the
   move, and at most once in 120 s, naming every unit that moved since.
+- `rolled.rs`: the session a cell's log rolled over from, as its
+  presence names it and only where that one has gone.
+- `shut.rs`: what each cell is taken to sense where no unit is open on
+  the machine: nothing, each sense refused saying so.
 - `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
   module of them that reads their helpers.

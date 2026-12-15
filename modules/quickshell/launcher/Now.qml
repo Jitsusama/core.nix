@@ -1054,13 +1054,8 @@ Provider {
         const inside = () => {
             const one = current();
             const own = typeof one.window === "string" && one.window !== "";
-            const session = WaitingOnYou.session(one);
-            const talk = talkTo(session);
-            // The page of the cell that left it, ahead of Talk to it.
-            const cell = session === null ? []
-                : provider.itsCell(session.address, session.title ?? "");
-            return (own ? [does(one), deal(one)].concat(cell, [talk])
-                : [deal(one)].concat(cell, [talk, does(one)])).concat([
+            const talk = talkTo(WaitingOnYou.session(one));
+            return (own ? [does(one), deal(one), talk] : [deal(one), talk, does(one)]).concat([
                 act(one, "done", { stays: true, run: () => WaitingOnYou.settle(one, "done") }),
                 // Its ending, so d on the row puts it off (Operators.js's
                 // endingOf): it leaves what needs Joel now for Later until
@@ -1972,13 +1967,6 @@ Provider {
         const cell = lookCell(one);
         return cell === null ? acts
             : provider.withItsCell(acts, cell.address, cell.title ?? "", verb);
-    }
-    // Its Cell alone, in a list, for a row that places it itself among
-    // its acts: the door to the page in Agents of the cell at `address`,
-    // called `name` until its page says. None in a launcher that holds
-    // no doors.
-    function itsCell(address, name) {
-        return provider.withItsCell([], address, name);
     }
 
     // What a look's Open is named on its row, waiting or in History: in the
@@ -3611,9 +3599,6 @@ Provider {
                     Sessions.goTo(session());
                 }
             })),
-            // The page of the cell that asks, after dealing with it and
-            // ahead of the ways to reach it (VQWU3R, 2026-12-15).
-            ...provider.itsCell(address, madeFrom.title),
             talkTo(session()),
             thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
@@ -3825,9 +3810,7 @@ Provider {
                 if (text !== "")
                     answer({ other: text }, text);
             }
-        // Its Cell after the answers and Deal With It, never among them.
-        }))] : [], provider.itsCell(address, madeFrom.title), [talkTo(session()),
-            thing(Object.assign(named("go"), {
+        }))] : [], [talkTo(session()), thing(Object.assign(named("go"), {
             key: `verb:on:waiting:go:${key}`,
             side: madeFrom.title,
             later: true,

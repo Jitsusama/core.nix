@@ -53,6 +53,10 @@ use crate::door::{Asked, Came};
 use crate::node::Heard;
 use crate::window::Told;
 
+mod said;
+
+pub use said::Said;
+
 /// How long a node that isn't answering is left before it's asked
 /// again: as long as a watch its node hung up waits to open again.
 pub const AGAIN: Duration = Duration::from_secs(2);
@@ -63,12 +67,13 @@ pub const AGAIN: Duration = Duration::from_secs(2);
 /// nor the pause between two holds its caller; once it is over, as
 /// in a portal that never waited, each is its window's.
 #[derive(Clone)]
-pub struct Wait(Arc<Mutex<Lasts>>);
+pub struct Wait(Arc<Mutex<Lasts>>, said::Tells);
 
 /// Whether a wait lasts, and for what.
 enum Lasts {
-    /// For the cell the line named, or whichever session comes.
-    For(Option<String>),
+    /// For the cell the line named, or whichever session comes,
+    /// with what it has told of the shows it answered.
+    For(Option<String>, said::Paced),
     Over,
 }
 
@@ -77,12 +82,23 @@ impl Wait {
     /// that doesn't is over as it begins.
     #[must_use]
     pub fn begun(waits: bool, named: Option<&str>) -> Self {
+        Self::telling(waits, named, |_| {})
+    }
+
+    /// A wait as [`Wait::begun`] makes it, which `tells` what it
+    /// did with each show it answered itself.
+    #[must_use]
+    pub fn telling(
+        waits: bool,
+        named: Option<&str>,
+        tells: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Self {
         let lasts = if waits {
-            Lasts::For(named.map(str::to_owned))
+            Lasts::For(named.map(str::to_owned), said::Paced::default())
         } else {
             Lasts::Over
         };
-        Self(Arc::new(Mutex::new(lasts)))
+        Self(Arc::new(Mutex::new(lasts)), Arc::new(tells))
     }
 
     /// Answers `asked` where the wait lasts. A show of the very
@@ -94,24 +110,43 @@ impl Wait {
     /// window's to answer.
     #[must_use]
     pub fn hears(&self, asked: Asked) -> Option<Asked> {
-        let lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let Lasts::For(named) = &*lasts else {
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Lasts::For(named, paced) = &mut *lasts else {
             return Some(asked);
         };
         let Asked {
-            address, answer, ..
+            address,
+            by,
+            at,
+            answer,
         } = asked;
         let waited_for = |named: &String| named.eq_ignore_ascii_case(&address);
-        if named.as_ref().is_some_and(waited_for) {
+        let opening = named.as_ref().is_some_and(waited_for);
+        if opening {
             // A caller that has gone hears nothing.
             drop(answer.send(Ok(Came::Opening)));
+        }
+        let told = paced.show(address, by, opening, at);
+        // Its caller has its answer, or none, before anything is
+        // told of it, and the next show is heard meanwhile.
+        drop(answer);
+        drop(lasts);
+        if let Some(told) = told {
+            (self.1)(told);
         }
         None
     }
 
-    /// Ends it: every show heard from here is its window's.
+    /// Ends it: every show heard from here is its window's. What
+    /// it answered and never told is told now, as one count.
     pub fn over(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Lasts::Over;
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let was = std::mem::replace(&mut *lasts, Lasts::Over);
+        drop(lasts);
+        let Lasts::For(_, paced) = was else { return };
+        if let Some(left) = paced.left() {
+            (self.1)(left);
+        }
     }
 }
 

@@ -11,8 +11,10 @@
   its end is told it once, by one word, for one raised, left where it is, opened without the
   focus or with it; a key is since a press only past the letting go of the press's own, and a
   stretch of use the press was made in only once it has outlasted the press by a second and a
-  half; nothing ever heard of his keys is read as keys in use from before the press, so one
-  shown at its press is raised and one that comes later opens without the focus, said; a
+  half, each held to the millisecond by figures; nothing ever heard of his keys is read as
+  keys in use from before the press, so by itself it holds no raise, shown for a press laid
+  ahead of any key, and one that comes later opens without the focus, said; what the shell
+  hands that rule at a press made now is held by no step; a
   raise's line says the word of his keys it went by, and how long before its press where
   both are laid; one that says a start's id and began a millisecond past two seconds before
   the press is not shown as the session it began, said, and the start stays due for its
@@ -24,7 +26,12 @@
   more; pressed once the first was said not shown yet it begins nothing while a hold still
   runs the first, while what is held is listed to no answer, or while that listing is still
   out, and another once none does, the first then let go in the journal alone and
-  shown by no hand of the shell's; one that runs inside a start's time tells the foot
+  shown by no hand of the shell's; while the first's own start is unanswered, so no hold of
+  it can be listed yet, it begins nothing, said, and is judged by the listing once the start
+  is answered or a holder of the shell's own has begun it; a first that came to run while what is
+  held is listed has that listing's answer begin none, and so has one let go then and begun
+  again by a press since, said, while one let go with no press since is begun by that
+  answer; one that runs inside a start's time tells the foot
   nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is

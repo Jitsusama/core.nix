@@ -166,6 +166,15 @@ pub enum Frame {
         /// milliseconds since 1970.
         at: i64,
     },
+    /// A bidding this end's node keeps (`mycelium bid`), as that
+    /// node's file lays one out, for the other end's node to keep
+    /// beside its own. It is owed only an end whose hello says
+    /// `biddings` ([`Hello::biddings`]), and no end says it yet.
+    Bidding {
+        /// The bidding, which the node that takes it reads and
+        /// refuses for itself.
+        bidding: Value,
+    },
     /// Something said about shared quests.
     Share(Say),
     /// What this end's machine is, as measured as it was sent.

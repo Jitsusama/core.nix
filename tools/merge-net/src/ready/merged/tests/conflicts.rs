@@ -13,7 +13,7 @@ fn a_conflict_in_many_files_names_the_first_few_and_counts_the_rest() {
     for file in files {
         main = add(&repo, file, "main's\n");
     }
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     let mut head = String::new();
     for file in files {
         head = add(&repo, file, "its\n");
@@ -42,12 +42,12 @@ fn a_conflict_names_each_path_from_the_top_as_the_repository_holds_it() {
     for file in ["folder/inner", "gone", odd] {
         add(&repo, file, "first\n");
     }
-    git_in(&repo, &["branch", "-f", "head"]);
+    git_in(&repo, &["branch", "-f", "topic"]);
     let mut main = String::new();
     for file in ["folder/inner", "gone", odd] {
         main = add(&repo, file, "main's\n");
     }
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     add(&repo, "folder/inner", "its\n");
     add(&repo, odd, "its\n");
     // One side deleting what the other changed conflicts too.

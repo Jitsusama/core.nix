@@ -64,24 +64,22 @@ impl Drop for Kept<'_> {
 #[cfg(test)]
 mod tests {
     use super::super::super::stepped::of_two_disks;
-    use super::{Asking, By, Kept, Out};
+    use super::{Asking, Beaten, By, Out};
     use std::path::Path;
 
-    // What the heartbeat's thread kept is let go with what is said
-    // of it: that the thread is back from its write, where a step
-    // warned behind it. Said as the write answered, a state that
-    // failed the keeper's write read as taking writes again.
+    // What the heartbeat's thread kept is let go with what is to
+    // be said of it: that the thread is back from its write, where
+    // a step warned behind it. Said as the write answered, a state
+    // that failed the keeper's write read as taking writes again.
     #[test]
-    fn the_heartbeats_thread_is_said_back_from_a_write_a_step_warned_of() {
+    fn the_heartbeats_thread_is_let_go_as_back_from_a_write_a_step_warned_of() {
         let (_home, guard) = of_two_disks();
         let state = guard.state();
         let mut beaten = guard.beaten.lock().unwrap();
         (beaten.out).push(Out::asked(state, 100.0, By::Heartbeat).of(Asking::Write));
         let warned = beaten.steps((Path::new("/one"), Asking::Room), 103.0);
         let back = beaten.kept(state, 104.0);
-        drop(beaten);
-        drop(Kept(&guard.beaten, state));
-        let held = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
+        let held = beaten.returned(state, By::Heartbeat);
         let said = format!(
             "disk-guard: the heartbeat's thread is back from its write into {} after 4 s",
             state.display()
@@ -90,8 +88,31 @@ mod tests {
             (warned.is_some(), back, held.is_some()),
             (true, Some(said), false),
             "a step that went out three seconds behind the heartbeat's write into the \
-             state didn't warn of it; or that thread, let go, wasn't said back from \
-             its write; or it was held as out still"
+             state didn't warn of it; or that thread, let go, wasn't handed the line \
+             of its return from the write; or it was held as out still"
+        );
+    }
+
+    // What the keepers are told is read in the one hold that
+    // begins them, before the thread is held as out. Read in a
+    // hold of its own after, the thread's wait for a status the
+    // step was writing read as a write into the state; read with
+    // the thread held already, a read that unwound left it held
+    // with nothing to let it go.
+    #[test]
+    fn what_the_keepers_are_told_is_read_in_the_hold_that_begins_them() {
+        let (_home, guard) = of_two_disks();
+        let looks = |held: &Beaten| {
+            let out = held.out.iter().any(|out| out.by == By::Heartbeat);
+            (guard.beaten.try_lock().is_err(), out)
+        };
+        let read = Beaten::keeps(&guard.beaten, guard.state(), looks).map(|(_kept, read)| read);
+        assert_eq!(
+            read,
+            Some((true, false)),
+            "the heartbeat's thread began no keeping with the step in; or what its \
+             keepers are told was read with the status let go, or with the thread \
+             held as out on the state already"
         );
     }
 }

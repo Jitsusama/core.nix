@@ -191,13 +191,14 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 				"soak-real: usage: --real needs the key its requests carry,",
 			1,
 		],
-		// The shell's own fault is the one to mend, and is said after.
+		// The shell's key is none to move, so what mends it is said,
+		// and the shell's own refusal after.
 		[
 			"the shell's one key, under a name not passed, is no plain one",
 			true,
 			{ PI_PROXY_API_KEY: "", PI_PROXY_AUTH_HEADER: "Bearer the key" },
 			(): string =>
-				"never to a file. Asked of every variable this shell holds it is refused as well, and otherwise, which is the one to mend first: usage: --real holds a key, in the first of",
+				"never to a file. Asked of every variable this shell holds it is refused as well, and otherwise, so the key this shell holds is none to move: a usable key under a name passed mends it. The shell's own refusal: usage: --real holds a key, in the first of",
 			2,
 		],
 	])(
