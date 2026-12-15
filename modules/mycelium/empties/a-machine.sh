@@ -15,7 +15,9 @@
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), the
 # carry is asked with a reason (`carry QUEST --to MACHINE --why WORDS`),
-# which costs the session no turn, and the list of sessions is read
+# which costs the session no turn, and asked again each two seconds,
+# sixteen at the most, only where the machine left refuses it as one
+# that hasn't heard of that gift, and the list of sessions is read
 # each five seconds until it holds the session on the landing machine
 # and on no other. Where a folder of arrivals is named, the arrival's
 # file, QUEST/outbox.from-MACHINE/SESSION.arrival.json, must then say
@@ -562,6 +564,22 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	say "asks the carry of $address to $to"
 	carried=0
 	answer=$("${asks[@]}" carry "$quest" --to "$to" --why "$why" 2>&1 </dev/null) || carried=$?
+	# The machine left may hear that the landing one was given the
+	# quest a moment after that one holds it, and a node that takes
+	# no asking of its maker's for that word refuses the carry until
+	# it has, with its session told nothing. That one refusal is asked
+	# again each two seconds, sixteen at the most (RETRIES.md).
+	unheard="never said \"$to\" was given $quest,"
+	for ((again = 0; carried != 0 && again < 16; again += 2)); do
+		if [[ "$answer" != *"$unheard"* ]]; then
+			break
+		fi
+		sleep 2
+		say "asks the carry of $address again: $from hadn't heard that $to was given $quest"
+		carried=0
+		answer=$("${asks[@]}" carry "$quest" --to "$to" --why "$why" 2>&1 </dev/null) ||
+			carried=$?
+	done
 	if ((carried != 0)); then
 		said=$(last_of "$answer")
 		pass "$address" "$quest" "its carry was refused, and nothing moved: $said"
