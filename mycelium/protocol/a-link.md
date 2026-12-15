@@ -1044,7 +1044,16 @@ The lines are:
    nothing there has heard of yet, and no other; one not kept is said
    in the log once a link, with the address. It is judged as the
    presence is heard, so one kept stays until the worker says that
-   presence again, whatever has come to show the address since. Until
+   presence again, whatever has come to show the address since; and
+   said again it is kept still where the row the hearing machine
+   keeps of that session through that worker names the same address
+   as its starter, in whatever case. So a cell carried to another
+   machine stays the starter of each lane it left, and the worker is
+   given no word it lacked. A lane a worker first says after its
+   starter came to show on another machine reads as started by
+   nobody, and so does one whose row went in between: its end
+   carried out, or its worker's node gone longer than the minute a
+   session it leaves unnamed is held. Until
    11 December 2026 none of a worker's word was kept. Either field a presence
    says of itself is dropped first, by the sender and again by the
    other end, so neither is ever the session's own word. So are

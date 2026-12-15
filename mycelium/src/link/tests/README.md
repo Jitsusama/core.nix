@@ -220,8 +220,9 @@ module:
   label alone, and the count said by the clock while the link stands.
 - `lent_machine_starter.rs`: who a lent machine's node may name as the
   starter of a hold of its own. Its word is kept of an address this machine's
-  rows show on that machine alone or nowhere, and what isn't kept is
-  said once a link.
+  rows show on that machine alone or nowhere, or that the row kept of
+  that lane through that machine names already, and what isn't kept
+  is said once a link.
 - `weighed.rs`: an arrival weighed before its carry. A room's end
   answers the room beside whether it would let a carried session's
   arrival, by the judging the arrival itself meets, makes no mark,
