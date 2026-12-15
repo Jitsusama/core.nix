@@ -3702,22 +3702,38 @@ The lines are:
     the two ends tell each other their carries (both hellos say
     `shows`, neither says `releases` and the other end is no
     worker) or that machine made this one. So a worker's is
-    dropped, and so is one a machine this one made tells. It gives
-    them from its node's own process, one at a time in the order
-    told, 64 waiting at the most and one told past them dropped; so
-    only a link its node dialled gives its node any, and one the
-    other machine dialled drops each. The log says one dropped once
-    a link for each reason: `OTHER told a bidding over a link its
-    key didn't prove, which is dropped`, `OTHER told a bidding,
-    which is taken only over a link whose two ends tell each other
-    their carries or from the machine that made this one, so it is
-    dropped`, `OTHER told a bidding, which no node here takes`,
-    `OTHER told a bidding over a link this machine's node doesn't
-    keep, which hands it none, so it is dropped` and `OTHER told a
-    bidding while 64 wait on this machine's node, so it is
-    dropped`. What its node refuses (`Bidden`, The Socket) is said
-    as `a bidding OTHER told this machine isn't kept: WHY`, once
-    for as long as WHY stays the same. Nobody waits on one: it is
+    dropped, and so is one a machine this one made tells: where
+    both hellos say `shows`, this end's says `releases` and the
+    other's doesn't, it is dropped by that alone, whatever else is
+    so of the link. One longer than 4096 bytes, written as JSON, is
+    dropped unread by its node. It gives the rest from its node's
+    own process, one at a time in the order told, 64 waiting at the
+    most and one told past them dropped, so 262,144 bytes wait at
+    the most; so only a link its node dialled gives its node any,
+    and one the other machine dialled drops each. The log says one
+    dropped once a link for each reason: `OTHER told a bidding over
+    a link its key didn't prove, which is dropped`, `OTHER told a
+    bidding, which is taken from no machine this one made, so it is
+    dropped`, `OTHER told a bidding, which is taken only over a
+    link whose two ends tell each other their carries or from the
+    machine that made this one, so it is dropped`, `OTHER told a
+    bidding, which no node here takes`, `OTHER told a bidding
+    longer than 4096 bytes, which is dropped`, `OTHER told a
+    bidding over a link this machine's node doesn't keep, which
+    hands it none, so it is dropped` and `OTHER told a bidding
+    while 64 wait on this machine's node, so it is dropped`. One
+    its node keeps none of is counted a link by why: its node
+    refused it (`Bidden`, The Socket), answered otherwise, gave no
+    answer, or the giving stopped. The log says each why's first as
+    `a bidding OTHER told this machine isn't kept: WHY; the first
+    of this link its node refused, and the next is said when there
+    are ten`, and its tenth and each ten times as many as `a
+    bidding OTHER told this machine isn't kept: WHY; N of this link
+    its node refused so far, and the next is said when there are
+    TEN-N`, the other three counted as `its node answered
+    otherwise`, `its node gave no answer to` and `whose giving
+    stopped`. WHY is the newest one's, its first 200 letters on one
+    line. Nobody waits on one: it is
     heard ahead of the shares before it, it crosses no link with
     the machine that keeps copies, and a body that can't be read is
     let go as an `Away`'s is.
