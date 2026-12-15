@@ -94,6 +94,8 @@ onLinux {
   # the daemons' socket, held by systemd whether or not the daemon runs,
   # started with the login so the windows open then are held before a
   # press asks for one, and told the folder each window's socket is in.
+  # Its socket's name goes as systemd stops holding it, so a program
+  # finds nothing there rather than a name nothing answers.
   ostioles-runs-beside-the-portal =
     let
       home = account workstation;
@@ -109,5 +111,6 @@ onLinux {
         && builtins.elem "default.target" service.Install.WantedBy
         && home.systemd.user.sockets.ostioles.Socket.ListenStream == "%t/daemons/ostioles.sock"
         && home.systemd.user.sockets.ostioles.Socket.SocketMode == "0600"
+        && (home.systemd.user.sockets.ostioles.Socket.RemoveOnStop or false)
       );
 }
