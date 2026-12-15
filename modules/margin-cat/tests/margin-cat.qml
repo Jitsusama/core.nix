@@ -349,6 +349,33 @@ QtObject {
         expect("across a gap she walks up to she leaps in her stride, and walks on from it",
             [names.slice(about - 1, about + 2), across.beats[about - 1].ramps[1],
                 across.beats[about + 1].ramps[0]], [["goes", "leaps", "goes"], 0, 0]);
+        // Into a leap she takes in her stride she strides to its edge as she has all along:
+        // she isn't stopping, so she takes none of a stop's last steps, which had her skip
+        // a drawing and show two for a frame or two each (Joel, 2026-12-14: "ensure every
+        // frame transition looks beautiful"). Each drawing is told by the ms it's shown.
+        const shownIn = (way, beat) => {
+            const runs = [];
+            for (let t = Math.ceil(beat.begins); t < beat.ends; t += 1) {
+                const drawing = Paths.frame(way, t).drawing;
+                if (runs.length > 0 && runs[runs.length - 1][0] === drawing)
+                    runs[runs.length - 1][1] += 1;
+                else
+                    runs.push([drawing, 1]);
+            }
+            return runs;
+        };
+        const order = ["walkingA", "walkingAOn", "walkingC", "walkingCOn", "walkingB",
+            "walkingBOn", "walkingD", "walkingDOn"];
+        const inOrder = runs => runs.every(([drawing], i) => i === 0
+            || drawing === order[(order.indexOf(runs[i - 1][0]) + 1) % order.length]);
+        const strode = [300, 303, 306, 309, 312, 315, 318, 321].map(from => {
+            const way = Paths.walk(seat(from), seat(900), world({ pause: 0 }));
+            const leap = way.beats.findIndex(beat => beat.name === "leaps");
+            return shownIn(way, way.beats[leap - 1]);
+        });
+        expect("into a leap in her stride she skips no drawing and shows none under 33 ms",
+            strode.map(runs => [inOrder(runs), Math.min(...runs.map(run => run[1])) >= 33]),
+            strode.map(() => [true, true]));
         const stood = Paths.walk(seat(606), seat(634), world({ pause: 0 })).beats
             .map(beat => beat.name);
         expect("from a stand at its edge it crouches, leaps and lands",
