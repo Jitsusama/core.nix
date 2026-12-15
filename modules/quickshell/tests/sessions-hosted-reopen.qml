@@ -2648,7 +2648,10 @@ ShellRoot {
     // wake, is begun through the node held as well, where it left off.
     // Each is still told to carry on, now or at its turn. One ostiole is
     // opened for them all, as his press on its row opens one: in a
-    // terminal of its own, which a later Go To can tell and turn.
+    // terminal of its own, which a later Go To can tell and turn. A place
+    // kept as one went to sleep is marked unasked, so no viewer opens as it
+    // wakes, and one asleep in pi's host, which only a view wakes, is left
+    // asleep and asked nothing.
     property bool ostioleTold: false
     property bool ostioleWalked: false
     property bool ostioleBegun: false
@@ -2662,8 +2665,11 @@ ShellRoot {
             root.ostioleTold = true;
             const unkept = Object.assign(napping("s-unkept", "UNKEPT"), { held: null });
             unkept.presence.fence = "none";
+            const hush = napping("s-hush", "HUSH");
+            hush.presence.hosted = { host: "harbour-background", conversation: "s-hush" };
             Watch.tell(root.watch, { changed: [
                 Object.assign(unkept, { told: "0000000000000034" }),
+                Object.assign(hush, { told: "0000000000000035" }),
                 Object.assign(begunHeld("s-reach", "REACH", "hold-o"),
                     { told: "0000000000000031" }),
                 Object.assign(napping("s-doze", "DOZE"), { told: "0000000000000032" }),
@@ -2671,7 +2677,7 @@ ShellRoot {
             return;
         }
         if (!find("REACH") || !Sessions.parkedAs("DOZE") || !find("SERVED")
-            || !Sessions.parkedAs("UNKEPT"))
+            || !Sessions.parkedAs("UNKEPT") || !Sessions.parkedAs("HUSH"))
             return;
         if (!root.ostioleWalked) {
             root.ostioleWalked = true;
@@ -2681,15 +2687,22 @@ ShellRoot {
             root.listings = [];
             root.saidOf = { "s-lost": beganIn("h-lost"), "s-unkept": beganIn("h-unkept") };
             Sessions.portalWords = root.ostioleWords;
+            // A place kept as each went to sleep, asked for as a press before left it.
+            const slept = { workspace: 41, column: 2, at: Date.now(), slept: true,
+                asleep: true, asked: true };
+            Sessions.keepPlaces(Object.assign({}, Sessions.keptPlaces,
+                { "s-doze": slept, "s-unkept": slept }));
             Sessions.reopenThemAll([{ id: "s-reach", cwd: "/tmp", way: "boot" },
                 { id: "s-doze", cwd: "/tmp", way: "boot" },
+                { id: "s-hush", cwd: "/tmp", way: "boot" },
                 { id: "s-unkept", cwd: "/tmp", way: "boot" },
                 { id: "s-lost", cwd: "/tmp", way: "boot" },
                 Object.assign(waitingEntry("s-served"), { cwd: "/tmp" }),
                 { id: "s-far", address: "FAR", cwd: "", way: "boot", machine: "lighthouse",
                     attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "s-far"] }],
                 undefined, kept({ "s-reach": { unplaced: true }, "s-doze": keptOn(2),
-                    "s-unkept": keptOn(2), "s-lost": keptOn(2), "s-served": keptOn(3) }));
+                    "s-unkept": keptOn(2), "s-lost": keptOn(2), "s-served": keptOn(3),
+                    "s-hush": keptOn(3) }));
             return;
         }
         // niri opens any window the walk asks its kitty for, as it would,
@@ -2697,7 +2710,7 @@ ShellRoot {
         // rather than by waiting out its patience.
         const waiting = Sessions.reopening?.waiting;
         const drawn = { "s-reach": 181, "s-doze": 182, "s-lost": 183, "s-served": 184,
-            "s-far": 185, "s-unkept": 186 }[waiting?.id];
+            "s-far": 185, "s-unkept": 186, "s-hush": 187 }[waiting?.id];
         if (drawn && waiting.classed && waiting.opened === null && !Niri.windows[drawn]
             && Niri.spawns.some(spawn => spawn.includes(waiting.classed))) {
             const window = { id: drawn, pid: drawnBy(drawn, waiting.classed), workspace_id: 40,
@@ -2736,10 +2749,11 @@ ShellRoot {
             .filter(ask => ask.startsWith(`${root.startAsked}pi --session ${id}`)).length;
         Expect.same("the one that doesn't run and the one parked that no holder keeps are "
             + "each begun through the node, once, and none that runs, sleeps in its holder "
-            + "or is served is begun at all",
-            ["s-lost", "s-unkept", "s-reach", "s-doze", "s-served", "s-far"].map(begins)
+            + "or its host, or is served is begun at all",
+            ["s-lost", "s-unkept", "s-reach", "s-doze", "s-served", "s-far", "s-hush"]
+                .map(begins)
                 .concat([since.filter(spawn => spawn.includes(" pi --session ")).length]),
-            [1, 1, 0, 0, 0, 0, 0]);
+            [1, 1, 0, 0, 0, 0, 0, 0]);
         // Told at once while the uplink has room, else at its turn, which
         // this case doesn't wait out.
         const waits = Sessions.carryingOn.pending.map(one => one.id);
@@ -2755,6 +2769,12 @@ ShellRoot {
             [toldNow(steered("DOZE")) || (steered("DOZE").includes("wake")
                 && waits.includes("s-doze")), Sessions.keptPlaces["s-doze"]?.asked === true],
             [true, false]);
+        Expect.same("a place kept as one went to sleep is marked unasked by his press, of the "
+            + "one woken by its carry-on and of the one asked its wake alone, so no viewer "
+            + "opens as either wakes",
+            ["s-doze", "s-unkept"].map(id => Sessions.keptPlaces[id]?.asked), [false, false]);
+        Expect.same("the one asleep in pi's host, which only a view wakes, is left asleep "
+            + "and asked nothing", steered("HUSH"), []);
         Expect.same("the one begun is told as it begins or at its turn",
             root.nodeAsks.some(ask => ask.endsWith(`pi --session s-lost -- ${Sessions.carryOn}`))
                 || waits.includes("s-lost"), true);
