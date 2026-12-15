@@ -1,7 +1,7 @@
 /**
  * What a presence says of its session's carries, as the session says
- * it and as a reader takes it: the steps its harness believes in a word
- * that a carry failed, and how a carry ordered of it stands.
+ * it and as a reader takes it: the failed-carry steps its harness
+ * believes, and how a carry ordered of it stands.
  *
  * A node that orders a carry keeps the turn of the two machines until
  * it sees the session where it went, or gone and back where it was, or
@@ -42,14 +42,22 @@ export interface CarrySaid {
 	readonly why?: string;
 }
 
-/** The most characters of a machine's name or a refusal a presence says. */
+/**
+ * The most characters of a machine's name or a refusal a presence
+ * says, and the most a reader takes of either.
+ */
 const MOST_CHARS = 400;
 
 const STATES: readonly unknown[] = ["waiting", "carrying", "refused"];
 
+/** `text` on one line, MOST_CHARS at most. */
+function short(text: string): string {
+	return cutWhole(oneLine(text), MOST_CHARS);
+}
+
 /** `text` on one line, its credentials out of sight, MOST_CHARS at most. */
 function said(text: string): string {
-	return cutWhole(oneLine(scrubSecrets(text).text), MOST_CHARS);
+	return short(scrubSecrets(text).text);
 }
 
 /**
@@ -78,7 +86,8 @@ function readsAsTime(time: unknown): time is string {
  * The carry a presence says is ordered of its session, held to its
  * shape, or no field where it says none or one out of shape: a state
  * no reader knows, or a time none can place, says nothing a reader
- * could act on.
+ * could act on. Its machine and its why are cut as their writer cuts
+ * them: a presence written by another hand is read at no other length.
  */
 export function carrySaid(value: unknown): { carry?: CarrySaid } {
 	if (!isRecord(value)) return {};
@@ -87,12 +96,12 @@ export function carrySaid(value: unknown): { carry?: CarrySaid } {
 	if (!readsAsTime(at) || !readsAsTime(since)) return {};
 	return {
 		carry: {
-			to: oneLine(to),
+			to: short(to),
 			at,
 			state: state as CarryState,
 			since,
 			...(state === "refused" && typeof why === "string"
-				? { why: oneLine(why) }
+				? { why: short(why) }
 				: {}),
 		},
 	};
