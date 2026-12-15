@@ -71,6 +71,10 @@ ShellRoot {
     property var holdsSaid: ""
     property bool holdsLater: false
     property var holdsOwed: []
+    // While `startsLater`, a start is answered only as the step says
+    // (`startsOwed`), as a node that waits for room answers one.
+    property bool startsLater: false
+    property var startsOwed: []
     // A hold's line of that list, its pi begun under the session `id`.
     function holding(hold, id) {
         return JSON.stringify({ id: hold, command: ["pi", "--session-id", id], joined: 0 });
@@ -155,6 +159,9 @@ ShellRoot {
     }
     function adrift() {
         Sessions.start("QEST-ADRIFT", `${root.folder}-given-back`, false, "Adrift");
+    }
+    function yard() {
+        Sessions.start("QEST-YARD", root.folder, false, "Yard");
     }
 
     // Each press in turn: `does` presses it or lays what ends it, `meant`
@@ -439,7 +446,51 @@ ShellRoot {
                 delete one.held;
                 node.tell({ changed: [one] });
             },
-            meant: root.meant([], { raised: [51], due: 0 }) }
+            meant: root.meant([], { raised: [51], due: 0 }) },
+        // A node waits up to a minute for room before it begins a
+        // start, and a hold is listed only once it is begun: a first
+        // whose start was unanswered read as held no more, another was
+        // begun beside it and the first was begun later too, two
+        // sessions for the one intent (a council, 2026-12-15).
+        { path: "one more start is begun, its node slow to answer the start",
+            does: () => {
+                root.startsLater = true;
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // The shell ends an ask it has waited two looks on: stopped
+        // here, so the start stays out for as long as the steps take,
+        // on no clock. An ask made later starts those looks anew.
+        { path: "it is said not shown yet, its start unanswered still",
+            does: () => {
+                Sessions.askTimer.stop();
+                root.aged(root.minted[12], Sessions.startsWithin + root.short);
+            },
+            meant: root.meant(["Yard: heldUnseen"], { due: 1 }) },
+        { path: "pressed then with no hold of it to list yet, the same start begins nothing",
+            does: root.yard, meant: root.meant(["Yard: heldAlready"], { due: 1 }) },
+        { path: "its start answered and nothing held for it, the same start begins another",
+            does: () => {
+                root.startsLater = false;
+                root.startsOwed.forEach(answer => answer());
+                root.startsOwed = [];
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // A listing's answer acted on the first as it stood when it was
+        // asked: let go meanwhile, and said so at the foot, another was
+        // begun by a press the foot had answered already.
+        { path: "that one let go while what is held is listed, its listing's answer begins none",
+            does: () => {
+                root.aged(root.minted[13], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.yard();
+                Sessions.begunAt = Object.create(null);
+                root.holdsLater = false;
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost"], { due: 0 }) }
     ]
     property int step: -1
 
@@ -492,6 +543,11 @@ ShellRoot {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
                     if (command.includes("holds") && root.holdsLater) {
                         root.holdsOwed = root.holdsOwed.concat([then]);
+                        return;
+                    }
+                    if (command.includes("start") && root.startsLater) {
+                        root.startsOwed = root.startsOwed.concat([
+                            () => then(GoToCases.startTook(command))]);
                         return;
                     }
                     then(command.includes("start") ? GoToCases.startTook(command)
