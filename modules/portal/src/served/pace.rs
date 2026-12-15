@@ -70,9 +70,12 @@ impl Pace {
 
     /// How many lines of every kind went unsaid since the last said
     /// of each: what a window that ends would never come to say.
+    /// They are counted here once: a line said after, by a thread
+    /// that outlives the window, counts none of them again.
     pub(super) fn unsaid(&self) -> u64 {
-        let told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        told.iter().map(|told| told.unsaid).sum()
+        let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let each = told.iter_mut();
+        each.map(|told| std::mem::take(&mut told.unsaid)).sum()
     }
 }
 
