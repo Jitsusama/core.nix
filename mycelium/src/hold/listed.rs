@@ -27,23 +27,46 @@ pub fn unread(dir: &Path) -> Option<io::Error> {
     }
 }
 
+/// Who asks for a listing, which decides what a refusal says and
+/// whether a list of none ends well. Being on a worker machine and
+/// having a line printed first are two facts: one flag for both told
+/// a worker's session whose node gave no record to ask as another
+/// account, of a folder that is its own (a council, 2026-12-15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asker {
+    /// One that reads the folder of holds alone, as off a worker
+    /// machine, where another account may hold them.
+    Plain,
+    /// A worker machine's session, the hold it runs in printed first
+    /// as its node answered it.
+    WorkerListed,
+    /// A worker machine's session whose node gave no record of the
+    /// hold it runs in, which its caller said.
+    WorkerUnlisted,
+}
+
 /// What the listing says of `realm`'s folder of holds, `dir`, that
 /// it couldn't read for `why`: that it lists nothing, that this says
-/// nothing of whether anything is held, and who can read it. Where
-/// the hold its asker runs in was printed first (`own_listed`), as a
-/// worker machine's node answers it ahead of what the asker's own
-/// account holds, it says that one line stands alone, and names
-/// nobody to ask as: the folder there is the asker's own account's,
-/// and said to list nothing, a caller written to these words threw
-/// away the one record that was read well (a council, 2026-12-15).
+/// nothing of whether anything is held, and who can read it. A
+/// worker machine's session is named nobody to ask as, the folder
+/// there being its own account's; and where the hold it runs in was
+/// printed first it is told that one line stands alone, since told
+/// it lists nothing, a caller written to these words threw away the
+/// one record that was read well (a council, 2026-12-15).
 #[must_use]
-pub fn unread_said(realm: &str, dir: &Path, why: &io::Error, own_listed: bool) -> String {
-    let told = if own_listed {
-        "so this lists the hold it runs in alone and says nothing of whether its account \
-         holds another"
-    } else {
-        "so this lists nothing and says nothing of whether anything is held; ask as the \
-         account that holds them"
+pub fn unread_said(realm: &str, dir: &Path, why: &io::Error, asker: Asker) -> String {
+    let told = match asker {
+        Asker::WorkerListed => {
+            "so this lists the hold it runs in alone and says nothing of whether its account \
+             holds another"
+        }
+        Asker::WorkerUnlisted => {
+            "so this lists nothing and says nothing of whether anything is held"
+        }
+        Asker::Plain => {
+            "so this lists nothing and says nothing of whether anything is held; ask as the \
+             account that holds them"
+        }
     };
     format!(
         "mycelium: what is held in {realm} can't be read ({}: {why}), {told}",
@@ -55,30 +78,52 @@ pub fn unread_said(realm: &str, dir: &Path, why: &io::Error, own_listed: bool) -
 /// JSON line on stdout, oldest first. Where the folder is there and
 /// can't be read it lists nothing of it, says so on stderr
 /// ([`unread_said`]) and ends as `refused`, the code the command's
-/// table gives a thing not done on purpose, so a caller that reads
-/// the lines alone can tell none held from nothing told.
+/// table gives a thing not done on purpose, so a caller tells none
+/// held from nothing told by how it ends. The lines alone don't say
+/// it: behind a worker's own line a refusal leaves stdout as a whole
+/// listing of one would.
 ///
 /// # Errors
 ///
 /// When a line can't be written, as where the reader left.
 pub fn told(realm: &str, dir: &Path, refused: u8) -> io::Result<ExitCode> {
-    told_after(realm, dir, refused, false)
+    listed(realm, dir, refused, Asker::Plain)
 }
 
-/// Lists as [`told`] does, behind the hold the asker runs in where
-/// that was printed first (`own_listed`): a refusal then leaves that
-/// one line standing, and says it is all that is listed.
+/// Lists as [`told`] does, for a worker machine's session, by
+/// whether the hold it runs in was printed first (`own_listed`). A
+/// refusal behind that line leaves it standing, and says it is all
+/// that is listed. One whose node gave no record of that hold, and
+/// whose account holds none, ends as `refused` too with nothing more
+/// said: it runs in a hold, since a node names its worker socket
+/// only to what it began in one, so a list of none that ended well
+/// would say nothing is held, falsely.
 ///
 /// # Errors
 ///
 /// When a line can't be written, as where the reader left.
 pub fn told_after(realm: &str, dir: &Path, refused: u8, own_listed: bool) -> io::Result<ExitCode> {
+    let asker = if own_listed {
+        Asker::WorkerListed
+    } else {
+        Asker::WorkerUnlisted
+    };
+    listed(realm, dir, refused, asker)
+}
+
+/// Lists what is held in `dir` for `asker`, or refuses, as [`told`]
+/// and [`told_after`] say.
+fn listed(realm: &str, dir: &Path, refused: u8, asker: Asker) -> io::Result<ExitCode> {
     if let Some(why) = unread(dir) {
-        crate::lines::tell(&unread_said(realm, dir, &why, own_listed));
+        crate::lines::tell(&unread_said(realm, dir, &why, asker));
+        return Ok(ExitCode::from(refused));
+    }
+    let held = super::held(dir);
+    if asker == Asker::WorkerUnlisted && held.is_empty() {
         return Ok(ExitCode::from(refused));
     }
     let mut out = io::stdout().lock();
-    for one in super::held(dir) {
+    for one in held {
         serde_json::to_writer(&mut out, &one).map_err(io::Error::from)?;
         writeln!(out)?;
     }
