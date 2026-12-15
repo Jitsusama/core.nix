@@ -15,11 +15,10 @@ usage="writers-gate-held-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
 # Nothing a shell names to red-first or to the gate reaches a case.
 unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
-here=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/gate-test-kit.sh
-source "${here}/gate-test-kit.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # shellcheck source=scripts/writers-gate-stand-ins.sh
-source "${here}/writers-gate-stand-ins.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # A nix that also answers what the count asks of a tree's own file
 # of figures: the file's words as they lie, or an end a case orders.
