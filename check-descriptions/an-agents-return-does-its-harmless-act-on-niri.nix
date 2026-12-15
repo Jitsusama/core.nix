@@ -49,6 +49,8 @@
   Cells before Machines once an opening found cells here, which what's typed at the top
   doesn't find and Return and Ctrl+] follow to this machine's page in Agents, Ctrl+O and
   Ctrl+T coming back to it; a landing holds Its Cell second, which opens its session's page
-  and comes back to the landing; and no words, however long, leave their room or lie on
+  and comes back to the landing; a door pressed inside Agents walks on from Agents' own
+  step, never from home again, and no source is shown again for its key; and no words,
+  however long, leave their room or lie on
   another's
 ''

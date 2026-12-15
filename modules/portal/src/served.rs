@@ -12,8 +12,8 @@
 //! alone and so is the socket; what lay at the name, left by a
 //! process of that number that was killed, is taken away before it
 //! is made, and the socket goes as the portal ends. No caller is
-//! heard until the window takes shows, and as it ends it holds no
-//! record, which each watch of it is told.
+//! heard until the window takes shows, and as it ends by itself it
+//! holds no record, which each watch of it is sent.
 //!
 //! It answers as the domain `ostiole-window` and holds one record,
 //! of kind `window` under the key `window:PID`: its process, its
@@ -352,7 +352,9 @@ impl Drop for Served {
     fn drop(&mut self) {
         // What answers a caller it already heard outlives the
         // window by as long as the process takes to end: it holds
-        // no record from here, and each watch is told so.
+        // no record from here, and each watch is sent so. A watch
+        // may not have read it before the process ends: the end of
+        // its connection is what it is sure of (the contract page).
         if let Some(shared) = &self.shared {
             shared.change(Vec::new(), json!({}));
         }

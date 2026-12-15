@@ -71,7 +71,10 @@ through axe-core and its own console.
    list or a row of its own is held as that; the things that stand
    alone in their lines of a grid or a flex box stack, and share one
    column, so one pair side by side frees no page laid out in a grid,
-   though a button or a chip alone in its line is a line of the row;
+   though a button or a chip alone in its line chooses no column and
+   is held as a line, on the row's own edges where nothing else stacks,
+   and any one line may begin or end where a thing set beside another
+   in that row, or a block inside one, does;
    words set straight in a box, in no paragraph, are a block of it,
    main's own and a float's among them, measured where the box sets
    them and named by their own opening; and a box that could scroll
@@ -82,7 +85,9 @@ through axe-core and its own console.
    on its right or sits on its axis is no second edge, whatever box it
    is set in, unless a drawing stands in the same block; a button, a
    link or a label that holds one line is one line too, whatever lays
-   out its mark and its label, and so is a framed line no wider than
+   out its mark and its label, read inside its padding where it draws
+   no frame, a picture behind it and an outline each counted as one,
+   and so is a framed line no wider than
    it would be left to itself, its mark counted, where a note set to a
    width of its own, a least one too, is a frame however short its
    line.

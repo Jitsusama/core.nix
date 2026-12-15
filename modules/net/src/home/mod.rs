@@ -28,10 +28,11 @@ mod commands;
 mod views;
 
 pub use commands::help;
-pub use views::{device, devices};
+pub use views::{device, devices, place_block};
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use terminal_kit::failure::shell_word;
 
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
@@ -159,15 +160,38 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
         .collect()
 }
 
+/// The line that shows `device`'s place in the house, or none for a
+/// device only on the network: the network's page and answer name it, as
+/// a place names its entry on the network, so each leads to the other.
+/// Each names the device by the word that finds it again
+/// (`views::naming`), its name where that's safe and its address or id
+/// where not, so a line an agent runs whole reaches this device alone.
+#[must_use]
+pub fn line(network: &Network, device: &Device) -> Option<String> {
+    place(device).map(|_| format!("home devices {}", word(network, device)))
+}
+
+/// The line that shows `device`'s entry on the network.
+fn entry(network: &Network, device: &Device) -> String {
+    format!("net devices {}", word(network, device))
+}
+
+/// The word a line names `device` by, quoted for a shell.
+fn word(network: &Network, device: &Device) -> String {
+    shell_word(&crate::views::naming(network, device)).into_owned()
+}
+
 /// A place as an answer says it: the place, then the figures its device
-/// gives in the record's own shape, under the name of its kind.
-fn said(place: &Place, device: &Device) -> Value {
+/// gives in the record's own shape, under the name of its kind, then the
+/// line that shows its entry on the network.
+fn said(network: &Network, place: &Place, device: &Device) -> Value {
     let mut answer = json!(place);
     let figures = match place.kind {
         Kind::Thermostat => json!(device.thermostat),
         Kind::Television => json!(device.television),
     };
     answer["figures"] = figures;
+    answer["network"] = json!(entry(network, device));
     answer
 }
 
@@ -175,7 +199,7 @@ fn said(place: &Place, device: &Device) -> Value {
 pub fn devices_json(network: &Network) -> Value {
     let places: Vec<Value> = places(network)
         .iter()
-        .map(|(place, device)| said(place, device))
+        .map(|(place, device)| said(network, place, device))
         .collect();
     answered(json!({
         "schema": "net.home/1",
@@ -189,7 +213,7 @@ pub fn device_json(network: &Network, place: &Place, device: &Device) -> Value {
     answered(json!({
         "schema": "net.home-device/1",
         "collected_at": network.collected_at,
-        "device": said(place, device),
+        "device": said(network, place, device),
     }))
 }
 

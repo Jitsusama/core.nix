@@ -587,20 +587,26 @@ mod tests {
     #[test]
     fn a_node_away_keeps_a_networks_health_only_of_cells_read_as_their_watch_went() {
         let mut inputs = contract::inputs();
-        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
-        inputs.measured.hear(away, Instant::now());
-        let mut health = |sessions: bool, sessions_left: bool| {
+        let health = |inputs: &mut crate::inputs::Inputs, sessions: bool, left: bool| {
             inputs.answered.sessions = sessions;
-            inputs.answered.sessions_left = sessions_left;
-            let records = made(&inputs, &["network/outside.mail"]);
+            inputs.answered.sessions_left = left;
+            let records = made(inputs, &["network/outside.mail"]);
             let row = keyed(&records, "row:network/outside.mail:health");
             row["row"]["side"][0]["said"].clone()
         };
         assert_eq!(
+            health(&mut inputs, false, true),
+            json!("\u{2026}"),
+            "a list kept as its own watch went is no last word beside a node that \
+             answers: only the node's going keeps it"
+        );
+        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
+        inputs.measured.hear(away, Instant::now());
+        assert_eq!(
             [
-                health(false, true),
-                health(false, false),
-                health(true, false)
+                health(&mut inputs, false, true),
+                health(&mut inputs, false, false),
+                health(&mut inputs, true, false)
             ],
             [json!("all well"), json!("\u{2026}"), json!("all well")],
             "read as its watch went, the row keeps all well; never read, there is no \
@@ -1888,16 +1894,15 @@ mod tests {
     // saying its disks' rate as what it costs.
     #[test]
     fn a_machine_rent_saw_stopped_that_the_node_reaches_says_no_rate_in_any_place() {
-        let rate_of = |running: bool| {
-            let unpriced = !running;
+        let rate_of = |running: bool, unpriced: bool| {
             let inputs = contract::inputs_but(|realm| {
                 let machines = realm["machine"].as_object_mut().expect("machines");
                 machines.retain(|name, _| name == "harbour");
                 let own = json!({"name": "shag", "state": "ready", "worker": true,
                     "cpu": {"cores": 8, "busy": 0.0}});
                 machines.insert("shag".to_owned(), own);
-                realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.04, "today": 0.96, "running": running,
-                        "unpriced": unpriced});
+                realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.04,
+                    "today": 0.96, "running": running, "unpriced": unpriced});
             });
             let records = made(&inputs, &["machines", "machines/idle", "machine/shag"]);
             let side = |key: &str| keyed(&records, key)["row"]["side"].clone();
@@ -1918,26 +1923,87 @@ mod tests {
                 said(&page[0]),
                 said(&under["side"][0]),
                 said(&page[1]),
+                page[0]["keep"].clone(),
             ]
         };
         let unread = json!("\u{2026}");
         let rate = json!("about $0.04 an hour");
         let today = json!("about $0.96 today");
+        let first = json!(0);
+        let withheld = [&unread, &unread, &unread, &unread, &today, &first].map(Value::clone);
         assert_eq!(
-            [rate_of(false), rate_of(true)],
             [
+                rate_of(false, true),
+                rate_of(false, false),
+                rate_of(true, false)
+            ],
+            [
+                withheld.clone(),
+                withheld,
                 [
-                    unread.clone(),
-                    unread.clone(),
-                    unread.clone(),
-                    unread,
-                    today.clone()
+                    rate.clone(),
+                    rate.clone(),
+                    rate.clone(),
+                    rate,
+                    today,
+                    json!(3)
                 ],
-                [rate.clone(), rate.clone(), rate.clone(), rate, today],
             ],
             "one reading, one word: Idle's sum, the machine's row, its page and its Rent \
              say no rate where rent saw it stopped and the node reaches it, its day \
              as rent says it; and each says the rate where the two agree"
+        );
+    }
+
+    // The same rule the other way: the node says a machine is stopped
+    // and rent's last sample saw it running, so the rate listed is a
+    // running machine's.
+    #[test]
+    fn a_machine_the_node_stopped_that_rent_saw_running_says_no_rate_either() {
+        let said_of = |state: &str, running: bool| {
+            let inputs = contract::inputs_but(|realm| {
+                let machines = realm["machine"].as_object_mut().expect("machines");
+                machines.retain(|name, _| name == "harbour");
+                let own = json!({"name": "shag", "state": state, "worker": true,
+                    "cpu": {"cores": 8, "busy": 0.0}});
+                machines.insert("shag".to_owned(), own);
+                realm["spend"]["rent"]["machines"]["shag"] =
+                    json!({"rate": 2.05, "today": 0.96, "running": running});
+            });
+            let records = made(&inputs, &["machines", "machines/away", "machine/shag"]);
+            let listed = |record: &&Value| {
+                let key = record["key"].as_str().unwrap_or_default();
+                key.starts_with("row:machines") && key.ends_with(":machine:shag")
+            };
+            let row = records.iter().find(listed).expect("its row in Machines");
+            let last = row["row"]["side"].as_array().and_then(|side| side.last());
+            let page = &keyed(&records, "row:machine/shag:spend")["row"]["side"];
+            let under = &keyed(&records, "row:machine/shag:spend:rent")["row"]["side"];
+            [
+                last.cloned().unwrap_or_default(),
+                page[0].clone(),
+                under[0].clone(),
+            ]
+            .map(|part| part["said"].clone())
+        };
+        let unread = json!("\u{2026}");
+        let rate = json!("about $2.05 an hour");
+        assert_eq!(
+            [
+                said_of("stopped", true),
+                said_of("released", true),
+                said_of("unreachable", true),
+                said_of("stopped", false)
+            ],
+            [
+                [&unread, &unread, &unread].map(Value::clone),
+                [&unread, &unread, &unread].map(Value::clone),
+                [&rate, &rate, &rate].map(Value::clone),
+                [&rate, &rate, &rate].map(Value::clone)
+            ],
+            "stopped or released by the node's word and running by rent's, no place \
+             says the running rate; out of reach the node says neither, so rent's \
+             word stands; and stopped by both, the rate is its disks'"
         );
     }
 

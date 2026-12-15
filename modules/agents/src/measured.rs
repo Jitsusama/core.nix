@@ -635,6 +635,9 @@ mod tests {
                 hear("spec", None),
                 hear("asked", Some(never)),
                 hear("spec", Some(heads::Stands::Watched)),
+                hear("spec", Some(span)),
+                hear("spec", Some(never)),
+                hear("spec", Some(span)),
             ],
             [
                 [None, None],
@@ -642,11 +645,15 @@ mod tests {
                 [Some(9), None],
                 [Some(9), None],
                 [Some(9), None],
+                [None, None],
+                [None, None],
+                [Some(9), None],
                 [None, None]
             ],
             "told again with no span, a reading's last second is kept, through one more \
              with none and the watch going, each place its own; a headline that came \
-             with no span from the first says no second; and one that stands ends it"
+             with no span from the first says no second; and one that stands ends it, \
+             by a watch's word or by a span of its own"
         );
     }
 

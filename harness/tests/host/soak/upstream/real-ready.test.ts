@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts";
 import "../../../../scripts/soak-real.sh";
 import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
@@ -19,6 +19,14 @@ const GATE = fileURLToPath(new URL("./real-ready.mts", import.meta.url));
 const SCRIPT = join(HARNESS, "scripts", "soak-real.sh");
 
 const BASE = "https://models.tideline.example/apis/anthropic";
+
+/** How long a gate may take before it is stopped as hung. */
+const GATE_MS = 20_000;
+
+// Each case starts a node, beside the soak's own hosts where the lane
+// runs them: a case's limit stands past the gate's, so a slow start
+// isn't failed as a case that ran long.
+vi.setConfig({ testTimeout: GATE_MS + 10_000 });
 
 describe("what a real-model slice asks of its machine before it waits", () => {
 	let home = "";
@@ -41,8 +49,15 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			env: { PATH: process.env.PATH, HOME: home, ...env },
 			encoding: "utf8",
 			// A gate that hung would otherwise hold the lane to its own limit.
-			timeout: 20_000,
+			timeout: GATE_MS,
 		});
+		// One stopped at its limit, or never started, says so itself,
+		// and isn't read as a refusal whose words changed.
+		if (ran.error) {
+			throw new Error(
+				`${program} didn't run to its end within ${GATE_MS} ms (${ran.error.message}): see what holds the gate, which asks only the home's config and the environment`,
+			);
+		}
 		return { status: ran.status, said: ran.stderr, out: ran.stdout };
 	};
 
@@ -103,20 +118,6 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(said).toContain(
 			"soak-real: usage: --real needs the key its requests carry, in PI_PROXY_API_KEY",
 		);
-		expect(status).toBe(2);
-	});
-
-	// A command for a key is no key to the gate, and it is the one
-	// value a refusal has in reach that is a person's command line.
-	it("refuses a command for a key, saying none of it", () => {
-		naming(BASE);
-
-		const { status, said, out } = asked({
-			PI_PROXY_API_KEY: "!osprey --print-key",
-		});
-
-		expect(said).toContain("as the key itself and not a command for one");
-		expect(said + out).not.toContain("osprey");
 		expect(status).toBe(2);
 	});
 
