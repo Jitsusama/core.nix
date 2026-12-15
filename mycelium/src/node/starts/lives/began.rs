@@ -14,11 +14,16 @@
 //! within its bound, or past it while the hold lives. A line that
 //! says no asking session says nothing of who asked it, and is
 //! never read as a yes.
+//!
+//! Which sessions a start keeps is what presences said, so the
+//! book answers of a hold as well ([`Starts::began_as_by`]): which
+//! hold a start landed as is the book's own word, for a caller that
+//! knows by other means which hold a session began in.
 
 use crate::node::starts::{Kept, Starts};
 
 /// What the book says of whether a session asked the start that
-/// began another ([`Starts::began_by`]).
+/// began another, or that began a hold ([`Starts::began_as_by`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Began {
     /// The book holds a start that began it, and each one it
@@ -70,9 +75,33 @@ impl Starts {
     /// session or another machine; else [`Began::NotKnown`] where
     /// there is none, or one says no asking session; else
     /// [`Began::ByIt`].
+    // Built for its cases alone: nothing else calls it, the judge
+    // of an ask made over a link reading by hold.
+    #[cfg(test)]
     #[must_use]
     pub fn began_by(&self, (from, asker): (Option<&str>, &str), begun: &str) -> Began {
         let anew = |one: &&Kept| one.began_anew() && one.session.iter().any(|kept| kept == begun);
+        let book = self.lock();
+        let said: Vec<_> = book.lines().filter(anew).map(asked_as).collect();
+        answered(&said, (from, asker))
+    }
+
+    /// Whether the session `asker` asked the start that began the
+    /// hold `hold` names, a machine and the hold's id there. `from`
+    /// is the machine whose node says `asker` asks, none where it
+    /// asks at this node's own sockets, and a line says `asker`
+    /// asked it only where it says that session and that machine
+    /// as the one it was relayed from. The starts read are those
+    /// that say they began new work ([`Kept::began_anew`]) and
+    /// landed as that hold: which hold a start landed as is the
+    /// book's own word, and nothing a presence said of the hold
+    /// since is read. Any of them saying another session or
+    /// machine answers [`Began::ByAnother`]; none of them, or one
+    /// saying no asking session, [`Began::NotKnown`]; else
+    /// [`Began::ByIt`].
+    #[must_use]
+    pub fn began_as_by(&self, (from, asker): (Option<&str>, &str), hold: (&str, &str)) -> Began {
+        let anew = |one: &&Kept| one.began_anew() && super::landed(one) == Some(hold);
         let book = self.lock();
         let said: Vec<_> = book.lines().filter(anew).map(asked_as).collect();
         answered(&said, (from, asker))

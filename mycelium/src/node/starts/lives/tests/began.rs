@@ -254,8 +254,7 @@ fn who_asked_is_answered_for_as_long_as_the_book_holds_the_line() {
 /// the machine whose node says it asks, asked the start that began
 /// the hold `hold`.
 fn began_as(starts: &Starts, pair: (Option<&str>, &str), hold: (&str, &str)) -> Began {
-    let _: &Starts = starts;
-    todo!("the book answers of no hold who began it: {pair:?} of {hold:?}")
+    starts.began_as_by(pair, hold)
 }
 
 // A presence is its writer's word, and which sessions a start keeps
