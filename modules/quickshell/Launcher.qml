@@ -6902,9 +6902,16 @@ Scope {
         }
         if (steppedAsLed(row))
             return went();
+        // A walk's step, as a kept opening's fill takes into the place its
+        // chord named, says each part of its work to an opening's stall by
+        // a name of its own (walkSpan): his opening of 05:31:56Z, 15 Dec
+        // 2026, into Notices was usable 52 ms in, its fill one turn of 22
+        // ms, 14 of them said only as filling.
+        const walking = walk?.begun ? KeyTimes.now() : -1;
         const things = asThing(row, held.length === 0 || collecting);
         const spent = {};
         const into = inside(row, things, spent);
+        const walkMade = walkSpan("a walk's rows", walking);
         // A collection with nothing in it still holds the places its
         // vocabulary names, which a step into it shows: Agents with no
         // agent running still leads to its Quests and Runs. A row
@@ -6933,6 +6940,7 @@ Scope {
             newlyHeld = null;
         }
         const pushed = Date.now();
+        const walkHeld = walkSpan("a walk's step", walkMade);
         if (row.from)
             row.from.opened();
         // A step into a place opens it as an opening does, the place made
@@ -6953,6 +6961,7 @@ Scope {
         if (typeof row.stepped === "function")
             row.stepped();
         const opened = Date.now();
+        const walkOpened = walkSpan("a walk's place opening", walkHeld);
         // What was typed found the row, so it goes: inside, everything the row
         // holds shows, and the left arrow puts it back on the way out. Stepped
         // into from a collection's match, the match stays selected among all
@@ -6961,6 +6970,7 @@ Scope {
         searchParts = null;
         if (!passing)
             listedAsStep(() => listStepped(row));
+        walkSpan("a walk's search", walkOpened);
         // Said as a key's are: making the step's lists, what each part of
         // stepping took, and the search that drew its rows, whose parts
         // restart() left.
@@ -6973,6 +6983,16 @@ Scope {
     }
 
     // When a step began, on each clock its timing reads.
+    // A part of a walk's step that began at `from` is felt by `name`, and
+    // gives when the next begins: nothing is read or said for a step that
+    // is no walk's (`from` under 0), his own Return's being his.
+    function walkSpan(name, from) {
+        if (from < 0)
+            return -1;
+        feltSpan(name, from);
+        return KeyTimes.now();
+    }
+
     function stepBegun() {
         return { began: Date.now(), heard: KeyTimes.now(), pressed: KeyTimes.pressed(),
             collected: Heap.collected(), thread: threadNow() };
