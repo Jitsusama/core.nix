@@ -361,7 +361,13 @@ impl Told {
     /// `note.rs`), by [`Told::noted`], and a machine
     /// let go unasked is forgotten by [`Told::forget`]. A line
     /// told ahead of the clock is read as told at the look after, by
-    /// [`Told::read_as_now`], which it runs itself as well.
+    /// [`Told::read_as_now`], which it runs itself as well. A
+    /// failure's words are its reason alone: what its line says of
+    /// the machine holding the stop ([`Landed::said`]) is no part
+    /// of them, so a line that would say so first under a reason
+    /// told within the hour is held back. The ask that made it so
+    /// failed in words of its own, and its line said it
+    /// (`tests/pause/node/may.rs`).
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
         self.read_as_now(at);
         if over(one) {
