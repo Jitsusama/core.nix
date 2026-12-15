@@ -126,7 +126,7 @@ fn a_refusal_of_exactly_its_letters_names_all_four() {
 }
 
 // The longest refusal a node can say opens with a machine of 64
-// letters, a daemon and a kind asked of 32, which leaves room for one
+// letters, a daemon and a kind asked of 32, which leaves space for one
 // kind of 32 and the count past it.
 #[test]
 fn the_longest_refusal_a_node_says_names_one_kind_and_counts_the_rest() {
