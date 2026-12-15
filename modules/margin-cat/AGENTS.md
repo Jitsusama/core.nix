@@ -1394,6 +1394,15 @@ her pace, and the walk or climb either side of it doesn't ease to a stop.
 A drawing set against a corner has her square over the window's, so a case that keeps her
 out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
 
+Down a side she went on past where it ends, on the air beside the gap under its window,
+then let go stiff, slid level through the air and walked on. She now climbs down only as
+far as the side goes. From there to the ledge under it, her own height below, or from
+beside a ledge level with her across a lane no wider than she is, she steps down onto it in
+three drawings she had, each planted where it's drawn and never slid (`Posed.alights`): she
+dives off the side, reaches for the ledge with her forepaws and lands on it crouched.
+Climbed down to in her stride, it takes her as long as that much ground at her pace and
+she walks on; from a stand she lands first.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
@@ -1403,10 +1412,11 @@ out of a window's face judges those frames by her ink (`tests/Seated.js`'s `face
 - Owed since 2026-12-15: a floating window's sides, a corner she's set off again from
   midway round, a corner grabbed as she falls and a top's end with less than her length of
   side under it are still gone round in the old turned drawings.
-- Owed since 2026-12-15: "when she climbs down the side of something and drops to a window
-  below, it looks very sloppy": she lets go of the side stiff, slides level through the air
-  and walks on with no landing. She's to gather on the side, reach across to the window
-  below and land on it, in drawings of their own.
+- Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
+  it, planted, at her pace"
+- Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
+  to from a crouch on it, and going up a side to a ledge in a gap she still climbs the air
+  beside the gap. Whether her step down looks right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
   puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she
