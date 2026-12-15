@@ -528,9 +528,10 @@ says "moved skiff to osprey" "a giving that says a note after its answer"
 noted="mycelium: osprey, a worker, is given a seat on Q-ONE, so it is sent nothing"
 grep -qxF "$noted of its scratch unasked" "$WORK/err" ||
 	fail "a giving that says a note after its answer: the note isn't said on"
-if compgen -G "$WORK/state/given.*" >/dev/null; then
-	fail "a giving that says a note after its answer: what it was read through is left"
-fi
+for left in "$WORK"/state/given.*; do
+	[[ ! -e "$left" ]] ||
+		fail "a giving that says a note after its answer: what it was read through is left"
+done
 
 # A carry the node refuses moves nothing, is said with the node's
 # words, is waited on by no read, and the next is asked.
