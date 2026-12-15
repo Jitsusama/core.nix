@@ -185,13 +185,20 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
     let socket = root.join("socket");
     let device = disk_guard::pool::pool(&root).unwrap();
     let hearing = answering(&socket, &root, Duration::ZERO, Some(device)).unwrap();
+    // A folder no line can say as it is, on the store's disk: a
+    // collect refused for one the heartbeat was told the machine
+    // collects on failed at every pass of its asker's.
+    let (broken, odd) = (root.join("one\ntwo"), root.join(crate::odd(b"caf\xe9")));
+    fs::create_dir(&broken).unwrap();
+    fs::create_dir(&odd).unwrap();
     let watching = Request::Watching {
-        paths: vec![root.clone(), "/proc".into()],
+        paths: vec![root.clone(), "/proc".into(), broken.clone(), odd.clone()],
     };
     assert_eq!(
         ask(&socket, &watching, Duration::from_secs(5)).unwrap(),
-        Reply::Collects(vec![root.clone()]),
-        "/proc holds no store"
+        Reply::Collects(vec![root.clone(), broken.clone(), odd.clone()]),
+        "/proc holds no store; or a folder whose name holds a line break or isn't \
+         UTF-8, on the store's disk, wasn't answered as collected on"
     );
     assert!(hearing.spoken.lock().unwrap().contains_key(&device));
     assert!(
@@ -201,44 +208,47 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
             .unwrap()
             .contains_key(&disk_guard::pool::pool(Path::new("/proc")).unwrap())
     );
-    let asking = socket.clone();
-    let asked = root.clone();
-    let collected = std::thread::spawn(move || {
-        let collect = Request::Collect {
-            path: asked,
-            band: Band::NearlyFull,
+    for asked in [root.clone(), broken, odd] {
+        let (asking, path) = (socket.clone(), asked.clone());
+        let collected = std::thread::spawn(move || {
+            let band = Band::NearlyFull;
+            ask(
+                &asking,
+                &Request::Collect { path, band },
+                Duration::from_secs(10),
+            )
+        });
+        // Whichever comes first, so a collect refused fails here as
+        // it is answered, with its refusal, and by no clock.
+        let mut passed = None;
+        crate::waiting::until("a collect to be passed to the guard, or answered", || {
+            passed = hearing.collects.try_recv().ok();
+            passed.is_some() || collected.is_finished()
+        });
+        let Some((path, band, responder)) = passed else {
+            let answered = collected.join();
+            panic!("a collect on {asked:?} wasn't passed to the guard: {answered:?}");
         };
-        ask(&asking, &collect, Duration::from_secs(10))
-    });
-    let (path, band, responder) = hearing
-        .collects
-        .recv_timeout(Duration::from_secs(5))
-        .unwrap();
-    assert_eq!((path, band), (root.clone(), Band::NearlyFull));
-    responder.send(&Reply::Collected("reached".to_owned()));
-    assert_eq!(
-        collected.join().unwrap().unwrap(),
-        Reply::Collected("reached".to_owned())
-    );
+        assert_eq!((path, band), (asked, Band::NearlyFull));
+        responder.send(&Reply::Collected("reached".to_owned()));
+        assert_eq!(
+            collected.join().unwrap().unwrap(),
+            Reply::Collected("reached".to_owned())
+        );
+    }
+    // A folder off the store's disk is refused where it is asked,
+    // and one of those no line can say is named there quoted: its
+    // asker says the refusal on a line of its own journal.
     let elsewhere = Request::Collect {
-        path: "/proc".into(),
+        path: "/proc/one\ntwo".into(),
         band: Band::NearlyFull,
     };
     let refused = ask(&socket, &elsewhere, Duration::from_secs(5)).unwrap_err();
-    assert!(refused.to_string().contains("no garbage"), "{refused}");
-    // A folder no line can say as it is, on the store's disk: the
-    // guard's step would name it in its own lines as it looked it up.
-    let broken = root.join("one\ntwo");
-    fs::create_dir(&broken).unwrap();
-    let broken = Request::Collect {
-        path: broken,
-        band: Band::NearlyFull,
-    };
-    let refused = ask(&socket, &broken, Duration::from_secs(5)).unwrap_err();
+    let refused = refused.to_string();
     assert!(
-        refused.to_string().contains("one\\ntwo") && hearing.collects.try_recv().is_err(),
-        "a collect for a folder whose name holds a line break was passed to the \
-         guard, or refused with the break written as it is: {refused:?}"
+        refused.contains("no garbage") && refused.contains("\"/proc/one\\ntwo\""),
+        "a collect for a folder off the store's disk wasn't refused, or its refusal \
+         named a folder whose name holds a line break as it is: {refused:?}"
     );
 }
 

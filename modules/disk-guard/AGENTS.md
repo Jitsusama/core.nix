@@ -2858,13 +2858,16 @@ or launchd, and [`home.nix`][2] the account's.
   on before its survey until one lies on a watched disk, on
   Linux the disk of the guard's state and then of a resting
   pass's folder as its probe is made, and the disk of each
-  path the machine's guard says it collects on. Each is named
-  in the guard's lines as it is, so the machine's guard
-  refuses a collect for a path a line can't say so, one that
-  isn't UTF-8 or holds a control character. That path is first
-  looked up on the thread that answers the socket, held as out
-  by nothing: one that never answers there holds every asker's
-  answer and no step. Held
+  path the machine's guard says it collects on. Some are named
+  by another process: the folder a collect is asked for, one an
+  account asks cleared, a tree a session left. So a line names
+  the folder it asks of as it is only where a line can say it
+  so, and quoted otherwise (`said`): one that isn't UTF-8, or
+  of which more than a quote or a backslash would be escaped.
+  A collect's path, and each path a heartbeat asks of, is
+  first looked up on the thread that answers the socket, held
+  as out by nothing: one that never answers there holds every
+  asker's answer and no step. Held
   by nothing still, among them: the disk of each file a
   writer has open, the disk of each root the hourly marks
   walk, the disks a survey looks up as it walks, and those a
