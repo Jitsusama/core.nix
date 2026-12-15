@@ -368,9 +368,12 @@ feed speaks.
   daemon reads `rent` from the collection for a machine's page, and
   reads the second handle alone: it holds `rent.seen` against its own
   clock, by the same five minutes ahead and hour behind, and says no
-  figure of rent marked unread or stamped outside them. It doesn't
-  read the heartbeat, so under a watch that has stopped its page says
-  the last figures until that stamp is an hour old.
+  figure of rent marked unread or stamped outside them. It reads the
+  first handle too (`modules/agents/src/spend_beat.rs`): once no
+  status with another heartbeat has landed for two minutes of the
+  machine's running time it holds the whole collection back, and its
+  pages say rent unread over the last notes, so the hour on that
+  stamp governs only under a watch that still runs.
   `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what

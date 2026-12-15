@@ -124,7 +124,7 @@ pub(super) async fn connected(lender: &Lender, budget: &Budget) -> Result<UnixSt
             })?
             .join(&budget.upstream)
     };
-    // A key handed here goes to a relay under the room login's own
+    // A key handed here goes to a relay under the machine login's own
     // runtime folder, which an agent a worker runs can't write, so none
     // can stand a socket there to read the key: a hand naming an
     // upstream anywhere else was refused when it was taken.

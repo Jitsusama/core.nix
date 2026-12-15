@@ -836,9 +836,14 @@ Scope {
     }
 
     // Its row in the main search: its matches, unless it answered what's
-    // typed, since its answer above them already lists them.
-    function gather(typed) {
-        return answer(typed) ? { rows: [], grade: 0 } : search(typed);
+    // typed, since its answer above them already lists them. At home the
+    // launcher lists one of them, the best or the one picked before for
+    // what's typed (`learned`, its picks by row key, given only there), so a
+    // place whose rows cost their making may make that one alone, saying how
+    // many `more` it found, the `keys` of them all, each the key its row is
+    // made with, and how to list them all (`whole`), as Agents does.
+    function gather(typed, learned) {
+        return answer(typed) ? { rows: [], grade: 0 } : search(typed, learned);
     }
 
     function everything() {
