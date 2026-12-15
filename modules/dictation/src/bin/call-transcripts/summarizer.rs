@@ -19,6 +19,13 @@
 //! itself, so a call's first such wait is said in a notice that opens
 //! its transcript, withdrawn once the summary is made or given up on.
 //!
+//! Where there's a program for a smaller model, a call the larger one
+//! has no memory for is given to it at once, so its summary comes the
+//! same hour and says which model made it. The smaller's room was
+//! there far more often on the XPS 14 (in 15 of 22 hours against 3,
+//! 2026-12-15), and its picks are the poorer, so every call tries the
+//! larger first and waits only where both are short.
+//!
 //! What's waiting is held in memory, and the daemon restarts at every
 //! update, so the calls still owed a summary are found again in the
 //! book (owed.rs): half a minute after the start, and each half
@@ -86,6 +93,9 @@ const TRIES: u32 = 3;
 pub struct Summarizer {
     /// The program that answers prompts, if there's one.
     pub program: Option<PathBuf>,
+    /// The program that answers them with a smaller model, asked where
+    /// the first has no memory to load its own into, if there's one.
+    pub smaller: Option<PathBuf>,
     /// Whether a call is on, as follow.rs says.
     pub calling: Arc<AtomicBool>,
     /// Where power supplies are, `/sys/class/power_supply`.
@@ -136,6 +146,28 @@ impl Short {
             Self::Unasked => "no cache asked for",
             Self::Spent => "a round of asks for cache having left it short",
         }
+    }
+
+    /// This or `other`, whichever waits the longer: a round of asks by
+    /// either model is followed by no other for as long.
+    fn or_longer(self, other: Self) -> Self {
+        if other.waits() > self.waits() {
+            other
+        } else {
+            self
+        }
+    }
+}
+
+/// What came of the smaller model's try at a call the larger one was
+/// `larger` for: its summary, saying which model made it, the longer
+/// wait where it's short of memory too, and its stop or failure as
+/// they are.
+fn with_the_smaller(larger: Short, smaller: Tried) -> Tried {
+    match smaller {
+        Tried::Summed(written) => Tried::Summed(summary::by_the_smaller(&written)),
+        Tried::Short(smaller) => Tried::Short(larger.or_longer(smaller)),
+        other => other,
     }
 }
 
@@ -339,7 +371,20 @@ fn sum_up(
         };
         eprintln!("call-transcripts: summing up {call}");
         let them = record.them(&summarizer.me);
-        match summarizer.try_once(program, &record.title, them.as_deref(), &text) {
+        let tried = summarizer.try_once(program, &record.title, them.as_deref(), &text);
+        let tried = match (tried, &summarizer.smaller) {
+            (Tried::Short(short), Some(smaller)) => {
+                eprintln!(
+                    "call-transcripts: the larger model has no memory to load into, {}, so \
+                     the smaller one is asked",
+                    short.said()
+                );
+                let tried = summarizer.try_once(smaller, &record.title, them.as_deref(), &text);
+                with_the_smaller(short, tried)
+            }
+            (tried, _) => tried,
+        };
+        match tried {
             Tried::Summed(written) => return keep(book, &record, &written, &text, again),
             Tried::Stopped(stop) => {
                 eprintln!("call-transcripts: summing up stopped, {stop:?}");
@@ -1030,6 +1075,50 @@ mod tests {
                 Tried::Summed(_)
             ),
             "a summary made was lost to how its model's process then ended"
+        );
+    }
+
+    #[test]
+    fn the_smaller_models_summary_says_so_and_both_short_wait_the_longer_wait() {
+        let summed = format!("# Planning\n\n{}\n\n- a quote", summary::HOW_MADE);
+        let Tried::Summed(written) = with_the_smaller(Short::Unasked, Tried::Summed(summed)) else {
+            panic!("the smaller model's summary was lost");
+        };
+        assert_eq!(
+            written,
+            format!(
+                "# Planning\n\n{}\n\n- a quote",
+                summary::HOW_MADE_BY_THE_SMALLER
+            ),
+            "a summary the smaller model made reads as the larger one's"
+        );
+        for (larger, smaller, waits) in [
+            (Short::Unasked, Short::Unasked, Short::Unasked),
+            (Short::Unasked, Short::Spent, Short::Spent),
+            (Short::Spent, Short::Unasked, Short::Spent),
+        ] {
+            let Tried::Short(short) = with_the_smaller(larger, Tried::Short(smaller)) else {
+                panic!("both models short of memory isn't a wait for it");
+            };
+            assert_eq!(
+                short, waits,
+                "with the larger {larger:?} and the smaller {smaller:?}, a round of asks \
+                 is followed by another in five minutes, or a look waits half an hour"
+            );
+        }
+        assert!(
+            matches!(
+                with_the_smaller(Short::Spent, Tried::Failed("it died".to_owned())),
+                Tried::Failed(_)
+            ),
+            "the smaller model's failure isn't counted"
+        );
+        assert!(
+            matches!(
+                with_the_smaller(Short::Spent, Tried::Stopped(Stop::Call)),
+                Tried::Stopped(Stop::Call)
+            ),
+            "the smaller model stopped for a call isn't said so"
         );
     }
 

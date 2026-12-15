@@ -16,13 +16,15 @@
 //! Usage:
 //!
 //! ```text
-//! call-transcripts serve SOCKET MODEL_DIR [SUMMARIZER] CALLS
+//! call-transcripts serve SOCKET MODEL_DIR [SUMMARIZER [SMALLER]] CALLS
 //!     follow calls as they come and go, writing each one's transcript
 //!     and then its summary into a folder of its own in CALLS, and say
 //!     them over SOCKET in the shell's daemon interface (book.rs); the
 //!     summary's model is asked through SUMMARIZER, a program that
 //!     answers as `ask` does (summarizer.rs); with none, a call is only
-//!     written down, and a notice says so; a call ended within the
+//!     written down, and a notice says so; SMALLER, a program of the
+//!     same kind around a smaller model, is asked where SUMMARIZER's
+//!     has no memory to load into; a call ended within the
 //!     week that's written down and has no summary is summed up too,
 //!     and what Joel was told of those is kept in the state folder,
 //!     `call-transcripts/summaries.json` (owed.rs)
@@ -144,6 +146,7 @@ fn help() -> Help {
             .argument("<socket>", "where the shell asks")
             .argument("<model-dir>", "the speech model's folder")
             .argument("[summarizer]", "the program answering as ask does")
+            .argument("[smaller]", "one for when that has no memory")
             .argument("<calls>", "the folder each call is kept in")
             .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
             .exit(Exit::Failed, "the model or the socket failed"),
@@ -254,16 +257,22 @@ fn main() -> ExitCode {
 
 fn act(args: &[String]) -> Result<(), Failure> {
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["serve", socket, model, summarizer, smaller, calls] => serve(
+            Path::new(socket),
+            PathBuf::from(model),
+            [summarizer, smaller].map(|program| Some(PathBuf::from(program))),
+            Path::new(calls),
+        ),
         ["serve", socket, model, summarizer, calls] => serve(
             Path::new(socket),
             PathBuf::from(model),
-            Some(PathBuf::from(summarizer)),
+            [Some(PathBuf::from(summarizer)), None],
             Path::new(calls),
         ),
         ["serve", socket, model, calls] => serve(
             Path::new(socket),
             PathBuf::from(model),
-            None,
+            [None, None],
             Path::new(calls),
         ),
         ["ask", summarizer] => return ask::serve(Path::new(summarizer)),
@@ -407,7 +416,7 @@ impl Settings {
 fn serve(
     socket: &Path,
     model: PathBuf,
-    summarizer: Option<PathBuf>,
+    [summarizer, smaller]: [Option<PathBuf>; 2],
     calls: &Path,
 ) -> Result<(), String> {
     let settings = Settings::read(model);
@@ -424,6 +433,7 @@ fn serve(
     {
         let summarizer = summarizer::Summarizer {
             program: summarizer,
+            smaller,
             calling: Arc::clone(&calling),
             power: PathBuf::from("/sys/class/power_supply"),
             me: own_name(),

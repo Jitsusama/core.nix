@@ -97,6 +97,20 @@ const VERDICT_TOKENS: usize = 3;
 pub const HOW_MADE: &str = "These are the lines a language model on this laptop picked as \
     worth reading, each copied word for word from the transcript.";
 
+/// What a summary made with the smaller model says of itself in place
+/// of [`HOW_MADE`], so nobody reads its picks as the larger one's: on
+/// the one meeting both were read on (2026-12-15) it picked fewer of
+/// the lines where something was settled.
+pub const HOW_MADE_BY_THE_SMALLER: &str = "These are the lines a smaller language model on this \
+    laptop picked as worth reading, the larger one having no memory free to load into, each \
+    copied word for word from the transcript.";
+
+/// `summary`, made as [`summarize_as`] makes one, saying of itself
+/// that the smaller model made it.
+pub fn by_the_smaller(summary: &str) -> String {
+    summary.replacen(HOW_MADE, HOW_MADE_BY_THE_SMALLER, 1)
+}
+
 /// What a summary with no line picked says.
 const NONE_KEPT: &str = "- No line was picked as worth reading.";
 

@@ -94,6 +94,19 @@ let
   summarizer =
     pkgs.callPackage ./barred.nix { }
       "${dictation}/bin/call-transcripts ask ${summarizerModel}";
+  # The program asked where that one's model has no memory to load
+  # into, around a smaller model (summarizer-smaller.nix), barred the
+  # same way. It compiles into a folder of its own, since a load lets
+  # go of whatever else its cache folder holds, and it makes its own
+  # room by its own size, so it's told of no room made for the larger
+  # model, which SUMMARIZER_ROOM would name.
+  smaller = pkgs.callPackage ./barred.nix { } (
+    lib.concatStringsSep " " [
+      "${pkgs.coreutils}/bin/env --unset=SUMMARIZER_ROOM"
+      ''SUMMARIZER_CACHE="$SUMMARIZER_SMALLER_CACHE"''
+      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer-smaller.nix { }}"
+    ]
+  );
 in
 {
   imports = [
@@ -159,7 +172,10 @@ in
           "${dictation}/bin/call-transcripts serve"
           "%t/daemons/calls.sock ${model}"
         ]
-        ++ lib.optional (device != null) "${summarizer}"
+        ++ lib.optionals (device != null) [
+          "${summarizer}"
+          "${smaller}"
+        ]
         ++ [ "%h/Documents/Calls" ]
       );
       ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/daemons/calls.sock";
@@ -175,6 +191,7 @@ in
         "DICTATION_CACHE=%C/call-transcripts/parakeet"
         "CALL_TRANSCRIPTS_VOICES=${voices}"
         "SUMMARIZER_CACHE=%C/call-transcripts/gemma"
+        "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller"
         "SUMMARIZER_DEVICE=${toString device}"
         # Where the machine makes the model's room on request
         # (nixos.nix); on an account whose machine has no such socket the
