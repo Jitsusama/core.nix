@@ -243,10 +243,10 @@ fn opener_said(opener: &Value) -> String {
         Value::Null => "no name".to_owned(),
         Value::String(name) if name.is_empty() => "an empty name".to_owned(),
         Value::String(name) => pieces::short(name),
-        Value::Bool(_) => "a yes or no, not a name".to_owned(),
-        Value::Number(_) => "a number, not a name".to_owned(),
-        Value::Array(_) => "a list, not a name".to_owned(),
-        Value::Object(_) => "a record, not a name".to_owned(),
+        Value::Bool(_) => "a yes or no and no name".to_owned(),
+        Value::Number(_) => "a number and no name".to_owned(),
+        Value::Array(_) => "a list and no name".to_owned(),
+        Value::Object(_) => "a record and no name".to_owned(),
     }
 }
 
@@ -255,29 +255,35 @@ fn opener_said(opener: &Value) -> String {
 /// The count alone wouldn't say what to do about it: every look
 /// naming one opener means a harness that names openers another way,
 /// which is cadence's to learn, and one odd file is a session's to be
-/// asked of. So the opener the most of them name is said
-/// ([`opener_said`]) with how many name it, and the first of those by
+/// asked of. So the opener the most of them give is said
+/// ([`opener_said`]) with how many give it, and the first of those by
 /// its id and session, each as one short word ([`pieces::short`]): one
 /// odd file among many can then neither hide what the rest name nor
-/// be taken for them. Of openers as many looks name, the one said is
-/// the first by how its file holds it, so the line is the same from
-/// hour to hour; a script is given each look whole.
+/// be taken for them. The looks are counted by the opener as it is
+/// said, so the count is of the words beside it: records that each
+/// hold a time of their own, as a later harness may write, are one
+/// kind and not each an odd file. It is said as what the files give,
+/// never as who opened a look, which is what they aren't trusted
+/// for. Of openers as many looks give, the one said is the first by
+/// its words, so the line is the same from hour to hour; a script is
+/// given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
-    let mut naming: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
+    let mut giving: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
     for one in passed {
-        naming.entry(one.opener.to_string()).or_default().push(one);
+        let said = opener_said(&one.opener);
+        giving.entry(said).or_default().push(one);
     }
-    // The last of the most named is given, so they are read backwards.
-    let most = naming.values().rev().max_by_key(|looks| looks.len())?;
+    // The last of the most given is taken, so they are read backwards.
+    let (opener, most) = giving.iter().rev().max_by_key(|(_, looks)| looks.len())?;
     let first = most.iter().min_by_key(|one| (&one.look, &one.by))?;
     Some(format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \
-         landing: {}, {} of them opened by {}, the first of those {} of {}",
+         landing: {}, {} of them whose files give {opener} as the opener, the first \
+         of those {} of {}",
         list.display(),
         passed.len(),
         most.len(),
-        opener_said(&first.opener),
         pieces::short(&first.look),
         pieces::short(&first.by),
     ))
@@ -294,8 +300,8 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
 /// from before the days read saw no landing whoever it names, so it
 /// is none of them, or one would stay said on a file that changes
 /// nothing. Those passed over are in the order of their ids, then
-/// their sessions, and not the folder's, which no two reads need give
-/// alike.
+/// their sessions, then their openers as JSON writes them, and not
+/// the folder's, which no two reads need give alike.
 fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, Vec<Passed>) {
     let looks: Vec<Value> = texts
         .iter()
@@ -317,7 +323,7 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>
             })
         })
         .collect();
-    passed.sort_by(|one, other| (&one.look, &one.by).cmp(&(&other.look, &other.by)));
+    passed.sort_by_cached_key(|one| (one.look.clone(), one.by.clone(), one.opener.to_string()));
     let opened = looks
         .iter()
         .filter_map(|look| kept(look, opened_at(look), now))
@@ -391,11 +397,20 @@ impl Read {
         self.unread.iter().cloned().chain(passed).collect()
     }
 
-    /// What was known, each of the rest said in the hour's journal.
+    /// What the hour's journal is told of the read, each a line: what
+    /// the rows are to be read by ([`Read::short_of`]), then each
+    /// landing read as seen ([`Seen::journal`]).
+    #[must_use]
+    pub fn journal(&self) -> Vec<String> {
+        let seen = self.seen.iter().map(Seen::journal);
+        self.short_of().into_iter().chain(seen).collect()
+    }
+
+    /// What was known, each of the rest said in the hour's journal
+    /// ([`Read::journal`]).
     #[must_use]
     pub fn said(self) -> Known {
-        let seen = self.seen.iter().map(Seen::journal);
-        for line in self.short_of().into_iter().chain(seen) {
+        for line in self.journal() {
             eprintln!("cadence: {line}");
         }
         self.known

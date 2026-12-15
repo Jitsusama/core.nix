@@ -222,8 +222,9 @@ holding a space, as one broken across two lines does, is counted too.
   answered with no time of his opening it, as a pick sent from away is and a pick made on
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal and `cadence landed` say how many
-  were passed over that would else have been one he opened, the opener the most of them
-  name, and the first of those by its id and its session. A
+  were passed over that would else have been one he opened, the opener the most of their
+  files give, said as what the files give and not as who opened them, and the first of
+  those by its id and its session. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
   and is read by that on the machine it was opened on. That is the launcher's time and no
   proof of a key of his: the launcher writes it at his press and at an Open a program

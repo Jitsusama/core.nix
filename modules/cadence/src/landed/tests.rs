@@ -453,18 +453,19 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
     read.looks = "/looks".into();
     read.passed = vec![
         passed("b\nb", json!("a press")),
-        passed("c", json!({"kind": "press"})),
+        passed("c", json!("a press")),
+        passed("d", json!({"kind": "press"})),
     ];
     let said = told(&landed, &read);
     assert!(
         said.contains(
             "its own words\nlooks at /looks that name an opener this cadence doesn't know, \
-             and so see no landing: 2, 1 of them opened by a?press, the first of those \
-             b?b of GATE01\n\nnone of"
+             and so see no landing: 3, 2 of them whose files give a?press as the opener, \
+             the first of those b?b of GATE01\n\nnone of"
         ),
         "the looks passed over weren't said above the rows, after what didn't read, \
-         with how many, the opener the most name and the first of those by its id \
-         and its session, each as one short word: {said}"
+         with how many, the opener the most of their files give and the first of \
+         those by its id and its session, each as one short word: {said}"
     );
     let json = Answer::of(&landed, &read, NOON).json();
     assert_eq!(
@@ -474,7 +475,8 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
         ),
         (
             &json!([{"look": "b\nb", "by": "GATE01", "opener": "a press"},
-                {"look": "c", "by": "GATE01", "opener": {"kind": "press"}}]),
+                {"look": "c", "by": "GATE01", "opener": "a press"},
+                {"look": "d", "by": "GATE01", "opener": {"kind": "press"}}]),
             Some(1)
         ),
         "the JSON form didn't give each look passed over as a record, whole, with \
