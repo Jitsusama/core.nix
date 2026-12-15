@@ -98,7 +98,7 @@ mod tests {
         }
         for page in [
             "http://sites.localhost:8484/",
-            "http://sites.localhost:8484/tern/pull/12",
+            "http://sites.localhost:8484/tern/nest/pull/12",
             "http://sites.localhost:8484/tern/../nest/?by=//a#b//c",
         ] {
             assert_eq!(on_the_web("page", page), Some(Kind::Page), "{page}");
