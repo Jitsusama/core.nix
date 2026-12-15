@@ -164,21 +164,27 @@ function drawingApart(split) {
 // swap was heard (`shown`): from the frame's start to the end of its sync;
 // then its render and swap; then how long the GUI thread took to hear the
 // swap, which the frame never waited on. None where the frame had no sync
-// or wasn't the one it was numbered. A swap not kept yet, or kept later
-// than it was heard, was heard as it swapped: where the GUI thread renders,
-// the shell's handler hears the swap before its time is kept, and what
-// waits on a frame is told of it a turn later once that turn has no room
-// (Thrown.carriedWithin). Read then, the time kept since made the hearing
+// or wasn't the one it was numbered, as a part under nothing shows. A swap
+// not kept yet was heard as it swapped: where the GUI thread renders, the
+// shell's handler hears the swap before its time is kept. So was one kept
+// later than it was heard, where what waited on the frame is told of it a
+// turn later (`carried`), once the turn that heard it had no room
+// (Thrown.carriedWithin): read then, the time kept since made the hearing
 // come before the swap, and a check's opening on a loaded machine said no
-// drawing apart (2026-12-15).
-function frameSplit(times, begun, shown) {
-    if (!times.rendered || !times.synchronized) {
+// drawing apart (2026-12-15). Read in the hearing's own turn, a swap kept
+// later is another frame's, since a render thread keeps its own before it
+// is heard, and says none; a carried read can't tell the two apart, and
+// says a split for it.
+function frameSplit(times, begun, shown, carried) {
+    const late = times.swapped > shown;
+    if (!times.rendered || !times.synchronized || (late && carried !== true)) {
         return null;
     }
-    const swapped = times.swapped > 0 && times.swapped < shown ? times.swapped : shown;
+    const swapped = times.swapped > 0 && !late ? times.swapped : shown;
     const syncing = Math.round(times.synchronized - begun);
-    return syncing < 0 ? null : { syncing, rendering: Math.round(swapped - times.synchronized),
-        heard: Math.round(shown - swapped) };
+    const rendering = Math.round(swapped - times.synchronized);
+    return syncing >= 0 && rendering >= 0
+        ? { syncing, rendering, heard: Math.round(shown - swapped) } : null;
 }
 
 // Whether an opening's drawing is the frame it's told of as it's sized,

@@ -9097,12 +9097,13 @@ Scope {
     // sent from the render thread and heard queued, so Joel's "meet" said
     // 77 ms drawing with 3 rows new, and "me" 51 with 11 (2026-11-11). A
     // frame rendered on this thread, as in a sandbox, may be heard swapped
-    // before its swap is kept, and was heard as it swapped. None where the
-    // frame had no sync or wasn't the one it was numbered. The rule is
-    // Thread.frameSplit's.
-    function frameSplit(key, shown) {
-        return Thread.frameSplit(surface.FramePresentation.timesOf(key.frame ?? 0), key.begun,
-            shown);
+    // before its swap is kept, and was heard as it swapped; so was one
+    // read a turn after its swap was heard (`carried`), whose time was
+    // kept since. None where the frame had no sync or wasn't the one it
+    // was numbered. The rule is Thread.frameSplit's.
+    function frameSplit(key, shown, carried) {
+        return Thread.frameSplit(surface.FramePresentation.timesOf(key.frame ?? 0),
+            key.begun, shown, carried === true);
     }
 
     // What each key held past its bound waited behind, kept until its
@@ -12028,7 +12029,7 @@ Scope {
             // Only a slow drawer has the rest worked out, and first, so
             // nothing done here after is counted as its thread's.
             const slow = DrawerSaid.past(took, () => root.drawerSlow(
-                { frame, begun, heard, made, now }, ran, framing.clocks));
+                { frame, begun, heard, made, now, carried }, ran, framing.clocks));
             const waiting = Math.round(begun - made);
             const drawing = Math.round(now - begun);
             root.drawerTimedLast = {
@@ -12077,7 +12078,7 @@ Scope {
     // which "drawing it" has always held.
     function drawerSlow(at, ran, clocks) {
         const thread = Thread.spent(clocks, threadNow());
-        return DrawerSaid.slow(at, ran, frameSplit(at, at.now), thread);
+        return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried), thread);
     }
     property bool drawerOut: false
     // A drawer put away ends the time it was read for (Trials.qml).
@@ -15107,7 +15108,7 @@ Scope {
 
     // Its first frame drawn, the opening is timed to it; drawn at its size,
     // it's filled in.
-    function openShown(begun, frame, swappedAt) {
+    function openShown(begun, frame, swappedAt, carried) {
         if (!opening)
             return;
         const sized = drawnAsAsked();
@@ -15123,7 +15124,7 @@ Scope {
         if (openFirstDrawn < 0) {
             openFirstDrawn = swappedAt ?? KeyTimes.now();
             shownFirst = openFirstDrawn;
-            openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn);
+            openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn, carried);
             openFirstMade = tallies();
             openFirstWeighings = keysWeighings;
             openFirstRedone = redone();
@@ -16342,7 +16343,7 @@ Scope {
     }
     // Told when its frame was heard swapped (`swappedAt`), or timed as
     // it's called where it wasn't waiting on a frame.
-    function openDrawn(beganAt, frame, swappedAt) {
+    function openDrawn(beganAt, frame, swappedAt, carried) {
         const asked = openAsked;
         openAsked = -1;
         // Let go as the ask is, so an opening shut before its frame holds
@@ -16384,7 +16385,7 @@ Scope {
         // only where its drawing is that frame (Thread.drawingIsFrame).
         const split = openFirstSplit
             ?? (frame === undefined || !Thread.drawingIsFrame(openFirstDrawn, openBegun, beganAt)
-                ? null : frameSplit({ frame, begun: beganAt }, sized));
+                ? null : frameSplit({ frame, begun: beganAt }, sized, carried));
         const after = Object.assign({ settling: Math.round(settled - asked - openWorked),
             waiting: Math.round(begun - settled), drawing: Math.round(drawn - begun),
             sizing: Math.round(sized - drawn) }, split ?? {});
