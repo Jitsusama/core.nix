@@ -29,6 +29,61 @@ fn named_in(bytes: usize) -> String {
     format!("{{\"commit\":\"{COMMIT}\"{spaces}}}\n")
 }
 
+/// A link's line as its reader reads one: an untagged enum, which
+/// holds the line whole before it reads it.
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Line {
+    Answered {
+        ask: u64,
+        reply: Result<crate::wire::Response, String>,
+    },
+    Count(u64),
+}
+
+/// A record with a number beside it, its fields flattened in.
+#[derive(Debug, serde::Deserialize)]
+struct Numbered {
+    ask: u64,
+    #[serde(flatten)]
+    machine: Machine,
+}
+
+/// A record in an enum tagged from within.
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "is")]
+enum Within {
+    Machine(Box<Machine>),
+}
+
+/// The machine `record`, a record's text, reads as under each reader
+/// that holds it whole before it reads it, each with what it is.
+fn held_first(record: &str) -> [(&'static str, Result<Machine, String>); 3] {
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let line = format!("{{\"ask\":3,\"reply\":{{\"Ok\":{{\"Machine\":{record}}}}}}}");
+    let untagged = match serde_json::from_str(&line) {
+        Ok(Line::Answered {
+            ask: 3,
+            reply: Ok(crate::wire::Response::Machine(machine)),
+        }) => Ok(*machine),
+        other => Err(format!("{other:?}")),
+    };
+    let flattened = serde_json::from_str::<Numbered>(&format!("{{\"ask\":3,{rest}"))
+        .map(|numbered| {
+            assert_eq!(numbered.ask, 3, "the number beside the record");
+            numbered.machine
+        })
+        .map_err(|error| error.to_string());
+    let within = serde_json::from_str(&format!("{{\"is\":\"Machine\",{rest}"))
+        .map(|Within::Machine(machine)| *machine)
+        .map_err(|error| error.to_string());
+    [
+        ("an untagged enum", untagged),
+        ("a flattened field", flattened),
+        ("an enum tagged from within", within),
+    ]
+}
+
 /// The file under `home` that names a system's commit.
 fn names(home: &Path) -> std::path::PathBuf {
     home.join("system.json")
@@ -363,6 +418,35 @@ fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
     ] {
         assert_eq!(kept(&word), Value::Null, "{word:.60} is none said");
     }
+}
+
+// A reader that holds a record whole before it reads it hands the
+// word as a value and never as text: under an untagged enum, as a
+// link's lines are read, a flattened field and an enum tagged from
+// within, the word is kept as through a plain read, and one in no
+// shape is none said there too.
+#[test]
+fn a_word_is_kept_through_each_reader_that_holds_the_record_whole_first() {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    for (word, kept) in [(whole.clone(), whole), (json!(7), Value::Null)] {
+        let said = format!("{{\"built_from\":{word},{rest}");
+        for (reader, read) in held_first(&said) {
+            let machine =
+                read.unwrap_or_else(|why| panic!("{word} under {reader} costs the record: {why}"));
+            assert_eq!(machine.name, "tern", "the rest of it under {reader}");
+            assert_eq!(
+                serde_json::to_value(machine).expect("a record")["built_from"],
+                kept,
+                "{word} under {reader}"
+            );
+        }
+    }
+    assert!(
+        matches!(serde_json::from_str("7"), Ok(Line::Count(7))),
+        "and a line that is no answer is read as what it is"
+    );
 }
 
 // A record keeps what another node said a machine's system was built

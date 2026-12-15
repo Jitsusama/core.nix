@@ -204,6 +204,14 @@ QtObject {
         expect("the cat and the yarn each move in whole cells",
             all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)
                 && Number.isInteger(frame.yarn.x)), true);
+        // Half a cell where the screen says her drawing's pixels (Joel, 2026-12-15: "i want to
+        // make sure we have a good amount of frames").
+        const fine = frames(Games.play("yarn", Seated.sat({ grain: 0.5 })));
+        const halves = pick => fine.map(frame => pick(frame) * 2);
+        expect("and by her drawing's pixels, half a cell, where her screen says them",
+            [halves(frame => frame.x), halves(frame => frame.yarn.x)]
+                .map(all => [all.every(Number.isInteger), all.some(x => x % 2 !== 0)]),
+            [[true, true], [true, true]]);
         expect("no drawing of either shows for less than two frames at 60 Hz",
             [shortest(all, frame => frame.pose) >= 33,
                 shortest(all, frame => frame.yarn.pose) >= 33], [true, true]);

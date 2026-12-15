@@ -1,0 +1,7 @@
+showed ROWONE in the ostiole in window 51 and raised it, for its row's Reopen
+began to show ROWTWO in the ostiole in window 51 and raised it, for its row's Reopen
+showed ROWSLOW in the ostiole in window 51 and left it where it is, for its row's Reopen: the focus moved since the press
+showed ROWREFUSED in no ostiole, for its row's Reopen: the ostiole of process 9002 said no-cell
+showed ROWERROR in no ostiole, for its row's Reopen: those open were not listed, the address saying unknown-kind
+showed ROWMUTE in no ostiole, for its row's Reopen: those open were never listed
+s-late, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time
