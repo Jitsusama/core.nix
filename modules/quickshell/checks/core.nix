@@ -1059,6 +1059,7 @@ in
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../Launcher.qml} launcher-view.txt
       cp ${../launcher/ActsSaid.js} ActsSaid.js
+      cp ${../launcher/Ahead.js} Ahead.js
       cp ${../launcher/ChangesPresented.js} ChangesPresented.js
       cp ${../launcher/Collector.js} Collector.js
       cp ${../launcher/DrawerSaid.js} DrawerSaid.js
