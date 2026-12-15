@@ -13,6 +13,9 @@ What `../facts.rs` keeps apart from itself for its length:
   since when, as the system's two files say them, the same of the
   harness its sessions start under, as the build its profile names
   says it, and how another machine's node reads either.
+- `declares.rs`: what a machine declares of itself, as another
+  machine's node reads it off the machine's record, and which such
+  word is passed on to no reader.
 - `hardware.rs`: what a machine is made of beyond its processor: its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as

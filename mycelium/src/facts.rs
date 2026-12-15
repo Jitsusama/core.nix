@@ -21,6 +21,7 @@ use crate::within;
 mod attended;
 mod booted;
 mod built_from;
+mod declares;
 mod hardware;
 mod keeps_unattended;
 mod kit;
@@ -355,7 +356,8 @@ pub struct Machine {
     /// nobody keeps one.
     pub room: Option<Room>,
     /// What its configuration says of it, or unknown where it says
-    /// nothing.
+    /// nothing or what [`declares::heard`] passes on to no reader.
+    #[serde(default, deserialize_with = "declares::heard")]
     pub declared: Option<Declared>,
     /// Whether its node answered that it declares nothing of itself, as
     /// one whose declaration was taken away does, where `declared` is
@@ -366,10 +368,8 @@ pub struct Machine {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub declares_nothing: bool,
     /// Whether each network its configuration probes answered when its
-    /// node last probed, by name; a network not in it is unknown. As
-    /// another node said it, only what names a network with a yes or
-    /// a no is kept, and no other shape costs the record
-    /// ([`reached::deserialize`]).
+    /// node last probed, by name; a network not in it is unknown. Read
+    /// off another node's word by [`reached::deserialize`].
     #[serde(default, with = "reached", skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
     /// The machines that tell it their sessions themselves and are in

@@ -182,8 +182,9 @@ function readFact(place: Place): Fact | undefined {
 /**
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
- * model, address and who read it; one away, when it was last on, in the kit's own age words, or nothing
- * where it was never seen on, and neither model nor address, whatever its place holds.
+ * model, address and that eero read it, where eero's reading has a moment; one away, when it
+ * was last on, in the kit's own age words, or nothing where it was never seen on, and neither
+ * model, address nor reading, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
   const { is } = place;
@@ -222,22 +223,37 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 }
 
 /**
- * A device in the house: its drawing, name, what it's doing and when it was read. A console
- * away has no entry on the network to lead to, so it offers no way there, and one never seen
- * on holds nothing at all, so its row says nothing of opening.
+ * What a device holds once open: its controls, its facts and its way to the network, where a
+ * console away has no entry to lead to. One never seen on holds nothing at all.
  */
-function placeNode(place: Place, drawing: Drawing): string {
-  const said = placeSaid(place);
-  const drawn = drawingOf(place, said);
+function placeHeld(place: Place, drawing: Drawing): string {
   const away = place.is.kind === "console" && !place.is.on;
-  const empty = away && place.is.kind === "console" && place.is.lastOn === undefined;
-  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
-  const inside = (): string =>
+  return (
     controlsOf(drawing.house, place)
       .map((each) => controlNode(each, drawing.shown))
       .join("") +
     placeFacts(place, drawing.now) +
-    (away ? "" : ways(drawing.house, place));
+    (away ? "" : ways(drawing.house, place))
+  );
+}
+
+/** Whether the device `place` holds anything to open, in `house` at `now`. */
+function opens(house: House, place: Place, now: number): boolean {
+  return placeHeld(place, { house, now, shown: { path: [] } }) !== "";
+}
+
+/**
+ * A device in the house: its drawing, name, what it's doing and when it was read, once that is
+ * past a moment, as a live page is fresh unless it says otherwise. One that holds nothing says
+ * nothing of opening.
+ */
+function placeNode(place: Place, drawing: Drawing): string {
+  const said = placeSaid(place);
+  const drawn = drawingOf(place, said);
+  const held = placeHeld(place, drawing);
+  const empty = held === "";
+  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now, "aged");
+  const inside = (): string => held;
   return node(
     {
       id: place.id,
@@ -268,4 +284,4 @@ function outline(drawing: Drawing): string {
 }
 
 export type { Drawing, Shown };
-export { outline, UNTOLD, unlinedSaid };
+export { opens, outline, UNTOLD, unlinedSaid };

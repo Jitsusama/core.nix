@@ -2730,7 +2730,9 @@ or launchd, and [`home.nix`][2] the account's.
   held at only where that is the first it asked of its kind,
   beside the silent disk or of it: a step held at a later
   folder or disk, or at one it asked again, leaves a last line
-  that names one that answered. A disk both threads reach
+  that names one that answered; the store's folder, whose disk
+  a step asks several times, is often that first one. A disk
+  both threads reach
   within that second,
   and that never answers, is so left on a plain line: no thread
   is left to warn of it, and the desktop's two minutes are what
@@ -2854,14 +2856,22 @@ or launchd, and [`home.nix`][2] the account's.
   is said as failed where it had been said out, and the
   disk is said as named below its mount whichever. An image
   that can't be looked up is said, and backs nothing the
-  guard counts. So are the looks it makes beside its
-  watch, each through the one door (`Guard::lies`): the
+  guard counts. Held as
+  out the same way are the looks it makes beside its watch,
+  each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
   its dedupe are judged, the disk an account's collecting pass
   is asked for, the disk of each folder a pass is told at work
-  on before its survey, the disks of the guard's state and of
-  a resting pass's folder as its probe is made, and the disk
-  of each path the machine's guard says it collects on. The
+  on before its survey until one lies on a watched disk, on
+  Linux the disk of the guard's state and then of a resting
+  pass's folder as its probe is made, and the disk of each
+  path the machine's guard says it collects on. Each is named
+  in the guard's lines as it is, so the machine's guard
+  refuses a collect for a path a line can't say so, one that
+  isn't UTF-8 or holds a control character. That path is first
+  looked up on the thread that answers the socket, held as out
+  by nothing: one that never answers there holds every asker's
+  answer and no step. The
   walk of the files a writer has open, each looked up where
   it lies, is held once for the walk, as a lookup of the
   folder of its files (`Running::open_on`): made as a writer

@@ -138,13 +138,6 @@ fn backed_by(
     Ok((backing != device).then_some(backing))
 }
 
-/// Whether a line may say `path` as it stands: a name that holds
-/// a line break, or bytes that are no text, would write a line of
-/// its own into the guard's log.
-fn sayable(path: &Path) -> bool {
-    (path.to_str()).is_some_and(|name| !name.chars().any(char::is_control))
-}
-
 /// Where the filesystem holding the folder `real`, the pool
 /// `device`, is mounted: the highest directory above it still on
 /// that pool as `lookup` says each, which is how a person knows the
@@ -163,9 +156,10 @@ fn mounted(real: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) 
 
 impl Guard {
     /// The pool `path` lies on, as the step's thread looks it up
-    /// wherever it does beside its first look of a folder: held
-    /// as out for as long as the look is, as that one and the
-    /// step's measures are. A look that won't answer holds the
+    /// at each look the guide lists as held beside a folder's
+    /// first: held as out for as long as the look is, as that one
+    /// and the step's measures are. The looks it lists as held by
+    /// nothing ask the machine themselves. A look that won't answer holds the
     /// step where it is made, and held as out by nothing, the
     /// heartbeat's thread stamped the status of a guard that did
     /// nothing.
@@ -186,7 +180,7 @@ impl Guard {
     ///
     /// The folder is its own disk's name where its links can't
     /// be followed, where they lead to a name no line may say
-    /// (`sayable`), and where what they lead to isn't found on
+    /// (`crate::sayable`), and where what they lead to isn't found on
     /// the disk: links followed twice may lead to two places,
     /// and a walk up from the second names the disk by a
     /// directory of another. A look above that fails ends the
@@ -206,7 +200,7 @@ impl Guard {
             })
         });
         let found = |real: &PathBuf| {
-            sayable(real) && (real == path || self.lies(real).is_ok_and(|on| on == device))
+            crate::sayable(real) && (real == path || self.lies(real).is_ok_and(|on| on == device))
         };
         let Some(real) = real.ok().filter(found) else {
             return (path.to_owned(), backing);
@@ -638,7 +632,7 @@ mod tests {
         drop(guard.garbage_offers(&tick));
         drop(guard.collect(&tick, home.path(), Band::Filling));
         guard.min_free = Some((0.0, Some(1), 0));
-        let floored = guard.nix_floor().is_some();
+        guard.nix_floor();
         let alone = took();
         drop(guard.probe(home.path()));
         let probed = took();
@@ -647,17 +641,19 @@ mod tests {
             dedupe: Dedupe::default(),
             boot: home.path().join("boot"),
         });
-        let stored = guard.store().is_some();
+        guard.store();
         guard.dedupe(&tick, false, false).unwrap();
         let systems = took();
         // The machine's guard, which answers one asker that the
-        // home is collected on.
+        // home is collected on. It is joined by nothing: a beat
+        // that asked it nothing fails by the looks below, where a
+        // join waited on that asker without end.
         let socket = home.path().join("socket");
         let listener = UnixListener::bind(&socket).unwrap();
         let collects = Reply::Collects(vec![home.path().to_owned()]);
         let mut collects = serde_json::to_vec(&collects).unwrap();
         collects.push(b'\n');
-        let answering = std::thread::spawn(move || {
+        std::thread::spawn(move || {
             let (mut asker, _) = listener.accept().unwrap();
             BufReader::new(&asker)
                 .read_line(&mut String::new())
@@ -668,7 +664,6 @@ mod tests {
         let nowhere = watched_at("/one", Band::Healthy, None);
         guard.watched.insert(1, nowhere);
         guard.heartbeat();
-        answering.join().unwrap();
         let held = |folders: &[&Path]| -> Vec<(PathBuf, bool)> {
             let held = |folder: &&Path| (folder.to_path_buf(), true);
             folders.iter().map(held).collect()
@@ -677,9 +672,8 @@ mod tests {
         let resting = [state.as_path(), home];
         let resting = &resting[..if cfg!(target_os = "linux") { 2 } else { 0 }];
         assert_eq!(
-            (floored == stored, alone, probed, systems, took()),
+            (alone, probed, systems, took()),
             (
-                true,
                 held(&[&store, &store, home, &store]),
                 held(resting),
                 held(&[&store, &store]),

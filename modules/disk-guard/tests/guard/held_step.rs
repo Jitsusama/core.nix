@@ -388,11 +388,11 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
         said.len() == 2
             && out.is_some()
             && out == failed
-            && out.is_some_and(|path| !path.ends_with("/scratch"))
+            && out.is_some_and(|path| Path::new(&path).parent() == above.parent())
             && said[1].ends_with(": stale"),
         "a directory above a disk first watched, found out by two heartbeats and \
          then failing, wasn't warned of once as out and once as having failed its \
-         lookup, with why, each naming that directory and not the folder: {said:?}"
+         lookup, with why, each naming the directory above the folder: {said:?}"
     );
 }
 
