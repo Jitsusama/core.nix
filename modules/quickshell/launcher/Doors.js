@@ -95,6 +95,23 @@ function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
 }
 
+// What a row of AI Spend is among its budgets, read of `row` as served
+// under `key`: the name spend-watch keys a budget with
+// (`row:<place>:budget:<name>`) for one that stands under the row holding
+// the budgets (`row:<place>:budgets`), "" for that row itself, and null
+// for any other, an allowance behind a budget among them, which stands
+// under its budget, and the whole's row beside them, which is no budget.
+function budgetOf(row, key) {
+    const parent = String(row?.parent ?? "");
+    const said = String(key ?? "");
+    if (parent === "") {
+        return said.endsWith(":budgets") ? "" : null;
+    }
+    const lead = `${parent.slice(0, -1)}:`;
+    const names = parent.endsWith(":budgets") && said.startsWith(lead);
+    return names && said.length > lead.length ? said.slice(lead.length) : null;
+}
+
 // A folder without the slashes it ends on, which name no other folder:
 // counted off its end, since a pattern for them is tried from every
 // slash of a run and the path is one a session's own record says.

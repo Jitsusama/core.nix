@@ -26,7 +26,8 @@
   shape; a branch in Code that another tree has out holds Its Cell after its switch, for
   the one cell on this machine, running or parked, whose folder is that tree as git
   names it, listed alike for Return and for Tab, and none where no cell or two work
-  there, the one there is on another machine or in a folder over or under it; a press that reaches no row of Agents goes nowhere, keeps no way back, says
+  there, the one there is on another machine or in a folder over or under it;
+  a press that reaches no row of Agents goes nowhere, keeps no way back, says
   Agents is unread and answers that it went nowhere, a door followed and a door's Return
   too; Code lists the repository he is in again by Agents' answer alone, and
   only where its door says something else than it was listed saying; a shut launcher
@@ -39,5 +40,12 @@
   that forgets none telling Code nothing, and out of Code the moment dropped with its
   door kept; and Machine's Cells, once an opening found cells here, stands
   unread wherever the launcher is, marked as found by its place
-  alone, and says its row again only in Machine by that opening's own answer
+  alone, and says its row again only in Machine by that opening's own answer; and a
+  budget's cells are watched only inside AI Spend's Budgets, each budget it lists and
+  nothing else behind it, a budget live cells draw on holding Cells last under a gap,
+  listed alike for Return and for Tab, which says their line and opens them under Cells
+  called as the budget's row is, and is stepped into for it though its own acts lie on
+  its row, one none draws on holding its own alone, a row made before the answers told
+  as they come, AI Spend told only as a door comes, goes or says something else, and out
+  of Budgets a door an answer found standing unread
 ''
