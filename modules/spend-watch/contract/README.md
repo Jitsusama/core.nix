@@ -151,6 +151,10 @@ left out.
 
 ## The Collection on Hold
 
+- `collection/`: what a spend-watch on hold writes as its collection,
+  whole, one example under a config that rents machines and one under a
+  config that rents none.
+
 The two examples under `collection/` are no feed's. They hold what a
 spend-watch on hold writes as `collection.json`, while a newer one keeps
 the history: `hold-renting.json` under a config that rents machines, where
