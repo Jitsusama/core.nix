@@ -1,4 +1,6 @@
 //! A TV's apps as net finds, orders and says them, with no TV reached.
+//! Long because those three share one made-up TV and its helpers, which
+//! screen_tests.rs borrows too; how a look spends its asks is there.
 
 use std::collections::HashSet;
 use std::io;
@@ -325,6 +327,12 @@ fn a_screen_is_asked_of_the_last_looks_apps_first_then_of_the_tvs_own() {
         (Some("c"), vec!["b", "c"]),
         "a look while the same app is on screen asks more than the last look's apps"
     );
+    // The apps it doesn't ask, `a` and `d`, it answered as apps at the look before.
+    assert_eq!(
+        second.has,
+        its_apps(),
+        "a look while the same app is on screen lost what the last look answered"
+    );
     *shown.lock().expect("the screen was kept") = "d";
     let third = looked(&ids, &second, AMPLE, &ask).expect("the TV answered");
     assert_eq!(
@@ -542,6 +550,12 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
     );
     let names: Vec<&str> = tvs[0].apps.iter().map(|app| app.name.as_str()).collect();
     assert_eq!(names, ["Netflix"], "its apps weren't named");
+}
+
+#[test]
+fn a_tvs_apps_are_those_its_look_answered_as_apps_and_not_its_asks_held() {
+    let (mut screens, mut tvs) = (Screens::default(), [on()]);
+    // Netflix's ask is held to make again; YouTube answered as an app.
     let ids = ["3201907018807", "111299001912"].map(str::to_owned);
     let held = Screen {
         installed: Some(ids.to_vec()),
@@ -549,7 +563,8 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
         ..Screen::default()
     };
     screens.look(&mut tvs, false, |_, _| Ok(held.clone()));
-    assert_eq!(tvs[0].apps, named(&ids[1..]), "an unheard ask was named");
+    let names: Vec<&str> = tvs[0].apps.iter().map(|app| app.name.as_str()).collect();
+    assert_eq!(names, ["YouTube"], "an unheard ask was named");
 }
 
 #[test]
