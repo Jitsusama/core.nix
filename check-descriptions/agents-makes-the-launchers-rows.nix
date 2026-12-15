@@ -238,9 +238,10 @@
   a network's and a machine's cells' spend summed by the hour, the week and the month
   and said as its today is, the month unread over a cell the watch's book doesn't
   name unless that book says it names the month's spenders, a heartbeat vouches
-  for the watch, and the cell runs on the watch's own machine and began over ten
-  minutes ago, a machine's rent today and this month said as a floor where
-  spend-watch says minutes of that span counted nothing, a cell's
+  for the watch, and the cell runs on the watch's own machine and began fifteen
+  minutes ago or longer by its host's opening of it where a host holds it, a
+  machine's rent today and this month said as a floor unless spend-watch says
+  under a minute of that span went uncounted, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read

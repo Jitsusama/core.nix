@@ -807,11 +807,17 @@ It adds nothing to Month only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
-the cell runs on the watch's own machine, and it began over ten
-minutes ago. While the page holds any other cell the watch doesn't
+the cell runs on the watch's own machine, and it began fifteen
+minutes ago or longer, which is past the oldest a collection can be
+under such a heartbeat. A conversation held in pi's host began when
+the host opened it (`hosted.openedAt`), any other when its own process
+did (`owner.startedAt`); one that says neither is trusted of nothing.
+A session carried in brings its file, so the watch reads its month
+from the start. While the page holds any other cell the watch doesn't
 name, Month says "…": the watch doesn't say which other machines' logs
 it is brought or how lately, and a sum short of a cell is never the
-whole.
+whole. A cell's own page trusts nothing of this: its Month stays "…"
+while the book doesn't name it.
 Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
@@ -841,8 +847,9 @@ short and it isn't withheld, so under a floor or under "…" for one too
 small to say, saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
 This Month (`spend:rent-month`), each as rent sums it, so
 short by what the rate leaves out where the Note stands, and a floor
-("about $41+") where spend-watch's `rent.uncounted` says a minute or
-more of that span was counted by nothing, as the part's own today is,
+("about $41+") unless spend-watch's `rent.uncounted` says under a
+minute of that span went uncounted, a key left out or no count being a
+floor too, as the part's own today is,
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then This Hour, Week and
 Month, as a network's page says them of its cells; then its costliest

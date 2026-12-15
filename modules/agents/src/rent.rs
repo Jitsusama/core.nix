@@ -139,15 +139,17 @@ impl<'a> Rent<'a> {
         })
     }
 
-    /// Whether spend-watch says minutes of `span`, `today` or `month`,
-    /// up to its last sample were counted by nothing (`uncounted`):
-    /// what a machine cost over it is then a floor. A key left out
-    /// proves nothing, since a build from before the key writes none.
+    /// Whether what a machine cost over `span`, `today` or `month`,
+    /// is a floor: every figure but one spend-watch says is whole, by
+    /// counting under a minute of the span up to its last sample that
+    /// lies in no span counted (`uncounted`, in minutes, which it
+    /// writes as a decimal). A key left out, as a build from before
+    /// the key leaves it, and one that is no count, is a floor of
+    /// unknown size, as the watch's own words say it.
     #[must_use]
     pub fn short(&self, span: &str) -> bool {
-        self.0["uncounted"][span]
-            .as_u64()
-            .is_some_and(|minutes| minutes >= 1)
+        let minutes = self.0["uncounted"][span].as_f64();
+        !minutes.is_some_and(|minutes| minutes < 1.0)
     }
 
     /// Whether spend-watch says the whole's rate leaves out something

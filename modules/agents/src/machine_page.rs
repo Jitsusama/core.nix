@@ -997,7 +997,8 @@ mod tests {
     }
 
     // B3QV1X, 15 December: most of it is known and some is not, so a
-    // floor, where spend-watch says minutes of the span counted nothing.
+    // floor, unless spend-watch says under a minute of the span went
+    // uncounted.
     #[test]
     fn rent_over_a_span_short_of_minutes_is_said_as_a_floor() {
         let read = Read::new();
@@ -1018,18 +1019,29 @@ mod tests {
             json!("about $311"),
             json!("about $41 today"),
         ];
+        let floors = [
+            json!("about $41+"),
+            json!("about $311+"),
+            json!("about $41+ today"),
+        ];
+        for (why, uncounted) in [
+            ("a watch from before the key", Value::Null),
+            (
+                "minutes that are no count",
+                json!({"today": "0", "month": []}),
+            ),
+            ("a count that names neither span", json!(0)),
+        ] {
+            assert_eq!(said(uncounted), floors, "{why} says a floor of both");
+        }
+        for whole in [
+            json!({"today": 0, "month": 0}),
+            json!({"today": 0.9, "month": 0.0}),
+        ] {
+            assert_eq!(said(whole), bare, "under a minute uncounted is whole");
+        }
         assert_eq!(
-            said(Value::Null),
-            bare,
-            "a watch from before the key says no floor"
-        );
-        assert_eq!(
-            said(json!({"today": 0, "month": 0})),
-            bare,
-            "nor does one that counted every minute"
-        );
-        assert_eq!(
-            said(json!({"today": 1, "month": 0})),
+            said(json!({"today": 1.0, "month": 0.0})),
             [
                 json!("about $41+"),
                 json!("about $311"),
@@ -1038,7 +1050,7 @@ mod tests {
             "a day short of a minute is a floor on its row and on the part, the month bare"
         );
         assert_eq!(
-            said(json!({"today": 0, "month": 4_000})),
+            said(json!({"today": 0.0, "month": 4_000.0})),
             [
                 json!("about $41"),
                 json!("about $311+"),

@@ -197,7 +197,7 @@ impl Watch {
     /// and vouched for by nothing.
     #[must_use]
     pub fn vouched(&self) -> bool {
-        !matches!(self.found, Found::Unlooked | Found::Absent) && !self.stopped
+        matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
     }
 
     /// The collection a stopped watch left, held back from `show`:
@@ -279,6 +279,23 @@ mod tests {
             [(false, false), (true, false), (true, true), (false, false)],
             "none before a look; a look that found no status shows the collection and \
              vouches for nothing; a heartbeat of now vouches, and one gone silent doesn't"
+        );
+        let later = |first: Option<Value>, second: Option<Value>| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(first.as_ref(), first.is_some(), (started, NOON));
+            watch.beat(second.as_ref(), second.is_some(), (started, NOON));
+            let _ = watch.show(&mut shown, started);
+            watch.vouched()
+        };
+        assert_eq!(
+            [
+                later(None, Some(status(0.0))),
+                later(Some(status(0.0)), None),
+            ],
+            [true, false],
+            "a status that lands after a look found none vouches, and one gone since \
+             the first look vouches for nothing"
         );
     }
 
