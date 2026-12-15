@@ -52,6 +52,13 @@ that can't be read, or that it answers with no list in it, ends the run at
   says no time; `--only` still moves one it names.
 - **It asks no session a third time inside an hour**, by the askings it
   keeps in its state folder; a later run asks one passed over.
+- **It asks a carry again for one refusal only.** The machine left may hear
+  that the landing machine was given the quest a moment after that machine
+  holds it, and a node that doesn't take its maker's asking for that word
+  refuses the carry until it has, its session told nothing. That refusal,
+  naming the machine and the quest asked, is asked again each two seconds,
+  sixteen at the most, as one asking of the session; any other ends that
+  session's asking at once, said whole.
 - **It leaves at most one carry in doubt.** A carry not read back whole
   stops the run, which says which session and ends 1.
 - **It takes neither machine on trust.** Both must be ready and say

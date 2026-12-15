@@ -12,6 +12,8 @@
   refused at 77 with what the asker can do and a word it doesn't take at 64, each before
   anything is asked; a list that can't be read, or that the node answers with no list in it,
   ends the run at 69 with its count said; no session is asked a third time inside an
-  hour; a refusal is said whole, with no control character; and the command built from
+  hour; a carry refused because the machine left hasn't heard that its quest was given is
+  asked again each two seconds, sixteen at the most, and no other refusal is; a refusal is
+  said whole, with no control character; and the command built from
   the file answers its help
 ''
