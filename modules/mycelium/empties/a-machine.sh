@@ -527,14 +527,25 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		break
 	fi
 	say "gives $quest to $to for $address"
+	# The giving's answer is what it prints, read apart from what it
+	# says beside it: after its answer it says what of the quest's
+	# scratch stays here, and that is no word of whether the quest is
+	# held. What it says beside is said on, and a refusal ends on it.
+	mkdir -p "$state"
+	beside=$(mktemp "$state/given.XXXXXX")
 	gave=0
 	given=$("${asks[@]}" share "$quest" --to "$to" --for-a-session --wait --within 120 \
-		2>&1 </dev/null) || gave=$?
-	said=$(last_of "$given")
+		2>"$beside" </dev/null) || gave=$?
+	noted=$(<"$beside")
+	rm -f "$beside"
 	if ((gave != 0)); then
-		pass "$address" "$quest" "its quest wasn't given to $to: $said"
+		pass "$address" "$quest" "its quest wasn't given to $to: $(last_of "${noted:-$given}")"
 		continue
 	fi
+	if [[ -n "$noted" ]]; then
+		jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
+	fi
+	said=$(last_of "$given")
 	held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
 	if [[ "$held" != true ]]; then
 		pass "$address" "$quest" "$to doesn't say it holds its quest: $said"
