@@ -34,7 +34,11 @@ impl<S: Store> Shared<S> {
             .map_err(|error| error.to_string())
             .and_then(|read| read.map_err(|error| error.to_string()))
             .map_err(|error| {
-                format!("the carries kept here can't be read ({error}), so what moved lately can't be told")
+                format!(
+                    "the carries kept on {} can't be read ({error}), so what moved lately \
+                     can't be told",
+                    self.machine
+                )
             })
     }
 }

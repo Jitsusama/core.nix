@@ -18823,8 +18823,8 @@ impl<S: Store> Shared<S> {
         if self.starts.stopped() {
             return Err(format!(
                 "the person stopped agents starting sessions, or whether they did can't be \
-                 told, and the start that carries {address} on is {}'s as an agent, so it \
-                 isn't carried and still runs here",
+                 told, and the start that carries {address} on is {0}'s as an agent, so it \
+                 isn't carried and still runs on {0}",
                 self.machine
             ));
         }
@@ -20104,7 +20104,12 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter(|one| one.machine == self.machine && stands(one))
             .find(|one| easing::id(one) == session)
-            .ok_or_else(|| format!("{session} no longer runs here, so it isn't carried"))?;
+            .ok_or_else(|| {
+                format!(
+                    "{session} no longer runs on {}, so it isn't carried",
+                    self.machine
+                )
+            })?;
         let said = serde_json::json!({
             "act": "ordered-carry", "to": chosen.to, "why": chosen.why,
         });
