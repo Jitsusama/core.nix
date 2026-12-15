@@ -35,6 +35,8 @@ use crate::cells::{self, Cell};
 use crate::door;
 use crate::window::{By, Window};
 
+mod said;
+
 /// What the line says, beside the cell being opened, of a cell no
 /// key of his in this window asked for.
 const ASKED: &str = "asked from outside";
@@ -47,8 +49,7 @@ impl<Out: Write> Window<Out> {
     pub(in crate::window) fn asked_from_outside(&mut self, asked: &door::Outside) {
         match asked {
             door::Outside::Show(asked) => self.asked_to_show(asked),
-            // Let go unheard: the window says no line yet.
-            door::Outside::Say(_) => {}
+            door::Outside::Say(line) => self.says_from_outside(line),
         }
     }
 
