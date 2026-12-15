@@ -274,7 +274,9 @@ reader.
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
   it rather than the system's; one given a name it refuses ending on
-  that, having said and made nothing of where its holds are kept
+  that, having said and made nothing of where its holds are kept; and
+  one whose environment sets its account's folders to nothing recording
+  the name under its home and making nothing where it was started
 - `names_refused.rs`: `mycelium cells` and `mycelium networks` asked
   for a name nothing goes by, or several do, and `mycelium attach`
   for a name no cell goes by, against a stand-in node by a worker

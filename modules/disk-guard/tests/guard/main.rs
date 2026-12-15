@@ -198,6 +198,8 @@ mod waiting;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]
+mod weighed;
+#[cfg(target_os = "linux")]
 mod wont_run;
 mod words;
 mod workspaces;

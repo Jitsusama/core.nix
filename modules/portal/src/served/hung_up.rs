@@ -5,19 +5,20 @@
 //! unread would have a line written across his window.
 
 use std::io;
+use std::sync::Arc;
 
 use crate::journal::Journal;
 
 /// What takes the library's lines and says each whole one to the
 /// journal, holding a part of one until its end comes.
 pub(super) struct HungUp {
-    journal: Journal,
+    journal: Arc<Journal>,
     part: Vec<u8>,
 }
 
 impl HungUp {
     /// Says each line to `journal`.
-    pub(super) const fn to(journal: Journal) -> Self {
+    pub(super) const fn to(journal: Arc<Journal>) -> Self {
         let part = Vec::new();
         Self { journal, part }
     }

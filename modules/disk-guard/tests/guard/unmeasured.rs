@@ -137,17 +137,7 @@ fn told(status: &serde_json::Value) -> [bool; 3] {
 fn forecasts_about(
     unmeasured: impl FnOnce(&mut Guard, f64),
 ) -> (serde_json::Value, serde_json::Value) {
-    forecasts_from(wall(), unmeasured)
-}
-
-/// As [`forecasts_about`], with the steps' clock begun at `start`: a
-/// beat reads the clock itself, so a `start` hours behind makes each
-/// step older than any beat however long the case takes.
-fn forecasts_from(
-    start: f64,
-    unmeasured: impl FnOnce(&mut Guard, f64),
-) -> (serde_json::Value, serde_json::Value) {
-    let home = Home::new();
+    let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
     for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
         free.store(found, Ordering::Relaxed);
@@ -419,7 +409,7 @@ fn unmeasured_at_a_beat() -> (Home, Guard, Arc<AtomicU64>, f64) {
 
 /// What a status says of its first disk: its free bytes, since when it
 /// is unmeasured and why.
-fn held(status: &serde_json::Value) -> (Option<u64>, Option<f64>, Option<String>) {
+pub(crate) fn held(status: &serde_json::Value) -> (Option<u64>, Option<f64>, Option<String>) {
     let disk = &status["filesystems"][0];
     let why = disk["unmeasured"]["why"].as_str().map(str::to_owned);
     (
@@ -537,36 +527,25 @@ fn fills(status: &serde_json::Value) -> (serde_json::Value, serde_json::Value) {
 // makes, took what was set aside with it.
 #[test]
 fn a_step_that_writes_between_two_beats_keeps_the_fill_a_failed_beat_set_aside() {
-    let reads_at_a_beat_after = |start: f64, stepped: fn(&mut Guard)| {
-        let (measured, after) = forecasts_from(start, |guard, start| {
-            guard.beating()();
-            stepped(guard);
-            guard.step(&after(start, 805.0), &CALM).unwrap();
-            guard.measure_with(Arc::new(|_| Ok(room(23))));
-            guard.beating()();
-        });
-        (told(&after), fills(&after) == fills(&measured))
-    };
-    // A step that can't measure either, and one that began an hour
-    // before the beat failed and measures: it keeps the beat's word.
-    let failing = reads_at_a_beat_after(wall(), |_| {});
-    let older = reads_at_a_beat_after(wall() - 3600.0, |guard| {
+    let (measured, after) = forecasts_about(|guard, start| {
+        guard.beating()();
+        guard.step(&after(start, 805.0), &CALM).unwrap();
         guard.measure_with(Arc::new(|_| Ok(room(23))));
+        guard.beating()();
     });
     assert_eq!(
-        (failing, older),
-        (([true; 3], true), ([true; 3], true)),
+        (told(&after), fills(&after)),
+        ([true; 3], fills(&measured)),
         "a beat that measured a disk again doesn't tell its fill and forecasts as \
-         before, where a step wrote since the beat that couldn't: one that couldn't \
-         measure either, then one older than that beat"
+         before, where a step that couldn't measure either wrote since the beat that \
+         couldn't: {measured} then {after}"
     );
 }
 
-// The fill set aside is one disk's, over its last two hours: said
-// of whatever answers at the path, or after an outage longer than
-// that, it is a forecast of something nobody measured.
+// The fill set aside is one disk's: said of whatever answers at the
+// path, it is a forecast of something nobody measured.
 #[test]
-fn a_fill_set_aside_isnt_said_of_another_disk_or_after_longer_than_it_is_taken_over() {
+fn a_fill_set_aside_isnt_said_of_another_disk() {
     let (_, another) = forecasts_about(|guard, _| {
         guard.beating()();
         let twice = disk_guard::band::Space {
@@ -576,32 +555,21 @@ fn a_fill_set_aside_isnt_said_of_another_disk_or_after_longer_than_it_is_taken_o
         guard.measure_with(Arc::new(move |_| Ok(twice)));
         guard.beating()();
     });
-    // Three hours behind the beats, the step's failure dates the
-    // outage from nearly three hours before the beat that measures.
-    let (_, late) = forecasts_from(wall() - 3.0 * 3600.0, |guard, start| {
-        guard.beating()();
-        guard.step(&after(start, 805.0), &CALM).unwrap();
-        guard.measure_with(Arc::new(|_| Ok(room(23))));
-        guard.beating()();
-    });
-    let unmeasured = |status: &serde_json::Value| !status["filesystems"][0]["unmeasured"].is_null();
     assert_eq!(
         (
-            (told(&another), unmeasured(&another)),
-            (told(&late), unmeasured(&late))
+            told(&another),
+            another["filesystems"][0]["unmeasured"].is_null()
         ),
-        (([false; 3], false), ([false; 3], false)),
+        ([false; 3], true),
         "a beat that measured again left the disk unmeasured, or said the fill set \
-         aside of a disk twice the size, or after an outage of nearly three hours: \
-         {another} then {late}"
+         aside of a disk twice the size: {another}"
     );
 }
 
 /// A guard whose steps measured its disk from `start` and whose beat
 /// then couldn't, with its home and the room a measure finds. A beat
-/// reads the clock itself, so a `start` an hour ahead makes every
-/// step's measure the newer of the two however long the case takes,
-/// and one an hour behind the older.
+/// reads the clock itself, so a `start` an hour ahead tells a step's
+/// time from a beat's in what the status says.
 fn stepped_then_unmeasured_at_a_beat(start: f64) -> (Home, Guard, Arc<AtomicU64>) {
     let home = Home::new();
     let (mut guard, free) = watching(&home);
@@ -655,38 +623,6 @@ fn a_step_that_cant_measure_a_disk_a_beat_couldnt_keeps_since_when() {
         "a step that couldn't measure a disk a beat had said unmeasured moved since \
          when it is, or didn't say why its own measure failed: {}",
         home.status()
-    );
-}
-
-// A step writes again as its pass ends, hours after it measured: by
-// then its measure is older than what the beats found, and written
-// as it stood it said a disk measured that no beat could.
-#[test]
-fn a_step_whose_measure_is_older_than_a_beats_failure_keeps_the_beats_word() {
-    let start = wall() - 3600.0;
-    let (home, mut guard, free) = stepped_then_unmeasured_at_a_beat(start);
-    let beaten = home.status();
-    let beat = held(&beaten);
-    // Healthy by the step's measure, and nearly full by the beats'.
-    free.store(60, Ordering::Relaxed);
-    guard.step(&after(start, 10.0), &CALM).unwrap();
-    let status = home.status();
-    let says = " can't be measured; it was nearly full, with 10.0 MiB free when last measured.";
-    let ends = |said: &serde_json::Value| said.as_str().is_some_and(|said| said.ends_with(says));
-    let sized = |status: &serde_json::Value| {
-        let disk = &status["filesystems"][0];
-        ["band", "size", "used"].map(|key| disk[key].clone())
-    };
-    assert_eq!(
-        (
-            beat.1.is_some(),
-            held(&status),
-            sized(&status),
-            ends(&status["filesystems"][0]["says"]) && ends(&status["says"])
-        ),
-        (true, beat, sized(&beaten), true),
-        "a step that measured before a beat couldn't wrote the disk as measured, or \
-         not as the beat said it, in its sentence and the machine's: {status}"
     );
 }
 

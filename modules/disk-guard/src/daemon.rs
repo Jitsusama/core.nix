@@ -61,7 +61,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
-pub use unmeasured::Unmeasured;
+pub use unmeasured::{Moment, Unmeasured};
 
 /// What the machine is doing, read by the caller each step.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,6 +106,10 @@ struct Watched {
     /// as short of room as it was before the pass, and the status
     /// says the disk as last measured, and not nothing.
     left: Option<(Space, Band)>,
+    /// The measure that last read its room, a step's or the last
+    /// one a pass made: what the status says of it is weighed by
+    /// this against what a beat found since.
+    read: Moment,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: unmeasured::Failing,
     /// The folders found on it at the last step, or held then to lie

@@ -40,6 +40,10 @@ terminal-kit = { path = "../terminal-kit" }
 # language its waits are read from (../keys/language.toml).
 toml = "0.8"
 unicode-width = "0.2"
+# Who asked a show at the window's own socket, by the kernel's word, and
+# what a pi session's command carries: the one reading the ostioles
+# daemon shares, so a session's ask is told one thing wherever it asked.
+who-asked = { path = "../who-asked" }
 
 [dev-dependencies]
 # One who asks the window's own socket, as any daemon's is asked.
