@@ -8,5 +8,11 @@ What `../ease.rs` keeps apart from itself for its length:
   and its keeping, so they are among that file's
   (`../easing/tests/empties.rs`).
 
+- `screens.rs`: the last screens of the machines a carried session
+  may go to, by what each last said of itself: one that hasn't said
+  its room lately and one being emptied each take none. Their cases go
+  through the whole look, so they are among `../ease.rs`'s and
+  `tests/`'s.
+
 `tests/` holds the cases of `../ease.rs` kept apart from it, as
 modules of its tests, since that file is long and takes no line more.

@@ -51,6 +51,7 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 pub(super) mod empties;
+mod screens;
 
 /// How long the readings must say a machine is over by its own pressure
 /// before it eases itself, through lone readings saying otherwise
@@ -1293,7 +1294,7 @@ fn carried(
     // hasn't said its room lately or is being emptied.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
-    let peers = heard_and_staying(peers, &mut left_out, now);
+    let peers = screens::heard_and_staying(peers, &mut left_out, now);
     // One it chose within the day and was handed all the same is
     // chosen by none, and said nothing of beside the rest, as one it
     // was never handed is.
@@ -1406,7 +1407,7 @@ fn carried(
 /// ([`off_the_persons_own`]): where no cloud ground and no worker
 /// takes the session, nothing is carried, however much room one of
 /// theirs has. Nor is one unheard, or cordoned and refusing by
-/// nothing ([`heard_and_staying`]). Cloud ground that takes it goes before any
+/// nothing ([`screens::heard_and_staying`]). Cloud ground that takes it goes before any
 /// worker, saturated or over a limit though it be, and is said to take
 /// it as it stands ([`unclear`]).
 /// Placement keeps work that names
@@ -1472,7 +1473,7 @@ impl Taker {
 
 /// Where placement ranks `one`, best first, as placement's own tiers
 /// do among machines heard lately, as each weighed here is
-/// ([`heard_and_staying`]): within its limits, then over a limit, then
+/// ([`screens::heard_and_staying`]): within its limits, then over a limit, then
 /// saturated.
 const fn tier(one: &placement::Judgement) -> u8 {
     match (one.saturated, one.over) {
@@ -1519,7 +1520,7 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 /// then by name, with how placement judged it. None of them is unheard,
 /// and one cordoned is among them only where it refuses outright, so
 /// none placement would order by its cordon takes the work
-/// ([`heard_and_staying`]). Why each that doesn't take it doesn't is
+/// ([`screens::heard_and_staying`]). Why each that doesn't take it doesn't is
 /// added to `refused`.
 fn best_alone(
     work: &Work,
@@ -1712,51 +1713,6 @@ fn off_the_persons_own(
                 ));
             }
             !theirs
-        })
-        .collect()
-}
-
-/// Those of `peers` that said their room lately, as placement hears a
-/// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`], as `prefer_not`, on a machine that
-/// refuses by nothing), with why each other is left out added to
-/// `left_out`. A machine that hasn't said its room lately can't show a
-/// start would land there, and one cordoned is being emptied, so a
-/// session carried onto it moves twice: neither takes a session a look
-/// chose, cloud ground or a worker, however idle it last said it was.
-/// One saturated or over a limit still does, said as it stands
-/// ([`unclear`]), since easing is there to load the cloud.
-fn heard_and_staying(
-    peers: Vec<Machine>,
-    left_out: &mut Vec<String>,
-    now: Timestamp,
-) -> Vec<Machine> {
-    // As placement reads the key, and as the balance row says such a
-    // machine: one that would rather not is being emptied, and one
-    // that refuses, by the key or by any other, is refused as any
-    // taint refuses, in the machine's own words, whatever it would
-    // rather not.
-    let cordoned = |machine: &Machine| {
-        use crate::declared::Effect::{Never, PreferNot};
-        let taints = placement::taints(machine);
-        taints
-            .iter()
-            .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
-            && !taints.iter().any(|taint| taint.effect == Never)
-    };
-    peers
-        .into_iter()
-        .filter(|machine| {
-            let why = if !placement::heard(machine, now) {
-                "hasn't said its room lately, so nothing shows a session carried there would \
-                 start"
-            } else if cordoned(machine) {
-                "is cordoned, so being emptied, and a session carried there would move again"
-            } else {
-                return true;
-            };
-            left_out.push(format!("{} {why}", machine.name));
-            false
         })
         .collect()
 }
