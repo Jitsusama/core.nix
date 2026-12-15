@@ -13,14 +13,26 @@ left to itself. The page each case opens comes from column_page.py, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
 
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from column_page import CARD, WORDS, drawing, read
+from column_page import CARD, STYLE, WORDS, drawing, read
+from probe_browser import answered
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 BUTTON = "gap: 8px; padding: 8px 16px; border: 1px solid"
+
+
+def test_the_probe_run_without_seen_js_says_so_and_measures_nothing(desk: Page) -> None:
+    """The probe asks seen.js where each box is laid: run alone it names what it lacks."""
+    alone = (Path(os.environ["WEB_SKILL"]) / "column.js").read_text()
+    found = answered(desk, alone, STYLE, f"<main><p>{WORDS}</p></main>", "")
+    assert found == [
+        "this probe run after seen.js, which measures each box for it: nothing was measured"
+    ], found
 
 
 def test_a_button_or_a_chip_set_in_a_line_is_no_block_of_the_page(desk: Page) -> None:

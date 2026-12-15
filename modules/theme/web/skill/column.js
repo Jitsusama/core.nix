@@ -13,6 +13,11 @@
 // has no column and answers nothing. It ends without a semicolon, since
 // an eval asked for one expression answers nothing for a statement.
 (() => {
+  const seen = globalThis.webSkill;
+  if (typeof seen?.lines !== "function") {
+    return ["this probe run after seen.js, which measures each box for it: nothing was measured"];
+  }
+  const { framed, laid } = seen;
   const page = document;
   const root = page.documentElement;
   if (root.dataset.kind === "interface") {
@@ -34,34 +39,6 @@
   const shown = (element) => element.checkVisibility({ visibilityProperty: true });
   const clipped = (text) => text.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40);
   const quoted = (element) => clipped(element.textContent) || element.localName;
-  // A box as laid out, before any transform, so a part still arriving by
-  // its motion isn't taken for one the layout moved (layout.js). An offset
-  // is told from inside the border of what it is an offset in, so each
-  // such border is added on the way out, the body's apart: a browser
-  // tells what stands in a body from outside its border already.
-  const laid = (element) => {
-    if (!(element instanceof HTMLElement)) {
-      const { x, y, width, height } = element.getBoundingClientRect();
-      return { left: x + scrollX, top: y + scrollY, width, height };
-    }
-    let [left, top] = [0, 0];
-    for (let at = element; at !== null; at = at.offsetParent) {
-      const counted = at === element || at === page.body;
-      left += at.offsetLeft + (counted ? 0 : at.clientLeft);
-      top += at.offsetTop + (counted ? 0 : at.clientTop);
-    }
-    return { left, top, width: element.offsetWidth, height: element.offsetHeight };
-  };
-  const unpainted = ["rgba(0, 0, 0, 0)", "transparent"];
-  const framed = (element) => {
-    const style = look(element);
-    const sides = [style.borderLeftWidth, style.borderRightWidth, style.borderBottomWidth];
-    return (
-      !unpainted.includes(style.backgroundColor) ||
-      style.boxShadow !== "none" ||
-      sides.some((width) => Number.parseFloat(width) > 0)
-    );
-  };
 
   // What a reader opens over the page, a caption, what draws nothing and
   // what is placed out of the page's flow hold no block of its column. A
@@ -80,32 +57,14 @@
     const drawn = shown(element) || style.display === "contents";
     return drawn && !out && !element.matches(apart);
   };
-  // The lines a grid's or a flex box's children sit on, each the children
-  // that stand beside one another, wherever each starts: cards of unlike
-  // heights set on their middles or their feet still share a row, and so
-  // do cells each wrapped in a box with no box of its own.
+  // The lines a grid's or a flex box's children sit on (seen.js), cells
+  // each wrapped in a box with no box of its own counted as the row's.
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const kids = (parent) => [...parent.children].filter(flows);
+  const flat = (nested) => nested.reduce((all, some) => all.concat(some), []);
   const cellsOf = (parent) =>
-    [].concat(
-      ...kids(parent).map((kid) => (look(kid).display === "contents" ? cellsOf(kid) : [kid])),
-    );
-  const linesOf = (parent) => {
-    const lines = [];
-    for (const child of cellsOf(parent)) {
-      const box = laid(child);
-      const [top, bottom] = [box.top, box.top + box.height];
-      const line = lines.find((held) => top < held.bottom - 2 && bottom > held.top + 2);
-      if (line === undefined) {
-        lines.push({ top, bottom, cells: [child] });
-      } else {
-        line.top = Math.min(line.top, top);
-        line.bottom = Math.max(line.bottom, bottom);
-        line.cells.push(child);
-      }
-    }
-    return lines.map((line) => line.cells);
-  };
+    flat(kids(parent).map((kid) => (look(kid).display === "contents" ? cellsOf(kid) : [kid])));
+  const linesOf = (parent) => seen.lines(cellsOf(parent));
   const sideBySide = (element) =>
     laysOut.includes(look(element).display) && linesOf(element).some((cells) => cells.length > 1);
 
@@ -396,8 +355,8 @@
   const inner = "set every block inside it on that column, or across the whole of it";
   const insideOf = (name) => `the column inside ${name} it is in`;
   const rowsOf = (one) => {
-    const lines = linesOf(one.element);
-    const beside = [].concat(...lines.filter((cells) => cells.length > 1));
+    const rows = linesOf(one.element);
+    const beside = flat(rows.filter((cells) => cells.length > 1));
     const tracks = [];
     const scopes = beside.map((cell) => {
       const held = [];
@@ -406,7 +365,7 @@
       return { box: cell, held, where: insideOf("the cell") };
     });
     const stacked = [];
-    const alone = [].concat(...lines.filter((cells) => cells.length === 1));
+    const alone = flat(rows.filter((cells) => cells.length === 1));
     walk(alone, one.frames && holdsMost(one.element), stacked);
     const where = "the column of the blocks stacked with it";
     return [...scopes, { box: one.element, held: stacked, where, tracks }];
