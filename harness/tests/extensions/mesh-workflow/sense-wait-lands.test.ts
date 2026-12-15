@@ -15,15 +15,11 @@ import {
 	FIRST,
 	holding,
 	record,
-	taken,
 	UNIT,
 	useCells,
 } from "./support/sense.ts";
 
 useCells();
-
-/** Let what is already settled run on, as a wait's own callbacks. */
-const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 /** A record that tells how the unit stands and names nothing as changed. */
 const stands = (seq: number) =>
@@ -41,8 +37,8 @@ const stands = (seq: number) =>
 
 describe("a wait for word, as another machine takes it up", () => {
 	it("leaves when it ends, its cell and its own senses, and nothing its node read", async () => {
-		const { call, carries, peer } = cell({
-			read: holding(taken(7)),
+		const { call, carries, peer, settled } = cell({
+			read: holding(record({ seq: 7, told: [] })),
 			waits: [new Promise(() => {})],
 		});
 		await call({ action: "want", said: UNIT });
@@ -83,8 +79,8 @@ describe("a wait for word, as another machine takes it up", () => {
 	});
 
 	it("leaves the same from where it landed, for the machine after", async () => {
-		const { sensing, start } = cell({
-			read: holding(taken(2)),
+		const { sensing, start, settled } = cell({
+			read: holding(record({ seq: 2, told: [] })),
 			waits: [new Promise(() => {})],
 		});
 		const work = {
