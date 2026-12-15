@@ -86,7 +86,11 @@ fn g_x_that_only_said_where_a_look_is_tells_it_once_something_here_opens_it() {
     let (mut opened, at) = come_for_the_plan();
     opened.window.opener = None;
     pair(&mut opened, at);
-    assert_eq!(opened_for_him(&opened), [""; 0], "a page was handed to no opener");
+    assert_eq!(
+        opened_for_him(&opened),
+        [""; 0],
+        "a page was handed to no opener"
+    );
     opened.window.opener = Some("opens-it");
     pair(&mut opened, at + Duration::from_secs(60));
     let ended = page_ended(PLAN, Ok(()), None, None);
@@ -108,7 +112,11 @@ fn g_x_whose_page_opened_with_nobody_to_tell_tells_it_when_pressed_again() {
     opened.window.lowers = lowers;
     pair(&mut opened, at + Duration::from_secs(60));
     opened.window.hear(ended()).expect("it hears");
-    assert_eq!(lowered.try_iter().count(), 1, "the pair pressed again told nobody");
+    assert_eq!(
+        lowered.try_iter().count(),
+        1,
+        "the pair pressed again told nobody"
+    );
 }
 
 // One that wants words of his is answered in its cell, and `dd`
