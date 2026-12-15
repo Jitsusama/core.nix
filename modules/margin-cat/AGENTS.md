@@ -1376,7 +1376,7 @@ holds another out. Further off than that it goes at her
 chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
 in is over five seconds on his laptop's top, or six across his monitor's.
 Known wrong, 2026-12-15: at those two paces its trot's drawings skate,
-until the theme draws it a run.
+until it's given the run the theme has drawn for it.
 
 No words are drawn on the ledge. Her plays go on beside it: it keeps its
 place whatever she plays from her seat, what she plays with stops short of
@@ -1473,8 +1473,10 @@ Whether the trot looks right now, his eye says on his own screen.
   comes in and lays out again. Next: where her seat only moves along the same top it walks
   along it with its bag on, with no way out and in; and with somebody waiting it comes in
   with that letter in its jaws already.
-- Owed since 2026-12-15: a run for its far way, a gallop of four drawings with the bag on,
-  which is the theme's to draw; its trot's drawings turn by the clock there until then.
+- Owed since 2026-12-15: its run on its far way, which the theme has drawn in four
+  (`puppyBoltingA` to `puppyBoltingD`) and the ledge doesn't play yet; its trot's
+  drawings turn by the clock there until then. Lying down, a scratch and a look up at
+  her are drawn for its wait too, and not played yet.
 - Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation
   speeds feel right" and "insanely polished and joyous"; the round has been judged only
   as strips of every drawing in order, drawn from the scripts and the theme's rows.

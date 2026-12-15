@@ -3948,7 +3948,8 @@ What each studio round settled, newest first, with the reason.
   top that pace would be half a minute, so past 240 pixels it goes at
   her chase's pace and past 480 at ten pixels a frame, which
   brings a window across his monitor to six seconds. Its trot's drawings
-  skate at those paces, which is known wrong until it has a run. There is
+  skate at those paces, which is known wrong until it's given the run
+  that's drawn for it. There is
   one puppy, so its visit at play waits while a letter lies and until it
   has trotted out after the last. Where the corner's things cut her top
   short their clear line is no end of it, so the pile lies on her other
@@ -3960,7 +3961,7 @@ What each studio round settled, newest first, with the reason.
   comes in and lays out again; next, where her seat only moves along the
   same top it walks along it with its bag on, and with somebody waiting
   it comes in with that letter in its jaws already. Its idles are a wag
-  and pricked ears for now; more are to be drawn.
+  and pricked ears for now; more are drawn and not played yet.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
@@ -4181,9 +4182,9 @@ What each studio round settled, newest first, with the reason.
   pixel of theirs a pixel of its own: the puppy sitting, waiting,
   standing, bowing to play and trotting in eight drawings, the ball of
   yarn a third bigger than it was. Only the two
-  drawings the ledge's puppy bows and carries in keep their 24 square,
-  standing in the middle of a square of 32, until the ledge takes up
-  the carry drawn at its size. The
+  drawings the ledge's puppy bowed and carried in kept their 24 square,
+  standing in the middle of a square of 32, until the ledge took up
+  the carry drawn at its size (2026-12-15), when they went. The
   launcher's empty places show the same cat: sitting by an empty list,
   reading by a find that found nothing and asleep in a tray where nothing
   waits for him, in her 32 square drawings and shades and at her size in
