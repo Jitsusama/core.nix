@@ -425,6 +425,8 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
         json!({"ask": "show", "address": 7}),
         json!({"ask": "show", "address": "not an address"}),
         json!({"ask": "show", "address": "K7/QF2M"}),
+        // A letter past the most a window takes.
+        json!({"ask": "show", "address": "K".repeat(LETTERS + 1)}),
     ] {
         let said = shown(&sockets, &[on(11, "B3QV1X")], &asked, WAITS);
 
@@ -437,6 +439,24 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
         );
     }
     assert!(open.try_recv().is_err(), "a window was asked all the same");
+}
+
+#[test]
+fn an_address_of_the_most_letters_a_window_takes_is_passed_on() {
+    let sockets = sockets("longest-address");
+    let open = window(&sockets, 11, took(11));
+    let longest = "K".repeat(LETTERS);
+
+    let said = shown(
+        &sockets,
+        &[on(11, "B3QV1X")],
+        &json!({"ask": "show", "address": longest}),
+        WAITS,
+    );
+
+    assert_eq!(window_of(&said), "window:11", "{said}");
+    let asked = open.try_recv().expect("the window was asked");
+    assert_eq!(asked["address"], longest.as_str());
 }
 
 #[test]
@@ -585,22 +605,20 @@ fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
     });
     // An address past what a socket holds unread, so the ask is
     // written only as fast as it's taken: the better part of a minute.
-    let asked = json!({"ask": "show", "address": "x".repeat(8 << 20)});
+    // A show names none so long, so the window is asked it here as a
+    // show asks one.
+    let address = "x".repeat(8 << 20);
 
-    let said = answered(move || {
-        let waits = Duration::from_millis(300);
-        shown(&sockets, &[on(11, "B3QV1X")], &asked, waits)
+    let untaken = answered(move || {
+        let by = Instant::now() + Duration::from_millis(300);
+        let came = passed(&sockets.join("11"), 11, &address, by, &|_, _| true);
+        json!(matches!(came, Passed::Untaken))
     });
 
     assert_eq!(
-        said.as_ref().map(code_of),
-        Some(&json!("too-slow")),
-        "the ask was written past the show's one wait: {said:?}"
-    );
-    let words = said.as_ref().map(words_of).unwrap_or_default();
-    assert!(
-        words.contains("didn't take the show"),
-        "an ask cut short was taken as written whole: {words}"
+        untaken,
+        Some(json!(true)),
+        "the ask was written past the show's one wait, or taken as written whole"
     );
 }
 

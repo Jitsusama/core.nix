@@ -63,6 +63,10 @@ pub const SHOW: &str = "show";
 /// another ended has what the first left.
 pub const WAITS: Duration = Duration::from_secs(6);
 
+/// The most letters an address has, which is as many as a window
+/// takes in one (../../portal/src/door.rs).
+pub const LETTERS: usize = 64;
+
 /// The code a window refuses a show by that it let go unheard, with
 /// nothing of its moved, as one that is ending does.
 const LET_GO: &str = "no-answer";
