@@ -51,28 +51,67 @@ function goesAlong(one, facing) {
     return Boolean(walks || one?.pose?.startsWith("running")) && one.facing === facing;
 }
 
-// Whether `beat` of `route`, a hold, is drawn half turned `t` ms in. One in a pose in PROFILE
-// is for its first HALF_TURNS where she came to it facing Joel, sat before the route began
-// or in the beat before, and for its last where she goes on from it facing him, in the beat
-// after or sat at the route's end. One in a pose in FACING is at the end she sets off
-// walking or running from, or stops at, with no stand between, the way she's turned to;
-// beside a hold in profile, that hold turns for both. Only in a hold long enough to show its
-// own pose `shown` ms besides; too short for both ends, it's the first alone.
-function halfTurned(route, beat, t, shown) {
+// What she's drawn as between sat turned one way and sat turned the other, by the theme's
+// name, for HALF_TURNS: facing Joel in the middle of her square, her tail swung behind her,
+// so it's carried round her and never jumps from one side of her to the other (Joel,
+// 2026-12-14: "I want to make sure that things don't ever just pop into view").
+const TURNED_ABOUT = "turnedAbout";
+
+// Whether she's turned the other way between facing `one` way and `other`.
+function turnsAbout(one, other) {
+    return one !== null && one !== undefined && (one > 0) !== (other > 0);
+}
+
+// What `beat` of `route`, a hold, is drawn as at its ends, as [what it opens on, what it
+// closes on], each a list of drawings held HALF_TURNS apiece. One in a pose in PROFILE opens
+// half turned where she came to it facing Joel, sat before the route began or in the beat
+// before, and closes so where she goes on from it facing him, in the beat after or sat at
+// the route's end. One in a pose in FACING is half turned at the end she sets off walking
+// or running from, or stops at, with no stand between, the way she's turned to; beside a
+// hold in profile, that hold turns for both. And where she turns about, she's turned about
+// first: a route's first hold, sat the other way before it (`route.facedIn`), opens so,
+// ahead of its half turn if it has one, and a hold facing Joel closes so where the beat
+// after faces the other way.
+function ends(route, beat) {
     const profile = PROFILE.includes(beat.pose);
-    if (beat.kind !== "holds" || !(profile || FACING.includes(beat.pose))) {
-        return false;
-    }
     const i = route.beats.indexOf(beat);
     const [was, next] = [route.beats[i - 1], route.beats[i + 1]];
     const [from, to] = profile
         ? [FACING.includes(was ? was.pose : route.drawnIn ?? FACING[0]),
             FACING.includes(next ? next.pose : FACING[0])]
         : [goesAlong(was, beat.facing), goesAlong(next, beat.facing)];
-    const lasts = beat.ends - beat.begins;
-    const leads = from && lasts >= HALF_TURNS + shown;
-    const trails = to && lasts >= HALF_TURNS * (leads ? 2 : 1) + shown;
-    return (leads && t - beat.begins < HALF_TURNS) || (trails && beat.ends - t <= HALF_TURNS);
+    const sat = profile ? from : true;
+    const about = !was && sat && turnsAbout(route.facedIn, beat.facing) ? [TURNED_ABOUT] : [];
+    const away = !profile && next && turnsAbout(next.facing, beat.facing);
+    return [about.concat(from ? [HALF_TURNED] : []),
+        away ? [TURNED_ABOUT] : to ? [HALF_TURNED] : []];
+}
+
+// What `beat` of `route` is drawn as `t` ms in where it's turning, half round or about (ends,
+// above), or null where it's drawn as its own pose. Only in a hold long enough to show its
+// own pose `shown` ms besides: too short for all of its turns, it keeps the last of those
+// it opens on, then the first it closes on; but a turn about ahead of a half turn, in a hold
+// with `shown` ms to spare for it, is held that long rather than dropped, since a tail that
+// jumps sides is the worse of the two.
+function turning(route, beat, t, shown) {
+    if (beat.kind !== "holds" || !(PROFILE.includes(beat.pose) || FACING.includes(beat.pose))) {
+        return null;
+    }
+    const [opens, closes] = ends(route, beat);
+    const spare = beat.ends - beat.begins - shown;
+    const room = Math.floor(spare / HALF_TURNS);
+    const head = opens.slice(Math.max(0, opens.length - Math.max(0, room)));
+    const tail = closes.slice(0, Math.max(0, room - head.length));
+    const brief = opens.length > head.length && room > 0 && spare >= HALF_TURNS + shown;
+    const [into, left] = [t - beat.begins - (brief ? shown : 0), beat.ends - t];
+    if (into < 0) {
+        return opens[0];
+    }
+    if (into < head.length * HALF_TURNS) {
+        return head[Math.floor(into / HALF_TURNS)];
+    }
+    return left <= tail.length * HALF_TURNS
+        ? tail[tail.length - Math.max(1, Math.ceil(left / HALF_TURNS))] : null;
 }
 
 // Set off in `drawnIn`, one of `strides`, into holds on the spot, as a turn then a think, it

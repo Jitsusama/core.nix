@@ -1,6 +1,6 @@
 /**
  * The real-model slice's pass-through, against a local server standing
- * in for the AI proxy: what goes on, what comes back, what counts as a
+ * in for the upstream: what goes on, what comes back, what counts as a
  * refusal, and how its records compare by shape. No key and no model.
  */
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
@@ -9,7 +9,6 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import { firstAskOf, soakProvider } from "./soak-provider.ts";
 import {
 	passOn,
-	proxyBaseOf,
 	type Refusal,
 	SOAK_RULES,
 	shapeOf,
@@ -139,20 +138,6 @@ describe("a real-model request, as it goes on", () => {
 			"anthropic-beta": "fine-grained-tool-streaming",
 		});
 	});
-
-	it("goes only to an AI proxy under shopify.ai, or a stand-in on this machine", () => {
-		const base = "https://proxy.shopify.ai/apis/anthropic";
-		expect(proxyBaseOf(undefined)).toBe(base);
-		expect(proxyBaseOf("https://staging.proxy.shopify.ai")).toBe(
-			"https://staging.proxy.shopify.ai/apis/anthropic",
-		);
-		expect(proxyBaseOf("https://shopify.ai.example.com")).toBe(base);
-		expect(proxyBaseOf("http://proxy.shopify.ai")).toBe(base);
-		expect(proxyBaseOf("http://127.0.0.1:4000")).toBe(
-			"http://127.0.0.1:4000/apis/anthropic",
-		);
-		expect(proxyBaseOf("http://127.0.0.1.example.com:4000")).toBe(base);
-	});
 });
 
 describe("a real-model answer, as it comes back", () => {
@@ -195,6 +180,27 @@ describe("a real-model answer, as it comes back", () => {
 		const answer = await asked(side.base);
 		expect(answer.status).toBe(502);
 		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+	});
+
+	// The key goes where the machine named and nowhere the upstream
+	// points: a request followed there would carry it on.
+	it("counts a redirect as a refusal, sending nothing where it points", async () => {
+		const elsewhere = await proxy(200, "event: message_stop\ndata: {}\n\n");
+		const pointing = await listening((_request, response) => {
+			response.writeHead(307, { location: `${elsewhere.base}/v1/messages` });
+			response.end();
+		});
+		const side = await soakSide({
+			baseUrl: pointing,
+			key: "the-key",
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(elsewhere.seen, "nothing may reach where it pointed").toEqual([]);
 	});
 
 	it("lets the upstream go when pi aborts, counting nothing", async () => {

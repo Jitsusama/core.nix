@@ -107,8 +107,11 @@ impl Note {
         // reads as no machine ([`named_in`]) is taken the same way, the
         // cautious reading while its stop stands, since each machine
         // listed is then given it again, and noted afresh, so what
-        // the unread note held is lost with it: its stamp, and each
-        // machine it named that is listed no longer. A resume or an
+        // the unread note held is lost with it: each machine it named
+        // that is listed no longer, and its stamp where it is no JSON
+        // or not to be opened. One that is JSON keeps the stamp it
+        // names, so the stop given afresh is stamped later than the
+        // copies already out. A resume or an
         // end finds no machine to go to, and the copies given stand,
         // until the note reads again: each look says so of a note
         // that is there (`unseen.rs`).
@@ -192,19 +195,29 @@ impl Note {
 /// Each machine `kept`, a note as it is written, names, beside what
 /// it holds, one it says nothing of that for being one that may
 /// hold the stop. None where it names no list of machines, or an
-/// entry of its list reads as no machine, as no note written here
-/// does: a note is gone by whole or not at all, so that one entry
+/// entry of its list reads as no machine, or names a realm that is
+/// no text, which read alone would be the machine in no realm, as
+/// no note written here does: a note is gone by whole or not at all,
+/// so that one entry
 /// written amiss drops no machine unsaid while the rest are given
 /// what they are owed.
 fn named_in(kept: &Value) -> Option<Vec<(Reached, Value)>> {
-    let named = |one: &Value| Some((Reached::from_kept(one)?, one["holds"].clone()));
+    let named = |one: &Value| {
+        let realm = &one["realm"];
+        let reads = realm.is_null() || realm.is_string();
+        Some((
+            Reached::from_kept(one).filter(|_| reads)?,
+            one["holds"].clone(),
+        ))
+    };
     kept["machines"].as_array()?.iter().map(named).collect()
 }
 
 /// Whether a note of the stop kept under `name` is there under
 /// `state` and reads as none: not to be opened, no JSON, naming no
 /// list of machines, which every note written here does, or naming
-/// in it what reads as no machine. Such a note is read as naming no
+/// in it what reads as no machine, or a realm that is no text. Such
+/// a note is read as naming no
 /// machine ([`Note::read`]).
 pub(super) fn unread(state: &Path, name: &str) -> bool {
     let note = state.join(CARRIED).join(format!("{name}.json"));
@@ -732,28 +745,35 @@ mod tests {
         let folder = state.join(CARRIED);
         fs::create_dir_all(&folder).expect("a folder of notes");
         let mut read = vec![unread(&state, "n-1")];
-        let amiss = r#"{"machines": [{"machine": "mac"}, {"name": "mini"}]}"#;
+        let amiss = r#"{"machines": [{"machine": "mac"}, {"name": "mini"}], "sent": 7}"#;
+        let unrealmed = r#"{"machines": [{"machine": "mac", "realm": 3}]}"#;
         let kept = ["{", "[]", r#"{"machines": 1}"#, r#"{"machines": []}"#];
-        for kept in kept
-            .into_iter()
-            .chain([amiss, r#"{"machines": [{"machine": "mac"}]}"#])
-        {
+        for kept in kept.into_iter().chain([
+            amiss,
+            unrealmed,
+            r#"{"machines": [{"machine": "mac", "realm": null}]}"#,
+        ]) {
             fs::write(folder.join("n-1.json"), kept).expect("a note");
             read.push(unread(&state, "n-1"));
         }
         fs::write(folder.join("n-1.json"), amiss).expect("a note");
-        let named = Note::read(&state, "n-1").machines.len();
+        let named = Note::read(&state, "n-1");
         fs::remove_file(folder.join("n-1.json")).expect("the note taken away");
         fs::create_dir(folder.join("n-1.json")).expect("a folder in its place");
         read.push(unread(&state, "n-1"));
 
         assert_eq!(
-            (read, named),
-            (vec![false, true, true, true, false, true, false, true], 0),
+            (read, named.machines.len(), named.sent),
+            (
+                vec![false, true, true, true, false, true, true, false, true],
+                0,
+                7
+            ),
             "no note there isn't unread, the machine itself saying nothing is; \
              one that is no JSON, names no list of machines, or names in it what \
-             reads as no machine, is, and names no machine at all; and so is one \
-             there that isn't to be opened"
+             reads as no machine, or a realm that is no text, is, and names no \
+             machine at all, beside the stamp it names; and so is one there that \
+             isn't to be opened"
         );
         let _ = fs::remove_dir_all(&state);
     }

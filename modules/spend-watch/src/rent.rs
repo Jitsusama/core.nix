@@ -74,6 +74,13 @@ pub struct Machine {
     pub disks: Vec<Disk>,
 }
 
+impl Machine {
+    /// Whether the cloud says it runs, and so pays for its shape.
+    pub fn runs(&self) -> bool {
+        self.state == RUNNING
+    }
+}
+
 /// One disk: a machine's, or a loose one by its name.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 pub struct Disk {
@@ -113,7 +120,7 @@ impl Renting {
 
     /// Dollars an hour `machine` costs while it runs, beyond its disks.
     fn runs_at(&self, machine: &Machine) -> f64 {
-        if machine.state == RUNNING {
+        if machine.runs() {
             self.shapes.get(&machine.shape).copied().unwrap_or(0.0)
         } else {
             0.0
@@ -142,21 +149,35 @@ impl Renting {
         self.held_at(&sample.unattached)
     }
 
+    /// The kinds of `disks` the table has no rate for.
+    fn kinds_unpriced<'a>(&'a self, disks: &'a [Disk]) -> impl Iterator<Item = &'a String> {
+        let kinds = disks.iter().map(|disk| &disk.kind);
+        kinds.filter(|kind| !self.disks.contains_key(*kind))
+    }
+
+    /// What of `machine` the table has no rate for and so counts as
+    /// nothing: its shape while it runs, and the kinds of its disks,
+    /// running or not. The one rule both a machine's row and the notes
+    /// ask, so neither says a row whole that the other says short.
+    fn lacks<'a>(&'a self, machine: &'a Machine) -> impl Iterator<Item = &'a String> {
+        let unpriced = machine.runs() && !self.shapes.contains_key(&machine.shape);
+        let shape = unpriced.then_some(&machine.shape);
+        shape.into_iter().chain(self.kinds_unpriced(&machine.disks))
+    }
+
+    /// Whether `machine`'s rate leaves out a shape or a kind of disk
+    /// the table has no rate for.
+    pub fn short_of(&self, machine: &Machine) -> bool {
+        self.lacks(machine).next().is_some()
+    }
+
     /// The shapes of running machines and the kinds of disks in `sample`
     /// the table has no rate for, which count as nothing.
     pub fn unpriced(&self, sample: &Sample) -> BTreeSet<String> {
-        let shapes = sample
-            .machines
-            .iter()
-            .filter(|machine| machine.state == RUNNING)
-            .map(|machine| &machine.shape)
-            .filter(|shape| !self.shapes.contains_key(*shape));
-        let disks = sample.machines.iter().flat_map(|machine| &machine.disks);
-        let kinds = disks
-            .chain(&sample.unattached)
-            .map(|disk| &disk.kind)
-            .filter(|kind| !self.disks.contains_key(*kind));
-        shapes.chain(kinds).cloned().collect()
+        let machines = sample.machines.iter();
+        let theirs = machines.flat_map(|machine| self.lacks(machine));
+        let loose = self.kinds_unpriced(&sample.unattached);
+        theirs.chain(loose).cloned().collect()
     }
 
     /// What each thing cost over the `seconds` between two samples: half

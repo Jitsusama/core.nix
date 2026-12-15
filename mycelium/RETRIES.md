@@ -1117,7 +1117,12 @@ what one ask may hold, and for how long.
    made over links in all (`AFAR_AT_ONCE`) and 8 that follow
    (`FOLLOWS_AFAR_AT_ONCE`); one past any of them is refused
    there, which the asker hears as the answer's end, after it was
-   told which machine is asked.
+   told which machine is asked. Asks by sessions are counted apart
+   at both: 2 and 8 over one link, and at the node 4 and 8
+   (`AS_SESSIONS_AT_ONCE`, `FOLLOWS_AS_SESSIONS_AT_ONCE` in
+   `src/node/entries/turns.rs`), so agents that all ask at once
+   refuse one another and never the person, and the person's asks
+   refuse no agent's.
 4. NO MORE THAN EIGHT AHEAD. The other end says no more than eight
    pieces ahead of those this end handed its asker (`RUN_WINDOW`;
    over a link that machine dialled, `RUN_AHEAD` between this node

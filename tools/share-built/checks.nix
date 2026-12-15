@@ -3,8 +3,9 @@
 { lib, pkgs, ... }:
 {
   # share-built hands a push command the outputs this store built itself
-  # of a kept main's derivations that another builds on, each once, and
-  # ends 0 with one line whatever the push or the store does
+  # of all that a kept main's derivations build on, each once and none
+  # past its largest size, and ends 0 with one line whatever the push or
+  # the store does
   # (share-built-test.sh, over stand-ins for nix-store, nix and the push).
   # util-linux gives it flock, which a machine's own path holds.
   share-built-hands-on-what-this-store-built =

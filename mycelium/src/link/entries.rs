@@ -27,6 +27,9 @@
 //! and no more than [`FOLLOWS_AT_ONCE`] of those that follow, which
 //! take turns of their own since each holds one for as long as it
 //! is answered; the next of either is refused, never held to wait.
+//! Those asked for a session are counted apart from those asked as
+//! the machine's, as many of each: agents ask in numbers no person
+//! does, and counted together theirs had the person's own refused.
 //! The end keeps no clock of its own over an answer: its node ends
 //! its reader at a bound of its own, and an ask is let go as the
 //! other end says so ([`super::Frame::Unentries`]) or the link ends.
@@ -113,34 +116,40 @@ struct Answering {
     reading: RunningHere,
     /// Whether it follows, and so holds a turn of the follows' own.
     follows: bool,
+    /// Whether a session asks it, and so it holds a turn of the
+    /// sessions' own.
+    as_session: bool,
 }
 
 impl Entering {
-    /// Why an ask that `follows` or doesn't is refused where as many
-    /// of its kind as one link has answered at once are being
-    /// answered, naming `here`; none where it has a turn. The asks
+    /// Why an ask that `follows` or doesn't, made `as_session` or
+    /// as the machine's, is refused where as many of its kind as
+    /// one link has answered at once are being answered, naming
+    /// `here` and, of a session's, that kind; none where it has a
+    /// turn. The asks
     /// answered are the count, read anew for each ask and kept
     /// nowhere beside them: one said again under a number that
     /// stands takes that ask's place where it has a turn, so the
     /// turn moves to the kind it now says and none is left held,
     /// and ends the ask that stood where it is refused, as the
     /// refusal ends all under its number.
-    fn busy(&self, follows: bool, here: &str) -> Option<String> {
-        let answered = self.here.values();
-        let at_once = answered.filter(|ask| ask.follows == follows).count();
+    fn busy(&self, follows: bool, as_session: bool, here: &str) -> Option<String> {
+        let alike = |ask: &&Answering| ask.follows == follows && ask.as_session == as_session;
+        let at_once = self.here.values().filter(alike).count();
+        let whose = if as_session { " by sessions" } else { "" };
         if follows {
             (at_once >= FOLLOWS_AT_ONCE).then(|| {
                 format!(
-                    "{here} answers {FOLLOWS_AT_ONCE} asks to follow a session's entries over \
-                     one link at once, the most: ask without following, and follow again once \
-                     one has ended"
+                    "{here} answers {FOLLOWS_AT_ONCE} asks{whose} to follow a session's entries \
+                     over one link at once, the most: ask without following, and follow again \
+                     once one has ended"
                 )
             })
         } else {
             (at_once >= AT_ONCE).then(|| {
                 format!(
-                    "{here} answers {AT_ONCE} asks for a session's entries over one link at \
-                     once, the most: ask again once one has ended"
+                    "{here} answers {AT_ONCE} asks{whose} for a session's entries over one link \
+                     at once, the most: ask again once one has ended"
                 )
             })
         }
@@ -209,9 +218,10 @@ impl<S: Store> End<S> {
     /// that machine as its maker; the node judges whom it answers.
     /// Where a session asks, `by` its id, the ask is handed on as
     /// that session's, and refused where `by` is no id.
-    /// While [`AT_ONCE`] are being answered the next is refused, and
-    /// so is the next that follows while [`FOLLOWS_AT_ONCE`] of
-    /// those are ([`Entering::busy`]).
+    /// While [`AT_ONCE`] of its kind are being answered the next
+    /// is refused, and so is the next that follows while
+    /// [`FOLLOWS_AT_ONCE`] of those are ([`Entering::busy`]): a
+    /// session's asks and the machine's are each a kind.
     pub(super) fn entries_here(&mut self, ask: u64, asked: Entries, by: Option<String>) {
         let here = self.here.clone();
         let node = if self.proven {
@@ -230,8 +240,8 @@ impl<S: Store> End<S> {
         if let Err(why) = &node {
             self.says_entries_refused(why);
         }
-        let follows = asked.follow;
-        let busy = self.runs.entering.busy(follows, &here);
+        let (follows, as_session) = (asked.follow, by.is_some());
+        let busy = self.runs.entering.busy(follows, as_session, &here);
         let node = match node.and_then(|node| busy.map_or(Ok(node), Err)) {
             Ok(node) => node,
             Err(why) => {
@@ -271,6 +281,7 @@ impl<S: Store> End<S> {
                     fed: None,
                 },
                 follows,
+                as_session,
             },
         );
         let back = (ask, self.runs.saying.clone());

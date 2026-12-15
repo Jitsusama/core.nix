@@ -221,3 +221,79 @@ it("a slow cable to a modem whose pages don't answer is still said on the line i
   const read_ = read([...records.filter((record) => record.kind !== "concern"), slow]);
   assert.equal(saidOf(onLine(read_.network, read_.house), read_.house), "Modem is on a slow cable");
 });
+
+/** net's sentence for a switch whose pages stopped answering (its `switch_silent::unanswered`). */
+const SILENT =
+  "The switch hasn't answered for 5 d 8 h; its pages can stop while it still switches, " +
+  "and turning it off and on at its plug mends that.";
+
+/** The house with its own concerns gone and the switch's silence said, ranked as net ranks it. */
+function silentSwitch(more: readonly Told[] = [], says = SILENT) {
+  const quiet = concern("unanswered", "switch", { says, rank: 3 });
+  return read([...records.filter((record) => record.kind !== "concern"), quiet, ...more]);
+}
+
+it("a switch that stopped answering has no row of its own, so the line in says it", () => {
+  const { network, house } = silentSwitch();
+  assert.equal(house.rowOf("switch"), undefined, "net tells no device for a silent switch");
+  assert.deepEqual(
+    onLine(network, house).map((each) => each.kind),
+    ["unanswered"],
+  );
+  assert.equal(
+    saidOf(onLine(network, house), house),
+    "The switch hasn't answered for 5 d 8 h",
+    "the shut row says how long and leaves the mending to the sentence",
+  );
+  assert.deepEqual(
+    house.storeys.flatMap((storey) => onStorey(network, house, storey.point.id)),
+    [],
+    "no storey says it too",
+  );
+});
+
+it("the line in opened names the switch, that it hasn't answered, and for how long", () => {
+  const { network, house } = silentSwitch();
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says, look.share, look.figure]),
+    [["The switch", "hasn't answered", undefined, "5 d 8 h"]],
+  );
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => look.whole),
+    [SILENT],
+    "net's whole sentence, the mending in it, is said where the pointer rests",
+  );
+});
+
+it("a channel losing data is said before a silent switch, as net ranks them", () => {
+  const lost = records.filter((record) => record.key.startsWith("concern:lost"));
+  const { network, house } = silentSwitch(lost);
+  assert.deepEqual(
+    onLine(network, house).map((each) => each.kind),
+    ["lost", "unanswered"],
+  );
+  assert.equal(saidOf(onLine(network, house), house), "one channel is losing data");
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => look.name),
+    ["Channel 16, down", "The switch"],
+  );
+});
+
+it("a silence net words another way is said in net's words, with no figure made up", () => {
+  const { network, house } = silentSwitch([], "The switch is quiet.");
+  assert.equal(saidOf(onLine(network, house), house), "The switch is quiet");
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says, look.figure]),
+    [["The switch", "The switch is quiet", ""]],
+  );
+});
+
+it("a concern of any other kind about a device with no row is said on no row", () => {
+  const gone = concern("weak", "aa:bb:cc:00:00:99");
+  const { network, house } = read([...records.filter((record) => record.kind !== "concern"), gone]);
+  assert.deepEqual(onLine(network, house), []);
+  assert.deepEqual(
+    house.storeys.flatMap((storey) => onStorey(network, house, storey.point.id)),
+    [],
+  );
+});

@@ -479,6 +479,59 @@ ShellRoot {
             afresh(["row:calendar:own"]);
             borrower.ended();
             borrower.link.took([], ["row:calendar:mover"]);
+            // A found row no watch serves tells nothing as it changes, so the place's
+            // headline says a stamp for them all, read only for whether it differs: a
+            // cell found outside Cells' own rows kept the money it was found with until
+            // the next letter typed.
+            const headed = head => borrower.link.took(
+                [{ key: "head:calendar", kind: "head", head }], []);
+            asked("cell")();
+            const stampFrom = link.asked;
+            headed({ moved: 5000 });
+            const stampFirst = link.asked - stampFrom;
+            headed({ moved: 5000 });
+            const stampSame = link.asked - stampFrom;
+            headed({ moved: 4000 });
+            Expect.same("a headline's stamp unlike the one held asks the words found again, an "
+                + "earlier one too; the first heard and one said again ask nothing",
+                [stampFirst, stampSame, link.asked - stampFrom], [0, 0, 1]);
+            afresh(["row:calendar:own"]);
+            headed({});
+            headed({ moved: 4000 });
+            Expect.same("a headline with no stamp says nothing moved, nor the one held after it",
+                link.asked - stampFrom, 1);
+            // A found row the watch serves is drawn from the watch's record, and a headline
+            // comes before the rows it speaks of: the answer asked at the headline was
+            // drawn over the row as it stood, and the row told a moment on, its answer the
+            // same by then, read without its fullness until the next key. One told with only
+            // its order moved keeps what was made of it, so it is drawn no more than before.
+            const saidTold = [];
+            const toldFrom = link.asked;
+            const heardTold = words => saidTold.push(words);
+            borrower.searched.connect(heardTold);
+            const fuller = borrowed("own", "", 3072);
+            fuller.row.side = [{ said: "84% full" }];
+            borrower.link.took([fuller], []);
+            afresh(["row:calendar:own"]);
+            const toldAnew = saidTold.slice();
+            const drawnFuller = borrower.rowAt("row:calendar:own")?.side?.[0]?.said;
+            const shifted = borrowed("own", "", 3584);
+            shifted.row.side = fuller.row.side;
+            borrower.link.took([shifted], []);
+            afresh(["row:calendar:own"]);
+            borrower.searched.disconnect(heardTold);
+            Expect.same("a found row its watch tells anew is said again though the answer asked "
+                + "for it finds the same, and one that only moved is not",
+                [toldAnew, saidTold, drawnFuller, link.asked - toldFrom],
+                [["cell"], ["cell"], "84% full", 2]);
+            borrower.link.took([borrowed("own", "", 3072)], []);
+            afresh(["row:calendar:own"]);
+            const stampEnded = link.asked;
+            borrower.ended();
+            headed({ moved: 6000 });
+            Expect.same("and with the search ended, a stamp moving asks nothing",
+                link.asked - stampEnded, 0);
+            borrower.link.took([], ["head:calendar"]);
             borrower.findsApart = false;
             // A place that never says its search ended, as Programs, Code and Capture don't,
             // ends it by its rows going undrawn: what it found and kept stood for the shell's
