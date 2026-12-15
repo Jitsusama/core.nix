@@ -231,6 +231,7 @@ fn checks(survey: &Survey) -> Vec<Check> {
     let signs = survey.signs;
     let spoken = survey.spoken;
     let (machines, brief) = machines(survey);
+    let (links, refused) = links(survey);
     let stuck = ready::named(&["lens", "standing", Standing::Stuck.id()]);
     // Cells and carries are the node's lists, each by a watch of its
     // own: before that watch's first answer, while it is away and while
@@ -245,7 +246,10 @@ fn checks(survey: &Survey) -> Vec<Check> {
             brief,
             ..Check::of("machines", machines_place::PLACE, machines)
         },
-        Check::of("links", machines_place::PLACE, links(survey)),
+        Check {
+            brief: refused,
+            ..Check::of("links", machines_place::PLACE, links)
+        },
         Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
         // The row that lifts a stop stands under Starts only while
@@ -579,21 +583,30 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
 }
 
 /// Links, by the node's own word of its link with each other machine:
-/// how many are down, how many of those it was refused by, and how
-/// many links dropped in the last day. Worth a look only while a
-/// machine out of reach has refused it; not read while the node is
-/// away or says that word of no machine, as one from before it does.
-fn links(survey: &Survey) -> Option<Reading> {
+/// how many are down, how many of those it refused, and how many links
+/// dropped in the last day; and for the headline, how many it refused
+/// alone. A link is down where its machine is out of reach, and not
+/// where the machine was stopped on purpose or released, whose link is
+/// meant to be. Worth a look only while the node has refused a machine
+/// out of reach, and it then steps in to that machine where it is the
+/// one, whose page says when. Not read while the node is away or says
+/// that word of no machine: one from before the word does, and so does
+/// one whose realm is this machine alone.
+fn links(survey: &Survey) -> (Option<Reading>, Option<String>) {
     let spoken = survey.spoken;
     let said = |machine: &&&Value| machine["link"].is_object();
     let linked: Vec<&Value> = survey.machines.iter().filter(said).copied().collect();
     if survey.signs.node_away || linked.is_empty() {
-        return None;
+        return (None, None);
     }
-    let down = || linked.iter().filter(|machine| !survey::reached(machine));
+    let down = || {
+        linked
+            .iter()
+            .filter(|machine| survey::runs(machine).is_none())
+    };
     // A refusal on a machine in reach is another end saying its name.
     let refused = down().filter(|machine| machine["link"]["refused"].is_object());
-    let (refused, down) = (refused.count(), down().count());
+    let refused: Vec<&str> = refused.map(|machine| survey::name_of(machine)).collect();
     let drops = |machine: &&Value| machine["link"]["dropped_last_day"].as_u64();
     let dropped: u64 = linked.iter().filter_map(drops).sum();
     let counted = |word: &str, count: usize| {
@@ -602,19 +615,21 @@ fn links(survey: &Survey) -> Option<Reading> {
         (count != "0").then(|| spoken.say(&key, &[("count", &count)]))
     };
     let dropped = usize::try_from(dropped).unwrap_or(usize::MAX);
-    let up = counted("down", down).unwrap_or_else(|| spoken.word("agents:health:links/good"));
-    let rest = [counted("refused", refused), counted("dropped", dropped)];
-    let rest = rest.map(Option::unwrap_or_default);
-    let health = if refused > 0 {
-        Health::Watch
-    } else {
+    let up = counted("down", down().count());
+    let up = up.unwrap_or_else(|| spoken.word("agents:health:links/good"));
+    let brief = counted("refused", refused.len());
+    let rest = [brief.clone(), counted("dropped", dropped)];
+    let [refusals, dropped] = rest.map(Option::unwrap_or_default);
+    let health = if refused.is_empty() {
         Health::Good
+    } else {
+        Health::Watch
     };
-    let [refused, dropped] = rest;
-    Some(Reading::new(
-        health,
-        Spoken::dotted(&[up, refused, dropped]),
-    ))
+    let mut reading = Reading::new(health, Spoken::dotted(&[up, refusals, dropped]));
+    if let [one] = refused.as_slice() {
+        reading.to = Some(ready::named(&["machine", one]));
+    }
+    (Some(reading), brief)
 }
 
 /// Queue: the heavy work the machines the node reaches have in hand,
@@ -939,6 +954,7 @@ mod tests {
         let unread = [
             ("cells", "agents:cells"),
             ("machines", "agents:machines"),
+            ("links", "agents:machines"),
             ("queue", "jobs"),
             ("receptors", "receptors"),
             ("starts", "agents:start-new-work"),
@@ -967,6 +983,7 @@ mod tests {
         let unread = [
             ("cells", "agent"),
             ("machines", "computer"),
+            ("links", "computer"),
             ("queue", "timed"),
             ("receptors", "receptor"),
             ("starts", "agent"),
@@ -1018,67 +1035,134 @@ mod tests {
     }
 
     // A link said nothing of its own, only its machine's readiness, so
+    /// Health's Links row over `machines`, the node read as `signs` say.
+    fn links_row(machines: &[Value], signs: &Signs) -> Value {
+        let read = Read::new();
+        let made = place(&Survey {
+            machines: machines.iter().collect(),
+            signs,
+            ..read.survey()
+        });
+        check(&made, "links").clone()
+    }
+
+    /// The contract's machines, each changed by `change`.
+    fn machines_but(change: &dyn Fn(&mut Value)) -> Vec<Value> {
+        let read = Read::new();
+        let mut machines: Vec<Value> = read.survey().machines.into_iter().cloned().collect();
+        machines.iter_mut().for_each(change);
+        machines
+    }
+
+    /// What a check's row says and how it reads.
+    fn reads(row: &Value) -> (&str, &str) {
+        let said = row["side"][0]["said"].as_str().unwrap_or_default();
+        (said, row["held"]["health"].as_str().unwrap_or_default())
+    }
+
     // Links was no check; the node now says what dropped and whether a
     // refusal stands.
     #[test]
     fn links_say_what_dropped_and_are_ill_only_of_a_refusal_by_a_machine_out_of_reach() {
-        let read = Read::new();
-        let links = |machines: &[Value], signs: &Signs| {
-            let made = place(&Survey {
-                machines: machines.iter().collect(),
-                signs,
-                ..read.survey()
-            });
-            let check = check(&made, "links");
-            let said = check["side"][0]["said"].as_str().map(str::to_owned);
-            let held = check["held"]["health"].as_str().map(str::to_owned);
-            (said.unwrap_or_default(), held.unwrap_or_default())
-        };
-        let own: Vec<Value> = read.survey().machines.into_iter().cloned().collect();
-        let but = |change: &dyn Fn(&mut Value)| {
-            let mut machines = own.clone();
-            machines.iter_mut().for_each(change);
-            machines
-        };
-        let said = |said: &str, held: &str| (said.to_owned(), held.to_owned());
         let here = &UNREAD_SIGNS;
+        let own = links_row(&machines_but(&|_| ()), here);
         assert_eq!(
-            links(&own, here),
-            said("2 down \u{b7} 1 refused \u{b7} 3 dropped today", "watch"),
-            "skiff is out of reach and refused the node; heron's refusal, in reach, weighs \
-             nothing, and dory's link is down with none"
+            reads(&own),
+            ("2 down \u{b7} 1 refused \u{b7} 3 dropped today", "watch"),
+            "skiff is out of reach and the node refused it; heron's refusal, in reach, \
+             weighs nothing, and dory's link is down with none"
         );
-        let unrefused = but(&|machine| {
+        let unrefused = machines_but(&|machine| {
             if machine["name"] == "skiff" {
                 machine["link"]["refused"] = Value::Null;
             }
         });
         assert_eq!(
-            links(&unrefused, here),
-            said("2 down \u{b7} 3 dropped today", "good"),
+            reads(&links_row(&unrefused, here)),
+            ("2 down \u{b7} 3 dropped today", "good"),
             "links down and links dropped are said and are no ill"
         );
-        let up = but(&|machine| {
+        let up = machines_but(&|machine| {
             if machine["here"] != true {
                 machine["state"] = json!("ready");
                 machine["link"] = json!({"dropped_last_day": 0, "refused": {}});
             }
         });
         assert_eq!(
-            links(&up, here),
-            said("all up", "good"),
+            reads(&links_row(&up, here)),
+            ("all up", "good"),
             "none down, none dropped"
         );
-        let before = but(&|machine| machine["link"] = Value::Null);
+        let before = machines_but(&|machine| machine["link"] = Value::Null);
         let away = Signs {
             node_away: true,
             ..UNREAD_SIGNS.clone()
         };
+        let unread = [
+            links_row(&before, here),
+            links_row(&machines_but(&|_| ()), &away),
+        ];
         assert_eq!(
-            [links(&before, here), links(&own, &away)],
-            [said("\u{2026}", "unread"), said("\u{2026}", "unread")],
+            unread.each_ref().map(reads),
+            [("\u{2026}", "unread"); 2],
             "a node from before the word says it of no machine, and one away says nothing \
              of now: unread, never all up"
+        );
+    }
+
+    // A machine stopped on purpose kept Links worth a look for as long
+    // as it stayed stopped, and the ill named no machine.
+    #[test]
+    fn a_refusal_is_ill_only_of_a_machine_out_of_reach_and_steps_in_to_the_one() {
+        let here = &UNREAD_SIGNS;
+        let to = |row: &Value| row["acts"][0]["to"].clone();
+        let own = links_row(&machines_but(&|_| ()), here);
+        assert_eq!(
+            to(&own),
+            json!("machine/skiff"),
+            "the one refused is stepped in to"
+        );
+        for state in ["stopped", "released"] {
+            let meant = machines_but(&|machine| {
+                if machine["name"] == "skiff" {
+                    machine["state"] = json!(state);
+                }
+            });
+            let row = links_row(&meant, here);
+            assert_eq!(
+                (reads(&row), to(&row)),
+                (("1 down \u{b7} 3 dropped today", "good"), json!("machines")),
+                "a machine {state} on purpose has no link down and its old refusal is no ill"
+            );
+        }
+        let undated = machines_but(&|machine| {
+            if machine["state"] == "unreachable" {
+                machine["link"]["refused"] = json!({});
+            }
+        });
+        let row = links_row(&undated, here);
+        assert_eq!(
+            (reads(&row), to(&row)),
+            (
+                ("2 down \u{b7} 2 refused \u{b7} 3 dropped today", "watch"),
+                json!("machines")
+            ),
+            "a refusal that says no moment is one all the same, and two step in to Machines"
+        );
+        // Lighthouse well, skiff refused and holding no cell: Links is
+        // the one ill, and the headline says its refusals alone.
+        let read = Read::new();
+        let survey = read.survey();
+        let machines = ["lighthouse", "skiff"].map(|name| survey.machine(name).expect("listed"));
+        let glance = glance(&Survey {
+            machines: machines.to_vec(),
+            cells: &[],
+            ..read.survey()
+        });
+        assert_eq!(
+            glance.head()["said"],
+            json!("Links 1 refused"),
+            "the headline leaves out what is down and what dropped, which are no ill"
         );
     }
 
@@ -1505,6 +1589,22 @@ mod tests {
             json!({"said": "all well"}),
             "with the node's machines, cells, carries and starts read and well, the checks \
              whose sources are silent here hold nothing back, and there is no strip to draw"
+        );
+        let mut before = machines[0].clone();
+        before["link"] = Value::Null;
+        let unlinked = Survey {
+            machines: vec![&before],
+            cells: &[],
+            signs: &answered,
+            ..read.survey()
+        };
+        assert_eq!(
+            (
+                super::glance(&unlinked).head(),
+                reads(check(&place(&unlinked), "links"))
+            ),
+            (json!({"said": "all well"}), ("\u{2026}", "unread")),
+            "Links unread, as on a node from before the word, holds all well back from nothing"
         );
         let empty = Some(&[][..]);
         let lacking = [

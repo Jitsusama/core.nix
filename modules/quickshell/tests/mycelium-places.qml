@@ -40,7 +40,7 @@ ShellRoot {
     readonly property var stopped: ({ key: "row:health:starts:stopped", kind: "row", row: {
             key: "row:health:starts:stopped", place: "health", kind: "starts-stopped",
             name: "Starts Stopped", glyph: "pause", hue: "warning",
-            parent: "row:health:starts", depth: 1, order: 5121,
+            parent: "row:health:starts", depth: 1, order: 6145,
             side: [{ said: "new sessions won't start", keep: 3 }],
             drawer: "drawer:health:starts-stopped",
             acts: [{ key: "verb:details", step: "drawer" },

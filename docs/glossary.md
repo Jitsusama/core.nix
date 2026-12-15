@@ -229,7 +229,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | lately | the cells Joel last spoke to, went to or answered, newest first, twenty at most and none older than seven days | | the third group of `cells` |
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
-| health | whether the mycelium is well, as nine checks each read good, worth a look or bad: cells, machines, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
+| health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a quest the person names to be fed what is asked of him on changes no quest here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |

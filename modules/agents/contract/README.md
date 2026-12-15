@@ -84,8 +84,8 @@ launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
 changes hue for it and no count is zeroed; only Health's checks of what
-the node says, Cells, Machines, Queue, Receptors, Starts and Carried,
-read "…", since they judge now: a stop last heard is not a stop known,
+the node says, Cells, Machines, Links, Queue, Receptors, Starts and
+Carried, read "…", since they judge now: a stop last heard is not a stop known,
 so Starts has no step then and no row under it, and says the stop
 again once the node answers. Every place's headline says it,
 a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
@@ -1318,18 +1318,24 @@ reads "…" over machines out of reach; an ill is said all the same.
 Links reads the node's own word of its link with each other machine,
 `link` on that machine's record: `dropped_last_day`, how many links
 with it dropped in the last day, and `refused`, where a refusal stands
-under its name. It says "all up" or how many are down ("2 down"), a
-link being down where its machine is out of reach; then how many of
-those machines refused the node ("1 refused"); then how many links
-dropped in the day ("3 dropped today"), each left out at none. A link
-down is a machine out of reach, which Machines judges, so Links is
-`watch` only where a machine out of reach has a refusal standing: the
-node tried and was turned away. A refusal on a machine in reach weighs
-nothing, since any end can say a name, and drops alone are said and
-are no ill. It steps in to `machines`. A node from before the word
-says `link` of no machine, and Links is unread there, as it is while
-the node is away; unread it holds "all well" back from nothing, since
-such a node would never say it. A machine's page says the same two
+under its name: the node's own, of an end that said that name and was
+turned away. It says "all up" or how many are down ("2 down"), a link
+being down where its machine is out of reach, and not where the
+machine was stopped on purpose or released, whose link is meant to be
+down; then how many of the machines down the node refused ("1
+refused"); then how many links dropped in the day ("3 dropped today"),
+each left out at none. A link down is a machine out of reach, which
+Machines judges, so Links is `watch` only where a machine out of reach
+has a refusal standing: it tried and the node turned it away. A
+refusal on a machine in reach weighs nothing, since any end can say a
+name, and drops alone are said and are no ill. The headline says of
+Links its refusals alone ("Links 1 refused"). It steps in to
+`machines`, or, where the node refused one machine, to that machine's
+page, which says when. A node from before the word says `link` of no
+machine, as does one whose realm is this machine alone, and Links is
+unread there, as it is while the node is away; unread it holds "all
+well" back from nothing, since such a node would never say it, and
+wears Machines' mark. A machine's page says the same two
 facts under its Health, of every machine but the node's own: Link
 Drops ("2 today", "none", or "…" where its record says no `link`) and
 Link Refused, the moment the refusal was kept, a row there only while

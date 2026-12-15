@@ -7531,7 +7531,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machines"
+          "to": "machine/skiff"
         }
       ],
       "depth": 0,
