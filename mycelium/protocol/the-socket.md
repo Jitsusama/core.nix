@@ -3674,17 +3674,25 @@ latest, among kits that say nothing of when they were made;
 one naming no kit after every one that does and a refused kit last;
 then one not `cordoned`; then the most headroom, then by name. Work
 needing `"cloud"` weighs every machine's kit, so it goes to the
-newest kit's machines alone, spreading only among them. A start that
+newest kit's machines alone, spreading only among them. A kit counts
+only of a machine with space: one in the first tier with a quarter of
+its processors and of its memory spare, and fewer than four starts
+this node placed there that its record doesn't yet show. A machine
+without is weighed as one naming no kit, a refused kit last still,
+so an older kit's machine with space goes before it, and where none
+has space the most headroom decides. A start that
 needs none weighs a kit among the worker machines this node holds for
 agents that declare `costs_money`, whose kit says which image each was
 made from, so it lands on no image left behind while a worker machine of
 a newer one, ranked alike with it and meeting the same preferences,
 qualifies: the tier and the preferences are weighed before the kit. A
 kit that one worker machine alone carries, heard last, takes each such
-start that machine has room for. A
-machine that is no such worker machine is weighed as the newest of those
+start while that machine has space. A
+machine that is no such worker machine, with space itself, is weighed
+as the newest of the kits so weighed of those
 that qualify, are ranked alike with it and meet the same
-preferences, so it stands among them as it stood among all. A run that
+preferences, so it stands among them as it stood among all; without
+space it is weighed as one naming no kit. A run that
 needs no `"cloud"` weighs no kit and goes where the most room is. The
 node keeps when it first heard each kit in `kits.tsv` beside
 `runs.jsonl`, a line of a time and a path each, up to 1024 kits, so a
