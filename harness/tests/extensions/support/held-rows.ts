@@ -1,0 +1,72 @@
+/**
+ * What the cases of a row a session raises share: a home of their
+ * own for each case, and the rows heard as the person's launcher
+ * hears them.
+ */
+
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createEventBus } from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, vi } from "vitest";
+import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import {
+	answerWant,
+	forgetWants,
+	onWants,
+	sessionWants,
+	showWants,
+	type WantEvent,
+	wantId,
+} from "../../../lib/internal/session/wants.ts";
+import { told } from "./asked-review.ts";
+
+/**
+ * Give each case of the file a home and a state folder of its own,
+ * named by `prefix`, with no node to ask, no want standing and
+ * nothing told; what a case learnt of having no person is forgotten
+ * after it.
+ */
+export function aHomeEachCase(prefix: string): void {
+	let home: string;
+	beforeEach(() => {
+		home = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+		vi.stubEnv("HOME", home);
+		vi.stubEnv("XDG_STATE_HOME", join(home, ".local", "state"));
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "");
+		forgetWants();
+		told.length = 0;
+	});
+	afterEach(() => {
+		forgetNoPerson();
+		forgetWants();
+		rmSync(home, { recursive: true, force: true });
+	});
+}
+
+/**
+ * Hear the rows this session raises from here on, its wants `shown`
+ * to the person as the mesh shows them, or not: the row that stands,
+ * and a pick of the answer it offers as `label`, which answers
+ * nothing where no row offers it.
+ */
+export function rowsHeard(shown = true) {
+	if (shown) showWants();
+	const heard: WantEvent[] = [];
+	const bus = createEventBus();
+	onWants(bus, (want) => heard.push(want));
+	sessionWants().bind(bus);
+	const row = () => {
+		const last = heard.at(-1);
+		return last?.kind === "approval" && last.said !== null ? last : undefined;
+	};
+	const picks = (label: string) => {
+		const standing = row();
+		const choice = standing?.ask?.choices.find((one) => one.label === label);
+		if (standing === undefined || choice === undefined) return false;
+		return answerWant(wantId("approval", standing.since), {
+			value: choice.value,
+		});
+	};
+	return { row, picks };
+}

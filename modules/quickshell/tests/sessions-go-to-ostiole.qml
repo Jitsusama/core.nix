@@ -349,7 +349,9 @@ ShellRoot {
         { address: "AWAYNONE", path: "a cell on another machine that no ostiole answered for",
             ends: (raised, spawned, named) => root.opened("AWAYNONE", raised, spawned, named) },
         // No step after this one asks an ostiole, so the short patience it sets cuts
-        // no other ask short.
+        // no other ask short. It is also what lets the check see a wait that outlives
+        // its ask: every wait still standing takes the short patience as it is set and
+        // fires inside the run, where the throw guard reads what it does.
         { address: "HUNGNEVER", path: "a cell held here whose ostiole never answers",
             sets: () => {
                 Sessions.ostiolePatience = 1000;

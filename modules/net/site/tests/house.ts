@@ -27,6 +27,8 @@ interface Kept {
   readonly kinds: { readonly [kind: string]: readonly Told[] };
   /** What the round before eero's daemon has written its record tells otherwise. */
   readonly before_eero: Otherwise;
+  /** Both ways net says a switch its reader says silent, each a concern as net tells one. */
+  readonly silent: readonly Told[];
 }
 
 const kept: Kept = JSON.parse(readFileSync(new URL("net.json", import.meta.url), "utf8"));
@@ -122,6 +124,32 @@ function silent(
   );
 }
 
+/** Why net says the switch's pages didn't answer, as its reader words one such read. */
+const SWITCH_STOPPED = "its System Info page didn't answer: the connection failed";
+
+/**
+ * net's own sentence for a silent switch that holds `holding`, as a concern, from the two ways
+ * net says one that net.json keeps and net's own tests hold to it (serve.rs).
+ */
+function saidSilent(holding: string): Told {
+  const said = kept.silent.find((each) => String(each["says"]).includes(holding));
+  if (said === undefined) {
+    throw new Error(`net.json says no silent switch in words holding ${holding}`);
+  }
+  return said;
+}
+
+/**
+ * `these` as net tells them while the switch's pages don't answer: no device read by the
+ * switch's own reader, its source unreachable, and `concern`, net's sentence for it.
+ */
+function switchSilent(concern: Told, these: readonly Told[] = records): readonly Told[] {
+  const unread = these.filter(
+    (record) => !(record.kind === "device" && record["source"] === "switch"),
+  );
+  return [...silent("switch", SWITCH_STOPPED, unread), concern];
+}
+
 /**
  * The house in the round before eero's daemon has written its record, as the first after a
  * login can be: net tells what else answered alone, the modem and the switch, with no link
@@ -204,7 +232,9 @@ export {
   networkFrom,
   reading,
   records,
+  saidSilent,
   silent,
+  switchSilent,
   told,
   uncounted,
 };

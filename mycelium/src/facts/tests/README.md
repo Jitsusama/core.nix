@@ -13,6 +13,16 @@ The tests of what a machine says of itself past those in
   never; one with no default route says the second alone, and one
   whose kernel says no boot time says nothing. A record keeps a word
   heard in that shape and reads any other as none said.
+- `says_what_it_was_built_from.rs`: what a machine says its system
+  was built from. A measure says the commit its system's file names
+  and the second its switch wrote for that commit; a system that
+  names no commit says nothing, and one with no moment its commit
+  alone, the log told of neither. A file that names no commit whole
+  is no fact, and a moment that is not that commit's is left out,
+  each told to the log in one line, once however often the machine
+  is measured, and eight such lines an hour at the most. A record
+  keeps a word that names a commit whole and reads any other as none
+  said.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

@@ -480,6 +480,7 @@ fn refresh(served: &Served, daemon: &mut Daemon) {
         let seen = Seen {
             light: &held,
             reading: light.reading,
+            early: light.early,
             now: now_ms(),
             looked: light.looking,
         };

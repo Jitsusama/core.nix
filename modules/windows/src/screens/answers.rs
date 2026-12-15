@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::{PLACE, key, standing};
+use crate::light::UNSAID;
 
 /// The parts asked by name, as the launcher's words ask them
 /// (`displays:<id>`'s answers). The Warmth is Screens' own, not a
@@ -45,7 +46,9 @@ fn part_key(id: &str, name: &str) -> String {
 /// for the lit screens of those `shown`, the one of connector `focused`
 /// first, then the rest as they're shown. Each is named as its screen's
 /// row is, says what its part says, copies it, and holds its part's
-/// key, which the answer's headline is read from.
+/// key, which the answer's headline is read from. A part saying nothing,
+/// or an ellipsis for what is still on its way, is copied by none:
+/// Return put the ellipsis on his clipboard (a review, 2026-12-15).
 pub(super) fn rows(
     made: &[Value],
     shown: &[(&String, &Value)],
@@ -70,6 +73,13 @@ pub(super) fn rows(
             else {
                 continue;
             };
+            let said = part["side"][0]["said"]
+                .as_str()
+                .filter(|said| !said.is_empty() && *said != UNSAID);
+            let acts = said.map_or_else(
+                || json!([]),
+                |said| json!([{"key": "verb:copy", "copy": said}]),
+            );
             rows.push(json!({
                 "key": key(&format!("answer:{id}:{name}")),
                 "thing": format!("{PLACE}:answer:{id}:{name}"),
@@ -82,7 +92,7 @@ pub(super) fn rows(
                 "depth": 1,
                 "side": part["side"],
                 "held": {"output": name, "part": part["key"]},
-                "acts": [{"key": "verb:copy", "copy": part["side"][0]["said"]}],
+                "acts": acts,
             }));
         }
     }

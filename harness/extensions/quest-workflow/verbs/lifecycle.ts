@@ -72,6 +72,7 @@ import {
 import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
 import { budgetAtBirth } from "./budget.ts";
+import { askerAtBirth } from "./seal-asked.ts";
 
 /**
  * Priority ladder for sorting list output. Lower numbers
@@ -304,6 +305,10 @@ export async function create(
 		(parent !== null
 			? index.quests.get(parent)?.doc.frontMatter.realm
 			: undefined) ?? sessionRealmName();
+	const said = {
+		...(born.name ? { budget: born.name } : {}),
+		...askerAtBirth(ctx, state.questId),
+	};
 	const frontMatter: QuestFrontMatter = {
 		id,
 		...(realm !== undefined ? { realm } : {}),
@@ -316,7 +321,7 @@ export async function create(
 		updated: nowYmd(),
 		aliases: seededAlias ? [seededAlias] : [],
 		sessions: [],
-		...(born.name ? { _extra: { budget: born.name } } : {}),
+		...(Object.keys(said).length > 0 ? { _extra: said } : {}),
 	};
 
 	const castEntries = seededOriginator

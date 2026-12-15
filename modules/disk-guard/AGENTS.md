@@ -2614,7 +2614,10 @@ or launchd, and [`home.nix`][2] the account's.
   so the next begins at the first failure after it; one that fails
   says it unmeasured from then, and is counted with the beats the
   journal is told of. The outage a step found is the journal's
-  still, and ends there with the steps that read. Where a step's
+  still, and ends there with the steps that read. What the journal
+  is told of the beats is dated from their first failure since
+  the step's last write, whatever read between, so after a pass's
+  read the status and the journal date one outage apart. Where a step's
   own read came in the midst of the beats' outage with no pass's
   after it, as in a step long for another reason, the beats hold
   only the last failure of the next, so its `since` is that one,

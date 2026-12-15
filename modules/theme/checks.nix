@@ -145,12 +145,15 @@ let
   catPoses = [
     "batting"
     "battingLeft"
+    "battingMid"
+    "battingRight"
     "blinking"
     "curled"
     "earFlick"
     "falling"
     "grooming"
     "halfTurned"
+    "hindRaised"
     "leaning"
     "leaningLeft"
     "leaping"
@@ -158,6 +161,7 @@ let
     "lookingAbout"
     "lookingOut"
     "lookingOver"
+    "pawRaised"
     "pouncing"
     "runningA"
     "runningB"
@@ -184,6 +188,7 @@ let
     "walkingD"
     "walkingDOn"
     "washing"
+    "washingUp"
     "yawning"
   ];
   puppyPoses = [

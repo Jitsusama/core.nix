@@ -324,15 +324,19 @@ QtObject {
             Math.min(...flight.map(at => at.y)) < 7 - 1, true);
         expect("as high as the room above has, over the screen's top only as far as it's drawn whole",
             flight.every(at => at.y >= -Ways.ROOM_OVER), true);
-        expect("seen in at least 7 frames at 60 Hz, and quick as a leap",
-            [leaps.ends - leaps.begins >= 120, leaps.ends - leaps.begins <= 160], [true, true]);
+        // As long as a thing thrown that high is in the air, and no dart: it lasted 160 ms at
+        // most, whatever it rose, over ground it walks at a fifth of that pace (Joel,
+        // 2026-12-15: "her hop across window boundaries looks choppy and weird and not very
+        // natural. the speed is also off").
+        expect("in the air as long as falling the 8 it rises takes, twice over: 400 ms",
+            Math.round(leaps.ends - leaps.begins), 400);
         // It rises a third of what it crosses, at least 2 cells, held to
         // five cells over the screen's top, where its leap's drawings are
         // still whole on it (Joel, 2026-12-14: "the cat's jump looks very
         // low"; held to the top itself, a cat as tall as its gap rose
-        // nowhere); its pose and its height go by thirds: up as it
-        // stretches, held at the top tucked, down as it reaches (VKCF3Z,
-        // 69bb37d0).
+        // nowhere); its height is a thrown thing's arc, the same coming down
+        // as going up, and its pose goes with it: stretched as it rises,
+        // tucked over the top, reaching as it comes down.
         expect("a third of the 24 it crosses is 8, a cell over the screen's top from its seat at 7",
             Math.min(...flight.map(at => at.y)), -1);
         const arc = (from, to, ceiling) => {
@@ -349,18 +353,28 @@ QtObject {
         const open = arc({ x: 100, y: 400 }, { x: 124, y: 400 });
         expect("with room above, it rises 8 over 24", Math.min(...open.map(at => at.y)), 392);
         const [rising, topped, coming] = thirds(open);
-        expect("a third of its frames in each pose, a frame either way",
-            [rising, topped, coming].every(one => Math.abs(one.length - open.length / 3) <= 1),
-            true);
-        expect("rising as it stretches, held at the top tucked, falling as it reaches",
+        expect("tucked for the fifth of it about its top, stretched before and reaching after",
+            [Math.abs(topped.length - open.length / 5) <= 1,
+                Math.abs(rising.length - coming.length) <= 1,
+                open.map(at => at.pose).filter((pose, i, all) => pose !== all[i - 1])],
+            [true, true, ["leaping", "tucked", "falling"]]);
+        expect("rising as it stretches, within a cell of its top tucked, falling as it reaches",
             [rising.every((at, i) => i === 0 || at.y <= rising[i - 1].y),
-                topped.every(at => at.y === 392),
+                topped.every(at => at.y <= 393),
                 coming.every((at, i) => i === 0 || at.y >= coming[i - 1].y),
                 rising[0].y, coming[coming.length - 1].y > 392], [true, true, true, 400, true]);
+        expect("an arc, as high a frame from its end as that frame from its start, within a cell",
+            open.every((at, i) => Math.abs(at.y - open[open.length - 1 - i].y) <= 1), true);
         const high = arc({ x: 100, y: 2 }, { x: 124, y: 2 });
         expect("on the top row it rises to five cells over the screen's top and no further",
-            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y === -5)],
+            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y <= -4)],
             [-5, true]);
+        expect("held low by a row over it, it still takes as long as a run across would",
+            Math.round(Ways.timed((hop => {
+                Ways.across(hop, { x: 124, y: 400 }, undefined, 400);
+                return hop;
+            })(Ways.begun({ cell: 1, wide: 8, tall: 8, height: 800 }, { x: 100, y: 400 }))).ends),
+            200);
         expect("on a ledge under a row, no higher than the row's bottom",
             Math.min(...arc({ x: 100, y: 400 }, { x: 124, y: 400 }, 397).map(at => at.y)), 397);
         expect("a short gap still rises 2",

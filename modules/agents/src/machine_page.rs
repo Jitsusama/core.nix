@@ -240,7 +240,8 @@ impl<'s, 'a> Page<'s, 'a> {
 
     /// What it is rented for, by the hour and today: none for a machine
     /// of Joel's own, and "…" for one lent that spend-watch doesn't
-    /// list, or lists nothing of now.
+    /// list, or lists nothing of now, and for one it lists with no
+    /// figure to say, whatever the node's record says of it.
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
@@ -251,8 +252,11 @@ impl<'s, 'a> Page<'s, 'a> {
         });
         let said: Vec<Value> = said.collect();
         // One listed at amounts too small to say is unread too: a lent
-        // machine costs something, and "none" would be a zero said.
-        if said.is_empty() && survey::lent(self.machine) {
+        // machine costs something, and "none" would be a zero said. So
+        // would it be of one rent lists, or last listed, that the node
+        // doesn't flag: a machine listed is rented, as Idle reads it.
+        let listed = self.survey.rent_listed.contains(&self.name);
+        if said.is_empty() && (survey::lent(self.machine) || listed) {
             return vec![kept(spoken.unread(), 3)];
         }
         said
@@ -691,6 +695,26 @@ mod tests {
             .filter(|name| name.contains("Rent") || *name == "Made For")
             .collect();
         assert_eq!(rented, Vec::<&str>::new(), "and no figure of rent is made");
+        // Harbour is Joel's own by the node's record; rent that lists
+        // it all the same, gone stale, says no figure of it.
+        let mut aged = read.spend().clone();
+        aged["rent"]["machines"]["harbour"] = json!({"rate": 0.02, "running": true});
+        aged["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
+        let unspent = |_: &str| None;
+        let stale = Survey {
+            rent: Rent::read(Some(&aged), NOW),
+            rent_lapsed: Rent::lapsed(Some(&aged), NOW),
+            rent_listed: rent::listed(Some(&aged)),
+            spent: &unspent,
+            ..read.survey()
+        };
+        let made = place(&stale, "harbour").expect("harbour is listed");
+        assert_eq!(
+            (stale.rent.is_none(), &row(&made, "spend")["side"]),
+            (true, &json!([{"said": "\u{2026}", "keep": 3}])),
+            "one rent last listed is rented though the node doesn't flag it: unread, \
+             never none"
+        );
     }
 
     /// The rows under AI Spend that say rent, by the last part of each key.

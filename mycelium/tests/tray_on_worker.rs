@@ -1,6 +1,6 @@
 //! `mycelium receptors wants`, `mycelium receptors found` and
 //! `mycelium sensed`, each run as a process with no node's socket to
-//! open and told a worker socket, as a room's reader and lanes are:
+//! open and told a worker socket, as a worker's reader and lanes are:
 //! what it asks that socket, what it prints, and how it ends.
 
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -219,7 +219,7 @@ fn asks_no_worker_socket(words: &[&str], input: &str, opens: &str) {
     );
 }
 
-// A room's reader runs as the worker account, which has no node socket:
+// A worker's reader runs as the worker account, which has no node socket:
 // it asks the cover of the worker socket it is told, in one line naming
 // nothing, and what it prints is held to the bar a node's own answer
 // is.
@@ -362,7 +362,7 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     );
 }
 
-// What a room's reader found goes to the worker socket as it goes to a
+// What a worker's reader found goes to the worker socket as it goes to a
 // node's own, as many lines at once as a node takes; and no more
 // sayings on one connection than that socket takes, so a reading too
 // long for one is said over as many as it needs.

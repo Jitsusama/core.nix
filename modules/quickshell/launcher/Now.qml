@@ -2225,6 +2225,9 @@ Provider {
     // at no Return of his, so a
     // refusal of it is said to the journal alone. Any other word, or none, says nothing.
     function lookSent(one, choice, by) {
+        // Whether a key of his sends it, read as the press runs: one sent "later" is his
+        // answer still, and no key's (Agents.qml's answerKept).
+        const his = by !== "later" && Sprouting.fromJoel(provider.launcher ?? null);
         // The answer kept for it till now, put back where this one is refused.
         const before = LookWants.keptOf(lookAnswers, one.id);
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
@@ -2377,7 +2380,7 @@ Provider {
             provider.lookAnswers = left;
         };
         if (told.steer === null)
-            wantAnswered(told, choice, heard, one);
+            wantAnswered(told, choice, heard, one, his);
         else
             Sessions.steer(told.address, told.steer, heard);
     }
@@ -2398,7 +2401,7 @@ Provider {
     // taken until its session lowers the want or raises another under its id. One to a
     // look its session raised beside what it leads with (`look.besides`) says the look's
     // title as what it was to, so its session's Talk says so (TalkAnswers.js's saidTo).
-    function wantAnswered(told, choice, heard, look) {
+    function wantAnswered(told, choice, heard, look, his) {
         const agents = provider.source("agents");
         if (!agents) {
             heard(false, null, false);
@@ -2414,7 +2417,7 @@ Provider {
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
-        });
+        }, his);
     }
 
     // Why an answer the node didn't put failed: never sent, with no node
@@ -3738,7 +3741,8 @@ Provider {
             if (agents)
                 agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
                     Object.assign({ label, typed: label, answers },
-                        beside ? { beside: beside.note } : {}), answered);
+                        beside ? { beside: beside.note } : {}), answered,
+                    Sprouting.fromJoel(provider.launcher ?? null));
         };
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
