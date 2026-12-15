@@ -139,6 +139,13 @@ pub(super) struct Line {
     word: &'static str,
     /// Whether this node was the one to act ([`facts::acts`]).
     acts: bool,
+    /// Whether it listens still, the one to act on nothing: never
+    /// said yet.
+    #[serde(skip_serializing_if = "is_none")]
+    listening: bool,
+    /// The machine it stood down to: never said yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    yields_to: Option<String>,
     /// The machines that kept it from acting, unknown still:
     /// [`NAMED_AT_MOST`] of them at the most.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -210,6 +217,8 @@ impl Looking {
             machine: own.to_owned(),
             word: DRY,
             acts: facts::acts(own, &seen),
+            listening: false,
+            yields_to: None,
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
