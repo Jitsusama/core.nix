@@ -120,7 +120,7 @@ pub(super) fn here_mark<'de, D: serde::Deserializer<'de>>(
 /// null as null or past reading ([`unknown`]), so what a machine
 /// says there writes no more lines than there are shapes
 /// ([`said_shape`]).
-pub(super) fn misshapen(what: &str, word: &serde_json::Value, reads: &str) {
+pub(crate) fn misshapen(what: &str, word: &serde_json::Value, reads: &str) {
     let shown = match word {
         serde_json::Value::String(_) => "text".to_owned(),
         serde_json::Value::Null => "null or past reading".to_owned(),

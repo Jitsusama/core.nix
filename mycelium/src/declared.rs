@@ -29,6 +29,7 @@ pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
 mod raw;
+mod rules_told;
 mod seal;
 mod surfaces;
 mod trees;
@@ -1049,26 +1050,26 @@ fn without_a_runs_needs(mut rule: serde_json::Value, key: &str, at: usize) -> se
         let all = named.len();
         named.retain(|need| need.get("cores").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names cores, and cores are a run's need, never a start's, \
                  so they're left out of it and the rest of it stands"
-            );
+            ));
         }
         let all = named.len();
         named.retain(|need| need.get("memory").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names memory, and memory is a run's need, never a start's, \
                  so it's left out of it and the rest of it stands"
-            );
+            ));
         }
     }
     rule
 }
 
 /// The rules declared as `key`, each one not in the shape this build
-/// reads left out with why on the node's log, and each read without the
-/// cores and the memory it names ([`without_a_runs_needs`]).
+/// reads left out, the log told ([`rules_told`]), and each read without
+/// the cores and the memory it names ([`without_a_runs_needs`]).
 fn listed<'de, D, R>(said: D, key: &str) -> Result<Vec<R>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -1078,7 +1079,7 @@ where
         serde_json::Value::Array(rules) => rules,
         serde_json::Value::Null => Vec::new(),
         other => {
-            said!("what's declared of {key} isn't a list, so it's left out: {other}");
+            rules_told::no_list(key, &other);
             Vec::new()
         }
     };
@@ -1086,10 +1087,8 @@ where
         .into_iter()
         .enumerate()
         .filter_map(|(at, rule)| {
-            serde_json::from_value(without_a_runs_needs(rule, key, at))
-                .inspect_err(|error| {
-                    said!("{key} rule {at} isn't read, so it's left out: {error}");
-                })
+            let read = serde_json::from_value(without_a_runs_needs(rule.clone(), key, at));
+            read.inspect_err(|error| rules_told::unread(key, at, &rule, error))
                 .ok()
         })
         .collect())
