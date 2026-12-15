@@ -406,13 +406,21 @@ mod tests {
 
     #[test]
     fn a_press_records_entry_whose_realm_is_no_text_reads_as_the_machine_in_no_realm() {
-        let read = Reached::from_kept(&json!({"machine": "mac", "realm": 3, "asked": true}));
+        let paused = json!({"machines": [
+            {"machine": "mac", "realm": 3, "asked": true, "holds": false},
+            {"machine": "mini", "realm": "work", "asked": true, "holds": false},
+        ]});
+        let read = lacking(&paused).into_iter();
         assert_eq!(
-            read.map(|one| (one.machine, one.realm, one.asked)),
-            Some(("mac".to_owned(), None, true)),
-            "a press's record is read entry by entry, so one whose realm is no text is \
-             the machine in no realm, and its resume is owed there: only a carrier's \
-             note is read whole or not at all"
+            read.map(|(one, _)| (one.machine, one.realm))
+                .collect::<Vec<_>>(),
+            [
+                ("mac".to_owned(), None),
+                ("mini".to_owned(), Some("work".to_owned()))
+            ],
+            "a press's record is read entry by entry: one whose realm is no text is \
+             its machine in no realm, read beside the entries that follow it, where \
+             a carrier's note is read whole or not at all"
         );
     }
 
