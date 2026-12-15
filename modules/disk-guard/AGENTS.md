@@ -2781,10 +2781,15 @@ or launchd, and [`home.nix`][2] the account's.
   as at its end, and a beat of a pass as its pacer begins one;
   the status's stamp isn't the measure, since a step with no
   news stamps none for half a minute. A step that fails before
-  it reaches its status counts nothing. A run is named at the
-  second beat to find the step out, and after at twice as many
-  as a line was last said at. An asking named only so, gone by
-  the beat after,
+  it reaches its status counts nothing. A run is named by the
+  first beat, from the second to find the step out, that finds
+  an asking the beat before didn't; and after a line is said
+  of it, from two such beats on, then four, each gap twice the
+  last. The line is a warning where at least half the run's
+  beats found the step out, and plain where fewer did: a guard
+  at work in a long survey reaches no status either, and two
+  of its beats that each met an asking are no guard held. An
+  asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as
   any. A named run's end is said by the beat that finds the

@@ -114,7 +114,11 @@ impl Out {
     /// status reached at none and no line of any. Said of the run
     /// and not of this asking, whose answer ends nothing: said to
     /// have answered, the run read as over with the step out
-    /// still.
+    /// still. A warning where at least half the beats found the
+    /// step out, and a plain line where fewer did: a guard at
+    /// work in a survey reaches no status for minutes, and two
+    /// beats of many that each met an asking of its, warned of,
+    /// read as a guard held.
     pub(super) fn found_in_run(&self, now: f64, run: (u32, u32, f64)) -> Option<String> {
         if self.found != 1 {
             return None;
@@ -122,8 +126,9 @@ impl Out {
         let (out, beats, since) = run;
         let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().2;
+        let level = ["", WARNING_LEVEL][usize::from(out.saturating_mul(2) >= beats)];
         Some(format!(
-            "{WARNING_LEVEL}disk-guard: the heartbeat's thread found the step out at \
+            "{level}disk-guard: the heartbeat's thread found the step out at \
              {out} of its last {beats} beats, over {}, the step's thread reaching \
              neither its status nor a beat of a pass between them: it is out now on a \
              {asked} {path}, for {lasted}",
@@ -234,9 +239,10 @@ impl Out {
 /// the step's thread reaching neither its status nor a beat of a
 /// pass since: how many found it out, how many there were, when
 /// the first was, how many are to have found it out before a run
-/// is named next, whether a beat has named one, and how many
-/// times that thread has reached either, with how many it had
-/// by the first beat. It reaches its status as
+/// is named next and how many more before the naming after,
+/// whether a beat has named one, and how many times that thread
+/// has reached either, with how many it had by the first beat.
+/// It reaches its status as
 /// it comes to write it, whether it then writes or finds no news
 /// to, part way through a step as at its end, and a beat of a
 /// pass as its pacer begins one (`worked`). Either ends it all,
@@ -250,9 +256,10 @@ impl Out {
 /// beat began the run anew, and once in all where the beats that
 /// found it out had to run on to be named again. So a line says
 /// how many of the beats found the step out, and not that they
-/// ran: two beats minutes apart that each met an asking of a
-/// guard at work, in a survey that reaches no status for as
-/// long, are two of many, and said so. Nor is any of it counted by the
+/// ran, and warns only where at least half did: two beats
+/// minutes apart that each met an asking of a guard at work, in
+/// a survey that reaches no status for as long, are two of
+/// many, and said so plainly. Nor is any of it counted by the
 /// status's stamp: a step with no news stamps none for half a
 /// minute, so two beats that each met an asking of a working
 /// guard had none between them; and the heartbeat's own measure
@@ -265,6 +272,7 @@ pub(super) struct Run {
     beats: u32,
     first: f64,
     next: u32,
+    gap: u32,
     named: bool,
     ended: u64,
     seen: u64,
@@ -275,11 +283,12 @@ impl Run {
     /// the step `out` or in, and answers the run where this beat
     /// may name it (`Out::found_in_run`): how many beats found
     /// the step out, of how many, and since when; and what is
-    /// said of a named run this beat finds over. A run is named
-    /// at the second beat to find the step out, and after at
-    /// twice as many as a line was last said at (`named`): named
-    /// once, a step that crawled for an hour left one line a
-    /// minute in. Its end is said by the beat that
+    /// said of a named run this beat finds over. A run may be
+    /// named from the second beat to find the step out, and
+    /// after a line is said of it, from two such beats on, then
+    /// four, each gap twice the last (`named`): named once, a
+    /// step that crawled for an hour left one line a minute in.
+    /// Its end is said by the beat that
     /// finds the step's thread reached what ends it, and timed to
     /// that beat from the first of all that found the step out:
     /// when that thread reached it is kept nowhere.
@@ -305,7 +314,7 @@ impl Run {
             };
         }
         if out && self.next == 0 {
-            (self.first, self.next) = (now, 2);
+            (self.first, self.next, self.gap) = (now, 2, 2);
         }
         if self.next == 0 {
             return (None, ended);
@@ -320,14 +329,19 @@ impl Run {
     }
 
     /// Holds the run as named, so that its end is said, and its
-    /// next naming as at twice as many beats that found the step
-    /// out. Counted from a line said and not from a beat that
-    /// could have said one: an asking out through eight beats is
-    /// named as itself, and with each of them doubling it, the
-    /// crawl after it was first named eight minutes in.
+    /// next naming a gap of beats that find the step out on,
+    /// which doubles. Counted from a line said and not from a
+    /// beat that could have said one: an asking out through
+    /// eight beats is named as itself, and with each of them
+    /// doubling it, the crawl after it was first named eight
+    /// minutes in. And a gap, not twice the beats so far: those
+    /// count the beats one asking was out through, and after a
+    /// folder that held the step for two hours, the crawl behind
+    /// it was named once and then not for two hours more.
     pub(super) fn named(&mut self) {
         self.named = true;
-        self.next = self.out.saturating_mul(2);
+        self.next = self.out.saturating_add(self.gap);
+        self.gap = self.gap.saturating_mul(2);
     }
 
     /// Counts the step's thread reaching its status, or a beat of
@@ -630,44 +644,79 @@ mod tests {
         let path = Path::new("/data");
         let asked = || Out::asked(path, 100.0, By::Heartbeat).of(Asking::Write);
         let mut met = asked();
-        met.followed((path, Asking::Room), 100.5);
+        let followed = met.followed((path, Asking::Room), 100.5).is_some();
         assert_eq!(
-            [met.back(101.0), asked().back(101.0)],
-            [None, None],
-            "the heartbeat's thread was said back from a write that a step only met, \
-             or that met nobody"
+            (followed, [met.back(101.0), asked().back(101.0)]),
+            (true, [None, None]),
+            "a step that went out behind the heartbeat's write said nothing; or that \
+             thread was said back from a write that a step only met, or that met nobody"
         );
     }
 
-    // A run is named again at twice as many beats that found the
-    // step out as a line was last said at, whether they ran on or
-    // not. Doubled at a beat that could have named it and said
-    // no line, the crawl behind an asking named as itself went
-    // minutes unnamed; begun anew, or its beats made to run on,
-    // at a beat that found the step in, a step in at one beat of
-    // three was warned of every minute and a half, or once.
+    // A run is named from the second beat to find the step out,
+    // whether those beats ran on or not, and after a line said
+    // of it, from two such beats on, then four. Begun anew, or
+    // its beats made to run on, at a beat that found the step
+    // in, a step in at one beat of three was warned of every
+    // minute and a half, or once; its next naming put off by a
+    // beat that could have named it and said no line, or to
+    // twice the beats so far, the crawl behind a folder that
+    // held the step went unnamed for as long as the folder had.
     #[test]
-    fn a_run_is_named_again_at_twice_the_beats_a_line_was_last_said_at() {
-        let mut run = Run::default();
-        let mut beat = 0_u32;
-        let mut beats = |run: &mut Run, out: bool| {
-            beat += 1;
-            run.beats(out, f64::from(beat) * 30.0).0
-        };
-        let unsaid = [false, true, true, true, true].map(|out| beats(&mut run, out));
-        run.named();
-        let crawled = [false, true, true, false, true, true].map(|out| beats(&mut run, out));
-        let named = |out, of| Some((out, of, 60.0));
+    fn a_run_is_named_a_doubling_gap_of_beats_after_a_line_was_last_said() {
+        let (out, said, none) = ((true, false), (true, true), (false, false));
+        let found = [
+            none, out, none, none, out, said, none, out, said, out, out, out, said,
+        ];
+        let (mut run, mut beat) = (Run::default(), 0.0);
+        let named = found.map(|(out, said)| {
+            beat += 30.0;
+            let named = run.beats(out, beat).0;
+            if said && named.is_some() {
+                run.named();
+            }
+            named
+        });
+        let expected = [(4, (2, 4)), (5, (3, 5)), (8, (5, 8)), (12, (9, 12))];
+        let mut unnamed = [None; 13];
+        for (beat, (out, beats)) in expected {
+            unnamed[beat] = Some((out, beats, 60.0));
+        }
         assert_eq!(
-            (unsaid, crawled),
-            (
-                [None, None, named(2, 2), named(3, 3), named(4, 4)],
-                [None, None, None, None, None, named(8, 10)],
-            ),
-            "a beat that found the step in began a run; or a run of which no line was \
-             said wasn't held out to be named at each beat after its second; or one \
-             named at four beats wasn't named next at the eighth to find the step \
-             out, of ten, with it in at two between"
+            named, unnamed,
+            "a beat that found the step in began a run, or ended one's count; or a \
+             run wasn't held out to be named at each beat from the second to find \
+             the step out until a line was said, at the third of five; or wasn't \
+             next two such beats on, at the fifth of eight, and then four, at the \
+             ninth of twelve; or wasn't timed from the first that found the step out"
+        );
+    }
+
+    // A run is warned of where at least half its beats found the
+    // step out, and said plainly where fewer did. A guard at work
+    // in a survey reaches no status for minutes: two of its beats
+    // that each met an asking, warned of, read as a guard held.
+    #[test]
+    fn a_run_few_of_whose_beats_found_the_step_out_is_said_plainly() {
+        let mut out = Out::asked(Path::new("/a"), 100.0, By::Step).of(Asking::Place);
+        out.unanswered(109.0);
+        let said = [(2, 4, 49.0), (2, 5, 19.0)].map(|run| out.found_in_run(109.0, run));
+        let line = |level: &str, beats: u32, over: &str| {
+            Some(format!(
+                "{level}disk-guard: the heartbeat's thread found the step out at 2 of its \
+                 last {beats} beats, over {over}, the step's thread reaching neither its \
+                 status nor a beat of a pass between them: it is out now on a lookup of \
+                 /a, for 9 s"
+            ))
+        };
+        assert_eq!(
+            said,
+            [
+                line(crate::WARNING_LEVEL, 4, "1 m"),
+                line("", 5, "1 m 30 s")
+            ],
+            "a run two of whose four beats found the step out wasn't warned of, or \
+             one with two of five was"
         );
     }
 

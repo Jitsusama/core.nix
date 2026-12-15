@@ -457,7 +457,7 @@ mod tests {
     // the step in says nothing and ends no count: the run is
     // named next at twice the beats that found the step out.
     #[test]
-    fn a_step_found_out_at_beats_running_that_reached_no_status_is_named_as_a_run() {
+    fn a_step_found_out_at_beats_that_reached_no_status_between_is_named_as_a_run() {
         let (_home, guard) = of_two_disks();
         let beaten = || guard.beaten.lock().unwrap();
         let found = |now: f64| beaten().asks(now, By::Heartbeat).1;
@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(
             (said, named),
             (expected.concat(), [true; 3]),
-            "a step found out at beats running, on another folder at each and its \
+            "a step found out at beat after beat, on another folder at each and its \
              status reached at none, wasn't named as a run at the second, the fourth \
              and the eighth alone, with what it was out on then; or a folder was said \
              to have answered; or the run's end wasn't said, once, by a beat that found \
