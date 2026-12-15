@@ -54,6 +54,41 @@ left Landed naming the change before.
   session on no quest, or whose quest proposed nothing, shows the
   row as before, and the `standing` tool's answer says the count is
   there, so a session knows what its person sees.
+- The answer to a call that says a landing ends with the session's
+  own reading (`reading.ts`): a few fixed sentences of counts about
+  its own record, under the header every automated turn takes. On 13
+  and 14 December four cells closed with something the person had
+  asked for undelivered, each taking its merge for done; a session
+  that sees, as it says a landing, what its quest still holds open
+  and that no landing is known to have reached him has what it needs
+  not to. It says who the quest's record names as asker, how many
+  things the quest holds open as the seal counts them (its plan's
+  unchecked items, the quests under it still live, its open changes
+  and what it has waiting on the person), how many of its own changes
+  that record says are on trunk since its mission was stated, the
+  mission, and the questions put to the session and unanswered
+  (`lib/mesh/own-record.ts` counts them, `lib/mesh/own-reading.ts`
+  words them).
+  - It is a mirror: no sentence asks, advises or names a way out, no
+    model writes it and no word the session read goes in it. Nothing
+    acts on it.
+  - It rides the tool's answer and nothing else, so it starts no
+    turn, goes through no inbox and reaches no person: the strip and
+    the call's row show none of it.
+  - It is said again only where a count moved since the one before,
+    and not at all where the mesh names no address for the session,
+    where its record can't be counted, where its line couldn't be
+    written, or where it isn't counted within two seconds: the call
+    is answered all the same, and what is counted after that is
+    neither said nor kept.
+  - Each saying is one line of this machine's record of readings, a
+    file a UTC day under the state folder's `readings/`, which a
+    measure reads, and one `own-reading` entry of the session's log,
+    where the one before is read from after a start, a compaction or
+    a rollover. A carry takes the log to another machine and leaves
+    the record, so a session that starts where the record holds no
+    line of its last reading writes it there again, unchanged, unless
+    it is more than seven days old.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.
@@ -275,3 +310,14 @@ put up by hand, or by a session on another machine, is not in it.
 
 Whether a background host's screen draws it as a terminal does is to
 be tested; the dock mounts only where pi draws to a terminal.
+
+The reading is said at a landing only. The same counts said after a
+quiet stretch wait on the question a node asks an idle session having
+a mark the harness can key on. No landing is ever counted as reached,
+since nothing says which commit a machine runs, so each reads "not
+known as reached" and a quest of the person's never reads as
+delivered. A landing is counted from the record of the quest's own
+changes, which may not hold a merge yet at the call that says it. No
+case yet shows the reading on four roads: a pi host's held log, a
+client's words over RPC, the compaction of a tool answer that holds
+it, and a Mac.
