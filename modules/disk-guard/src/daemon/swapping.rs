@@ -91,12 +91,6 @@ impl Guard {
             // first and kept as this beat's day.
             (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
-            // The step out, nothing is kept either; and what is
-            // kept is held as out on the guard's state until the
-            // last keeper has written.
-            let Some(_kept) = Beaten::keeps(&beaten, &state) else {
-                return;
-            };
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
             // say, or that the beat left to another's measure, has no
@@ -106,16 +100,28 @@ impl Guard {
             // number: its reading is kept as that disk's, beside the
             // days of its own.
             let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
-            let places = watched(&beaten).into_iter().map(|path| {
-                let day = read.iter().find(|(place, _)| *place == path);
-                let day = day.and_then(|(_, day)| *day);
-                (path, day)
-            });
-            // Read once the status is had, which a write can hold.
+            let places: Vec<_> = watched(&beaten)
+                .into_iter()
+                .map(|path| {
+                    let day = read.iter().find(|(place, _)| *place == path);
+                    let day = day.and_then(|(_, day)| *day);
+                    (path, day)
+                })
+                .collect();
+            let said = written.as_ref().map(|_| disks(&beaten));
+            // The step out, nothing is kept either; and what is
+            // kept is held as out on the guard's state until the
+            // last keeper has written. Held once the status is
+            // read, which a write of the step's can hold: held
+            // before, this thread's wait for the status read as
+            // a write into the state that nobody had made.
+            let Some(_kept) = Beaten::keeps(&beaten, &state) else {
+                return;
+            };
             let now = wall_now();
             least.beat(now, places);
-            if let Some(written) = written.as_mut() {
-                written.beat(now, &disks(&beaten));
+            if let (Some(written), Some(said)) = (written.as_mut(), said) {
+                written.beat(now, &said);
             }
             if let Some(swap) = swap.as_mut() {
                 swap.beat(now);

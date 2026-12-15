@@ -65,11 +65,12 @@ impl Beaten {
     /// the status says its path or not, as at a guard's first step
     /// and of a disk first watched: left uncounted, nothing named
     /// the disk that kept a guard from its first status. Its
-    /// beats running that find the step out with nothing ended
-    /// by the step's thread between them are a run (`Run`), named
-    /// with what the step is out on then, though the beat before
-    /// found another (`Out::found_running`), and said as it ends;
-    /// a pacer's beat is the step's thread at work, and counted.
+    /// beats running that find the step out, the step's thread
+    /// reaching neither its status nor a beat of a pass between
+    /// them, are a run (`Run`), named with what the step is out
+    /// on then, though the beat before found another
+    /// (`Out::found_running`), and said as it ends; a pacer's
+    /// beat is the step's thread at work, counted as it begins.
     /// Only the other's is heeded: a thread makes its measures
     /// one after another, so none of its own is out as its beat
     /// asks.
@@ -241,8 +242,9 @@ impl Beaten {
         beaten.told(path, found, judged);
     }
 
-    /// Holds `beaten` for a step's write of its status, counted
-    /// as a step ended whether it then writes or not (`Run`).
+    /// Holds `beaten` for the step's thread to write its status,
+    /// counted as that thread reaching it whether it then writes
+    /// or not (`Run`).
     pub(super) fn stepped(beaten: &Mutex<Beaten>) -> MutexGuard<'_, Beaten> {
         let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
         beaten.stepless.worked();
@@ -441,28 +443,29 @@ mod tests {
     // Each asking of a step is out by itself, and a beat names one
     // at the second to find it so. A step whose folders took
     // seconds each to look up was found out at every beat on
-    // another: no step ended for as long as that one took, and no
-    // line named a folder. Beats running that find the step out
-    // with nothing ended between them are named as a run, at the
-    // second and at each that doubles it, with what the step is
-    // out on then. No asking is said to have answered, which read
-    // as the run over; a beat that finds the step in ends none;
-    // and the step's end is said by the beat that finds it,
-    // though that beat finds the step out on the next.
+    // another: it reached its status at none, and no line named a
+    // folder. Beats running that find the step out, its thread
+    // reaching neither its status nor a beat of a pass between
+    // them, are named as a run, at the second and at each that
+    // doubles it, with what the step is out on then. An asking
+    // named only so isn't said to have answered, which read as
+    // the run over; one out still at the beat after is named as
+    // itself, and answers as any. A named run's end is said by
+    // the beat that finds it: one that finds the step's thread
+    // reached its status, though the step is out on the next
+    // asking, or one that finds the step in.
     #[test]
-    fn a_step_found_out_at_beats_running_with_none_ended_between_is_named_as_a_run() {
+    fn a_step_found_out_at_beats_running_that_reached_no_status_is_named_as_a_run() {
         let (_home, guard) = of_two_disks();
         let beaten = || guard.beaten.lock().unwrap();
+        let found = |now: f64| beaten().asks(now, By::Heartbeat).1;
         let mut said = Vec::new();
         for beat in 0..8_u32 {
             let (folder, now) = (PathBuf::from(format!("/{beat}")), f64::from(beat) * 30.0);
             beaten().steps((&folder, Asking::Place), now);
-            let mut found = beaten().asks(now + 9.0, By::Heartbeat).1;
+            let mut found = found(now + 9.0);
             let out = beaten().returned(&folder, By::Step).unwrap();
             found.extend(out.answered(now + 10.0, None));
-            if beat == 1 {
-                found.extend(beaten().asks(now + 15.0, By::Heartbeat).1);
-            }
             said.push(found);
         }
         drop(Beaten::stepped(&guard.beaten));
@@ -470,49 +473,74 @@ mod tests {
         // second beat to find it, and the run's lines leave it be.
         let held = Path::new("/held");
         beaten().steps((held, Asking::Place), 240.0);
-        let mut alone = [249.0, 279.0, 309.0, 339.0].map(|now| beaten().asks(now, By::Heartbeat).1);
+        let mut alone = [249.0, 279.0, 309.0, 339.0].map(found);
         let itself = alone[1].pop();
         beaten().returned(held, By::Step).unwrap();
         drop(Beaten::stepped(&guard.beaten));
         said.extend(alone);
-        said.push(beaten().asks(369.0, By::Heartbeat).1);
+        // A run named with an asking that is out still at the
+        // beat after, and found over by a beat with the step in.
+        let (eighth, ninth) = (Path::new("/8"), Path::new("/9"));
+        beaten().steps((eighth, Asking::Place), 360.0);
+        said.push(found(369.0));
+        beaten().returned(eighth, By::Step).unwrap();
+        beaten().steps((ninth, Asking::Place), 390.0);
+        said.push(found(399.0));
+        let mut still = found(429.0);
+        let out = beaten().returned(ninth, By::Step).unwrap();
+        let named = [
+            (itself, "/held hasn't answered a lookup"),
+            (still.pop(), "/9 hasn't answered a lookup"),
+            (out.answered(440.0, None), "/9 answered its lookup"),
+        ]
+        .map(|(said, of)| said.is_some_and(|said| said.contains(of)));
+        said.extend([still, found(459.0), found(489.0)]);
         let warns = crate::WARNING_LEVEL;
-        let run = |beats: u32, over: &str| {
+        let run = |beats: u32, over: &str, folder: &str| {
             vec![format!(
                 "{warns}disk-guard: the heartbeat's thread found the step out at {beats} \
-                 beats running, over {over}, with no step ended nor beat of a pass made \
-                 between them: it is out now on a lookup of /{}, for 9 s",
-                beats - 1
+                 beats running, over {over}, the step's thread reaching neither its \
+                 status nor a beat of a pass between them: it is out now on a lookup of \
+                 {folder}, for 9 s"
             )]
         };
-        let ended = "disk-guard: the heartbeat's thread finds a step ended or a beat of a \
-                     pass made again, 4 m after it first found the step out";
+        let ended = |finds: &str, lasted: &str| {
+            vec![format!(
+                "disk-guard: the heartbeat's thread finds {finds} again, {lasted} after \
+                 it first found the step out"
+            )]
+        };
+        let reached = "the step's thread reached its status or a beat of a pass";
         let quiet = Vec::new;
-        let (second, fourth, eighth) = (run(2, "30 s"), run(4, "1 m 30 s"), run(8, "3 m 30 s"));
-        let running = [
+        let (second, fourth) = (run(2, "30 s", "/1"), run(4, "1 m 30 s", "/3"));
+        let running = [second, quiet(), fourth, quiet(), quiet(), quiet()];
+        let alone = [ended(reached, "4 m"), quiet(), quiet(), quiet()];
+        let last = [
+            run(2, "30 s", "/9"),
             quiet(),
-            second,
-            quiet(),
-            fourth,
-            quiet(),
-            quiet(),
-            quiet(),
-            eighth,
+            ended("the step in", "1 m 30 s"),
         ];
-        let after = [vec![ended.to_owned()], quiet(), quiet(), quiet(), quiet()];
+        let expected = [
+            &[quiet()][..],
+            &running[..],
+            &[run(8, "3 m 30 s", "/7")][..],
+            &alone[..],
+            &[quiet()][..],
+            &last[..],
+            &[quiet()][..],
+        ];
         assert_eq!(
-            (
-                said,
-                itself.is_some_and(|said| said.contains("/held hasn't answered a lookup"))
-            ),
-            ([&running[..], &after[..]].concat(), true),
-            "a step found out at beats running, on another folder at each and with \
-             none ended between, wasn't named as a run at the second, the fourth and \
-             the eighth alone, with what it was out on then; or a folder was said to \
-             have answered; or a beat that found the step in ended the run; or the \
-             step's end wasn't said, once, by a beat that found the step out again; or \
-             one asking out through four beats wasn't named as itself at the second, \
-             or was named as a run too, or had the end of a run said after it"
+            (said, named),
+            (expected.concat(), [true; 3]),
+            "a step found out at beats running, on another folder at each and its \
+             status reached at none, wasn't named as a run at the second, the fourth \
+             and the eighth alone, with what it was out on then; or a folder was said \
+             to have answered; or the run's end wasn't said, once, by a beat that found \
+             the status reached and the step out again, or by one that found the step \
+             in; or one asking out through four beats wasn't named as itself at the \
+             second, or was named as a run too, or had the end of a run said after it; \
+             or an asking a run named, out still at the beat after, wasn't named as \
+             itself, or wasn't said to have answered"
         );
     }
 

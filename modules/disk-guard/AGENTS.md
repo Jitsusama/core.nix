@@ -2722,8 +2722,9 @@ or launchd, and [`home.nix`][2] the account's.
   measure, and the first folder the step looks up at or under
   that disk's path, which is as likely on it and so the one the
   step is held at. After either, none beside it is named of
-  that kind: eight lines at the most of one measure of the
-  heartbeat's, since said of each thing asked a disk slow at
+  that kind: four lines at the most of each kind of asking
+  behind one measure of the heartbeat's, and no plain line once
+  any was a warning, since said of each thing asked a disk slow at
   one measure was warned of once for every folder watched. So
   the last line names the silent disk, and what the step is
   held at only where that is the first it asked of its kind,
@@ -2742,14 +2743,24 @@ or launchd, and [`home.nix`][2] the account's.
   thread is held as out on the state, said as a write: a state
   folder that stops taking writes once its disk's measure has
   answered holds the thread there, and a step that goes out
-  behind it says so as it goes, as behind a measure. What a
-  pass at rest syncs there, and the opening of that probe, is
-  the step's own asking, held as out as its measures are: the
-  heartbeat's thread names a state that takes no write at its
-  second beat, and keeps nothing meanwhile. Every other write
-  the step's thread makes into the state, its memory, marks,
-  listing, sizes and journal among them, is held as out by
-  nothing. A step
+  behind it says so as it goes, as behind a measure. It is held
+  so once it has read the status, so its wait for a status the
+  step is writing reads as no write, and it is said back from
+  its write as it is let go, not answered: a keeper says its
+  own failure. The step is looked for once, as the keepers
+  begin: one that goes out as they keep finds them writing
+  still. What a pass at rest syncs there, and the opening of
+  that probe, is the step's own asking, held as out as its
+  measures are, and said as under the silent disk where the
+  state lies under its path: the heartbeat's thread names a
+  state that takes no write at its second beat, and keeps
+  nothing meanwhile, so on a disk whose syncs take seconds a
+  pass at rest leaves most of that thread's beats keeping
+  nothing. Every other write the step's thread makes into the
+  state, its memory, marks, listing, sizes and journal among
+  them, is held as out by nothing, nor is what a beat reads
+  there with the status held, as it marks what is kept and
+  being cleared. A step
   looks for the disk each folder lies on before it measures
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
@@ -2757,23 +2768,27 @@ or launchd, and [`home.nix`][2] the account's.
   named. Held as out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
-  heartbeat's beats running that find the step out with
-  nothing ended by the step's thread between them are named as
-  a run, with how long it is and what the step is out on then,
-  though the beat before found another: a step whose folders
-  took seconds each to look up ended no step for as long,
-  with no line of any. That thread ends a step as it comes to write the
-  status, whether it writes or has no news to, and a beat of a
-  pass as its pacer makes one; the status's stamp isn't the
-  measure, since a step with no news stamps none for half a
-  minute. A run is named at its second beat and at each that
-  doubles it. An asking named only so, gone by the beat after,
-  isn't said to have answered, which read as the run over; one
-  out still at that beat is named as itself, and answers as
-  any. What ends a named run is said at the heartbeat's next
-  beat, and timed to that beat. With a step ended or a pass's
-  beat made between, the guard is at work, and two beats that
-  each met an asking are no run. Other looks
+  heartbeat's beats running that find the step out, the step's
+  thread reaching neither its status nor a beat of a pass
+  between them, are named as a run, with how long it is and
+  what the step is out on then, though the beat before found
+  another: a step whose folders took seconds each to look up
+  reached its status at none of them, with no line of any.
+  That thread reaches its status as it comes to write it,
+  whether it writes or has no news to, part way through a step
+  as at its end, and a beat of a pass as its pacer begins one;
+  the status's stamp isn't the measure, since a step with no
+  news stamps none for half a minute. A step that fails before
+  it reaches its status counts nothing. A run is named at its
+  second beat and at each that doubles it. An asking named
+  only so, gone by the beat after, isn't said to have
+  answered, which read as the run over; one out still at that
+  beat is named as itself, and answers as any. A named run's
+  end is said by the beat that finds it, and timed to that
+  beat: one that finds the step's thread reached either, or
+  one that finds the step in. With either reached between
+  them, the guard is at work, and two beats that each met an
+  asking are no run. Other looks
   the step's thread makes are held by nothing, among them:
   whether the disk of a folder that failed its lookup is
   mounted where it was, where a disk first watched is mounted

@@ -19,7 +19,9 @@ impl Beaten {
     /// nothing while the step is out: out on the state too, this
     /// thread made no second beat to name the disk that holds the
     /// step. Begun with the status held, so no step goes out
-    /// between the look and the write.
+    /// between the look and the first write. The step is looked
+    /// for once: one that goes out as the keepers keep finds them
+    /// writing still, and says so as it goes.
     pub(in crate::daemon) fn keeps<'a>(
         beaten: &'a Mutex<Beaten>,
         state: &'a Path,
@@ -38,8 +40,8 @@ impl Drop for Kept<'_> {
     fn drop(&mut self) {
         let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let out = beaten.returned(self.1, By::Heartbeat);
-        if let Some(answered) = out.and_then(|out| out.answered(wall_now(), None)) {
-            say!("{answered}");
+        if let Some(back) = out.and_then(|out| out.back(wall_now())) {
+            say!("{back}");
         }
     }
 }

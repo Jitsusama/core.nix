@@ -3,6 +3,7 @@
 //! longer. With the guard whose status says two disks, which the
 //! cases of the beats share.
 
+use super::Beaten;
 use super::beat_on;
 use super::out::{Asking, By};
 use crate::band::{Band, Space, Thresholds};
@@ -126,8 +127,8 @@ fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() 
     said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
     let named = format!(
         "{}disk-guard: the heartbeat's thread found the step out at 2 beats running, \
-         over 30 s, with no step ended nor beat of a pass made between them: it is \
-         out now on a lookup of /d, for 9 s",
+         over 30 s, the step's thread reaching neither its status nor a beat of a \
+         pass between them: it is out now on a lookup of /d, for 9 s",
         crate::WARNING_LEVEL
     );
     assert_eq!(
@@ -499,6 +500,7 @@ fn the_heartbeats_thread_keeps_nothing_while_the_step_is_out() {
 // are done. The beat is held inside swap's keeper by what it
 // reads: a pipe, which opens for a write only once that thread
 // reads it.
+#[cfg(target_os = "linux")]
 #[test]
 fn what_the_heartbeats_thread_keeps_is_held_as_out_on_the_guards_state() {
     use rustix::fs::{CWD, Mode, OFlags, mkfifoat, open};
@@ -508,11 +510,16 @@ fn what_the_heartbeats_thread_keeps_is_held_as_out_on_the_guards_state() {
     std::fs::create_dir_all(meminfo.parent().unwrap()).unwrap();
     mkfifoat(CWD, &meminfo, Mode::RUSR | Mode::WUSR).unwrap();
     let (mut beat, read) = (guard.beats(), meminfo.clone());
+    let (written, waits) = std::sync::mpsc::channel::<()>();
     let beating = std::thread::spawn(move || {
-        beat();
-        // For a beat that read no swap, so the case fails and
+        let unwound = catch_unwind(AssertUnwindSafe(&mut beat)).is_err();
+        // For a beat that read no swap, or unwound: a reader held
+        // until the case has written, so the case fails and
         // doesn't wait for good.
-        open(&read, OFlags::RDONLY | OFlags::NONBLOCK, Mode::empty()).ok();
+        let reader = open(&read, OFlags::RDONLY | OFlags::NONBLOCK, Mode::empty());
+        waits.recv().ok();
+        drop(reader);
+        unwound
     });
     let mut swapped = std::fs::OpenOptions::new()
         .write(true)
@@ -523,7 +530,8 @@ fn what_the_heartbeats_thread_keeps_is_held_as_out_on_the_guards_state() {
     guard.beaten.lock().unwrap().returned(one, By::Step);
     let wrote = swapped.write_all(b"SwapTotal: 2048 kB\nSwapFree: 1024 kB\n");
     drop(swapped);
-    beating.join().unwrap();
+    written.send(()).ok();
+    let unwound = beating.join().unwrap();
     let after = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
     let kept = state.join(crate::swap::FILE).exists();
     let said = format!(
@@ -532,11 +540,34 @@ fn what_the_heartbeats_thread_keeps_is_held_as_out_on_the_guards_state() {
         state.display()
     );
     assert_eq!(
-        (within, wrote.is_ok(), after.is_none(), kept),
-        (Some(said), true, true, true),
+        (within, wrote.is_ok(), after.is_none(), kept, unwound),
+        (Some(said), true, true, true, false),
         "a step that went out while the heartbeat's thread kept swap's most didn't \
          say that thread's write into the guard's state was out; or the beat read \
-         no swap; or its keeping was held as out once it was done, or kept nothing"
+         no swap; or its keeping was held as out once it was done, or kept nothing; \
+         or the beat unwound"
+    );
+}
+
+// What the heartbeat's thread keeps is let go as it leaves, by a
+// keeper's unwinding as by its end: left held as out on the
+// state, every later step said that thread's write was out, with
+// no write made.
+#[test]
+fn what_the_heartbeats_thread_keeps_is_let_go_where_a_keeper_unwinds() {
+    let (_home, guard) = of_two_disks();
+    let (state, mut began) = (guard.state(), false);
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        let kept = Beaten::keeps(&guard.beaten, state);
+        began = kept.is_some();
+        std::panic::resume_unwind(Box::new("a keeper unwinds, as the case means"));
+    }));
+    let held = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
+    assert_eq!(
+        (began, unwound.is_err(), held.is_some()),
+        (true, true, false),
+        "the heartbeat's thread wasn't held as out on the state as it began to \
+         keep; or its keeper didn't unwind; or it was held as out once it had"
     );
 }
 
