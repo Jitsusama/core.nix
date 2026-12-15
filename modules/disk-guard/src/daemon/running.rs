@@ -1,10 +1,10 @@
 //! Who runs, as a step reads them, and the disks their open files
 //! lie on.
 
-use super::Guard;
 use super::status::{Asking, Beaten, held_as_out};
+use super::{Guard, Watched};
 use crate::pool::Lookup;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -19,20 +19,28 @@ pub(super) struct Running {
 }
 
 impl Running {
-    /// The filesystems process `pid` has a file open on, by one walk of
-    /// its files: asked of each disk in turn, a writer was walked whole
-    /// once for every disk it has nothing open on.
-    pub(super) fn open_on(&self, pid: u32) -> BTreeSet<u64> {
-        self.open_until(pid, |_| false)
+    /// Which of the disks `watched` process `pid` has a file open
+    /// on, by one walk of its files that ends once one is found on
+    /// each: asked of each disk in turn, a writer was walked whole
+    /// once for every disk it has nothing open on, and walked whole
+    /// whatever it found, a file past the last it needed, on a disk
+    /// that wouldn't answer, held a thaw off.
+    pub(super) fn open_on(&self, pid: u32, watched: &BTreeMap<u64, Watched>) -> BTreeSet<u64> {
+        self.open_until(pid, |open| watched.keys().all(|disk| open.contains(disk)))
     }
 
     /// The filesystems process `pid` has a file open on, its files
-    /// walked no further than the first on one that is `enough`: a
+    /// walked no further than where those found are `enough`: a
     /// freeze is what a full disk waits for, and walked whole first,
-    /// a file past that one, on a disk that wouldn't answer, held
-    /// the freeze off for as long. A file whose lookup fails is on
-    /// no disk the guard can name, and the walk goes on past it.
-    pub(super) fn open_until(&self, pid: u32, enough: impl Fn(u64) -> bool) -> BTreeSet<u64> {
+    /// a file past the one it is frozen for, on a disk that wouldn't
+    /// answer, held the freeze off for as long. A file before that
+    /// one still does. A file whose lookup fails is on no disk the
+    /// guard can name, and the walk goes on past it.
+    pub(super) fn open_until(
+        &self,
+        pid: u32,
+        enough: impl Fn(&BTreeSet<u64>) -> bool,
+    ) -> BTreeSet<u64> {
         let mut open = BTreeSet::new();
         let Ok(files) = fs::read_dir(self.processes.join(pid.to_string()).join("fd")) else {
             return open;
@@ -40,7 +48,7 @@ impl Running {
         for file in files.filter_map(Result::ok) {
             if let Some(device) = self.lies(&file.path()) {
                 open.insert(device);
-                if enough(device) {
+                if enough(&open) {
                     break;
                 }
             }
@@ -60,15 +68,19 @@ impl Running {
     /// that lies on no disk, and a file that failed read as a
     /// folder that had answered. Looked up through the link all
     /// the same, as the kernel follows it: the name may be gone, or
-    /// another namespace's. A link that names no path, as a
-    /// socket's or a pipe's, is looked up held by nothing.
+    /// another namespace's, which is why it is held as a writer's
+    /// open file and not as a folder of the guard's. A link whose
+    /// name is no absolute path, as a socket's or a pipe's, lies
+    /// on no disk that can hold the step, and is looked up held by
+    /// nothing. One whose name won't read may lie on any, and is
+    /// held as the link itself.
     fn lies(&self, link: &Path) -> Option<u64> {
         let look = || (self.lookup)(link);
+        let held = |named: &Path| held_as_out(&self.beaten, (named, Asking::Open), look);
         let found = match fs::read_link(link) {
-            Ok(named) if named.is_absolute() => {
-                held_as_out(&self.beaten, (&named, Asking::Place), look)
-            }
-            _ => look(),
+            Ok(named) if named.is_absolute() => held(&named),
+            Ok(_) => look(),
+            Err(_) => held(link),
         };
         found.ok()
     }
@@ -88,7 +100,9 @@ impl Guard {
 #[cfg(test)]
 mod tests {
     use super::Running;
+    use crate::band::Band;
     use crate::daemon::status::{Asking, Beaten};
+    use crate::daemon::tests::{looks_of, watched_at, watching};
     use std::collections::BTreeSet;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
@@ -135,31 +149,86 @@ mod tests {
     #[test]
     fn each_file_a_writer_has_open_is_held_as_out_as_a_lookup_of_the_file_it_names() {
         let home = tempfile::tempdir().unwrap();
-        let held = home.path().join("held");
-        let open = [("3", held.as_path()), ("4", Path::new("pipe:[9]"))];
+        let (held, gone) = (home.path().join("held"), Path::new("/gone (deleted)"));
+        let open = [
+            ("3", held.as_path()),
+            ("4", Path::new("pipe:[9]")),
+            ("5", gone),
+        ];
         let (running, looked) = writer(home.path(), &open, |link| {
             Ok(if link == "3" { 1 } else { 2 })
         });
-        let on = running.open_on(700);
+        // One whose name won't read: no link, as none can be made
+        // that reads so.
+        let files = home.path().join("proc/700/fd");
+        fs::write(files.join("6"), "").unwrap();
+        let on = running.open_until(700, |_| false);
         let mut looked = std::mem::take(&mut *looked.lock().unwrap());
         looked.sort_by(|one, other| one.0.cmp(&other.0));
-        let files = home.path().join("proc/700/fd");
         let after = running.beaten.lock().unwrap().out_on();
+        let as_open = |named: &Path| vec![(named.to_owned(), Asking::Open)];
         assert_eq!(
             (on, looked, after),
             (
                 BTreeSet::from([1, 2]),
                 vec![
-                    (files.join("3"), vec![(held, Asking::Place)]),
-                    (files.join("4"), Vec::new())
+                    (files.join("3"), as_open(&held)),
+                    (files.join("4"), Vec::new()),
+                    (files.join("5"), as_open(gone)),
+                    (files.join("6"), as_open(&files.join("6")))
                 ],
                 Vec::new()
             ),
-            "a writer's two files weren't read as on the disks their lookups \
-             answered; or a file wasn't looked up through its link with the step \
-             held as out on the file the link names, as a lookup; or a pipe's link, \
-             which names no path, was held as out on; or the step was held as out \
-             past the walk"
+            "a writer's files weren't read as on the disks their lookups answered; \
+             or a file, one gone among them, wasn't looked up through its link with \
+             the step held as out on the file the link names, as a writer's open \
+             file; or a pipe's link, which names no path, was held as out on; or \
+             one whose name won't read wasn't held as the link itself; or the step \
+             was held as out past the walk"
+        );
+    }
+
+    // A guard's own walk holds the guard's own step as out, which
+    // is what its heartbeat's thread reads. Held in a status of
+    // the walk's own, every case of the walk passed and the
+    // heartbeat went on stamping.
+    #[test]
+    fn a_guards_walk_of_a_writers_files_holds_its_own_step_as_out() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        let looks = looks_of(&mut guard);
+        let files = home.path().join("proc/700/fd");
+        fs::create_dir_all(&files).unwrap();
+        std::os::unix::fs::symlink(home.path().join("held"), files.join("3")).unwrap();
+        drop(std::mem::take(&mut *looks.lock().unwrap()));
+        guard.running().open_until(700, |_| false);
+        assert_eq!(
+            *looks.lock().unwrap(),
+            [(files.join("3"), true)],
+            "a guard's walk of a writer's one file didn't look it up, or looked it \
+             up with the guard's own step held as out by nothing"
+        );
+    }
+
+    // A take and a thaw need only which watched disks a writer is
+    // on. Walked whole whatever it found, a file past the last it
+    // needed, on a disk that wouldn't answer, held the thaw off.
+    #[test]
+    fn a_walk_for_the_watched_disks_ends_once_a_file_is_found_on_each() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("file");
+        let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
+        let (running, looked) = writer(home.path(), &open, |_| Ok(7));
+        let disk = || watched_at("/seven", Band::Healthy, None);
+        let on = running.open_on(700, &[(7, disk())].into());
+        let looks = std::mem::take(&mut *looked.lock().unwrap()).len();
+        let both = running.open_on(700, &[(7, disk()), (8, disk())].into());
+        assert_eq!(
+            (on, looks, both, looked.lock().unwrap().len()),
+            (BTreeSet::from([7]), 1, BTreeSet::from([7]), 3),
+            "a walk for the one watched disk, which the writer's every file lies on, \
+             looked up more than the first; or one for two, of which it has nothing \
+             open on the second, didn't look up all three"
         );
     }
 
@@ -172,9 +241,9 @@ mod tests {
         let file = home.path().join("file");
         let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
         let (running, looked) = writer(home.path(), &open, |_| Ok(7));
-        let until = running.open_until(700, |device| device == 7);
+        let until = running.open_until(700, |open| open.contains(&7));
         let looks = std::mem::take(&mut *looked.lock().unwrap()).len();
-        let whole = running.open_until(700, |device| device == 8);
+        let whole = running.open_until(700, |open| open.contains(&8));
         assert_eq!(
             (until, looks, whole, looked.lock().unwrap().len()),
             (BTreeSet::from([7]), 1, BTreeSet::from([7]), 3),
@@ -191,18 +260,20 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let file = home.path().join("file");
         let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
+        // Two of the three fail, so one fails before the last is
+        // reached in whatever order the folder lists them.
         let (running, looked) = writer(home.path(), &open, |link| match link {
-            "4" => Err(io::Error::other("stale")),
-            _ => Ok(2),
+            "4" => Ok(2),
+            _ => Err(io::Error::other("stale")),
         });
-        let on = running.open_on(700);
+        let on = running.open_until(700, |_| false);
         let after = running.beaten.lock().unwrap().out_on();
         assert_eq!(
             (on, looked.lock().unwrap().len(), after),
             (BTreeSet::from([2]), 3, Vec::new()),
-            "a writer with a file whose lookup failed wasn't read as on the disk \
-             of its two others; or the walk ended at the failure; or the step was \
-             held as out on that file still"
+            "a writer with two files whose lookups failed wasn't read as on the \
+             disk of its other; or the walk ended at a failure; or the step was \
+             held as out on such a file still"
         );
     }
 }

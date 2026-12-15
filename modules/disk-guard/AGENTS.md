@@ -2872,12 +2872,18 @@ or launchd, and [`home.nix`][2] the account's.
   file a writer has open is looked up where it lies, held as
   out as a lookup of the file its link names
   (`Running::open_until`), so a line names the file the step
-  waits on, and one that fails is said as failed. Its files
-  are walked as a writer is frozen, no further than the first
-  on the full disk, and where it was taken with no record:
-  as it is taken, thawed, or waited on by a pass. A link
-  that names no path, a socket's or a pipe's, is looked up
-  held by nothing. Held by nothing still, among them: the disk of each root
+  waits on, and one that fails is said as failed. It is said
+  as a writer's open file and as under no disk: the name is
+  the writer's to give, of a file that may be gone or another
+  namespace's. Its files are walked as a writer is frozen, no
+  further than the first on the full disk, though one before
+  it on a disk that won't answer holds the freeze off still;
+  and where it was taken with no record, as it is taken,
+  thawed, or waited on by a pass, no further than a file on
+  each watched disk. A link whose name is no absolute path, a
+  socket's or a pipe's, is looked up held by nothing, and one
+  whose name won't read is held as the link.
+  Held by nothing still, among them: the disk of each root
   the hourly marks walk, the disks a survey looks up as it
   walks, and those a walk of builds asks of a gone checkout's
   surviving folder and of the home.

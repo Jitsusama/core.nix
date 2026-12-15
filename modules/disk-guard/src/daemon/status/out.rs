@@ -19,16 +19,21 @@ pub(in crate::daemon) enum By {
 
 /// What a disk is asked: its room; which disk a folder lies on,
 /// which a step looks up of each folder before it measures any
-/// and of others as it goes; or
+/// and of others as it goes; which disk a file a writer has open
+/// lies on; or
 /// to take a write into the guard's state, a keeper's of the
 /// heartbeat's thread or a resting pass's probe. A line names
 /// which, so that a folder that won't be looked up, or a state
 /// that takes no write, isn't said to wait on a measure nobody
-/// made.
+/// made. A writer's file is a kind of its own: its name is the
+/// writer's to give, of a file that may be gone or another
+/// namespace's, so a line says whose it is and reads no disk
+/// from it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::daemon) enum Asking {
     Room,
     Place,
+    Open,
     Write,
 }
 
@@ -39,6 +44,11 @@ impl Asking {
         match self {
             Asking::Room => ("measure", "measures", "measure of"),
             Asking::Place => ("lookup", "looks up", "lookup of"),
+            Asking::Open => (
+                "lookup as a writer's open file",
+                "looks up a writer's open file",
+                "lookup of a writer's open file",
+            ),
             Asking::Write => ("write", "writes into", "write into"),
         }
     }
@@ -207,6 +217,8 @@ impl Out {
         let onto = match asking {
             Asking::Room => self.path == path,
             Asking::Place | Asking::Write => path.starts_with(&self.path),
+            // Its name says nothing of where it lies.
+            Asking::Open => false,
         };
         let told = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
@@ -572,6 +584,65 @@ mod tests {
             ],
             "a run two of whose three beats found the step out wasn't warned of, or \
              one with two of four was"
+        );
+    }
+
+    // A file a writer has open is named by the writer: gone, or
+    // another namespace's, its name may lie under a watched disk
+    // it isn't on. Said as a folder of the guard's own, a line
+    // sent its reader to a disk that answers, and read one under
+    // the heartbeat's silent disk as that disk's.
+    #[test]
+    fn a_writers_open_file_is_said_as_one_and_as_under_no_disk() {
+        let file = Path::new("/data/log (deleted)");
+        let mut out = Out::asked(file, 100.0, By::Step).of(Asking::Open);
+        let first = out.unanswered(110.0);
+        let run = out.found_in_run(110.0, (2, 3, 49.0));
+        let unanswered = [first, out.unanswered(140.0)];
+        let failed = out.answered(150.0, Some(&io::Error::other("stale")));
+        let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
+        let open = (file, Asking::Open);
+        let follows = [100.5, 100.6, 103.0].map(|now| heartbeats.followed(open, now));
+        let warns = crate::WARNING_LEVEL;
+        let idle = "the guard does nothing, and its status goes unstamped";
+        assert_eq!(
+            (unanswered, failed, follows),
+            (
+                [
+                    None,
+                    Some(format!(
+                        "{warns}disk-guard: /data/log (deleted) hasn't answered a lookup as \
+                         a writer's open file for 40 s; until it does the guard's steps \
+                         wait on it, and its status goes unstamped"
+                    ))
+                ],
+                Some(format!(
+                    "{warns}disk-guard: /data/log (deleted) failed its lookup as a \
+                     writer's open file after 50 s: stale"
+                )),
+                [
+                    Some(format!(
+                        "disk-guard: the heartbeat's measure of /data is out as the step \
+                         looks up a writer's open file /data/log (deleted): should \
+                         neither answer, {idle}"
+                    )),
+                    None,
+                    Some(format!(
+                        "{warns}disk-guard: /data hasn't answered the heartbeat's measure \
+                         for 3 s, and the step now looks up a writer's open file \
+                         /data/log (deleted): while neither answers {idle}"
+                    )),
+                ]
+            ),
+            "a writer's open file the step is out looking up wasn't named as one; or \
+             one whose name lies under the heartbeat's silent disk was said as under \
+             it, or said twice before the disk was warned of"
+        );
+        assert!(
+            run.is_some_and(|run| run.ends_with(
+                "it is out now on a lookup of a writer's open file /data/log (deleted), for 10 s"
+            )),
+            "a run's line didn't name a writer's open file as what the step is out on"
         );
     }
 

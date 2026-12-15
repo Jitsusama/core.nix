@@ -25,7 +25,7 @@ fn fullest<'a>(
     watched: &'a BTreeMap<u64, Watched>,
     pid: u32,
 ) -> Option<&'a Watched> {
-    let open = running.open_on(pid);
+    let open = running.open_on(pid, watched);
     let disks = watched.iter().filter(|(disk, _)| open.contains(disk));
     let (_, fullest) = disks.max_by_key(|(_, disk)| match disk.known_band() {
         Some(short) if short >= Band::NearlyFull => (2, Some(short)),
@@ -117,7 +117,7 @@ pub(super) fn also_on(
     if !may_hold(frozen, &running.processes) {
         return Vec::new();
     }
-    let open = running.open_on(frozen.pid);
+    let open = running.open_on(frozen.pid, watched);
     let held = |(disk, other): (&u64, &Watched)| {
         let held = *disk != but && other.path != frozen.path && open.contains(disk);
         held.then(|| other.path.clone())

@@ -468,8 +468,12 @@ impl Guard {
         if full.is_empty() {
             return;
         }
-        // Walked no further than its first file on such a disk.
-        let open = running.open_until(writer.pid, |device| full.contains_key(&device));
+        // Walked no further than its first file on the first such
+        // disk, which is the one it is frozen for where it has a file
+        // open on it: the first it met on any of them, it was frozen
+        // for whichever disk its files happened to be listed by.
+        let first = full.keys().next().copied();
+        let open = running.open_until(writer.pid, |open| first.is_some_and(|it| open.contains(it)));
         let mut held = full.iter().filter(|(device, _)| open.contains(device));
         let Some((path, band)) = held.next().map(|(_, on)| (on.path.clone(), on.band)) else {
             return;
