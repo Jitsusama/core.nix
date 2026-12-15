@@ -18,16 +18,19 @@
 //! or none open as the one named, it refuses at once (`no-window`). A
 //! window whose socket can't be reached has ended since it was listed
 //! and is passed over for the next, and so is one that hangs up with
-//! no answer where its socket listens no more. One that hangs up and
-//! listens on took the show and runs, so it may yet show the cell: the
-//! show is refused as one unanswered in time is (`too-slow`, the one
-//! code under which a window may yet move) and no other window is
-//! tried, or two would move for the one press. One that takes the ask
+//! no answer and has ended, which the journal is told, since that
+//! window took the show ([`Ended`]). One that hangs up and runs on
+//! may yet show the cell: the show is refused as one unanswered in
+//! time is (`too-slow`, the one code under which a window may yet
+//! move) and no other window is tried, or two would move for the one
+//! press. Which of the two it is, the window is asked, and only what
+//! its socket says reads as its end ([`ended`]). One that takes the ask
 //! and says nothing, or nothing that is an answer, is waited on a
 //! little past the five seconds a window itself allows a cell, then
 //! refused as `too-slow`, and no other is tried, for the same reason.
 //! One that answers that it let the ask go unheard (`no-answer`), as a
-//! window that is ending does, moved nothing and is passed over too,
+//! window that is ending or still waits for another cell does, moved
+//! nothing and is passed over too,
 //! and its words are said back only where no other window took the
 //! show. That wait is the whole show's, however many windows it tries,
 //! and bounds the connecting and the asking as it does the answer, so
@@ -113,7 +116,8 @@ impl Drop for Place<'_> {
 pub const LETTERS: usize = 64;
 
 /// The code a window refuses a show by that it let go unheard, with
-/// nothing of its moved, as one that is ending does.
+/// nothing of its moved, as one that is ending or still waits for
+/// another cell does.
 const LET_GO: &str = "no-answer";
 
 /// How much of an address or a window's key a refusal says back: a
@@ -137,7 +141,9 @@ const NOT_ONE: &str = "a show names the cell to show by its address, of at most 
 /// process in `sockets`, waited on for `waits`, and says what it said, or
 /// refuses. The answer has no id yet, and beside it is the process of
 /// the window that was asked and didn't end, where one was. It holds a
-/// place of `waiting` while a window is asked.
+/// place of `waiting` while a window is asked, and tells `over` of each
+/// window that took the show and ended, by its process and how its end
+/// was read.
 #[must_use]
 pub fn shown(
     sockets: &Path,
@@ -145,21 +151,38 @@ pub fn shown(
     asked: &Value,
     waits: Duration,
     waiting: &Waiting,
+    over: &dyn Fn(u32, Ended),
 ) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    passing(sockets, windows, asked, waits, waiting, &its)
+    passing(
+        sockets,
+        windows,
+        asked,
+        waits,
+        waiting,
+        &Reads { its: &its, over },
+    )
+}
+
+/// What a show reads of the windows it tries.
+struct Reads<'a> {
+    /// Whether a connection made to a window's socket is to the
+    /// process its key names.
+    its: &'a dyn Fn(&UnixStream, u32) -> bool,
+    /// What is told of a window that took the show and ended.
+    over: &'a dyn Fn(u32, Ended),
 }
 
 /// Answers a show as [`shown`] does, a window's socket taken as that
-/// window's where `its` says so of the connection made to it and the
-/// process its key names.
+/// window's where `reads` says so of the connection made to it and
+/// the process its key names.
 fn passing(
     sockets: &Path,
     windows: &[Value],
     asked: &Value,
     waits: Duration,
     waiting: &Waiting,
-    its: &dyn Fn(&UnixStream, u32) -> bool,
+    reads: &Reads,
 ) -> (Value, Option<u32>) {
     // What doesn't read as an address is refused here as a window
     // would refuse it, and before it's said that none is open.
@@ -198,7 +221,7 @@ fn passing(
             process,
             address,
             by,
-            its,
+            reads.its,
         );
         let message = match &came {
             Passed::Answered(answer) if answer["error"]["code"] == LET_GO => {
@@ -207,6 +230,10 @@ fn passing(
             }
             Passed::Answered(answer) => return (answer.clone(), Some(process)),
             Passed::Gone => continue,
+            Passed::Ended(how) => {
+                (reads.over)(process, *how);
+                continue;
+            }
             Passed::HungUp => {
                 let message = format!(
                     "{key} took the show of {cell} and hung up with no answer, so the cell \
@@ -275,11 +302,14 @@ fn taking<'a>(windows: &'a [Value], address: &str, named: Option<&Value>) -> Vec
 enum Passed {
     /// What it answered, its id taken off.
     Answered(Value),
-    /// It can't be reached, is another process's socket, or hung up
-    /// with no answer and listens no more.
+    /// It can't be reached or is another process's socket, so it was
+    /// asked nothing.
     Gone,
-    /// It took the ask and hung up with no answer, and its socket
-    /// listens on.
+    /// It took the ask, hung up with no answer and has ended, read
+    /// this way.
+    Ended(Ended),
+    /// It took the ask and hung up with no answer, and nothing says
+    /// it has ended.
     HungUp,
     /// It took the ask and said nothing that answers it in time.
     Silent,
@@ -324,8 +354,9 @@ fn passed(
     loop {
         let line = match socket::line(&mut lines, Some(by)) {
             Line::Said(line) => line,
-            Line::Ended if listens(socket, process, by, its) => return Passed::HungUp,
-            Line::Ended => return Passed::Gone,
+            Line::Ended => {
+                return ended(socket, process, by, its).map_or(Passed::HungUp, Passed::Ended);
+            }
             Line::Silent => return Passed::Silent,
             // What is no answer is passed over for one: its window took
             // the ask all the same.
@@ -341,34 +372,61 @@ fn passed(
     }
 }
 
-/// Whether the window of `process` still runs behind `socket`, asked by
-/// `by` of one that hung up on a show it took. A socket that takes a
-/// connection doesn't say so: a window killed outright leaves its name,
-/// and nothing here holds that what it listened with goes before the
-/// connection it hung up on does, so one more may be taken that nothing
-/// will answer. So the window is asked a hello, which
-/// one that runs answers and one that ended hangs up on. One that can't
-/// be reached, hangs up or is another process's by now has ended; one
-/// not heard from in time is taken to run on, since what may yet show
-/// the cell is asked of no second window.
-fn listens(
+/// How a window that hung up on a show it took was read to have ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// Its socket was gone, or refused a connection.
+    Refused,
+    /// Its socket was another process's by then.
+    Anothers,
+    /// It hung up on the hello it was asked.
+    HungUp,
+}
+
+/// How the window of `process` behind `socket` has ended, asked by `by`
+/// of one that hung up on a show it took, or none where nothing says it
+/// has. A socket that takes a connection doesn't say it runs: a window
+/// killed outright leaves its name, and nothing here holds that what it
+/// listened with goes before the connection it hung up on does, so one
+/// more may be taken that nothing will answer. So the window is asked a
+/// hello, which one that runs answers and one that ended hangs up on.
+///
+/// Only what its socket says reads as its end: a connection refused or
+/// a name gone, another process at it, or the hello hung up on. One not
+/// heard from in time is taken to run on, and so is one the hello
+/// couldn't be asked of for a reason of the daemon's own, as where it
+/// can make no socket: what may yet show the cell is asked of no second
+/// window.
+fn ended(
     socket: &Path,
     process: u32,
     by: Instant,
     its: &dyn Fn(&UnixStream, u32) -> bool,
-) -> bool {
+) -> Option<Ended> {
+    let refused = |why: &io::Error| {
+        matches!(
+            why.kind(),
+            ErrorKind::ConnectionRefused | ErrorKind::NotFound
+        )
+    };
+    let hung_up = |why: &io::Error| {
+        matches!(
+            why.kind(),
+            ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+        )
+    };
     let stream = match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
         Ok(stream) => stream,
-        Err(why) => return ran_out(&why),
+        Err(why) => return refused(&why).then_some(Ended::Refused),
     };
     if !its(&stream, process) {
-        return false;
+        return Some(Ended::Anothers);
     }
     let hello = json!({"id": 1, "ask": "hello"});
     if let Err(why) = socket::sent(&stream, format!("{hello}\n").as_bytes(), by) {
-        return ran_out(&why);
+        return hung_up(&why).then_some(Ended::HungUp);
     }
-    socket::line(&mut BufReader::new(&stream), Some(by)) != Line::Ended
+    (socket::line(&mut BufReader::new(&stream), Some(by)) == Line::Ended).then_some(Ended::HungUp)
 }
 
 /// A refusal in the interface's shape, with no id yet.

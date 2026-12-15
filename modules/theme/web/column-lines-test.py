@@ -117,13 +117,17 @@ def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
     assert seen == [[None, 0], ["background-color: #eee; inline-size: 300px", 2], [None, 0]], seen
 
 
-def test_a_button_drawn_by_a_picture_or_an_outline_is_read_by_its_box(desk: Page) -> None:
-    """A gradient or an outline draws a button's frame as a colour does: its box is the line."""
-    for paint in ("background-image: linear-gradient(#eee, #ddd)", "outline: 1px solid"):
-        button = f'<a href="/next" style="padding: 8px 16px; {paint}">Read on</a>'
-        for where in ("flex-start", "center", "flex-end"):
-            row = f'<div style="display: flex; justify-content: {where}">{button}</div>'
-            assert read(desk, f"<p>{WORDS}</p>{row}") == [], (paint, where)
+def test_a_button_drawn_by_a_picture_is_read_by_its_box_and_an_outline_is_none(desk: Page) -> None:
+    """A gradient draws a button's frame as a colour does; a ring kept for focus draws none."""
+    button = '<a href="/next" style="padding: 8px 16px; background-image: {}">Read on</a>'
+    for where in ("flex-start", "center", "flex-end"):
+        drawn = button.format("linear-gradient(#eee, #ddd)")
+        row = f'<div style="display: flex; justify-content: {where}">{drawn}</div>'
+        assert read(desk, f"<p>{WORDS}</p>{row}") == [], where
+    over = "display: block; margin-inline: -8px; padding-inline: 8px"
+    for ring in ("2px solid transparent", "0 solid", "2px solid"):
+        link = f'<div><a href="/next" style="{over}; outline: {ring}">Read on.</a></div>'
+        assert read(desk, f"<p>{WORDS}</p>{link}") == [], ring
 
 
 def test_a_button_alone_under_a_pair_is_a_line_on_an_edge_of_theirs(desk: Page) -> None:
@@ -142,13 +146,26 @@ def test_a_button_alone_under_a_pair_is_a_line_on_an_edge_of_theirs(desk: Page) 
     astray = button.format(2, "start; margin-inline-start: 40px")
     found = read(desk, f'<p>{WORDS}</p><div class="cards">{pair}{astray}</div>')
     assert [line[:16] for line in found] == ['a frame ("Send")'], found
+    # Words are no button: one line of them begun on the second cell's edge is named.
+    whole = f'<p style="grid-column: 1 / -1">{WORDS}</p>'
+    line = '<p style="grid-column: 2; justify-self: start">A line.</p>'
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{pair}{whole}{line}</div>')
+    assert [each[:17] for each in found] == ['words ("A line.")'], found
 
 
 def test_a_least_width_that_moves_is_asked_and_left_at_rest(desk: Page) -> None:
     """A box whose least width moves by a transition is put back with no motion begun."""
     note = "background: #eee; inline-size: fit-content; padding: 4px 12px; min-inline-size: 160px"
-    read(desk, f'<p>{WORDS}</p><div><div style="{note}; transition: 9s">Draft</div></div>')
+    found = read(desk, f'<p>{WORDS}</p><div><div style="{note}; transition: 9s">Draft</div></div>')
+    assert [line[:17] for line in found] == ['a frame ("Draft")'], found
     box = "document.querySelector('main div div')"
     moving = "document.getAnimations().length"
     seen = desk.evaluate(f"[getComputedStyle({box}).minInlineSize, {moving}]")
     assert seen == ["160px", 0], seen
+
+
+def test_a_style_left_open_swallows_nothing_the_probe_asks(desk: Page) -> None:
+    """A note whose own style ends in an open bracket is still measured free of its width."""
+    note = "background: #eee; max-inline-size: 480px; padding: 8px; --kept: ("
+    found = read(desk, f'<p>{WORDS}</p><div style="{note}">A short note.</div>')
+    assert [line[:24] for line in found] == ['a frame ("A short note."'], found

@@ -111,11 +111,11 @@ fn a_show_a_full_window_refuses_is_journalled_with_who_asked_and_once_in_its_min
         "the first was journalled as {first:?}"
     );
     // Which process asked is named only where the kernel names
-    // one, which a Mac's doesn't.
-    if cfg!(target_os = "linux") {
-        let asker = format!("\nPORTAL_ASKED_BY={}\n", std::process::id());
-        assert!(first.contains(&asker), "who asked it: {first:?}");
-    }
+    // one, which a Mac's doesn't: the field is empty there.
+    let own = cfg!(target_os = "linux").then(std::process::id);
+    let own = own.map_or_else(String::new, |own| own.to_string());
+    let asker = format!("\nPORTAL_ASKED_BY={own}\n");
+    assert!(first.contains(&asker), "who asked it: {first:?}");
     let came = first.contains("\nPORTAL_ASKED_CAME=refused\n");
     assert!(came, "what came of it: {first:?}");
     assert_eq!(next(&heard), None, "a second was journalled in its minute");

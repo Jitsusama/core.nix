@@ -14,10 +14,11 @@
 //! asked for that it shows already is the cell asked for last, so
 //! an open another ask from outside began is called off and the
 //! answer that comes to that one opens nothing; an open his own
-//! key began, or the window's turn from a session that ended, is
-//! no program's to call off and goes on. And its record says how it
-//! stands by then before the caller is answered, so a caller that
-//! reads the record next reads what it was just told.
+//! key began is no program's to call off and goes on, and so does
+//! any open, whoever began it, while a session that ended is all
+//! that keeps the window. And its record says how it stands by
+//! then before the caller is answered, so a caller that reads the
+//! record next reads what it was just told.
 
 use std::io::Write;
 use std::time::Instant;
@@ -86,9 +87,11 @@ impl<Out: Write> Window<Out> {
     /// can be asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
-            // One his key began is his, and the turn from a session
-            // that ended is all that keeps the window: both go on.
-            let left = self.by == By::Outside && self.opening.take().is_some();
+            // One his key began is his, and while the session shown
+            // has ended the open is all that keeps the window,
+            // whoever began it or took it over: both go on.
+            let keeps = self.gone.is_some();
+            let left = self.by == By::Outside && !keeps && self.opening.take().is_some();
             if left {
                 // No key of his left it unopened, so what he typed
                 // as the two asks came is nobody's to its end, as

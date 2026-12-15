@@ -10,6 +10,13 @@ The tests of a hold that named its next program, past those in
   sprout counted here and of its maker's relay; no hash of a seed
   of a start that handed its session none; and none of them
   once the hold named another program.
+- `hosted.rs`: a pi host asking who is joined to a conversation
+  it holds, by naming it where a session asks who started its hold.
+  The host proved to hold it is answered how many joins of it
+  stand and when the last left, with the hold the host runs in and
+  nothing of a start; no count where its node can't count; and
+  every other asker is refused whole, as is any host on a machine
+  that can't tell a host from a command.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's
   command names, present yet or not, by its id or by its record's path,

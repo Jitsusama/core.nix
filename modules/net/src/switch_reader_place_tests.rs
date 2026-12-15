@@ -539,6 +539,9 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
         ("br6", "1", "bridge", "bad0,vx0"),
         ("br7", "1", "bridge", "a-vx,bad0"),
         ("br10", "1", "bridge", "veth1,vx0"),
+        ("br11", "1", "bridge", "a-vx,vx0"),
+        ("br12", "1", "bridge", "a-vx,veth1"),
+        ("br13", "1", "bridge", "br11"),
         ("loop0", "1", "bridge", "loop1"),
         ("loop1", "1", "bridge", "loop0"),
     ];
@@ -549,6 +552,10 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
     );
     let root = links("weighed", &laid);
     let unread = |why: &str| Under::Unread(why.to_owned());
+    let vxlan = |tunnel: &str| Under::Tunnel {
+        sort: "vxlan".into(),
+        link: tunnel.to_owned(),
+    };
     let deepest = format!("up{}", NESTED + 1);
     let deep = format!("up{NESTED}");
     for (link, beneath) in [
@@ -563,14 +570,14 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
         ("br7", unread("bad0's device, not a directory")),
         ("bond2", Under::Over("eth1".into())),
         // A tunnel outweighs what's made in the machine beside it, as an
-        // overlay's bridge holds its tunnel and its guests' links.
-        (
-            "br10",
-            Under::Tunnel {
-                sort: "vxlan".into(),
-                link: "vx0".into(),
-            },
-        ),
+        // overlay's bridge holds its tunnel and its guests' links, first
+        // by name or not. Of two tunnels the first by name is said, so the
+        // journal's line names the same one each round, and a bridge over
+        // that bridge says the tunnel, not the bridge between.
+        ("br10", vxlan("vx0")),
+        ("br12", vxlan("a-vx")),
+        ("br11", vxlan("a-vx")),
+        ("br13", vxlan("a-vx")),
         ("loop0", unread("the links beneath loop0, nested past 8")),
         (deep.as_str(), Under::Over("eth0".into())),
         (

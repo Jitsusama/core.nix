@@ -269,7 +269,7 @@ pub(super) async fn serve<S: Store>(
         ) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
-        Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
+        Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, client, &asked)
@@ -361,7 +361,12 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
                     Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
-                    Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
+                    Ok(Asked::StartedOwn { named: None }) => {
+                        own::started(self.shared, (self.pid, self.started))
+                    }
+                    Ok(Asked::StartedOwn { named: Some(of) }) => {
+                        own::joined(self.shared, (self.pid, self.started), &of).await
+                    }
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),
                     Ok(

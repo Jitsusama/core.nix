@@ -952,8 +952,15 @@ way. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over
-it; and one the node says is stopped or released that rent last saw
-running says "…" the same, its listed rate a running machine's. Of one
+it, for as long as rent says stopped; and one the node says is stopped
+or released that rent saw running in a sample taken before the daemon
+first heard of the stop says "…" the same, its listed rate a running
+machine's. Once rent has sampled since and still sees it running, its
+rate is said again as rent's word: a machine that goes on costing
+after it was let go is what Machines is there to show. The node's
+record carries no moment its state changed, so the moment is the
+daemon's own first hearing, kept in memory: one started since the stop
+counts it from its start. Of one
 out of reach the node says neither, and rent's word stands. What it
 cost today and this month stay as rent says them, and on its page the
 withheld mark gives way first where the row is short of room. Where
@@ -968,7 +975,9 @@ Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
 list, or any machine there is one rent lists as stopped, with a rate
-that doesn't read or with one marked `unpriced`, the sum would be short of it and is not said, and
+that doesn't read, with one marked `unpriced` or running at one too
+small to say (under half a cent an hour, which its own row and page
+say as "…" too), the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
@@ -1036,9 +1045,10 @@ and are spend-watch's to mend: a spot machine is priced as a standard
 one; the rates are the billing account's on-demand ones; and stopping a
 machine saves cash only above what the region has committed to, and
 never its disks' part, so Idle's sum is more than a stop would save.
-Two more follow from reading a sample: a machine stopped or made since
-the last one says its old rate, or none, until the next, up to an hour
-where the sampler is late; and a running machine whose shape the table
+Two more follow from reading a sample: a machine made since the last
+one says no rate until the next, up to an hour where the sampler is
+late, and one stopped since says "…" until then (above); and a
+running machine whose shape the table
 doesn't price is said at its disks' rate alone, as a floor where
 spend-watch marks it and bare where an older build wrote the
 collection, which only a note in
@@ -1203,25 +1213,25 @@ with no allowance declared reads well, saying "none".
 
 Spend-watch's collection bears no stamp of its pass, so what says it
 is today's is the status written beside it (`status.json`), whose
-`heartbeat` moves at each write: as a pass ends, and every half minute
-between passes. The watch runs while a status with another heartbeat
+`heartbeat` moves at each write: as a pass begins, as each of its steps
+ends half a minute after the last beat, and every half minute between
+passes. The watch runs while a status with another heartbeat
 has landed within two minutes, counted on the machine's running time
 from the read that heard it: a sleep stops that clock as it stops the
 watch, and a step of the wall's clock moves nothing. The shell's piece
 weighs every stamp against the wall's clock instead, so the two can
-say otherwise after a long pass, until the next heartbeat. The daemon
+say otherwise after a step of that clock, until the next heartbeat. The daemon
 weighs the stamp against its clock only while it holds no heartbeat
 and no look of its own has found the status absent, since such a
 status may have lain there before it started: over two minutes old or
 over five ahead, the watch is not known to run until it writes again.
 One that lands after a look found none was written since and counts
-from its read. A pass writes no status until it ends, and the
-heartbeat before it may be most of a minute old as it begins, so a
-pass of much over a minute can read as a stop until it does, and so
-does a watch starting, until its first pass. A watch whose passes fail
-goes on beating for eleven minutes, and its last collection is vouched
-for as long. The journal says each judgement, stopped and running
-again, once.
+from its read. Nothing beats inside a step of a pass, so one step of
+over two minutes reads as a stop until it ends, and so does a watch
+starting, until its first status. A watch whose passes fail, or whose
+pass is still at work eleven minutes after the last that worked, beats
+no more; its last collection is vouched for as long as it beats. The
+journal says each judgement, stopped and running again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent

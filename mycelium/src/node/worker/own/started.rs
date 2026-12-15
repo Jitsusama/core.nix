@@ -71,7 +71,7 @@ struct SaidAsked {
 /// Who asked a start, as far as this node may say.
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Starter {
+pub(super) enum Starter {
     /// A session of this cell, by its address: the one the book counted
     /// the start toward, by a claim that proves nothing.
     Cell(String),
@@ -152,11 +152,18 @@ pub(in crate::node::worker) fn started<S: Store>(
 }
 
 /// Answers `writing`, a connection whose first and only ask is who
-/// started its own hold, what [`started`] says of `client`.
+/// started its own hold, what [`started`] says of `client`; or, of
+/// an ask that names a `conversation`, how the joins of that one
+/// stand ([`super::joined`]).
 pub(in crate::node::worker) async fn tell_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
+    conversation: Option<String>,
     mut writing: OwnedWriteHalf,
 ) {
-    let _ = write(&mut writing, &started(shared, client)).await;
+    let told = match conversation {
+        Some(of) => super::joined(shared, client, &of).await,
+        None => started(shared, client),
+    };
+    let _ = write(&mut writing, &told).await;
 }

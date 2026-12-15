@@ -16,7 +16,8 @@
   the one named, is said back as that window answered or refused it, is refused at once where its
   address reads as none or runs past sixty-four letters or no window is open, passes over a
   window that ended, one that says it let the show go and a socket another process listens on,
-  tries no second window where the first took it and said nothing or hung up and listens on,
+  tries no second window where the first took it and said nothing, or hung up and nothing its
+  socket says to a hello reads as its end, tells the journal of each that took it and ended,
   waits one wait however many it tries, and past sixteen passed on at once is refused at once
   with no window asked; and a show asked by a process that carries what a
   pi session's command carries, or that such a command started, is refused with no window asked,
@@ -24,6 +25,7 @@
   the asker, while that process reads the windows as any program does, and the journal is told
   who asked each show that was passed on and which process was asked, and, once a minute for
   each kind, each that was refused, and once as it starts where the daemon itself carries a
-  session's name; and the page's examples of a show are answered as they read,
-  each with the windows it says are open and at the time it says
+  session's name, with the way out for one started by hand and for one its unit started; and
+  the page's examples of a show are answered as they read, each with the windows it says are
+  open and at the time it says
 ''

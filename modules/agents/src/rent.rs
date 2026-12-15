@@ -3,7 +3,8 @@
 //! own words, each listed machine's rate, today and month, whom it was
 //! made for and since when, the loose disks' rate, and the notes of
 //! what the figures leave out. Machines, a machine's page and Footprint
-//! say it; nothing here judges it.
+//! say it; nothing here judges it, but for whether a machine's rate
+//! may be said beside what the node says of it (`node_runs`).
 //!
 //! The file bears no stamp of spend-watch's pass. A watch that has
 //! stopped is told by its status's heartbeat (`spend_beat.rs`), and
@@ -23,6 +24,7 @@ use serde_json::Value;
 
 use crate::clock;
 use crate::spoken::Spoken;
+use crate::survey::{self, Survey};
 
 /// How old the last sample may be for rent to be a reading of now: the
 /// longest spend-watch lets two samples lie apart and still say a rate.
@@ -262,6 +264,27 @@ fn note(said: &str) -> String {
     }
 }
 
+/// What the node says of whether `machine` runs, as rent's last sample
+/// is weighed against it (`Rented::withheld`): yes of one it reaches,
+/// and nothing of one out of reach. Of one it says is stopped or
+/// released it is no only while rent's last sample is older than the
+/// daemon's first hearing of the stop (`survey.stopped`): the two then
+/// can't yet agree. Once rent has sampled since, the node's word says
+/// nothing against it, and a machine rent still sees running goes on
+/// costing what rent says, which Machines is there to show (B3QV1X's
+/// ruling, 2026-12-15). Where no hearing is known, none has been
+/// sampled since.
+#[must_use]
+pub fn node_runs(survey: &Survey, machine: &Value) -> Option<bool> {
+    if survey::runs(machine)? {
+        return Some(true);
+    }
+    let heard = survey.stopped.get(survey::name_of(machine));
+    let seen = survey.rent.and_then(|rent| sampled(rent.0));
+    let since = heard.zip(seen).is_some_and(|(heard, seen)| seen > *heard);
+    (!since).then_some(false)
+}
+
 /// An amount of rent as it is said, "about $41": none under half a
 /// cent, or where it is no amount at all.
 #[must_use]
@@ -271,25 +294,42 @@ pub fn about(amount: f64) -> Option<String> {
 
 impl Rented<'_> {
     /// Whether its rate is withheld of a machine the node says `runs`
-    /// or not (`survey::runs`): where the node and rent's last sample
+    /// or not (`node_runs`): where the node and rent's last sample
     /// say otherwise of whether it runs. One rent saw stopped that the
     /// node reaches has started since, and the rate listed is its
-    /// disks' alone; one the node says is stopped that rent saw running
-    /// is listed at the rate of a machine that runs. A rate is said
-    /// only of a machine the node and rent agree on, as Idle's sum is
-    /// withheld over the first (B3QV1X's ruling, 2026-12-15). Of one
-    /// out of reach the node says neither, and rent's word stands.
+    /// disks' alone, for as long as rent says stopped; one the node
+    /// says is stopped that rent saw running before the stop is listed
+    /// at the rate of a machine that runs. A rate is said only of a
+    /// machine the node and rent agree on, as Idle's sum is withheld
+    /// over the first (B3QV1X's ruling, 2026-12-15). Where the node
+    /// says neither, rent's word stands.
     #[must_use]
     pub fn withheld(&self, runs: Option<bool>) -> bool {
         runs.is_some_and(|runs| runs != self.running)
     }
 
+    /// Whether rent lists it running at a rate too small to say, which
+    /// no running machine costs: a rate stands there that can't be
+    /// said, so each place says the unread mark for it, as Idle's sum
+    /// does over it, and none says nothing, which would read as free.
+    #[must_use]
+    pub fn unsaid(&self) -> bool {
+        self.running && about(self.rate).is_none()
+    }
+
+    /// Whether the unread mark stands for its rate: `withheld`, or
+    /// `unsaid`.
+    #[must_use]
+    pub fn marked(&self, runs: Option<bool>) -> bool {
+        self.withheld(runs) || self.unsaid()
+    }
+
     /// Its rate as it is said of a machine the node says `runs` or
-    /// not: the unread mark where it is `withheld`, and a floor where
+    /// not: the unread mark where it is `marked`, and a floor where
     /// spend-watch says it leaves something out.
     #[must_use]
     pub fn an_hour(&self, spoken: &Spoken, runs: Option<bool>) -> Option<String> {
-        if self.withheld(runs) {
+        if self.marked(runs) {
             Some(spoken.unread())
         } else if self.unpriced {
             at_least(spoken, self.rate)

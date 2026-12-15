@@ -276,13 +276,12 @@
   // What one line draws: words' own two ends, unless they stand beside
   // a drawing in one block, and the box of a button or a chip. A button
   // is a control that holds one line and no block, whatever lays out its
-  // mark and its label, and one that draws no frame, a picture behind
-  // it and an outline counted as one, is read inside its padding, where
-  // they stand. A chip is a frame that holds the same and is as wide as
-  // it would be left to itself and no wider, its mark counted: a framed
-  // note set to a width of its own, a least one too, is a frame. The
-  // width a box would take is asked of the browser through its style, and
-  // the style is put back to the letter, with no motion begun either way.
+  // mark and its label, and one that draws no frame, a picture behind it
+  // counted as one, is read inside its padding, where they stand. A chip
+  // is a frame that holds the same and is as wide as it would be left to
+  // itself, its mark counted: a framed note set to a width of its own, a
+  // least one too, is a frame. That width is asked through the box's
+  // style, which is put back to the letter with no motion begun.
   const controls = "a, button, summary, label";
   const bare = (element) => {
     const held = [];
@@ -290,11 +289,13 @@
     return held.every((one) => one.own !== undefined) && lineOf(element) !== undefined;
   };
   const button = (element) => element.matches(controls) && bare(element);
-  const painted = (style) => style.backgroundImage !== "none" || style.outlineStyle !== "none";
-  const free = ["transition: none", "inline-size: max-content", "min-inline-size: 0"];
+  const painted = (style) => style.backgroundImage !== "none";
+  const free = { transition: "none", "inline-size": "max-content", "min-inline-size": "0" };
   const hugs = (element, box) => {
     const was = element.getAttribute("style");
-    element.style.cssText += free.map((one) => `;${one} !important`).join("");
+    for (const [name, value] of Object.entries(free)) {
+      element.style.setProperty(name, value, "important");
+    }
     const alone = element.offsetWidth;
     element.style.cssText = was ?? "";
     element.style.setProperty("transition", "none", "important");
@@ -339,7 +340,7 @@
         line !== undefined &&
         line.left >= column.left - slack &&
         line.right <= columnRight + slack &&
-        ([column, ...tracks].some(edge) ||
+        ([column, ...(one.kind === "words" ? [] : tracks)].some(edge) ||
           near((line.left + line.right) / 2, column.left + column.width / 2))
       );
     };
@@ -389,8 +390,8 @@
   // pair side by side frees no page laid out in a grid from the rule. A
   // button or a chip alone in its line chooses no column of that stack:
   // it is a line on that column, or on the row's own edges where nothing
-  // else stacks, and a line may begin or end where a cell beside another,
-  // or a block in one, does. What is not words may run across such a box.
+  // else stacks, and may begin or end where a cell beside another, or a
+  // block in one, does. What is not words may run across such a box.
   const holds = { "a frame": "the frame", "a part that scrolls": "the part that scrolls" };
   const inner = "set every block inside it on that column, or across the whole of it";
   const insideOf = (name) => `the column inside ${name} it is in`;
@@ -481,9 +482,8 @@
     cure: "set every block of a page to read on the column's two edges, or across the whole window",
   });
   within(top.found);
-  // Four of each are said, each with how many blocks say the same, and
-  // how many more wait behind them, so a page of like cards isn't taken
-  // for mended four at a time.
+  // Four of each are said, each with how many blocks say the same and
+  // how many wait behind, so like cards aren't taken for mended by fours.
   const told = 4;
   const capped = (lines, [one, many]) => {
     const all = [...lines].map(([line, count]) =>

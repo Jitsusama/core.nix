@@ -42,9 +42,11 @@ is made, and the socket goes as the window ends by itself.
 No caller is heard until the window takes shows: one that comes sooner
 waits, and is answered as any other is. As a window ends by itself it
 holds no record, and each watch of it is sent that its key is gone. A
-window may end before a watch has read that, and one the system ends
-sends nothing: a watch whose connection ends has lost its window either
-way, and that is the one sure sign of it.
+window may end before a watch has read that, and one that is killed
+sends nothing. A watch whose connection ends has not been told its
+window is gone either: a window that runs hangs up on a watch that stops
+reading. It asks again at the window's socket, where a window that runs
+answers and one that is gone takes no connection.
 
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
@@ -109,9 +111,10 @@ cell it shows while it opens another that an ask began leaves that one
 unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session
 that ended alike: the window says `shown` and opens that cell when it
-comes. An ask is answered within five seconds or refused as `too-slow`.
-A `show` may be the first line on its connection: no `hello` is owed
-before it.
+comes. So does any open, an ask's too, while the session shown has ended
+and that open is all that keeps the window. An ask is answered within
+five seconds or refused as `too-slow`. A `show` may be the first line on
+its connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
@@ -211,9 +214,11 @@ window took the show. One that takes the ask and says nothing, or hangs
 up and runs on, is `too-slow`, and no other is tried, since the cell
 may yet come up in that one. Which of the two a window that hung up
 is, the daemon asks it: a `hello` on a connection of its own, which a
-window that runs answers. One that hangs up on it, takes no connection
-or is another process's by then has ended; one that says nothing in
-what is left of the wait is taken to run on. One that takes no
+window that runs answers. One whose socket is gone or refuses that
+connection, that hangs up on the `hello`, or that is another process's
+by then has ended, which the daemon's journal says; one that takes no
+connection or says nothing in what is left of the wait is taken to run
+on, and so is one the daemon couldn't ask. One that takes no
 connection, or not the ask, in time is `too-slow` as well, with nothing
 shown. The daemon waits six seconds in all, however many windows it
 tries.

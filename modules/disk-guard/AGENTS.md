@@ -2591,8 +2591,13 @@ or launchd, and [`home.nix`][2] the account's.
   status. A beat or a step whose measure reads says it measured at
   once, a beat with the fill and forecasts the first failed measure
   set aside, a beat's or a step's, unless the disk answers with
-  another size or they were worked out longer ago than the two
-  hours a fill is taken over. A step sets them aside as of the
+  another size or the first failure of whoever set them aside is
+  longer ago than the two hours a fill is taken over: one step
+  that fails after a pass of any length keeps the fill, as a row
+  that never failed does, and steps that fail for two hours drop
+  it. Where a beat read between two of a step's failures the row
+  is dated from the later, and what the step set aside with it.
+  A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
   measure this one a fill to say; where a beat read the disk since
@@ -2687,13 +2692,18 @@ or launchd, and [`home.nix`][2] the account's.
   between two writes, every step's measure reading, is said whole
   in one line, with when a beat first read after it, or when the
   measure of a pass or a step that read its room did where no beat
-  read; and what they missed of a disk watched no longer is said as
-  it goes, counted in the line of its going where its outage is
-  open and in a line of its own where none is. What the beats
+  read, and with no date where that measure is dated before the
+  last of the failures, as a step's is by its beginning; and what
+  they missed of a disk watched no longer is said as it goes,
+  counted in the line of its going where its outage is open and in
+  a line of its own where none is. Its row leaves the status the
+  beats keep as it goes, unless another disk is watched at its
+  place by then, so no beat measures it after. What the beats
   missed is kept in memory alone until that write: a guard that
-  ends unheard in the midst of a pass, killed or out of power,
-  tells none of it, and the guard after it dates the outage from
-  its own first step. The
+  ends before it, killed, out of power, or stopped in a survey or
+  past its patience, tells none of it, and the guard after it
+  dates the outage from its own first step; a pass that heeds a
+  stop ends, and its step writes and tells. The
   desktop is told from the step's own word, before the beats' is
   heeded, so a notice the status file holds for a band a beat read
   reaches no desktop while the step can't measure. The guard
@@ -2711,7 +2721,9 @@ or launchd, and [`home.nix`][2] the account's.
   watched no longer while either telling stood is said to go in one
   warning, named by where it was watched, with the failures still
   open, and unmeasured still only
-  where its last measure failed. A pass is
+  where its last measure failed, a step's or a beat's, whichever
+  came last: a beat's read is known by the row the beats keep,
+  where none failed since the last write. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

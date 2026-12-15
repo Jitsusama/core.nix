@@ -16,6 +16,8 @@ use super::*;
 mod at_once;
 // A window that hangs up on a show it took.
 mod hung_up;
+// What a refusal of the daemon's own says back of the ask.
+mod said_back;
 
 /// What a window standing in does with an ask.
 #[derive(Clone)]
@@ -24,9 +26,13 @@ enum Does {
     Says(Value),
     /// Hangs up with no answer, and listens on.
     HangsUp,
-    /// Ends as it takes the ask: no answer, and its socket listens
-    /// no more once it has [`LINGERS`].
+    /// Ends as it takes the ask, its socket first: no answer, and no
+    /// connection taken after.
     Ends,
+    /// Ends as it takes the ask, its socket last: no answer, and one
+    /// connection more is taken that nothing answers, as a window
+    /// killed outright may leave it.
+    Lingers,
     /// Keeps the connection and says nothing.
     SaysNothing,
     /// Says these bytes, whatever they are, and keeps the connection.
@@ -44,11 +50,15 @@ fn sockets(case: &str) -> PathBuf {
     folder
 }
 
-/// How long the socket of a window standing in that ends listens on
-/// once its connection went. The two go apart where a window is killed,
-/// so a show that reads the hang-up in between finds a socket that
-/// still takes a connection, behind which nothing runs.
-const LINGERS: Duration = Duration::from_millis(30);
+/// Waits until `listener` has a connection to take, and takes none.
+fn connected_to(listener: &UnixListener) {
+    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::io::Errno;
+
+    let mut made = [PollFd::new(listener, PollFlags::IN)];
+    // Waited on again where a signal cut the wait short.
+    while poll(&mut made, None) == Err(Errno::INTR) {}
+}
 
 /// A window standing in at the socket of `process` in `sockets`,
 /// which `does` this with each show; what it's asked to show is heard
@@ -84,11 +94,22 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                     writeln!(stream, "{said}").expect("its answer is written");
                 }
                 Does::HangsUp => {}
-                // Its connection goes and then, with the thread, its
-                // listener; the name it was bound at is left behind.
+                // Its listener goes and then its connection, so the
+                // hang-up is read with nothing listening; the name it
+                // was bound at is left behind.
                 Does::Ends => {
+                    drop(listener);
                     drop((lines, stream));
-                    thread::sleep(LINGERS);
+                    return;
+                }
+                // Its connection goes first, and its listener only
+                // once one more is made to it: no clock says how long
+                // the two are apart, so whoever reads the hang-up
+                // finds a socket that takes a connection, however
+                // late it looks.
+                Does::Lingers => {
+                    drop((lines, stream));
+                    connected_to(&listener);
                     return;
                 }
                 Does::SaysNothing => kept.push(stream),
@@ -100,8 +121,8 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                 // The wait is the case's own, which it names.
                 Does::EndsAfter(wait) => {
                     thread::sleep(*wait);
+                    drop(listener);
                     drop((lines, stream));
-                    thread::sleep(LINGERS);
                     return;
                 }
             }
@@ -154,6 +175,40 @@ fn asked_of(
     // No other show is passed on beside it.
     let alone = Waiting::default();
     passing(sockets, windows, asked, waits, &alone, &|_, _| true)
+}
+
+/// A show answered as the daemon passes one on, a socket taken as its
+/// window's where `its` says so, and nothing told of a window that
+/// took it and ended.
+fn passing(
+    sockets: &Path,
+    windows: &[Value],
+    asked: &Value,
+    waits: Duration,
+    waiting: &Waiting,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> (Value, Option<u32>) {
+    let untold = Reads {
+        its,
+        over: &|_, _| {},
+    };
+    super::passing(sockets, windows, asked, waits, waiting, &untold)
+}
+
+/// A show answered as [`shown`] answers one, and beside it each window
+/// that took it and ended, as the journal would be told of it.
+fn ended_in(
+    sockets: &Path,
+    windows: &[Value],
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> (Value, Vec<(u32, Ended)>) {
+    let told = std::cell::RefCell::new(Vec::new());
+    let over = |process, how| told.borrow_mut().push((process, how));
+    let asked = json!({"ask": "show", "address": "K7QF2M"});
+    let alone = Waiting::default();
+    let reads = Reads { its, over: &over };
+    let (said, _) = super::passing(sockets, windows, &asked, WAITS, &alone, &reads);
+    (said, told.into_inner())
 }
 
 /// How long a case waits on a show that is to be answered at once,
@@ -432,8 +487,10 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
             !said_one,
             "{asked} was told {said}"
         );
+        // Held to the count itself, so the words move where it does.
+        let as_many = format!("at most {LETTERS} letters, figures, - and _");
         assert_eq!(
-            words_of(&said).contains("at most 64 letters, figures, - and _"),
+            words_of(&said).contains(&as_many),
             said_one,
             "{asked} was told {said}"
         );
@@ -473,8 +530,9 @@ fn a_socket_another_process_listens_on_takes_no_show() {
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let alone = Waiting::default();
+    let windows = [on(1, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &[on(1, "B3QV1X")], &asked, WAITS, &alone);
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
 
     assert_eq!(code_of(&said), "no-window", "{said}");
     assert_eq!(
@@ -498,8 +556,9 @@ fn a_socket_its_own_process_listens_on_takes_the_show() {
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let alone = Waiting::default();
+    let windows = [on(own, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &[on(own, "B3QV1X")], &asked, WAITS, &alone);
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
 
     assert_eq!(window_of(&said), "window:77", "{said}");
     assert_eq!(
@@ -635,15 +694,16 @@ fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
 #[test]
 fn every_window_tried_shares_the_one_wait() {
     let sockets = sockets("one-wait");
-    // A second and a second and a half: far enough apart that a
-    // busy host doesn't close the gap, and a wait for each window
-    // would run a second past the bound.
+    // A second and two and a half: a wait for each window would run
+    // a second past the bound, and the first has a second and a half
+    // to spare in which to end, however late a busy host wakes it,
+    // before the second is left nothing to be asked in.
     let _first = window(&sockets, 11, Does::EndsAfter(Duration::from_secs(1)));
     let second = window(&sockets, 12, Does::SaysNothing);
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
-    let one_wait = Duration::from_millis(1500);
-    let step = Timed::start().short_of(Duration::from_millis(2500));
+    let one_wait = Duration::from_millis(2500);
+    let step = Timed::start().short_of(Duration::from_millis(3500));
 
     let said = shown(&sockets, &windows, &asked, one_wait);
 
@@ -655,7 +715,9 @@ fn every_window_tried_shares_the_one_wait() {
     );
     assert!(
         second.try_recv().is_ok(),
-        "the second window was never asked, so the one wait was the first's alone"
+        "the second window was never asked in a show that {}: the one wait was the \
+         first's alone, or the first ended more than a second and a half late",
+        step.said(one_wait)
     );
 }
 
@@ -683,85 +745,4 @@ fn a_window_named_by_what_is_no_word_is_none_that_is_open() {
         assert_eq!(code_of(&said), "no-window", "{asked} was answered {said}");
     }
     assert!(open.try_recv().is_err(), "a window was asked all the same");
-}
-
-#[test]
-fn a_refusal_says_back_only_what_reads_as_an_address_or_a_key() {
-    let sockets = sockets("said-back");
-    let _silent = window(&sockets, 11, Does::SaysNothing);
-    let words = "run `rm -rf ~` now";
-    let refusals = [
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": words}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": "K7QF2M", "window": words}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[on(11, "B3QV1X")],
-            &json!({"ask": "show", "address": words}),
-            Duration::from_millis(50),
-        ),
-    ];
-
-    for refusal in &refusals {
-        assert!(
-            !words_of(refusal).is_empty() && !words_of(refusal).contains("rm"),
-            "a refusal says an asker's own words as the daemon's: {refusal}"
-        );
-    }
-    let plain = shown(
-        &sockets,
-        &[],
-        &json!({"ask": "show", "address": "K7QF2M", "window": "window:12"}),
-        WAITS,
-    );
-    assert!(
-        words_of(&plain).contains("window:12"),
-        "a key is said back as it was asked: {plain}"
-    );
-}
-
-#[test]
-fn every_refusal_of_its_own_fits_a_line_however_long_the_ask() {
-    let sockets = sockets("refusals-fit");
-    let _silent = window(&sockets, 11, Does::SaysNothing);
-    let long = "K".repeat(4000);
-    let refusals = [
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": long}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": long, "window": long}),
-            WAITS,
-        ),
-        shown(&sockets, &[], &json!({"ask": "show"}), WAITS),
-        shown(
-            &sockets,
-            &[on(11, "B3QV1X")],
-            &json!({"ask": "show", "address": long}),
-            Duration::from_millis(50),
-        ),
-    ];
-
-    for refusal in refusals {
-        let message = refusal["error"]["message"].as_str().unwrap_or_default();
-        assert!(
-            !message.is_empty() && message.chars().count() < 240,
-            "a refusal runs to {} letters: {refusal}",
-            message.chars().count()
-        );
-    }
 }
