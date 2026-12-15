@@ -743,17 +743,32 @@ where it isn't answering, the first round of that state, `since`; and
 how long of that the reader heard its pages unanswered, `silent_for`,
 all kept in `$STATE_DIRECTORY/spell.json` (`src/switch_reader_spell.rs`)
 so a restart goes on with the silence it's in. A silence begins anew on
-a change of state. Its count adds the time between two rounds whose
-pages didn't answer, when they're no more than five minutes apart by the
-wall clock; more, as a suspend, a boot or a long stop leave, pauses it,
-so its hour is of rounds the reader made, not time it slept through, and
-a laptop that sleeps between sittings goes on with it. A round with a
-stranger at the address neither adds nor ends it, unless the stranger
-has stood five minutes. The file is written as a silence begins, changes
-kind or ends, each quarter hour of the count, at a restart's first
-round, and once an hour while the switch answers: a restart loses at
-most a quarter hour of the count, and says its last answer within the
-hour. A file from a reader before the count begins it anew once.
+a change of state. Its count adds the time between two rounds at home
+whose pages didn't answer, when they're no more than five minutes apart
+by the wall clock; more, as a suspend, a boot or a long stop leave,
+pauses it, so its hour is of rounds the reader made, not time it slept
+through, and a laptop that sleeps between sittings goes on with it. A
+round is at home where the narrowest of the kernel's routes holding the
+address (`/proc/self/net/route`) reaches it directly over a wired or
+Wi-Fi link (the link's `type` in `/sys/class/net`), read before and
+after the round, not through a gateway, a tunnel, a modem, a default, a
+refusal or a route to nowhere; one away, where pages go unanswered as surely, pauses the
+count too, and its report gives none, so net says nothing of a round
+made before the network is up. Where rounds are made goes to the journal
+as the reader starts and at each change. Routes or a link kind it can't
+read, or an address that isn't IPv4, count as home, as every round did
+before, and the journal says so. A round
+at home with a stranger at the address more than five minutes after
+the last whose pages didn't answer ends the count; sooner, it neither
+adds nor ends it. The file is written as a silence begins, changes kind
+or ends, each two and a half minutes while rounds at home are heard,
+at a restart's first round, and once an hour while the switch answers:
+a restart within two and a half minutes of the last heard round goes on
+with all of the count, a later one loses at most two and a half minutes
+of it, and a restart says its last answer within the hour. Each write
+goes onto the disk before it's taken as made, since a power cut just
+after one that didn't could leave the one file empty. A file from a
+reader before the count begins it anew once.
 A change is journalled once, so a silence that stays goes unsaid after
 its first round, as it did from 9 to 15 Dec while the switch's pages
 were stopped and it went on switching. So once it has heard its pages
@@ -773,8 +788,9 @@ the hardware address kept and the address read, `hardware` and
 `address`, so where eero lists the kept box at another address, the
 concern says where rather than the plug, and that any box may claim it:
 setting the machine's `jitsusama.net.switch.address` to it, once the box
-there is seen to be the switch, is what reaches it. The hour may still
-count rounds made awake away, as a laptop carried home open makes them.
+there is seen to be the switch, is what reaches it. Home is judged by
+the route alone, so another network on the same addresses counts as
+home.
 
 ## The Views
 

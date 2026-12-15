@@ -14,6 +14,9 @@ pragma ComponentBehavior: Bound
 // name, giving what it gives and throwing what it throws; and a share the
 // daemon refuses is said in the journal, as displays-heard.sh reads it.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
+// Long because its cases are steps of one walk over the one stand-in
+// daemon, each beginning from the rows the last left served and where it
+// left the launcher, so a part split off would serve and walk there again.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -105,6 +108,22 @@ ShellRoot {
             place: "displays", kind: "fact", order: 1027, name: "Room Light",
             glyph: "room", hue: "machine", parent: "row:displays:display:eDP-1", depth: 1,
             side: [{ said: "312 lx" }], note: "", acts: []
+        } })
+    // The Room Light saying `said`: an ellipsis through a look's first
+    // second, while its lux is still to come (modules/windows,
+    // light/room.rs).
+    function roomSaying(said) {
+        return { key: room.key, kind: "row",
+            row: Object.assign({}, room.row, { side: [{ said: said }] }) };
+    }
+    // The row screens/answers.rs serves behind "room light"'s answer.
+    readonly property var roomAnswer: ({ key: "row:displays:answer:room:eDP-1", kind: "row",
+        row: {
+            key: "row:displays:answer:room:eDP-1", thing: "displays:answer:room:eDP-1",
+            place: "displays", kind: "fact", order: 4002, name: "Built-in Screen", glyph: "",
+            hue: "machine", parent: "row:displays:answer:room", depth: 1,
+            side: [{ said: "312 lx" }], held: { output: "eDP-1", part: "row:displays:room:eDP-1" },
+            acts: [{ key: "verb:copy", copy: "312 lx" }]
         } })
     readonly property var level: ({ key: "row:displays:choice:eDP-1:brightness-50",
         kind: "row", row: {
@@ -220,7 +239,8 @@ ShellRoot {
                             root.nightLight, root.scale("eDP-1", "2\u00d7", 1030),
                             root.scale("DP-1", "1.5\u00d7", 2050),
                             root.answering("DP-1", "Dell Inc. U2723QE", "1.5\u00d7", 4000),
-                            root.answering("eDP-1", "Built-in Screen", "2\u00d7", 4001)] };
+                            root.answering("eDP-1", "Built-in Screen", "2\u00d7", 4001),
+                            root.roomAnswer] };
                     } else if (ask.ask === "screen" && ask.option === root.refusedOption) {
                         answer = { id: ask.id, error: { code: "unknown-option",
                             said: "DP-1 Harbour takes no such" } };
@@ -391,6 +411,12 @@ ShellRoot {
             unread();
         else if (waiting === "the share moved" && displays.servedBrightness?.share === 80)
             shareMoved();
+        else if (waiting === "the room unsaid"
+            && displays.answer("room light")?.headline === "\u2026")
+            roomUnsaid();
+        else if (waiting === "the room said"
+            && displays.answer("room light")?.headline === "298 lx")
+            roomSaid();
         else if (waiting === "the monitor lit again" && displays.spotsStamp !== made)
             brightened();
         else if (waiting === "the shares asked" && lit.length === 3)
@@ -506,6 +532,28 @@ ShellRoot {
         Expect.expect("and \"brightness 40\" says it's at that share now",
             displays.setTo(40)?.note.includes("80") === true,
             JSON.stringify(displays.setTo(40)?.note));
+        waiting = "the room unsaid";
+        tell([roomSaying("\u2026")]);
+    }
+
+    // The Room Light says an ellipsis through a look's first second, its
+    // lux still to come though the Brightness is read. Asked by its word
+    // then, it is still being asked, so Return waits and copies no
+    // ellipsis; once its lux is said it answers that.
+    function roomUnsaid() {
+        const unsaid = displays.answer("room light");
+        Expect.expect("\"room light\" over a lux still to come is being asked, the Brightness read",
+            unsaid?.asking === true && displays.servedBrightness?.share === 80,
+            JSON.stringify([unsaid?.asking, unsaid?.headline, displays.servedBrightness]));
+        waiting = "the room said";
+        tell([roomSaying("298 lx")]);
+    }
+
+    function roomSaid() {
+        const said = displays.answer("room light");
+        Expect.expect("and once its lux is said it answers that, asked no longer",
+            said?.asking === false && said?.headline === "298 lx",
+            JSON.stringify([said?.asking, said?.headline]));
         made = displays.spotsStamp;
         waiting = "the monitor lit again";
         tell([screen("DP-1", "Dell Inc. U2723QE", 2048, true)]);

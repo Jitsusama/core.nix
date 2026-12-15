@@ -49,11 +49,15 @@ onLinux {
   # neither stood in for: the daemon is handed its socket as its unit
   # is, by systemd's own systemd-socket-activate, the window runs on a
   # pseudo-terminal against the portal's
-  # stand-in node, the daemon lists it, and a show asked of the daemon as
-  # his launcher's row would ask it is passed to that window and
-  # answered, the window's line says so, its record comes to the cell
-  # and the cell's words are drawn on its terminal
-  # (tests/show-in-a-real-ostiole.py). Its output is how long each took in
+  # stand-in node, the daemon lists it, and once the cell it opened on
+  # has drawn its whole screen a show of another, asked of the daemon as
+  # his launcher's row would ask it, is passed to that window and
+  # answered, the window's line says so, the daemon lists it on the cell
+  # and the cell's screen is drawn on its terminal, its first words to
+  # its last (tests/show-in-a-real-ostiole.py). The driver is run as a
+  # pi session's command is, by the name one carries, so an asker or a
+  # daemon it failed to start clear of that name is refused its show on
+  # a builder as under a session. Its output is how long each took in
   # milliseconds on the builder that ran it and how busy that was, for a
   # person to read as a baseline: the check holds no step to a time,
   # since a builder is as loaded as its neighbours make it.
@@ -69,7 +73,7 @@ onLinux {
         mkdir $out shared
         # How long a busy builder is given, which every paced test reads.
         cp ${../../tests/lib/vm_helpers.py} shared/vm_helpers.py
-        PYTHONPATH=shared python3 ${./tests/show-in-a-real-ostiole.py} \
+        PI_BASH_CALL=1 PYTHONPATH=shared python3 ${./tests/show-in-a-real-ostiole.py} \
           ${lib.getExe (pkgs.callPackage ./package.nix { })} \
           ${pkgs.callPackage ../portal/package.nix { }}/bin/ostiole \
           ${../portal/tests/node-standing-in.py} $out/times \

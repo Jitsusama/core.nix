@@ -1,5 +1,5 @@
 //! A stop's record, as `mycelium stops` asks this machine's node to
-//! have a room keep one or drop one: the act reaches the node as
+//! have a worker keep one or drop one: the act reaches the node as
 //! said, and each way it ends is one word on stdout and a status of
 //! its own, with why on one line of stderr.
 
@@ -262,10 +262,10 @@ fn stops_fails_as_any_command_does_where_no_node_here_answers_and_asks_none_agai
     );
 }
 
-// What no room keeps is refused here, before any node is asked, in
-// the words a room's node would refuse it with, and under a word and
-// a status of its own: `refused` is a room's answer, and this says
-// nothing of whether the room is in reach.
+// What no worker keeps is refused here, before any node is asked, in
+// the words a worker's node would refuse it with, and under a word and
+// a status of its own: `refused` is a worker's answer, and this says
+// nothing of whether the worker is in reach.
 #[test]
 fn stops_refuses_unasked_what_no_worker_machine_keeps() {
     let home = tempfile::tempdir().expect("a home");
@@ -308,7 +308,7 @@ fn stops_refuses_unasked_what_no_worker_machine_keeps() {
             &words[..3]
         );
     }
-    // More than a room keeps is read from the input only far enough
+    // More than a worker keeps is read from the input only far enough
     // to be refused.
     let mut reading = mycelium(home.path(), &["stops", "keep", "tern", "-"])
         .stdin(Stdio::piped())
@@ -353,7 +353,7 @@ fn serving_at(home: &Path) -> std::os::unix::net::UnixStream {
     watching
 }
 
-// A unit names the folder its room's sessions read stops from in the
+// A unit names the folder its worker's sessions read stops from in the
 // node's environment, since a build from before the flag refuses it.
 // The node starts itself again with the folder as its flag and the
 // variable gone, so nothing it starts reads as told of one; a
