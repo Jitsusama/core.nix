@@ -41,7 +41,7 @@ pub const SAYS_WITHIN: Duration = Duration::from_secs(5);
 /// its own time, and a Mac at a load of 56 was past five seconds when it
 /// had only been slow, so a busy node is given half a minute. A wait
 /// told longer than [`WITHIN`] gives it the whole of that instead: a
-/// room's node seated beside twenty others took minutes to say, and
+/// room's node beside twenty others took minutes to say, and
 /// whoever told the wait said how long one may take.
 pub const HOLDS_SAID_WITHIN: Duration = Duration::from_secs(30);
 
@@ -151,7 +151,7 @@ pub trait Watching {
     /// `machine`, as it does from a worker, or from a machine that
     /// declares nothing of itself, so a wait counts none of their READMEs
     /// but those kept as a worker by its way in was given the quest to
-    /// write or as a seat ([`reach`]).
+    /// write or as a session ([`reach`]).
     /// Where this machine's own node couldn't be asked, what it last
     /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
@@ -237,7 +237,7 @@ pub fn awaited(
 }
 
 /// The quests above `quest` whose READMEs a wait for `to` may count:
-/// those kept as `to` was given the quest to write or as a seat
+/// those kept as `to` was given the quest to write or as a session
 /// ([`Places::above_given`]) that this machine shares still, since
 /// the link serves no other, and where none is kept those the
 /// READMEs here name ([`Places::above`]). [`reach`] counts either
@@ -310,7 +310,7 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// as ended where it did, as stopped where it didn't. The READMEs of
 /// the quests above it
 /// are waited for only while the link serves them to `to`: a worker
-/// given the quest to write or as a seat is served those kept as it
+/// given the quest to write or as a session is served those kept as it
 /// was given it ([`Places::above_given`]) and waited for them where
 /// this machine's node holds it as a worker by its way in
 /// ([`Watching::worker`]), and any other worker,
@@ -979,7 +979,7 @@ mod tests {
         );
     }
 
-    // A seat is served the README of each quest kept above its own as
+    // A session is served the README of each quest kept above its own as
     // it was given it, so a wait counts those, and none a README
     // written since names.
     #[test]
@@ -1177,7 +1177,7 @@ mod tests {
         }
     }
 
-    // The owner seat's ruling of 10 December 2026 (a06137f0): a file
+    // The owner session's ruling of 10 December 2026 (a06137f0): a file
     // of over 256 KiB straight under a folder of the handover that
     // no done file names stays home from a worker, and what stays is
     // said where the cell that waits reads it. The wait counts
@@ -1638,7 +1638,7 @@ mod tests {
     /// A worker given a quest only to read needs its README, its journey,
     /// its documents and the briefs they cite, so a wait for it counts
     /// nothing of the quest's handover and no attachment past 256 KiB:
-    /// QEST-20261023-Y2YBTS, shared to a room so a seat on a quest under
+    /// QEST-20261023-Y2YBTS, shared to a room so a session on a quest under
     /// it could read its README, had the room's start wait on 115 MB of
     /// a gallery's images (5 December). One given the quest to write is
     /// waited for whole, as a machine of the person's is.
@@ -1809,7 +1809,7 @@ mod tests {
         );
     }
 
-    // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions seated on a new
+    // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions on a new
     // room read "not-shared within 30 s" while its node was only slow to
     // say, whatever `--within` their waits were told. A wait told longer
     // than the usual gives a linked node the whole of it.
@@ -2330,7 +2330,7 @@ mod tests {
 
     // A wait counts what the link sends, and the link sends a worker
     // given a quest only to read nothing of a scratch folder named for
-    // the seats that write it (K205V7's finding 93b5a03a, 5 December):
+    // the sessions that write it (K205V7's finding 93b5a03a, 5 December):
     // counted one, the wait would read behind for good.
     #[test]
     fn a_wait_for_a_reader_counts_nothing_of_a_named_scratch_folder() {
