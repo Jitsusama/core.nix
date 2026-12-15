@@ -95,6 +95,7 @@ src/node/demand/mod.rs Room how much more a budget can take
 src/node/demand/mod.rs room how much more a budget can take
 src/node/ended/either_name.rs seats a kept file's earlier name, still read and written
 src/node/ended/tests/either_name.rs seats a kept file's earlier name and its reader's module
+src/node/kinds.rs room how much more a machine can take
 src/node/machines_stopped.rs rooms a kept file's name, in the ending of the one written beside it
 src/node/mod.rs NoRoom how much more a budget can take
 src/node/mod.rs ROOM how much more a machine can take

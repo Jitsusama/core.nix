@@ -149,6 +149,9 @@ impl Book {
         if self.going.is_empty() {
             early.clear();
         }
+        if start.refused.is_none() && landed(&start).is_some() {
+            self.past.told.tell();
+        }
         start
     }
 }
@@ -177,6 +180,7 @@ impl Starts {
             return;
         }
         start.ended = Some(ended);
+        book.past.told.tell();
         self.write_ended(&mut book, named, ended);
     }
 
