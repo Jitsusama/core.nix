@@ -88,8 +88,9 @@ message and its own record, the home first.
   (`browser_see` with `kind: "downloads"` lists them). Count four at
   each window; where fewer landed, read the missing one from
   `webSkill.cold` in the page, a piece at a time, and write it out
-  unchanged. Copy each run's files beside the record as they land:
-  the browser's folder is emptied when its host starts again, and a
+  unchanged. Copy each run's files as they land into a folder of their
+  own beside the record, never one a reader's folder is made in: the
+  browser's folder is emptied when its host starts again, and a
   re-read sets a later run's files beside these.
 - **The pictures**: the window at each size (`browser_see` with `kind:
   "shot"`), and the whole page at the desk's, a window at a time: shoot
@@ -333,10 +334,12 @@ pages' pictures were `fullPage` tiles, cut at the right as said above.
 - **What a reader took that the message lacks** is weighed. When two
   readers took the same extra point, either the page leads with the
   wrong thing or the message was wrong, and one of the two changes.
-  Evidence for the message is no such point: three readers of one
-  first screen will each take the chart that stands on it, as every
-  first-screen reader of one page did through seven runs. Then neither changes,
-  and the record says what they took and why it stays.
+  Evidence for the message is no such point, and the answers say
+  which it is. Where each reader who took it wrote the message's own
+  point under SAYS and the extra beside it as what shows that, as
+  every first-screen reader of one page gave its chart through seven
+  runs, neither changes, and the record quotes them. Where any of
+  them gave it as what the page says, it's a point.
 - **Answering the lists ends it.** The marks are the test; a list is
   where one reader stumbled, and lists don't run dry: the page he loved
   drew two empty headings and seven unknown words from readers whose
@@ -345,8 +348,9 @@ pages' pictures were `fullPage` tiles, cut at the right as said above.
   run on the changed page at both windows, and its two first-screen
   files and its headings file are set beside the passing run's. Where
   all three are the same to the letter, the pass is kept under the new
-  stamp. Where one differs, the builder doesn't judge by how much: that
-  part is read once more, for each kind of reader the page names. New
+  stamp. Where the passing run's files weren't kept, all three differ.
+  Where one differs, the builder doesn't judge by how much: that part
+  is read once more, for each kind of reader the page names. New
   readers in new folders are given the changed part's files, three for
   a first screen with both windows' pictures taken again, one for the
   headings, and a new judge is given the message, the reader's line
@@ -383,11 +387,21 @@ A fail stands. The same words under the same message aren't read again
 by anyone: a second run on one stamp is asking until a judge says yes.
 A message changed after readers answered is a rewrite too, and the
 record keeps the one it replaced, so a message made vaguer to pass
-shows as that. The judge never sees the page, so a message that says
-more than its page does holds by its rule and fails the reader who
-read the page right: one page asked every team with a bot to post its
-name, where the page rightly asked only those whose bot didn't sign
-yet. The message is what's corrected, and that is a rewrite as well.
+shows as that.
+
+One fail is the message's own. The judge never sees the page, so a
+message that says what the work behind the page doesn't holds by its
+rule and fails the reader who read the page right. The page whose Asks
+stands in What It Takes failed so, later: its message asked every team
+with a bot to post its name, where the page asked only those whose bot
+didn't sign yet, which was all the work needed of them. Then the
+message is corrected, once on a stamp, and the record names the fact,
+in the source or in what he asked for, that shows the page right,
+beside the message it replaced. New readers and a new judge read it
+whole, the one time a stamp is read twice, and that run's verdict is
+the stamp's. Where the page only lacks what its message holds, as a
+first screen that left out half its claim did, or no such fact can be
+named, the page is what's rewritten.
 
 No count of rewrites earns a showing. Where a second rewrite fails, the
 fault is above the words: read the five lines again (`situations.md`),
