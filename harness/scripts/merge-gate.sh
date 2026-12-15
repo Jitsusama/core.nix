@@ -451,11 +451,11 @@ if [[ ${#judged[@]} -gt 0 ]]; then
       if names_any "$(< "$scratch/before.said")" "${others[@]}"; then
         echo "merge-gate: $sha changes Biome's config, and main's config faults what it lets through:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes here, and the rule that holds the lint rules judges the config after." >&2
+        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       else
         echo "merge-gate: $sha changes Biome's config, and Biome couldn't judge its files by main's config:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so what the change lets through goes unnamed; that passes here, and the rule that holds the lint rules judges the config after." >&2
+        echo "merge-gate: so what the change lets through goes unnamed; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       fi
     fi
   fi
@@ -464,12 +464,13 @@ fi
 # judges as main has it, and main's config passes those, so nothing it
 # lets through can be named yet: a later change brings that, and passes by
 # the rule this one loosened. So the config it changes is named, for
-# whoever merges, and the rule that holds the lint rules judges it
-# further on. pnpm lint judges more kinds of file than the gate does,
+# whoever merges, and the rule that holds the lint rules judges a
+# config further on: a plugin's own file and a rule's options it leaves
+# to whoever reads the change. pnpm lint judges more kinds of file than the gate does,
 # so the notice speaks only for the gate's.
 if [[ $config_changed == 1 && ${#others[@]} -eq 0 ]]; then
   mapfile -d '' -t configs_changed < "$scratch/changed-configs"
-  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes here, and the rule that holds the lint rules judges the config after:" >&2
+  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes here, and the rule that holds the lint rules judges a config after, though neither a plugin's own file nor a rule's options:" >&2
   # printf %q escapes control characters but not the bidi ones, so the
   # names go through shown too.
   printf '  %q\n' "${configs_changed[@]}" | shown >&2

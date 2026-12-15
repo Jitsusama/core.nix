@@ -5,11 +5,20 @@
  * turns a rule off there passes the lint it turned down, and so does
  * the code it then lets in. On 15 December a change that turned a rule
  * off, and one that dropped the preset that runs every rule, each
- * passed the merge gate whole. So each rule the config turns off or
- * lowers, for every file or for some, is a line of
- * `lint-rules-off.txt`, and the list only shrinks: merge-gate.sh runs
- * main's copy of this over every change it merges, and refuses a
- * change whose list holds a line main's doesn't.
+ * passed the merge gate whole. So each rule the config turns off, or
+ * lowers beneath the level the preset gives it, for every file or
+ * for some, is a line of `lint-rules-off.txt`, and the list only
+ * shrinks: merge-gate.sh runs main's copy of this over every change
+ * it merges, and refuses a change whose list holds a line main's
+ * doesn't.
+ *
+ * A line never comes, then, and three changes that mean no harm are
+ * new lines all the same: a rule raised part of the way (`off` to
+ * `warn`), an override's files narrowed, and a rule a newer Biome
+ * renames. The first two go the whole way instead, to `on` or to no
+ * override. What must come comes in two changes: one that has
+ * merge-gate.sh let that line through, which whoever reads it sees
+ * for what it is, then the one that brings it.
  *
  * Beside the list it holds what no line can. Every setting in the
  * config is one this rule names: held whole at a value written here,
@@ -24,11 +33,14 @@
  * rule allow the new value beside the old, which whoever reads it
  * sees for what it is, and then the one that changes the setting.
  *
- * What it doesn't hold, each a reader's to weigh: a rule's options,
- * which can ask less of the code with the rule still on; what the
- * plugin's own file says; the Biome the lock pins, an older one
- * having fewer rules; and the ignore file, by which Biome passes over
- * what git still keeps.
+ * What it doesn't hold, each a reader's to weigh: the level the
+ * preset gives a rule, which for many is a warning or a note that
+ * fails no lint; a rule raised above that level, to `error`, which a
+ * change can take back down to it; a rule's options, which can ask
+ * less of the code with the rule still on; what the plugin's own
+ * file says; the Biome the lock pins, an older one having fewer
+ * rules; and the ignore file, by which Biome passes over what git
+ * still keeps.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -75,14 +87,20 @@ const BESIDE = ["$schema", "linter", "overrides"];
 /** The keys the linter may hold: what is on, and what the list holds. */
 const LINTER = ["enabled", "domains", "rules"];
 
-/** The levels at which a rule fails the lint: any other is a line. */
-const FAILS = ["error", "on"];
+/**
+ * The levels that keep a rule where the preset has it or above: `on`
+ * is the preset's own, and `error` is above it. Any other is a line.
+ */
+const KEPT = ["error", "on"];
 
 /** The one setting of a domain that runs its rules: any other is a line. */
 const RUNS = "all";
 
 /** Where a rule set for every file is listed. */
 const EVERYWHERE = "all";
+
+/** What a config's text may hold: a tab, a line's end and plain ASCII. */
+const PLAIN = /^[\t\n\x20-\x7e]*$/;
 
 /** A string of a JSONC text, or a comment of it, or a comma that trails. */
 const PIECE = /"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
@@ -102,12 +120,20 @@ function plain(text: string): string {
  * key written twice reads as its last to JSON.parse, and which Biome
  * keeps is its own to say; so the text must read back as it is
  * written, key for key, which a second key, an escape or a number
- * JSON writes otherwise doesn't.
+ * JSON writes otherwise doesn't. And it holds plain characters alone:
+ * Biome 2.5.15 ends a `//` comment at a bare carriage return, where
+ * this reads on to the line's end, so a setting written after one
+ * would be Biome's to read and hidden here.
  */
 function readTwoWays(text: string): string[] {
+	if (!PLAIN.test(text)) {
+		return [
+			`${CONFIG} holds a character that is no tab, line's end or plain ASCII, a comment's included, which Biome may read as ending a comment or a line where this rule doesn't: take it out`,
+		];
+	}
 	if (text.includes("\\")) {
 		return [
-			`${CONFIG} holds a backslash, by which a key can be written two ways: write each key and value plainly`,
+			`${CONFIG} holds a backslash, a comment's included, by which a key can be written two ways: write the file without one`,
 		];
 	}
 	const json = plain(text);
@@ -155,18 +181,18 @@ function levelOf(setting: unknown): unknown {
 const shown = (level: unknown): string =>
 	typeof level === "string" ? level : written(level);
 
-/** The line for `name` where its `setting` doesn't fail the lint, or none. */
+/** The line for `name` where its `setting` is beneath the preset's, or none. */
 function line(where: string, name: string, setting: unknown): string[] {
 	const level = levelOf(setting);
-	return typeof level === "string" && FAILS.includes(level)
+	return typeof level === "string" && KEPT.includes(level)
 		? []
 		: [`${where} ${name} ${shown(level)}`];
 }
 
 /**
- * The `rules` that don't fail the lint, each as its line of the list:
- * where it holds, its group and name, and its level. A group set whole
- * is a line of its own, and so is a preset an override sets.
+ * The `rules` set beneath the preset's level, each as its line of the
+ * list: where it holds, its group and name, and its level. A group set
+ * whole is a line of its own, and so is a preset an override sets.
  */
 function lowered(rules: unknown, where: string): string[] {
 	if (!keyed(rules)) return [];
@@ -181,13 +207,17 @@ function lowered(rules: unknown, where: string): string[] {
 	});
 }
 
-/** The overrides of `config`, each with where it holds. */
+/**
+ * The overrides of `config`, each with where it holds: its `includes`
+ * as JSON writes them, which no two lists share and which is never
+ * the bare word a rule set for every file is listed under.
+ */
 function overrides(config: unknown): [string, Record<string, unknown>][] {
 	const listed = at(config, ["overrides"]);
 	if (!Array.isArray(listed)) return [];
 	return listed.map((override) => {
 		const includes = at(override, ["includes"]);
-		const where = Array.isArray(includes) ? includes.join(",") : "nowhere";
+		const where = Array.isArray(includes) ? written(includes) : "nowhere";
 		return [where, keyed(override) ? override : { [written(override)]: 0 }];
 	});
 }
@@ -255,8 +285,21 @@ function loosened(config: unknown): string[] {
 /** The package's config as it is written. */
 const text = (): string => readFileSync(join(ROOT, CONFIG), "utf8");
 
-/** The package's config, read as the JSON it holds. */
-const config = (): unknown => JSON.parse(plain(text()));
+/**
+ * The package's config, read as the JSON it holds; one that isn't JSON
+ * reads as nothing, and `readTwoWays` says so.
+ */
+function config(): unknown {
+	try {
+		return JSON.parse(plain(text()));
+	} catch {
+		return undefined;
+	}
+}
+
+/** The Biome configs among `files`, at the package's top or in a folder. */
+const configs = (files: string[]): string[] =>
+	files.filter((file) => CONFIG_NAME.test(file));
 
 /**
  * The list's lines that aren't comments or blank. A tree with no list
@@ -314,7 +357,8 @@ describe("the lint rules", () => {
 	});
 
 	it("run whole: every setting one this rule holds, read one way", () => {
-		const found = [...readTwoWays(text()), ...loosened(config())];
+		const unread = readTwoWays(text());
+		const found = unread.length > 0 ? unread : loosened(config());
 
 		expect(
 			found,
@@ -323,12 +367,19 @@ describe("the lint rules", () => {
 	});
 
 	it("run by this one config, and no other in the package", WALK, () => {
-		const configs = packageFiles(ROOT).filter((file) => CONFIG_NAME.test(file));
+		const found = configs(packageFiles(ROOT));
 
 		expect(
-			configs,
+			found,
 			`the package holds a Biome config beside ${CONFIG}, which rules its folder's files in its own way. Take it out, and set what it sets as an override in ${CONFIG}`,
 		).toEqual([CONFIG]);
+	});
+
+	it("find a second config by each name Biome reads one by, at any depth", () => {
+		const others = ["biome.json", ".biome.jsonc", "lib/a/biome.jsonc"];
+		const none = ["lib/biome.ts", "docs/biome.jsonc.md", "lib/xbiome.json"];
+
+		expect(configs([CONFIG, ...others, ...none])).toEqual([CONFIG, ...others]);
 	});
 
 	it("read a config past its comments and trailing commas", () => {
@@ -351,6 +402,18 @@ describe("the lint rules", () => {
 			"holds a backslash",
 		);
 		expect(readTwoWays("{ nope }").join("\n")).toContain("isn't JSON");
+	});
+
+	// Biome ends a comment at a bare carriage return, so the setting after
+	// it is one Biome reads and a reader of lines doesn't.
+	it("refuse a config holding more than plain characters", () => {
+		const hidden = '{\n\t// why\r"linter": { "enabled": false }\n}\n';
+
+		expect(readTwoWays(hidden).join("\n")).toContain("no tab, line's end");
+		expect(readTwoWays('{ "a": "\u2028" }').join("\n")).toContain(
+			"no tab, line's end",
+		);
+		expect(readTwoWays('{\n\t"a": "~ "\n}\n')).toEqual([]);
 	});
 
 	it("name each rule turned off or lowered, and where", () => {
@@ -381,6 +444,8 @@ describe("the lint rules", () => {
 		};
 
 		expect(off(read)).toEqual([
+			'["scripts/**","!scripts/x.ts"] preset none',
+			'["scripts/**","!scripts/x.ts"] suspicious/noAlert info',
 			"all domains/react none",
 			"all domains/vue recommended",
 			"all nursery off",
@@ -388,8 +453,18 @@ describe("the lint rules", () => {
 			"all style/recommended false",
 			"all style/useAwait unset",
 			"all suspicious/noConsole warn",
-			"scripts/**,!scripts/x.ts preset none",
-			"scripts/**,!scripts/x.ts suspicious/noAlert info",
+		]);
+	});
+
+	// An override may name its files `all`, the word a rule set for every
+	// file is listed under, and its lines are its own all the same.
+	it("list an override's rules apart from those set for every file", () => {
+		const rules = { preset: "none", style: { noTernary: "off" } };
+		const read = { overrides: [{ includes: ["all"], linter: { rules } }] };
+
+		expect(off(read)).toEqual([
+			'["all"] preset none',
+			'["all"] style/noTernary off',
 		]);
 	});
 
@@ -430,10 +505,10 @@ describe("the lint rules", () => {
 
 		expect(
 			overridden({ includes: ["lib/**"], linter: { enabled: false } }),
-		).toContain("the override for lib/** sets linter.enabled");
+		).toContain('the override for ["lib/**"] sets linter.enabled');
 		expect(
 			overridden({ includes: ["lib/**"], formatter: { enabled: false } }),
-		).toContain("the override for lib/** sets formatter");
+		).toContain('the override for ["lib/**"] sets formatter');
 		expect(overridden({ linter: { rules: {} }, plugins: [] })).toContain(
 			"the override for nowhere sets plugins",
 		);

@@ -1,9 +1,10 @@
-# The rules and domains biome.jsonc turns off or lowers, each as where
-# it holds (all, or an override's files), its group and name, and its
-# level, as they stood on 15 December. lint-rules-stay-on.test.ts holds
-# the config to these lines, and the list only shrinks. The config says
-# why beside each.
-**/*.page.js suspicious/noUnusedExpressions off
+# The rules and domains biome.jsonc turns off, or lowers beneath the
+# level its preset gives them, each as where it holds (all, or an
+# override's includes as JSON writes them), its group and name, and
+# its level, as they stood on 15 December. lint-rules-stay-on.test.ts
+# holds the config to these lines, and the list only shrinks. The
+# config says why beside each.
+["**/*.page.js"] suspicious/noUnusedExpressions off
 all complexity/noExcessiveCognitiveComplexity off
 all complexity/noExcessiveLinesPerFunction off
 all complexity/noImplicitCoercions off
@@ -62,8 +63,8 @@ all suspicious/noShadow off
 all suspicious/noUnnecessaryConditions off
 all suspicious/useArraySortCompare off
 all suspicious/useAwait off
-scripts/** suspicious/noConsole off
-tests/core/browser/pages/** a11y/noNoninteractiveElementInteractions off
-tests/core/browser/pages/** a11y/noStaticElementInteractions off
-tests/core/browser/pages/** suspicious/noAlert off
-tests/core/browser/pages/** suspicious/noDocumentCookie off
+["scripts/**"] suspicious/noConsole off
+["tests/core/browser/pages/**"] a11y/noNoninteractiveElementInteractions off
+["tests/core/browser/pages/**"] a11y/noStaticElementInteractions off
+["tests/core/browser/pages/**"] suspicious/noAlert off
+["tests/core/browser/pages/**"] suspicious/noDocumentCookie off

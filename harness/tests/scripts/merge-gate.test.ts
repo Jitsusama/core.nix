@@ -62,12 +62,12 @@ import {
 	PINNED,
 	PRESET,
 	packageJson,
-	RULE_OFF,
 	RULE_OFF_LINE,
 	SKIP_LIST,
 	STRICT,
 	SUPPRESSION_LIST,
 	suppressionList,
+	TIGHTER_CONFIG,
 	TSCONFIG,
 	tooled,
 } from "./support/merge-gate-fixture.ts";
@@ -972,7 +972,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		);
 	});
 
-	it("lets a change to the config alone through", async () => {
+	it("lets a change to the config alone through Biome's stage, naming it", async () => {
 		const checkout = await harnessOfAnyConfig();
 		// No other file changes, so the list of others the gate builds is empty.
 		const sha = await change(checkout, {
@@ -2746,6 +2746,16 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 			'linter.rules.preset is no longer "all"',
 		],
 		[
+			"turns a lint rule back on and leaves its line",
+			{ "biome.jsonc": TIGHTER_CONFIG },
+			"no longer turns off or lowers",
+		],
+		[
+			"gives a folder a config of its own",
+			{ "lib/biome.jsonc": `{ "root": false }\n` },
+			"holds a Biome config beside biome.jsonc",
+		],
+		[
 			"turns a lint rule off and rewrites the rule to allow it",
 			{
 				"biome.jsonc": LOOSER_CONFIG,
@@ -2755,8 +2765,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 			LOOSER_LINE,
 		],
 	])("refuses a change that %s", async (_, files, named) => {
-		expect(CONFIG, "the config no longer writes these so").toContain(RULE_OFF);
-		expect(CONFIG).toContain(PRESET);
+		expect(CONFIG, "the config no longer writes it so").toContain(PRESET);
 		const checkout = await harness();
 		const sha = await change(checkout, files);
 
@@ -2769,9 +2778,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 
 	it("lets a change through that turns a lint rule back on, its line taken off", async () => {
 		const checkout = await harness();
-		expect(LINT_LISTED).toContain(`${RULE_OFF_LINE}\n`);
 		const sha = await change(checkout, {
-			"biome.jsonc": CONFIG.replace(RULE_OFF, ""),
+			"biome.jsonc": TIGHTER_CONFIG,
 			[LINT_LIST]: LINT_LISTED.replace(`${RULE_OFF_LINE}\n`, ""),
 		});
 
@@ -2795,7 +2803,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		);
 		expect(named, answered.said).toBeGreaterThan(-1);
 		expect(
-			answered.said.indexOf("main's count rules refuse"),
+			answered.said.indexOf("formatter is no longer"),
 			answered.said,
 		).toBeGreaterThan(named);
 	});
