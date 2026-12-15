@@ -3,10 +3,15 @@
 Cases of `../../placement.rs` kept apart from its own `mod tests` for
 its length, each a module of it:
 
-- `kits_with_space.rs`: a machine without space is weighed as one
-  naming no kit, so it goes by headroom beside a machine that names
-  none, and a refused kit goes last still where its machine has no
-  space.
+- `kits_with_space.rs`: the newest kit goes first only among machines
+  with space, a quarter of their processors and of their memory spare
+  and fewer unshown starts than a machine to fill may carry; one
+  without is passed for an older kit's machine that has it, by a
+  start and by cloud work alike, and is weighed as one naming no kit,
+  a refused kit last still; where none has space the start goes by
+  headroom; and a machine that is none to fill is weighed by the kits
+  of the machines with space, or as a kit unheard where it has none
+  itself.
 - `lends.rs`: a machine that declares the share of its cores it lends
   to runs while it holds sessions is ranked, for a run that names
   cores, as lending that share of them, rounded down, while a session

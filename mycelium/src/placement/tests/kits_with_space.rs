@@ -4,8 +4,8 @@
 //! a machine whose kit is unheard.
 
 use super::{
-    Kits, Loads, Machine, Need, Weights, Work, carrying, decide_at, first, heard_in_turn, needing,
-    now,
+    KEEPS_ONE, Kits, Load, Loads, Machine, Need, PACKS_AT_ONCE, Weights, Work, carrying, decide_at,
+    first, heard_in_turn, machine, made_carrying, needing, now,
 };
 
 /// The kit heard first, and the one heard two days on.
@@ -69,5 +69,160 @@ fn a_refused_kit_with_no_space_goes_after_another_with_none() {
         ),
         ["osprey"],
         "the machine whose kit is not refused, though the refused one has the more headroom"
+    );
+}
+
+/// An older kit's machine to fill, idle with 40 GiB free, and a
+/// newest kit's beside it with `share` of its processors busy.
+fn older_beside_newest(share: f64) -> [Machine; 2] {
+    [
+        made_carrying("osprey", 40, OLDER),
+        busy(made_carrying("tern", 40, NEWER), share),
+    ]
+}
+
+// The newest kit goes first only among machines with space, so a
+// start lands on an older kit's machine that has it before a newest
+// one whose processors are all but spent, neither refused nor left
+// waiting; with a quarter of them spare the newest goes first still.
+#[test]
+fn a_start_passes_a_newest_kit_short_of_processors_for_an_older_with_space() {
+    let plain = needing(Vec::new());
+    assert_eq!(
+        drawn(
+            &plain,
+            &older_beside_newest(0.99),
+            &Loads::new(),
+            &KEEPS_ONE
+        ),
+        ["osprey"],
+        "the older kit's machine, idle, before the newest with a hundredth of its \
+         processors spare"
+    );
+    assert_eq!(
+        drawn(
+            &plain,
+            &older_beside_newest(0.75),
+            &Loads::new(),
+            &KEEPS_ONE
+        ),
+        ["tern"],
+        "the newest kit's machine while a quarter of its processors are spare"
+    );
+}
+
+// Memory counts as processors do: under a quarter of it available,
+// the newest kit's machine is passed for an older one with space.
+#[test]
+fn a_start_passes_a_newest_kit_short_of_memory_for_an_older_with_space() {
+    let plain = needing(Vec::new());
+    let short = [
+        made_carrying("osprey", 40, OLDER),
+        made_carrying("tern", 8, NEWER),
+    ];
+    assert_eq!(
+        drawn(&plain, &short, &Loads::new(), &KEEPS_ONE),
+        ["osprey"],
+        "the older kit's machine before the newest with an eighth of its memory available"
+    );
+    let spare = [short[0].clone(), made_carrying("tern", 16, NEWER)];
+    assert_eq!(
+        drawn(&plain, &spare, &Loads::new(), &KEEPS_ONE),
+        ["tern"],
+        "the newest kit's machine while a quarter of its memory is available"
+    );
+}
+
+// A burst moves on from the newest kit before its measure shows the
+// starts: once it carries as many unshown as a machine to fill may,
+// the next goes to an older kit's machine with space.
+#[test]
+fn a_start_passes_a_newest_kit_carrying_its_most_unshown_starts_for_an_older_with_space() {
+    let plain = needing(Vec::new());
+    let realm = older_beside_newest(0.0);
+    let carrying = |placed: u32| {
+        let load = Load {
+            placed,
+            ..Load::default()
+        };
+        Loads::from([("tern".to_owned(), load)])
+    };
+    assert_eq!(
+        drawn(&plain, &realm, &carrying(PACKS_AT_ONCE), &KEEPS_ONE),
+        ["osprey"],
+        "the older kit's machine once the newest carries its most starts unshown"
+    );
+    assert_eq!(
+        drawn(&plain, &realm, &carrying(PACKS_AT_ONCE - 1), &KEEPS_ONE),
+        ["tern"],
+        "the newest kit's machine while it carries one fewer"
+    );
+}
+
+// Work needing a cloud machine weighs every machine's own kit, and
+// by the same measure: a newest kit with no space yields to an older
+// one that has it.
+#[test]
+fn cloud_work_passes_a_newest_kit_with_no_space_for_an_older_with_space() {
+    let cloud = needing(vec![Need::Cloud]);
+    assert_eq!(
+        drawn(
+            &cloud,
+            &older_beside_newest(0.99),
+            &Loads::new(),
+            &Weights::STARTING
+        ),
+        ["osprey"],
+        "the older kit's machine, idle, before the newest with its processors spent"
+    );
+}
+
+// Where no machine has space no kit goes first, so the start goes
+// where the most headroom is.
+#[test]
+fn no_kit_decides_a_start_where_no_kits_machine_has_space() {
+    let realm = [
+        busy(made_carrying("osprey", 40, OLDER), 0.8),
+        busy(made_carrying("tern", 40, NEWER), 0.99),
+    ];
+    assert_eq!(
+        drawn(&needing(Vec::new()), &realm, &Loads::new(), &KEEPS_ONE),
+        ["osprey"],
+        "the machine with a fifth of its processors spare, though its kit is the older"
+    );
+}
+
+// A machine that is none to fill is weighed as the newest of the kits
+// that count beside it, so it stands among the machines with space as
+// it would among all: a newest kit with no space lends it nothing,
+// and it goes by its headroom against an older kit's machine.
+#[test]
+fn a_machine_none_to_fill_is_weighed_by_the_kits_of_machines_with_space_alone() {
+    let realm = [
+        made_carrying("osprey", 40, OLDER),
+        busy(made_carrying("tern", 40, NEWER), 0.99),
+        machine("skiff", "linux", 20, &["work"]),
+    ];
+    assert_eq!(
+        drawn(&needing(Vec::new()), &realm, &Loads::new(), &KEEPS_ONE),
+        ["osprey"],
+        "the older kit's machine, which has the more headroom, before the person's own"
+    );
+}
+
+// A machine that is none to fill and has no space is weighed as one
+// whose kit is unheard, whatever headroom its memory gives it.
+#[test]
+fn a_machine_none_to_fill_with_no_space_is_weighed_as_a_kit_unheard() {
+    let realm = [
+        busy(made_carrying("osprey", 17, OLDER), 0.5),
+        busy(made_carrying("tern", 40, NEWER), 0.99),
+        busy(machine("skiff", "linux", 60, &["work"]), 0.8),
+    ];
+    assert_eq!(
+        drawn(&needing(Vec::new()), &realm, &Loads::new(), &KEEPS_ONE),
+        ["osprey"],
+        "the older kit's machine with space, before the person's own with a fifth of its \
+         processors spare and the more headroom"
     );
 }
