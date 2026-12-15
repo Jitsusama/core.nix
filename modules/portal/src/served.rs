@@ -39,7 +39,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
@@ -198,25 +198,29 @@ impl Served {
     /// refused, and the window is told nothing of it.
     #[must_use]
     pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Self {
-        self.taking_by(tell, who_asked::asker)
+        self.taking_by(tell, who_asked::asker, door::PATIENCE)
     }
 
     /// Takes a show as [`Served::taking`] does, who asked each read
-    /// by `whose`. That is handed in here and set by nothing a
-    /// program that runs can reach, no name in its environment, file
-    /// or word of an ask: the window hands the one reading every
-    /// show is read by, and a case hands one standing in, since a
-    /// session runs these cases as often as a builder does and the
-    /// case's own process then carries what a session's command does.
+    /// by `whose` and the window given `patience` to say what came
+    /// of it. Both are handed in here and set by nothing a program
+    /// that runs can reach, no name in its environment, file or
+    /// word of an ask: the window hands the one reading every show
+    /// is read by and the wait its door gives it, and a case hands
+    /// an asker standing in, since a session runs these cases as
+    /// often as a builder does and the case's own process then
+    /// carries what a session's command does, and a wait it can sit
+    /// out.
     fn taking_by(
         self,
         tell: impl Fn(Asked) + Send + Sync + 'static,
         whose: fn(&UnixStream) -> Asker,
+        patience: Duration,
     ) -> Self {
         if let Some(shared) = &self.shared {
             let window = show::Window {
                 terminal: self.terminal,
-                patience: door::PATIENCE,
+                patience,
             };
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);

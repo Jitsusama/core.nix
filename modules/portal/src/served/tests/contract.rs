@@ -226,7 +226,7 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         // the login's own would keep a refusal no window ever gave.
         let silent = Journal::default();
         let served = Served::journalled(Some(&state.0), terminal, silent);
-        let _served = served.taking_by(tell, whose);
+        let _served = served.taking_by(tell, whose, door::PATIENCE);
         let answer = caller(&state).ask(&example["ask"]);
         if wanted["shown"].is_object() {
             // The window that answers is the one given, which here

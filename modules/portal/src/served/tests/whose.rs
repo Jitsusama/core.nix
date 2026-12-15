@@ -92,7 +92,8 @@ fn window(state: &State, whose: Whose, journal: Journal) -> (Served, Receiver<St
         let _ = heard.send(asked.address);
         let _ = asked.answer.send(Ok(Came::Shown));
     };
-    let served = Served::journalled(Some(&state.0), None, journal).taking_by(tell, whose);
+    let served = Served::journalled(Some(&state.0), None, journal);
+    let served = served.taking_by(tell, whose, door::PATIENCE);
     (served, asks)
 }
 
