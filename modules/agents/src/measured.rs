@@ -178,6 +178,14 @@ pub struct Measured {
     /// The busy share of the reached machines' processors at each of the
     /// last readings, the newest last.
     pub busy_shares: Vec<f64>,
+    /// When the node was first heard to say a machine stopped or
+    /// released, in the wall's milliseconds, by the machine's name, for
+    /// as long as it says so: its record carries no moment its state
+    /// changed, so this is the daemon's own first hearing, which rent's
+    /// last sample is weighed against (rent.rs's `node_runs`). Kept in
+    /// memory only: a daemon started since the stop knows it from its
+    /// own start.
+    pub stopped: HashMap<String, i64>,
     /// What another machine's node says its sessions hold, by pi's id
     /// for each, and what the agents' slice takes of it, by its name.
     /// No node carries either yet, so both stay empty but in the cases.
@@ -192,6 +200,11 @@ pub struct Measured {
     /// now, and none otherwise.
     pub spec: Option<heads::Headline>,
     pub asked: Option<heads::Headline>,
+    /// The second Spec's reading and Asked For's each last stood until,
+    /// where the follower found it run out and told it again with no
+    /// span (heads.rs): kept until the place has a reading that stands,
+    /// for the drawer that says since when it has had none.
+    pub lapsed: [Option<u64>; 2],
     /// Open work's count, as its file holds it, none while it has none.
     pub open_work: Option<Value>,
     shown: Arc<Wanted>,
@@ -210,6 +223,22 @@ pub struct Measured {
 }
 
 impl Measured {
+    /// Keeps when each machine the node says is stopped or released was
+    /// first heard so, `now_ms` for one newly so or heard at a moment
+    /// the clock has gone back behind, and forgets one no more said so.
+    pub fn stops(&mut self, now_ms: i64) {
+        let stopped = |(_, machine): (_, &Value)| {
+            let name = machine["name"].as_str()?;
+            (survey::runs(machine) == Some(false)).then(|| name.to_owned())
+        };
+        let stopped: Vec<String> = self.machines.records().filter_map(stopped).collect();
+        self.stopped.retain(|name, _| stopped.contains(name));
+        for name in stopped {
+            let heard = self.stopped.entry(name).or_insert(now_ms);
+            *heard = now_ms.min(*heard);
+        }
+    }
+
     /// Takes what was told at `now`. Nothing the old rows read moves by
     /// it, so it says nothing of whether they are made again.
     pub fn hear(&mut self, told: Told, now: Instant) {
@@ -221,15 +250,26 @@ impl Measured {
         match told {
             Told::Machines(answer) => {
                 self.machines.took(&answer);
+                self.stops(i64::try_from(clock::now_ms()).unwrap_or(i64::MAX));
                 self.share(now);
             }
             // Said once as the watch goes, however often it is tried
             // again (daemon-serve's standing), so this is since when.
             Told::Stands(Stood::Away(_), at) => self.away = Some(at),
             Told::Stands(Stood::Answers, _) => self.away = None,
-            Told::Receptors(answer) => {
-                self.receptors.get_or_insert_default().took(&answer);
-            }
+            // Held to the interface as the node's other lists are
+            // (sources.rs's `reads`): records that don't each say a key
+            // leave no reading, and what moved since is taken only into
+            // a list that read.
+            Told::Receptors(answer) => match crate::sources::reads("receptors", &answer) {
+                Some(false) => self.receptors = None,
+                Some(true) => {
+                    self.receptors.get_or_insert_default().took(&answer);
+                }
+                None => {
+                    self.receptors.as_mut().map(|held| held.took(&answer));
+                }
+            },
             // A watch asked again is answered with every record first,
             // so the next answer is the whole of them.
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
@@ -241,11 +281,21 @@ impl Measured {
             }
             Told::Cadence(heads::Said::Head(place, head)) => {
                 self.cadence_seen |= head.is_some();
-                let kept = if place == "spec" {
-                    &mut self.spec
+                let (kept, lapsed) = if place == "spec" {
+                    (&mut self.spec, &mut self.lapsed[0])
                 } else {
-                    &mut self.asked
+                    (&mut self.asked, &mut self.lapsed[1])
                 };
+                let stood = kept.as_ref().map(|held| held.stands);
+                match (stood, head.as_ref().map(|told| told.stands)) {
+                    (Some(heads::Stands::Span { until, .. }), Some(heads::Stands::Never)) => {
+                        *lapsed = Some(until);
+                    }
+                    // No watch, or one more with no span, says nothing
+                    // of when a reading last stood.
+                    (_, Some(heads::Stands::Never) | None) => {}
+                    (_, Some(_)) => *lapsed = None,
+                }
                 *kept = head;
             }
             // A watch that answers again holds nothing until its answer
@@ -587,6 +637,93 @@ mod tests {
         assert_eq!(
             measured.busy_shares[19], 0.25,
             "a machine out of reach is in no share"
+        );
+    }
+
+    #[test]
+    fn a_machine_the_node_says_stopped_is_kept_from_when_it_was_first_heard_so() {
+        let mut measured = Measured::default();
+        let mut told = |states: [&str; 3], now_ms: i64| {
+            let [shag, tern, gull] = states;
+            let records = json!([
+                machine("shag", shag, 8, 0.0),
+                machine("tern", tern, 8, 0.0),
+                machine("gull", gull, 8, 0.0),
+            ]);
+            measured.machines.took(&json!({ "records": records }));
+            measured.stops(now_ms);
+            let said = |(name, at): (&String, &i64)| format!("{name} {at}");
+            let mut kept: Vec<String> = measured.stopped.iter().map(said).collect();
+            kept.sort();
+            kept.join(", ")
+        };
+        let table = [
+            (["stopped", "ready", "unreachable"], 5, "shag 5"),
+            (["stopped", "released", "unreachable"], 9, "shag 5, tern 9"),
+            (["ready", "released", "stopped"], 12, "gull 12, tern 9"),
+            (["stopped", "ready", "ready"], 20, "shag 20"),
+            (["stopped", "ready", "ready"], 15, "shag 15"),
+            (["unreachable", "ready", "ready"], 30, ""),
+        ];
+        for (states, now_ms, kept) in table {
+            assert_eq!(
+                told(states, now_ms),
+                kept,
+                "one stopped or released is kept from its first hearing, through each \
+                 telling that says so still; one out of reach is not stopped; one that \
+                 runs again is forgotten, a later stop counted from its own hearing; a \
+                 clock gone back lowers a hearing; and one gone out of reach is forgotten"
+            );
+        }
+        let before = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+        let stopped = json!([machine("tern", "stopped", 8, 0.0)]);
+        measured.hear(machines(&stopped), Instant::now());
+        let at = measured.stopped.get("tern").copied();
+        assert!(
+            at.is_some_and(|at| (before..before + 60_000).contains(&at)),
+            "what the node tells is weighed as it is heard, by the wall's clock in ms: {at:?}"
+        );
+    }
+
+    #[test]
+    fn the_second_a_headlines_reading_ran_out_is_kept_until_one_stands_again() {
+        let mut measured = Measured::default();
+        let mut hear = |place: &'static str, stands: Option<heads::Stands>| {
+            let head = json!({"unread": false});
+            let head = stands.map(|stands| heads::Headline { head, stands });
+            let told = Told::Cadence(heads::Said::Head(place, head));
+            measured.hear(told, Instant::now());
+            measured.lapsed
+        };
+        let span = heads::Stands::Span { made: 5, until: 9 };
+        let never = heads::Stands::Never;
+        assert_eq!(
+            [
+                hear("spec", Some(span)),
+                hear("spec", Some(never)),
+                hear("spec", Some(never)),
+                hear("spec", None),
+                hear("asked", Some(never)),
+                hear("spec", Some(heads::Stands::Watched)),
+                hear("spec", Some(span)),
+                hear("spec", Some(never)),
+                hear("spec", Some(span)),
+            ],
+            [
+                [None, None],
+                [Some(9), None],
+                [Some(9), None],
+                [Some(9), None],
+                [Some(9), None],
+                [None, None],
+                [None, None],
+                [Some(9), None],
+                [None, None]
+            ],
+            "told again with no span, a reading's last second is kept, through one more \
+             with none and the watch going, each place its own; a headline that came \
+             with no span from the first says no second; and one that stands ends it, \
+             by a watch's word or by a span of its own"
         );
     }
 

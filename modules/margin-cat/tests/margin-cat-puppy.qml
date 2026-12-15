@@ -110,9 +110,14 @@ QtObject {
             waits.ends - waits.begins, 14850);
         const near = Puppy.visit(Seated.sat({ column: { left: 92, top: 30, width: 48 } }));
         expect("a short way at an amble, never quicker than the cat's",
-            near.beats[0].ends - near.beats[0].begins, 31 / 24 * 1000);
+            near.beats[0].ends - near.beats[0].begins, 31 / 30 * 1000);
         expect("in whole cells",
             all.every(puppy => puppy !== null && Number.isInteger(puppy.x)), true);
+        const fine = Puppy.visit(Seated.sat({ grain: 0.5 }));
+        const halves = Array.from({ length: Math.ceil(fine.beats[0].ends) },
+            (_, t) => Puppy.frame(fine, t).x * 2);
+        expect("and by the cat's own pixels, half a cell, where her screen says them",
+            [halves.every(Number.isInteger), halves.some(x => x % 2 !== 0)], [true, true]);
         const order = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"]
             .map(on => "puppyTrotting" + on);
         const coming = all.slice(0, Math.ceil(waits.ends));

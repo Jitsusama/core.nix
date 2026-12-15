@@ -295,12 +295,14 @@ impl<'s, 'a> Page<'s, 'a> {
             // (health.rs): where the network names any and that watch
             // has yet to answer, or is away beside a node that answers,
             // none it names is ruled out stuck. Only that list tells a
-            // cell it names from a receptor.
-            let signs = self.survey.signs;
+            // cell it names from a receptor. With the node away the
+            // list counts as read where it was a reading as its watch
+            // went (surveyed.rs), so a list never answered has no last
+            // word to keep.
             let named = self.stood.network["cells"]
                 .as_array()
                 .is_some_and(|cells| !cells.is_empty());
-            let unlisted = named && !signs.cells_read && !signs.node_away;
+            let unlisted = named && !self.survey.signs.cells_read;
             let unsaid = !runs_on.is_empty() && self.survey.machines.is_empty();
             let unread = unsaid || unlisted;
             side.push(said(if unread {
@@ -476,9 +478,8 @@ mod tests {
     #[test]
     fn a_networks_health_says_all_well_only_of_cells_their_watch_has_answered() {
         let read = Read::new();
-        let health = |cells_read: bool, node_away: bool| {
+        let health = |cells_read: bool| {
             let signs = crate::health::Signs {
-                node_away,
                 cells_read,
                 ..Default::default()
             };
@@ -490,15 +491,11 @@ mod tests {
             side(&mail, "health")[0]["said"].clone()
         };
         assert_eq!(
-            [
-                health(false, false),
-                health(true, false),
-                health(false, true)
-            ],
-            [json!("\u{2026}"), json!("all well"), json!("all well")],
-            "the sessions' watch yet to answer, what the network names is not ruled out \
-             stuck; answered, it names a receptor and no cell, so none is; the node \
-             away, the row keeps what it last said and the head says so"
+            [health(false), health(true)],
+            [json!("\u{2026}"), json!("all well")],
+            "the sessions' list not counted read, what the network names is not ruled \
+             out stuck; counted read, it names a receptor and no cell, so none is. What \
+             counts it read through a node away is surveyed.rs's to hold"
         );
     }
 

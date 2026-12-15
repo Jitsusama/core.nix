@@ -406,6 +406,7 @@ fn open(
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
+    // A show asked in the wait is answered there, and none kept.
     let held = coming::held(waits, watched, told, waiting, pause, gone)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {

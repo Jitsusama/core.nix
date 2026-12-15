@@ -103,8 +103,9 @@ pub struct Survey<'a> {
     pub rent_lapsed: Option<Vec<String>>,
     /// The machines the rent spend-watch holds lists, a reading of now
     /// or not: one it last listed was rented, which Idle minds while
-    /// the figures can't be read.
-    pub rent_listed: Vec<&'a str>,
+    /// the figures can't be read. None where it says nothing of which
+    /// are rented (rent.rs's `listed`).
+    pub rent_listed: Option<Vec<&'a str>>,
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
@@ -123,6 +124,11 @@ pub struct Survey<'a> {
     /// the last readings kept, at least five seconds apart, the newest
     /// last; none kept draws no line.
     pub busy_shares: &'a [f64],
+    /// When the node was first heard to say a machine stopped or
+    /// released, in milliseconds since 1970, by the machine's name:
+    /// what rent's last sample is weighed against (rent.rs's
+    /// `node_runs`).
+    pub stopped: &'a HashMap<String, i64>,
     /// What Health's checks read from beyond these records.
     pub signs: &'a Signs<'a>,
     /// The realm's map, where the daemon is told of one.
@@ -225,6 +231,18 @@ impl<'a> Survey<'a> {
         Some((busy, share, reached().map(cores).sum()))
     }
 
+    /// Whether `machine` may be rented, by all that is held of rent: the
+    /// node says it lent, rent lists or last listed it whatever the
+    /// node's record says, or rent says nothing of which machines are
+    /// rented, when none is ruled out. Idle's amount and a machine's own
+    /// page both ask this, so the two never say otherwise of one
+    /// machine.
+    #[must_use]
+    pub fn rentable(&self, machine: &Value) -> bool {
+        let listed = self.rent_listed.as_ref();
+        lent(machine) || listed.is_none_or(|listed| listed.contains(&name_of(machine)))
+    }
+
     /// The networks listed: every one but the machines' own, which is
     /// Machines' part.
     #[must_use]
@@ -291,6 +309,18 @@ pub fn reached(machine: &Value) -> bool {
         machine["state"].as_str(),
         Some("unreachable" | "stopped" | "released")
     )
+}
+
+/// Whether the node says a machine runs: yes of one it reaches, no of
+/// one stopped on purpose or released, and nothing of one out of
+/// reach, which may be either.
+#[must_use]
+pub fn runs(machine: &Value) -> Option<bool> {
+    match machine["state"].as_str() {
+        Some("unreachable") => None,
+        Some("stopped" | "released") => Some(false),
+        _ => Some(true),
+    }
 }
 
 /// How many processors a machine has, 0 where its node says none.
@@ -567,6 +597,7 @@ pub(crate) mod fixture {
         pub(crate) holds: HashMap<String, Hold>,
         pub(crate) slices: HashMap<String, Hold>,
         busy_shares: Vec<f64>,
+        stopped: HashMap<String, i64>,
     }
 
     /// The holds a part of the realm's records gives, by what each is of.
@@ -594,6 +625,7 @@ pub(crate) mod fixture {
                 spoken: crate::spoken::spoken(),
                 words: Said::of_thing(crate::said::LAUNCHERS, "agents")
                     .expect("the launcher's words read"),
+                stopped: HashMap::new(),
                 records,
             }
         }
@@ -631,6 +663,7 @@ pub(crate) mod fixture {
                 acts_of: &no_acts,
                 closed: &[],
                 busy_shares: &self.busy_shares,
+                stopped: &self.stopped,
                 signs: &crate::health::UNREAD_SIGNS,
                 map: self.records["map"].as_str(),
                 now: NOW,

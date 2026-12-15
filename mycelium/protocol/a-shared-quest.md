@@ -628,10 +628,35 @@ log, and is said again, newer than the worker's.
 A worker's copy of a record's file that holds nothing is never taken
 over one here that holds something, whatever it was built on, as its
 deletion never is: a file cut to nothing loses what a deleted one
-does. It is put beside as a copy written apart is, so it is neither
-written nor told where anything that opens already stands beside the
-file under a name of that worker's copies, whatever it holds; this
-machine's stands and is said newer, and the worker takes it back. On
+does. It is let be: nothing is written here, no copy is laid beside,
+this machine's version doesn't move and its copy is not said newer,
+so nothing is laid over the worker's file either, and the node's log
+says so once a link a file. A command whose output goes into a file
+empties it as it begins and holds it open until it ends; a copy laid
+over that name meanwhile would be renamed into its place, and what
+the command then wrote would go into a file no name reaches. So the
+worker's file stays as its own writer left it, empty for as long as
+nothing there writes it, and what is written into it next crosses as
+any write does: taken where it was built on this machine's copy, put
+beside where this machine's changed meanwhile.
+Which file a worker holds cut so is kept in the quest's ledger as
+`cut_by`, by worker and file, with the hash of this machine's copy it
+was cut from: entered as the worker says it holds the file empty where
+it last held that very copy, gone as it says the file under any other
+hash, and dropped with the worker once it is let go. What the worker
+writes into such a file is taken as built on that copy, which is what
+a command's output is; but what a session wrote into a file a fault
+left empty may lack all the copy held. So this machine's copy is kept
+first: copied to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/record/`
+at its path, as a file cut to nothing at another machine's word is,
+held to the same size, in no quest's record and crossing to no
+machine. Where it can't be kept nothing is written, and the copy is
+taken away again where the write fails. The node's log says where the
+copy lies at each such taking, and the quest's sessions are told once
+a link a file, in words that say a session on this machine can read
+it. A write into a file the worker never held cut keeps nothing, as
+any change does. On
 10 December 2026 a worker machine held copies cut to nothing there after it had
 said it held this machine's: once it was given the quest to write 58
 of them were taken, four more of its copies went beside, and each
@@ -2421,7 +2446,13 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch;
+  still nothing of its scratch. A file of a quest's record that a
+  worker cut to nothing from the very copy this machine holds is
+  counted as held and named in `cut_there`, up to 20 of them with
+  how many there are as `cut_there_in_all`: the worker's own writer
+  emptied it, and what it writes there next is taken. One it cut
+  from a copy this machine has changed since is lacked as any file
+  behind is;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the

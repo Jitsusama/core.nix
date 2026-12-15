@@ -18,6 +18,13 @@ let
     root = ./.;
     fileset = ./probe_browser.py;
   };
+  # The page the column probe's two tests open, put beside the browser on
+  # Python's path for them alone, and the two tests, run as one.
+  columnPage = lib.fileset.toSource {
+    root = ./.;
+    fileset = ./column_page.py;
+  };
+  columnTests = "${./column-test.py} ${./column-lines-test.py}";
   python = pkgs.python3.withPackages (python: [
     python.playwright
     python.pytest
@@ -156,15 +163,18 @@ onLinux {
       {
         FONTCONFIG_FILE = noFonts;
       };
-  # The column probe (column-test.py): each block of a page to read that
+  # The column probe (column-test.py, and column-lines-test.py for its
+  # buttons and chips): each block of a page to read that
   # leaves the column its words are set on is named, and a last row left
   # part empty, with the page of 15 December 2026 whose words, cards and
-  # lone last card stood at three widths as its first case, and what a
-  # council's round found it let by, that day, after it.
+  # lone last card stood at three widths as its first case, and what
+  # each council's round on it found it let by or refused wrongly, that
+  # day, after it.
   column-probe-holds-a-page-to-one-column =
-    probed "column-probe-holds-a-page-to-one-column" ./column-test.py
+    probed "column-probe-holds-a-page-to-one-column" columnTests
       {
         FONTCONFIG_FILE = noFonts;
+        PYTHONPATH = "${probeBrowser}:${columnPage}";
       };
   # The orphans probe (orphans-test.py), at a phone's width: a run of
   # words wrapping onto one word is named, and two words, a short run, a

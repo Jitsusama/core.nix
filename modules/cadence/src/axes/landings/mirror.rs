@@ -154,21 +154,23 @@ fn commits(log: &str) -> BTreeSet<String> {
 /// pi-packages' journal of the moves of his install over the days read
 /// to `now`, as [`moves`] reads it.
 fn moved(now: i64) -> String {
-    let since = format!("--since=@{}", now - DAYS * DAY);
-    command(
-        "journalctl",
-        &[
-            "--user",
-            "-t",
-            "pi-packages",
-            &since,
-            "-o",
-            "short-unix",
-            "--no-pager",
-            "--grep=agentic-harness.pi: moved from",
-        ],
-    )
-    .unwrap_or_default()
+    moved_since(now - DAYS * DAY, super::journalctl).unwrap_or_default()
+}
+
+/// pi-packages' journal of the moves of his install since `since`, in
+/// seconds, as [`moves`] reads it; `run` runs journalctl with the
+/// arguments given.
+pub(super) fn moved_since<R>(since: i64, run: impl FnOnce(&[&str]) -> R) -> R {
+    run(&[
+        "--user",
+        "-t",
+        "pi-packages",
+        &format!("--since=@{since}"),
+        "-o",
+        "short-unix",
+        "--no-pager",
+        "--grep=agentic-harness.pi: moved from",
+    ])
 }
 
 /// The merges that moved the harness's folder and the rest of core too:
@@ -260,7 +262,7 @@ fn gathered(mirror: &Path, now: i64) -> Sources {
 
 /// pi-packages's moves of the harness install, "<at> ... moved from <sha>
 /// to <sha>", each as a look at the commit it moved to.
-fn moves(journal: &str) -> Vec<Look> {
+pub(super) fn moves(journal: &str) -> Vec<Look> {
     journal
         .lines()
         .filter(|line| line.contains("agentic-harness.pi: moved from "))
@@ -363,7 +365,8 @@ pub(crate) mod tests {
     }
 
     /// A look, or a move of his install, at `at` that built `core`.
-    fn look(at: i64, core: &str) -> Look {
+    /// The cases of when a merge reached him are made of them too.
+    pub(crate) fn look(at: i64, core: &str) -> Look {
         Look {
             at,
             core: core.to_owned(),

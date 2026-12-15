@@ -12,8 +12,15 @@
  *
  * The host holds no name of the launcher's command: the machine's
  * config tells it (`lib/internal/workplace/token-command.ts`), read
- * once as the host starts. A host told none, with no key in its
- * environment, fails each request saying which setting names one.
+ * as the host starts. A command told then is the host's until it
+ * restarts. A host told none, with no key in its environment, fails
+ * each request saying which setting names one, and asks the config
+ * again at the next, until a command it is told prints a key, which
+ * it then keeps until the gateway refuses that key, and asks again
+ * then: a machine given its settings after its host started needs no
+ * second restart, and neither does one that named its command
+ * wrongly the first time, whether that one failed or printed
+ * something that was no key.
  *
  * Known wrong: the stamp is still one launcher's cache path. A
  * machine whose launcher keeps none there has no stamp, which is an
@@ -23,7 +30,7 @@
 import { type ExecFileException, execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
 	AUTH_HEADER_VARIABLE,
 	OWN_KEY_VARIABLE,
@@ -48,6 +55,14 @@ export interface GatewayKey {
 	readonly inherited: boolean;
 }
 
+/** What a machine's config tells of the launcher's command. */
+export interface ToldCommand {
+	/** The command, its program first, where one is told. */
+	readonly command?: readonly string[];
+	/** Why none is told, in fixed words, where the config tried to name one. */
+	readonly untold?: string;
+}
+
 /** What a gateway key is read from. */
 export interface GatewayKeyOptions {
 	/** The host's environment, checked in the launcher's order. */
@@ -69,8 +84,17 @@ export interface GatewayKeyOptions {
 	 * name one and couldn't be read; a failed resolve says it.
 	 */
 	untold?: string;
+	/**
+	 * What the config tells now, asked at each resolve of a host that
+	 * was told no command as it started, until one it tells prints a
+	 * key, and again once the gateway refuses that key. Without it such
+	 * a host is told none until it restarts.
+	 */
+	toldNow?: () => ToldCommand;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
+	/** How long the command told may take, for tests; half a minute otherwise. */
+	resolveWithinMs?: number;
 	/** The cache's plaintext expiry stamp. */
 	stampFile?: string;
 	/** The clock, for tests. */
@@ -95,11 +119,20 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 			},
 		};
 	}
-	return renewingKey(
-		options.resolve ?? resolverOf(options.tokenCommand, options.untold),
-		options.stampFile ?? defaultStampFile(options.env),
-		options.now ?? Date.now,
+	const stampFile = options.stampFile ?? defaultStampFile(options.env);
+	const now = options.now ?? Date.now;
+	if (options.resolve) return renewingKey(options.resolve, stampFile, now);
+	const told = resolverOf(
+		{
+			...(options.tokenCommand === undefined
+				? {}
+				: { command: options.tokenCommand }),
+			...(options.untold === undefined ? {} : { untold: options.untold }),
+		},
+		options.toldNow,
+		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
 	);
+	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
 
 /** One resolved key and the stamp it was read beside. */
@@ -112,6 +145,7 @@ function renewingKey(
 	resolve: ResolveKey,
 	stampFile: string,
 	now: () => number,
+	toldRefused?: () => void,
 ): GatewayKey {
 	let held: Held | undefined;
 	let pending: Promise<string> | undefined;
@@ -140,6 +174,7 @@ function renewingKey(
 		},
 		refused() {
 			refusedSince = true;
+			toldRefused?.();
 		},
 	};
 }
@@ -209,62 +244,165 @@ export const NO_TOKEN_COMMAND =
 	"this machine's package config names no tokenCommand in its workplace section";
 
 /**
- * The launcher's own resolver: `command` prints the cached key, run as
- * it is written, by no shell. Told no command, it fails, saying why
- * none is told and what mends it.
+ * The launcher's own resolver: the command told prints the cached
+ * key, run as it is written, by no shell. Told no command as it
+ * starts, it asks `toldNow` for one at each resolve, keeps the first
+ * that prints a key, and until then fails, saying why and what mends
+ * it. What a command prints is no key until the gateway takes it, so
+ * the host asks again once the gateway refuses what a command told
+ * late printed: one named wrongly is mended in the config alone,
+ * whether it failed or printed something else. A command told as the
+ * host started is the host's until it restarts, refused or not.
  */
 function resolverOf(
-	command: readonly string[] | undefined,
-	untold: string | undefined,
-): ResolveKey {
-	const [program, ...words] = command ?? [];
-	if (program === undefined) {
-		const why = `the host's environment holds no key and ${untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, restart the host`;
-		return () => Promise.reject(new Error(`${UNRESOLVED}: ${why}`));
-	}
-	return () =>
-		new Promise((resolve, reject) => {
-			execFile(
-				program,
-				words,
-				{ timeout: RESOLVE_TIMEOUT_MS, encoding: "utf8" },
-				(error, stdout, stderr) => {
-					const key = stdout.trim();
-					if (error || !key) {
-						const why = whyNoKey(program, stderr, error);
-						reject(new Error(`${UNRESOLVED}: ${why}`));
-						return;
-					}
-					resolve(key);
-				},
-			);
-		});
+	started: ToldCommand,
+	toldNow: (() => ToldCommand) | undefined,
+	withinMs: number,
+): { readonly resolve: ResolveKey; readonly refused: () => void } {
+	let told = started;
+	const toldAtStart = started.command?.[0] !== undefined;
+	// Whether the command is the host's for now: one told as it
+	// started, or one told since that has printed a key the gateway
+	// hasn't refused.
+	let kept = toldAtStart || toldNow === undefined;
+	const refused = () => {
+		if (!toldAtStart && toldNow !== undefined) kept = false;
+	};
+	const resolve = async () => {
+		if (!kept && toldNow) told = toldNow();
+		const [program, ...words] = told.command ?? [];
+		if (program === undefined) {
+			const mend = kept
+				? "restart the host"
+				: "the host reads it at its next request";
+			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
+			throw new Error(`${UNRESOLVED}: ${why}`);
+		}
+		const key = await printedBy(program, words, withinMs, !kept);
+		kept = true;
+		return key;
+	};
+	return { resolve, refused };
+}
+
+/**
+ * The key `program` prints, run with `words` by no shell. `readAgain`
+ * says the config is read again at the next resolve, for the words
+ * of a program that isn't found.
+ */
+function printedBy(
+	program: string,
+	words: readonly string[],
+	withinMs: number,
+	readAgain: boolean,
+): Promise<string> {
+	return new Promise((resolve, reject) => {
+		execFile(
+			program,
+			words,
+			{ timeout: withinMs, encoding: "utf8" },
+			(error, stdout, stderr) => {
+				const key = stdout.trim();
+				if (error || !key) {
+					const why = whyNoKey(
+						[program, ...words],
+						stderr,
+						error,
+						withinMs,
+						readAgain,
+					);
+					reject(new Error(`${UNRESOLVED}: ${why}`));
+					return;
+				}
+				resolve(key);
+			},
+		);
+	});
 }
 
 /** How every failed resolve begins. */
 const UNRESOLVED = "Gateway key could not be resolved";
 
+/** The longest line of a command's own that a request's failure carries. */
+const SAID_AT_MOST = 200;
+
 /**
- * Why a told command gave no key: the last line it said of itself,
- * else fixed words that name its program and the setting that names
- * it, never its other words, which a request's failure would carry to
- * where a model reads them.
+ * A character no plain line has: a control, a format character such
+ * as one that turns the text's direction, one no script assigns, or a
+ * separator of lines or paragraphs. A tab is read as a blank first.
+ */
+const NOT_PLAIN = /[\p{C}\p{Zl}\p{Zp}]/u;
+
+/**
+ * The last line a failed command said of itself, where a request's
+ * failure may carry it: `undefined` where it said none, and `null`
+ * where it said one that is kept back, since it runs past
+ * {@link SAID_AT_MOST} characters, holds a character no plain line
+ * has ({@link NOT_PLAIN}), or says the `command` back, whole or from
+ * one of its words on: that word's own name with every word after
+ * it, in a row, as a usage line does, of the program or of a program
+ * it runs. A command of its program alone has no such line. A line
+ * that holds only some of its words, or its last alone, is carried:
+ * the tool's own cure often names its program's next word.
+ */
+function lastSaid(
+	stderr: string,
+	command: readonly string[],
+): string | null | undefined {
+	const last = stderr.trim().split("\n").filter(Boolean).at(-1);
+	const line = last?.replaceAll("\t", " ").trim();
+	if (line === undefined || line === "") return undefined;
+	const namesItself = command.some(
+		(word, from) =>
+			from < command.length - 1 &&
+			line.includes([basename(word), ...command.slice(from + 1)].join(" ")),
+	);
+	const kept =
+		line.length > SAID_AT_MOST || namesItself || NOT_PLAIN.test(line);
+	return kept ? null : line;
+}
+
+/**
+ * Why a told `command` gave no key: the last line it said of itself,
+ * said as the command's and not the host's, where that may be carried
+ * ({@link lastSaid}) and the command wasn't stopped for running long,
+ * else fixed words that name its program, how it ended and the
+ * setting that names it, never its other words, which a request's
+ * failure would carry to where a model reads them. `readAgain` says
+ * the config is read again at the next resolve, so a program's name
+ * mended there needs no restart.
  */
 function whyNoKey(
-	program: string,
+	command: readonly string[],
 	stderr: string,
 	error: ExecFileException | null,
+	withinMs: number,
+	readAgain: boolean,
 ): string {
-	const named = `the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names,`;
+	const named = `the launcher's command (${command[0]}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
-		return `${named} wasn't found by the host; mend the program's name there or the host's PATH, and restart the host`;
+		const mend = readAgain
+			? "mend the program's name there, which the host reads at its next request and needs no restart for, or mend the host's PATH and restart the host"
+			: "mend the program's name there or the host's PATH, and restart the host";
+		return `${named} wasn't found by the host; ${mend}`;
 	}
-	const said = stderr.trim().split("\n").filter(Boolean).at(-1);
-	if (said !== undefined) return said;
-	const how = error?.killed
-		? `was stopped after ${RESOLVE_TIMEOUT_MS / 1000} seconds`
+	const said = lastSaid(stderr, command);
+	// Node marks killed only a command it stopped at the time allowed:
+	// one it stops for printing past what is read isn't, and says its
+	// own code (gateway-key-command.test.ts holds both).
+	const ranLong = error?.killed === true;
+	if (typeof said === "string" && !ranLong)
+		return `the launcher's command said: ${said}`;
+	const how = ranLong
+		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
 			: "printed no key";
-	return `${named} ${how} and said nothing of why; run it by hand as the host's user to see`;
+	const why =
+		said === undefined
+			? "and said nothing of why"
+			: said === null
+				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
+				: `saying last: ${said}`;
+	return `${named} ${how} ${why}; run it by hand as the host's user to see`;
 }

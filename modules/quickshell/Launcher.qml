@@ -88,6 +88,7 @@ import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
 import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
+import "launcher/Doors.js" as Doors
 import "launcher/Joined.js" as Joined
 import "launcher/Looks.js" as Looks
 import "launcher/RowsKept.js" as RowsKept
@@ -275,6 +276,7 @@ Scope {
             if (source.startsInstead === null)
                 source.startsInstead = entry => Sessions.portalPressed(String(entry?.id ?? ""));
             source.answered.connect(() => root.reanswer(source));
+            source.sided.connect(row => root.sidedBy(source, row));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
             source.answerDropped.connect(came => root.answerDropped(source, came));
@@ -803,6 +805,26 @@ Scope {
         held = steps;
         reshow(steps.length);
         return true;
+    }
+
+    // A thing a source holds says something new beside it (Provider.qml's
+    // sided): the steps held that list a row of its key list `row`, the
+    // thing made anew, in its place, and are shown again. Nothing else is
+    // touched: the choices aren't stale and nothing is joined, since the
+    // row found by typing is the source's own thing, which it wrote its
+    // side into. Nothing is made where no step held lists it, as at home,
+    // which an answer asked again leaves too (reanswer). Timed as a change
+    // is, so the updates measure counts it.
+    function sidedBy(source, row) {
+        const steps = open && !asking ? Held.sided(held, row) : null;
+        if (steps === null)
+            return;
+        updatedFrom(source);
+        const sidedAt = KeyTimes.now();
+        Report.say(`sided by ${source.settings.name}`);
+        held = steps;
+        reshow(steps.length);
+        updateDrawn(source.settings.name, true, sidedAt);
     }
 
     // The headline as a row of its own, for Return and the footer. Return
@@ -1399,6 +1421,19 @@ Scope {
         oneJump(() => walkTo(spot));
     }
 
+    // What a held step offers a walk's next: its rows, and its parts too
+    // where it is a collection. A place opened straight into holds no rows
+    // of its own (placeStep), its collection listed whole each time it's
+    // searched, so it offers what that lists now: a door pressed in Agents
+    // opened by its chord found nothing on offer there, and walked from
+    // home all the same.
+    function walkOffers(step) {
+        const from = step.row.from;
+        if (!from)
+            return step.rows;
+        return step.rows.length > 0 ? step.rows.concat(partsListed(from)) : listedWhole(from);
+    }
+
     // Each step's row is found among what the step before offers, never
     // among what's listed, so the steps on the way are passed through:
     // only the last is searched and drawn, and one before it is listed
@@ -1419,20 +1454,37 @@ Scope {
         guessed = Held.unguessed();
         const came = placeLeft();
         const begun = stepBegun();
-        held = [];
-        const last = spot.trail.length - 1;
+        // A walk that names the row it ends in (`onto`), one no step on
+        // its way need list, as a door's page is, walks on from the steps
+        // of its trail he already stands on (Doors.along) and passes the
+        // rest, so a door pressed inside Agents makes neither home's rows
+        // nor Agents' again: that took 17 to 21 ms of each of his door
+        // Returns before their frame (B3QV1X, 2026-12-15). Said for the
+        // test, which has no clock to hold it by.
+        const onto = spot.onto ?? null;
+        const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
+            walkOffers(step).some(one => steadyId(one) === id));
+        // He stands in the trail's last step, so what's listed is what it
+        // offers, and nothing is let go.
+        const stands = onto !== null && kept === spot.trail.length && kept === held.length;
+        if (onto !== null)
+            Report.say(`walked on from ${kept} of ${spot.trail.length} steps held`);
+        if (!stands)
+            held = held.slice(0, kept);
+        const last = onto === null ? spot.trail.length - 1 : spot.trail.length;
         if (last < 0)
             restart("");
         // Whether what's listed is what the step held offers: only once a
         // step searched, as the last does and a place found deeper does.
-        let listed = last < 0;
+        let listed = last < 0 || stands;
         for (const [depth, step] of spot.trail.entries()) {
+            if (depth < kept)
+                continue;
             // From the top, a place or an answer home is, such as Disk;
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
-            const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsListed(from)) : offered;
+                : walkOffers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -1450,6 +1502,16 @@ Scope {
             listed = depth === last || root.searched !== searchedBefore;
             if (first)
                 held = [Object.assign({}, held[0], came)].concat(held.slice(1));
+        }
+        // The row it ends in is stepped into as the walk's last step, timed
+        // as the walk is, and where it's gone the walk stops on the trail's
+        // end, listed.
+        if (onto !== null) {
+            const stood = listed ? {} : { typed: "", above: 0, at: Math.max(0,
+                offered.findIndex(one => steadyId(one) === steadyId(onto))) };
+            if (!enter(onto, { passing: false, stood: stood, begun }))
+                walkStopped(begun, !listed);
+            return;
         }
         const at = matches.findIndex(row => steadyId(row) === spot.spot);
         if (at >= 0) {
@@ -1692,9 +1754,10 @@ Scope {
                             in: names.join(" \u203a ")
                         });
                     // A row whose Return does one of its acts holds that
-                    // act in its step too, so it can be chosen there.
-                    if (deeper && row.returns
-                        && !inside.some(one => one.key === row.returns.key))
+                    // act in its step too, so it can be chosen there; a
+                    // door's Return is the door, and no act
+                    // (Held.js's returnUnheld).
+                    if (deeper && Held.returnUnheld(row, inside))
                         skipped.push({
                             id,
                             words: `${row.name} (${verbOf(row)}, not held inside)`,
@@ -5711,10 +5774,10 @@ Scope {
     function followed(row) {
         if (steppedAsLed(row))
             return true;
-        if (row.lands) {
-            row.run();
-            return true;
-        }
+        // A landing that went nowhere says so, and is followed all the
+        // same with no way back kept (Held.js's ofLanding).
+        if (row.lands)
+            return Held.ofLanding(row.run());
         if (row.landsIn) {
             landInside(row, row.landsIn);
             return true;
@@ -5839,9 +5902,13 @@ Scope {
     function follow(row) {
         const live = row && !row.gone ? row : null;
         const came = { held: held, here: placeLeft() };
-        if (live && followed(live)) {
-            traces.began("follow", { from: came.held.length, into: true });
-            tagsBack = tagsBack.concat([came]);
+        const went = live ? followed(live) : false;
+        if (went) {
+            // A landing that stayed went into nothing, and his trace says so.
+            const into = Held.keepsWayBack(went);
+            traces.began("follow", { from: came.held.length, into: into });
+            if (into)
+                tagsBack = tagsBack.concat([came]);
             return;
         }
         // The look goes in the trace, found or not, since it runs on the
@@ -6880,9 +6947,21 @@ Scope {
         }
         if (steppedAsLed(row))
             return went();
+        // A walk's step says each part of its work by a name of its own
+        // (walkSpan) to whatever listens for spans, an opening's stall
+        // among them, and a step passed apart from the last, which alone
+        // is searched. Any walk's does, a spot's and a led row's as a kept
+        // opening's fill into the place its chord named: his opening of
+        // 05:31:56Z, 15 Dec 2026, into Notices was usable 52 ms in, and
+        // its longest stall said 14 ms only as filling. The parts are cut
+        // where the step's own line cuts them (Stepped.stepped): its rows
+        // and its places are that line's making.
+        const walkFrom = walk?.begun ? KeyTimes.now() : -1;
+        const whose = passing ? "a passed step's" : "the last step's";
         const things = asThing(row, held.length === 0 || collecting);
         const spent = {};
         const into = inside(row, things, spent);
+        const walkRows = walkSpan(`${whose} rows`, walkFrom);
         // A collection with nothing in it still holds the places its
         // vocabulary names, which a step into it shows: Agents with no
         // agent running still leads to its Quests and Runs. A row
@@ -6894,6 +6973,7 @@ Scope {
         if (meant)
             learnAfterFrame(typed, row.key);
         const made = Date.now();
+        const walkMade = walkSpan(`${whose} places`, walkRows);
         // Going back lands on the row stepped into, as oil's - lands on the
         // folder it came from, though it was stepped into without being
         // selected, as the file picker holds each folder on the way to
@@ -6911,6 +6991,7 @@ Scope {
             newlyHeld = null;
         }
         const pushed = Date.now();
+        const walkHeld = walkSpan(`${whose} holding`, walkMade);
         if (row.from)
             row.from.opened();
         // A step into a place opens it as an opening does, the place made
@@ -6931,14 +7012,17 @@ Scope {
         if (typeof row.stepped === "function")
             row.stepped();
         const opened = Date.now();
+        const walkOpened = walkSpan(`${whose} place opening`, walkHeld);
         // What was typed found the row, so it goes: inside, everything the row
         // holds shows, and the left arrow puts it back on the way out. Stepped
         // into from a collection's match, the match stays selected among all
         // it holds (Joel, 2026-10-26: stepping in keeps the match). A step
         // whose line holds its words, as a save's name, puts them back.
         searchParts = null;
-        if (!passing)
+        if (!passing) {
             listedAsStep(() => listStepped(row));
+            walkSpan("a walk's search", walkOpened);
+        }
         // Said as a key's are: making the step's lists, what each part of
         // stepping took, and the search that drew its rows, whose parts
         // restart() left.
@@ -6948,6 +7032,16 @@ Scope {
             keyTimed(`\u2192 ${row.name}`, began, heard, pressed, collected, true, thread,
                 row.key);
         return went();
+    }
+
+    // A part of a walk's step that began at `from` is felt by `name`, and
+    // gives when the next begins: nothing is read or said for a step that
+    // is no walk's (`from` under 0), as a Return's into the row selected.
+    function walkSpan(name, from) {
+        if (from < 0)
+            return -1;
+        feltSpan(name, from);
+        return KeyTimes.now();
     }
 
     // When a step began, on each clock its timing reads.
@@ -6995,8 +7089,12 @@ Scope {
     function walkStopped(begun, list) {
         const stoppedAt = Date.now();
         if (list) {
+            // The search that lists where a walk stopped is the walk's, by
+            // the name its last step's bears (enter).
+            const stopped = KeyTimes.now();
             searchParts = null;
             listedAsStep(() => listHeld());
+            feltSpan("a walk's search", stopped);
             searchParts = trials.passed(searchParts, stoppedAt - begun.began);
         }
         if (held.length > 0 && stepTimed())
@@ -9587,6 +9685,8 @@ Scope {
                 || !!step.row.category && holdsFrom(step.row.category, source))
             || fromTop && source.things.some(own => own.key === first.key)
             || first === null && matches.some(row => row.endedBy === source);
+        // Said for the test, which holds that a door's key shows nothing again.
+        Report.say("shown again after an act");
         for (const source of sources.filter(shows))
             refreshed(source, "the launcher showing it again");
     }
@@ -10404,7 +10504,12 @@ Scope {
                 acted = { key: choice.key, typed: typed, depth: held.length };
             }
             choice.run();
-            refreshShown();
+            // One that only went somewhere changed no row: its steps list
+            // where it went, and showing every source again besides cost
+            // a door's Return 53 ms and a second frame (B3QV1X,
+            // 2026-12-15).
+            if (!Doors.goesOnly(choice))
+                refreshShown();
             return;
         }
         // One that opens a collection steps into it, the launcher kept open.
@@ -13480,7 +13585,12 @@ Scope {
         // notices were each searched and laid out for a frame showing
         // only the last. All 19 of Joel's Super+N openings were past 50
         // ms, a median 204 (2026-11-11 to 14).
+        // Asking where the name leads makes the rows a walk then steps
+        // through, as Now makes the notices' own (leadsTo), so it's felt
+        // by a name of its own beside the walk's parts (enter).
+        const leadAt = KeyTimes.now();
         const { leading, rows } = leadingTo(name) ?? { leading: null, rows: [] };
+        feltSpan("where the place leads", leadAt);
         if (leading !== null && leading.settings.name !== name) {
             const begun = stepBegun();
             intoWhole(leading.settings.name, rows.length > 0);
@@ -15040,6 +15150,9 @@ Scope {
         wokeEarly = null;
         fillPresented = false;
         fillUnpresented.stop();
+        fillTurning = "";
+        fillTurnsWaited = 0;
+        fillTurn.stop();
         openFramesSized = 0;
         openFramesWaited = 0;
         forgetFirstFrame();
@@ -15182,7 +15295,7 @@ Scope {
             fillPresented = true;
             fillUnpresented.restart();
         } else {
-            filled("frame");
+            fillDue("frame");
         }
     }
     property bool fillPresented: false
@@ -15194,7 +15307,61 @@ Scope {
             return;
         fillPresented = false;
         fillUnpresented.stop();
+        fillDue(by);
+    }
+    // The fill a frame brings runs now, or a turn of the loop on where the
+    // turn that brought it has already held the thread
+    // (launcher/WakeTurns.js's fillWaits): a line read behind the opening's
+    // work waits for the thread to rest (Daemon.qml's said), and the fill
+    // behind a line waited for nothing, so a line from the node for
+    // sessions, 11 ms, and the fill ran as one turn of 20 ms and his
+    // opening of 06:13:36Z, 15 Dec 2026, was usable 57 ms from its chord.
+    // The turn its wait ends in is asked the same, since a line may have
+    // reached it first, and no fill waits past three. Asked only while a
+    // fill is due: a key or a click meanwhile fills at once (filled), and
+    // an opening filled or shut asks nothing and says nothing. One that
+    // waited says so as it fills, with how long and what the turn that
+    // brought it had held, so his journal counts them and their cost. The
+    // next opening lets none over (beginOpening).
+    property string fillTurning: ""
+    property int fillTurnsWaited: 0
+    property real fillWaitedFrom: -1
+    property real fillTurnHeld: 0
+    function fillDue(by) {
+        if (!opening || open)
+            return;
+        const held = WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));
+        if (WakeTurns.fillWaits(held, fillTurnsWaited)) {
+            if (fillTurnsWaited === 0) {
+                fillWaitedFrom = KeyTimes.now();
+                fillTurnHeld = held;
+            }
+            fillTurnsWaited += 1;
+            fillTurning = by;
+            fillTurn.restart();
+            return;
+        }
+        if (fillTurnsWaited > 0)
+            console.info(`launcher: the opening's fill waited ${fillTurnsWaited} `
+                + `${fillTurnsWaited === 1 ? "turn" : "turns"} of the loop, `
+                + `${Math.round(KeyTimes.now() - fillWaitedFrom)} ms: the turn that brought it`
+                + ` had held the thread ${Math.round(fillTurnHeld)} ms`);
+        fillTurnsWaited = 0;
         filled(by);
+    }
+    function fillTurned() {
+        const by = fillTurning;
+        fillTurning = "";
+        if (by !== "")
+            fillDue(by);
+    }
+    // On the loop's own clock, not QML's Timer, which ends only as a frame
+    // swaps (key-times/walltimer.h): with no interval it ends once the loop
+    // has turned, after the tick and the keys it had in hand.
+    WallTimer {
+        id: fillTurn
+        interval: 0
+        onTriggered: root.fillTurned()
     }
     Timer {
         id: fillUnpresented

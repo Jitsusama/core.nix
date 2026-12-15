@@ -49,6 +49,7 @@ import shlex
 import signal
 import socket
 import subprocess
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1765,12 +1766,15 @@ def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -
     shell.down_to("harbour")
     # A door: it leads under Networks, a shorter way than the one held, so the key is sent
     # and the way waited for, where a step in waits for a longer one.
+    since = shell.mark()
     shell.send_key("ret")
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents", "Networks", "harbour"] and shown["rows"] == NETWORK_PAGE
         )
     )
+    # Pressed inside Agents, it walks on from Agents' own step, never from home again.
+    shell.reported("walked on from 1 of 2 steps held", lambda _: True, since)
     shell.normal()
     shell.send_key("ctrl-o")
     shell.launcher_until(lambda shown: shown["held"] == [*held, "Networks"])
@@ -3223,8 +3227,17 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     read as one that left the row out. Return and Ctrl+] both go through to the page,
     under Machines, by the name the node calls this machine; Ctrl+O and Ctrl+T come back to
     Machine on the row that was pressed.
+
+    Its side moves each second, this machine's busy share never resting, so the door is one
+    row whose new side the shell hands the launcher to draw in place: its figures reach the
+    card, not only the row held.
     """
     name = here()
+
+    def drawn_as_held(shown: Json) -> bool:
+        side = str((shown["selected"] or {}).get("side", ""))
+        drawn = shell.as_account(shell.ipc("drawnTexts"))
+        return "cell" in side and any(part in drawn for part in side.split(" \u00b7 "))
 
     def in_machine(shown: Json) -> bool:
         return bool(shown["path"][-1:] == ["Machine"] and "Cells" in shown["rows"])
@@ -3264,6 +3277,7 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     shell.down_to("Cells")
     # It stands unread from the opening's first frame, its figures a watch's answer later.
     shell.launcher_until(lambda shown: "cell" in (shown["selected"] or {}).get("side", ""))
+    shell.launcher_until(drawn_as_held)
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", name])
     shell.normal()
@@ -3299,6 +3313,7 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
     rows = shell.showing()["rows"]
     assert rows.index("Its Cell") == 1, rows
     shell.down_to("Its Cell")
+    since = shell.mark()
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Paused Quest"])
     shell.normal()
@@ -3308,6 +3323,11 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
             shown["held"] == inside and (shown["selected"] or {}).get("name") == "Its Cell"
         )
     )
+    # A door only goes somewhere: it walks on from Agents, which he stood in, and no source
+    # is shown again for its key as after an act that changed a row (B3QV1X, 2026-12-15).
+    said = shell.said_since(since)[0]
+    assert "walked on from 1 of 2 steps held" in said, said
+    assert "shown again after an act" not in said, said
     shell.close_launcher()
 
 
@@ -5733,7 +5753,8 @@ def test_super_s_line_says_the_answer_and_takes_it_back_inside_itself(
     shell.launcher_until(lambda shown: shown["line"]["keys"] and shown["line"]["talk"] == "sent")
     sent = steered(lambda text: "\n\nAttached:\n- window: " in text and said_over in text)
     # The answer takes sent's place, where it went first, its undo offered in the foot.
-    replied(sent, "\u2192 Delta \u00b7 undo 04:58\nFiled under the cut title's fix.")
+    undo = a_fixed_minute("04:58")
+    replied(sent, f"\u2192 Delta \u00b7 undo {undo}\nFiled under the cut title's fix.")
     shell.launcher_until(
         lambda shown: (
             shown["line"]["talk"] == "answered"
@@ -5780,6 +5801,7 @@ def test_super_s_line_shows_every_answer_to_two_lines_and_whom_each_waits_on(
 
     def asked(words: str, kept: str) -> None:
         """Say the words on the line, and lay the void's answer that your orchestrator has it."""
+        a_fixed_minute(kept)
         shell.send_chars(words)
         # In the field before Return, since an empty field after it says nothing of a
         # Return that came before the letters landed.
@@ -5976,6 +5998,7 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
 
     def kept(at: datetime, words: str, undo: str) -> None:
         """Lay a talk the void kept, said at `at` and taken by your orchestrator at `undo`."""
+        a_fixed_minute(undo)
         lines = [
             {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
              "text": words},
@@ -6064,7 +6087,7 @@ def test_super_s_line_fits_the_screen_and_scrolls_a_line_at_a_time(
     said = [f"line {back}" for back in range(20)]
     for back, words in enumerate(said):
         at = now - timedelta(minutes=40 + back)
-        clock = at.strftime("%H:%M")
+        clock = a_minute_of_its_own(at)
         lines = [
             {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
              "text": words},
@@ -6155,7 +6178,7 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     """
     inbox = STEER / "VOID"
     at = datetime.now().astimezone()
-    clock = at.strftime("%H:%M")
+    clock = a_minute_of_its_own(at)
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the thread fix in?"
 
@@ -6173,7 +6196,7 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
             time.sleep(0.1)
         return cast("dict[str, Any]", sent[0])
 
-    talk_laid(at, asked)
+    talk_laid(at, asked, clock)
     events = [
         {"msg": "t1", "owner": "WCJQSG", "who": "Your orchestrator", "event": "routed"},
         {"msg": "t2", "re": "t1", "who": "Your orchestrator", "event": "answered",
@@ -6229,12 +6252,78 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
-def talk_laid(at: datetime, said: str) -> Path:
-    """Lay what the void kept of a talk said at `at`, as its inbox's replies hold it."""
+# The clocks three cases keep a line at by name, each as a report of his had it. The
+# void's lines are kept at these, and at each minute a case has taken since
+# (a_minute_of_its_own); a reply laid under its thread's own clock is no line and no more.
+FIXED_CLOCKS = frozenset({"04:58", "07:42", "07:43", "07:50", "09:05"})
+KEPT_AT = set(FIXED_CLOCKS)
+
+
+def a_fixed_minute(clock: str) -> str:
+    """Give a clock a case keeps a line at by name, which no other case may be given.
+
+    One missing from FIXED_CLOCKS could be handed to another case by a_minute_of_its_own,
+    at the one minute of the day a run meets it; so it fails here, at every run.
+    """
+    assert clock in FIXED_CLOCKS, f"{clock} is a fixed clock that FIXED_CLOCKS doesn't hold"
+    return clock
+
+
+def test_a_minute_of_its_own_is_given_once_and_steps_back_past_those_taken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A clock is given to one line alone: at a minute taken, it's the nearest one before.
+
+    The cases meet a clash only at the minute of the day that brings one, so this replays
+    it at any: asked at a fixed clock, and again, with the minute before taken too.
+    """
+    monkeypatch.setattr(sys.modules[__name__], "KEPT_AT", {"07:42", "07:43"})
+    at = datetime(2026, 12, 15, 7, 43, 30, tzinfo=UTC)
+    given = [a_minute_of_its_own(at), a_minute_of_its_own(at), a_minute_of_its_own(at)]
+    assert given == ["07:41", "07:40", "07:39"], f"given {given} at 07:43, with 07:42 taken too"
+    early = a_minute_of_its_own(datetime(2026, 12, 15, 0, 0, 30, tzinfo=UTC))
+    again = a_minute_of_its_own(datetime(2026, 12, 15, 0, 0, 30, tzinfo=UTC))
+    assert (early, again) == ("00:00", "00:01"), f"given {early} then {again} at midnight"
+
+
+def a_minute_of_its_own(at: datetime) -> str:
+    """Give the clock the void keeps a line said at `at` at: one no other line here has.
+
+    A line's answers are filed under its day and the minute the void kept it at, the clock
+    its reply says after «undo», so two lines kept at one minute read each other's answers.
+    The cases took that minute from the wall clock, each a few minutes off the others,
+    beside cases that keep theirs at fixed clocks, so whether two met hung on when the run
+    began and how long each case took: run at 07:50, the case seven minutes back kept its
+    line at 07:43, a fixed one's minute, and failed on that one's answer standing under
+    its own (a gate, 2026-12-15). The clock given is the minute of `at`, or the nearest
+    before it that no line is kept at. Only the clock moves: when the line was said stays
+    `at`, which is what orders the list and what the void's copy of a line is known by.
+
+    Before, since a key ahead of the minute a line was said lets a line with no routing of
+    its own reach for one filed between the two (TalkLine.js, keyed), and a key behind it
+    reaches for none. In the day's first minutes none before is that day's, so there
+    alone it's the nearest after.
+    """
+    kept = at
+    while kept.strftime("%H:%M") in KEPT_AT:
+        kept -= timedelta(minutes=1)
+    if kept.date() != at.date():
+        kept = at
+        while kept.strftime("%H:%M") in KEPT_AT:
+            kept += timedelta(minutes=1)
+    KEPT_AT.add(kept.strftime("%H:%M"))
+    return kept.strftime("%H:%M")
+
+
+def talk_laid(at: datetime, said: str, clock: str | None = None) -> Path:
+    """Lay what the void kept of a talk said at `at`, as its inbox's replies hold it.
+
+    It's kept at `clock`, or at a minute of its own where the caller reads no key of it.
+    """
     replies = STEER / "VOID" / "replies"
     replies.mkdir(parents=True, exist_ok=True)
     (STATE / "void").mkdir(parents=True, exist_ok=True)
-    clock = at.strftime("%H:%M")
+    clock = clock or a_minute_of_its_own(at)
     lines = [
         {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
          "text": said},
@@ -6267,12 +6356,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     line used to go and the launcher open on Agents to say it. The next key takes the why
     off again.
     """
-    # Minutes before the cases either side of it, so its thread holds its own events alone.
+    # Kept at a minute of its own, so its thread holds its own events alone.
     at = datetime.now().astimezone() - timedelta(minutes=7)
-    clock = at.strftime("%H:%M")
+    clock = a_minute_of_its_own(at)
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is tern's fix begun?"
-    talk_laid(at, asked)
+    talk_laid(at, asked, clock)
     # The cell in small letters, as an owner may write it, and named as the void names it,
     # which the foot never says (the void's spawned line of 4 December's shape). The
     # orchestrator's taking up, an answer unseen, keeps the line listed; the orchestrator is
@@ -6383,7 +6472,7 @@ def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
     drawer names the acts its row serves, by their words, and none of what he said.
     """
     said = "is the drawer's gap there?"
-    # At a minute no other case lays a line at, so no other's answers stand under it.
+    # Kept at a minute no other case keeps a line at, so no other's answers stand under it.
     laid = talk_laid(datetime.now().astimezone() - timedelta(minutes=5), said)
 
     try:
@@ -6489,7 +6578,8 @@ def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
     # stays waiting, for the closed line to fall under whatever other cases left.
     at = datetime.now().astimezone() + timedelta(minutes=10)
     under = at - timedelta(minutes=1)
-    key = f"{at.strftime('%Y-%m-%d')} {at.strftime('%H:%M')}"
+    clock, beneath = a_minute_of_its_own(at), a_minute_of_its_own(under)
+    key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the parked one still on it?"
     still = "is anyone else on it?"
     routed = {"msg": "p1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"}
@@ -6516,10 +6606,10 @@ def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
         PARKS.mkdir(parents=True, exist_ok=True)
         (PARKS / "s-parked.json").write_text("{}")
         lay("PARKED", "Parked Quest", {"state": "parked", "fence": "fence"}, closed=True)
-        laid.extend([talk_laid(at, asked), talk_laid(under, still)])
+        laid.extend([talk_laid(at, asked, clock), talk_laid(under, still, beneath)])
         answers_written(key, at.strftime("%H:%M"), [routed, begun])
         answers_written(
-            f"{under.strftime('%Y-%m-%d')} {under.strftime('%H:%M')}",
+            f"{under.strftime('%Y-%m-%d')} {beneath}",
             under.strftime("%H:%M"),
             [routed | {"msg": "p2"}],
         )
@@ -6580,7 +6670,7 @@ def test_super_s_line_waits_on_a_cell_named_by_an_address_its_session_only_goes_
     # After every line any case lays, so it's the list's newest and its thread holds its own
     # events alone.
     at = datetime.now().astimezone() + timedelta(minutes=20)
-    clock = at.strftime("%H:%M")
+    clock = a_minute_of_its_own(at)
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the twice named one on it?"
     routed = {"msg": "t1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"}
@@ -6603,7 +6693,7 @@ def test_super_s_line_waits_on_a_cell_named_by_an_address_its_session_only_goes_
             shell,
             lambda: lay("FIRST1", "Twice Quest", listening | {"addresses": ["FIRST1", "LATER2"]}),
         )
-        laid.append(talk_laid(at, asked))
+        laid.append(talk_laid(at, asked, clock))
         answers_written(key, clock, [routed, begun])
         shell.as_account(line)
         shell.launcher_until(
@@ -6655,7 +6745,9 @@ def test_super_s_line_keeps_its_pick_and_its_thread_as_the_void_keeps_what_was_j
     def kept_by_the_void(sent: str) -> None:
         """Lay the void's copy of what was sent, a second after it was said here.
 
-        It stays, as the void keeps it, and as the lines of the case of two lines do.
+        It stays, as the void keeps it, and as the lines of the case of two lines do. It's
+        said when the shell's own was, give or take, which is what the launcher knows it
+        as the same line by, and kept at a minute of its own.
         """
         talk_laid(datetime.now().astimezone() + timedelta(seconds=1), sent)
 
@@ -6817,20 +6909,20 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
     replies = STEER / "VOID" / "replies"
     replies.mkdir(parents=True, exist_ok=True)
     (STATE / "void").mkdir(parents=True, exist_ok=True)
-    # Minutes before the case before it, so the two threads keep keys apart.
+    # Kept at a minute of its own, so its thread and the case before's keep keys apart.
     at = datetime.now().astimezone() - timedelta(minutes=3)
-    clock = at.strftime("%H:%M")
+    clock = a_minute_of_its_own(at)
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the reply fix in?"
     words = "and after the switch?"
 
     def lay(since: datetime, said: str) -> None:
-        """Lay what the void kept of a talk, as its inbox's replies hold it."""
+        """Lay what the void kept of a talk, as its inbox's replies hold it, at the case's clock."""
         lines = [
             {"stage": "delivered", "at": since.isoformat(), "session": "s-void",
              "from": "joel", "text": said},
             {"stage": "replied", "at": since.isoformat(),
-             "text": f"Your orchestrator has it \u00b7 undo {since.strftime('%H:%M')}"},
+             "text": f"Your orchestrator has it \u00b7 undo {clock}"},
         ]  # fmt: skip
         laid = replies / f"talk-{int(since.timestamp() * 1000)}.jsonl.tmp"
         laid.write_text("".join(json.dumps(line) + "\n" for line in lines))

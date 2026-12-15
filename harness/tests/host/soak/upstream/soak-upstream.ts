@@ -18,9 +18,11 @@
  * harness's own variable, then a bearer in the header variable it
  * renews, then those the same config's host section names
  * (`keyVariables`), a value that is a command for a key never taken
- * as one. It comes from the slice's own environment and is never
- * written anywhere, and a request the base answers by pointing
- * elsewhere is refused, not sent on with it (`soak-real.ts`).
+ * as one, and one that is no single line of plain characters
+ * refused, since fetch refuses such a header in words that say it.
+ * It comes from the slice's own environment and is never written
+ * anywhere, and a request the base answers by pointing elsewhere is
+ * refused, not sent on with it (`soak-real.ts`).
  *
  * A test stands the script's own model in for the upstream by naming a
  * port on this machine's loopback in {@link STAND_IN_VARIABLE}. A
@@ -39,10 +41,12 @@ import {
 	readHostSection,
 } from "../../../../host/service/settings.ts";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { isRecord } from "../../../../lib/internal/record.ts";
 import {
 	STRAYED,
 	strayed,
 } from "../../../../lib/internal/workplace/own-config.ts";
+import { settledTokenCommand } from "../../../../lib/internal/workplace/token-command.ts";
 import {
 	type KeyRead,
 	meant,
@@ -62,6 +66,9 @@ const STAND_IN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/u;
 
 /** The key a stand-in is sent, which opens nothing. */
 const STAND_IN_KEY = "stand-in-key";
+
+/** A key as a header carries one: plain characters, no space among them. */
+const PLAIN_KEY = /^[\x21-\x7e]+$/u;
 
 /** The longest base taken. */
 const MOST_CHARACTERS = 2048;
@@ -129,32 +136,75 @@ function baseOf(loaded: ConfigLoadResult): string {
 }
 
 /**
+ * How many key variables `section` names that the host, which `took`
+ * the rest, won't take, or that it names them in no shape the host
+ * reads: a section or a list that is none. Told by counting alone
+ * and by the host's rules for a name, never by the host's own words
+ * for each, which quote the name written, and the slip that leaves a
+ * slice with no key is a key written where its variable's name goes.
+ * The harness's own variable and a name written twice are no slip,
+ * and aren't counted.
+ */
+function untaken(section: unknown, took: readonly string[]): string {
+	if (section === undefined) return "";
+	if (!isRecord(section)) {
+		return "is written as no object, the one shape the host reads it in, so no variable it names is looked in";
+	}
+	const named = section.keyVariables;
+	if (named === undefined) return "";
+	if (!Array.isArray(named)) {
+		return "names its keyVariables in no shape the host reads, a list of variables' names, so none of them is looked in";
+	}
+	const written = new Set(
+		named.filter((name: unknown) => name !== OWN_KEY_VARIABLE),
+	);
+	const refused = written.size - took.length;
+	if (refused <= 0) return "";
+	const those = refused === 1 ? "it isn't" : "they aren't";
+	return `names ${refused} in keyVariables that the host won't take, so ${those} looked in: each name there is to be a variable's, not one of the harness's own, which start PI_, and to say it holds a credential, as one ending _KEY or TOKEN does, never a key itself`;
+}
+
+/**
  * The key `env` holds for the machine `loaded` describes, as its host
- * reads one, or the refusal naming where it looked and any variable the
- * host section named that the host won't take.
+ * reads one, or the refusal naming where it looked and that the host
+ * section names variables the host won't take, where it does.
  */
 function keyOf(
 	env: Readonly<Record<string, string | undefined>>,
 	loaded: ConfigLoadResult,
 ): string {
 	const section = loaded.ok ? loaded.config.sections[HOST_SECTION] : undefined;
-	const { settings, refused } = readHostSection(section);
+	const { settings } = readHostSection(section);
 	const key = inheritedKey(env, settings.keyVariables);
-	if (key !== undefined) return key;
 	const names = [
 		OWN_KEY_VARIABLE,
 		`a bearer in ${AUTH_HEADER_VARIABLE}`,
 		...settings.keyVariables,
 	].join(" or ");
-	const unread = refused
-		.filter((why) => why.includes("keyVariables"))
-		.map(
-			(why) =>
-				` The ${HOST_SECTION} section of ${loaded.path} ${why}, so it isn't looked in: mend it there.`,
-		)
-		.join("");
+	if (key !== undefined) {
+		if (PLAIN_KEY.test(key)) return key;
+		// A line break is refused by what sends the request, in words
+		// that quote the key; a space or a letter of another script is
+		// sent, and is a slip in what was released all the same.
+		throw usage(
+			`--real holds a key, in the first of ${names} to hold one, that is no single line of plain characters: a line break, a space or a character no key holds is inside it, as when more than the key was released. Release the key alone there, as one line.`,
+		);
+	}
+	const slip = untaken(section, settings.keyVariables);
+	const unread =
+		slip === ""
+			? ""
+			: ` The ${HOST_SECTION} section of ${loaded.path} ${slip}. Mend it there.`;
+	// A host with no key in its environment runs the launcher's command
+	// for one, which a test's gate doesn't: where the machine names
+	// one the host takes, read by the host's own reader, the refusal
+	// says where a key comes from, never the command.
+	const byCommand =
+		settledTokenCommand(loaded).value === undefined
+			? ""
+			: ` A host on this machine gets one by the command sections.workplace.tokenCommand names in ${loaded.path}.`;
 	throw usage(
-		`--real needs the key its requests carry, in ${names}, as the key itself and not a command for one: release it to this command, never to a file.${unread}`,
+		`--real needs the key its requests carry, in ${names}, as the key itself and not a command for one: release it to this command, never to a file.${byCommand}${unread}`,
 	);
 }
 

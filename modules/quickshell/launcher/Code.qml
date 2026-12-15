@@ -63,9 +63,11 @@ Provider {
         if (row.kind !== "repository" || key === "" || typeof own !== "function")
             return made;
         provider.doorKeys[made.servedKey] = key;
+        // What the door says is asked once, and the door made of that.
         const inside = () => {
-            provider.doorListed[key] = provider.doorSaid(key);
-            return provider.doors?.withRepositoryDoor(own(), key) ?? own();
+            const says = provider.doors?.repositorySays(key) ?? null;
+            provider.doorListed[key] = JSON.stringify(says);
+            return provider.doors?.withRepositoryDoor(own(), key, says) ?? own();
         };
         return Object.assign(made, { verbs: inside, targets: inside });
     }
@@ -76,10 +78,12 @@ Provider {
     function doorSaid(key) {
         return JSON.stringify(provider.doors?.repositorySays(key) ?? null);
     }
-    readonly property var doorListed: ({})
+    // Neither map inherits anything, each being read by a key another
+    // program chose (Doors.qml's networkKept).
+    readonly property var doorListed: Object.create(null)
     // The key each repository's door goes by, by the key its row is
     // served by, which a step into it says.
-    readonly property var doorKeys: ({})
+    readonly property var doorKeys: Object.create(null)
 
     // The repository he's in is listed again as its door comes to say
     // something else than it was listed saying, so it joins once Agents

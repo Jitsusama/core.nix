@@ -10,7 +10,8 @@
 //! one asked by a pi session's command, or by a process that can't
 //! be read, is refused in the words the one address refuses it in,
 //! the window is told nothing, and the journal says who asked and
-//! why, so a window that didn't move can be read back too.
+//! why, once a minute a reason (pace.rs), so a window that didn't
+//! move can be read back too.
 //!
 //! The window is told as its door tells it, the same thing heard
 //! with the process the kernel names as having asked, which
@@ -25,8 +26,8 @@
 //! the window hears nothing of it; one show more than the window
 //! holds at once is `busy`, so what asks without end holds no
 //! more of its threads; and an ask the window lets go unheard, as
-//! one that is ending does, is `no-answer`, where its five
-//! seconds of silence are `too-slow`.
+//! one that is ending or still waits for another cell does, is
+//! `no-answer`, where its five seconds of silence are `too-slow`.
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -37,6 +38,7 @@ use serde_json::{Value, json};
 use who_asked::{Asker, Refused};
 
 use super::KIND;
+use super::pace::{Kind, Pace, counted};
 use crate::door::{self, Asked, Came, Code};
 use crate::journal::Journal;
 
@@ -54,6 +56,10 @@ const NO_ANSWER: &str = "no-answer";
 
 /// The code of a show past the most the window holds at once.
 const BUSY: &str = "busy";
+
+/// Why such a show was refused, as the journal says it beside
+/// the process that asked: the page's own words for the code.
+pub(super) const HOLDS_ALL: &str = "this window holds eight shows unanswered already";
 
 /// The asks of a window's own.
 pub(super) const ASKS: &[&str] = &["show"];
@@ -143,14 +149,14 @@ fn named(address: &str) -> String {
 fn unheard(address: &str) -> String {
     let cell = named(address);
     format!(
-        "this window let the show of {cell} go unanswered, as one that is ending or has no \
-         cell open yet does; list the kind \"window\" to find one that runs, or ask again"
+        "this window let the show of {cell} go unanswered, as one that is ending or still \
+         waits for another cell does; list the kind \"window\" to find another, or ask again"
     )
 }
 
 /// Why a show of the cell at `address` past the most the window
 /// holds is refused, for whoever reads the answer.
-fn full(address: &str) -> String {
+fn words_of_full(address: &str) -> String {
     let cell = named(address);
     format!(
         "this window holds as many shows as it takes at once, so the show of {cell} was not \
@@ -165,28 +171,56 @@ fn full(address: &str) -> String {
 /// and why it was refused: anything else it said is a refused
 /// session's to choose, its length too, and would read as the
 /// window's own words.
-pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused) -> Value {
-    let named = said["address"].as_str();
-    let named = named.filter(|named| door::names_a_cell(named));
-    let process = by.caller.as_ref().map(|caller| caller.process);
-    journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
+///
+/// The journal is told once a minute at most of each kind of
+/// refusal, by `pace` as it stands at `now`, and then how many
+/// like it went unsaid: what is refused can ask without end.
+pub(super) fn refused(
+    journal: &Journal,
+    pace: &Pace,
+    said: &Value,
+    by: &Asker,
+    why: &Refused,
+    now: Instant,
+) -> Value {
+    if let Some(unsaid) = pace.due(kind(why), now) {
+        let named = said["address"].as_str();
+        let named = named.filter(|named| door::names_a_cell(named));
+        let process = by.caller.as_ref().map(|caller| caller.process);
+        let why = counted(&why.journalled(), unsaid);
+        match named {
+            Some(cell) => journal.outside(cell, process, Some(&why)),
+            None => journal.no_cell(process, &why),
+        }
+    }
     who_asked::refusal(why)
 }
 
-/// Why a show was refused for who asked it, as the journal says
-/// it beside the process that asked.
-fn carried(why: &Refused) -> String {
+/// The kind of line a show refused as `why` says is paced as.
+const fn kind(why: &Refused) -> Kind {
     match why {
-        Refused::Unnamed => "the kernel names no process that asked".to_owned(),
-        Refused::Unread(_) => "it ended or can't be read".to_owned(),
-        Refused::ASessionS {
-            asked,
-            mark,
-            carrier,
-        } if carrier == asked => format!("it carries {mark}"),
-        Refused::ASessionS { mark, carrier, .. } => {
-            format!("process {carrier}, which started it, carries {mark}")
-        }
+        Refused::Unnamed => Kind::Unnamed,
+        Refused::Unread(_) => Kind::Unread,
+        Refused::ASessionS { asked, carrier, .. } if *carrier == *asked => Kind::Carries,
+        Refused::ASessionS { .. } => Kind::Started,
+    }
+}
+
+/// Says in the journal that a show of `cell`, asked by the process
+/// `by`, was refused by a window that holds all it takes: a
+/// window that turns his own press away leaves a trace to read it
+/// back by. Once a minute at most, by `pace` as it stands at
+/// `now`, and then how many like it went unsaid: what fills a
+/// window can ask on without end.
+pub(super) fn turned_away(
+    journal: &Journal,
+    pace: &Pace,
+    cell: &str,
+    by: Option<u32>,
+    now: Instant,
+) {
+    if let Some(unsaid) = pace.due(Kind::Full, now) {
+        journal.outside(cell, by, Some(&counted(HOLDS_ALL, unsaid)));
     }
 }
 
@@ -194,13 +228,14 @@ fn carried(why: &Refused) -> String {
 /// its id: the window is told of it through `tell` where it names
 /// one cell's address and the window, which holds those in `held`,
 /// has room for one more, and what the window says came of it is
-/// said.
+/// said. Where it has no room, `full` is told the cell.
 pub(super) fn answer(
     said: &Value,
     by: Option<u32>,
     window: Window,
     held: &Held,
     tell: &dyn Fn(Asked),
+    full: &dyn Fn(&str),
 ) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
     let named = said["address"].as_str();
@@ -209,7 +244,8 @@ pub(super) fn answer(
     };
     // Kept until this show is answered, whatever it is answered.
     let Some(_room) = held.room() else {
-        return refused(BUSY, &full(address));
+        full(address);
+        return refused(BUSY, &words_of_full(address));
     };
     let (answer, answered) = mpsc::channel();
     tell(Asked {
@@ -224,8 +260,8 @@ pub(super) fn answer(
             return refused(refusal.code.word(), &words(refusal.code, address));
         }
         // The window let the ask go and will say nothing of it: it
-        // is ending, or waits on no cell yet. Told at once, and
-        // apart from one it took and was slow on.
+        // is ending, or still waits for another cell. Told at once,
+        // and apart from one it took and was slow on.
         Err(RecvTimeoutError::Disconnected) => return refused(NO_ANSWER, &unheard(address)),
         Err(RecvTimeoutError::Timeout) => {
             return refused(Code::TooLate.word(), &words(Code::TooLate, address));

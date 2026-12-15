@@ -97,7 +97,10 @@ PanelWindow {
         delayed: true
     }
     readonly property real cell: MarginCat.cell(Theme.gap, ratio) / ratio
-    // Each of its drawing's pixels, MarginCat.FINE of them along a cell.
+    // Each of its drawing's pixels, MarginCat.FINE of them along a cell, which its place steps
+    // by as it goes (a way's `grain`): twice the steps a second that whole cells are, so its
+    // walk is drawn in as many new places as a screen at 120 Hz has frames (Joel, 2026-12-15:
+    // "i want to make sure we have a good amount of frames").
     readonly property real pixel: cell / MarginCat.FINE
     readonly property real size: Math.max(1, window.scene.drawing.length) * pixel
     // The air under its feet: a cell, or what the gap leaves it (MarginCat.air).
@@ -963,6 +966,7 @@ PanelWindow {
         const from = drawnAt();
         const plan = Stacked.walkAlong(from, { x: to.x, y: to.y }, Object.assign({
             cell,
+            grain: pixel,
             ratio,
             wide: size,
             tall: size,
@@ -1074,6 +1078,7 @@ PanelWindow {
             tall: size,
             air: air,
             cell,
+            grain: pixel,
             ratio,
             facing,
             across: modelData.width,
@@ -1146,6 +1151,7 @@ PanelWindow {
             goingTo = wanted;
             walks(Stacked.risesOnto(place, {
                 cell,
+                grain: pixel,
                 wide: size,
                 tall: size,
                 air: air,
@@ -1667,6 +1673,7 @@ PanelWindow {
             height: modelData.height,
             keeps: ledge.keeps,
             cell,
+            grain: pixel,
             wide: size,
             tall: size,
             pause,

@@ -177,6 +177,10 @@ as the network page is: one that imports them without the daemon's
 module, which the workstation role brings to every account, or one whose
 socket is gone, has the page all the same, and the page says the
 daemon's socket isn't there.
+The house's page ([`modules/net/home-site`][house]), served at `/home/`,
+draws each thermostat and TV as itself with its controls and the line
+that changes each, read over the network page's feed from net. It is
+declared in [`house.nix`][house-nix] as the disk's page is in its file.
 
 The build also writes the strip every one of Joel's sites opens with,
 straight after the page's skip link: the way home and that the page is an
@@ -222,6 +226,7 @@ builds, each document still loading a script file of its own.
 | [`home.nix`][module]                | the server's unit, its options, the sites and the home  |
 | [`disk.nix`][disk-nix]              | the disk's page: its mount, its row and its feed        |
 | [`disk-fields.nix`][disk-fields]    | what that feed passes of a record, and what it holds    |
+| [`house.nix`][house-nix]            | the house's page: its mount and its row                 |
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
@@ -263,6 +268,8 @@ head that replaces it where the page is named redrawn.
 [daemons]: ../../docs/daemons.md
 [map]: ../mycelium/site
 [home]: ./home
+[house]: ../net/home-site
+[house-nix]: ./house.nix
 [kept]: ./kept-comments.sh
 [kit-build]: ./kit.sh
 [kit]: ./kit

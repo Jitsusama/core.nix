@@ -10,7 +10,10 @@ it:
   that machine, the same id said by a machine beside, and any far
   session where the start was asked here are refused as another's;
   a start that says no asker is refused as unknown, and a session
-  that record gives no hold as that; a session a presence put on the
+  that record gives no hold as that; a session in a hold that record
+  gives more than one, and a conversation a host runs, are read to
+  no session, the one the book names among them; a session a
+  presence put on the
   asker's start is judged by that record and refused; a pair the book
   keeps asked over a link no key proved, by a machine not said to
   have made this one, or by a session's process is refused in the
@@ -23,3 +26,6 @@ it:
   come in; the kept text's refusal is the one of a session given
   no hold; and an ask in no ask's shape is refused first, in that
   shape's own words.
+- `given_back.rs`: a turn an ask made as a session took, given
+  back. With the four reads taken a fifth is refused, and once one
+  of the four is let go the next ask is answered.

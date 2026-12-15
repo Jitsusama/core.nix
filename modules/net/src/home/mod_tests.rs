@@ -203,13 +203,82 @@ fn the_answer_declares_each_control_and_gives_the_figures_in_the_records_shape()
         answer["devices"][1]["figures"]["power"], "on",
         "the TV's power isn't among its figures"
     );
+    assert_eq!(
+        (&thermostat["network"], &answer["devices"][1]["network"]),
+        (
+            &json!("net devices 'thermostat 1'"),
+            &json!("net devices 'Living Room'")
+        ),
+        "a place's answer didn't name the line to its entry on the network"
+    );
     let house = places(&network);
     let (place, device) = &house[1];
+    let one = device_json(&network, place, device);
     assert_eq!(
-        device_json(&network, place, device)["schema"],
-        "net.home-device/1",
-        "one device isn't net.home-device/1"
+        (&one["schema"], &one["device"]["network"]),
+        (
+            &json!("net.home-device/1"),
+            &json!("net devices 'Living Room'")
+        ),
+        "one device isn't net.home-device/1 leading back to its entry on the network"
     );
+}
+
+/// The golden record with its TV renamed `name`, and the line to its
+/// place and to its entry, each with the word it names it by.
+fn renamed(name: &str) -> (Network, String, String) {
+    let mut network = network();
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.id == TELEVISION)
+        .expect("the TV");
+    network.devices[at].name = name.to_owned();
+    let tv = &network.devices[at];
+    let home = line(&network, tv).expect("its place");
+    let entry = entry(&network, tv);
+    (network, home, entry)
+}
+
+/// The golden record's TV, by its id.
+const TELEVISION: &str = "mac:02:00:00:00:00:90";
+
+#[test]
+fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
+    // The word each line ends with, as a shell hands it on, unquoted.
+    let word = |line: &str, command: &str| {
+        let quoted = line.strip_prefix(command).expect("the command");
+        quoted.trim_matches('\'').replace("'\\''", "'")
+    };
+    for (name, named) in [
+        ("Living Room", "'Living Room'"),
+        ("Lounge", "Lounge"),
+        ("Joel's TV", "'Joel'\\''s TV'"),
+        ("Den", "10.0.0.90"),
+        ("--json", "10.0.0.90"),
+        ("10.0.0.30", "10.0.0.90"),
+        ("mac:02:00:00:00:00:0d", "10.0.0.90"),
+        ("Living\u{200b}Room", "10.0.0.90"),
+        (&"a".repeat(40), "10.0.0.90"),
+    ] {
+        let (network, home, entry) = renamed(name);
+        assert_eq!(
+            (home.as_str(), entry.as_str()),
+            (
+                format!("home devices {named}").as_str(),
+                format!("net devices {named}").as_str()
+            ),
+            "a TV called {name:?} wasn't named by a word that finds it alone"
+        );
+        for (line, command) in [(&home, "home devices "), (&entry, "net devices ")] {
+            let found = crate::views::find(&network, &word(line, command));
+            assert_eq!(
+                found.map(|device| device.id.as_str()).ok(),
+                Some(TELEVISION),
+                "{line} didn't find the TV called {name:?} again"
+            );
+        }
+    }
 }
 
 #[test]
@@ -256,7 +325,7 @@ fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network(
     let house = places(&network);
     let (place, device) = &house[0];
     for (text, words) in
-        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
     {
         let at = |what: &str| {
             words
@@ -282,7 +351,7 @@ fn a_tv_shows_its_power_its_keys_and_its_apps() {
     let house = places(&network);
     let (place, device) = &house[1];
     for (text, words) in
-        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
     {
         for shown in [
             "power on · on, standby",

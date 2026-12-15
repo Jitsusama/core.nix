@@ -213,6 +213,29 @@ QtObject {
         expect("the middle row closed, the row below moved up first, it rides down onto that row",
             [belowBeats.slice(0, 3), ontoBelow.beats[0].to?.y, belowBeats.includes("climbs"),
                 ends(ontoBelow)], [["rides", "lands", "shakes"], 399, false, [532, 399]]);
+        // Landed, she shakes it off on her feet, in profile as she fell: crouched, then her
+        // shake's two drawings turn and turn about, each seen, and she's never frozen facing
+        // Joel in the drawing she washes in (Joel, 2026-12-15: "the self cleaning looks
+        // bizarre"; "jumping on to any surface makes sense too").
+        const drawnIn = beats => {
+            const route = ontoBelow;
+            const shown = [];
+            for (const beat of beats) {
+                for (let t = Math.ceil(beat.begins); t < beat.ends; t++) {
+                    const drawing = Paths.frame(route, t).drawing;
+                    if (shown.length && shown[shown.length - 1][0] === drawing)
+                        shown[shown.length - 1][1] += 1;
+                    else
+                        shown.push([drawing, 1]);
+                }
+            }
+            return shown;
+        };
+        const shaken = drawnIn(ontoBelow.beats.slice(1, 3));
+        expect("landed from a fall she shakes it off on her feet, never frozen in a wash",
+            [shaken.map(run => run[0]), shaken.every(run => run[1] >= 33)],
+            [["pouncing", "shakingA", "shakingB", "shakingA", "shakingB", "shakingA",
+                "shakingB"], true]);
         // And the window over it grown down over where it sat, told late
         // as the shell is: it falls in the gap, never above that window's
         // bottom edge, and never holds still falling (VKCF3Z, 3bc784ec: on

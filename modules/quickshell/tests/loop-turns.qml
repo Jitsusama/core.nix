@@ -6,7 +6,12 @@
 // all the time judged, a turn that held it being no shorter, and says the
 // turn running; the timer after it runs in a later turn, by when the loop's
 // own source has ended the first and kept it, and says it again from what is
-// kept, the turn then running lying wholly past the span asked of. The
+// kept, the turn then running lying wholly past the span asked of. Between
+// the two, what a kept opening's fill asks of the loop (launcher/WakeTurns.js's
+// turnHeld, Launcher.qml's fillDue) is asked of the real one: the turn that
+// held the thread says it has, and a wait of no interval begun in it ends
+// in a later turn, the first by then ended and kept, where every turn named
+// from then on began after the first ended. The
 // plugin is made as this is loaded, as the shell makes it, since it hears
 // of no turn that began before it was. It exits 0 once both hold, and
 // otherwise 1, saying which didn't.
@@ -14,6 +19,7 @@ import Quickshell
 import QtQuick
 import KeyTimes
 import "Thread.js" as Thread
+import "WakeTurns.js" as WakeTurns
 import "Expect.js" as Expect
 
 ShellRoot {
@@ -56,6 +62,27 @@ ShellRoot {
             const running = root.said();
             Expect.expect("the turn that holds the thread now is said as one turn, as it runs",
                 root.oneTurn(running), running);
+            const held = WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));
+            Expect.expect("asked from now on, the loop names the turn running, held as long as"
+                + " the thread was", held >= root.holds, held);
+            soon.start();
+        })
+    }
+    // A wait of no interval, as the fill's is (Launcher.qml's fillTurn).
+    WallTimer {
+        id: soon
+
+        interval: 0
+        onTriggered: root.stage(() => {
+            const first = KeyTimes.heldTurns(root.from, root.to);
+            const again = KeyTimes.heldTurns(root.from, root.to);
+            Expect.expect("a wait of no interval begun in a turn ends in a later one, the"
+                + " first ended by then: asked twice, it ended when it ended",
+                first.length === 1 && again.length === 1 && first[0][1] === again[0][1],
+                JSON.stringify([first, again]));
+            const since = KeyTimes.heldTurns(KeyTimes.now(), Infinity);
+            Expect.expect("and every turn named from then on began after the first ended",
+                since.every(turn => turn[0] >= root.to), JSON.stringify([since, root.to]));
             later.start();
         })
     }

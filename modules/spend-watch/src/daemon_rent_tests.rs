@@ -13,7 +13,7 @@ use std::os::unix::fs::MetadataExt;
 const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
 
 /// A desktop no notice is given to.
-struct Quiet;
+pub(super) struct Quiet;
 
 impl Desk for Quiet {
     fn show(&mut self, _: &str, _: &str, _: bool) -> Result<u32, String> {
@@ -28,7 +28,7 @@ impl Desk for Quiet {
 }
 
 /// A config of folders under `dir`, with `rent` where it's given.
-fn config_at(dir: &std::path::Path, rent: Value) -> Config {
+pub(super) fn config_at(dir: &std::path::Path, rent: Value) -> Config {
     let mut config = json!({
         "sessions": dir.join("sessions"), "runs": dir.join("runs"),
         "registry": dir.join("registry"), "quests": dir.join("quests"),
@@ -42,7 +42,7 @@ fn config_at(dir: &std::path::Path, rent: Value) -> Config {
 }
 
 /// What the file `name` written under `dir`'s runtime folder holds.
-fn file_written(dir: &std::path::Path, name: &str) -> Value {
+pub(super) fn file_written(dir: &std::path::Path, name: &str) -> Value {
     let text =
         std::fs::read_to_string(dir.join("runtime").join(name)).expect("the file is written");
     serde_json::from_str(&text).expect("the file is JSON")

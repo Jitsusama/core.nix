@@ -43,6 +43,7 @@ import {
 	type GatewayKey,
 	gatewayKey,
 	NO_TOKEN_COMMAND,
+	type ToldCommand,
 } from "./gateway-key.ts";
 
 /** The config file's section the host reads. */
@@ -221,7 +222,41 @@ export function commandSaid(
 	const why = untold ?? NO_TOKEN_COMMAND;
 	return inherited
 		? `The host's key comes from its environment and is never renewed; no launcher's command would resolve another, since ${why} (${path}).`
-		: `The host can resolve no key: its environment holds none and ${why} (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words, and the host restarts.`;
+		: `The host can resolve no key: its environment holds none and ${why} (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it again at each request until then, and needs no restart.`;
+}
+
+/**
+ * What a host says once, of each command it was told after it
+ * started: its `program` and how many words come `after` it, never
+ * the words, so a command changed in its words alone is said again
+ * wherever their count moves.
+ */
+export function commandToldLate(
+	program: string,
+	after: number,
+	path: string,
+): string {
+	const words =
+		after === 0
+			? "alone"
+			: `and ${after} ${after === 1 ? "word" : "words"} after it`;
+	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program} ${words}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+}
+
+/**
+ * What the home folder's own config `own` tells of the launcher's
+ * command: the command, or why none is told where it tried to name
+ * one.
+ */
+function toldBy(own: ConfigLoadResult): ToldCommand {
+	const command = settledTokenCommand(own);
+	const untold = strayed(own)
+		? STRAYED
+		: command.unread && whyNoTokenCommand(command.unread);
+	return {
+		...(command.value === undefined ? {} : { command: command.value }),
+		...(untold ? { untold } : {}),
+	};
 }
 
 /** Read the host's settings from the package's config file at `path`. */
@@ -276,7 +311,10 @@ export interface HostStart {
  * each take their part from this one reading, so none can go by a name
  * the others weren't told. The command the key is resolved by is read
  * beside it, from the home folder's own config, and said on a line of
- * its own.
+ * its own. A host told none reads that config again at each request
+ * its key is resolved for, until a command it is told prints a key,
+ * and again once the gateway refuses that key, and says each command
+ * it is so told once, by its program and the count of its words.
  */
 export async function hostStart(options: {
 	readonly env: NodeJS.ProcessEnv;
@@ -292,18 +330,32 @@ export async function hostStart(options: {
 	const settings = hostSettingsIn(loaded, report);
 	report(variablesSaid(settings, keyVariablesOf(settings.keyVariables), path));
 	const { keyVariables, collectWhenQuiet, launchSettingsVariable } = settings;
-	const own = ownConfig(options.home ?? env.HOME ?? homedir());
-	const command = settledTokenCommand(own);
-	const untold = strayed(own)
-		? STRAYED
-		: command.unread && whyNoTokenCommand(command.unread);
+	const home = options.home ?? env.HOME ?? homedir();
+	const own = ownConfig(home);
+	const told = toldBy(own);
+	/** The line last said of a command told late, so each is said once. */
+	let saidLate: string | undefined;
 	const key = gatewayKey({
 		env,
 		keyVariables,
-		...(command.value === undefined ? {} : { tokenCommand: command.value }),
-		...(untold === undefined ? {} : { untold }),
+		...(told.command === undefined ? {} : { tokenCommand: told.command }),
+		...(told.untold === undefined ? {} : { untold: told.untold }),
+		toldNow: () => {
+			const again = ownConfig(home);
+			const now = toldBy(again);
+			const [program, ...words] = now.command ?? [];
+			const said =
+				program === undefined
+					? undefined
+					: commandToldLate(program, words.length, again.path);
+			if (said !== undefined && said !== saidLate) {
+				saidLate = said;
+				report(said);
+			}
+			return now;
+		},
 	});
-	report(commandSaid(command.value?.[0], untold, key.inherited, own.path));
+	report(commandSaid(told.command?.[0], told.untold, key.inherited, own.path));
 	return {
 		settings,
 		service: { keyVariables },

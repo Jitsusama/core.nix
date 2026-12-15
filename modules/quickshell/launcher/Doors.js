@@ -33,6 +33,59 @@ function hereOf(rows) {
         && Number(row.held.cells ?? 0) > 0) ?? null;
 }
 
+// Whether a network's `row` as served says its cells all rest: it says
+// when it was last heard from, or nothing, and never a tally of them
+// (networks_place.rs's row). Read from the row, not from the place that
+// served it: the fold of those at rest also holds a moving network that
+// Networks' fifty rows had no room for.
+function rests(row) {
+    return (row?.side ?? []).every(item => item?.said === undefined);
+}
+
+// How many of a walk's `trail`, its steps' steady ids from home, the
+// `steps` held already stand on, counted from home: a door pressed inside
+// Agents walks on from there, so nothing above where the two part ways
+// is made again. None where he stands elsewhere, the walk then from home.
+// The last one kept must offer the trail's next as it stands
+// (`offers`, of a step and an id), since its rows are those made when it
+// was stepped into: where it doesn't, the walk goes on from the step
+// above it, which makes it anew.
+function along(steps, trail, offers) {
+    let kept = 0;
+    while (kept < steps.length && kept < trail.length && stoodOn(steps[kept]) === trail[kept]) {
+        kept += 1;
+    }
+    while (kept > 0 && kept < trail.length && !offers(steps[kept - 1], trail[kept])) {
+        kept -= 1;
+    }
+    return kept;
+}
+
+// The steady id a held `step` stands on: its own, or its collection's
+// where the place was opened straight into, as Agents is by its chord.
+// That step's row is the collection itself with no key, and its own key
+// is whatever was selected where it opened (the launcher's placeStep),
+// so its key says nothing of where it stands.
+function stoodOn(step) {
+    const place = step?.row?.from?.settings?.name;
+    if (place && (step.row.key ?? "") === "") {
+        return `collection:${place}`;
+    }
+    return step?.key ?? "";
+}
+
+// Whether an act that keeps the launcher only goes somewhere: a row that
+// lands where it leads, or a door gone through, which says so. A row
+// lands by saying `lands` itself, as a door's row, a cell found and the
+// find's rows that step into a part or a thing's acts do, each a walk
+// and nothing more; the launcher's own lands(), which reads whether
+// Return lands on a row, is no part of this. It changed no row, so the
+// launcher shows nothing again for it, as it does after an act that may
+// have.
+function goesOnly(row) {
+    return row?.lands === true || row?.through === true;
+}
+
 // A host's own `rows` with its `door` after them, or as they are where
 // there's none. The door comes last so the rows above it keep their
 // places when it joins a moment after them.
