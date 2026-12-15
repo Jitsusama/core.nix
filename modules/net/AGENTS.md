@@ -748,18 +748,26 @@ whose pages didn't answer, when they're no more than five minutes apart
 by the wall clock; more, as a suspend, a boot or a long stop leave,
 pauses it, so its hour is of rounds the reader made, not time it slept
 through, and a laptop that sleeps between sittings goes on with it. A
-round is at home where the kernel's routes reach the address with no
-gateway between (`/proc/self/net/route`); one away, where pages go
-unanswered as surely, pauses the count too, and its report gives none,
-so net says nothing of a round made before the network is up. A round
+round is at home where the narrowest of the kernel's routes holding the
+address (`/proc/self/net/route`) reaches it directly over a wired or
+Wi-Fi link (the link's `type` in `/sys/class/net`), read before and
+after the round, not through a gateway, a tunnel, a modem, a default, a
+refusal or a route to nowhere; one away, where pages go unanswered as surely, pauses the
+count too, and its report gives none, so net says nothing of a round
+made before the network is up. Where rounds are made goes to the journal
+as the reader starts and at each change. Routes or a link kind it can't
+read, or an address that isn't IPv4, count as home, as every round did
+before, and the journal says so. A round
 at home with a stranger at the address more than five minutes after
 the last whose pages didn't answer ends the count; sooner, it neither
 adds nor ends it. The file is written as a silence begins, changes kind
 or ends, each two and a half minutes while rounds at home are heard,
 at a restart's first round, and once an hour while the switch answers:
-a restart within five minutes of the last heard round goes on with all
-of the count, a later one loses at most two and a half minutes of it,
-and a restart says its last answer within the hour. A file from a
+a restart within two and a half minutes of the last heard round goes on
+with all of the count, a later one loses at most two and a half minutes
+of it, and a restart says its last answer within the hour. Each write
+goes onto the disk before it's taken as made, since a power cut just
+after one that didn't could leave the one file empty. A file from a
 reader before the count begins it anew once.
 A change is journalled once, so a silence that stays goes unsaid after
 its first round, as it did from 9 to 15 Dec while the switch's pages

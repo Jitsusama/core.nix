@@ -35,7 +35,9 @@
   window's own with one record of how that window stands, told to each watch as it changes,
   shows a cell asked for there by a process that runs for no pi session, refuses one a
   session's command asked, or that such a command started with the session's names taken
-  off, and stays where it was,
+  off while that command still runs, and stays where it was, refuses an address longer than
+  a cell's, one show more than the eight it holds unanswered and an ask it lets go unheard,
+  each at once and by a code of its own,
   and refuses a name no cell or several answer to,
   a node that isn't answering or says nothing, and a line with no terminal
 ''
