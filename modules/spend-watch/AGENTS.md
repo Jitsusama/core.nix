@@ -733,7 +733,9 @@ feed speaks.
   inside a step, so one step longer than a reader's two minutes of
   silence still shows the watch as stopped until it ends. A pass's own
   status is stamped as it is written, not as the pass began, and none
-  is said again once no pass has worked for eleven minutes. Every pi
+  is said again, between passes or inside one, once no pass has worked
+  for eleven minutes: a pass counts as having worked from when it
+  writes its own status. Every pi
   session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's
