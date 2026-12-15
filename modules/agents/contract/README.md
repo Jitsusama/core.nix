@@ -933,10 +933,11 @@ list, or any machine there is one rent lists as stopped or with a rate
 that doesn't read, the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
-and a lent machine is in the fold. That mark gives way first when the
+and a lent machine, or one that rent last listed, is in the fold. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
 alone it would read as the fold unread. Where no rent is held, or none
-there is lent while rent is unread, or the sum comes to nothing,
+there is lent or was listed while rent is unread, or the sum comes to
+nothing,
 nothing stands there. No
 machine in the fold is one the node
 says is out of reach, stopped or released, so of one the last sample
@@ -1236,7 +1237,8 @@ said on its own row.
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, or a
+Machines is unread, the node away or yet to say a machine, or Cells or
+Carried is, its own watch yet to answer, or a
 cadence on this machine hasn't said both its headlines, or a source of
 Asked For is here and unread, and no check is ill, it says "…":
 nothing ill is then not all well, and the top's row wears Health's
