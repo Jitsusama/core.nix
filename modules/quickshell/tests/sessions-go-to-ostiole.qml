@@ -20,7 +20,10 @@ pragma ComponentBehavior: Bound
 // whose own window is still open has that raised and no ostiole, and one
 // whose window niri no longer lists its ostiole; a wake answered too
 // late, or after the focus moved, opens its ostiole without the focus,
-// said to the journal; one refused opens none and keeps the window asked
+// said to the journal, or leaves one already on the cell unraised, while
+// a layer giving the keys back to the window they were in moves nothing;
+// one the node tells of running before it answers still opens no window
+// of its own; one refused opens none and keeps the window asked
 // for before; a press on a cell that wakes another going by its address
 // shows the one pressed; one whose Ostiole went between the press and the
 // answer opens its own window, never its address as a program; and one
@@ -145,8 +148,12 @@ ShellRoot {
             Object.assign(GoToCases.napping(here, "s-stale-own", "NAPSTALE"),
                 { window: { app_id: "pi-session.78" } }),
             GoToCases.held(here, "s-other", "OTHERHELD"),
-            root.again("s-nap-other", "NAPOTHER", { told: undefined }, ["OTHERHELD"])
-                .changed[0],
+            Object.assign(GoToCases.napping(here, "s-nap-other", "NAPOTHER"),
+                { presence: { session: "s-nap-other", addresses: ["NAPOTHER", "OTHERHELD"],
+                    state: "parked" } }),
+            GoToCases.napping(here, "s-layer", "NAPLAYER"),
+            GoToCases.napping(here, "s-listed", "NAPLISTED"),
+            GoToCases.napping(here, "s-early", "NAPEARLY"),
             GoToCases.napping(here, "s-nap-own", "NAPOWN"),
             GoToCases.napping(here, "s-plain", "NAPPLAIN"),
             Object.assign(GoToCases.away(here, "s-wordless", "WORDLESS"), { attach: [] }),
@@ -231,8 +238,8 @@ ShellRoot {
             ends: (raised, spawned, named) => root.opened("NAPSLOW", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPSLOW")?.presence?.title === "again"
-                && root.journal("NAPSLOW") === "opened an ostiole on NAPSLOW, held here, "
-                + "left where it opened: its wake answered 0 s after the press"
+                && new RegExp("^opened an ostiole on NAPSLOW, held here, left where it opened: "
+                    + "its wake answered \\d+ s after the press$").test(root.journal("NAPSLOW"))
                 && root.woke(["NAPSHOWN", "NAPWINDOW", "NAPSTALE", "NAPSLOW"]) },
         { address: "NAPMOVED",
             path: "a cell parked here, the focus moved before its wake was answered",
@@ -241,10 +248,10 @@ ShellRoot {
                 node.after = { NAPMOVED: root.again("s-moved", "NAPMOVED") };
             },
             then: () => {
-                Niri.focused = 52;
+                Niri.current = 52;
             },
             clears: () => {
-                Niri.focused = null;
+                Niri.current = null;
             },
             ends: (raised, spawned, named) => root.opened("NAPMOVED", raised, spawned, named)
                 && root.behind(spawned, named)
@@ -346,7 +353,59 @@ ShellRoot {
                 && spawned[0].endsWith(" harbour s-gone") && !Sessions.aPortalsName(named[0])
                 && raised.length === 0
                 && Sessions.parkedAs("NAPGONE")?.presence?.title === "again"
-                && node.steers.length === 9 && node.steers[8] === "NAPGONE wake" }
+                && node.steers.length === 9 && node.steers[8] === "NAPGONE wake",
+            clears: () => {
+                Sessions.portalWords = root.entry;
+            } },
+        { address: "NAPLAYER",
+            path: "a cell parked here, pressed while a layer had the keys it then gave back",
+            wakes: true,
+            sets: () => {
+                node.after = { NAPLAYER: root.again("s-layer", "NAPLAYER") };
+            },
+            then: () => {
+                Niri.focused = 90;
+            },
+            clears: () => {
+                Niri.focused = null;
+            },
+            ends: (raised, spawned, named) => root.opened("NAPLAYER", raised, spawned, named)
+                && !root.behind(spawned, named)
+                && Sessions.parkedAs("NAPLAYER")?.presence?.title === "again"
+                && node.steers.length === 10 && node.steers[9] === "NAPLAYER wake" },
+        { address: "NAPLISTED",
+            path: "a cell parked here with an ostiole on it, the focus moved before the answer",
+            wakes: true,
+            sets: () => {
+                root.lists(62, Sessions.portalNamed("NAPLISTED"));
+                node.after = { NAPLISTED: root.again("s-listed", "NAPLISTED") };
+            },
+            then: () => {
+                Niri.current = 52;
+            },
+            clears: () => {
+                Niri.current = null;
+            },
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && Sessions.parkedAs("NAPLISTED")?.presence?.title === "again"
+                && root.journal("NAPLISTED") === "left the ostiole opened on NAPLISTED where "
+                + "it is, window 62: the focus moved since the press"
+                && node.steers.length === 11 && node.steers[10] === "NAPLISTED wake" },
+        { address: "NAPEARLY",
+            path: "a cell parked here that the node tells of running before it answers the wake",
+            wakes: true,
+            sets: () => {
+                root.slept("s-early");
+                const runs = fields => ({ changed: [Object.assign(GoToCases.held(
+                    Sessions.machine, "s-early", "NAPEARLY"), fields)] });
+                node.before = { NAPEARLY: runs({ told: "0000000000000001" }) };
+                node.after = { NAPEARLY: runs({ told: "0000000000000002", presence: {
+                    session: "s-early", addresses: ["NAPEARLY"], title: "again" } }) };
+            },
+            ends: (raised, spawned, named) => root.opened("NAPEARLY", raised, spawned, named)
+                && !root.behind(spawned, named)
+                && root.find("NAPEARLY")?.presence?.title === "again"
+                && node.steers.length === 12 && node.steers[11] === "NAPEARLY wake" }
     ]
     property int step: -1
     // How much niri had been asked as the step's Go To was pressed, and
