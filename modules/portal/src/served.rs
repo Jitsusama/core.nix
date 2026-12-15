@@ -350,11 +350,17 @@ impl Served {
 
 impl Drop for Served {
     fn drop(&mut self) {
+        // What it held back is counted by the next line of its kind,
+        // which a window that ends never says: it says how many.
+        let unsaid = self.pace.unsaid();
+        if unsaid > 0 {
+            self.journal.unsaid(unsaid);
+        }
         // What answers a caller it already heard outlives the
         // window by as long as the process takes to end: it holds
         // no record from here, and each watch is sent so. A watch
-        // may not have read it before the process ends: the end of
-        // its connection is what it is sure of (the contract page).
+        // may not have read it before the process ends: it learns
+        // the window is gone at its socket (the contract page).
         if let Some(shared) = &self.shared {
             shared.change(Vec::new(), json!({}));
         }

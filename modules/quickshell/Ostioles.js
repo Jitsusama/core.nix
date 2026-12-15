@@ -79,6 +79,39 @@ function usedSince(records, at) {
         && Number.isFinite(one.touched) && one.touched > second);
 }
 
+// How long his keys and pointer go unused before the shell is told they
+// are still (Still.qml's monitor of a second): a stretch of use is told
+// ended that long after its last key.
+const STILL_AFTER = 1000;
+// How long after a press a key is taken for the press's own: the key he
+// pressed with is let go inside it, and read as one since, every start
+// he pressed came up behind him.
+const PRESS_LETS_GO = 500;
+
+// His keys and pointer as the shell is told of them at `now`, after
+// `before`: in use, the stretch he is in begun then (`came`), or still,
+// the stretch before ended a monitor's wait ago (`went`).
+function touched(before, inUse, now) {
+    return inUse
+        ? { inUse, came: now, went: before.went }
+        : { inUse, came: before.came, went: now - STILL_AFTER };
+}
+
+// Whether a key or the pointer of his came since `at`, a press of his,
+// as far as `touch` tells at `now`, in whatever window: an ostiole's
+// list says nothing of a browser or an editor he types on in, and the
+// focus nothing of keys that stay where they were (a council,
+// 2026-12-15). Still, the last came as the stretch before ended. In
+// use, one came inside the monitor's wait before now, and where that
+// reaches back to the press it may be the press's own, so it counts
+// only once the stretch began after the press or has outlasted it: a
+// session shown within a moment of its press is raised, and one who
+// types on is caught from then.
+function touchedSince(touch, at, now) {
+    const last = touch.inUse ? Math.max(touch.came, now - STILL_AFTER) : touch.went;
+    return last > at + PRESS_LETS_GO;
+}
+
 // What an answer of the one address holds in a list's place: "" for one
 // that lists, and for no answer at all, else its error's code, as a daemon
 // answers an ask it doesn't take (docs/daemons.md), or "no list". An error

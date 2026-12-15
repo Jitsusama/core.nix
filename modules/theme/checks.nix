@@ -150,6 +150,8 @@ let
     "blinking"
     "curled"
     "earFlick"
+    "eyeing"
+    "eyeingSwish"
     "falling"
     "grooming"
     "halfTurned"

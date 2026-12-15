@@ -666,8 +666,14 @@ impl<Out: Write> Window<Out> {
     /// shown before it, or else the first of the others, and never
     /// one whose join ended by itself under this window.
     pub(super) fn other_buffer(&self) -> Option<Cell> {
+        self.buffer_past(&[])
+    }
+
+    /// That buffer, leaving out each of `shut`.
+    fn buffer_past(&self, shut: &[String]) -> Option<Cell> {
         let lapsed = |cell: &Cell| self.rejoins.fell(&cell.address).is_some();
-        let other = |cell: &Cell| cell.address != self.cell.address && !lapsed(cell);
+        let open = |cell: &Cell| !lapsed(cell) && !shut.contains(&cell.address);
+        let other = |cell: &Cell| cell.address != self.cell.address && open(cell);
         let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
         let before = self.before.as_ref().filter(listed);
         let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
@@ -705,6 +711,26 @@ impl<Out: Write> Window<Out> {
         self.gone = Some((went, says));
         self.ask_to_open(other, By::Back);
         None
+    }
+
+    /// Turns the window on to its next buffer where the cell it was
+    /// opening in place of a session that ended couldn't be joined:
+    /// the buffer of the turn itself, or a cell an ask from outside
+    /// named in that turn. One that couldn't be opened is turned to
+    /// no more, and with none left the window ends as its join did.
+    /// The line keeps `cant`, what it said of the one that couldn't.
+    /// One ask for a cell with nothing to join closed a window and
+    /// its buffers (read in the source, 2026-12-15).
+    pub(super) fn turns_on(&mut self, cant: &str) {
+        let next = self.gone.as_ref().and(self.buffer_past(&self.shut));
+        let Some(next) = next else {
+            return;
+        };
+        let opening = format!("opening {}", cut(&next.name, NAMED));
+        self.ask_to_open(next, By::Back);
+        if self.opening.is_some() {
+            self.modes.stand(&[cant, &opening, "Esc leaves it"]);
+        }
     }
 
     /// Says a note on the line and leaves the keys whose they are.

@@ -25,3 +25,8 @@ showed ROWGONE in no ostiole, for its row's Reopen: nothing answers at the one a
 showed ROWABSENT in no ostiole, for its row's Reopen: nothing answers at the one address
 showed ROWREFUSING in no ostiole, for its row's Reopen: nothing answers at the one address
 s-never, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time
+found ROWAHEAD in the ostiole in window 50 and left it where it is, for its row's Reopen: the focus moved since the press
+found ROWOWN in a window of its own and left it where it is, for its row's Reopen: the focus moved since the press
+showed ROWKEYED in no ostiole, for its row's Reopen: his keys or pointer were used since the press
+showed ROWSHOWING in the ostiole in window 51 and left it where it is, for its row's Reopen: his keys or pointer were used since the press
+showed ROWAWAY in no ostiole, for its row's Reopen: those open were never listed

@@ -32,6 +32,17 @@ The tests of what a machine says of itself past those in
   a flattened field and an enum tagged from within. A word a reader
   hands in pieces is read as the word it is.
   One past reading costs a line held whole before it is read.
+- `hears_a_word_of_any_shape.rs`: how a word another node said is
+  read whatever its shape. A word shaped as the map `serde_json`
+  hands a word's text under is the object it looks like: none said
+  and the record kept, from text and under each reader that holds
+  the record whole first; the text under that name is never read as
+  the word; such a map within a word costs the word nothing. A word
+  handed in pieces is the value it is, whole, and the reader asks
+  its word under that name. A word past reading under each key this
+  reader reads costs a record read from text only itself, and a
+  state or a holding that came so is told to the log as null or past
+  reading.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from. A measure says the commit
   the build its profile names says and the second the profile was

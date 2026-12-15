@@ -44,10 +44,10 @@
 # has no map.
 #
 # disk/ accounts for every gigabyte on a disk, watched live from the
-# disk-account daemon (modules/disk-guard/site). Its mount, row and feed are
-# declared in disk.nix, which this imports, on every machine that imports
-# the sites, as the network page's are here: one where the daemon's socket
-# isn't there has the page all the same, and the page says so.
+# disk-account daemon (modules/disk-guard/site); home/ draws the house's own
+# devices from net (modules/net/home-site). disk.nix and house.nix, which
+# this imports, declare each one's mount and row on every machine that
+# imports the sites, as the network page's are here.
 #
 # code/ draws every repository on the disk, watched live from the repos
 # daemon (modules/repos), and the cells at work in them from the node. Its
@@ -341,11 +341,11 @@ let
   );
 in
 {
-  # Every live site wears the theme's web kit, and the disk's page is
-  # declared in a file of its own.
+  # Every site wears the web kit; the disk's and the house's pages have files of their own.
   imports = [
     ../theme/home.nix
     ./disk.nix
+    ./house.nix
   ];
 
   options.jitsusama.local-sites.address = lib.mkOption {

@@ -18,6 +18,7 @@
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
+import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
@@ -28,7 +29,7 @@ import { Hearing, heeding } from "./hearing.ts";
 import { type AWAY, KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
-import { agesAgain, element, pointed, pressed, write } from "./page.ts";
+import { agesAgain, element, write } from "./page.ts";
 import { finding, footOf, saidInside, Standings } from "./standing.ts";
 import { type House, houseOf } from "./storeys.ts";
 import { following, opening } from "./where.ts";
@@ -309,6 +310,7 @@ const actions: Actions = {
   "-": minus([seeking, letGo], [() => walk.path.length > 0, () => walk.stepOut()]),
   ArrowLeft: stepOut,
   Escape: stepOut,
+  c: () => walk.way("c"),
   m: () => walk.way("m"),
   o: () => walk.way("o"),
   "/": startFinding,

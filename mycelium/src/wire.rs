@@ -31,7 +31,7 @@ pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod bid;
-pub use bid::Bid;
+pub use bid::{Bid, Bidden};
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod fork;
@@ -639,13 +639,13 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
-    /// Keep what the person bids of a post in their name on a change,
-    /// as a surface the node proves asks it; answered the bidding as
-    /// kept ([`Response::Bidding`]), and refused where none is proved.
+    /// Keep what the person bids on a change, as a surface the node
+    /// proves asks it ([`Bid`]); answered [`Response::Bidding`].
     Bid(Bid),
-    /// Keep what the person arranges with an author for a repository,
-    /// as a surface the node proves asks it; answered the arrangement
-    /// as kept ([`Response::Arrangement`]).
+    /// Keep a bidding a link of this node's heard, as [`Bidden`] says.
+    Bidden(Bidden),
+    /// Keep what the person arranges with an author, as a surface the
+    /// node proves asks it ([`Arrange`]); answered [`Response::Arrangement`].
     Arrange(Arrange),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes

@@ -3,16 +3,23 @@
  * machine's config names is run as it is written, by no shell, and one
  * that ends badly without a word says its program and the setting that
  * names it, never its other words. Each case starts a program, so the
- * file runs alone (vitest.config.ts, PROCESS_TESTS).
+ * file runs alone (vitest.config.ts, PROCESS_TESTS), and the one case
+ * of a host's start that needs a command to print is held here too.
  */
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	gatewayKey,
 	type ToldCommand,
 } from "../../../host/service/gateway-key.ts";
+import {
+	commandToldLate,
+	hostStart,
+	keyRefusedLate,
+} from "../../../host/service/settings.ts";
 
 describe("the host's key, resolved by the launcher's command", () => {
 	let dir: string;
@@ -96,6 +103,19 @@ describe("the host's key, resolved by the launcher's command", () => {
 		);
 		const failed = await failureOf(key);
 		expect(failed).not.toContain("osprey@shoal");
+		expect(failed).toContain(
+			"names, ended 2 and its last line is kept from here, since it runs long, isn't plain or says the command's words back; run it by hand as the host's user to see",
+		);
+	});
+
+	// A command of its program and one word says itself back only
+	// whole, from the program's own name on.
+	it("keeps back a last line that says a command of two words back whole", async () => {
+		const key = await keyBy(
+			'import { basename } from "node:path";\nconsole.error("usage: " + basename(process.execPath) + " " + process.argv[1]);\nprocess.exit(2);\n',
+		);
+		const failed = await failureOf(key);
+		expect(failed).not.toContain("print-key.mjs");
 		expect(failed).toContain(
 			"names, ended 2 and its last line is kept from here, since it runs long, isn't plain or says the command's words back; run it by hand as the host's user to see",
 		);
@@ -220,24 +240,30 @@ describe("the host's key, resolved by the launcher's command", () => {
 	// A command told after the start is read again until it prints a
 	// key, so one named wrongly is mended in the config alone. What it
 	// prints is no key until the gateway takes it: one that printed
-	// something else is kept only until the gateway refuses that, and
-	// the config is asked again then.
+	// one word of something else is kept only until the gateway
+	// refuses that, and the config is asked again then. One that
+	// printed its usage is never kept: no gateway would be asked.
 	it("asks for a command told late at each resolve until one prints, keeps that one, and asks again once the gateway refuses what it printed", async () => {
 		const program = join(dir, "print-key.mjs");
 		await writeFile(program, 'console.log("the-key");\n');
-		const wrong = join(dir, "print-usage.mjs");
-		await writeFile(wrong, 'console.log("usage: skiff print-key");\n');
+		const usage = join(dir, "print-usage.mjs");
+		await writeFile(usage, 'console.log("usage: skiff print-key");\n');
+		const wrong = join(dir, "print-other.mjs");
+		await writeFile(wrong, 'console.log("not-the-key");\n');
 		const tellings: ToldCommand[] = [
 			{},
 			{ command: [join(dir, "never-there")] },
+			{ command: [process.execPath, usage] },
 			{ command: [process.execPath, wrong] },
 			{ command: [process.execPath, program] },
 		];
 		let asked = 0;
+		let letGo = 0;
 		const key = gatewayKey({
 			env: {},
 			stampFile: join(dir, "expires_at"),
 			toldNow: () => tellings[asked++] ?? { command: [join(dir, "osprey")] },
+			refusedLate: () => letGo++,
 		});
 
 		expect(await failureOf(key)).toContain(
@@ -246,13 +272,22 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(await failureOf(key)).toContain(
 			"wasn't found by the host; mend the program's name there, which the host reads at its next request and needs no restart for, or mend the host's PATH and restart the host",
 		);
-		expect(await key.current()).toBe("usage: skiff print-key");
+		expect(
+			await failureOf(key),
+			"a command that printed its usage is told so and not kept",
+		).toContain(
+			"names, printed more than a key, which is one word of plain characters, and said nothing of why; run it by hand as the host's user to see",
+		);
+		expect(await key.current()).toBe("not-the-key");
 		expect(
 			await key.current(),
 			"the command that printed is kept while nothing refuses it",
-		).toBe("usage: skiff print-key");
-		expect(asked).toBe(3);
+		).toBe("not-the-key");
+		expect(asked).toBe(4);
+		expect(letGo, "nothing is let go while nothing refuses").toBe(0);
 		key.refused();
+		key.refused();
+		expect(letGo, "a command is let go once, however many refuse").toBe(1);
 		expect(
 			await key.current(),
 			"the config is asked again once the gateway refuses what was printed",
@@ -260,7 +295,129 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(await key.current(), "and the command it then tells is kept").toBe(
 			"the-key",
 		);
-		expect(asked).toBe(4);
+		expect(asked).toBe(5);
+	});
+
+	// The key a refusal names was the kept command's, whichever run of
+	// it is under way: that run ending must not keep the command on.
+	it("lets a command told late go where the gateway refuses its key while it runs again", async () => {
+		const started = join(dir, "started");
+		const go = join(dir, "go");
+		const held = join(dir, "print-when-told.mjs");
+		await writeFile(
+			held,
+			'import { existsSync, writeFileSync } from "node:fs";\nconst [started, go] = process.argv.slice(2);\nwriteFileSync(started, "");\nconst wait = setInterval(() => {\n\tif (!existsSync(go)) return;\n\tclearInterval(wait);\n\tconsole.log("held-key");\n}, 20);\n',
+		);
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, 'console.log("the-key");\n');
+		const tellings: ToldCommand[] = [
+			{ command: [process.execPath, held, started, go] },
+			{ command: [process.execPath, program] },
+		];
+		let asked = 0;
+		const key = gatewayKey({
+			env: {},
+			stampFile: join(dir, "expires_at"),
+			toldNow: () => tellings[asked++] ?? { command: [join(dir, "osprey")] },
+		});
+		await writeFile(go, "");
+		expect(await key.current()).toBe("held-key");
+		await rm(go);
+		await rm(started);
+
+		const again = key.current();
+		await vi.waitFor(() => {
+			expect(existsSync(started), "the kept command runs again").toBe(true);
+		});
+		key.refused();
+		await writeFile(go, "");
+
+		expect(await again, "the run under way ends as it would").toBe("held-key");
+		expect(asked, "that run asked the config for nothing").toBe(1);
+		expect(
+			await key.current(),
+			"the config is asked at the next resolve, the refusal not lost",
+		).toBe("the-key");
+		expect(asked).toBe(2);
+	});
+
+	// A refusal may be the gateway's of a key grown old, the command
+	// right all along. The config asked then may tell none, as one
+	// being rewritten does: that request fails, saying the config is
+	// read at the next, and the next resolves.
+	it("fails one request where the config tells no command after a refusal, and reads it again at the next", async () => {
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, 'console.log("the-key");\n');
+		const tellings: ToldCommand[] = [
+			{ command: [process.execPath, program] },
+			{},
+			{ command: [process.execPath, program] },
+		];
+		let asked = 0;
+		const key = gatewayKey({
+			env: {},
+			stampFile: join(dir, "expires_at"),
+			toldNow: () => tellings[asked++] ?? { command: [join(dir, "osprey")] },
+		});
+		expect(await key.current()).toBe("the-key");
+		key.refused();
+
+		expect(await failureOf(key)).toContain(
+			"as the list of its words, the host reads it at its next request",
+		);
+		expect(await key.current()).toBe("the-key");
+		expect(asked).toBe(3);
+	});
+
+	// The journal is the one record of which command a key comes from.
+	// It says each refusal that lets a command go and the command read
+	// after it, changed or not; a command changed in one word is the
+	// same line, since the journal holds no word of it.
+	it("says in the host's journal each refusal of a late-told command's key, and the command read after it", async () => {
+		const path = join(
+			dir,
+			".config",
+			"pi",
+			"agentic-harness.pi",
+			"config.json",
+		);
+		await mkdir(dirname(path), { recursive: true });
+		const written = (tokenCommand?: readonly string[]) =>
+			writeFile(
+				path,
+				JSON.stringify({
+					version: 1,
+					sections: tokenCommand ? { workplace: { tokenCommand } } : {},
+				}),
+			);
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, 'console.log("the-key");\n');
+		const wrong = join(dir, "print-other.mjs");
+		await writeFile(wrong, 'console.log("not-the-key");\n');
+		await written();
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path,
+		});
+		const key = start.engine.key;
+
+		await written([process.execPath, wrong]);
+		expect(await key.current()).toBe("not-the-key");
+		key.refused();
+		await written([process.execPath, program]);
+		expect(await key.current()).toBe("the-key");
+		key.refused();
+		expect(await key.current()).toBe("the-key");
+
+		const late = commandToldLate(process.execPath, 1, path);
+		const refused = keyRefusedLate(path);
+		expect(said.slice(2)).toEqual([late, refused, late, refused, late]);
+		expect(refused).toBe(
+			`The gateway refused the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there, with no restart.`,
+		);
+		expect(said.join("\n")).not.toContain("print-");
 	});
 
 	it("says a command told as the host started and not found waits for a restart", async () => {
@@ -280,7 +437,9 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(
 			await failureOf(key),
 			"a refusal sends such a host to its config for no other",
-		).toContain("and restart the host");
+		).toContain(
+			"wasn't found by the host; mend the program's name there or the host's PATH, and restart the host",
+		);
 	});
 
 	it("says the same of a command that ends well and prints no key", async () => {
@@ -289,4 +448,24 @@ describe("the host's key, resolved by the launcher's command", () => {
 			"names, printed no key and said nothing of why; run it by hand as the host's user to see",
 		);
 	});
+
+	// A request would carry such a print in a header its sender
+	// refuses before the gateway is asked: no refusal would come, and
+	// a command told late that printed it would be kept.
+	it.each([
+		["a blank inside", "usage: skiff print-key"],
+		["a second line", "skiff\\n  print-key"],
+		["an escape", "sk\\u001b[2Jiff"],
+		["a line separator", "sk\\u2028iff"],
+	])(
+		"takes for no key what a command prints with %s, and hands on none of it",
+		async (_what, printed) => {
+			const key = await keyBy(`console.log("${printed}");\n`);
+			const failed = await failureOf(key);
+			expect(failed).not.toContain("skiff");
+			expect(failed).toContain(
+				"names, printed more than a key, which is one word of plain characters, and said nothing of why; run it by hand as the host's user to see",
+			);
+		},
+	);
 });

@@ -328,6 +328,71 @@ fn two_asks_from_outside_as_the_window_turns_from_a_session_that_ended_leave_it_
     assert_eq!(on, "GATE01", "the buffer it came to");
 }
 
+// An ask's own open goes on in that turn too, to a cell that is
+// neither the one shown nor the buffer the window was turning to.
+#[test]
+fn an_open_an_ask_from_outside_began_as_the_window_turns_goes_on_to_its_own_cell() {
+    let mut opened = on_rooms_that_end_with(0);
+    super::super::naming::falls_a_fourth_time(&mut opened);
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn to the gate");
+    let answered = asks_outside(&mut opened, "NEARBY");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the lanes, asked for");
+    let answered = asks_outside(&mut opened, "ROOMS1");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    let kept = Some("NEARBY".to_owned());
+    assert_eq!(opened.window.opening, kept, "the open that keeps it");
+    let asked = "asked from outside";
+    let line = ["opening lanes Are Woven", asked, "Esc leaves it"];
+    notes(&opened, &line);
+    // The turn's own join answers late, of no cell it opens now.
+    let late = joins(&opened, "GATE01", "echo the gate again; sleep 30");
+    let ended = opened.window.hear(late).expect("it hears");
+    assert_eq!(ended, None, "the turn's late answer ended the window");
+    shows_the_cell(&opened, "ROOMS1");
+    notes(&opened, &line);
+    let joined = joins(&opened, "NEARBY", "echo at the lanes; sleep 30");
+    let ended = opened.window.hear(joined).expect("it hears");
+    assert_eq!(ended, None, "the cell asked for ended the window");
+    let (_, ended) = opened.until("at the lanes");
+    assert_eq!(ended, None, "the window ended on the cell asked for");
+    shows_the_cell(&opened, "NEARBY");
+}
+
+// One ask from outside ended the window in that turn too, where the
+// cell it named couldn't be joined: the ask had taken the turn's
+// open over, and nothing was left opening once it was refused.
+#[test]
+fn a_cell_asked_for_from_outside_that_can_t_be_joined_leaves_a_window_its_turn_to_another() {
+    let mut opened = on_rooms_that_end_with(0);
+    super::super::naming::falls_a_fourth_time(&mut opened);
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn to the gate");
+    let answered = asks_outside(&mut opened, "NEARBY");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the lanes, asked for");
+    assert_eq!(opened.asked(), ["join NEARBY"], "what the ask asked");
+    // The node holds nothing to join there: the window goes on to
+    // the gate, the buffer it was turning to, and says both.
+    let refused = refuses(&opened, "NEARBY");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a cell refused ended the window");
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn it goes on with");
+    let cant = "NEARBY has nothing to join";
+    notes(&opened, &[cant, "opening Gate on a Room", "Esc leaves it"]);
+    // Read by the terminal before the gate came.
+    let before = Instant::now();
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "the buffer it came to");
+    // It came by the window's own turn and no ask: what he typed
+    // as it came isn't kept from it, as an ask's cell would be.
+    opened.pressed_at(KeyCode::Char('i'), before);
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Cell, "an i typed as it came");
+}
+
 #[test]
 fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_answered() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));

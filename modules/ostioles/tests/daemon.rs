@@ -858,6 +858,56 @@ fn started_carrying_a_sessions_name_it_says_so_as_it_starts() {
         1,
         "what comes of it is said, and once"
     );
+    // Started by hand at its unit's address it took the socket's
+    // name, which its unit started again doesn't take back while this
+    // one runs; here it is at an address of the case's own.
+    assert_eq!(
+        running.told("; end it, process"),
+        1,
+        "one started by hand is told to end, which is what gives a name it took back"
+    );
+    assert_eq!(
+        running.told("where it was started at its unit's address, `systemctl --user stop"),
+        1,
+        "what its unit is to do is said only of one started at its unit's address"
+    );
+}
+
+#[test]
+fn handed_its_socket_carrying_a_sessions_name_it_says_how_the_name_is_taken_out() {
+    let (running, ()) = Running::through(
+        "carries-handed",
+        &[
+            "systemd-socket-activate",
+            "--listen={socket}",
+            "--setenv=PI_BASH_CALL=1",
+            // What a subagent runs carries more than the one name, and
+            // a service manager that took one in took each.
+            "--setenv=SUBAGENT_RUN_ID=7",
+        ],
+        |_| (),
+    );
+
+    // Its first ask starts it.
+    let _ = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    until(
+        "the journal was never told the daemon carries a session's name",
+        || running.told("it carries PI_BASH_CALL") > 0,
+    );
+    assert_eq!(
+        running.told("`systemctl --user unset-environment PI_BASH_CALL SUBAGENT_RUN_ID`"),
+        1,
+        "one its unit started is told the one command that takes out each name it carries"
+    );
+    assert_eq!(
+        running.told("; end it, process"),
+        0,
+        "one handed its socket holds no name it took, and is told to end all the same"
+    );
 }
 
 /// The page's examples, each an ask and what it is answered.
@@ -1227,6 +1277,13 @@ fn a_window_killed_as_it_holds_a_show_is_passed_over_for_the_next() {
         said["shown"]["window"],
         json!(earlier.key()),
         "a window killed as it held the show ended it, and another would have taken it: {said}"
+    );
+    // The one line that says a window took the show before the one
+    // that answered it, for whoever reads back why a window moved.
+    assert_eq!(
+        running.told("which hung up on it and has ended"),
+        1,
+        "the journal doesn't say the show was passed to a window that then ended"
     );
 }
 

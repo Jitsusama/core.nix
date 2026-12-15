@@ -56,6 +56,71 @@ fn a_crowded_machine_names_three_with_room_and_counts_the_rest() {
     );
 }
 
+/// What a machine is over is its node's words, however many its row
+/// carries, and the line goes whole to the card and into its owner's
+/// ask: the first three are said and the rest counted, as the
+/// machines with room are. Each word was cut to a name's length and
+/// their number to nothing (round 000490, F16; round 000494, F12).
+///
+/// A word is made sayable before it takes one of the three places:
+/// taken first, a word with no letter of a name filled a place with
+/// nothing and one said twice filled two, so a row's junk hid what
+/// the machine is over behind a count (round 000502, F2, F10, F16,
+/// F20). And a word is said by its first twelve letters, the longest
+/// a node says being six: at a name's length, three of them pushed
+/// what the line says of a stop past where its owner's ask is cut
+/// (F14).
+#[test]
+fn a_crowded_machine_says_three_things_it_is_over_and_counts_the_rest() {
+    let answer = |over: &[&str]| {
+        let over: Vec<_> = over.iter().map(|word| format!(r#""{word}""#)).collect();
+        format!(
+            r#"{{"Ok":{{"Machines":[
+                {{"name":"laptop","room":{{"over":[{}],"takes":{{"builds":0}}}}}},
+                {{"name":"mac","room":{{"over":[],"takes":{{"builds":10}}}}}}
+            ]}}}}"#,
+            over.join(",")
+        )
+    };
+    let behind = |over: &[&str]| crowded(&[answer(over)], &[], &QUIET, "OWNER").behind;
+    assert_eq!(
+        behind(&["cpu", "memory", "io"]),
+        ["laptop is over its room (cpu, memory, io) while mac has room"],
+        "three things a machine is over weren't each said"
+    );
+    assert_eq!(
+        [
+            behind(&["cpu", "memory", "io", "disk"]),
+            behind(&["cpu", "memory", "io", "disk", "net", "heat"]),
+        ],
+        [
+            ["laptop is over its room (cpu, memory, io and 1 more) while mac has room"],
+            ["laptop is over its room (cpu, memory, io and 3 more) while mac has room"],
+        ],
+        "four or six things a machine is over weren't said as three and a count"
+    );
+    assert_eq!(
+        [
+            behind(&["%", " ", "", "cpu"]),
+            behind(&["cpu", "cpu", "memory", "cpu", "io", "memory"]),
+            behind(&["%", "cpu", "cpu", "memory", "io", "disk", "disk", "net"]),
+        ],
+        [
+            ["laptop is over its room (cpu) while mac has room"],
+            ["laptop is over its room (cpu, memory, io) while mac has room"],
+            ["laptop is over its room (cpu, memory, io and 2 more) while mac has room"],
+        ],
+        "a word with no letter of a name, or one said twice, took one of the three \
+         places or was counted among the rest"
+    );
+    let long = "swap-pressure-stall".repeat(4);
+    assert_eq!(
+        behind(&["io", &long]),
+        ["laptop is over its room (io, swap-pressur) while mac has room"],
+        "a thing a machine is over wasn't said by its first twelve letters"
+    );
+}
+
 /// A row over its room on cpu, saying it holds none, in `state`.
 pub(super) fn over(name: &str, state: &str) -> String {
     format!(
@@ -139,7 +204,10 @@ fn a_machine_over_its_room_with_no_session_on_it_is_left_out_and_named() {
 /// aside: the hour a machine is most crowded is a likely hour for
 /// its link to drop, and a figure of 0 there would read as met.
 /// One said stopped with no word by whom is judged so too, the
-/// doubt counting it.
+/// doubt counting it. One held off whose record is stamped an hour
+/// ahead, as a node whose clock is fast stamps it, says no stop: it
+/// has none, and no case held that its line stays plain (round
+/// 000502, F8).
 #[test]
 fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
     let (bare, held) = (r#""holds":0,"#, r#""holds":2,"#);
@@ -157,6 +225,12 @@ fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
         stopped("resting", bare, "its link is let rest"),
         over("unsaid-why", "stopped").replace(bare, held),
         stopped("halted", held, "halted is TERMINATED"),
+        stopped(
+            "held-ahead",
+            held,
+            "refused until 19:10 (mycelium hold-off)",
+        )
+        .replace(r#""said":1,"#, &format!(r#""said":{},"#, NOW + 3600)),
     ];
     let listed = r#"{"Ok":{"Sessions":[{"machine":"sat-on","state":"unreachable"},
         {"machine":"halted","state":"unreachable"}]}}"#;
@@ -167,17 +241,18 @@ fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
     assert_eq!(
         (m.now, m.target, m.says.as_str(), m.behind),
         (
-            4.0,
+            5.0,
             Some(0.0),
             "machines over their room while another has room (dropped-bare, resting are \
              over with no session on them as a link last carried them, not counted; \
              halted is off, not judged)",
-            ["dropped", "sat-on", "held-off", "unsaid-why"]
+            ["dropped", "sat-on", "held-off", "unsaid-why", "held-ahead"]
                 .map(last)
                 .to_vec()
         ),
         "a machine out of reach, or stopped while it runs still, wasn't judged by what \
-         a link last carried, its line didn't say so, or one that is off was judged"
+         a link last carried, its line didn't say so or said a stop of one held off \
+         whose record is stamped ahead, or one that is off was judged"
     );
 }
 

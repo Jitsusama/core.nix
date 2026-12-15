@@ -12,6 +12,14 @@ use std::path::Path;
 
 use super::{Claim, Processes, inspector_open, started, tracing_open};
 
+/// A session as a refusal names it, since a process chose the name:
+/// its first 64 characters with each control character escaped, so
+/// no line is as long as the name and none starts a line of its own.
+pub(in crate::node) fn named(session: &str) -> String {
+    let cut: String = session.chars().take(64).collect();
+    crate::declared::controls_escaped(&cut)
+}
+
 /// Why a process isn't taken as the pi host that holds a session.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unproved {

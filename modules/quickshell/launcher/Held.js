@@ -49,7 +49,7 @@ function remade(steps, from, rows, ways) {
 // rows beside it stay the ones they were.
 function sided(steps, row) {
     // A row with no key names none, and would take every keyless row's place.
-    if (!row || row.key === undefined) {
+    if (!row || (row.key ?? "") === "") {
         return null;
     }
     const lists = step => (step.rows ?? []).some(one => one.key === row.key);

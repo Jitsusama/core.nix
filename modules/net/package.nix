@@ -34,10 +34,15 @@ rustPlatform.buildRustPackage rec {
         ./tests/network.json
         # The rates the page says, which net is held to saying alike.
         ./site/tests/rates.json
+        # The launcher's words Home's rows are said in, as its tests read
+        # them.
+        ./tests/words.json
         ./contract
         ../eero/home-network.json
         ../daemon-serve/Cargo.toml
         ../daemon-serve/src
+        ../ready-rows/Cargo.toml
+        ../ready-rows/src
         ../terminal-kit/Cargo.toml
         ../terminal-kit/src
         ../test-pace/Cargo.toml

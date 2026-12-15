@@ -1588,8 +1588,9 @@ named only if the commit is on its own line of first parents:
 else the tree was cut from the branch standing there, and that one
 is named. Only a branch of a name the tree views, or the store's
 own, is named. Where no such store branch holds it, a branch of
-`origin` in the tree that does: one standing at the commit, else
-the first by name, however that tree's git is set to list them.
+`origin` in the tree that does: the one origin's own HEAD names
+there, else one standing at the commit, else the first by name,
+however that tree's git is set to list them.
 Another remote's is named only where origin holds none of it,
 since a tree arriving with `origin` alone could not fetch it. Where
 git can't count a branch's line, the store's own is named. It

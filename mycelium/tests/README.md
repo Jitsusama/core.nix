@@ -47,6 +47,14 @@ reader.
   sprout, a start, an attach, the receptors and a node's flags, and a
   run's own failure still 1 with its line, marked where stderr is the
   journal's
+- `asked_directly_or_through.rs`: `mycelium receptors say github`
+  keeping how each review was asked of its person, directly or
+  through a team, and the cell told it in its words, one said in no
+  way keeping none; a way that is neither, of a change none of the
+  items names, or one change said in two ways ending 64 on the two
+  ways with the items as they stood; Slack's and the reviews
+  receptor saying a way ending 64; and a file holding a way no
+  receptor writes read as unsound
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
@@ -344,6 +352,11 @@ reader.
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
   `unanswered.rs` share
+- `receptor_reading/`: a reading receptor's say with its standing
+  words, and what a say refused as a wrong ask printed, that
+  `authored.rs` shares
+- `receptor_say/`: `mycelium receptors say` run as a receptor runs
+  it, that `authored.rs`, `receptors.rs` and `reviewed.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and

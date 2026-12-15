@@ -165,6 +165,76 @@ fn a_note_that_fails_and_is_noted_by_turns_is_told_four_times_an_hour_of_each() 
 }
 
 #[test]
+fn a_note_said_as_over_under_another_gift_has_no_line_left_to_count() {
+    let mut told = Told::default();
+    let resumes = |why: Option<&str>, how: Noted| Carried {
+        gift: Gift::Resume,
+        ..of_note(why, how)
+    };
+    let failing: Vec<bool> = (0..4)
+        .map(|nth| {
+            let why = format!("down {nth}");
+            told.tells(&of_note(Some(&why), Noted::Unwritten), nth)
+        })
+        .collect();
+    let over = resumes(None, Noted::Written);
+    let closed = (told.tells(&over, 4), told.spent(&over));
+    let after = [
+        told.tells(&resumes(Some("down 0"), Noted::Unwritten), 5),
+        told.tells(&of_note(Some("down 0"), Noted::Unwritten), 6),
+    ];
+    assert_eq!(
+        (failing, closed, after),
+        (vec![true; 4], (true, false), [true, true]),
+        "four lines told of the note failing as the stop's, and its write as the \
+         resume's: the line says nothing of lines spent, since the note failing next \
+         as the resume's, or as the stop's again, is told"
+    );
+}
+
+#[test]
+fn a_note_said_as_unwritten_with_no_reason_is_rationed_as_its_failure() {
+    let mut told = Told::default();
+    let unreasoned = of_note(None, Noted::Unwritten);
+    let rationed = [0, 1].map(|at| told.tells(&unreasoned, at));
+    let unspent = !told.spent(&unreasoned);
+    let closed = told.tells(&of_note(None, Noted::Written), 2);
+    let contrary = of_note(Some("took no write"), Noted::Written);
+    let as_failure = [3, 4].map(|at| told.tells(&contrary, at));
+    assert_eq!(
+        (rationed, unspent, closed, as_failure),
+        ([true, false], true, true, [true, false]),
+        "a note said as unwritten is told as its failure and held back as the same \
+         words, reason or none, and its write after is told; one said as written \
+         beside a reason is its failure too, as its line reads"
+    );
+}
+
+#[test]
+fn what_is_held_of_a_telling_goes_with_its_hour_or_at_its_notes_end() {
+    let mut told = Told::default();
+    let hour = TELL_AGAIN_MS;
+    let far = |name: &str| Carried {
+        name: name.to_owned(),
+        ..one(Gift::Stop, Some("nowhere"))
+    };
+    told.tells(&far("first"), 0);
+    told.tells(&of_note(Some("took no write"), Noted::Unwritten), 0);
+    let both = told.last.len();
+    told.tells(&far("second"), hour);
+    let an_hour_on = told.last.len();
+    told.tells(&of_note(None, Noted::Written), hour + 1);
+    let ended = told.last.len();
+    assert_eq!(
+        (both, an_hour_on, ended),
+        (2, 2, 1),
+        "a machine's telling goes with its hour as another's failure is told, where \
+         the note's is held for the line that ends it, and goes once that is told \
+         with no line of the hour left to count"
+    );
+}
+
+#[test]
 fn a_note_written_an_hour_after_its_failure_was_told_is_said_whatever_failed_between() {
     let mut told = Told::default();
     let hour = TELL_AGAIN_MS;

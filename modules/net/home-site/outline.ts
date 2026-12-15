@@ -1,0 +1,306 @@
+// What each row of the home page says, worked out from the house alone:
+// a device's one phrase and what its drawing shows, its controls where
+// they stand, and each value a control may take with the line that sets
+// it, as `home devices` takes it (modules/net's src/home/). The page
+// only reads: what it gives is the line, shown whole, for the reader to
+// copy and run. Nothing here touches the page, so every case is proven in
+// node; draw.ts makes the markup.
+
+import type { App, House, Place, Television, Thermostat } from "./model.ts";
+import { degrees, naming, shellWord, typedDegrees } from "./words.ts";
+
+/** A thermostat's modes, in the order its own screen offers them. */
+const MODES = ["off", "heat", "cool", "auto"] as const;
+/** The coldest and hottest set point a thermostat takes, and its step, in °C (homekit/). */
+const COLDEST = 5;
+const HOTTEST = 35;
+const STEP = 0.5;
+/** How many steps either side of where a set point stands are offered. */
+const LEVELS = 6;
+/** The keys a TV's remote row offers, each as `home devices NAME press` names it. */
+const KEYS = [
+  ["Louder", "volume-up"],
+  ["Quieter", "volume-down"],
+  ["Mute", "mute"],
+  ["Play", "play"],
+  ["Pause", "pause"],
+] as const;
+
+/** What a device's drawing shows of what it's doing. */
+type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent";
+
+/** What a device's own row says: what it's doing, one phrase, and what its drawing shows. */
+interface PlaceSaid {
+  readonly doing: Doing;
+  /** The thermostat's house now, drawn in its dial, or none for a TV or one unread. */
+  readonly temperatureC: number | undefined;
+  /** Where the thermostat is set to keep the house: one point, two for a range, none off. */
+  readonly points: readonly number[];
+  readonly says: string;
+  /** When what it says was read, which its row tells as its age. */
+  readonly readAt: number | undefined;
+}
+
+/** A value a control may take: its name, whether it stands there, and the line that sets it. */
+interface Value {
+  readonly id: string;
+  readonly name: string;
+  /** Whether the device said it stands there. */
+  readonly chosen: boolean;
+  /**
+   * The line that sets it, whole; none where it stands already, or where no line is sure to
+   * reach it from what the device said, as a TV's standby while it doesn't say it's on.
+   */
+  readonly line: string | undefined;
+}
+
+/** What a control is, which its mark shows. */
+type ControlKind = "mode" | "heat" | "cool" | "power" | "apps" | "remote";
+
+/** One control of a device: where it stands now, what it takes, and its values. */
+interface Control {
+  readonly id: string;
+  readonly kind: ControlKind;
+  readonly name: string;
+  /** Where it stands now, in words; none where the device didn't say or holds no state. */
+  readonly standing: string | undefined;
+  /** What it takes, in a few words. */
+  readonly takes: string;
+  readonly values: readonly Value[];
+}
+
+/** A word as a row says it, its first letter a capital. */
+function capital(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** The row id of `parts`, under the device `place`. */
+function idOf(place: Place, ...parts: readonly string[]): string {
+  return [place.id, ...parts].join(" ");
+}
+
+/**
+ * Where a thermostat is set to keep the house: its one target while it heats or cools, the
+ * auto range's two ends, and none while it's off or says no mode.
+ */
+function pointsOf(thermostat: Thermostat): readonly number[] {
+  const { mode, targetC, heatBelowC, coolAboveC } = thermostat;
+  const one = (point: number | undefined) => (point === undefined ? [] : [point]);
+  switch (mode) {
+    case "heat":
+      return one(targetC ?? heatBelowC);
+    case "cool":
+      return one(targetC ?? coolAboveC);
+    case "auto":
+      return [...one(heatBelowC), ...one(coolAboveC)];
+    default:
+      return [];
+  }
+}
+
+/** What a thermostat is set to, as its row says it after what it's doing. */
+function setTo(thermostat: Thermostat): string {
+  const { mode } = thermostat;
+  const points = pointsOf(thermostat);
+  const [low, high] = points;
+  if (mode === "auto" && low !== undefined && high !== undefined) {
+    return `kept ${degrees(low)} to ${degrees(high)}`;
+  }
+  return low === undefined || mode === undefined ? (mode ?? "") : `${mode} to ${degrees(low)}`;
+}
+
+function thermostatSaid(thermostat: Thermostat): PlaceSaid {
+  const running = thermostat.running ?? "";
+  const doing: Doing = thermostat.answering
+    ? thermostat.mode === "off"
+      ? "off"
+      : running === "heating" || running === "cooling"
+        ? running
+        : "idle"
+    : "silent";
+  const now = thermostat.temperatureC;
+  const parts = [
+    thermostat.answering ? "" : "not answering",
+    now === undefined ? "" : degrees(now),
+    running === "" || thermostat.mode === "off" ? "" : running,
+    setTo(thermostat),
+  ];
+  return {
+    doing,
+    temperatureC: now,
+    points: pointsOf(thermostat),
+    says: parts.filter(Boolean).join(" \u00b7 "),
+    readAt: thermostat.readAt,
+  };
+}
+
+function televisionSaid(television: Television): PlaceSaid {
+  const on = television.power === "on";
+  const doing: Doing = television.answering ? (on ? "on" : "standby") : "silent";
+  const parts = television.answering
+    ? [television.power ?? "", on ? (television.app?.name ?? "") : ""]
+    : ["not answering"];
+  return {
+    doing,
+    temperatureC: undefined,
+    points: [],
+    says: parts.filter(Boolean).join(" \u00b7 "),
+    // A TV that isn't answering carries eero's moment, not a reading of its own.
+    readAt: television.answering ? television.readAt : undefined,
+  };
+}
+
+/** What `place`'s own row says. */
+function placeSaid(place: Place): PlaceSaid {
+  return place.is.kind === "thermostat" ? thermostatSaid(place.is) : televisionSaid(place.is);
+}
+
+/** The set points offered either side of `now`, on its steps and inside its bounds. */
+function levels(now: number | undefined): readonly number[] {
+  const middle = now ?? (COLDEST + HOTTEST) / 2;
+  const onStep = Math.round(middle / STEP) * STEP;
+  const offered: number[] = [];
+  for (let at = -LEVELS; at <= LEVELS; at += 1) {
+    const level = onStep + at * STEP;
+    if (level >= COLDEST && level <= HOTTEST) {
+      offered.push(level);
+    }
+  }
+  return offered;
+}
+
+/** A thermostat's controls, each value with the line that sets it. */
+function thermostatControls(place: Place, thermostat: Thermostat, word: string): Control[] {
+  const line = (...words: readonly string[]) => `home devices ${word} ${words.join(" ")}`;
+  const mode = thermostat.mode;
+  const point = (name: "heat" | "cool", end: number | undefined): Control => {
+    const now = mode === name ? (thermostat.targetC ?? end) : end;
+    const stands = now === undefined ? undefined : typedDegrees(now);
+    return {
+      id: idOf(place, name),
+      kind: name,
+      name: name === "heat" ? "Heat To" : "Cool To",
+      standing: now === undefined ? undefined : degrees(now),
+      takes: `${degrees(COLDEST)} to ${degrees(HOTTEST)}, by ${STEP}`,
+      values: levels(now).map((level) => {
+        const typed = typedDegrees(level);
+        const chosen = typed === stands;
+        return {
+          id: idOf(place, name, typed),
+          name: degrees(level),
+          chosen,
+          line: chosen ? undefined : line(name, typed),
+        };
+      }),
+    };
+  };
+  return [
+    {
+      id: idOf(place, "mode"),
+      kind: "mode",
+      name: "Mode",
+      standing: mode === undefined ? undefined : capital(mode),
+      takes: MODES.join(", "),
+      values: MODES.map((each) => ({
+        id: idOf(place, "mode", each),
+        name: capital(each),
+        chosen: each === mode,
+        line: each === mode ? undefined : line("mode", each),
+      })),
+    },
+    point("heat", thermostat.heatBelowC),
+    point("cool", thermostat.coolAboveC),
+  ];
+}
+
+/**
+ * An app as a line names it: its name where that finds it alone, else its id. A name another
+ * app of the TV's shares, one that is another app's id (net's finder takes an id first), and
+ * one that reads as an option are none of them sure to find it, so each is named by its id.
+ */
+function appWord(apps: readonly App[], app: App): string {
+  const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
+  const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
+  const named = sharing.length === 1 && !anothers && !app.name.startsWith("-");
+  return shellWord(named ? app.name : app.id);
+}
+
+/**
+ * A TV's controls. Its power comes on by its wake and goes to standby by its power key, which
+ * turns it either way, so the line to standby is offered only while it says it's on. Its apps
+ * and keys reach it only while it's on (net refuses an app opened in standby), so those
+ * controls are drawn only then.
+ */
+function televisionControls(place: Place, television: Television, word: string): Control[] {
+  const line = (...words: readonly string[]) => `home devices ${word} ${words.join(" ")}`;
+  const standing = television.answering ? television.power : undefined;
+  const power: Control = {
+    id: idOf(place, "power"),
+    kind: "power",
+    name: "Power",
+    standing: standing === undefined ? undefined : capital(standing),
+    takes: "on or standby",
+    values: [
+      {
+        id: idOf(place, "power", "on"),
+        name: "On",
+        chosen: standing === "on",
+        line: standing === "on" ? undefined : line("wake"),
+      },
+      {
+        id: idOf(place, "power", "standby"),
+        name: "Standby",
+        chosen: standing === "standby",
+        line: standing === "on" ? line("press", "power") : undefined,
+      },
+    ],
+  };
+  if (standing !== "on") {
+    return [power];
+  }
+  const onScreen = television.app;
+  const controls = [power];
+  if (television.apps.length > 0) {
+    controls.push({
+      id: idOf(place, "apps"),
+      kind: "apps",
+      name: "Apps",
+      standing: onScreen?.name,
+      takes: `${television.apps.length} it has`,
+      values: television.apps.map((app) => {
+        const shown = app.id === onScreen?.id;
+        return {
+          id: idOf(place, "apps", app.id),
+          name: app.name,
+          chosen: shown,
+          line: line("apps", shown ? "close" : "open", appWord(television.apps, app)),
+        };
+      }),
+    });
+  }
+  controls.push({
+    id: idOf(place, "remote"),
+    kind: "remote",
+    name: "Remote",
+    standing: undefined,
+    takes: "a key pressed",
+    values: KEYS.map(([name, key]) => ({
+      id: idOf(place, "remote", key),
+      name,
+      chosen: false,
+      line: line("press", key),
+    })),
+  });
+  return controls;
+}
+
+/** `place`'s controls, each value with the line that sets it, naming it so it alone is found. */
+function controlsOf(house: House, place: Place): readonly Control[] {
+  const word = naming(house, place);
+  return place.is.kind === "thermostat"
+    ? thermostatControls(place, place.is, word)
+    : televisionControls(place, place.is, word);
+}
+
+export type { Control, ControlKind, Doing, PlaceSaid, Value };
+export { controlsOf, levels, placeSaid };

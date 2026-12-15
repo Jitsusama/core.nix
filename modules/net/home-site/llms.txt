@@ -1,0 +1,19 @@
+# Your home, now
+
+> A live, read-only view of the devices in Joel's house that net asks
+> itself: each thermostat and TV as itself, what it's doing now, its
+> controls where they stand, and the `home devices` line that changes
+> each.
+
+- [The page](index.html): one outline, walked by keyboard or pointer, a
+  device opened in place to its controls and a control to its values,
+  each with the line that sets it, which a press copies.
+- [The page as text](index.md): how to read the house, its keys, and what
+  the data holds.
+- The data: net's device records, which the page watches live over the
+  sites' server at /feed/net. An agent on the machine reads the house
+  with `home devices --json` itself, and changes a device, when its
+  person asks it to, with the lines the page shows.
+- [The network page](../network/index.html): each device's links,
+  addresses and traffic.
+- [All his sites](../llms.txt): the home this page sits in.

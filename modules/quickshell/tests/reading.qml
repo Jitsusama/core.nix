@@ -249,6 +249,19 @@ QtObject {
         expect("then down to its last folder", eyebrow(170) === "in \u2026/Screenshots",
             eyebrow(170));
         expect("which is never lost", eyebrow(50) === "in \u2026/Screenshots", eyebrow(50));
+        // A row finds a kept item's ink by what it says, so each way a path gives is one
+        // of its item's ways and of no other's (a council, 2026-12-14).
+        expect("a path folded is still a way of its item, and of no other",
+            Reading.itemWays(pathed[0]).includes(eyebrow(200))
+            && !Reading.itemWays(pathed[1]).includes(eyebrow(200)),
+            JSON.stringify(Reading.itemWays(pathed[0])));
+        // A folder's name may hold what a replacement string reads as a pattern, as
+        // "$&" for what matched: the way is written as it is, never read for patterns.
+        const priced = "~/tides/$&/quay";
+        const costly = Reading.itemWays({ said: `${priced} is gone`, path: priced });
+        expect("a path holding a replacement's pattern is said as it is",
+            costly[0] === `${priced} is gone` && costly[1] === "~/\u2026/quay is gone",
+            JSON.stringify(costly));
         // A drawer's eyebrow given as words, not items, gives way as a
         // note does, by whole items from its end, never cut inside a word
         // as "IN ~/PICTURES/SCREENS\u2026" was (VKCF3Z, 2026-11-08); one
