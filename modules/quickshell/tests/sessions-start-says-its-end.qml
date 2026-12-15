@@ -540,7 +540,27 @@ ShellRoot {
                 root.aged(root.minted[16], Sessions.startsWithin + root.short);
                 root.wharf();
             },
-            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldBegun"], { started: 1, due: 2 }) }
+            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldBegun"], { started: 1, due: 2 }) },
+        // Let go with no press since, the foot says to start it again
+        // and the press that asked is the one that did: a listing's
+        // answer that began nothing then left that press doing nothing.
+        { path: "that one is let go while what is held is listed for a press of the same start",
+            does: () => {
+                root.aged(root.minted[17], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.wharf();
+                const kept = Object.assign(Object.create(null), Sessions.begunAt);
+                delete kept[root.minted[17]];
+                Sessions.begunAt = kept;
+            },
+            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldLost"], { due: 1 }) },
+        { path: "the listing answered then, nothing held, begins it for the press that asked",
+            does: () => {
+                root.holdsLater = false;
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Wharf: heldBegun"], { started: 1, due: 2 }) }
     ]
     property int step: -1
 
