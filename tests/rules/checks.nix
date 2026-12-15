@@ -555,6 +555,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         open-now = recentFiles;
         open-with = pkgs.callPackage ../../modules/open-with/package.nix { };
         open-work = pkgs.callPackage ../../modules/open-quests/open-work/package.nix { };
+        ostioles = pkgs.callPackage ../../modules/ostioles/package.nix { };
         pain-points = pkgs.callPackage ../../modules/pain-points/package.nix { };
         passwords = pkgs.callPackage ../../modules/passwords/package.nix { };
         passwords-1password = pkgs.callPackage ../../modules/onepassword/manager/package.nix { };

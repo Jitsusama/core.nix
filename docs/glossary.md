@@ -244,6 +244,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | forage | a cell's own purpose, read from the one quest the cell works on, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
 | finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the ostiole's over the node's cells | | `finder` |
 | ostiole | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | portal | `ostiole`, `portal`; `omni mycelium session go` |
+| ostioles daemon | the one address a program asks about ostiole windows: which are open and what each shows | | `ostioles`, `daemons/ostioles.sock`, the `window` kind |
 | address | a peer's own group on the mesh, six letters | | |
 | group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |

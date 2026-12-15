@@ -71,14 +71,22 @@ impl From<MadeWordAsked> for MadeWord {
     }
 }
 
+/// The command's usage line: the call that is taught, the place
+/// after `--`.
+pub(super) const USAGE: &str = "mycelium made [OPTIONS] --by <BY> -- <PLACE> <SAID>";
+
+/// The example its help ends on, in that shape.
+pub(super) const EXAMPLE: &str = "Example:\n  mycelium made --by its-provider -- wren-7 stopped";
+
 /// What `mycelium made` is asked to say.
 #[derive(clap::Args)]
 pub(super) struct MadeAsked {
-    /// The place the maker's program gave the machine as it made it.
-    /// One that opens with a dash is written after `--`, with `--by`
-    /// before it, as `mycelium made --by WORDS -- PLACE SAID`:
-    /// written bare, one that is a flag of this command's is read
-    /// as that flag.
+    /// The place the maker's program gave the machine as it made it,
+    /// written after `--` with `--by` before it, as `mycelium made
+    /// --by WORDS -- PLACE SAID`. Written bare, a place that is a
+    /// flag of this command's or of mycelium's, a cluster of its
+    /// short letters or `--` is read as that flag, and one that
+    /// asks for help prints it and ends 0 with no node asked.
     #[arg(allow_hyphen_values = true)]
     place: String,
     /// What it did to the machine there.

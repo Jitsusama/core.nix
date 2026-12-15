@@ -1,0 +1,64 @@
+# The ostioles daemon: the one address a program asks about ostiole
+# windows: which are open and what each shows. Each ostiole that runs
+# serves one record of itself at a socket of its own, named for its
+# process, in $XDG_RUNTIME_DIR/portal/windows. This follows every one of
+# them and serves
+# their records together over $XDG_RUNTIME_DIR/daemons/ostioles.sock, in
+# the shell's daemon interface (docs/daemons.md), so the launcher, and any
+# program that keeps a connection open, asks one socket that stays rather
+# than finding each window's (src/main.rs says how). It takes no act yet:
+# a cell is still shown in a window by that window's own door. The role
+# that brings the portal brings it.
+#
+# It reads Linux's inotify and /proc, so it runs only there.
+{ lib, pkgs, ... }:
+let
+  ostioles = pkgs.callPackage ./package.nix { };
+in
+{
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    # It isn't in background.slice: what it holds is what the launcher
+    # shows as Joel opens it. It wakes only as a window opens, ends or
+    # says its record moved, so it costs nothing idle.
+    systemd.user.services.ostioles = {
+      Unit = {
+        Description = "Holds every ostiole window's record ready at one address";
+        # Restarted after a switch reloads the units, it comes back as the
+        # new one.
+        X-SwitchMethod = "restart";
+        # Its socket is systemd's, handed to it as it starts.
+        Requires = [ "ostioles.socket" ];
+        After = [ "ostioles.socket" ];
+      };
+      Service = {
+        # Run by its name, so ps -ef reads ostioles rather than a store
+        # path (docs/daemons.md, Shown).
+        ExecStart = lib.concatStringsSep " " [
+          "@${lib.getExe ostioles}"
+          "ostioles"
+          "%t/daemons/ostioles.sock"
+          "--windows"
+          "%t/portal/windows"
+        ];
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+      # Started with the login, not at the first ask, so the windows open
+      # then are held before anything asks for one.
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # Its socket, held by systemd whether or not the daemon runs, so a
+    # program asking while it starts, or starts again, waits on it rather
+    # than finding no socket; asking starts it, should it have stopped.
+    systemd.user.sockets.ostioles = {
+      Unit.Description = "Where programs ask about ostiole windows";
+      Socket = {
+        ListenStream = "%t/daemons/ostioles.sock";
+        SocketMode = "0600";
+        DirectoryMode = "0700";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+  };
+}

@@ -18,6 +18,20 @@ fn this_mac_s_kernel_says_its_memory_s_room() {
     );
 }
 
+// A test's runner sets a TMPDIR of its own, as a harness's shell does,
+// while launchd gives the account's guard the folder macOS keeps.
+#[test]
+fn this_mac_s_command_looks_for_the_account_s_status_where_macos_keeps_it() {
+    let kept = disk_guard::macos::account_temp().map(|kept| kept.join("disk-guard/status.json"));
+    let status = disk_guard::cli::Env::from_environment().status;
+    assert_eq!(
+        Some(&status),
+        kept.as_ref(),
+        "the command looks for the account's status at {status:?}, not in the folder macOS \
+         keeps for the account's temporary files: {kept:?}"
+    );
+}
+
 #[test]
 fn this_process_reads_as_itself() {
     let mut mapped = tempfile::NamedTempFile::new().unwrap();

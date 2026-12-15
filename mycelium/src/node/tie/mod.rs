@@ -59,8 +59,11 @@ pub const HALF_LIFE: i64 = 2 * HOUR;
 /// An hour, in milliseconds.
 pub(super) const HOUR: i64 = 60 * 60 * 1000;
 
-/// A day, in milliseconds: how long a tie lives past its last message.
+/// A day, in milliseconds.
 const DAY: i64 = 24 * HOUR;
+
+/// How long a tie lives past its last message, in milliseconds: a day.
+pub const LIVES_FOR: i64 = DAY;
 
 /// The intents in the order a tie says them, each its bit in a tie's
 /// intents.
@@ -243,7 +246,7 @@ pub fn talk<'a, S: BuildHasher>(
     now: i64,
 ) -> Talk {
     let messages: Vec<&Message> = messages.into_iter().collect();
-    let first = messages.partition_point(|message| now - millis_at(&message.at) >= DAY);
+    let first = messages.partition_point(|message| now - millis_at(&message.at) >= LIVES_FOR);
     let (before, today) = messages.split_at(first);
     let senders = senders(before, today);
     let mut names = Names::new(aliases);
@@ -254,7 +257,7 @@ pub fn talk<'a, S: BuildHasher>(
     let mut went: Vec<u32> = Vec::new();
     for message in today.iter().copied() {
         let sent = millis_at(&message.at).min(now);
-        if now - sent >= DAY {
+        if now - sent >= LIVES_FOR {
             continue;
         }
         let Some(from) = names.of(&message.from) else {

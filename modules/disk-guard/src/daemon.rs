@@ -99,9 +99,11 @@ struct Watched {
     /// one measure, so none takes another's leavings for where the
     /// step began. The next step to measure it moves from this band
     /// and spends it; one that can't measure it keeps here what the
-    /// status last said of it, the newest known, so a writer that
-    /// pass spared stays spared, one frozen before it is thawed, and
-    /// the status says the disk as last measured, and not nothing.
+    /// status last said of it, the newest known, and takes its band
+    /// for the step's, so a writer that pass spared stays spared,
+    /// one frozen before it is thawed, nothing takes the disk for
+    /// as short of room as it was before the pass, and the status
+    /// says the disk as last measured, and not nothing.
     left: Option<(Space, Band)>,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: unmeasured::Failing,

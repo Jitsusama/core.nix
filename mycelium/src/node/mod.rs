@@ -141,7 +141,7 @@ pub use holds_kept_in::holds_kept_in;
 mod hub;
 mod hung_up;
 mod hyphae;
-mod idle;
+pub(crate) mod idle;
 mod joins;
 mod laying;
 mod looks;
@@ -198,7 +198,7 @@ mod starts_of;
 mod stops;
 mod stuck;
 mod team;
-mod tie;
+pub(crate) mod tie;
 mod woven;
 pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,

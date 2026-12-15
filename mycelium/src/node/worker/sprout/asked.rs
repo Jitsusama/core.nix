@@ -112,8 +112,10 @@ impl Sprouting {
 }
 
 /// What this node says asked the sprout whose lane is told `first`
-/// first, which the session at `address` asks from the hold `own`:
-/// that cell, now, and the hash a seed of those first words and no
+/// first, which the session `id` at `address` asks from the hold
+/// `own`, the one session the node lists there: that cell, now, that
+/// id as the session that asks ([`Asked::asking_session`]), and the
+/// hash a seed of those first words and no
 /// link would have ([`crate::sprout::hash_of`]), since a sprout's
 /// command hands its lane no seed to hash, so its seat hashes the
 /// first words it was handed, parsing nothing; and with them how
@@ -122,28 +124,29 @@ impl Sprouting {
 /// its harness's own ([`asking_hold::stood`]), whose line of what
 /// it dropped is said in the node's log here. The start says who
 /// and when again as it counts it and keeps the rest
-/// ([`Shared::sprout_asked`]). None where the hold's record counts
-/// no terminals.
+/// ([`Shared::sprout_asked`]). How the hold stood is left out where
+/// its record counts no terminals, and who asks is said all the
+/// same: which session that is rests on no count.
 pub(super) fn stood<S: Store>(
     shared: &Shared<S>,
-    (own, address): (&Held, &str),
+    (own, (id, address)): (&Held, (&str, &str)),
     first: &str,
     client: (i32, Option<u64>),
     says: asking_hold::Words,
-) -> Option<Asked> {
+) -> Asked {
     let who = format!("{address} in {}", own.id);
     let (asker, dropped) = asking_hold::stood(own, &who, client, &shared.processes, says);
     if let Some(dropped) = dropped {
         said!("{dropped}");
     }
-    Some(Asked {
+    Asked {
         by: Maker::Cell(address.to_owned()),
         at: jiff::Timestamp::now().as_millisecond(),
         words: Some(crate::sprout::hash_of(first, "")),
         surface: None,
-        asking_session: None,
-        asker: Some(Box::new(asker?)),
-    })
+        asking_session: Some(id.to_owned()),
+        asker: asker.map(Box::new),
+    }
 }
 
 /// What a hold's seat is told of the asking of its start, among who

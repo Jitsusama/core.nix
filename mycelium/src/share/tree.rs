@@ -486,7 +486,7 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     Some(names?.join("/"))
 }
 
-/// For tests: a file or folder shut to every user, as one a seat made
+/// For tests: a file or folder shut to every user, as one a session made
 /// for itself alone is to a node that runs as another.
 #[cfg(test)]
 pub(crate) mod shut {
@@ -578,7 +578,7 @@ mod tests {
         );
     }
 
-    // 6 Dec, a room's node met one file a seat had made for itself alone
+    // 6 Dec, a room's node met one file a session had made for itself alone
     // and shared nothing of any quest for as long as it stood: a folder
     // the walk may not list failed the whole walk, and the look with it.
     #[test]

@@ -38,8 +38,9 @@ fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
     let ahead = |read: &str| {
         format!(
             "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock{read}: \
-             nothing is said of now, and a file read from its start counts nothing older than \
-             that stamp."
+             nothing is said of now, and a reading from the file's start passes over every \
+             line the file has held whole since that reading began while the stamp stays \
+             ahead."
         )
     };
     let says = |rent: &Rent, note: &str| rent.notes.iter().any(|said| said == note);
@@ -653,7 +654,8 @@ fn a_history_kept_before_this_one_is_read_by_the_letters_of_its_keys() {
     let whole = passed_on(&older("", opening));
     let met = "The last sample counted is stamped 2026-10-14T14:05:00Z, ahead of the clock, \
                which read 2026-10-14T13:40:00Z when that was first seen: nothing is said of \
-               now, and a file read from its start counts nothing older than that stamp.";
+               now, and a reading from the file's start passes over every line the file has \
+               held whole since that reading began while the stamp stays ahead.";
     let says = |notes: &[String], count: u64| notes.contains(&lines_unread(count));
     assert_eq!(
         (

@@ -151,7 +151,10 @@ or launchd, and [`home.nix`][2] the account's.
   neither is there, as after a boot. A guard whose `--state` is named by
   hand keeps none for the boot, so one tried beside the machine's own
   writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own.
+  alone isn't told from the machine's own. Its status is another
+  matter: a guard tried by hand writes the account's where the
+  account's own does, on a Mac whatever the environment says, unless
+  its config leaves `status_file` off.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -2517,7 +2520,12 @@ or launchd, and [`home.nix`][2] the account's.
   write. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
-  desktop and `disk-guard status` read. A thread of its own writes it
+  desktop and `disk-guard status` read. A Mac has no runtime
+  directory, so the account's is in the folder macOS keeps for the
+  account's temporary files, asked of macOS itself before any
+  variable: a shell's `TMPDIR` may be a harness's own, and the
+  command would read where no daemon writes. `XDG_RUNTIME_DIR`, then
+  `TMPDIR`, decide only where macOS names no folder. A thread of its own writes it
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and
@@ -2548,7 +2556,17 @@ or launchd, and [`home.nix`][2] the account's.
   disk read to the bar and the page as one fewer and to the notices
   as healthy. No reach is due for it at such a step, and a writer
   is frozen for it, spared or thawed as it last stood, and stays
-  frozen for one nothing has measured yet. A beat whose measure fails
+  frozen for one nothing has measured yet. The step takes the band
+  its last pass left for its own, so whatever else reads a disk's
+  band (who writes being sampled, the store's count standing down,
+  a survey walking its roots as for a disk short of room, a
+  holders' measure being owed) judges by the newest known and not
+  by the step before that pass. A disk nothing has measured yet
+  ranks over a roomy one, and under one known nearly or critically
+  full, where a writer found frozen is held for the fullest disk it
+  writes on, and is journalled as critically full where its writer
+  is let go; to everything else it is no
+  disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
   status. A beat or a step whose measure reads says it measured at
   once, a beat with the fill and forecasts a failed beat set aside,
