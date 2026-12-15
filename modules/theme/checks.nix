@@ -218,7 +218,18 @@ let
     "puppyNosingA"
     "puppyNosingB"
     "puppyPlayBowing"
+    "puppyPostingA"
+    "puppyPostingAOn"
+    "puppyPostingAbout"
+    "puppyPostingB"
+    "puppyPostingBOn"
+    "puppyPostingC"
+    "puppyPostingCOn"
+    "puppyPostingD"
+    "puppyPostingDOn"
     "puppySettling"
+    "puppyShoulderingA"
+    "puppyShoulderingB"
     "puppySitting"
     "puppyStanding"
     "puppyTrottingA"
@@ -307,7 +318,8 @@ in
   # isn't made to touch the top or sit in the middle. The made things
   # beside them stand on that ground too. The three empty places' marks,
   # the margin's cat's and puppy's poses named below, the cat's yarn, the
-  # corner's things and the letter are drawn, so it can't pass on none.
+  # corner's things, the letter and the puppy's mailbag are drawn, so it can't
+  # pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
@@ -336,7 +348,10 @@ in
         ++ yarnDrawings
         ++ butterflyDrawings
         ++ cornerThings
-        ++ [ "letter" ]
+        ++ [
+          "letter"
+          "mailbag"
+        ]
       );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in

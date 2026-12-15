@@ -415,3 +415,112 @@ async fn lines_until(
         lines.push(text);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    // The cases that hold the reading and its refusals' lists to what
+    // this file says of them, on a clock no load moves: the third line
+    // ends a reading at once, silence ends it five seconds from its
+    // start, and a list names one name whole however long it runs.
+
+    use tokio::io::{DuplexStream, duplex};
+
+    use super::*;
+
+    /// How long a case waits on a reading before it fails rather than
+    /// hangs, on a clock that moves only when every task waits.
+    const PATIENCE: Duration = Duration::from_secs(30);
+
+    /// What a reading of `daemon` stops at, and how long after it began.
+    async fn read_of(daemon: DuplexStream) -> (Vec<String>, Ended, Duration) {
+        let began = tokio::time::Instant::now();
+        let reading = lines_until(BufReader::new(daemon), began + READING);
+        let (lines, ended) = tokio::time::timeout(PATIENCE, reading)
+            .await
+            .expect("the reading ends within its patience");
+        (lines, ended, began.elapsed())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_third_line_ends_a_reading_before_any_time_passes() {
+        let (mut daemon, reading) = duplex(1024);
+        daemon
+            .write_all(b"1\n2\n3\n")
+            .await
+            .expect("the duplex takes the lines");
+        let (lines, ended, took) = read_of(reading).await;
+        drop(daemon);
+        assert_eq!(
+            lines,
+            ["1", "2", "3"],
+            "the three lines the daemon wrote, in order"
+        );
+        assert_eq!(
+            ended,
+            Ended::Lines,
+            "the third line ends it, not its five seconds"
+        );
+        assert_eq!(
+            took,
+            Duration::ZERO,
+            "the third line ends it before the clock moves"
+        );
+    }
+
+    // The second line comes three seconds in, so a reading that waited
+    // five seconds from its last line rather than from its start would
+    // end at eight.
+    #[tokio::test(start_paused = true)]
+    async fn a_daemon_silent_after_two_lines_is_read_for_five_seconds_from_its_start() {
+        let (mut daemon, reading) = duplex(1024);
+        let writing = tokio::spawn(async move {
+            daemon
+                .write_all(b"1\n")
+                .await
+                .expect("the duplex takes a line");
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            daemon
+                .write_all(b"2\n")
+                .await
+                .expect("the duplex takes a line");
+            tokio::time::sleep(PATIENCE).await;
+        });
+        let (lines, ended, took) = read_of(reading).await;
+        writing.abort();
+        assert_eq!(
+            lines,
+            ["1", "2"],
+            "the two lines the daemon wrote, in order"
+        );
+        assert_eq!(
+            ended,
+            Ended::Time,
+            "its five seconds end it, the daemon still open"
+        );
+        assert_eq!(
+            took,
+            Duration::from_secs(5),
+            "it reads five seconds from its start, not from its last line"
+        );
+    }
+
+    #[test]
+    fn one_name_past_the_letters_alone_is_named_whole() {
+        let long = "n".repeat(LISTED_LETTERS + 60);
+        assert_eq!(
+            listing("given: ", &[&long]),
+            format!("given: {long}"),
+            "the one name is named whole, with nothing counted"
+        );
+    }
+
+    #[test]
+    fn a_first_name_past_the_letters_is_named_and_the_rest_counted() {
+        let long = "n".repeat(LISTED_LETTERS + 60);
+        assert_eq!(
+            listing("given: ", &[&long, "b"]),
+            format!("given: {long} and 1 more"),
+            "the first name is named whole, and the one past it counted"
+        );
+    }
+}

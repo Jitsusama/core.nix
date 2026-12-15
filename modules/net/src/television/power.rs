@@ -21,8 +21,8 @@ use terminal_kit::{Context, Exit, Failure};
 
 use super::apps::open::{Paged, page, paging};
 use super::{
-    APART, ASKED, address, again, allowed_before, away, off_home_now, pressed, said, television,
-    woken, woken_line, word_for,
+    APART, ASKED, address, again, allowed_before, away, off_home_now, on_as, pressed, said,
+    television, woken, woken_line, word_for,
 };
 use crate::model::{Device, Network};
 use crate::sources::samsung;
@@ -91,7 +91,7 @@ pub(crate) fn standing(mac: &str, ask: &mut impl FnMut() -> Paged) -> Stands {
 }
 
 /// What a standby came to.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stood {
     /// The key went, and the TV stopped saying it's on.
     Pressed,
@@ -122,8 +122,10 @@ pub fn power(
 pub struct Set {
     /// Whether anything was sent the TV: its wake, or its power key.
     pub sent: bool,
-    /// Whether the TV was heard: taking what was sent, or, where nothing
-    /// was, saying it's in standby.
+    /// Whether the TV was heard: its own page saying on after its wake,
+    /// answering on the connection its power key went over, which says
+    /// it answered then, not that it took the key, or, where nothing was
+    /// sent, its own page saying it's in standby.
     pub heard: bool,
     /// The line saying so, as the command says it at a terminal.
     pub line: String,
@@ -139,23 +141,13 @@ pub fn set(
     to: &str,
 ) -> Result<Set, Failure> {
     let (power, mac) = asked(device, to, allowed_before)?;
-    let name = terminal_kit::layout::spaced(&device.name);
-    let (sent, heard, line) = match power {
-        Power::On => {
-            let heard = woken(context, network, device)?;
-            (true, heard, woken_line(device, heard))
-        }
+    let came = match power {
+        Power::On => Came::Woke {
+            heard: woken(context, network, device)?,
+        },
         Power::Standby => {
             let Some(at) = address(device) else {
-                let line = format!(
-                    "eero gives {name} no address now, so it isn't on the network to be on; \
-                     nothing was pressed.\n"
-                );
-                return Ok(Set {
-                    sent: false,
-                    heard: false,
-                    line,
-                });
+                return Ok(Came::Unaddressed.answered(device));
             };
             if off_home_now(network) {
                 return Err(away(format!(
@@ -170,25 +162,56 @@ pub fn set(
                     .map(drop)
                     .map_err(|failure| retried(device, failure))
             };
-            match standby(device, mac, || page(&agent, &url), press, GOES)? {
-                Stood::Pressed => (true, true, format!("{name} went to standby.\n")),
-                Stood::Left { heard: true } => (
-                    false,
-                    true,
-                    format!("{name} says it's in standby; nothing was pressed.\n"),
-                ),
-                Stood::Left { heard: false } => (
-                    false,
-                    false,
-                    format!(
-                        "{name} didn't answer, as a TV in standby doesn't; nothing was \
-                         pressed.\n"
-                    ),
-                ),
-            }
+            Came::Stood(standby(device, mac, || page(&agent, &url), press, GOES)?)
         }
     };
-    Ok(Set { sent, heard, line })
+    Ok(came.answered(device))
+}
+
+/// What a power set did, before it's said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Came {
+    /// Its wake went, `heard` where the TV's own page then said on.
+    Woke { heard: bool },
+    /// Standby was asked of a TV eero gives no address, so nothing went.
+    Unaddressed,
+    /// Standby came to this.
+    Stood(Stood),
+}
+
+impl Came {
+    /// What it came to for `device`: whether anything was sent, whether
+    /// the TV was heard, and the line saying so. Only what the TV said
+    /// is heard: a wake by its page after, a press by its connection.
+    fn answered(self, device: &Device) -> Set {
+        let name = terminal_kit::layout::spaced(&device.name);
+        let (sent, heard, line) = match self {
+            Self::Woke { heard } => (true, heard, woken_line(device, heard)),
+            Self::Unaddressed => (
+                false,
+                false,
+                format!(
+                    "eero gives {name} no address now, so it isn't on the network to be on; \
+                     nothing was pressed.\n"
+                ),
+            ),
+            Self::Stood(Stood::Pressed) => (true, true, format!("{name} went to standby.\n")),
+            Self::Stood(Stood::Left { heard: true }) => (
+                false,
+                true,
+                format!("{name} says it's in standby; nothing was pressed.\n"),
+            ),
+            Self::Stood(Stood::Left { heard: false }) => (
+                false,
+                false,
+                format!(
+                    "{name} didn't answer, as a TV in standby doesn't; nothing was \
+                     pressed.\n"
+                ),
+            ),
+        };
+        Set { sent, heard, line }
+    }
 }
 
 /// The power `to` names and the hardware address of the TV it's set on,
@@ -266,7 +289,7 @@ fn standby(
 fn gone(until: Instant, mac: &str, ask: &mut impl FnMut() -> Paged) -> bool {
     loop {
         let on = match ask() {
-            Paged::Page(text) => samsung::answered_by(&text, mac) && samsung::on_now(&text),
+            Paged::Page(text) => on_as(&text, mac),
             Paged::Silent(_) | Paged::Otherwise(_) => false,
         };
         if !on {
@@ -321,9 +344,10 @@ fn unknown(device: &Device, to: &str) -> Failure {
 
 /// `net.powered/1`: which TV's power was set to what, whether anything
 /// was sent to it (nothing is to a TV in standby already), and whether
-/// the TV was heard: taking the wake or the key, or saying on its page
-/// that it's in standby. A wake sent to a TV eero gives no address can't
-/// be, nor a TV in standby that answers nothing.
+/// the TV was heard: its own page saying on after the wake, answering on
+/// the connection the key went over, or its own page saying it's in
+/// standby. A wake sent to a TV eero gives no address can't be, nor a TV
+/// in standby that answers nothing.
 fn powered_answer(device: &Device, to: &str, sent: bool, heard: bool) -> Value {
     json!({
         "schema": "net.powered/1", "device": device.id, "power": to,

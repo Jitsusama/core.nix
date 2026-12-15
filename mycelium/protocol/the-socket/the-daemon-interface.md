@@ -1037,6 +1037,36 @@ node takes in what the store let go at its look each minute, so a
 record comes up to a minute after its `since`, and the kind is
 told where a look lists other than the look before.
 
+The `start` kind holds each start this node's book of starts keeps
+that began a hold, keyed `start:<machine>/<held>`, the machine it
+landed on and the hold's id: the newest start of each hold, so a
+hold begun again is one record, and a start that failed or was
+refused is none. A hold's id is unlike only the others of its own
+machine, so the key names the machine too, and two machines' holds
+of one id are two records; a machine's name holds no `/`, so the
+key splits at its first. A program that began a hold hears here
+what became of it, where it could only ask again of every hold. A
+record says `held`, the hold's id; `machine`, the machine it
+landed on; `at`, when the start was asked, in milliseconds since
+the epoch, which the record's `heard` says too; `reopens`, the
+session it reopens, where the start said one; and `ended`, how the
+hold ended, once the book keeps that: `after_ms` and `exit` or
+`signal`, as the start's `ended` says them
+([The Socket](../the-socket.md#the-socket)). It says no folder,
+program or title a start names, nor the name it was asked under,
+which is its asker's own word. Its live field is `ended`, which a
+record gains once and never loses. A record with no `ended` says
+only that the book keeps none: the hold may stand, a session may
+have named it, whose own end then tells of it, or its end may be
+one the book is told nothing of, as that paragraph says of a start
+relayed to another machine's node. The kind is told as the book
+keeps a start that began a hold, as it keeps how a hold ended, and
+as it lets the newest start of a hold go. It lists what the book
+holds: the newest 2,048 starts and, beside them, the newest start
+of each hold that lives, 40,960 at the most. A reader that began a
+hold watches its key, `when` its `ended` moves, and is sent
+nothing of the rest.
+
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id
 once, where `stands` says how it `is`, exactly one of five. `{"is":
@@ -2134,8 +2164,8 @@ still served. A kind the node holds itself, `session`, `machine`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha` or `gone`, can't be served, and a node told to serve
-one doesn't start.
+`wanted`, `hypha`, `gone` or `start`, can't be served, and a node
+told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

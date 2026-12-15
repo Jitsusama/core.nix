@@ -296,7 +296,10 @@ opens itself, which never took a proxy.
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
-  `apps` stay those the last look found through such a minute. A TV
+  `apps` stay those the last look answered as apps through five failed
+  looks in a row, and are none after. Such a minute reads as an input
+  does: the Apps row says nothing beside it, and each app is offered
+  to open alone. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -495,7 +498,7 @@ itself, since the kit's ending holds no answer a command writes, and
 journals its line, so a standby that pressed nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps what the round said, and one that answered nothing is
+hear it at keeps all the round said, its power too, and one that answered nothing is
 served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
@@ -574,10 +577,13 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
-`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
-was heard taking it or saying standby, which a wake to a TV with no
-address, or a TV in standby answering nothing, can't be) under
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`, by
+the TV's own page, giving its hardware address, saying on) and
+`net.powered/1` (`device`, `power`, `sent`, `heard`: its own page saying
+on after a wake or standby where nothing was pressed, or answering on
+the connection its key went over, which says it answered, not that it
+took the key; a wake to a TV with no address, or a TV in standby
+answering nothing, can't be heard) under
 `--json`. Power sets where the power key only toggles: on is a wake,
 and standby presses the key only while the TV's own page, asked now
 and again once where unanswered, gives its hardware address and says

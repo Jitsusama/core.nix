@@ -482,6 +482,40 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     );
 }
 
+/// A TV showing no app net knows, on an input or after a look that failed,
+/// keeps its apps' rows to open, says nothing beside its Apps row rather
+/// than that its apps aren't known, and offers no app as chosen or to
+/// close.
+#[test]
+fn a_tv_showing_no_known_app_offers_each_to_open_alone() {
+    let mut network = with_apps(true);
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.app = None;
+        }
+    }
+    let listed = rows_of(&network);
+    let apps = format!("{TELEVISION}:apps");
+    let each = |id: &str| {
+        let one = row(&listed, &format!("{apps}:{id}"));
+        let acts: Vec<Value> = (one["acts"].as_array().into_iter().flatten())
+            .map(|act| act["key"].clone())
+            .collect();
+        (side(&one).len(), acts)
+    };
+    let open = vec![json!("verb:home-open")];
+    assert_eq!(
+        (
+            side(&row(&listed, &apps)).len(),
+            each("3201907018807"),
+            each("111299001912")
+        ),
+        (0, (0, open.clone()), (0, open)),
+        "a TV showing no known app said its apps weren't known, lost a row, or offered one \
+         as chosen or to close"
+    );
+}
+
 /// A TV owning only to apps the act refuses offers none of them, so its
 /// Apps row says they aren't known, as for a TV owning to none, and
 /// still names the one on screen, by its name, with nothing to close.

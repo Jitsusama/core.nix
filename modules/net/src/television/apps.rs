@@ -682,13 +682,19 @@ pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Scree
     looked(&ids, last, LOOKED, |id| asked(agent, address, id))
 }
 
+/// How many failed looks in a row a TV keeps its last look's apps through:
+/// a busy few minutes, not however long its looks fail, after which its
+/// Apps row says again they're not known.
+const KEPT_THROUGH: u32 = 5;
+
 /// What each TV's screen showed at its last look, and why each whose last
-/// look failed failed, so a failing look is said once, again when its
-/// reason changes, and again once it's looked at, not each minute.
+/// look failed failed and how many looks in a row, so a failing look is
+/// said once, again when its reason changes, and again once it's looked
+/// at, not each minute.
 #[derive(Debug, Default)]
 pub struct Screens {
     shown: BTreeMap<String, Screen>,
-    failing: BTreeMap<String, String>,
+    failing: BTreeMap<String, (String, u32)>,
 }
 
 impl Screens {
@@ -700,10 +706,11 @@ impl Screens {
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
-    /// on its screen this minute, since an old look's app isn't on it now,
-    /// but still has the apps its last look found, which a busy minute
-    /// doesn't take from it, and keeps that look, so the next asks after
-    /// the same apps first.
+    /// on its screen this minute, since the look didn't find one, and keeps
+    /// that look, so the next asks after the same apps first. It still has
+    /// the apps its last look answered as apps through `KEPT_THROUGH`
+    /// failed looks in a row, which a busy few minutes don't take from it,
+    /// and none after, so a look that never comes back can't keep them.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -750,7 +757,11 @@ impl Screens {
                     }
                 }
                 Err(why) => {
-                    tv.apps = named(&last.has);
+                    let (said_why, before) = self.failing.remove(&tv.mac).unzip();
+                    let failed = before.unwrap_or_default().saturating_add(1);
+                    if failed <= KEPT_THROUGH {
+                        tv.apps = named(&last.has);
+                    }
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,
                     // so it's swept again the next minute.
@@ -761,13 +772,13 @@ impl Screens {
                     if let Some(last) = self.shown.get_mut(&tv.mac).filter(counting) {
                         last.since_swept = last.since_swept.saturating_add(1);
                     }
-                    if self.failing.get(&tv.mac) != Some(&why) {
+                    if said_why.as_ref() != Some(&why) {
                         said.push(format!(
                             "net: the TV {}'s screen couldn't be looked at: {why}",
                             tv.mac
                         ));
                     }
-                    self.failing.insert(tv.mac.clone(), why);
+                    self.failing.insert(tv.mac.clone(), (why, failed));
                 }
             }
         }

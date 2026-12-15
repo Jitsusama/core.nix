@@ -348,8 +348,8 @@ fn what_the_step_came_to_decides_what_is_served() {
     // one in standby that doesn't answer in it is read.
     for (to, sent, heard, now) in [
         ("on", true, true, (Some("on"), true)),
-        // A wake sent with no address to hear it at claims no answer.
-        ("on", true, false, (Some("on"), false)),
+        // A wake nobody heard leaves the TV as the round read it.
+        ("on", true, false, (None, false)),
         // Nothing pressed, as the TV's own page said it's in standby.
         ("standby", false, true, (Some("standby"), true)),
         // Nothing pressed or heard: it may be out of reach, not standing.
@@ -651,8 +651,9 @@ fn a_waiting_act_starts_from_the_house_the_act_before_it_left() {
     );
 }
 
-#[test]
-fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+/// The golden record with its TV in a standby it doesn't answer in, as a
+/// round finds Joel's: no power, not answering and no app.
+fn asleep() -> Network {
     let mut asleep = golden();
     for device in &mut asleep.devices {
         if let Some(said) = device.television.as_mut() {
@@ -661,6 +662,12 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             said.app = None;
         }
     }
+    asleep
+}
+
+#[test]
+fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+    let asleep = asleep();
     let served = serving(Some(&asleep));
     let words = Words::launchers();
     let keyed = |among: &[Value], wanted: &str| {
@@ -686,14 +693,21 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             .contains(&silent),
         "the woken TV was still said not to answer"
     );
-    // Sent a wake nobody heard, it stays as silent as the round found it.
-    let served = serving(Some(&asleep));
-    mended(&served, TELEVISION, |said| set_to(said, "on", false));
-    let unheard = rows(&served.house().expect("a round was served"), &words);
-    assert!(
-        keyed(&unheard, &format!("row:home:{TELEVISION}"))["side"]
-            .to_string()
-            .contains(&silent),
-        "a TV sent a wake nobody heard was said to answer"
-    );
+}
+
+// A wake nobody heard changes nothing the round said: not the TV's power,
+// which its own row would draw beside its silent mark, nor whether it
+// answers, whether the round found it silent or answering.
+#[test]
+fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
+    let words = Words::launchers();
+    for round in [asleep(), golden()] {
+        let served = serving(Some(&round));
+        mended(&served, TELEVISION, |said| set_to(said, "on", false));
+        assert_eq!(
+            rows(&served.house().expect("a round was served"), &words),
+            rows(&round, &words),
+            "a wake nobody heard changed what Home serves of the TV"
+        );
+    }
 }

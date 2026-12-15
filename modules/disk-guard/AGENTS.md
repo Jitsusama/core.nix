@@ -2876,9 +2876,10 @@ or launchd, and [`home.nix`][2] the account's.
   as a writer's open file, before its name, and as under no
   disk: the name is the writer's to give, of a file that may
   be gone or another namespace's. So behind a heartbeat's
-  silent measure the files of a walk share a plain line and a
-  warning, and the last names the first file asked then, not
-  the one the step is held at. Its files are walked as a
+  silent measure every writer's file asked while it is out
+  shares a plain line and a warning, and the last names the
+  first file asked then, which may be neither the one the
+  step is held at nor that writer's. Its files are walked as a
   writer is frozen, no
   further than the first on the full disk, though one before
   it on a disk that won't answer holds the freeze off still;
