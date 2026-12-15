@@ -6659,6 +6659,40 @@ mod tests {
     }
 
     #[test]
+    fn what_is_broken_is_asked_of_a_builder_once_and_gone_only_by_its_word() {
+        // Each ask alone is an evaluation on the round's own thread,
+        // and a builder that doesn't answer says nothing is gone.
+        for (name, answers) in [("green-gone-said", true), ("green-gone-unsaid", false)] {
+            let state = state(name);
+            let gone = |test: &str| ("j".to_owned(), test.to_owned());
+            let world = Stand {
+                missing: vec![gone("vm-a"), gone("vm-c")],
+                unasked: if answers {
+                    Vec::new()
+                } else {
+                    vec![gone("vm-c")]
+                },
+                ..Stand::default()
+            };
+            crate::green::handed(&state, "g", &[]);
+            crate::green::broke(&state, "g", "vm-a", crate::green::Broke::Failed);
+            crate::green::broke(&state, "g", "vm-c", crate::green::Broke::Stalled);
+            crate::green::handed(&state, "j", &[]);
+            trailing::passed_round((&world, &state), "j", (&[], &names("vm-b")));
+            assert_eq!(
+                (
+                    green(&state) == json!("j"),
+                    world.asked_lacking.load(Ordering::SeqCst)
+                ),
+                (answers, 1),
+                "what is broken wasn't asked of a builder once, or was taken as gone \
+                 without its word: {}",
+                said(&state)
+            );
+        }
+    }
+
+    #[test]
     fn a_run_behind_its_round_no_builder_took_leaves_its_head_unsaid() {
         // Its job goes to the next round's head, so nothing is heard
         // of the test at this one.
