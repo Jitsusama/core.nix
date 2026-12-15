@@ -16,10 +16,7 @@
         "occupied": "someone there",
         "empty": "nobody there",
         "silent": "not answering",
-        "read": "read {time} ago",
-        "temperatureIs": "Temperature",
-        "humidityIs": "Humidity",
-        "addressIs": "Address"
+        "read": "read {time} ago"
       }
     },
     {
@@ -32,8 +29,7 @@
         "standby": "standby",
         "showing": "showing {app}",
         "silent": "not answering",
-        "read": "read {time} ago",
-        "addressIs": "Address"
+        "read": "read {time} ago"
       }
     },
     {
@@ -73,6 +69,22 @@
       "id": "home:cool",
       "in": "home:thermostat",
       "name": "Cool To"
+    },
+    {
+      "id": "home:thermostat:temperature",
+      "in": "home:thermostat",
+      "name": "Temperature"
+    },
+    {
+      "id": "home:thermostat:humidity",
+      "in": "home:thermostat",
+      "name": "Humidity"
+    },
+    {
+      "id": "home:address",
+      "in": "home",
+      "name": "Address",
+      "term": "Network/address"
     },
     {
       "id": "verb:home-set",

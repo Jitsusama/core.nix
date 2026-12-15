@@ -174,6 +174,13 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
             let network = record()?;
             television::apps::apps(context, &network, named(&network, name)?)
         }
+        // An option the kit didn't take is refused, never read as an act
+        // or an app's name: no app's name opens with a hyphen.
+        ["devices" | "device", name, "apps", rest @ ..]
+            if rest.iter().any(|word| word.starts_with('-')) =>
+        {
+            Err(apps_option(name, rest))
+        }
         // An app's name of two words is taken unquoted as well.
         ["devices" | "device", name, "apps", act, app @ ..] => {
             let network = record()?;
@@ -239,6 +246,21 @@ fn unvalued(name: &str, change: &str) -> Failure {
             "home devices {} {change} {value}",
             terminal_kit::failure::shell_word(name)
         ))
+}
+
+/// What Home says to an option typed among a TV's apps' words, which it
+/// takes none of beyond the kit's own.
+fn apps_option(name: &str, rest: &[&str]) -> Failure {
+    let option = rest
+        .iter()
+        .find(|word| word.starts_with('-'))
+        .copied()
+        .unwrap_or_default();
+    let command = format!(
+        "home devices {} apps",
+        terminal_kit::failure::shell_word(name)
+    );
+    terminal_kit::flags::no_option(&command, option, &[]).try_this(format!("{command} --help"))
 }
 
 /// What Home says to words it doesn't take.

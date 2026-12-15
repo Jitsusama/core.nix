@@ -23,6 +23,12 @@ const SET: &str = "verb:home-set";
 /// offer: three degrees each way, at half a degree a step.
 const LEVELS: i32 = 6;
 
+/// The things a drawer's figures are labelled by: a thermostat's
+/// temperature and humidity, and any device's address.
+const TEMPERATURE: &str = "home:thermostat:temperature";
+const HUMIDITY: &str = "home:thermostat:humidity";
+const ADDRESS: &str = "home:address";
+
 /// Every row of the house, each device's followed by those inside it.
 pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
     places(network)
@@ -187,20 +193,20 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
 /// A device's drawer: its figures, each labelled, and its address.
 fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
     let thing = thing(place.kind);
-    let fact = |label: &str, value: String| {
-        let named = words.said(thing, label, &[]);
-        json!({"label": named, "value": value})
-    };
+    // Each figure is labelled by a thing of its own, named as the
+    // launcher names a part, since a label is a name and not a value.
+    let fact =
+        |label: &str, value: String| json!({"label": words.name(label, &[]), "value": value});
     let mut facts = Vec::new();
     if let Some(thermostat) = &device.thermostat {
         facts.extend(
             thermostat
                 .temperature_c
-                .map(|celsius| fact("temperatureIs", degrees(words, celsius))),
+                .map(|celsius| fact(TEMPERATURE, degrees(words, celsius))),
         );
         facts.extend(thermostat.humidity.map(|humidity| {
             let n = format!("{humidity:.0}");
-            fact("humidityIs", words.said(thing, "humidity", &[("n", &n)]))
+            fact(HUMIDITY, words.said(thing, "humidity", &[("n", &n)]))
         }));
         for sensor in &thermostat.sensors {
             let presence = sensor.occupied.map(|occupied| {
@@ -217,7 +223,7 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
         }
     }
     if let Some(address) = device.addresses.first() {
-        facts.push(fact("addressIs", address.clone()));
+        facts.push(fact(ADDRESS, address.clone()));
     }
     json!({"title": place.name, "facts": facts})
 }
