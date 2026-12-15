@@ -164,7 +164,7 @@ describe("what the away tool teaches of a step it can undo", () => {
 	it("says in one line of its own that it needs nobody's word, and is told after with what undoes it", () => {
 		expect(taught).toHaveLength(1);
 		expect(taught[0]).toMatch(
-			/^A step you can undo needs nobody's word, away or not: take it, and tell them after, in the reply that ends the run, what you did and the line that undoes it\./,
+			/^A step you can undo needs nobody's word, away or not: take it, and tell them after, in the reply that ends the run, what you did and what undoes it\./,
 		);
 	});
 
@@ -185,16 +185,19 @@ describe("what the away tool teaches of a step it can undo", () => {
 	});
 
 	// The costly error is a release in his name he never saw, so a
-	// merge the session can't show releases nothing is a release.
+	// merge the session can't show releases nothing is a release. It
+	// is asked as any ask is, by the ending its run rests on.
 	it("has a merge that deploys, or that it can't tell of, wait as a release", () => {
 		expect(taught[0]).toContain(
-			"What waits for their word is a release to production, which a merge is where the repository's guide or its pipeline says its trunk deploys, and where you can't tell;",
+			"What waits for their word, asked as any ask is (a `Needs you:` line, or `Blocked:` while away), is a release to production, which a merge is where the repository's guide or its pipeline says its trunk deploys, and any merge where you can't tell whether it does;",
 		);
 	});
 
-	it("has money, anything in their name and what nothing undoes wait", () => {
+	// Every council, fleet and machine a session starts spends some
+	// money, and none of those waits on him: what waits is a purchase.
+	it("has a purchase, anything in their name and what nothing undoes wait", () => {
 		expect(taught[0]).toContain(
-			"spending money; anything in their name, as a post, a message or an act on a change another put up, which stays its writer's to merge; and a step nothing undoes.",
+			"spending money, as a purchase or a paid plan; anything in their name, as a post, a message or an act on a change another put up, which stays its writer's to merge; and a step nothing undoes.",
 		);
 	});
 
@@ -204,7 +207,7 @@ describe("what the away tool teaches of a step it can undo", () => {
 	// published, and a push to trunk is still not a plain push.
 	it("passes no gate, and gives way to a rule that speaks of the step itself", () => {
 		expect(taught[0]).toMatch(
-			/ This passes no gate, and where another of these rules, the user or the repository's guide speaks of the step itself, narrower or wider, that wins\.$/,
+			/ This passes no gate, and where the user, the repository's guide or another of these rules speaks of the step itself, narrower or wider, that wins\.$/,
 		);
 	});
 

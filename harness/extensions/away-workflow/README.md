@@ -240,20 +240,22 @@ line of its own: on 8 December a session held a merge for your
 word, though no guard holds a merge of a change its own session
 put up, and you said "stop blocking on me". The session takes the
 step, and tells you after, in the reply that ends the run, what it
-did and the line that undoes it; nothing is ended, asked or laid
-over it, so nothing rings. A merge is such a step only for a
+did and what undoes it; nothing is ended, asked or laid over it,
+so nothing rings. A merge is such a step only for a
 change the session put up itself, where a revert undoes it, it
 goes through the repository's own gate (its checks, its required
 reviews, its merge queue) and the session can show that merging
-releases nothing to production. What still waits for your word: a
-release to production, which a merge is where the repository's
-guide or its pipeline says its trunk deploys, and where the
-session can't tell; spending money; anything in your name, as a
-post, a message or an act on a change another put up; and a step
-nothing undoes. The line passes no gate, and a rule that speaks of
-the step itself wins over it, narrower or wider: another line
-here, as a review you asked for is published once its session is
-confident, one of yours, or one in the repository's guide. It is
+releases nothing to production. What still waits for your word,
+asked as any ask is: a release to production, which a merge is
+where the repository's guide or its pipeline says its trunk
+deploys, and any merge where the session can't tell whether it
+does; spending money, as a purchase or a paid plan, not what a
+review round or a machine it starts costs; anything in your name,
+as a post, a message or an act on a change another put up; and a
+step nothing undoes. The line passes no gate, and a rule that
+speaks of the step itself wins over it, narrower or wider: one of
+yours, one in the repository's guide, or another line here, as a
+review you asked for is published once its session is confident. It is
 taught, not refused or let by: whether a merge deploys is read
 from a repository's guide and its pipeline, which no code here
 reads.
