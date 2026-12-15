@@ -196,6 +196,10 @@ mod tests {
         };
         // Two of the gate went untold; none of a cell let go did.
         assert_eq!(counts(&told), [0, 2, 0], "how many each says");
+        // What one show counted, neither the next nor the end does.
+        asks(&wait, "GATE01", after(120));
+        wait.over();
+        assert_eq!(counts(&told), [0, 2, 0, 0], "a count said once");
     }
 
     #[test]
