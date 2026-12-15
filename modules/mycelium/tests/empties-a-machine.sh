@@ -99,6 +99,10 @@ share)
 	fi
 	echo "waiting for it to hold the quest"
 	echo '{"held":true}'
+	if [[ -e "$WORK/after-share.$1" ]]; then
+		jq -c -f "$WORK/after-share.$1" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	fi
 	;;
 carry)
 	quest=$1 to=$3
@@ -526,13 +530,49 @@ says "passes over skiff: a terminal is joined to it, read again before its askin
 	"the first changed since the first read"
 asked_nothing "the first changed since the first read"
 
+# And once more when its quest was given, which may take two minutes:
+# one that changed during the giving is passed over, its carry never
+# asked.
+# CASE and what it says of skiff, then what the list lays over skiff
+# once its quest was given.
+judged_once_given() {
+	fresh
+	listing "$one"
+	later skiff "$3" >"$WORK/after-share.Q-ONE"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-ONE" "$1"
+	says "passes over skiff: $2" "$1"
+	closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
+		"$1"
+}
+judged_once_given "a turn begun during the giving" \
+	"it is in a turn, read again once its quest was given" '{"state":"busy"}'
+judged_once_given "a terminal joined during the giving" \
+	"a terminal is joined to it, read again once its quest was given" '{"window":"w1"}'
+judged_once_given "gone from the machine during the giving" \
+	"it no longer stands on kestrel by the list" '{"machine":"heron"}'
+
+# A list that can't be read once a quest was given stops the asking at
+# 69, the carry never asked. The third read is that one: the run's
+# first and the session's own before its giving come ahead of it.
+fresh
+listing "$one"
+echo 3 >"$WORK/no-sessions-at"
+run --all
+ends 69 "a list unread once the quest was given"
+ordered "share Q-ONE" "a list unread once the quest was given"
+says "left: skiff (Q-ONE): not asked, the list of sessions wasn't read" \
+	"a list unread once the quest was given"
+
 # A list that can't be read before a session's asking stops the asking
 # at 69: the one before it stays moved and said, and nothing more is
-# asked. The fourth read is the second session's: the run's first, the
-# first session's own, and one that found it on the landing machine.
+# asked. The fifth read is the second session's: the run's first, the
+# first session's own two, and one that found it on the landing
+# machine.
 fresh
 listing "$one" "$other"
-echo 4 >"$WORK/no-sessions-at"
+echo 5 >"$WORK/no-sessions-at"
 run --all
 ends 69 "a list unread before the second's asking"
 ordered "share Q-ONE carry Q-ONE" "a list unread before the second's asking"
@@ -596,12 +636,12 @@ closes "passed over 1" "a carry refused"
 # What a refusal says reaches no terminal with an escape in it.
 fresh
 listing "$one"
-printf 'its session said \033[31mno\007\n' >"$WORK/carry-refused.Q-ONE"
+printf 'its session said \033[31mno\007 \302\233so\n' >"$WORK/carry-refused.Q-ONE"
 run --all
 ends 0 "a refusal whose words hold an escape"
-closes "its carry was refused, and nothing moved: its session said  [31mno " \
+closes "its carry was refused, and nothing moved: its session said  [31mno   so" \
 	"a refusal whose words hold an escape"
-if grep -q $'[\x1b\x07]' "$WORK/out"; then
+if grep -q $'[\x1b\x07]\|\xc2\x9b' "$WORK/out"; then
 	fail "a refusal whose words hold an escape: the escape is said as it came"
 fi
 
