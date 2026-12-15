@@ -15,6 +15,8 @@
  * author's. None is counted as reached or as not reached, since
  * nothing here says which commit a machine runs.
  *
+ * What is open is the seal's own count (open-on-quest.ts), so a
+ * reading never says nothing is open of a quest the seal would hold.
  * Where a record can't be read, the count leans the way the seal's
  * does (extensions/quest-workflow/verbs/seal-asked.ts): a quest that
  * can't be read names nobody, which is read as the person, and a
@@ -22,8 +24,10 @@
  * as one thing open, never as none.
  */
 
-import { discoverQuests } from "../internal/quest/discovery/discovery.ts";
-import { primaryPlanDriftIn } from "../internal/quest/documents/plan-drift.ts";
+import {
+	discoverQuests,
+	type QuestIndex,
+} from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
@@ -34,11 +38,10 @@ import {
 	onTrunkSince,
 	ownChanges,
 } from "./looks/own-landed.ts";
-import { mayBeOpen } from "./looks/own-open.ts";
 import type { Message } from "./message.ts";
+import { openCount, openOnQuest } from "./open-on-quest.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
-import { waitingOf } from "./waiting.ts";
 
 /** Where a machine keeps the records a reading counts. */
 export interface OwnRecordPlaces {
@@ -72,18 +75,23 @@ function askerOf(said: string | undefined): Asker {
 }
 
 /**
- * The quest `id` as the machine holds it under `questsRoot`, and who
- * its record names as asker: nobody, and nothing held, where the
- * quests can't be read or hold no such quest.
+ * The quest `id` as the machine holds it under `questsRoot`, who its
+ * record names as asker and every quest read beside it: nobody, and
+ * nothing held, where the quests can't be read or hold no such quest.
  */
 function questHeld(
 	questsRoot: string,
 	id: string,
-): { readonly asker: Asker; readonly held?: Held } {
+): {
+	readonly asker: Asker;
+	readonly held?: Held;
+	readonly index?: QuestIndex;
+} {
 	try {
 		const { index } = discoverQuests(questsRoot);
 		const entry = index.quests.get(id);
 		return {
+			index,
 			asker: askerOf(askerSaid(index, id)),
 			...(entry
 				? { held: { dir: entry.dir, said: entry.doc.frontMatter } }
@@ -95,13 +103,13 @@ function questHeld(
 	}
 }
 
-/** The changes `quest` proposed, or nothing where their record can't be read. */
-function changesOf(dir: string, quest: string): OwnChange[] | undefined {
+/** The changes `quest` proposed, or none where their record can't be read. */
+function changesOf(dir: string, quest: string): OwnChange[] {
 	try {
 		return ownChanges(dir, quest);
 	} catch {
-		// There and unreadable: not known, which the caller counts as open.
-		return undefined;
+		// There and unreadable: no landing is counted, and it counts as open.
+		return [];
 	}
 }
 
@@ -120,10 +128,12 @@ function missionOf(said: QuestFrontMatter): OwnReading["mission"] {
  * What the records in `places` hold of the session on `quest`, with
  * what the mesh holds of it (`mesh`), as its reading counts them. A
  * session on no quest has no record to count, so only the mesh's part
- * is above zero. Open is the quest's unchecked plan items, its changes
- * that may be open and what it has waiting on the person. Landings are
- * its changes kept as on trunk since the mission was stated, or all of
- * them where none is; each is counted as not known as reached.
+ * is above zero. Open is what the seal counts (open-on-quest.ts): the
+ * quest's unchecked plan items, the quests under it still live, its
+ * changes that may be open and what it has waiting on the person.
+ * Landings are its changes kept as on trunk since the mission was
+ * stated, or all of them where none is; each is counted as not known
+ * as reached.
  */
 export function ownRecordCounted(
 	places: OwnRecordPlaces,
@@ -135,18 +145,22 @@ export function ownRecordCounted(
 	if (quest === undefined) {
 		return { asker: { by: "no-quest" }, open: 0, landed: none, ...onMesh };
 	}
-	const { asker, held } = questHeld(places.quests, quest);
+	const { asker, held, index } = questHeld(places.quests, quest);
 	const mission = held ? missionOf(held.said) : undefined;
-	const drift = held ? primaryPlanDriftIn(held.dir) : undefined;
+	const open = openOnQuest(
+		{
+			questDir: held?.dir,
+			index,
+			ownChanges: places.ownChanges,
+			waiting: places.waiting,
+		},
+		quest,
+	);
 	const changes = changesOf(places.ownChanges, quest);
-	const open =
-		(drift ? drift.total - drift.done : 0) +
-		(changes ? changes.filter(mayBeOpen).length : 1) +
-		waitingOf(places.waiting, quest).length;
 	return {
 		asker,
-		open,
-		landed: { ...none, unknown: onTrunkSince(changes ?? [], mission?.at) },
+		open: openCount(open),
+		landed: { ...none, unknown: onTrunkSince(changes, mission?.at) },
 		...(mission ? { mission } : {}),
 		...onMesh,
 	};

@@ -49,18 +49,16 @@ import {
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { ASKER, askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
-import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { openLeftCount } from "../../../lib/mesh/looks/own-open.ts";
-import { waitingFolder, waitingOf } from "../../../lib/mesh/waiting.ts";
+import { openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
+import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
-import { primaryPlanDrift } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
 /** What the answer that keeps a quest open is called on its row. */
@@ -101,27 +99,28 @@ function askedByPerson(questsRoot: string, id: string): boolean {
  * `whom` it waits on: none where nothing does.
  */
 function openOn(state: QuestState, quest: string, whom: string): string[] {
+	const { planUnchecked, liveChildren, changes, waiting } = openOnQuest(
+		{
+			questDir: state.questDir ?? undefined,
+			index: discoverQuests(state.questsRoot).index,
+			ownChanges: ownChangesBeside(stateDir("looks")),
+			waiting: waitingFolder(),
+		},
+		quest,
+	);
 	const open: string[] = [];
-	const drift = primaryPlanDrift(state);
-	if (drift) {
-		open.push(
-			`${count(drift.total - drift.done, "item")} of its plan unchecked`,
-		);
+	if (planUnchecked > 0) {
+		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
-	const { index } = discoverQuests(state.questsRoot);
-	const live = (index.children.get(quest) ?? []).filter((child) => {
-		const status = index.quests.get(child)?.doc.frontMatter.status;
-		return status !== undefined && !isSealedStatus(status);
-	}).length;
-	if (live > 0) open.push(`${count(live, "child quest")} still live`);
-	const changes = openLeftCount(ownChangesBeside(stateDir("looks")), quest);
+	if (liveChildren > 0) {
+		open.push(`${count(liveChildren, "child quest")} still live`);
+	}
 	if (changes === undefined) {
 		open.push("a record of what it proposed that can't be read");
 	} else if (changes > 0) {
 		open.push(`${count(changes, "change")} it proposed that may be open`);
 	}
-	const waits = waitingOf(waitingFolder(), quest).length;
-	if (waits > 0) open.push(`${count(waits, "thing")} waiting on ${whom}`);
+	if (waiting > 0) open.push(`${count(waiting, "thing")} waiting on ${whom}`);
 	return open;
 }
 

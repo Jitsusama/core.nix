@@ -532,18 +532,19 @@ function byBranchOf(
  * merged into reached trunk, and not at all until that is kept. A
  * change whose host says no time it merged counts from when it was
  * read as merged, so one that merged before `since` and was first
- * read after it is counted: more landings, never fewer.
+ * read after it is counted: more landings, never fewer. A `since`
+ * that is no time, as a date that could not be read gives, bounds
+ * nothing, for the same reason.
  */
 export function onTrunkSince(
 	changes: readonly OwnChange[],
 	since?: number,
 ): number {
 	const byBranch = byBranchOf(changes);
+	const from = Number.isFinite(since) ? since : undefined;
 	return changes.filter((one) => {
 		const landing = landingOf(one, byBranch);
-		return (
-			landing !== undefined && (since === undefined || landing.at >= since)
-		);
+		return landing !== undefined && (from === undefined || landing.at >= from);
 	}).length;
 }
 
