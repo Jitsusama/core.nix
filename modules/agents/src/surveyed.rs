@@ -127,7 +127,7 @@ fn asked_and_spec(realm: &Realm) -> Counted {
     let cadence = signs::Half::of(measured.cadence_here(), off);
     let spec = signs::spec(spoken, spec);
     let why = |short: bool, place: usize| {
-        let said = || causes::cadence(spoken, told[place], realm.now_ms);
+        let said = || causes::cadence(spoken, told[place], measured.lapsed[place], realm.now_ms);
         (short && !awaited).then(said).unwrap_or_default()
     };
     let spec_why = why(measured.cadence_here() && spec.is_none(), 0);
@@ -1025,11 +1025,20 @@ mod tests {
         };
         let mut awaited = well_but_for_cadence();
         open_work(&mut awaited, Some(19));
+        open_work(&mut awaited, None);
         asked_cadence(&mut awaited, 1);
         assert_eq!(
             drawers(&awaited),
             [Value::Null, Value::Null],
-            "within the wait a headline is about to be read, and no cause is said"
+            "within the wait a headline is about to be read, and no cause is said, of \
+             open work's file gone either"
+        );
+        let mut bare = well_but_for_cadence();
+        bare.measured.open_work = None;
+        assert_eq!(
+            drawers(&bare),
+            [Value::Null, Value::Null],
+            "nor is one said of a source that isn't on this machine"
         );
         let mut inputs = well_but_for_cadence();
         open_work(&mut inputs, Some(19));
@@ -1057,6 +1066,91 @@ mod tests {
             drawers(&inputs),
             [Value::Null, Value::Null],
             "both read whole, neither check has a drawer: it would say no more than its row"
+        );
+    }
+
+    #[test]
+    fn each_checks_drawer_says_its_own_headlines_cause_in_cadences_words_and_since_when() {
+        let drawers = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["health"]);
+            ["spec", "asked"].map(|id| {
+                let row = &keyed(&records, &format!("row:health:{id}"))["row"];
+                (
+                    row["side"][0]["said"].clone(),
+                    row["drawer"]["facts"].clone(),
+                )
+            })
+        };
+        let hear = |inputs: &mut crate::inputs::Inputs, place, head: Value, stands| {
+            let told = Said::Head(place, Some(Headline { head, stands }));
+            inputs.measured.hear(Told::Cadence(told), Instant::now());
+        };
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(0));
+        asked_cadence(&mut inputs, 11);
+        let unread = json!("\u{2026}");
+        let none = json!("all with someone on it");
+        // Spec unread for a why of cadence's, Asked For read.
+        let failed = json!({"unread": true, "why": "failed"});
+        hear(&mut inputs, "spec", failed, Stands::Watched);
+        let read = json!({"unread": false, "off": 0});
+        hear(&mut inputs, "asked", read, Stands::Watched);
+        let why = json!([{"name": "Cadence", "said": "not read yet \u{b7} failed"}]);
+        assert_eq!(
+            drawers(&inputs),
+            [(unread.clone(), why), (none.clone(), Value::Null)],
+            "each check reads its own headline: Spec's why is Spec's alone"
+        );
+        // Cadence read Spec, and one of his readings' sources failed.
+        let short = json!({"unread": false, "out": 0, "read": 4, "of": 5,
+            "said": "4 of 5 read, none out"});
+        hear(&mut inputs, "spec", short, Stands::Watched);
+        let phrase = json!([{"name": "Cadence", "said": "4 of 5 read, none out"}]);
+        assert_eq!(
+            drawers(&inputs)[0],
+            (unread.clone(), phrase),
+            "a place cadence read short of a source says cadence's own phrase, never \
+             that it is not read yet"
+        );
+        // A reading that ran out, as the follower tells it: served with
+        // its span, then again with none once that is found passed.
+        let until = u64::try_from(contract::now_ms() / 1000).unwrap_or_default() - 90;
+        let spent = json!({"unread": false, "out": 0, "read": 5, "of": 5});
+        let made = until - 60;
+        hear(
+            &mut inputs,
+            "spec",
+            spent.clone(),
+            Stands::Span { made, until },
+        );
+        hear(&mut inputs, "spec", spent, Stands::Never);
+        let since = i64::try_from(until).unwrap_or_default() * 1000;
+        let lapsed = json!([
+            {"name": "Cadence", "said": "not read yet"},
+            {"name": "Since", "as": "moment", "at": since},
+        ]);
+        assert_eq!(
+            drawers(&inputs)[0],
+            (unread, lapsed),
+            "and one whose reading ran out says since when for as long as it has none"
+        );
+        // An `uncounted` that is no count is no word that all is in spec.
+        let odd = json!({"unread": false, "out": 0, "read": 5, "of": 5, "uncounted": "3"});
+        hear(&mut inputs, "spec", odd, Stands::Watched);
+        assert_eq!(
+            drawers(&inputs)[0].0,
+            json!("\u{2026}"),
+            "nor a count of none"
+        );
+        let uncounted = json!({"unread": false, "out": 0, "read": 5, "of": 5, "uncounted": 3});
+        hear(&mut inputs, "spec", uncounted, Stands::Watched);
+        assert_eq!(
+            (
+                drawers(&inputs)[0].0.clone(),
+                healths_lines(&inputs).0[0].as_str()
+            ),
+            (json!("3 not counted yet"), "all well"),
+            "and readings nothing counts yet are no worry: all else well, all is well"
         );
     }
 
@@ -1786,6 +1880,64 @@ mod tests {
             [idle(true, true), idle(false, true)],
             [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
             "and the same of what a stopped watch left, whose list is the one held back"
+        );
+    }
+
+    // Idle's sum was withheld over a machine rent last saw stopped that
+    // the node reaches, while that machine's own row and page went on
+    // saying its disks' rate as what it costs.
+    #[test]
+    fn a_machine_rent_saw_stopped_that_the_node_reaches_says_no_rate_in_any_place() {
+        let rate_of = |running: bool| {
+            let unpriced = !running;
+            let inputs = contract::inputs_but(|realm| {
+                let machines = realm["machine"].as_object_mut().expect("machines");
+                machines.retain(|name, _| name == "harbour");
+                let own = json!({"name": "shag", "state": "ready", "worker": true,
+                    "cpu": {"cores": 8, "busy": 0.0}});
+                machines.insert("shag".to_owned(), own);
+                realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.04, "today": 0.96, "running": running,
+                        "unpriced": unpriced});
+            });
+            let records = made(&inputs, &["machines", "machines/idle", "machine/shag"]);
+            let side = |key: &str| keyed(&records, key)["row"]["side"].clone();
+            let said = |part: &Value| part["said"].clone();
+            let row = side("row:machines/idle:machine:shag");
+            let page = side("row:machine/shag:spend");
+            let under = &keyed(&records, "row:machine/shag:spend:rent")["row"];
+            let note = "row:machine/shag:spend:rent-note";
+            assert!(
+                !records.iter().any(|record| record["key"] == note),
+                "a rate withheld wears no plus, so no Note says why it would"
+            );
+            [
+                said(&side("row:machines:fold:idle")[2]),
+                row.as_array()
+                    .and_then(|row| row.last())
+                    .map_or(Value::Null, said),
+                said(&page[0]),
+                said(&under["side"][0]),
+                said(&page[1]),
+            ]
+        };
+        let unread = json!("\u{2026}");
+        let rate = json!("about $0.04 an hour");
+        let today = json!("about $0.96 today");
+        assert_eq!(
+            [rate_of(false), rate_of(true)],
+            [
+                [
+                    unread.clone(),
+                    unread.clone(),
+                    unread.clone(),
+                    unread,
+                    today.clone()
+                ],
+                [rate.clone(), rate.clone(), rate.clone(), rate, today],
+            ],
+            "one reading, one word: Idle's sum, the machine's row, its page and its Rent \
+             say no rate where rent saw it stopped and the node reaches it, its day \
+             as rent says it; and each says the rate where the two agree"
         );
     }
 
