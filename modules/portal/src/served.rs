@@ -48,7 +48,7 @@ use daemon_serve::serve::{self, Shared};
 use serde_json::{Value, json};
 use who_asked::Asker;
 
-use crate::door::{self, Asked};
+use crate::door::{self, Outside};
 use crate::journal::{self, Journal};
 
 mod hung_up;
@@ -64,6 +64,10 @@ const FOLDER: &str = "portal/windows";
 
 /// The one kind of record a window holds.
 const KIND: &str = "window";
+
+/// The asks of a window's own, each answered on a thread of its
+/// own: a show waits on the window.
+const ASKS: &[&str] = &[show::ASK];
 
 /// A window as those who ask it know it.
 const DOMAIN: Domain = Domain {
@@ -270,7 +274,7 @@ impl Bound {
     /// by a process that can't be read, is refused, and the window
     /// is told nothing of it.
     #[must_use]
-    pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Served {
+    pub fn taking(self, tell: impl Fn(Outside) + Send + Sync + 'static) -> Served {
         self.taking_by(tell, who_asked::asker, door::PATIENCE)
     }
 
@@ -286,7 +290,7 @@ impl Bound {
     /// out.
     fn taking_by(
         self,
-        tell: impl Fn(Asked) + Send + Sync + 'static,
+        tell: impl Fn(Outside) + Send + Sync + 'static,
         whose: fn(&UnixStream) -> Asker,
         patience: Duration,
     ) -> Served {
@@ -296,8 +300,7 @@ impl Bound {
                 terminal: served.terminal,
                 patience,
             };
-            // Each on a thread of its own: a show waits on the window.
-            shared.slow(show::ASKS);
+            shared.slow(ASKS);
             let journal = Arc::clone(&served.journal);
             let pace = Arc::clone(&served.pace);
             // Those it holds unanswered, whichever caller asked each.
@@ -317,7 +320,7 @@ impl Bound {
                 };
                 Some(show::answer(said, by, window, &held, &tell, &full))
             };
-            shared.peered(show::ASKS, Box::new(answer));
+            shared.peered(ASKS, Box::new(answer));
             // Only now: a caller heard sooner would be answered by
             // a window that knew no show.
             serve::accept(Arc::clone(shared), listener);

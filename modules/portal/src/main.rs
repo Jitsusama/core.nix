@@ -409,7 +409,13 @@ fn open(
     // runs, so a show of that cell is asked of this window first.
     let served = Served::open(runtime.as_deref(), terminal);
     let served = served.begun_on(asked.cell.as_deref());
-    shows.serves(served.taking(knock.clone()));
+    // A line asked for at the socket is the window's to say.
+    let (shown, said) = (knock.clone(), tell.clone());
+    let outside = move |asked| match asked {
+        door::Outside::Show(asked) => shown(asked),
+        line @ door::Outside::Say(_) => drop(said.send(Told::Outside(line))),
+    };
+    shows.serves(served.taking(outside));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();

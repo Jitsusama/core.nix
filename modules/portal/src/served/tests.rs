@@ -10,6 +10,7 @@ use daemon_client::Client;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::door::Asked;
 use crate::last::State;
 
 mod bounds;
@@ -45,6 +46,17 @@ fn silent(folder: Option<&Path>, terminal: Option<u32>) -> Bound {
 /// it no show: one asked is his own press, and is let go.
 fn quiet(folder: Option<&Path>, terminal: Option<u32>) -> Served {
     silent(folder, terminal).taking_by(drop, whose::his, HELD)
+}
+
+/// What a window's socket hands on, for a case that takes its
+/// shows alone: each show is said to `tell`, and a line asked
+/// for is let go, as a window that is ending lets one go.
+fn shows(tell: impl Fn(Asked) + Send + Sync + 'static) -> impl Fn(Outside) + Send + Sync + 'static {
+    move |asked| {
+        if let Outside::Show(asked) = asked {
+            tell(asked);
+        }
+    }
 }
 
 /// One who asks the window served under `state`, which must have

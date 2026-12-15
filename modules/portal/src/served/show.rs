@@ -39,7 +39,7 @@ use who_asked::{Asker, Refused};
 
 use super::KIND;
 use super::pace::{Kind, Pace, counted};
-use crate::door::{self, Asked, Came, Code};
+use crate::door::{self, Asked, Came, Code, Outside};
 use crate::journal::Journal;
 
 /// The most letters of an address a refusal says back: a cell's
@@ -61,8 +61,8 @@ const BUSY: &str = "busy";
 /// the process that asked: the page's own words for the code.
 pub(super) const HOLDS_ALL: &str = "this window holds eight shows unanswered already";
 
-/// The asks of a window's own.
-pub(super) const ASKS: &[&str] = &["show"];
+/// The ask's name.
+pub(super) const ASK: &str = "show";
 
 /// The most shows a window holds at once, each waiting on what
 /// the window says came of it. A launcher's row asks one and the
@@ -234,7 +234,7 @@ pub(super) fn answer(
     by: Option<u32>,
     window: Window,
     held: &Held,
-    tell: &dyn Fn(Asked),
+    tell: &dyn Fn(Outside),
     full: &dyn Fn(&str),
 ) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
@@ -248,12 +248,12 @@ pub(super) fn answer(
         return refused(BUSY, &words_of_full(address));
     };
     let (answer, answered) = mpsc::channel();
-    tell(Asked {
+    tell(Outside::Show(Asked {
         address: address.to_owned(),
         by,
         at: Instant::now(),
         answer,
-    });
+    }));
     let came = match answered.recv_timeout(window.patience) {
         Ok(Ok(came)) => came,
         Ok(Err(refusal)) => {

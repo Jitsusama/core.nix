@@ -259,7 +259,7 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         // the login's own would keep a refusal no window ever gave.
         let silent = Journal::default();
         let served = Served::journalled(Some(&state.0), terminal, silent);
-        let _served = served.taking_by(tell, whose, patience);
+        let _served = served.taking_by(shows(tell), whose, patience);
         // As many shows as the window holds, asked by another and
         // each held, so the example's is one more.
         let mut other = caller(&state);
