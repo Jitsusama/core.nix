@@ -25,8 +25,11 @@ const MAC = "mac:";
 const NAMED_UP_TO = 32;
 /** What a shell takes as it is, unquoted, as terminal-kit's `shell_word` says. */
 const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
-/** A name drawn as written: words of no blank and nothing unseen, one space between. */
-const DRAWN = /^[^\p{C}\p{Z}\s]+(?: [^\p{C}\p{Z}\s]+)*$/u;
+/**
+ * A name drawn as written: words of no blank, nothing unseen and no mark of no width (a
+ * combining accent or a selector), one space between, as net holds its names.
+ */
+const DRAWN = /^[^\p{C}\p{Z}\p{Mn}\p{Me}\s]+(?: [^\p{C}\p{Z}\p{Mn}\p{Me}\s]+)*$/u;
 const CAPITAL = /[A-Z]/gu;
 const MARKS = /\p{M}/gu;
 const UNLETTERED = /[^\p{L}\p{N}]+/gu;
@@ -139,8 +142,8 @@ function found(devices: readonly Other[], word: string): Other | undefined {
 /**
  * The word a line names a device by, as net's own lines do (`views::naming`): its name, where
  * the finder takes that name back to this very device, it draws as written, it's short enough
- * to sit on one row, and it doesn't read as an option; otherwise its first address where no
- * other device answers there, and its id where one does. Quoted for a shell.
+ * to sit on one row, and it doesn't read as an option; otherwise its id, which net's finder
+ * takes first and which never moves, as a leased address can. Quoted for a shell.
  */
 function naming(house: House, device: Named): string {
   const { name } = device;
@@ -154,11 +157,7 @@ function naming(house: House, device: Named): string {
   ) {
     return quoted;
   }
-  const [first] = device.addresses;
-  const alone =
-    first !== undefined &&
-    house.devices.filter((each) => each.addresses.includes(first)).length === 1;
-  return shellWord(alone ? first : device.id);
+  return shellWord(device.id);
 }
 
 /** A name as an address's fragment: plain letters and digits, dashed, as the network page's. */

@@ -51,20 +51,28 @@ it("names a device by its name where that finds it and no other", () => {
   assert.equal(naming(house(), place(LIVING)), "'Living Room'");
 });
 
-it("names a device by its address where its name would find another, or nothing", () => {
+it("names a device by its id where its name would find another, or nothing", () => {
   const cases: readonly (readonly [string, string])[] = [
     ["Den", "eero's name"],
     ["10.0.0.41", "the phone's address"],
     ["mac:02:00:00:00:00:41", "the phone's id"],
     ["--json", "an option"],
     ["Living\u200bRoom", "a name with a letter unseen"],
-    ["a".repeat(40), "a name past a row"],
+    ["Living\u200dRoom", "a joiner"],
+    ["Living\u00adRoom", "a soft hyphen"],
+    ["Living\u0007Room", "a control"],
+    ["Living\u00a0Room", "a blank but the space"],
+    ["Living Room\ufe0f", "a selector"],
+    ["a".repeat(33), "a name past a row"],
+    [`${"a".repeat(15)} ${"b".repeat(15)}`, "a name past a row once quoted"],
     ["Living  Room", "two blanks running"],
   ];
   for (const [name, what] of cases) {
     const read = house(renamed(LIVING, name));
-    assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", what);
+    assert.equal(naming(read, place(LIVING, read)), "mac:02:00:00:00:00:90", what);
   }
+  const widest = house(renamed(LIVING, "a".repeat(32)));
+  assert.equal(naming(widest, place(LIVING, widest)), "a".repeat(32), "the widest kept");
 });
 
 it("names a device by its id where another device answers at its address too", () => {
@@ -77,7 +85,11 @@ it("names a device by its id where another device answers at its address too", (
 
 it("names a device by its name in any case, as net's finder takes it", () => {
   const read = house(renamed(DEN, "living room"));
-  assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", "two share it in some case");
+  assert.equal(
+    naming(read, place(LIVING, read)),
+    "mac:02:00:00:00:00:90",
+    "two share it in some case",
+  );
 });
 
 it("names a device in an address the way the network page does, and reads it back", () => {

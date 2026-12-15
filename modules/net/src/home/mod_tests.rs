@@ -3,6 +3,7 @@
 //! width, all over the golden record.
 
 use terminal_kit::Pen;
+use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Room};
 
 use super::*;
@@ -250,39 +251,50 @@ const TELEVISION: &str = "mac:02:00:00:00:00:90";
 
 #[test]
 fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
-    // The word each line ends with, as a shell hands it on, unquoted.
-    let word = |line: &str, command: &str| {
-        let quoted = line.strip_prefix(command).expect("the command");
-        quoted.trim_matches('\'').replace("'\\''", "'")
-    };
-    for (name, named) in [
-        ("Living Room", "'Living Room'"),
+    let plain = "a".repeat(32);
+    // 31 cells with its space, 33 quoted: one past the room.
+    let spaced = format!("{} {}", "a".repeat(15), "b".repeat(15));
+    // Each name, and the word its lines name it by as a shell hands it
+    // on: its name where that finds it alone and draws as written, else
+    // its id.
+    for (name, by) in [
+        ("Living Room", "Living Room"),
         ("Lounge", "Lounge"),
-        ("Joel's TV", "'Joel'\\''s TV'"),
-        ("Den", "10.0.0.90"),
-        ("--json", "10.0.0.90"),
-        ("10.0.0.30", "10.0.0.90"),
-        ("mac:02:00:00:00:00:0d", "10.0.0.90"),
-        ("Living\u{200b}Room", "10.0.0.90"),
-        (&"a".repeat(40), "10.0.0.90"),
+        ("Joel's TV", "Joel's TV"),
+        ("TV'", "TV'"),
+        ("back\\slash", "back\\slash"),
+        (plain.as_str(), plain.as_str()),
+        ("Den", TELEVISION),
+        ("den", TELEVISION),
+        ("--json", TELEVISION),
+        ("10.0.0.30", TELEVISION),
+        ("mac:02:00:00:00:00:0d", TELEVISION),
+        ("Living\u{7}Room", TELEVISION),
+        ("Living\u{200b}Room", TELEVISION),
+        ("Living\u{200d}Room", TELEVISION),
+        ("Living\u{ad}Room", TELEVISION),
+        ("Living\u{a0}Room", TELEVISION),
+        ("Living\u{202f}Room", TELEVISION),
+        ("Living Room\u{fe0f}", TELEVISION),
+        (spaced.as_str(), TELEVISION),
+        (&"a".repeat(33), TELEVISION),
     ] {
         let (network, home, entry) = renamed(name);
+        let quoted = shell_word(by);
         assert_eq!(
             (home.as_str(), entry.as_str()),
             (
-                format!("home devices {named}").as_str(),
-                format!("net devices {named}").as_str()
+                format!("home devices {quoted}").as_str(),
+                format!("net devices {quoted}").as_str()
             ),
             "a TV called {name:?} wasn't named by a word that finds it alone"
         );
-        for (line, command) in [(&home, "home devices "), (&entry, "net devices ")] {
-            let found = crate::views::find(&network, &word(line, command));
-            assert_eq!(
-                found.map(|device| device.id.as_str()).ok(),
-                Some(TELEVISION),
-                "{line} didn't find the TV called {name:?} again"
-            );
-        }
+        let found = crate::views::find(&network, by);
+        assert_eq!(
+            found.map(|device| device.id.as_str()).ok(),
+            Some(TELEVISION),
+            "{by:?} didn't find the TV called {name:?} again"
+        );
     }
 }
 
@@ -370,5 +382,35 @@ fn a_tv_shows_its_power_its_keys_and_its_apps() {
             words.find("CONTROLS") < words.find("NOW"),
             "its controls don't come before what it says now: {text}"
         );
+    }
+}
+
+#[test]
+fn a_tvs_page_names_it_in_every_line_by_the_word_that_finds_it_again() {
+    let widest = "a".repeat(32);
+    for (name, by, rooms) in [
+        ("Den", TELEVISION, &ROOMS[..]),
+        // The widest name kept stays on one row down to 61 cells.
+        (widest.as_str(), widest.as_str(), &[Room::Cells(61)][..]),
+    ] {
+        let (network, ..) = renamed(name);
+        let house = places(&network);
+        let (place, device) = house
+            .iter()
+            .find(|(_, device)| device.id == TELEVISION)
+            .expect("the TV");
+        for &room in rooms {
+            let text = super::device(&network, place, device, now(&network), &Pen::plain(), room);
+            assert_eq!(layout::overrun(&text, room), None, "it runs over: {text}");
+            for shown in [
+                format!("home devices {by} apps"),
+                format!("net devices {by}"),
+            ] {
+                assert!(
+                    text.lines().any(|row| row.ends_with(&shown)),
+                    "a TV called {name:?} has no row ending {shown} at {room:?}: {text}"
+                );
+            }
+        }
     }
 }
