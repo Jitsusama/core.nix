@@ -13,12 +13,14 @@ use serde_json::{Value, json};
 
 use super::super::{carriable, looks_in};
 use super::ended::stays_ended;
-use super::{carry_of, emptying_beside, first_look, look, marked, stays, worker, would_go};
+use super::{
+    carry_of, emptying_beside, first_look, look, short_realm_emptying, stays, worker, would_go,
+};
 use crate::carry::ease::Cell;
-use crate::carry::ease::tests::{a_made, now, short_realm};
+use crate::carry::ease::tests::{a_made, now};
 use crate::carry::easing::{Easing, Looked, cells, id};
-use crate::declared::{Effect, Kind};
-use crate::placement::CORDONED;
+use crate::declared::Kind;
+use crate::facts::Machine;
 use crate::record::{Session, State};
 
 /// The cells skiff's node hands a look of `sessions`, each fenced, in
@@ -87,9 +89,11 @@ fn a_session_that_neither_runs_nor_is_parked_this_boot_is_named_as_one_that_stay
 
 #[test]
 fn a_look_chooses_among_none_that_neither_run_nor_are_parked_this_boot() {
-    let mut realm = short_realm();
-    realm[0] = marked(realm[0].clone(), CORDONED, Effect::PreferNot);
-    realm[1] = a_made("tern", 4.6);
+    let made = |machine: Machine| match &*machine.name {
+        "tern" => a_made("tern", 4.6),
+        _ => machine,
+    };
+    let realm: Vec<Machine> = short_realm_emptying().into_iter().map(made).collect();
     let looks = |sessions: &[Session]| {
         let mut easing = Easing::default();
         looks_in(&realm, &mut easing, &node_hands(sessions), &Ok(0))

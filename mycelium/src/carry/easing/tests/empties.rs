@@ -54,6 +54,16 @@ fn emptying_beside(tern: Machine) -> [Machine; 2] {
     [skiff, tern]
 }
 
+/// The short realm, skiff past its memory limit beside tern, with
+/// skiff told to empty.
+fn short_realm_emptying() -> Vec<Machine> {
+    let told = |machine: Machine| match &*machine.name {
+        "skiff" => marked(machine, CORDONED, Effect::PreferNot),
+        _ => machine,
+    };
+    short_realm().into_iter().map(told).collect()
+}
+
 /// The line `easing`, skiff's, gives of a look at `cells` in the realm
 /// of `machines`, where it gives one.
 fn look(easing: &mut Easing, machines: &[Machine], cells: &[Cell]) -> Option<Value> {
@@ -574,8 +584,7 @@ fn each_look_of_a_machine_told_to_empty_gives_a_line_and_one_more_as_its_mark_li
 // carry went, the record of carries unread, which keeps each session.
 #[test]
 fn a_sleeps_line_says_of_emptying_too_and_the_look_after_it_says_only_that() {
-    let mut realm = short_realm();
-    realm[0] = marked(realm[0].clone(), CORDONED, Effect::PreferNot);
+    let realm = short_realm_emptying();
     let why = "the record of carries can't be read";
     let unread = Err(why.to_owned());
     let waiting = |id: &str| Cell {
