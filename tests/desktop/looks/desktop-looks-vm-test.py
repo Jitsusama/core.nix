@@ -650,7 +650,9 @@ SPENT = {
             "rebuilt": "$1.20",
         }
     },
-    "helpers": {},
+    # The cut by span spend-watch always writes, here naming nobody: without it the agents
+    # daemon takes the file as a day nothing read, and a cell's page says its spend unread.
+    "sessionsOver": {},
     "families": {
         "QEST-20261022-TESTQA": {"all": "$14.20", "own": "$3.10", "under": "$11.10"},
         "QEST-20261022-LAMPLT": {"all": "$2.40", "own": "$2.40", "under": "$0.00"},
