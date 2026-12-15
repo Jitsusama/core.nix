@@ -154,8 +154,10 @@ describe("an answer of the person's own from away", () => {
 		).toEqual([PICKED]);
 	});
 
-	// A peer's answer is told to the session as any answer is, and is
-	// no word of its person's.
+	// No inbox hands a session a cell's answer (lib/mesh/steer.ts
+	// reads an answer from the person and the machine alone), so this
+	// holds the steerer's own guard, should one ever come: it is told
+	// to the session as any answer is, and is no word of its person's.
 	it("is not said for an answer somebody else wrote", () => {
 		const looks = folder();
 		const look = pointAt(looks, asking, { session: SESSION });
