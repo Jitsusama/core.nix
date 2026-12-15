@@ -233,8 +233,7 @@ apart() {
           unsaid=${whole}
         elif [[ ${rest} == *@\[* ]]; then
           bare="an address not said: an @ stands before a bracket past its host's end"
-          at=${whole#*://}
-          key=${at%%@\[*}@ unsaid=${whole}
+          at=${whole#*://} key=${at%%@\[*}@ unsaid=${whole}
         elif [[ ${rest} == *%* ]]; then
           bare="an address not said: a percent sign stands past its host's end"
           unsaid=${whole}
@@ -503,8 +502,9 @@ anew() {
   [[ ${was} == kept ]] || return 1
   mkdir -p "${out}/kept-${name}" && cp "${out}"/*.out "${out}/kept-${name}/"
   if ! rm -rf "${target}" 2> /dev/null; then
-    echo "ANEW: ${name} was red over ${target}, a folder kept from an earlier run, which can't" \
-      "be emptied, so it is asked no more and its red stands as said over a kept folder." >> "${L}"
+    echo "NOT ANEW: ${name} was red over ${target}, a folder kept from an earlier run, which" \
+      "can't be emptied, so ${name} is not asked again and its red stands as one said over a" \
+      "kept folder; empty ${target} and run the gate again for this head's own word." >> "${L}"
     return 1
   fi
   echo "ANEW: ${name} was red over ${target}, a folder kept from an earlier run, so its lines" \

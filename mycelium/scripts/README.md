@@ -534,17 +534,20 @@ Programs run beside the repository rather than built into the command:
   says so and where what each step had said by then is kept, and
   the half is red only where the second asking is, so a red a kept
   folder made is never the run's. A green over a kept folder
-  stands as it is. The first asking's lines stay in the log above
-  that line, an `IS RED` among them where one was said, and judge
-  nothing. Each line of a build's end closes `kept` or
-  `from-nothing`, after its seconds and its time, as the folder was
-  when the half began: the seconds of the two are not one measure.
+  stands as it is. A log that ends `rc=0` may so hold the first
+  asking's red lines above the `ANEW` line, an `IS RED` among them,
+  which judge nothing: who reads a log reads the lines after it.
+  Each line of a build's end closes `kept` or `from-nothing`, after
+  its seconds and its time, as the folder was when the half began:
+  the seconds of the two are not one measure.
   Red-first builds in a folder of its own, never a half's. Known
-  wrong: a kept folder that can't be emptied leaves the red
-  standing, in a line that says it is one over a kept folder; a
-  half red by its own head takes its time twice over a kept folder;
-  and nothing reads whether a green over a kept folder is the
-  folder's, which the checks before a merge stand against.
+  wrong: red-first's own red over the folder it keeps is not asked
+  again; a kept folder that can't be emptied leaves the red
+  standing, in a line that opens `NOT ANEW`, says it is one over a
+  kept folder and ends on what to do; a half red by its own head
+  takes its time twice over a kept folder; and nothing reads
+  whether a green over a kept folder is the folder's, which the
+  checks before a merge stand against.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment

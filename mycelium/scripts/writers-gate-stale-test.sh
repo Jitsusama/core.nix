@@ -404,7 +404,8 @@ renewed "" "and nothing of it is asked again"
 closed "${fresh}" "and each build's end says it was from nothing"
 
 # A kept folder that can't be emptied: the red stands, said as one
-# over a kept folder, and the half is asked no more. An account that
+# over a kept folder in a line that opens as no asking again does and
+# ends on what to do, and the half is asked no more. An account that
 # may write anywhere empties it all the same, so it is asked nothing.
 if ((EUID)); then
   mkdir -p "${kept_at}/lib/debug/deps"
@@ -415,9 +416,11 @@ if ((EUID)); then
   chmod u+w "${kept_at}/lib/debug"
   ends 1 "doc-rc=0 lib-build-rc=0 lib-rc=1 ${beside}" \
     "a library red over a kept folder that can't be emptied is red, asked once"
-  line="ANEW: lib was red over ${kept_at}/lib, a folder kept from an earlier run, which can't"
-  line+=" be emptied, so it is asked no more and its red stands as said over a kept folder."
-  renewed "${line}" "and the log says so whole"
+  line="NOT ANEW: lib was red over ${kept_at}/lib, a folder kept from an earlier run, which"
+  line+=" can't be emptied, so lib is not asked again and its red stands as one said over a"
+  line+=" kept folder; empty ${kept_at}/lib and run the gate again for this head's own word."
+  logged holds "${line}" "and the log says so whole"
+  renewed "" "in a line that opens as no asking again does"
 fi
 rm -rf "${work}/target"
 finish
