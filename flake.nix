@@ -448,6 +448,7 @@
         # by a path or from a tree with changes, which is no one commit.
         mycelium-built-from = moduleFrom ./modules/mycelium-built-from/nixos.nix {
           commit = self.rev or null;
+          floor = self.lastModified or 0;
         };
         name-service = ./modules/name-service/nixos.nix;
         sd-switch = ./modules/sd-switch/nixos.nix;
