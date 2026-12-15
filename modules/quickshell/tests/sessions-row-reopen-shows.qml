@@ -185,8 +185,7 @@ ShellRoot {
     function tells(id, address, more, started) {
         stamped += 1;
         const one = GoToCases.held(Sessions.machine, id, address);
-        if (started !== undefined)
-            one.presence.owner = { startedAt: started };
+        one.presence.owner = started === undefined ? one.presence.owner : { startedAt: started };
         node.tell({ changed: [Object.assign(one, more ?? {},
             { told: String(stamped).padStart(16, "0") })] });
     }
@@ -211,8 +210,7 @@ ShellRoot {
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
         // Its pi began long before the press, as one a hold resumes did:
-        // a row's Reopen is not held to a pi begun since its press, as
-        // a start and his words to a new session are.
+        // only a start, and his words, are held to a pi begun since.
         { path: "a row reopened, its pi begun long before, two ostioles open, neither on its cell",
             id: "s-one", address: "ROWONE", started: 1,
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
@@ -731,7 +729,7 @@ ShellRoot {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
                 if (one.untold !== true)
-                    tells(due, one.address, one.more, one.started);
+                    tells(due, one.address, undefined, one.started);
             }
             const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()
