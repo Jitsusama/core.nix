@@ -552,15 +552,23 @@ fn a_session_asked_for_again_whose_join_ends_is_said_so_and_asked_for_no_more() 
 // and words that come after it join nothing he had given up on.
 #[test]
 fn a_session_asked_for_again_with_no_word_in_a_minute_is_said_so_and_joined_no_more() {
+    let (heard, journal, folder) = crate::journal::tests::listening("asked-in-vain");
     let mut opened = left_on_the_rooms();
+    opened.window.journal = journal;
+    let asked = Instant::now();
     runs(&mut opened, "b 2");
     assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
-    let short = Instant::now() + Duration::from_secs(50);
+    let short = asked + Duration::from_secs(50);
     assert_eq!(woken_at(&mut opened, short), None, "a wake ended it");
     notes(&opened, &ASKING);
-    let passed = Instant::now() + Duration::from_secs(61);
+    let passed = asked + Duration::from_secs(61);
     assert_eq!(woken_at(&mut opened, passed), None, "the while ended it");
     notes(&opened, &[NEVER, "no word of it in 60 s"]);
+    // The journal says how long it was asked for.
+    let said = [super::journalled(&heard), super::journalled(&heard)];
+    crate::journal::tests::gone(&folder);
+    let never = " its join didn't begin again after 60 s\n";
+    assert!(said[1].contains(never), "it was journalled as {said:?}");
     shows_the_cell(&opened, "ROOMS1");
     let join = opened.window.join;
     opened.hears_joined("ROOMS1", "echo rooms too late; sleep 30");
