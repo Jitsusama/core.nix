@@ -214,7 +214,10 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, 'class="drawing pad on"');
   holds(html, 'class="drawing pad away"');
   holds(html, '<span class="says">away</span><span class="when"></span>');
-  holds(html, '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago');
+  holds(
+    html,
+    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago',
+  );
   assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 

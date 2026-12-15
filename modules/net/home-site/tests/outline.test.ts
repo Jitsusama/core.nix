@@ -287,10 +287,7 @@ it("says a game console on or away in one word, eero's reading's age if on, no c
     [DECK, "away", undefined],
   ] as const) {
     const said = placeSaid(place(id, read));
-    assert.deepEqual(
-      [said.doing, said.says, said.readAt, said.points],
-      [doing, doing, readAt, []],
-    );
+    assert.deepEqual([said.doing, said.says, said.readAt, said.points], [doing, doing, readAt, []]);
     assert.deepEqual(controlsOf(read, place(id, read)), []);
   }
 });
