@@ -14,6 +14,6 @@
   read; and a find awaits only the collections typing gathers from, each once by the name the
   launcher shows, one found only in its own place never asked, none under two letters, and
   the launcher tells a terminal those and no others; and a look is still being read while a
-  provider of a row in it reads on or a row's side waits for its first figure, by which rule
-  alone the launcher tells a terminal to ask again
+  provider of a row in it reads on or a row's side waits for its first figure, and the
+  launcher reads the rows a terminal saw by that rule, holding none of its own
 ''
