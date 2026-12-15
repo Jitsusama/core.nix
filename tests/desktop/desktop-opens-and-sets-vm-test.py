@@ -1,7 +1,8 @@
 """The desktop test's opens and sets area.
 
 Here the launcher opens and sets what the machine has: sound and its outputs' parts, the
-power profile, displays, Wi-Fi, the addresses, Joel's timers and the VMs virsh lists.
+power profile, displays, Wi-Fi, the addresses, Joel's timers, the VMs virsh lists and whether
+agents may start.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -2326,6 +2327,47 @@ def test_a_vm_virsh_lists_is_in_programs_with_its_figures_and_starts_from_its_ac
     # Read again once it's done, so a running machine's acts take its place.
     desktop.launcher_until(lambda shown: "Power It Off" in shown["rows"])
     desktop.close_launcher()
+
+
+def test_return_on_starts_stopped_under_healths_starts_lets_agents_start_again(
+    desktop: Desktop,
+) -> None:
+    """Return on Starts Stopped, under Health's Starts, lifts Joel's stop on agents' starts."""
+
+    # The agents daemon lifts his stop only for the shell's own process in the shell's own
+    # unit (modules/agents/src/asker.rs), which no test outside a machine has, so only here
+    # is the act pressed to its end: on niri it is pressed to the daemon's refusal.
+    def stopped(act: str) -> bool:
+        """Ask the node to stop, resume or list agents' starts, and say if they're stopped."""
+        said = json.loads(desktop.as_account(f"mycelium --realm harbour starts {act}"))
+        return bool(said["Ok"]["Starts"]["stopped"])
+
+    assert stopped("stop"), "the node took no stop on agents' starts"
+    try:
+        desktop.in_agents()
+        desktop.down_to("Health")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: "Starts" in shown["rows"])
+        desktop.down_to("Starts")
+        # The daemon asks the node how starts stand every few seconds.
+        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "stopped")
+        desktop.step_in()
+        desktop.launcher_until(
+            lambda shown: (shown["selected"] or {}).get("name") == "Starts Stopped"
+        )
+        desktop.machine.send_key("ret")
+        retry(lambda _: not stopped("list"), timeout=timedelta(seconds=30))
+        # The row he pressed is no more, so he stands a step out, on Health, where he came in.
+        desktop.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["agents", "Health"]
+                and (shown["selected"] or {}).get("name") == "Starts"
+                and (shown["selected"] or {}).get("side") == "starting"
+            )
+        )
+    finally:
+        stopped("resume")
 
 
 # A binding that throws or assigns the wrong type only warns, and
