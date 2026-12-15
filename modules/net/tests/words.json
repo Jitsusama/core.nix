@@ -1,0 +1,86 @@
+{
+  "things": [
+    {
+      "id": "home:thermostat",
+      "in": "home",
+      "name": "Thermostat",
+      "glyph": "thermostat",
+      "said": {
+        "degrees": "{n} °C",
+        "humidity": "{n}% humidity",
+        "heating": "heating",
+        "cooling": "cooling",
+        "resting": "idle",
+        "setTo": "set to {n}",
+        "between": "{low} to {high}",
+        "occupied": "someone there",
+        "empty": "empty",
+        "silent": "not answering",
+        "read": "read {time} ago",
+        "temperatureIs": "Temperature",
+        "humidityIs": "Humidity",
+        "addressIs": "Address"
+      }
+    },
+    {
+      "id": "home:television",
+      "in": "home",
+      "name": "Television",
+      "glyph": "television",
+      "said": {
+        "on": "on",
+        "standby": "standby",
+        "showing": "showing {app}",
+        "silent": "not answering",
+        "read": "read {time} ago",
+        "addressIs": "Address"
+      }
+    },
+    {
+      "id": "home:mode",
+      "in": "home:thermostat",
+      "name": "Mode",
+      "said": {
+        "chosen": "chosen"
+      }
+    },
+    {
+      "id": "home:mode:off",
+      "in": "home:mode",
+      "name": "Off"
+    },
+    {
+      "id": "home:mode:heat",
+      "in": "home:mode",
+      "name": "Heat"
+    },
+    {
+      "id": "home:mode:cool",
+      "in": "home:mode",
+      "name": "Cool"
+    },
+    {
+      "id": "home:mode:auto",
+      "in": "home:mode",
+      "name": "Auto"
+    },
+    {
+      "id": "home:heat",
+      "in": "home:thermostat",
+      "name": "Heat To"
+    },
+    {
+      "id": "home:cool",
+      "in": "home:thermostat",
+      "name": "Cool To"
+    },
+    {
+      "id": "verb:home-set",
+      "command": "setlocal",
+      "argument": "{control}={value}",
+      "in": "home",
+      "name": "{value}",
+      "verb": "set"
+    }
+  ]
+}

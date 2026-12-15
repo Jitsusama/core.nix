@@ -610,10 +610,16 @@ fn told<S: Read + Write>(
 
 /// `home devices NAME read`, `mode M`, `heat °C` or `cool °C`.
 pub fn thermostat(context: &Context, device: &Device, words: &[&str]) -> Result<(), Failure> {
+    let now = set(device, words)?;
+    said(context, &answer(device, &now), &view(device, &now))
+}
+
+/// What the thermostat holds once told `words` (none, to read it, or
+/// `mode M`, `heat °C` or `cool °C`), as a command or a Home row asks it.
+pub fn set(device: &Device, words: &[&str]) -> Result<Thermostat, Failure> {
     let asked = asked(words)?;
     let mut session = session(device)?;
-    let now = told(&device.name, &mut session, &asked)?;
-    said(context, &answer(device, &now), &view(device, &now))
+    told(&device.name, &mut session, &asked)
 }
 
 /// `net.thermostat/1`: what the thermostat says now, in °C.

@@ -84,7 +84,10 @@ fn invoked_as_home() -> bool {
 fn run(context: &Context) -> Result<(), Failure> {
     let words: Vec<&str> = context.args.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["daemon"] => daemon::run().map_err(|why| Failure::new(Exit::Failed, why)),
+        ["daemon", given @ ..] => {
+            let words = daemon_words(given)?;
+            daemon::run(words).map_err(|why| Failure::new(Exit::Failed, why))
+        }
         ["switch-reader", address] => {
             switch_reader::run(address).map_err(|why| Failure::new(Exit::Failed, why))
         }
@@ -247,6 +250,23 @@ fn unknown_home() -> Failure {
 /// a device off the network refused as off since when as of now.
 fn named<'a>(network: &'a Network, name: &str) -> Result<&'a Device, Failure> {
     views::find_at(network, name, now())
+}
+
+/// The launcher's words `net daemon --words FILE` names, which Home's rows
+/// are said in; none where it's given none, as where the shell isn't on the
+/// machine, or where the file can't be read, which the journal says.
+fn daemon_words(given: &[&str]) -> Result<Option<home::words::Words>, Failure> {
+    let wrongly = |what: String| Failure::new(Exit::Usage, what).try_this("net daemon --help");
+    match given {
+        [] => Ok(None),
+        ["--words", file] => Ok(home::words::Words::read(file)),
+        ["--words"] => Err(wrongly("--words needs a file".to_owned())),
+        [flag, ..] if flag.starts_with('-') => {
+            Err(terminal_kit::flags::unknown("option", flag, &["--words"])
+                .try_this("net daemon --help"))
+        }
+        [word, ..] => Err(wrongly(format!("net daemon takes no word like {word}"))),
+    }
 }
 
 /// What net says to words it doesn't take.

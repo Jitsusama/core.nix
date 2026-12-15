@@ -23,9 +23,16 @@
 //!
 //! The same commands answer as `net home`, so the network's help leads
 //! here, and as `home`, the name net is installed under beside its own.
+//!
+//! The daemon serves the house to the launcher as ready rows too
+//! (`rows.rs`), each control's values a row whose ask it takes (`act.rs`),
+//! in the launcher's own words (`words.rs`).
 
+pub mod act;
 mod commands;
+pub mod rows;
 mod views;
+pub mod words;
 
 pub use commands::help;
 pub use views::{device, devices};
