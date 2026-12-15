@@ -199,12 +199,18 @@ function fragmentOf(house: House, device: Named): string {
   return name !== "" && sharing.length === 1 ? name : device.id;
 }
 
-/** The device an address's fragment names, as `fragmentOf` writes it, or none. */
+/**
+ * The device an address's fragment names: by its id whatever `fragmentOf` writes now, as the
+ * network page's where.ts takes one, since a device's address turns between its slug and its id
+ * as a namesake comes and goes, and one written either way must still land; else as
+ * `fragmentOf` writes it; or none. No slug holds an id's colon, so the two never meet.
+ */
 function namedBy(house: House, hash: string): Other | undefined {
   const asked = ASKED.exec(decoded(hash))?.groups?.["named"];
   return asked === undefined
     ? undefined
-    : house.devices.find((each) => fragmentOf(house, each) === asked);
+    : (house.devices.find((each) => each.id === asked) ??
+        house.devices.find((each) => fragmentOf(house, each) === asked));
 }
 
 /** A fragment decoded, or nothing where it doesn't decode, typed or cut short. */
