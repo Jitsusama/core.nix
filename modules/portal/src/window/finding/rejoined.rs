@@ -228,11 +228,11 @@ impl Rejoins {
         matches!(&self.waited, Some(waited) if waited.lost && waited.address == address)
     }
 
-    /// Whether a wait he didn't ask for stands for the cell at
-    /// `address`, and then whether it is for a join lost.
-    fn waits_unasked(&self, address: &str) -> Option<bool> {
-        let its = |waited: &&Waited| !waited.asked && waited.address == address;
-        Some(self.waited.as_ref().filter(its)?.lost)
+    /// The wait that stands for the cell at `address`, where one
+    /// does: a wait for a cell he has left since is none of its.
+    fn waits_for(&self, address: &str) -> Option<&Waited> {
+        let its = |waited: &&Waited| waited.address == address;
+        self.waited.as_ref().filter(its)
     }
 
     /// Notes that he said to close `cells`, whose joins then end by
@@ -368,9 +368,9 @@ impl<Out: Write> Window<Out> {
     /// with no join made again running, or its session ended under
     /// this window, which rests on it.
     pub(in crate::window) fn joins_nothing(&self) -> bool {
-        match &self.rejoins.waited {
-            Some(waited) if waited.address == self.cell.address => !waited.joined,
-            _ => self.rests_on_an_end(),
+        match self.rejoins.waits_for(&self.cell.address) {
+            Some(waited) => !waited.joined,
+            None => self.rests_on_an_end(),
         }
     }
 
@@ -378,7 +378,9 @@ impl<Out: Write> Window<Out> {
     /// nowhere, and how it is asked for again, or that it is being;
     /// and of one waited for unasked, what the line says of its wait.
     pub(in crate::window) fn says_it_ended(&mut self) {
-        if let Some(lost) = self.rejoins.waits_unasked(&self.cell.address) {
+        let waited = self.rejoins.waits_for(&self.cell.address);
+        let unasked = waited.filter(|waited| !waited.asked);
+        if let Some(lost) = unasked.map(|waited| waited.lost) {
             let mut said = self.says_it_waits(lost);
             said.insert(0, "nothing sent".to_owned());
             self.modes.note = Some(said);
