@@ -18,16 +18,20 @@ onLinux {
   # a carry not read back stops the run, a session at work or one the
   # person is at is passed over and never asked, and a machine that isn't
   # fit is refused before anything is asked (a-machine.sh). The script is
-  # held to each case in ../tests/empties-a-machine.sh, whose stand-in
-  # mycelium (../tests/a-node-an-emptying-asks.sh) and sleep go ahead of
-  # any other on its path, which the built command's own tools would not
-  # let them.
+  # held to each case in ../tests/empties-a-machine.sh (how a session is
+  # moved) and ../tests/empties-a-machine-asks.sh (whom it asks and where
+  # it lands them), whose stand-in mycelium
+  # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
+  # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
+  # path, which the built command's own tools would not let them.
   mycelium-empties-a-machine-one-session-at-a-time =
     pkgs.runCommandLocal "mycelium-empties-a-machine-one-session-at-a-time"
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
-        bash ${../tests/empties-a-machine.sh} ${./a-machine.sh} \
-          ${../tests/a-node-an-emptying-asks.sh}
+        for cases in ${../tests/empties-a-machine.sh} ${../tests/empties-a-machine-asks.sh}; do
+          bash "$cases" ${./a-machine.sh} ${../tests/a-node-an-emptying-asks.sh} \
+            ${../tests/empties-a-machine-kit.sh}
+        done
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';
