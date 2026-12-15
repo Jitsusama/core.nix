@@ -1,0 +1,53 @@
+# The Program That Empties a Machine
+
+Moves the sessions of one machine made for agents onto another, one at a
+time, by the node's own carry, so the machine left holds none and whatever
+stops machines may stop it. It runs on the machine that made both, in the
+person's login or a unit of theirs, and asks the first `mycelium` on its
+path.
+
+| File           | What it holds                                             |
+| -------------- | --------------------------------------------------------- |
+| `a-machine.sh` | the program: which sessions it asks, in what order, what  |
+|                | it reads back before the next, and where it stops         |
+| `checks.nix`   | the check that runs the program's cases                   |
+
+`../tests/empties-a-machine.sh` holds the program to its cases with a
+stand-in `mycelium`, and `../callers.nix` holds each call it makes to what
+the locked program takes.
+
+## What It Asks, and of Whom
+
+For each session, in turn: `mycelium share QUEST --to MACHINE
+--for-a-session --wait` gives the quest to the landing machine, `mycelium
+carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
+session no turn, and `mycelium sessions -o json` is read each five seconds
+until the session stands on the landing machine and on no other. Where a
+folder of arrivals is named, the arrival's file must say it came whole, in a
+file written since the carry was asked. Only then is the next asked.
+
+## What It Never Does
+
+- **It forces nothing.** A session in a turn, one that holds a lease or has
+  a command out, one a terminal is joined to, one the person spoke to inside
+  a day, one with no quest and one whose quest has a second session, on the
+  machine or on another, is passed over with a line saying why.
+- **It asks no session a third time inside an hour**, by the askings it
+  keeps in its state folder; a later run asks one passed over.
+- **It leaves at most one carry in doubt.** A carry not read back whole
+  stops the run, which says which session and ends 1.
+- **It takes neither machine on trust.** Both must be ready and say
+  `arrives_fenced`, and the landing one must lack nothing a session needs,
+  read again before each session.
+- **It stops, ends and unmarks no machine, and looks at no tree.** A tree
+  of no living session may hold work that was never pushed, so a machine it
+  emptied of sessions is not thereby safe to delete.
+
+## What It Doesn't Do
+
+It chooses neither machine: both are named to it. It makes no unit and no
+timer, and nothing in core runs it. It moves a quest's sessions only where
+the quest has one, since the node carries a quest's one session. It reads
+no session's sense, and brings nothing a carry doesn't: a folder outside a
+held tree, a session's temporary folder and its running commands stay
+behind.

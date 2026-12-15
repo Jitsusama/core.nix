@@ -405,6 +405,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         look-whole = pkgs.callPackage ../../modules/looks/package.nix { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };
         mpv-stopped = script "mpv-stopped" ../../modules/mpv/stopped.sh { };
+        mycelium-empties-a-machine =
+          script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
+            { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
