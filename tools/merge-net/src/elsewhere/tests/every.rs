@@ -336,6 +336,78 @@ fn a_second_red_from_the_machine_that_made_the_first_is_not_counted() {
 }
 
 #[test]
+fn a_log_that_cant_be_kept_whole_leaves_the_tests_log_as_it_was() {
+    // The run then made here writes on in that log and is judged by
+    // the whole of it, a part of another machine's lines too.
+    let state = Scratch::named("elsewhere-kept-in-part");
+    let plan = plan_under(&state, 24);
+    let log = state.root.join("log");
+    fs::write(&log, "what stood there\n").expect("the test's log");
+    let said = said_with(None);
+    let lines = RefCell::new(Vec::new());
+    let waits = Cell::new(0_u64);
+    let sent = send(
+        &plan,
+        &state.root,
+        600,
+        &asked(),
+        &log,
+        &With {
+            dropped: &|| false,
+            wait: &|seconds| {
+                if waits.get() == 0 {
+                    carry_back(&plan, &said, "4 passed\n", PASSED);
+                    // A folder in the log's place opens and reads as
+                    // nothing a log holds.
+                    let carried = plan.carried.join(laid(&plan)).join("out/log");
+                    fs::remove_file(&carried).expect("the carried log, taken away");
+                    fs::create_dir(&carried).expect("a folder in the log's place");
+                }
+                waits.set(waits.get() + seconds);
+            },
+            hash: &|_| Some(HASH.to_owned()),
+            say: &|line| lines.borrow_mut().push(line.to_owned()),
+            now: NOW,
+            counts: &Counts::new(),
+        },
+    );
+    let lines = lines.into_inner();
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "a run whose log couldn't be kept was counted: {lines:?}"
+    );
+    assert!(
+        says(&lines, "its log couldn't be kept in"),
+        "why the run isn't counted wasn't said: {lines:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&log).expect("the test's log"),
+        "what stood there\n",
+        "a log kept in part stayed where the run made here is judged"
+    );
+}
+
+#[test]
+fn a_pass_from_the_first_failures_machine_on_the_second_run_is_a_pass() {
+    // Only a second red says no more than the first did.
+    let state = Scratch::named("elsewhere-red-then-green-same");
+    let plan = counting(&state);
+    let counts = Counts::new();
+    let red = said_with(Some(("code", "1")));
+    let (first, _) = sent_in(&state, &plan, &counts, Some((red.as_str(), RED, FAILED)));
+    assert_eq!(first, Sent::Failed(1), "the first red wasn't counted");
+    let green = said_with(None);
+    let back = Some((green.as_str(), "4 passed\n", PASSED));
+    let (second, lines) = sent_for(&state, &plan, &counts, (&asked(), NOW + 700), back);
+    assert_eq!(
+        second,
+        Sent::Passed,
+        "a pass from the machine that made the first red wasn't counted: {lines:?}"
+    );
+}
+
+#[test]
 fn a_pass_on_the_second_run_there_is_counted_and_names_its_machine() {
     let state = Scratch::named("elsewhere-red-then-green");
     let plan = counting(&state);
