@@ -17,3 +17,8 @@ the Landed line's through its bus, all on the session
 the same way: what is written as a line is read, and what is not.
 `person-said.test.ts` asks the tool that counts those lines: what it
 answers between two times, and for a time it can't read.
+`reading-wiring.test.ts` drives a session's own reading through the
+tool: said after the answer to a call that says a landing and at no
+other, only where a count moved, kept as a line of the machine's
+record and an entry of the session's log, and written to the record
+again by a session that starts where it holds no line of its last.
