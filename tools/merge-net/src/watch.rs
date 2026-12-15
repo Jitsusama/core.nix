@@ -5141,6 +5141,59 @@ mod tests {
     }
 
     #[test]
+    fn a_run_held_from_starting_is_no_outcome_of_its_test() {
+        // A hold that lands while a test waits for its place keeps the
+        // run from starting: nothing of the test ran, so nothing of it
+        // is written, counted or said.
+        let state = state("unstarted");
+        let world = Stand::default().exits("h", "vm-a", &[UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-a"),
+            Outcome::Unsent,
+            "what a first run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-a"),
+            vec![],
+            "a run never started was written as one"
+        );
+        let world = Stand::default().exits("h", "vm-b", &[1, UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-b"),
+            Outcome::Unsent,
+            "what a second run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-b"),
+            vec![Ran::Failed],
+            "a second run never started was written beside the first's failure"
+        );
+        // The second run of a failure that names a subtest is that
+        // subtest alone, which waits for a place as a whole test does.
+        let world = Stand {
+            fails_in: Some("test_b".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-c", &[1])
+        .exits("h", "vm-c::test_b", &[UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-c"),
+            Outcome::Unsent,
+            "what a subtest's run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-c"),
+            vec![Ran::Failed],
+            "a subtest's run never started was written beside the first's failure"
+        );
+        let said = said(&state);
+        assert!(
+            said.matches("(1 of 2)").count() == 2 && !said.contains("(2 of 2)"),
+            "a run never started was said as a failure: {said}"
+        );
+    }
+
+    #[test]
     fn a_test_that_fails_then_passes_is_quarantined_and_blames_no_merge() {
         let state = state("flaky");
         let world = Stand {

@@ -221,28 +221,44 @@ fn a_red_that_says_less_than_asked_is_not_counted_there_either() {
 }
 
 #[test]
-fn an_exit_that_says_no_builder_took_the_run_there_is_no_failure_of_the_test() {
-    // The watch reads 75 from a build made here as one to send again;
-    // from a run that came back it would be asked again without end.
-    let state = Scratch::named("elsewhere-red-untaken");
-    let plan = counting(&state);
-    let said = said_with(Some(("code", "75")));
-    let ended = FAILED.replace("rc=1", "rc=75");
-    let back = Some((said.as_str(), RED, ended.as_str()));
-    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(
-        sent,
-        Sent::Here,
-        "an exit of 75 there was counted as the test's failure: {lines:?}"
-    );
-    assert!(
-        says(&lines, "what a build no builder took ends with"),
-        "why it isn't counted wasn't said: {lines:?}"
-    );
-    assert!(
-        !failed_at(&state.root, COMMIT, CHECK),
-        "an exit of 75 there was kept as a failure counted"
-    );
+fn an_exit_no_test_ends_with_there_is_no_failure_of_the_test() {
+    // The watch reads 75 and 69 from a build made here as one to send
+    // again; from a run that came back it would be asked again without
+    // end. An exit outside a process's own is one of the watch's words
+    // for a run that never was, which no other machine may say.
+    let untaken = "what a build no builder took ends with";
+    let none = "is none a test ends with";
+    for (exit, why) in [
+        (75, untaken),
+        (69, untaken),
+        (-76, none),
+        (-75, none),
+        (256, none),
+    ] {
+        let state = Scratch::named(&format!("elsewhere-red-exit-{exit}"));
+        let plan = counting(&state);
+        let said = said_with(Some(("code", exit.to_string().as_str())));
+        let ended = FAILED.replace("rc=1", &format!("rc={exit}"));
+        let back = Some((said.as_str(), RED, ended.as_str()));
+        let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+        assert_eq!(
+            sent,
+            Sent::Here,
+            "an exit of {exit} there was counted as the test's failure: {lines:?}"
+        );
+        assert!(
+            says(&lines, why),
+            "why an exit of {exit} isn't counted wasn't said: {lines:?}"
+        );
+        assert!(
+            !failed_at(&state.root, COMMIT, CHECK),
+            "an exit of {exit} there was kept as a failure counted"
+        );
+        assert!(
+            !state.root.join("log").exists(),
+            "the log of an exit of {exit} there was kept as the test's"
+        );
+    }
 }
 
 #[test]
