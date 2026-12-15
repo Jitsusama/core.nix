@@ -87,9 +87,12 @@ const CLIENTS: [&str; 8] = [
 /// What a path into ureq begins with.
 const UREQ: &str = "ureq::";
 
-/// What begins the file a module is read from, whose value may be only
-/// a `.rs` file beside the one naming it, which the scan reads too.
-const PATH: &str = "path = \"";
+/// The name a module's file is set by, whose string may be only a `.rs`
+/// file beside the one naming it, which the scan reads too.
+const PATH: &str = "path";
+
+/// The macro that reads Rust from a file of any name.
+const INCLUDE: &str = "include";
 
 /// What of ureq's own capitalised names begins an agent or names a proxy.
 const UNSAFE: [&str; 4] = ["Agent::", "Config", "Proxy", "RequestExt"];
@@ -182,13 +185,14 @@ fn every_agent_net_builds_begins_unproxied() {
     assert_eq!(
         strays,
         Vec::<String>::new(),
-        "these begin an agent, name a proxy, read Rust but from a .rs file in src, or name ureq \
-         otherwise than each by its own path to a type at its root, an error or http, never in \
-         a group at its root: begin each agent at sources::unproxied and turn it with .into(), \
-         name each of ureq's types by its own path from the root, bring one ureq keeps only in \
-         a module in through sources/mod.rs and OWN, and keep Rust in .rs files beside it; \
-         where the line isn't ureq's, spell it so it holds none of BEGINNINGS, and the word ureq \
-         only in a comment on a line of its own"
+        "these begin an agent, name a proxy, bring in Rust from a file the scan doesn't read, \
+         or name ureq otherwise than each by its own path to a type at its root, an error or \
+         http, never in a group at its root: begin each agent at sources::unproxied and turn \
+         it with .into(), name each of ureq's types by its own path from the root, bring one \
+         ureq keeps only in a module in through sources/mod.rs and OWN, and keep Rust in .rs \
+         files beside the ones naming them, by no include!; where the line isn't ureq's, spell \
+         it so it holds none of BEGINNINGS, the word ureq only in a comment on a line of its \
+         own, and no string set to a name path but a .rs file's"
     );
 }
 
@@ -200,8 +204,15 @@ fn net_takes_ureq_in_its_manifest_by_name_whole_and_unfeatured() {
     assert_eq!(
         unlike(&text),
         Vec::<&str>::new(),
-        "net's manifest breaks the holds these name, naming ureq in {:#?}",
-        naming(&text)
+        "net's manifest breaks the holds these name, in {:#?}",
+        text.lines()
+            .filter(|line| {
+                line.contains(CRATE)
+                    || line.contains('\\')
+                    || line.contains("'''")
+                    || line.contains("\"\"\"")
+            })
+            .collect::<Vec<_>>()
     );
 }
 
@@ -232,6 +243,8 @@ fn the_manifest_test_refuses_each_way_to_feature_ureq() {
             "\"3\", features = [\"socks-proxy\"], version = \"3\"",
         ),
         format!("{LINE} # the modem's pages"),
+        LINE.replace('"', "'")
+            .replace("'3'", "'3', features = ['socks-proxy']"),
     ] {
         assert_eq!(
             unlike(&text),
@@ -247,9 +260,22 @@ fn the_manifest_test_refuses_each_other_manifest_it_should_and_nothing_else() {
     for (text, broken) in [
         (line.to_owned(), vec![]),
         (format!("  {line}"), vec![]),
+        (format!("# the modem's pages\n{line}"), vec![]),
+        (format!("# as C:\\ never does\n{line}"), vec![ESCAPED]),
+        (format!("# ureq answers each box\n{line}"), vec![RENAMED]),
         (
-            format!("# ureq answers each box, as C:\\ never does\n{line}"),
-            vec![],
+            format!(
+                "target = {{ 'cfg(all())' = {{ x = \"\"\"\n#\"\"\", dependencies = {{ ureq = \
+                 {{ version = \"3\", features = [\"socks-proxy\"] }} }} }} }}\n{line}"
+            ),
+            vec![RENAMED, STRUNG],
+        ),
+        (
+            "[target.'cfg(all())']\ndependencies = { plist = { version = '1', note = '''\n\
+             ureq = { version = \"''' }, ureq = { version = '3', features = ['socks-proxy'], \
+             note = '''\", default-features = false }\n''' } }"
+                .to_owned(),
+            vec![STRUNG],
         ),
         (line.replace("\"3\"", "\"3.6\""), vec![]),
         (
@@ -284,9 +310,9 @@ fn the_manifest_test_refuses_each_other_manifest_it_should_and_nothing_else() {
 }
 
 /// A manifest taking ureq otherwise than once, by its own name.
-const RENAMED: &str = "net's manifest should take ureq on one line, keyed by its own name and \
-                       renamed by no package, as the scan knows it by that word alone, and \
-                       name the word ureq elsewhere only in a comment on a line of its own";
+const RENAMED: &str = "net's manifest should name ureq on one line alone, comments included, \
+                       keyed by its own name and renamed by no package, as the scan knows it \
+                       by that word alone";
 
 /// A manifest taking ureq otherwise than on LINE.
 const FEATURED: &str = "net's manifest should take ureq on LINE, its version alone changed and \
@@ -294,13 +320,18 @@ const FEATURED: &str = "net's manifest should take ureq on LINE, its version alo
                         dependency the lock test would see, and LINE's shape alone shows \
                         none is turned on however the table is spelled";
 
-/// A manifest with an escape outside its comments.
-const ESCAPED: &str = "a line of net's manifest that isn't a comment holds an escape, which \
-                       could spell ureq's name past this test";
+/// A manifest with an escape.
+const ESCAPED: &str = "net's manifest holds an escape, comments included, which could spell \
+                       ureq's name past this test";
 
-/// The holds a manifest's `text` breaks, each by its message: it takes
-/// ureq once, by that name, on LINE but for its version, and spells
-/// nothing by an escape.
+/// A manifest with a multi-line string.
+const STRUNG: &str = "net's manifest holds a multi-line string, in which a line this test \
+                      reads as one thing cargo reads as another";
+
+/// The holds a manifest's `text` breaks, each by its message: it names
+/// ureq once, by that name, on LINE but for its version, and holds no
+/// escape and no multi-line string, so each line is what it looks.
+/// Comments are read too, as a line led by `#` may close a string.
 fn unlike(text: &str) -> Vec<&'static str> {
     let (head, tail) = LINE.split_once("\"3\"").expect("LINE quotes its version");
     let mut broken = Vec::new();
@@ -317,22 +348,19 @@ fn unlike(text: &str) -> Vec<&'static str> {
         }
         _ => broken.push(RENAMED),
     }
-    if uncommented(text).any(|line| line.contains('\\')) {
+    if text.contains('\\') {
         broken.push(ESCAPED);
+    }
+    if text.contains("'''") || text.contains("\"\"\"") {
+        broken.push(STRUNG);
     }
     broken
 }
 
-/// The lines of a manifest's `text` that aren't comments, trimmed.
-fn uncommented(text: &str) -> impl Iterator<Item = &str> {
+/// The lines of a manifest's `text` that name ureq, trimmed.
+fn naming(text: &str) -> Vec<&str> {
     text.lines()
         .map(str::trim)
-        .filter(|line| !line.starts_with('#'))
-}
-
-/// The lines of a manifest's `text` but comments that name ureq.
-fn naming(text: &str) -> Vec<&str> {
-    uncommented(text)
         .filter(|line| line.contains(CRATE))
         .collect()
 }
@@ -567,6 +595,18 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("#[path = \"../outside.rs\"] mod outside;", true),
         ("#[cfg_attr(unix, path = \"modem.inc\")] mod modem;", true),
         ("#[path=\"modem.inc\"] mod modem;", true),
+        ("#[cfg_attr(all(), path = r\"modem.inc\")] mod modem;", true),
+        ("#[cfg_attr(unix, path=\"modem.inc\")] mod modem;", true),
+        ("#[path = \"..\\x2f..\\x2fsrc\\x2flib.rs\"] mod web;", true),
+        ("use std::include as bring;", true),
+        ("include !(\"modem.inc\");", true),
+        ("let path = \"/pairings\";", true),
+        ("let path = dir.join(\"net\");", false),
+        ("if path == \"/logon.cgi\" {", false),
+        (
+            "const BLESS: &str = \"cargo test -- --include-ignored\";",
+            false,
+        ),
         ("#[path = \"open_tests.rs\"]", false),
         ("const APPS: &str = include_str!(\"apps.txt\");", false),
         ("use ureq::http;", false),
@@ -631,22 +671,47 @@ fn strays_in(file: &str, text: &str) -> Vec<String> {
 /// names from ureq anything but a type at its root, an error or `http`.
 fn stray(line: &str) -> bool {
     BEGINNINGS.iter().any(|beginning| begins(line, beginning))
-        || line.contains("include!")
-        || (line.contains("#[path") && !line.contains(PATH))
-        || line.match_indices(PATH).any(|(at, _)| {
-            let after = &line[at + PATH.len()..];
-            let file = after.split_once('"').map_or(after, |(named, _)| named);
-            file.contains('/')
-                || Path::new(file)
-                    .extension()
-                    .is_none_or(|extension| extension != "rs")
-        })
+        || brings_in(line)
         || line
             .match_indices(CRATE)
             .any(|(at, _)| alone(line, at, CRATE) && !line[at..].starts_with(UREQ))
         || line
             .match_indices(UREQ)
             .any(|(at, _)| !named_safely(&line[at + UREQ.len()..]))
+}
+
+/// Whether `line` reads Rust from a file the scan doesn't: by include!,
+/// however named or bracketed, or by a path set to a string but a bare
+/// `.rs` file's name.
+fn brings_in(line: &str) -> bool {
+    let used = line.trim_start().starts_with("use ");
+    let included = line.match_indices(INCLUDE).any(|(at, _)| {
+        let after = line[at + INCLUDE.len()..].trim_start();
+        alone(line, at, INCLUDE) && (used || after.starts_with('!'))
+    });
+    let pathed = line.match_indices(PATH).any(|(at, _)| {
+        let after = line[at + PATH.len()..].trim_start();
+        alone(line, at, PATH)
+            && after
+                .strip_prefix('=')
+                .is_some_and(|value| outside(value.trim_start()))
+    });
+    included || pathed
+}
+
+/// Whether `value`, what a path is set to, is a string naming a file but
+/// a bare `.rs` one beside the file naming it.
+fn outside(value: &str) -> bool {
+    let Some(quoted) = value.strip_prefix('"') else {
+        return value
+            .strip_prefix('r')
+            .is_some_and(|raw| raw.trim_start_matches('#').starts_with('"'));
+    };
+    let file = quoted.split_once('"').map_or(quoted, |(named, _)| named);
+    file.contains(['/', '\\'])
+        || Path::new(file)
+            .extension()
+            .is_none_or(|extension| extension != "rs")
 }
 
 /// Whether `beginning` is in `line` as a name of its own, not run on
