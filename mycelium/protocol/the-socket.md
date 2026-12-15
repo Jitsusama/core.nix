@@ -4750,14 +4750,24 @@ says what it did, once, at the node's own socket, a maker's word:
 make's line gave, one line of at most 200 characters, written after
 `--`, where every word is a place or a word said, whatever it opens
 with: that is the one shape a refusal and the command's help name.
-The command reads a place written bare as well, with `--by WORDS`
-before or after it, and a program that writes one so meets this:
-written bare, a place that is a flag of the command's own, a cluster
-of its short letters or `--` is read as that flag. `-h`, `--help`
-and a cluster of its short letters that opens with `h` print its
-help and end 0 with no node asked, which a program reads as its
-word said; any other, as `-o`, `--by`, `--json` or a flag joined to
-its value by an equals sign, ends 64. `said` is
+A program that writes it meets one of three ends. Its word reaches
+the node, which answers as below. Or a help flag stood beside
+another word of the command's, as a place of `-h`, `--help` or a
+cluster of short letters that opens with `h` does where it is
+written bare: nothing is printed, no node is asked, and the command
+ends 64 in one line that ends on that call. Its help is printed,
+and it ends 0, only where `-h` or `--help` is its one word. Or the
+word after `--by` was a flag of the command's or of mycelium's, or
+`--`, or there was none, as in `--by -h`: no node is asked, and the
+command ends 64 in one line that ends on `mycelium made --by=WORDS
+-- PLACE SAID`, the call that joins them, in which words are words
+whatever they open with. The command reads a place written bare as
+well, with `--by WORDS` before or after it: written so, a place
+that is a flag of the command's or of mycelium's, a cluster of its
+short letters or `--` is read as that flag and ends 64 with no node
+asked, a long flag joined to its value by an equals sign among
+them; a dash before letters that are not all short flags, as
+`-ojson` or `-o=json`, is a place. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
