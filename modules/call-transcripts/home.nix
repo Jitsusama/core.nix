@@ -172,6 +172,10 @@ in
         "CALL_TRANSCRIPTS_VOICES=${voices}"
         "SUMMARIZER_CACHE=%C/call-transcripts/gemma"
         "SUMMARIZER_DEVICE=${toString device}"
+        # Where the machine makes the model's room on request
+        # (nixos.nix); on an account whose machine has no such socket the
+        # summarizer finds none and asks its own groups.
+        "SUMMARIZER_ROOM=/run/summarizer-room.sock"
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

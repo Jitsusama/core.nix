@@ -44,6 +44,14 @@
 //! the bar its group is held to, which is lifted if the load outlasts
 //! what the bar was measured over (bar.rs).
 //!
+//! On a machine that has root make the room (room.rs, named here by
+//! `SUMMARIZER_ROOM`, its socket), that is asked first, since the
+//! account's own groups hold too little on a full laptop however they
+//! are asked. How it ended is taken as the asks' own ending would be:
+//! short or spent turns the load back, and made goes on to the gates
+//! above, which read the memory themselves. Root's word is never the
+//! load's leave. Where it can't be asked, the account's groups are.
+//!
 //! Long because more than half of it is its cases, each pinning one
 //! way a load is gated, begun or turned back, or one line the journal
 //! says of it.
@@ -59,6 +67,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::bar;
 use crate::freed::{self, Made, Memory, Reclaimed};
+use crate::room::{self, Rooted};
 
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
@@ -81,7 +90,7 @@ const MARGIN: u64 = 10 << 30;
 /// before it loads, in bytes: a step of the room's making, so the load
 /// ends with memory still free rather than at the kernel's floor, where
 /// every program's allocations wait.
-const SPARE: u64 = freed::STEP;
+pub(crate) const SPARE: u64 = freed::STEP;
 
 /// Answers prompts with the model in `dir`, as the module's comment says.
 ///
@@ -167,11 +176,45 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
     let size = size_of(dir).map_err(Unloaded::Failed)?;
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
     let cache = std::env::var_os("SUMMARIZER_CACHE").map(std::path::PathBuf::from);
-    load_into(size, &mut freed::Kernel::here(), |_| {
+    let mut kernel = freed::Kernel::here();
+    if let Some(socket) = std::env::var_os("SUMMARIZER_ROOM") {
+        roomed_by(size, &mut kernel, || room::asked_at(Path::new(&socket)))?;
+    }
+    load_into(size, &mut kernel, |_| {
         bar::within(bar::HELD_FOR, bar::lift_here, || {
             LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
         })
     })
+}
+
+/// Has the machine make a model of `size` bytes its room, by `ask`,
+/// where `memory` has enough available and too little of it free: the
+/// gate first, as before the account's own asks, so root is asked for
+/// no cache a load couldn't follow. A machine that can't be asked
+/// turns nothing back: the journal says why, and the account's groups
+/// are asked as on a machine with no such making.
+fn roomed_by(
+    size: u64,
+    memory: &mut dyn Memory,
+    ask: impl FnOnce() -> Rooted,
+) -> Result<(), Unloaded> {
+    enough(size + MARGIN, memory, "")?;
+    let free = memory.free().map_err(|why| unmeasured(&why))?;
+    if free >= size + SPARE {
+        return Ok(());
+    }
+    match ask() {
+        Rooted::Made => Ok(()),
+        Rooted::Short(why) => Err(Unloaded::Short(why)),
+        Rooted::Spent(why) => Err(Unloaded::Spent(why)),
+        Rooted::Unasked(why) => {
+            eprintln!(
+                "call-transcripts: the summarizer's room isn't made by the machine, so its \
+                 account's groups are asked for it: {why}"
+            );
+            Ok(())
+        }
+    }
 }
 
 /// What `load` gives of a model of `size` bytes, into `memory`: the
@@ -271,7 +314,7 @@ fn unmeasured(why: &str) -> Unloaded {
 /// to less than the model. Idle cache that can't be read turns nothing
 /// back here: the room's making says why it asked for none, and the
 /// memory then free decides.
-fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+pub(crate) fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
     match freed::within_reach(memory) {
         Ok(idle) if free.saturating_add(idle) < size => Err(Unloaded::Short(format!(
             "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
@@ -288,7 +331,7 @@ fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unl
 /// Why no model of `size` bytes loads with `free` bytes free once its
 /// room was to be made: spent where the kernel took an ask for it, and
 /// short where it took none.
-fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
+pub(crate) fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
     let (unloaded, when): (fn(String) -> Unloaded, _) = if asked {
         (Unloaded::Spent, " after its room's asks")
     } else {
@@ -306,7 +349,7 @@ fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
 /// and what it came to, so a room the daemon cut short shows too.
 /// Whether the kernel took an ask, which is what takes time and what
 /// costs other programs their cache, is given back.
-fn make_room(room: u64, before: u64, memory: &mut dyn Memory) -> bool {
+pub(crate) fn make_room(room: u64, before: u64, memory: &mut dyn Memory) -> bool {
     eprintln!("call-transcripts: {}", room_begun(room, before));
     let began = Instant::now();
     let made = freed::make(room, before, memory);
@@ -322,7 +365,7 @@ const fn mib(bytes: u64) -> u64 {
 }
 
 /// What the journal says of a room that needs no making.
-fn room_free(room: u64, free: u64) -> String {
+pub(crate) fn room_free(room: u64, free: u64) -> String {
     format!(
         "the summarizer's room of {} MiB is free already, the memory free {} MiB",
         mib(room),
@@ -415,7 +458,7 @@ fn load_said(
 }
 
 /// The bytes of the files in `dir`, which a linkFarm holds as links.
-fn size_of(dir: &Path) -> Result<u64, String> {
+pub(crate) fn size_of(dir: &Path) -> Result<u64, String> {
     let read = |why: std::io::Error| format!("reading {}: {why}", dir.display());
     let mut size = 0;
     for entry in std::fs::read_dir(dir).map_err(read)? {
@@ -443,6 +486,75 @@ mod tests {
             ends
         });
         (loaded, memory.did.clone())
+    }
+
+    /// What having the machine make a 16 GiB model's room in `memory`
+    /// gives where its making ends as `ended`, and whether it was asked.
+    fn roomed(memory: &mut Stood, ended: Rooted) -> (Result<(), Unloaded>, bool) {
+        let mut asked = false;
+        let gave = roomed_by(16 * GIB, memory, || {
+            asked = true;
+            ended
+        });
+        (gave, asked)
+    }
+
+    #[test]
+    fn the_machine_is_asked_for_a_room_only_where_one_is_short_and_a_load_could_follow() {
+        // Free already: the machine's cache is left where it is.
+        let mut memory = Stood::with(17 * GIB, 0);
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(()), false));
+        // Too little available even were the room made: the gate turns
+        // the load back before root is asked for anything.
+        let mut memory = Stood::with(2 * GIB, 0);
+        memory.available = vec![25 * GIB];
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert_eq!(
+            gave,
+            Err(Unloaded::Short(
+                "the summarizer waits for 26 GB available, and 25 GB is".to_owned()
+            ))
+        );
+        assert!(!asked, "root was asked for cache no load could follow");
+        // Short of the room with enough available: asked.
+        let mut memory = Stood::with(2 * GIB, 0);
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(()), true));
+    }
+
+    #[test]
+    fn how_the_machines_making_ended_turns_the_load_back_as_the_asks_own_ending_would() {
+        let short = || "it waits".to_owned();
+        let mut memory = Stood::with(2 * GIB, 0);
+        assert_eq!(
+            roomed(&mut memory, Rooted::Short(short())).0,
+            Err(Unloaded::Short(short()))
+        );
+        assert_eq!(
+            roomed(&mut memory, Rooted::Spent(short())).0,
+            Err(Unloaded::Spent(short()))
+        );
+        // A machine that couldn't be asked turns nothing back, and the
+        // account's own asks and gates follow as they always did.
+        assert_eq!(roomed(&mut memory, Rooted::Unasked(short())).0, Ok(()));
+        // Nor does its word that the room is made load anything: the
+        // memory free is read after it, and it is as short as it was.
+        assert_eq!(roomed(&mut memory, Rooted::Made).0, Ok(()));
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert!(
+            matches!(loaded, Err(Unloaded::Short(_))),
+            "a model loaded on root's word with {} bytes free: {loaded:?}",
+            memory.free
+        );
+        assert!(!did.contains(&"load"));
+    }
+
+    #[test]
+    fn memory_free_that_cant_be_read_asks_the_machine_for_nothing() {
+        let mut memory = Stood::with(2 * GIB, 0);
+        memory.unread_free = Some((0, "meminfo is gone".to_owned()));
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert!(matches!(gave, Err(Unloaded::Failed(_))), "gave {gave:?}");
+        assert!(!asked);
     }
 
     #[test]

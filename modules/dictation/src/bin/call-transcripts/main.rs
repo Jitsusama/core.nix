@@ -29,6 +29,11 @@
 //! call-transcripts ask SUMMARIZER_DIR
 //!     answer prompts a line each, as JSON, with the language model in
 //!     SUMMARIZER_DIR, until the input ends (ask.rs)
+//! call-transcripts room SUMMARIZER_DIR STAMP
+//!     as root, make the room the language model in SUMMARIZER_DIR
+//!     loads into out of the whole machine's idle cache, for whoever is
+//!     on its standing output, and say there how it ended; STAMP keeps
+//!     when a round last asked for cache (room.rs)
 //! call-transcripts transcribe MODEL_DIR MINE.wav THEIRS.wav
 //!     print, as Markdown, the transcript of a call's two sides, each a
 //!     16 kHz mono WAV starting at the call's start
@@ -102,6 +107,7 @@ mod presence;
 mod private;
 mod receptor;
 mod rings;
+mod room;
 mod said;
 mod score;
 mod split;
@@ -149,6 +155,15 @@ fn help() -> Help {
                 .exit(Exit::Failed, "the model failed, or a prompt isn't JSON")
                 .exit(SHORT_OF_MEMORY, "too little memory to load it yet")
                 .exit(ASKS_SPENT, "too little yet, after cache was asked for"),
+        )
+        .subcommand(
+            Help::new("room", "as root, makes the summarizer's room")
+                .argument("<summarizer-dir>", "the language model's folder")
+                .argument("<stamp>", "the file kept when a round asks")
+                .example(
+                    "call-transcripts room ~/s /run/r/asked",
+                    "what its socket's unit runs",
+                ),
         )
         .subcommand(
             Help::new("transcribe", "a call's two sides, as Markdown")
@@ -249,6 +264,9 @@ fn act(args: &[String]) -> Result<(), Failure> {
             Path::new(calls),
         ),
         ["ask", summarizer] => return ask::serve(Path::new(summarizer)),
+        ["room", summarizer, stamp] => {
+            return room::serve(Path::new(summarizer), Path::new(stamp));
+        }
         ["summarize", summarizer, title, transcript] => {
             summarize(Path::new(summarizer), title, None, Path::new(transcript))
         }

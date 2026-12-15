@@ -15,6 +15,11 @@ onLinux {
   vm-a-call-is-on-reads-every-account = import ./calls.nix { inherit pkgs; };
   # Only a running PipeWire with a call in it shows what's recorded of each side.
   vm-a-call-is-written-down = import ./call-transcripts.nix { inherit self pkgs; };
+  # Only a real kernel, asked at its tree's root by root's own unit over a
+  # real socket, shows what is given, what a floor keeps and who may ask.
+  vm-the-machine-makes-the-summarizers-room = import ./summarizer-room.nix {
+    inherit self pkgs;
+  };
   # Only a running PipeWire shows a microphone offered, heard only while recorded.
   vm-a-microphone-is-noise-cancelled = import ./noise-cancelled.nix {
     inherit self pkgs;
