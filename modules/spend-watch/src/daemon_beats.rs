@@ -125,46 +125,60 @@ impl Beat {
     }
 }
 
-/// What a pass's silence is counted from, and whether the journal has
-/// been told of it. A pass at work past `FAILING` says no status, so
-/// a reader takes it for a watch that stopped, and the unit it points
-/// at had nothing saying why until the pass ended. The pass keeps
-/// this and no beat does: a pass that begins past `FAILING` holds no
-/// beat, and the one a pass lays as it writes is new, so kept on the
-/// beat the first never told and the second could tell twice (round
-/// 000500).
-#[derive(Default)]
+/// What a silence is counted from, and whether the journal has been
+/// told of it. A pass at work past `FAILING` says no status, so a
+/// reader takes it for a watch that stopped, and the unit it points
+/// at had nothing saying why until the pass ended. No beat keeps
+/// this: a pass that begins past `FAILING` holds no beat, and the one
+/// a pass lays as it writes is new (round 000500). And no one pass
+/// does: the loop hands it from each pass to the next until one
+/// works, so the journal is told once a silence. Kept by the pass,
+/// every pass that failed past `FAILING` told it again, a line a pass
+/// for as long as an outage lasted (round 000503, F4, F17).
+#[derive(Clone, Copy)]
 pub(super) struct Lapse {
-    /// When a pass last worked: the one before, as this pass began,
-    /// or this pass's own write. None where none has, as at a start.
-    worked: Option<Instant>,
-    /// Whether this pass has written its own status.
+    /// When a pass last worked: the end of its clearing, or a pass's
+    /// own write while it is at work. The daemon's beginning until
+    /// one has: counted from nothing, no pass after a start told the
+    /// journal until one had worked (F1, F15).
+    worked: Instant,
+    /// Whether the pass at work has written its own status.
     wrote: bool,
-    /// Whether this pass has told the journal.
+    /// Whether the journal has been told of this silence.
     told: bool,
 }
 
 impl Lapse {
-    /// A pass beginning after `last`, the status the loop last wrote.
-    pub(super) fn after<T>(last: Option<&(T, Instant, Instant)>) -> Self {
+    /// A silence counted from `at`, of which the journal isn't told:
+    /// the daemon's beginning, or the end of a pass that worked.
+    pub(super) const fn since(at: Instant) -> Self {
         Self {
-            worked: last.map(|(_, _, worked)| *worked),
-            ..Self::default()
+            worked: at,
+            wrote: false,
+            told: false,
         }
     }
 
-    /// The pass wrote its own status at `at`.
-    pub(super) fn wrote(&mut self, at: Instant) {
-        (self.worked, self.wrote) = (Some(at), true);
+    /// The pass at work wrote its own status at `at`, which ends one
+    /// silence and begins the count of another: the status is said
+    /// again from here, for `FAILING`. Held to once a pass, one that
+    /// told before its write said nothing of the second, and the
+    /// journal's last word was that a write would end it (F3, F14,
+    /// F18).
+    pub(super) const fn wrote(&mut self, at: Instant) {
+        *self = Self {
+            wrote: true,
+            ..Self::since(at)
+        };
     }
 
     /// The journal's line as the step `name` ends at `at`, once a
-    /// pass: at the first step to end `FAILING` or more after a pass
-    /// last worked, from where no status is said again. It says which
+    /// silence: at the first step to end `FAILING` or more after a
+    /// pass last worked, from where no status is said. It says which
     /// of the two it is, a pass yet to write or one slow after its
     /// write.
     pub(super) fn line(&mut self, name: &str, at: Instant) -> Option<String> {
-        let since = at.saturating_duration_since(self.worked?);
+        let since = at.saturating_duration_since(self.worked);
         if self.told || since < FAILING {
             return None;
         }
@@ -179,8 +193,8 @@ impl Lapse {
         } else {
             format!(
                 "a pass is at work, its {name} step just ended, but no pass has worked \
-                 for {minutes} minutes, so the status isn't said again until one writes \
-                 it and the watch reads as stopped meanwhile"
+                 for {minutes} minutes, so no status is said until one writes it and \
+                 the watch reads as stopped meanwhile"
             )
         })
     }
