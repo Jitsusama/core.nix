@@ -1148,4 +1148,221 @@ mod tests {
             "the ask of a session that is heard, the oldest of all, was the one let go"
         );
     }
+
+    /// SKIFF's question, said in a line, kept, its session gone unheard
+    /// and his yes to it kept two milliseconds past noon.
+    fn answered_in_a_line() -> Kept {
+        let mut asked = asks("SKIFF", AT, "aa");
+        asked["asked"] = json!("Ship the fix?");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asked], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "the answer wasn't kept"
+        );
+        kept
+    }
+
+    /// The words handed the node at `now_ms`, none where none is.
+    fn words(kept: &Kept, now_ms: i64) -> Option<String> {
+        let give = kept.to_give(now_ms);
+        let ask = &give.first()?.ask;
+        assert_eq!(
+            (give.len(), &ask["ask"], &ask["address"]),
+            (1, &json!("talk"), &json!("SKIFF")),
+            "his answer to an ask no more said went otherwise than as one talk to its session"
+        );
+        ask["text"].as_str().map(str::to_owned)
+    }
+
+    /// His answer to a session that came back asking it no more was
+    /// owed for good and reached nobody: it goes as words once the
+    /// session has been heard without the ask as long as an ask stands
+    /// on for one back without it, and once.
+    #[test]
+    fn his_answer_goes_as_words_once_its_session_is_back_and_asks_it_no_more() {
+        let mut kept = answered_in_a_line();
+        let back = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+        assert!(back.is_empty(), "an ask he answered was shown: {back:?}");
+        assert_eq!(
+            (words(&kept, NOON + 1_000), kept.wait(NOON + 1_000)),
+            (None, Some(Duration::from_secs(30))),
+            "it was said before its session had settled, or nothing wakes the loop for it"
+        );
+
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+        let said = words(&kept, NOON + 31_000).unwrap_or_default();
+        let given = crate::clock::text_of(NOON + 2);
+        for part in ["Ship the fix?", AT, "\"Yes\"", given.as_str()] {
+            assert!(
+                said.contains(part),
+                "the words don't say {part}, of what it asked, when, his answer and when: {said}"
+            );
+        }
+
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 31_001);
+        assert_eq!(
+            words(&kept, NOON + 31_001),
+            None,
+            "words in the node's hands were handed it twice"
+        );
+        assert_ne!(
+            kept.wait(NOON + 31_001),
+            Some(Duration::ZERO),
+            "a telling under way wakes the loop at every turn"
+        );
+        let line = kept.given("SKIFF", &Gave::Took).unwrap_or_default();
+        assert!(
+            line.contains("SKIFF") && line.contains("as words") && line.contains("30 s"),
+            "the journal doesn't say who was told as words and how long after: {line}"
+        );
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 200_000);
+        assert_eq!(
+            (words(&kept, NOON + 200_000), kept.wait(NOON + 200_000)),
+            (None, None),
+            "an answer told was told again, or still wakes the loop"
+        );
+    }
+
+    /// His words are never handed a session that asks him something:
+    /// what stands then may be a gate, and words put to it could be
+    /// taken as its answer. Nor one that went again.
+    #[test]
+    fn words_wait_while_their_session_asks_anything_or_is_unheard_again() {
+        let mut kept = answered_in_a_line();
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+        let gate = [asks("SKIFF", "2026-12-15T12:00:05.000Z", "bb")];
+        let shown = served(&mut kept, &gate, Heard::Without, NOON + 40_000);
+        assert_eq!(shown, gate.to_vec(), "what it asks now wasn't shown");
+        assert_eq!(
+            words(&kept, NOON + 40_000),
+            None,
+            "his words were handed a session with an ask standing"
+        );
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 50_000);
+        assert_eq!(
+            words(&kept, NOON + 50_000),
+            None,
+            "the time it asked something counted as time settled without an ask"
+        );
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 60_000);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 90_000);
+        assert_eq!(
+            words(&kept, NOON + 90_000),
+            None,
+            "his words were handed a session nothing hears"
+        );
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 100_000);
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 130_000);
+        assert!(
+            words(&kept, NOON + 130_000).is_some(),
+            "heard again and asking nothing for its time, it was told nothing"
+        );
+    }
+
+    /// Words the node was never handed are handed again a minute on,
+    /// the miss said once.
+    #[test]
+    fn words_the_node_never_had_go_again_a_minute_on_and_the_miss_is_said_once() {
+        let mut kept = answered_in_a_line();
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+        assert!(words(&kept, NOON + 31_000).is_some(), "nothing was handed");
+        let missed = Gave::Missed("no node".to_owned());
+        let line = kept.given("SKIFF", &missed).unwrap_or_default();
+        assert!(
+            line.contains("as words") && line.ends_with("no node"),
+            "a miss wasn't said with why: {line}"
+        );
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 60_000);
+        assert_eq!(
+            words(&kept, NOON + 60_000),
+            None,
+            "words missed were handed again inside the minute"
+        );
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 91_000);
+        assert!(
+            words(&kept, NOON + 91_000).is_some(),
+            "words the node never had weren't handed again a minute on"
+        );
+        assert_eq!(
+            kept.given("SKIFF", &missed),
+            None,
+            "a second miss was said again"
+        );
+    }
+
+    /// The ask said again while his words are in the node's hands is
+    /// not answered over them: how the words went would be read as how
+    /// the answer did, and an ask whose session had only a talk be
+    /// hidden as answered.
+    #[test]
+    fn an_ask_said_again_as_its_words_are_handed_waits_to_hear_how_they_went() {
+        let mut kept = answered_in_a_line();
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+        assert!(words(&kept, NOON + 31_000).is_some(), "nothing was handed");
+        let mut asked = asks("SKIFF", AT, "aa");
+        asked["asked"] = json!("Ship the fix?");
+        let hidden = served(
+            &mut kept,
+            std::slice::from_ref(&asked),
+            Heard::Without,
+            NOON + 37_000,
+        );
+        assert_eq!(
+            (hidden.len(), kept.to_give(NOON + 37_000).len()),
+            (0, 0),
+            "an answer was handed over words still in the node's hands"
+        );
+        let line = kept.given("SKIFF", &Gave::Took).unwrap_or_default();
+        assert!(
+            line.contains("as words"),
+            "how the words went was read as how an answer did: {line}"
+        );
+        let shown = served(
+            &mut kept,
+            std::slice::from_ref(&asked),
+            Heard::Without,
+            NOON + 37_001,
+        );
+        assert_eq!(
+            shown,
+            vec![asked],
+            "an ask whose session had his words alone stayed hidden as answered"
+        );
+    }
+
+    /// A yes half a day old is no yes to hand on in words either.
+    #[test]
+    fn a_yes_half_a_day_old_is_let_go_and_said_where_its_session_asks_it_no_more() {
+        let mut gate = asks("SKIFF", AT, "aa");
+        gate["wants"] = json!("approval");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[gate], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let yes = json!({"want": format!("approval@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &yes, NOON + 2),
+            "his yes wasn't kept"
+        );
+        let late = NOON + YES_STANDS_MS + 2;
+        let quiet = kept.heard(&[], |_| Heard::Without, late);
+        assert_eq!(quiet, Vec::<String>::new(), "it was let go unsettled");
+        let lines = kept.heard(&[], |_| Heard::Without, late + BACK_FOR_MS);
+        assert!(
+            lines.len() == 1 && lines[0].contains("SKIFF") && lines[0].contains("twelve hours"),
+            "an old yes wasn't let go with one line saying whose and why: {lines:?}"
+        );
+        assert_eq!(
+            (
+                words(&kept, late + BACK_FOR_MS),
+                kept.wait(late + BACK_FOR_MS)
+            ),
+            (None, None),
+            "an old yes was handed on in words, or still wakes the loop"
+        );
+    }
 }
