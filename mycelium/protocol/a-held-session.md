@@ -862,9 +862,14 @@ exits 77, the commands' code for a thing refused: it says nothing then
 of whether anything is held, where an exit of 0 with no line says none
 is. A session on a worker machine is answered the hold it runs in by
 its node first, and that one line stands ahead of such a refusal,
-which then says it is all that is listed; where its node gave no
-record of that hold, said on stderr, an exit of 0 with no line says
-only that its own account holds none.
+which then says it is all that is listed and names nobody to ask as,
+the folder refused there being its own account's. Behind that line
+the exit alone says whether the list is whole, never the lines: 77
+from `mycelium holds` doesn't say stdout is empty. Where its node
+gave no record of that hold, said on stderr, it runs in a hold that
+wasn't read, so it exits 77 with no line where its own account holds
+none or can't be read; lines of its account alone still exit 0, and
+none of them need be the hold it runs in.
 A folder that isn't there holds none, and it exits 0. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
