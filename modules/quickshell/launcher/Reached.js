@@ -176,14 +176,15 @@ function stoodOnAsked(stood) {
 // (Launcher.qml's answered) and not by the mark every answered row
 // bears, which a place's answer listed beside Ask's would bear too.
 // The line's head is never Ask's: its reply always has parts
-// (launcher/Ask.qml's rows), so it stands as a row. A caller that
-// found no Ask stands on no reply of its: an asker nobody names read
-// equal to an Ask that wasn't there, so the mark alone passed. Read
-// here and not in the launcher so each term has a case: there, a
-// fault of any one left every check green.
+// (launcher/Ask.qml's rows), so it stands as a row. The Ask is asked
+// for first: with none found, an asker no answer or row names and an
+// absent Ask are equal to ===, and the comparison alone would call
+// such a row Ask's. An absent answer or row is no reply, said and not
+// thrown. Read here and not in the launcher so each term has a case:
+// there, a fault of any one left every check green.
 function onAsksReply(answer, ask, selected) {
-    return ask !== null && ask !== undefined && answer !== null && answer.asker === ask
-        && selected !== null && selected.answered === true && selected.asker === ask;
+    return ask !== null && ask !== undefined && answer?.asker === ask
+        && selected?.answered === true && selected.asker === ask;
 }
 
 // Who hears that an act did nothing, as the launcher `stands`, in its

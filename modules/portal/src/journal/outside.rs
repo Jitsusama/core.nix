@@ -14,7 +14,15 @@ impl Journal {
     /// wasn't shown where it `refused`.
     pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&str>) {
         let came = refused.map_or(("shown", None), |why| ("refused", Some(why)));
-        self.asked(address, by, came);
+        self.asked(Some(address), by, came);
+    }
+
+    /// Says that the process `by` asked for a show that named no
+    /// cell as a cell is named, and `why` it was refused. What it
+    /// said in a cell's place is not said, and the field a program
+    /// reads as an address is left empty.
+    pub fn no_cell(&self, by: Option<u32>, why: &str) {
+        self.asked(None, by, ("refused", Some(why)));
     }
 
     /// Says that the cell at `address` was asked for at the door by
@@ -22,13 +30,15 @@ impl Journal {
     /// an ask the window heard too late refused nothing, and its
     /// caller was told the window didn't answer.
     pub fn unanswered(&self, address: &str, by: Option<u32>, why: &str) {
-        self.asked(address, by, ("unanswered", Some(why)));
+        self.asked(Some(address), by, ("unanswered", Some(why)));
     }
 
     /// The entry of an ask from outside: what `came` of it in one
-    /// word a program reads, and why where it wasn't shown.
-    fn asked(&self, address: &str, by: Option<u32>, came: (&str, Option<&str>)) {
-        let address = kept(address);
+    /// word a program reads, and why where it wasn't shown; of no
+    /// cell where it named no `address`.
+    fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
+        let address = address.map(kept);
+        let cell = address.as_deref().unwrap_or("no cell");
         let name = by.and_then(door::called).unwrap_or_default();
         let who = match by {
             Some(pid) if name.is_empty() => format!("process {pid}"),
@@ -37,9 +47,9 @@ impl Journal {
         };
         let (came, why) = came;
         let why = why.map_or_else(String::new, |why| format!(": {came}, {}", kept(why)));
-        let message = format!("asked from outside by {who} to show {address}{why}");
+        let message = format!("asked from outside by {who} to show {cell}{why}");
         let fields = [
-            ("PORTAL_ASKED", address),
+            ("PORTAL_ASKED", address.unwrap_or_default()),
             (
                 "PORTAL_ASKED_BY",
                 by.map_or_else(String::new, |pid| pid.to_string()),
@@ -91,6 +101,16 @@ mod tests {
         assert!(entry.starts_with(unanswered), "what it says: {entry}");
         let came = "PORTAL_ASKED_CAME=unanswered\n";
         assert!(entry.contains(came), "{came:?} unsaid: {entry}");
+        // One that named no cell names none in the field a program
+        // reads as an address, and is said so in words.
+        journal.no_cell(None, "it carries PI_BASH_CALL");
+        let entry = next(&heard).expect("an entry for one that named no cell");
+        let none = "MESSAGE=asked from outside by a process the door didn't name to show \
+            no cell: refused, it carries PI_BASH_CALL\n";
+        assert!(entry.starts_with(none), "what it says: {entry}");
+        for field in ["\nPORTAL_ASKED=\n", "\nPORTAL_ASKED_CAME=refused\n"] {
+            assert!(entry.contains(field), "{field:?} unsaid: {entry}");
+        }
         gone(&folder);
     }
 }
