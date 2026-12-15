@@ -85,7 +85,7 @@ fn starts_asks_this_machines_node_to_have_a_worker_machine_stop_resume_or_list_i
         answer("{\"stopped\":{\"newest\":[]}}"),
         answer("{\"allowed\":{\"newest\":[]}}"),
         answer(&format!("{{\"allowed\":{{\"newest\":[{begun},{begun}]}}}}")),
-        // A room that names no starts begun lately lists none.
+        // A worker that names no starts begun lately lists none.
         answer("{\"stopped\":{}}"),
     ];
     let asked = node(home.path(), answers);
@@ -140,7 +140,7 @@ fn starts_asks_this_machines_node_to_have_a_worker_machine_stop_resume_or_list_i
 
 // Whatever asks goes on by how the ask ended: again later, by
 // another road, or not at all. A status or a word shared by two of
-// them would have it guess whether a room's agents still start.
+// them would have it guess whether a worker's agents still start.
 #[test]
 fn starts_of_a_machine_end_each_way_with_a_word_and_a_status_of_their_own_and_say_why() {
     let home = tempfile::tempdir().expect("a home");
@@ -223,7 +223,7 @@ fn starts_of_a_machine_end_each_way_with_a_word_and_a_status_of_their_own_and_sa
 
 // This machine's own node away for the seconds a switch takes is no
 // ending of the ask: the command fails as any does, and says no
-// word, so whatever asks tells it from a room no link reaches.
+// word, so whatever asks tells it from a worker no link reaches.
 #[test]
 fn starts_of_a_machine_fail_as_any_command_does_where_no_node_here_answers() {
     let home = tempfile::tempdir().expect("a home");

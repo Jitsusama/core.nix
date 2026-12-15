@@ -1,7 +1,7 @@
-//! A room its provider's program reaches, asked as a plain command:
+//! A worker its provider's program reaches, asked as a plain command:
 //! `mycelium attach --on MACHINE ID --through-here`, which that program
-//! runs as the room's own login, under no pinned key. What kestrel's
-//! node says of such a room, what the room becomes for the ask, and
+//! runs as the worker's own login, under no pinned key. What kestrel's
+//! node says of such a worker, what the worker becomes for the ask, and
 //! what it says where it lacks what the join needs.
 
 use super::*;

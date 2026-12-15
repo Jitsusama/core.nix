@@ -15,7 +15,7 @@ use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom};
 
 mod place;
@@ -108,11 +108,20 @@ pub struct Rent {
     /// too old to say what runs.
     pub rate: Option<f64>,
     /// Whether the last sample holds a shape or a kind of disk the
-    /// table has no rate for, a loose disk's too, so `rate`, `loose`
-    /// and `said.rate` are short of it, as `notes` name. Left out
-    /// where the table prices all the sample lists.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub unpriced: bool,
+    /// table has no rate for, or a disk dropped for a size out of
+    /// bounds, a loose disk too, so `rate`, `loose` and `said.rate`
+    /// are short of it, as `notes` say. Said `false` where the table
+    /// prices all the sample lists and no disk is dropped for its
+    /// size, and where no sample speaks of now. It speaks of the
+    /// table and of sizes alone: a machine in a state other than
+    /// running pays nothing for its shape and marks nothing. Left out
+    /// where it is `false`, it couldn't be told from
+    /// a build that never wrote it, which says nothing of a rate
+    /// being whole (round 000463, F11, F19). Left out of rent unread
+    /// alone, so the key itself says a build that asks the rule
+    /// wrote the rent, and each row's `unpriced` with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unpriced: Option<bool>,
     /// Since local midnight.
     pub today: f64,
     /// Since the month's first day, or the first sample where that's
@@ -215,7 +224,7 @@ fn none_read(notes: Vec<String>) -> Rent {
     Rent {
         unread: true,
         rate: None,
-        unpriced: false,
+        unpriced: None,
         today: 0.0,
         month: 0.0,
         hours: Vec::new(),
@@ -526,8 +535,16 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         .values()
         .fold((0.0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
     let loose = last.as_ref().map_or(0.0, |(_, last)| renting.loose(last));
-    let listed = last.as_ref().map_or(&[][..], |(_, last)| &last.machines);
-    let machines = rows::rows(renting, listed, &spent);
+    // The rows are of the last sample whatever its age; only the rate
+    // asks that it be within the hour.
+    let of_last = last.as_ref().map_or(&[][..], |(_, last)| &last.machines);
+    let machines = rows::rows(renting, of_last, &spent);
+    // What the table has no rate for, asked once: the top's key and
+    // the note that names them are of this one set, so neither says a
+    // rate whole that the other says short (round 000463, F6, F14).
+    let unpriced = last.as_ref().map(|(_, last)| renting.unpriced(last));
+    let unpriced = unpriced.unwrap_or_default();
+    let dropped = last.as_ref().map_or(0, |(_, last)| last.out_of_bounds());
     let listed = last.as_ref().filter(|(seen, _)| now - seen <= UNSEEN);
     let rate = listed.map(|_| loose + machines.values().map(|one| one.rate).sum::<f64>());
     let first: Option<i64> = history
@@ -551,13 +568,12 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         month: about(spent_month),
     };
     let hours = first.is_some();
-    let notes = notes(history, renting, (last.as_ref(), ahead, hours), zone, now);
+    let of_now = (last.as_ref(), ahead, hours);
+    let notes = notes(history, renting, of_now, (&unpriced, dropped), zone, now);
     Ok(Rent {
         unread: false,
         rate,
-        unpriced: last
-            .as_ref()
-            .is_some_and(|(_, last)| !renting.unpriced(last).is_empty()),
+        unpriced: Some(!unpriced.is_empty() || dropped > 0),
         today: spent_today,
         month: spent_month,
         hours: by_hour,
@@ -661,11 +677,14 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
 /// first (round 000435, F4, F10). That answer and the journal's own
 /// (`place.rs`) are one under the watch's table, whose hour is never
 /// null; a table of another shape, left by other hands, may part them
-/// (round 000440, F11).
+/// (round 000440, F11). What of the last sample is `unpriced`, and
+/// how many of its disks are `dropped` for a size out of bounds, are
+/// handed in too, the two rent's own key is said by.
 fn notes(
     history: &History,
     renting: &Renting,
     (last, ahead, hours): (Option<&(f64, Sample)>, Option<f64>, bool),
+    (unpriced, dropped): (&BTreeSet<String>, usize),
     zone: &Zone,
     now: f64,
 ) -> Vec<String> {
@@ -686,7 +705,7 @@ fn notes(
              the clock: {passed}."
         ));
     }
-    let Some((seen, last)) = last else {
+    let Some((seen, _)) = last else {
         let kept = history.meta(LAST).is_some();
         let met = ahead.and_then(|at| met_of(history.meta(MET).as_deref(), at));
         // The hours speak only where no last sample is kept.
@@ -720,7 +739,6 @@ fn notes(
              and count nothing."
         ));
     }
-    let unpriced = renting.unpriced(last);
     let named: Vec<String> = unpriced
         .iter()
         .take(NAMED)
@@ -734,6 +752,12 @@ fn notes(
         notes.push(format!(
             "The table has no rate for {}{more}, which counts as nothing.",
             named.join(", ")
+        ));
+    }
+    if dropped > 0 {
+        notes.push(format!(
+            "Disks listed at a size below nothing or over a million GB, which count as \
+             nothing: {dropped}."
         ));
     }
     notes

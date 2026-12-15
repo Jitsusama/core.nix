@@ -63,4 +63,32 @@
         ${unit} ${lib.escapeShellArg owners} ${lib.escapeShellArg login}
       touch $out
     '';
+  # A machine declaring teams gives them to the refresh as one word, as it
+  # gives the owners, so a change asking one of them is counted and named
+  # as one asking the login (src/receptor.rs).
+  # tests/repos-is-told-the-declared-teams.sh reads the unit.
+  repos-is-told-the-declared-teams =
+    let
+      home = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone = {
+            jitsusama.mycelium.realm = "work";
+            jitsusama.repos.receptorLogin = "jsama";
+            jitsusama.repos.receptorOwners.work = [ "kestrel-co" ];
+            jitsusama.repos.receptorTeams = [
+              "kestrel-co/infra"
+              "osprey/tools"
+            ];
+          };
+        }
+      ]);
+      unit = home.xdg.configFile."systemd/user/repos-refresh.service".source;
+      teams = "Environment=REPOS_RECEPTOR_TEAMS=kestrel-co/infra,osprey/tools";
+    in
+    pkgs.runCommandLocal "repos-is-told-the-declared-teams" { } ''
+      ${lib.getExe pkgs.bash} ${./tests/repos-is-told-the-declared-teams.sh} \
+        ${unit} ${lib.escapeShellArg teams}
+      touch $out
+    '';
 }

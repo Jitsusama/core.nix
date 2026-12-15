@@ -161,6 +161,16 @@ fn a_switch_silent_an_hour_at_home_is_worth_a_look_with_its_cure() {
         }),
         "a switch silent two hours at home wasn't said as it should be"
     );
+    // The hour is the rounds heard, so a silence dated anew from ahead of
+    // the clock, as one stepped back leaves it, is still said by its count.
+    let stepped = Report {
+        since: Some(NOW + 60),
+        ..report
+    };
+    assert!(
+        unanswered(Some(&stepped), true, &[], NOW + 60).is_some(),
+        "an hour heard went unsaid for a silence dated from ahead of the clock"
+    );
 }
 
 #[test]
@@ -203,8 +213,8 @@ fn no_switch_is_worth_a_look_but_on_its_readers_fresh_word_of_an_hour_at_home() 
             NOW + FRESH + 1,
         ),
         (
-            "with a silence dated ahead of the clock",
-            silent(NOW + 60, None),
+            "begun hours back but heard for less than an hour of it",
+            changed(|said| said.silent_for = Some(SILENT_FOR - 60)),
             true,
             NOW,
         ),

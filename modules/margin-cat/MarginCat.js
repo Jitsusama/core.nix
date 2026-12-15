@@ -446,10 +446,10 @@ function swats(crossed, since, asleep, roll) {
 }
 
 // The cat swatting `way` (leansTo), toward the side the pointer left by, in the theme's `pixels`:
-// batting's raised paw, by its ear on its tail's side, or a low reach from its chest on its
-// other side, where no tail is in the way, so only the paw moves.
+// its right fore paw up by its cheek on its tail's side, or its left reached out low from its
+// chest on its other side, where no tail is in the way; either is its own leg, off the ground.
 function swatting(way, pixels) {
-    return way > 0 ? pixels.batting : pixels.battingLeft;
+    return way > 0 ? pixels.battingRight : pixels.battingLeft;
 }
 
 // How a companion at `at` looks, the yarn (MarginCatGames.js's frame) or

@@ -101,20 +101,29 @@ asked for last is the one shown. An ask is answered within five seconds
 or refused as `too-slow`. A `show` may be the first line on its connection: no `hello`
 is owed before it.
 
+An address is letters, figures, `-` and `_`, 64 at the most. A window
+holds eight shows unanswered at once, whoever asked each, and refuses one
+more `busy` at once. An ask the window lets go unheard, as one that is
+ending does, or one whose wait for its cell ended with nothing to open,
+is refused `no-answer` at once, and never after five seconds as a slow
+one is.
+
 A refusal is the interface's error, a `code` and a `message`. Nothing is
 moved by an ask that is refused, but one refused `too-slow`: the window
 took it and said nothing, so the cell may yet come up there. Where more
 than one refusal fits an ask, the first of these is said:
 `not-the-persons`, so that a session's ask learns nothing of what is
-open; `bad-address`; `no-window`; then what the window asked finds of
-the cell, `no-cell` or `node-silent`, or `too-slow` where it says
-nothing.
+open; `bad-address`; `no-window`; `busy`; then what the window asked
+finds of the cell, `no-cell` or `node-silent`, or `no-answer` where it
+lets the ask go and `too-slow` where it says nothing.
 
 | Code              | When                                                  |
 | ----------------- | ----------------------------------------------------- |
-| `bad-address`     | the ask names no one address of letters, figures, `-` and `_` |
+| `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
+| `busy`            | the window holds eight shows unanswered already: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
+| `no-answer`       | the window let the ask go unheard, as one that is ending does: nothing is moved |
 | `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
 | `no-window`       | from the one address alone: no window is open, or the one named isn't |
@@ -227,6 +236,13 @@ is answered one:
 An address is 64 letters at the most; a longer one is refused as a line
 that asks nothing the door takes, and no window hears of it.
 
+An ostiole started before its cell is there waits for it with this door
+and its socket open, and keeps each show asked at either. Its window
+hears them as it opens, the first asked first, and answers each then; a
+caller that has waited its five seconds by then was told the window said
+nothing, and nothing is shown for it. A wait that ends with nothing to
+open lets them go, and each caller is told so at once.
+
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
 that door or the one there didn't say, and 64 where the line names no one
@@ -290,6 +306,8 @@ doesn't:
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | the window's node isn't answering                      |
 | `window-slow`     | the window takes the ask and says nothing in time      |
+| `window-unheard`  | the window lets the ask go unheard                     |
+| `window-busy`     | the window holds as many shows as it takes at once     |
 | `asker-a-session` | the asking process carries a pi session's mark         |
 
 A line with no `when` is asked by a program that runs for no session, of

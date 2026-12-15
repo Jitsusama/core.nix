@@ -1129,7 +1129,7 @@ pub const UNRECORDED_KEPT: i64 = 24 * 60 * 60 * 1000;
 /// no record of, out of reach longer than [`UNRECORDED_KEPT`] at `at`,
 /// under that machine's claim, answering the machines it let go of. A
 /// record goes when something other than the node takes it away, as
-/// for rooms long deleted, or as the link of the machine that keeps
+/// for machines long deleted, or as the link of the machine that keeps
 /// copies is let in ([`Store::remove_machine`]), and every other
 /// link puts it back as it comes up, so with no link and no record
 /// nothing would ever say such a

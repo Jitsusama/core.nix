@@ -1,6 +1,6 @@
 //! `mycelium stands` as its own process: how sessions stand on this
 //! machine, asked by their ids of the node's own socket and, on a
-//! room, of the worker socket its session was told, by one line; a
+//! worker, of the worker socket its session was told, by one line; a
 //! line printed for each in the order asked, or the node's answer as
 //! JSON; and a refusal said as it came, printing nothing.
 
@@ -76,7 +76,7 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
         .env("XDG_STATE_HOME", home)
         .env_remove("AGENTS_RUNTIME_DIR")
         // No worker socket of the session running the tests, as one
-        // on a room is told.
+        // on a worker is told.
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .stdin(Stdio::null())
         .output()
@@ -135,7 +135,7 @@ fn each_session_named_is_said_as_it_stands_in_the_order_asked() {
     );
 }
 
-// A room's session has no node's socket: it asks the worker socket
+// A worker's session has no node's socket: it asks the worker socket
 // it was told, by the same line.
 #[test]
 fn a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line() {

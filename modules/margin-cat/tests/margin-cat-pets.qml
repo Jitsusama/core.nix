@@ -61,9 +61,10 @@ QtObject {
     // stripes stand side by side, high between her ears, the brow over her
     // eyes plain. Licking and yawning her mouth is open, a drawing's own.
     function smiles(expect) {
-        const facing = ["batting", "battingLeft", "blinking", "earFlick", "grooming", "leaning",
-            "leaningLeft", "lookingAbout", "lookingOver", "reading", "scratchingA",
-            "scratchingB", "scruffed", "sitting", "tailSwish", "washing"];
+        const facing = ["batting", "battingLeft", "battingMid", "battingRight", "blinking",
+            "earFlick", "grooming", "hindRaised", "leaning", "leaningLeft", "lookingAbout",
+            "lookingOver", "pawRaised", "reading", "scratchingA", "scratchingB", "scruffed", "sitting",
+            "tailSwish", "washing", "washingUp"];
         const where = (letters, letter) => Array.from(letters).map((at, x) => at === letter ? x : -1)
             .filter(x => x >= 0);
         const dark = (rows, y, from) => where(rows[y].slice(from, from + 6), "@");
@@ -183,18 +184,37 @@ QtObject {
         const paw = drawing => drawing.reduce((lit, row, r) => lit.concat(row.split("")
             .map((letter, c) => sitting[r][c] === letter ? null : { r, c })
             .filter(at => at !== null)), []);
-        // Its head's right edge, its outline's last column over its tail,
-        // and its chest's left, its outline's first where its body begins.
-        const right = Math.max(...sitting.slice(0, tail).map(row => row.lastIndexOf("@")));
-        const chest = sitting[body].indexOf("@");
-        expect("a paw raised by its ear on its tail's side, clear over its tail, the rest unmoved",
-            [paw(toRight).length > 0, paw(toRight).filter(at => at.c < right - 1 || at.r >= tail)],
-            [true, []]);
+        // The paw is her own leg, lifted (Joel, 2026-12-15: "the batting does
+        // not look like her paw is attached to her"): that fore foot is off
+        // the ground line, where sitting's two stand from columns 10 and 14,
+        // and from the paw's top down to her shoulder no row is left as
+        // sitting drew it, so nothing hangs beside her.
+        const stands = (drawing, from) => /['+]/.test(drawing[30].slice(from, from + 2));
+        const limb = drawing => paw(drawing).filter(at => at.r < 27).map(at => at.r);
+        const joined = drawing => Math.max(...limb(drawing)) - Math.min(...limb(drawing)) + 1
+            === new Set(limb(drawing)).size && Math.max(...limb(drawing)) >= neck;
+        expect("toward its tail its right fore paw is up by that cheek, off the ground, joined to it",
+            [stands(toRight, 10), stands(toRight, 14), joined(toRight),
+                Math.min(...limb(toRight)) < tail],
+            [true, false, true, true]);
         // Its tail is where a low reach would go on that side, so only the
         // other has one (Joel, 2026-12-14: "more action in each part").
-        expect("or reached out low from its chest on its other side, under its head",
-            [paw(toLeft).length > 0, paw(toLeft).filter(at => at.c > chest + 1 || at.r < neck)],
-            [true, []]);
+        expect("or its left reached out low from its chest, under its head, as much its own leg",
+            [stands(toLeft, 10), stands(toLeft, 14), joined(toLeft),
+                Math.min(...limb(toLeft)) >= neck],
+            [false, true, true, true]);
+        // And so with every paw she lifts where she sits: a fore paw to bat,
+        // to lick and to wash, and a hind one, which stands from column 5,
+        // to scratch ("the self cleaning looks bizarre").
+        const feet = name => [5, 10, 14].map(from => stands(Drawings.poses[name], from));
+        const lifts = ["pawRaised", "batting", "battingMid", "grooming", "licking", "washing",
+            "washingUp"];
+        expect("each fore paw she lifts where she sits leaves the ground, her other feet on it",
+            lifts.filter(name => String(feet(name)) !== "true,false,true"
+                || !joined(Drawings.poses[name])), []);
+        expect("and to scratch it's a hind leg that leaves it, both her fore paws down",
+            ["hindRaised", "scratchingA", "scratchingB"].filter(name =>
+                String(feet(name)) !== "false,true,true" || !joined(Drawings.poses[name])), []);
     }
 
     // Picked up by Joel's hand (VKCF3Z, 9ead6710; Joel, 2026-11-12: "i want

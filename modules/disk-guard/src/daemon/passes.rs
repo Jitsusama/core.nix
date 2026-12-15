@@ -5,7 +5,7 @@ use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
-use super::status::{Passing, Status};
+use super::status::{Beaten, Passing};
 use super::{Aim, Guard, Moment, Rest, Watched, aim};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -199,13 +199,10 @@ pub(super) fn say_pass(
 
 /// Says no pass is at work in `passing` and in the status `beaten` keeps
 /// for the beats to write.
-pub(super) fn no_pass_at_work(passing: &mut Option<Passing>, beaten: &Mutex<Option<Status>>) {
+pub(super) fn no_pass_at_work(passing: &mut Option<Passing>, beaten: &Mutex<Beaten>) {
     *passing = None;
-    if let Some(status) = beaten
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_mut()
-    {
+    let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(status) = beaten.status.as_mut() {
         status.passing = None;
     }
 }
@@ -690,10 +687,13 @@ impl Guard {
     /// on it, and the last of its measures that read. A pass's room
     /// is as new as that measure and not as the pass's end: a disk
     /// that stops answering mid-pass ends it hours on, with the room
-    /// from before every beat that failed since.
+    /// from before every beat that failed since. Each of its measures
+    /// is told to the beats' status as it ends.
     fn filesystem(&self, wall: f64, path: &Path, images: Vec<PathBuf>) -> (Filesystem, Read) {
         let read = Read::default();
         let (measure, last, stepped) = (Arc::clone(&self.measure), Arc::clone(&read), self.stepped);
+        let (beaten, bands) = (Arc::clone(&self.beaten), self.config.bands.clone());
+        let home = self.home.clone();
         let measure = move |path: &Path| {
             let found = measure(path);
             if found.is_ok() {
@@ -701,6 +701,7 @@ impl Guard {
                 let at = Moment::now(wall + stepped.elapsed().as_secs_f64());
                 *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
             }
+            Beaten::told_by_pass(&beaten, path, &found, (&bands, home.as_deref()));
             found
         };
         let disk = Filesystem::new(path).measured_by(Arc::new(measure));

@@ -1,4 +1,4 @@
-//! What a session on a room reads of what is held, as its own process
+//! What a session on a worker reads of what is held, as its own process
 //! with no node's socket to open and a folder of holds it may not
 //! read: `mycelium holds` and `holds ID` ask the worker socket its node
 //! named to it for the record of the hold it runs in, and list after
@@ -75,7 +75,7 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
         "each asks its node once, naming no hold"
     );
 
-    // Another hold of the room's is none it reads, and is told which
+    // Another hold of the worker's is none it reads, and is told which
     // it runs in and where each session's hold is said.
     let other = on_worker(home.path(), &worker, "work", &["holds", "b0b0d1ce"], "");
     let why = said(&other.stderr);
@@ -89,8 +89,8 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
     );
 }
 
-// A node from before the ask refuses it, and a seat then reads what it
-// read before: nothing of its room's, said, and the list ends well.
+// A node from before the ask refuses it, and a session then reads what it
+// read before: nothing of its worker's, said, and the list ends well.
 #[test]
 fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
     let home = tempfile::tempdir().expect("a home");

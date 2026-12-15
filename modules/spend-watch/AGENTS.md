@@ -225,14 +225,25 @@ feed speaks.
   shape it runs on or a kind of disk it holds, says so in its row by
   `unpriced: true`, a key left out of a row the table prices whole,
   so a reader that sums the rows can withhold the sum. `rent` says
-  the same key at its top wherever the last sample holds anything
-  the table has no rate for, a loose disk's kind too, since its own
-  `rate`, `loose` and `said.rate` are then short. Both speak of the
-  last sample and this pass's table, not of the hours already kept.
-  A key left out proves a rate whole only in a collection written by
-  a build that holds both keys: before it, the notes' «The table has
-  no rate for» line alone says a rate short. A disk whose size is
-  out of bounds counts as nothing and marks nothing. No bill is
+  `unpriced` at its top too, `true` wherever the last sample holds
+  anything the table has no rate for, a loose disk's kind too, since
+  its own `rate`, `loose` and `said.rate` are then short, and `false`
+  where it holds nothing such, and no disk dropped for its size, or
+  no sample speaks of now. Both speak
+  of the last sample and this pass's table, not of the hours already
+  kept. The top key is left out of rent unread alone, so rent that
+  is read and holds no top key was written by a build from before
+  it: a row's key left out then proves nothing, and the notes' «The
+  table has no rate for» line alone says a rate short.
+  A row's key left out says its rate whole only beside a top key
+  that is there. A disk of no GB takes nothing from a rate whatever
+  the table holds, so it marks nothing and its kind is named in no
+  note. A disk listed at a size below nothing or over a million GB
+  is a line gone wrong: the price drops it over a disk somebody
+  pays for, so it marks its row and the top whatever its kind, and
+  a note counts such disks. The keys speak of the table and of
+  sizes alone: a machine in a state other than running pays nothing
+  for its shape and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
@@ -416,7 +427,8 @@ feed speaks.
   stamped ahead the stamp is let go for the first line that ends
   past the lowered length; under none kept that reads a span
   counted before is counted again if the file holds it past where
-  its reading stopped. The lowered length is kept before the line
+  its reading stopped; and where nothing was ever counted none is
+  counted again. The lowered length is kept before the line
   is said, so a pass that can't keep it says nothing and fails, and
   a watch stopped between the two says it never. Past it, as at a clock put
   right over a file only added to, the line says what follows was

@@ -37,8 +37,8 @@ const OLDER: &str = "not an ask of the worker socket: unknown variant `Stood`, e
 const OTHER: &str = "not an ask of the worker socket: unknown variant `Take`, expected one \
     of `Presence`, `Cells`";
 
-/// What a room chose to refuse in, said by the node here under that
-/// room's name.
+/// What a worker chose to refuse in, said by the node here under that
+/// worker's name.
 const CHOSEN: &str = "gull answered: not an ask of the worker socket: unknown variant `Stood`";
 
 // Z3U3FS 53ade50b, 7 December 2026: what moves `proved` reads each
@@ -171,7 +171,7 @@ fn stood_on_a_machine_asks_the_worker_socket_its_session_was_told() {
             let _ = stream.write_all(answer.as_bytes());
         }
     });
-    // With no node socket under its home, as a session on a room.
+    // With no node socket under its home, as a session on a worker.
     let stood = |machine: &str| {
         let ended = mycelium(home.path(), &["stood", machine])
             .env("MYCELIUM_WORKER_SOCKET", &worker)

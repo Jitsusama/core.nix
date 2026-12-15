@@ -884,6 +884,22 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   quest's directory tree.
+- A quest the person asked for closes with something open only
+  on their word (`verbs/seal-asked.ts`). A quest says who asked
+  for it as it is made, in its front matter's `asker`: `person`
+  where a line of theirs stands in the session that makes it,
+  else the address of the quest that session is on, else
+  nothing. A quest is theirs where it says `person`, or says
+  nothing and no quest above it names an address. Where a
+  session concludes its own quest of theirs with items of its
+  plan unchecked, child quests live, changes it proposed open
+  or things waiting on them, or retires it, nothing is sealed:
+  the act is held on a row of the session's own, answered
+  Conclude It (or Retire It) or Keep It Open, and the session
+  is told the answer. A conclude with nothing open seals on no
+  word of theirs and lowers the row. A session's quest, and
+  any quest where nothing shows the session's rows to the
+  person, seals as before.
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
@@ -1039,17 +1055,20 @@ program and how many words follow it, never the words.
 
 Both are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
-where the file truly lies under the home's `.config`, which the
-fence keeps read-only: one names a host a token is asked for and the
+where no link on the way to the file strays from the home's
+`.config`, which the fence keeps read-only, by the rule the fence's
+own reader of that file holds to: one names a host a token is asked for and the
 other a program run as the person outside every fence, so neither
 comes from a config home the process names or from a file reached
 through a link out of the settings, and the report says so of one
 that is. Neither is refused for: a machine told no host, or one that
 can't be read, is handed no token, and a host told no command
-resolves no key and says which setting names one. A host reads its
-command once, as it starts, so
-a changed one waits for the host's restart; a changed host is heard
-at the fence's next ask of mint, within a quarter hour.
+resolves no key and says which setting names one. A host told a
+command as it starts keeps it, so a changed one waits for the host's
+restart; a host told none reads the config again at each request
+until a command it names prints a key, so a first one needs no
+restart. A changed host is heard at the fence's next ask of mint,
+within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 

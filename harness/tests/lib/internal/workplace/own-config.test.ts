@@ -1,8 +1,9 @@
 /**
  * The keys a fenced command must never move are read from the home
- * folder's own config alone, and only where the file truly lies under
- * the home's settings, which the fence keeps read-only: a config
- * reached through a link out of them tells nothing, and says why.
+ * folder's own config alone, and only where no link on the way to it
+ * strays from the home's settings, which the fence keeps read-only: a
+ * config reached through a link out of them, back into them by a
+ * second link or nowhere tells nothing, and says why.
  */
 
 import {
@@ -15,8 +16,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPackageConfigSync } from "../../../../lib/internal/config/loader.ts";
 import { deltaTokens } from "../../../../lib/internal/sandbox/delta-token.ts";
 import { toldChangeHost } from "../../../../lib/internal/workplace/change-host.ts";
+import {
+	LINKS_ON_DISK,
+	type LinkReader,
+} from "../../../../lib/internal/workplace/config-links.ts";
 import {
 	ownConfig,
 	ownConfigPath,
@@ -89,12 +95,20 @@ describe("the home folder's own config", () => {
 		expect(asked).toEqual([HOST, HOST]);
 	});
 
-	it("names nothing where no file is there, a link that leads nowhere among them", () => {
+	it("names nothing where no file is there", () => {
 		expect(ownConfig(home)).toMatchObject({ ok: true });
 		expect(toldChangeHost(home), "no file").toBeUndefined();
+	});
+
+	// A link left where the config goes was meant, and a command may lay
+	// a config where it points: it is no machine that names nothing.
+	it("tells nothing through a link that leads nowhere, and says why", () => {
 		mkdirSync(dirname(file), { recursive: true });
 		symlinkSync(join(root, "gone.json"), file);
-		expect(strayed(ownConfig(home)), "a link that leads nowhere").toBe(false);
+		expect(
+			strayed(ownConfig(home)),
+			"a link that leads nowhere must leave the config strayed",
+		).toBe(true);
 		expect(toldChangeHost(home), "a link that leads nowhere").toBeUndefined();
 	});
 
@@ -145,9 +159,107 @@ describe("the home folder's own config", () => {
 		expect(toldChangeHost(home), "a folder on the way a link").toBeUndefined();
 	});
 
+	// The second link lies where a command writes, so the command says
+	// which file under the settings is read: the fence's reader of this
+	// file refuses the same.
+	it("tells nothing where a link leaves the settings and a second link comes back", () => {
+		const kept = join(home, ".config", "kept", "config.json");
+		laid(kept);
+		const outside = join(root, "writable");
+		mkdirSync(outside);
+		symlinkSync(kept, join(outside, "back.json"));
+		mkdirSync(dirname(file), { recursive: true });
+		symlinkSync(join(outside, "back.json"), file);
+		expect(
+			strayed(ownConfig(home)),
+			"a config reached back through a second link must be strayed",
+		).toBe(true);
+		expect(toldChangeHost(home)).toBeUndefined();
+	});
+
+	it("tells nothing through a link to a folder whose name only opens as the settings' does", () => {
+		laid(join(home, ".config-beside", "config.json"));
+		mkdirSync(dirname(file), { recursive: true });
+		symlinkSync(join(home, ".config-beside", "config.json"), file);
+		expect(
+			strayed(ownConfig(home)),
+			"a folder beside the settings is not the settings",
+		).toBe(true);
+	});
+
+	it("is read through a link under the settings where the home is named by a link", () => {
+		const kept = join(home, ".config", "kept", "config.json");
+		laid(kept);
+		mkdirSync(dirname(file), { recursive: true });
+		symlinkSync(kept, file);
+		const named = join(root, "named");
+		symlinkSync(home, named);
+		expect(
+			strayed(ownConfig(named)),
+			"a home reached by a link is judged by where it leads",
+		).toBe(false);
+		expect(toldChangeHost(named)).toBe(HOST);
+	});
+
+	// A config read past a link a command laid, and taken away again
+	// before the look after the read: by the disk alone no config then
+	// stands past the link, and such a link is let by. The config said
+	// a section, so it counts as standing though it is gone.
+	it("tells nothing where a config was read past a link out and is gone again by the second look", () => {
+		const outside = join(root, "writable");
+		const there = join(outside, "config.json");
+		mkdirSync(dirname(file), { recursive: true });
+		const swapped = (path: string) => {
+			rmSync(dirname(file), { recursive: true });
+			laid(there);
+			symlinkSync(outside, dirname(file));
+			const loaded = loadPackageConfigSync(path);
+			rmSync(there);
+			return loaded;
+		};
+
+		const own = ownConfig(home, LINKS_ON_DISK, swapped);
+
+		expect(
+			strayed(own),
+			"a config that said a section stands for the second look, gone or not",
+		).toBe(true);
+	});
+
+	// What a command lays while the file is read is judged by the look
+	// after the read: a second walk of the links.
+	it("tells nothing where a folder on the way became a link out while the file was read", () => {
+		laid(file);
+		const outside = join(root, "writable");
+		mkdirSync(outside);
+		// Each walk asks first where the home leads, and a walk that
+		// finds no link asks nothing more: the second ask opens the look
+		// after the read.
+		let asks = 0;
+		const moved: LinkReader = {
+			...LINKS_ON_DISK,
+			leads: (path) => {
+				asks += 1;
+				if (asks === 2) {
+					rmSync(dirname(file), { recursive: true });
+					symlinkSync(outside, dirname(file));
+				}
+				return LINKS_ON_DISK.leads(path);
+			},
+		};
+		expect(
+			strayed(ownConfig(home, moved)),
+			"a link laid after the first look must leave the config strayed",
+		).toBe(true);
+		expect(
+			asks,
+			"the links must be walked again after the read",
+		).toBeGreaterThan(1);
+	});
+
 	it("says why in fixed words that end on what mends it", () => {
 		expect(STRAYED).toBe(
-			"this machine's own package config is reached through a link out of the home folder's settings, where a fenced command could have written it (the file itself, laid under the home folder's .config, mends it)",
+			"this machine's own package config is reached through a link that leads out of the home folder's settings, back into them by a second link, up out of a folder it names or nowhere, or that can't be followed, where a fenced command could have written it (the file itself, laid plain in plain folders under the home folder's .config, mends it)",
 		);
 	});
 

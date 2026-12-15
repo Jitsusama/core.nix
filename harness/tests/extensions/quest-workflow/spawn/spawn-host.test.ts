@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1715,6 +1721,57 @@ describe("spawn into a host", () => {
 		);
 		expect(unread).not.toContain("skiff print-key");
 		expect(unread).not.toContain("https://changes.tideline.example");
+	});
+
+	// JSON's own parser quotes the file where it broke, a command's
+	// words among it, and the report is read by a model.
+	it("says a config that isn't JSON without the file's own words", async () => {
+		const { state } = await questNamed("Alpha");
+		const path = packageConfigPath();
+		mkdirSync(join(path, ".."), { recursive: true });
+		writeFileSync(path, '{"sections": kestrel print-key');
+		const report = said(
+			await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+		);
+		expect(report).toContain(
+			`Warning: Could not parse package config at ${path}: it isn't JSON\n`,
+		);
+		expect(report).not.toContain("kestrel");
+		expect(report).not.toContain("print-key");
+	});
+
+	// A config reached through a link out of the home's settings is one
+	// a fenced command may have written: neither line says what it
+	// names, and both say the link.
+	it("reports a config reached through a link out of the settings as telling nothing, and says why", async () => {
+		const { state } = await questNamed("Alpha");
+		const outside = join(tmpRoot, "writable", "config.json");
+		mkdirSync(join(outside, ".."), { recursive: true });
+		writeFileSync(
+			outside,
+			JSON.stringify({
+				sections: {
+					workplace: {
+						changeHost: "changes.shoal.example",
+						tokenCommand: ["kestrel", "print-key"],
+					},
+				},
+			}),
+		);
+		const path = packageConfigPath();
+		mkdirSync(join(path, ".."), { recursive: true });
+		symlinkSync(outside, path);
+		const report = said(
+			await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+		);
+		const strayed =
+			"this machine's own package config is reached through a link that leads out of the home folder's settings";
+		expect(report).toContain(`The change host: none read, since ${strayed}`);
+		expect(report).toContain(
+			`The launcher's key command: none read, since ${strayed}`,
+		);
+		expect(report).not.toContain("shoal");
+		expect(report).not.toContain("kestrel");
 	});
 
 	// A fenced command must never move either: both are read from the

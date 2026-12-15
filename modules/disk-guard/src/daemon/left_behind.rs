@@ -104,7 +104,7 @@ impl LeftBehind {
                         Some(Told::Begins) => {
                             say!("{WARNING_LEVEL}disk-guard: reading who runs: {error}; {waits}");
                         }
-                        Some(Told::Lasts { since, failed }) => say!(
+                        Some(Told::Lasts { since, failed, .. }) => say!(
                             "{WARNING_LEVEL}disk-guard: reading who runs: {error}; {waits} \
                              still, {failed} looks unread since {}",
                             crate::clock::stamp(since)
