@@ -14,11 +14,15 @@ let
   # The places this machine declares it hides of its own.
   rows = settings.sections.workplace.hidden or [ ];
   namesHidden = rows != [ ];
-  # What the harness reads from the home's own config alone, and those
-  # of them this machine declares (harness-own-alone.nix).
+  # What the harness reads from the home's own config alone, and what
+  # is asked of it for this machine (harness-own-alone.nix), which
+  # judges and words the refusal whole.
   ownAlone = import ./harness-own-alone.nix { inherit lib; };
-  declaredOwnAlone = ownAlone.declared settings;
-  ownConfigHome = "${config.home.homeDirectory}/.config";
+  ownAloneAsked = {
+    inherit settings;
+    inherit (config.xdg) configHome;
+    ownConfigHome = "${config.home.homeDirectory}/.config";
+  };
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
   took = "length == 1 and .[0].sections.workplace.hidden == $rows";
@@ -130,12 +134,8 @@ in
         message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. ${hidden.mend settings}";
       }
       {
-        assertion = declaredOwnAlone == [ ] || config.xdg.configHome == ownConfigHome;
-        message = ownAlone.refusal {
-          declared = declaredOwnAlone;
-          inherit ownConfigHome;
-          inherit (config.xdg) configHome;
-        };
+        assertion = !ownAlone.refuses ownAloneAsked;
+        message = ownAlone.refusal ownAloneAsked;
       }
     ];
 
