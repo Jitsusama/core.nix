@@ -26,10 +26,9 @@ export interface Raised {
 	 */
 	readonly offer?: string;
 	/**
-	 * `at` is when the look was last said on this raising, by this
-	 * machine's clock and never by the look's own record, which any
-	 * session may have written: none where it was raised again for a
-	 * look whose record dates it later than now.
+	 * `at` is when a run raised the look, by this machine's clock and
+	 * never by the look's own record, which any session may have
+	 * written: none where a start raised it again, which no run did.
 	 */
 	readonly asking?: { look: Look; at?: number };
 	readonly lower: () => void;
@@ -38,7 +37,7 @@ export interface Raised {
 /** A look standing as a want that asks the person something back. */
 export interface Asking {
 	readonly look: Look;
-	/** When it was last said on its raising, where that is known. */
+	/** When a run raised it, where one did. */
 	readonly at?: number;
 	/** What lowers its raising, which names it. */
 	readonly lower: () => void;
@@ -86,19 +85,20 @@ export function looksAsking(wants: Wants): Asking[] {
 	});
 }
 
-/** What hears of a look's want lowered, by what lowered it. */
-type Left = (lower: () => void) => void;
+/** What hears of a look's want lowered: which, and whether they answered it. */
+type Left = (look: Pick<Raised, "kind" | "target">, answered: boolean) => void;
 
 /** The session cell keeping what each session's wants tell of a look gone. */
 const LEFT = "agentic-harness.mesh-look-left";
 
 /**
- * Have `heard` told each look on `wants` whose want is lowered other
- * than by the person's answer: its time, its change merging, the
- * session taking it back or laying another in its place. A line that
- * rode the look (extensions/away-workflow/here.ts) would else be asked
- * by nothing. The newest to ask is the one told, so a reload's load
- * takes the place of the one before.
+ * Have `heard` told each look on `wants` whose want is lowered: by
+ * the person's answer, or unanswered, by its time, its change
+ * merging, the session taking it back or laying another in its
+ * place. A question that look asked (extensions/away-workflow/here.ts)
+ * is ended by the one and would else be asked by nothing after the
+ * other. The newest to ask is the one told, so a reload's load takes
+ * the place of the one before.
  */
 export function onLookLeft(wants: Wants, heard: Left): void {
 	const cell = sessionCell<WeakMap<Wants, Left>>(LEFT);
@@ -107,7 +107,20 @@ export function onLookLeft(wants: Wants, heard: Left): void {
 	byWants.set(wants, heard);
 }
 
-/** Tell whoever asked that the look `lower` lowered left unanswered. */
-export function lookLeft(wants: Wants, lower: () => void): void {
-	sessionCell<WeakMap<Wants, Left>>(LEFT).get()?.get(wants)?.(lower);
+/**
+ * Tell whoever asked that `look`'s want on `wants` is lowered, and
+ * whether the person's answer lowered it. What hears it may throw, as
+ * a context a reload replaced does: the look is lowered all the same,
+ * and a question it asked is said at the next run's end.
+ */
+export function lookLeft(
+	wants: Wants,
+	look: Pick<Raised, "kind" | "target">,
+	answered: boolean,
+): void {
+	try {
+		sessionCell<WeakMap<Wants, Left>>(LEFT).get()?.get(wants)?.(look, answered);
+	} catch {
+		// Unheard: the run that ends next finds the look gone.
+	}
 }

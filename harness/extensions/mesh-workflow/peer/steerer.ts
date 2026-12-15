@@ -327,6 +327,7 @@ export function createSteerer(m: MeshState) {
 		const quest = loadedQuest(m.peer.session, m.paths.sessions);
 		const own = m.peer.session;
 		const answering = { session: own, ...(quest ? { quest } : {}) };
+		const named = looksIn(m.paths.looks).find((held) => held.id === one.look);
 		const taken = answerLookSteered(
 			one,
 			m.paths.looks,
@@ -338,10 +339,15 @@ export function createSteerer(m: MeshState) {
 		// with it, and the session's looks are said now and not at the
 		// clock's next tick, so no reader lists an answered look on.
 		// Whether the answer was taken or not: one that came for a look
-		// already gone finds its want as stale as one just answered.
-		sayEndedLooks(m.peer, m.paths.looks, answering, (kind, target, showing) =>
-			withSession(own, () => lowerLook(kind, target, undefined, showing)),
-		);
+		// already gone finds its want as stale as one just answered. The
+		// look this answer was taken for is lowered as answered, so the
+		// question it asked ends with it; any other goes as left.
+		sayEndedLooks(m.peer, m.paths.looks, answering, (kind, target, showing) => {
+			const answered = taken && named?.kind === kind && named.target === target;
+			withSession(own, () =>
+				lowerLook(kind, target, undefined, showing, answered),
+			);
+		});
 		return taken;
 	};
 

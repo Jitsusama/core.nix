@@ -192,7 +192,7 @@ export function forgetLookEnder(): void {
 
 /**
  * Lower and forget every look on `wants` that `which` picks, telling
- * of each as one that left unless his answer is what lowers it.
+ * of each, and whether his answer is what lowers it.
  */
 function lowerWhere(
 	wants: Wants,
@@ -203,17 +203,8 @@ function lowerWhere(
 	for (const one of all.filter(which)) {
 		all.splice(all.indexOf(one), 1);
 		one.lower();
-		if (!answered) lookLeft(wants, one.lower);
+		lookLeft(wants, one, answered);
 	}
-}
-
-/**
- * When a look dated `since` was said, for what judges whether a run
- * laid it: never later than now, which a record's own date could be.
- */
-function saidAt(since: Date): number | undefined {
-	const at = since.getTime();
-	return at <= Date.now() ? at : undefined;
 }
 
 /** The choices a look offers as a want's, or the one saying it was seen. */
@@ -453,7 +444,6 @@ function saidInPlace(
 	wants: Wants,
 	was: Raised,
 	carried: Carried | undefined,
-	since: Date,
 ): boolean {
 	const { asking } = was;
 	const same =
@@ -470,8 +460,8 @@ function saidInPlace(
 	if (stood !== true || !shown) return false;
 	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));
 	// Its answer is told of the look as it reads now, and ends that one.
+	// It rang nothing, so it is the look of the run that first raised it.
 	asking.look = look;
-	asking.at = saidAt(since);
 	const all = raisedOn(wants);
 	all[all.indexOf(was)] = keptOf(look, asking, was.lower);
 	return true;
@@ -480,16 +470,17 @@ function saidInPlace(
 /**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
- * want dates from `since`: now, unless it is raised again for a look
- * laid earlier. A look laid again over the one raising it replaces,
- * offering the same, is said there in place ({@link saidInPlace}).
+ * want dates from `since`: now, where a run raises it; a start that
+ * raises it again for a look laid earlier gives when that was. A look
+ * laid again over the one raising it replaces, offering the same, is
+ * said there in place ({@link saidInPlace}).
  */
 function raised(
 	look: Look,
 	tell: (text: string) => void,
 	wants: Wants,
 	carried: Carried | undefined,
-	since: Date = new Date(),
+	since?: Date,
 ): { listed: boolean; covers: Raised[] } {
 	const thread = threadOf(look);
 	const replaced = (one: Raised) =>
@@ -500,12 +491,18 @@ function raised(
 	const again =
 		before.length === 1 &&
 		was !== undefined &&
-		saidInPlace(look, wants, was, carried, since);
+		saidInPlace(look, wants, was, carried);
 	const lower = again
 		? was.lower
-		: raisedAnew(look, tell, wants, carried, since);
-	// Raised anew before the old is lowered, so the want never ends between.
-	if (!again) lowerWhere(wants, (one) => before.includes(one));
+		: raisedAnew(look, tell, wants, carried, since ?? new Date());
+	if (!again) {
+		// Kept before the old is lowered, so what hears that one leave
+		// finds this one asking; and raised anew before it, so the want
+		// never ends between.
+		const at = since === undefined ? { at: Date.now() } : {};
+		raisedOn(wants).push(keptOf(look, { look, ...at }, lower));
+		lowerWhere(wants, (one) => before.includes(one));
+	}
 	// Only those whose wants still stand: one ended whole, as his answer
 	// to a gate ends its kind, is beneath nothing.
 	const others = raisedOn(wants).filter(
@@ -513,9 +510,6 @@ function raised(
 			one.lower !== lower &&
 			(wants.relook?.(one.lower, (same) => same) ?? true),
 	);
-	if (!again) {
-		raisedOn(wants).push(keptOf(look, { look, at: saidAt(since) }, lower));
-	}
 	// Wants kept by a copy from before they could say are taken as saying it.
 	const listed = wants.saidNow?.(lower) ?? true;
 	return { listed, covers: listed ? others : [] };
@@ -674,12 +668,14 @@ export function lookCopiedAgain(
  * a record pointed at again by a road that raises no want (a parked
  * question folds into a terminal look's place) is another showing, and
  * its ending is not the ending of the look the want asks about.
+ * `answered` says his answer ended the look, given away from its want.
  */
 export function lowerLook(
 	kind: string,
 	target: string,
 	wants: Wants = sessionWants(),
 	showing?: number,
+	answered = false,
 ): void {
 	lowerWhere(
 		wants,
@@ -689,5 +685,6 @@ export function lowerLook(
 			(showing === undefined ||
 				one.showing === undefined ||
 				one.showing === showing),
+		answered,
 	);
 }

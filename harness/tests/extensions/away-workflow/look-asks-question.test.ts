@@ -60,10 +60,11 @@ afterEach(() => {
  * A session of its own, its person not away, on a machine whose looks
  * are said as wants: what a launcher hears of it, a look raised, and
  * a run ended. Its wants are its own, forgotten before and after, and
- * its question is kept in `file`, which a park leaves standing.
+ * its question is kept in `file`, which a park leaves standing;
+ * `known` is whether anything says which session to keep it for.
  */
-function session<T>(name: string, body: (at: Session) => T): T {
-	return withSession(`ask-rides-look-${name}`, () => {
+function session<T>(name: string, body: (at: Session) => T, known = true): T {
+	return withSession(`look-asks-question-${name}`, () => {
 		const bus = createEventBus();
 		const heard: WantEvent[] = [];
 		onWants(bus, (want) => heard.push(want));
@@ -79,7 +80,7 @@ function session<T>(name: string, body: (at: Session) => T): T {
 			const wants = sessionWants();
 			wants.bind(bus);
 			const kept = keptWants(createOwnWants(wants), {
-				session: () => name,
+				session: () => (known ? name : undefined),
 				load: () => file,
 				taken: () => undefined,
 				save: (_session, standing) => {
@@ -122,6 +123,9 @@ function session<T>(name: string, body: (at: Session) => T): T {
 				leaves: (running = false, page = PAGE) => {
 					runs = running;
 					lowerLook("page", page, now.wants);
+				},
+				answers: (page = PAGE) => {
+					lowerLook("page", page, now.wants, undefined, true);
 				},
 				gated: () => now.wants.end("approval"),
 				reloads: (at) => {
@@ -176,6 +180,8 @@ interface Session {
 	takesBack(): void;
 	/** The look at `page` leaves unanswered, at rest or with a run `running`. */
 	leaves(running?: boolean, page?: string): void;
+	/** He answers the look at `page` by its id, away from its want. */
+	answers(page?: string): void;
 	/** His answer to a gate ends every approval the session asks. */
 	gated(): void;
 	/** The harness is loaded again at `at`. */
@@ -289,12 +295,13 @@ describe("a question a look asks", () => {
 	const PLAIN = "A peer wrote; I told it where the page is.";
 
 	it("is said at once where the look leaves unanswered and the session rests", () => {
-		session("left", ({ lays, ends, leaves, rang }) => {
+		session("left", ({ lays, ends, leaves, rang, kept }) => {
 			lays(second(38));
 			ends(ASKED, second(67));
 			leaves();
 
 			expect(rang()).toEqual([LOOK, ask(PICK)]);
+			expect(kept().map((one) => one.look)).toEqual([undefined]);
 		});
 	});
 
@@ -440,12 +447,75 @@ describe("a question a look asks", () => {
 		});
 	});
 
+	it("is said where its own look leaves, though another stands", () => {
+		session("own-look", ({ lays, ends, leaves, rang }) => {
+			lays(second(10), {}, OTHER_PAGE);
+			ends("A look is up for the other page.", second(20));
+			lays(second(38));
+			ends(ASKED, second(67));
+			leaves();
+
+			// The other look's want is said in its place, then the ask.
+			expect(rang()).toEqual([LOOK, LOOK, LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said beside the look where no session is known to keep it for", () => {
+		session(
+			"unknown",
+			({ lays, ends, rang }) => {
+				lays(second(38));
+				ends(ASKED, second(67));
+
+				expect(rang()).toEqual([LOOK, ask(PICK)]);
+			},
+			false,
+		);
+	});
+
 	it("stays unsaid where another look is raised in its look's place", () => {
 		session("replaced", ({ lays, ends, rang }) => {
 			lays(second(38));
 			ends(ASKED, second(67));
 			lays(second(100), { choices: [{ value: "now", label: "Now" }] });
 			ends(PLAIN, second(130));
+
+			expect(rang()).toEqual([LOOK, LOOK]);
+		});
+	});
+
+	it("ends with his answer to its look, given away from the look's want", () => {
+		session("steered", ({ lays, ends, answers, rang, kept }) => {
+			lays(second(38));
+			ends(ASKED, second(67));
+			answers();
+
+			expect(kept()).toEqual([]);
+			expect(rang()).toEqual([LOOK]);
+		});
+	});
+
+	it("stands where his answer is to another look", () => {
+		session("steered-other", ({ lays, ends, answers, leaves, rang }) => {
+			lays(second(10), {}, OTHER_PAGE);
+			ends("A look is up for the other page.", second(20));
+			lays(second(38));
+			ends(ASKED, second(67));
+			answers(OTHER_PAGE);
+			const other = rang();
+			leaves();
+
+			expect(other).toEqual([LOOK, LOOK]);
+			expect(rang()).toEqual([LOOK, LOOK, ask(PICK)]);
+		});
+	});
+
+	it("stays unsaid where a load that judged no run sees its look replaced", () => {
+		session("replaced-reloaded", ({ lays, ends, reloads, rang }) => {
+			lays(second(38));
+			ends(ASKED, second(67));
+			reloads(second(90));
+			lays(second(100), { choices: [{ value: "now", label: "Now" }] });
 
 			expect(rang()).toEqual([LOOK, LOOK]);
 		});
