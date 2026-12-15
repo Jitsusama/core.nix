@@ -113,7 +113,18 @@ let
       ${laid}
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      # What the shell said is kept and read as well as how it ended: a
+      # handler that throws ends no case, and a timer of an answered ask did
+      # so unseen at every Go To (2026-12-15).
+      timeout 60 ${qs} -p shell.qml > said.log 2>&1 || {
+        cat said.log
+        exit 1
+      }
+      cat said.log
+      if grep -E 'TypeError|ReferenceError' said.log; then
+        echo "a handler of the shell threw as the cases ran, the lines above"
+        exit 1
+      fi
       touch $out
     '';
 in
