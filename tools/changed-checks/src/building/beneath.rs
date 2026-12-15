@@ -71,9 +71,10 @@ const ONCE: &str = "ended red as the very derivations the base's checks rest on,
                     waited on them, and no more than once";
 
 /// What is said of derivations that ended red after the run's one
-/// build once more was made.
-const SPENT: &str = "a build once more was made in this run already, so nothing more that ended \
-                     red is built again";
+/// build once more was asked for: asked for, since one that never
+/// began has spent the run's one all the same.
+const SPENT: &str = "this run's one build once more was asked for already, so nothing more \
+                     that ended red is built again";
 
 /// What is said of derivations that ended red and aren't built again.
 const OWN: &str = "ended red as derivations the base's checks don't rest on, which this change \
@@ -206,7 +207,8 @@ pub(super) fn again<'a>(said: &'a Said, kept: &Kept) -> Option<Vec<&'a str>> {
 pub(super) enum Ended<'a> {
     /// It passed, as the derivations the run compared.
     Green,
-    /// It passed, as other derivations than the run compared.
+    /// It passed, and not as the derivations the run compared by what
+    /// Nix named of it: others, fewer, or none it could read.
     Unheld,
     /// It failed: by these builders ending red, where that is all it
     /// said failed.
@@ -226,17 +228,16 @@ pub(super) fn ended(red: &[&str], commit: Option<&str>, how: &Ended) {
         Ended::Green => ("green", "what ended red before ended green"),
         Ended::Unheld => (
             "unheld",
-            "that build passed as other derivations than the run compared, so the run doesn't \
-             pass by it; red before",
+            "that build passed, though not as the derivations the run compared by what Nix \
+             named of it, so the run doesn't pass by it; red before",
         ),
         Ended::Red(_) => (
             "red",
-            "that build failed too, and nothing is built a third time, so the run fails; red \
-             before",
+            "that build failed too, and nothing is built a third time; red before",
         ),
         Ended::Unbegun => (
             "unbegun",
-            "that build never began, so the run stays failed; red before",
+            "that build never began, and no other is asked for; red before",
         ),
         Ended::Broke => (
             "broke",

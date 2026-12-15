@@ -167,7 +167,10 @@ mod tests {
     fn a_line_that_only_opens_as_the_closing_one_leaves_nothing_red() {
         let reason = "  Reason: builder failed with exit code 1.";
         let closing = "error: build of '/nix/store/abc-check.drv^*' failed";
-        assert!(said(&[RED, reason, closing]).red().is_some());
+        assert!(
+            said(&[RED, reason, closing]).red().is_some(),
+            "Nix's own closing line, whole, should leave the red read"
+        );
         for error in [
             "error: build of '/nix/store/abc-dep.drv' on 'ssh-ng://builder' failed: timed out",
             "error: build of '/nix/store/abc-dep.drv^*' failed: no space left",

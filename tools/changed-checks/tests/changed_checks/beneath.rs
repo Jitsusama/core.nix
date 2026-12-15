@@ -102,7 +102,7 @@ fn a_red_the_bases_checks_rest_on_that_ends_red_twice_fails_the_run_and_is_built
     assert!(said.contains(&once_more(RED)), "{said}");
     let red = format!(
         "changed-checks: built once more, that build failed too, and nothing is built a \
-         third time, so the run fails; red before: {RED}\n"
+         third time; red before: {RED}\n"
     );
     assert!(said.contains(&red), "{said}");
     // Which builders ended red the second time is said of that build,
@@ -226,8 +226,9 @@ fn a_build_once_more_that_passes_as_another_derivation_passes_no_run() {
     assert!(!ran.status.success(), "{said}");
     assert_eq!(builds(&stand_in), 2, "{said}");
     let unheld = format!(
-        "changed-checks: built once more, that build passed as other derivations than the run \
-         compared, so the run doesn't pass by it; red before: {RED}\n"
+        "changed-checks: built once more, that build passed, though not as the derivations \
+         the run compared by what Nix named of it, so the run doesn't pass by it; red before: \
+         {RED}\n"
     );
     assert!(said.contains(&unheld), "{said}");
     let kept = kept(&stand_in);
@@ -263,8 +264,8 @@ fn a_run_makes_one_build_once_more_however_many_of_its_builds_end_red() {
     let said = text(&ran.stderr);
     assert!(!ran.status.success(), "{said}");
     assert_eq!(builds(&stand_in), 3, "{said}");
-    let spent = "changed-checks: a build once more was made in this run already, so nothing \
-                 more that ended red is built again: /nix/store/q.drv\n";
+    let spent = "changed-checks: this run's one build once more was asked for already, so \
+                 nothing more that ended red is built again: /nix/store/q.drv\n";
     assert!(said.contains(spent), "{said}");
     assert_eq!(kept(&stand_in).len(), 1, "{said}");
 }
