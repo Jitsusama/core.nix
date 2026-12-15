@@ -160,8 +160,8 @@ fn passing(
         Some(place)
     } else {
         let full = format!(
-            "the one address is passing on {AT_ONCE} shows already, as many as it does at \
-             once, so the show of {cell} went to no window: ask again in a moment"
+            "the one address holds as many shows as it passes on at once, so the show of \
+             {cell} was passed to no window: ask again in a moment"
         );
         return (refused("busy", &full), None);
     };
