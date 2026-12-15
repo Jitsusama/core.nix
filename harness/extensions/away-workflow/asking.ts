@@ -49,16 +49,20 @@ const FENCED = /^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm;
 const NOTHING =
 	/^(?:nothing|none|n\/a|no)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now))*[.!]?$/i;
 
-/** A flat nothing: the word, with at most how flat it is. */
+/**
+ * A flat nothing: the word, with at most how flat it is, or whose it
+ * is: on 15 December 2026 "nothing from me; the choice is on your
+ * list from its own session." was listed as a question, and rang.
+ */
 const FLAT =
-	/^(?:nothing|none)(?:\s+(?:at all|now|right now|here|needed|from you))*/i;
+	/^(?:nothing|none)(?:\s+(?:at all|now|right now|here|needed|from you|from me|from this session))*/i;
 
 /**
  * A nothing for now: the word, with how far it reaches. It asks
  * nothing in this reply and leaves an earlier ask standing.
  */
 const FOR_NOW =
-	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you))*/i;
+	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
 
 /**
  * What sets a nothing's reason off from it, or ends the line: a mark,
