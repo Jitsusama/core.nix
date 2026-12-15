@@ -46,6 +46,18 @@ ShellRoot {
             drawer: "drawer:health:starts-stopped",
             acts: [{ key: "verb:details", step: "drawer" },
                 { key: "verb:agents:starts:let", ask: { ask: "let-them-start" } }] } })
+    // A closed orchestrator at rest whose folder and quest's start folder are both gone, as
+    // the daemon serves it under Networks: no act, since there is nowhere to reopen it,
+    // and its drawer in the row, saying each folder that went (closed_orchestrators.rs).
+    readonly property var moorings: ({
+            key: "row:networks/rest/orchestrations:closed:MOOR01", kind: "row", row: {
+                kind: "closed-orchestrator", name: "Moorings", acts: [],
+                side: [{ said: "~/trees/moorings is gone" }],
+                held: { address: "MOOR01", closed: { address: "MOOR01",
+                        gone: { cwd: "/home/joel/trees/moorings", start: "" } } },
+                drawer: { title: "Moorings", facts: [
+                        { name: "Folder", said: "~/trees/moorings is gone" },
+                        { name: "Starts In", said: "~/quests/moorings is gone" }] } } })
     // Starts' own row holds its step in only while that row stands under it, so here it
     // does, as the daemon serves it stopped; the seam's, with nothing under it, has no act.
     readonly property var records: JSON.parse(seam.text()).map(one =>
@@ -396,6 +408,10 @@ ShellRoot {
                     } else {
                         root.said = root.said.concat([ask]);
                     }
+                    if (ask.ask === "let-them-start" && root.refusing !== "")
+                        answer = { id: ask.id, error: Object.assign({ code: "unstarted",
+                                message: "node: refused" },
+                                root.refusing === "said" ? { said: root.nodeRefused } : {}) };
                     if (ask.ask === "watch" && !ask.keys && ask.place === root.keptBack)
                         return;
                     line.write(`${JSON.stringify(answer)}\n`);
@@ -437,6 +453,18 @@ ShellRoot {
 
         function toldNot(name, act, why) {
             told = told.concat([[name, act]]);
+        }
+
+        // The rows held drawn as an act says they become, and each taken back, with why.
+        property var became: []
+        property var notBecome: []
+
+        function becomesAll(from, holds, said) {
+            became = became.concat([holds.map(one => one.key)]);
+        }
+
+        function becameNot(key, why, asked) {
+            notBecome = notBecome.concat([[key, why]]);
         }
 
         function enter(row) {
@@ -625,6 +653,8 @@ ShellRoot {
             aheadKept();
         else if (waiting === "a step past an answer kept back")
             steppedPast();
+        else if (waiting === "a lift refused")
+            liftRefused();
         else if (waiting === "a drawer drawn in Cells")
             drawerDrawn();
         else if (waiting === "rows rested on in turn")
@@ -1251,6 +1281,18 @@ ShellRoot {
             [still.name, typeof still.verbs === "function", still.watches, still.still,
                 still.stillWhy, typeof still.run],
             ["Starts", false, undefined, true, "nothing more here", "undefined"]);
+        // Its drawer is the row's own, read whether or not it has an act: read of its acts,
+        // a row served none had no drawer, and he couldn't read why it can't be reopened.
+        // With nothing under it here it is a line; Agents lists its talks under it.
+        const moored = places.made(places.watched[root.healthRow.watches], moorings.row,
+            moorings.key);
+        const moor = typeof moored?.drawer === "function" ? moored.drawer() : null;
+        Expect.same("a closed orchestrator served no act and its drawer in the row keeps the"
+            + " drawer, and is a line whose Return holds still",
+            [moored?.thing, moor?.title, (moor?.facts ?? []).map(fact => [fact.label, fact.value]),
+                moored?.idle, moored?.still, moored?.stillWhy],
+            [true, "Moorings", [["Folder", "~/trees/moorings is gone"],
+                    ["Starts In", "~/quests/moorings is gone"]], true, true, "nothing more here"]);
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);
@@ -1290,6 +1332,37 @@ ShellRoot {
         Expect.same("a walk from outside sends no lift of his stop, and he is told so",
             theLauncher.told, [["Starts Stopped", "start"]]);
         lifts[0].run();
+        root.waiting = "a lift refused";
+    }
+
+    // A lift the daemon refuses says why in the daemon's own line, which tells him what
+    // became of his stop, and in the launcher's where the daemon gives a code and no line
+    // (D6X6P1, 2026-12-15): told only that it couldn't be done, he couldn't know whether
+    // agents may start. Asked as Agents asks it, by the rows' own `asked` (Agents.qml's
+    // letThemStart), its row is held as becoming and taken back, so it reads Starts
+    // Stopped again.
+    readonly property string nodeRefused: "the node refused, so the stop stands"
+    property string refusing: ""
+    function liftRefused() {
+        const sent = said.filter(one => one.ask === "let-them-start").length;
+        const back = theLauncher.notBecome.length;
+        const next = refusing === "" ? "said" : refusing === "said" ? "bare" : "";
+        if (sent < 1 || (refusing === "said" && back < 1) || (refusing === "bare" && back < 2))
+            return;
+        if (refusing === "") {
+            Expect.same("his own Return on Starts Stopped sends it, once",
+                [sent, theLauncher.told.length], [1, 1]);
+        }
+        root.refusing = next;
+        if (next !== "") {
+            places.watched.health.asked(stopped.key, stopped.row.acts[1]);
+            return;
+        }
+        const held = theLauncher.became.map(keys => keys.join());
+        Expect.same("a lift refused is taken back on the row held for it, why in the daemon's"
+            + " own line where it gives one and the launcher's where it gives none",
+            [theLauncher.notBecome, held[0] === held[1], sent],
+            [[[held[0], nodeRefused], [held[1], Words.field.becoming.couldNot]], true, 3]);
         root.waiting = "the machine's page";
         theLauncher.held = [{ row: { key: "collection:agents" } },
             { row: places.stepping("machine/heron") }];
@@ -1302,9 +1375,6 @@ ShellRoot {
         if (!rows.some(row => row.name === "Copy the Name")
             || !said.some(one => one.ask === "let-them-start"))
             return;
-        Expect.same("his own Return on Starts Stopped sends it, once",
-            [said.filter(one => one.ask === "let-them-start").length, theLauncher.told.length],
-            [1, 1]);
         Expect.same("a machine's acts end its page, the first two made by Agents",
             rows.slice(-3).map(row => [row.name, row.returns?.key]),
             [["Start a Session Here", "verb:machines:start"], ["Update It", "verb:machines:update"],
