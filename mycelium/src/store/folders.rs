@@ -5258,7 +5258,7 @@ mod tests {
         assert_eq!(read.elsewhere.as_deref(), Some("tern"));
     }
 
-    /// What a node tells a room of `session`, living on `relayed`
+    /// What a node tells a worker of `session`, living on `relayed`
     /// through another of its links: a stub.
     fn stub(session: &str, relayed: &str) -> Value {
         json!({"session": session, "addresses": [], "groups": [], "relayedFrom": relayed})
@@ -5985,11 +5985,11 @@ mod tests {
         assert!(!lives, "a pid reused by a later process has ended");
     }
 
-    // That a process can't be signalled says nothing of whether it
-    // runs: it is another account's, as a room's seat is to the room's
-    // node. The machine's first process is one this account may not
-    // signal anywhere but inside a build's own sandbox, where the
-    // signal reaches it and this passes either way.
+    // That a process can't be signalled says nothing of whether it runs: it
+    // is another account's, as a worker's session is to the worker's node.
+    // The machine's first process is one this account may not signal
+    // anywhere but inside a build's own sandbox, where the signal reaches
+    // it and this passes either way.
     #[cfg(target_os = "linux")]
     #[test]
     fn a_process_this_account_may_not_signal_lives_while_its_start_stands() {
@@ -6068,7 +6068,7 @@ mod tests {
     }
 
     // The one asking a life and an end are judged by, of numbers the
-    // machine answers the same inside a build's sandbox as on a room:
+    // machine answers the same inside a build's sandbox as on a worker:
     // this process, which the signal reaches and whose start is told,
     // a child reaped, whose number none has, and a group's number, of
     // which nothing is asked.
@@ -6103,7 +6103,7 @@ mod tests {
 
     // The judgement apart from the asking, so every answer a machine
     // gives is laid here, inside a build's sandbox and on a Mac as
-    // on a room: no test can make another account's process to be
+    // on a worker: no test can make another account's process to be
     // refused by.
     #[test]
     fn a_refusal_is_believed_only_by_the_start_that_stands() {
@@ -6199,7 +6199,7 @@ mod tests {
 
     // A refusal is an answer of the process that has the number, so
     // the machine is asked of it as it is of one the signal reached:
-    // what a seat's start is read by, where the node may not signal it.
+    // what a session's start is read by, where the node may not signal it.
     #[test]
     fn the_machine_is_asked_of_a_number_while_any_process_has_it() {
         use rustix::io::Errno;
@@ -6227,7 +6227,7 @@ mod tests {
     }
 
     // The number is held under every answer but that none has it, so an
-    // end said of a seat is kept while the seat refuses, and a writer
+    // end said of a session is kept while the session refuses, and a writer
     // is known ended by its number only where none has it.
     #[test]
     fn a_number_is_held_under_every_answer_but_that_none_has_it() {
@@ -7715,7 +7715,7 @@ mod tests {
     }
 
     /// Sets `folder`'s mode to `mode`. Where that passes the folder's
-    /// group on to what is made in it, as a room's image makes the
+    /// group on to what is made in it, as a worker's image makes the
     /// folder told, and this place refuses the bit, as a Nix build's
     /// sandbox refuses any change of mode that sets it, the mode is
     /// set without it: the store judges the folder by who may write in
@@ -9439,9 +9439,9 @@ mod tests {
         );
     }
 
-    // A room's own store holds little but what its far end sent it,
+    // A worker's own store holds little but what its far end sent it,
     // none of it held back from there: kept by what isn't held, its
-    // record would name nearly all the room holds each minute, where
+    // record would name nearly all the worker holds each minute, where
     // it named a handful before. Whichever is the fewer is written.
     #[test]
     fn little_held_of_the_hour_is_kept_by_what_is_held() {
@@ -10688,7 +10688,7 @@ mod tests {
         fs::metadata(file).and_then(|meta| meta.modified()).ok()
     }
 
-    // Where the folder is shared, as a room's is, an end that runs
+    // Where the folder is shared, as a worker's is, an end that runs
     // apart from the node reads the node's copy as the node does, so
     // a file its session's harness lays under the name says nothing
     // to either: the session neither ends nor is told of again.
@@ -10737,7 +10737,7 @@ mod tests {
         let copy = |session: &str| own.join(format!("{session}.json")).exists();
         assert!(copy("s-near") && copy("s-far"), "each with a copy");
 
-        // A seat lays one, saying what the node's own would.
+        // A session lays one, saying what the node's own would.
         let says = json!({"session": "s-laid", "machine": "tern", "heldAs": "5e551011"});
         lay(&presence, "s-laid", &says, true);
         let read = store.reading();
@@ -11249,7 +11249,7 @@ mod tests {
         (dir, folders, mesh.join("leases"), claims.join("leases-own"))
     }
 
-    /// A room's store ([`worker_store`]) opened `ago`.
+    /// A worker's store ([`worker_store`]) opened `ago`.
     fn worker_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
         OPENED_AGO.set(ago);
         let worker = worker_store();
