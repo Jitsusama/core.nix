@@ -24,6 +24,8 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
+mod arrange;
+pub use arrange::Arrange;
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
@@ -641,6 +643,10 @@ pub enum Request {
     /// as a surface the node proves asks it; answered the bidding as
     /// kept ([`Response::Bidding`]), and refused where none is proved.
     Bid(Bid),
+    /// Keep what the person arranges with an author for a repository,
+    /// as a surface the node proves asks it; answered the arrangement
+    /// as kept ([`Response::Arrangement`]).
+    Arrange(Arrange),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -2245,6 +2251,9 @@ pub enum Response {
     /// The bidding the node keeps of a [`Request::Bid`], its person and
     /// its instant with it.
     Bidding(crate::record::bidding::Bidding),
+    /// The arrangement the node keeps of a [`Request::Arrange`], its
+    /// person and its instant with it; boxed, as the widest answer.
+    Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2725,6 +2734,7 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod arrange;
     mod asker;
     mod behind;
     mod bid;

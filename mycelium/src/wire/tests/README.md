@@ -22,6 +22,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   who is behind its asker twice, or as no yes or no, is none at
   all, as is a sprout that names its surface twice or as no text,
   where one that names it as nothing names none.
+- `arrange.rs`: what a surface asks as the person arranges with an
+  author: read as asked and written back the same; no ask with a
+  field left out, with its person or its instant named, or in a mode
+  or a state this node doesn't know. And the arrangement the node
+  answers: what the ask said by the same names, its person and its
+  instant with it, written as read.
 - `bid.rs`: what a surface asks as the person bids on a change:
   read as asked and written back the same; no ask with a field left
   out, with its person or its instant named, or in a mode this node
