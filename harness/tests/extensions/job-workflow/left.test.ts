@@ -128,6 +128,7 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 		const job = findJobHost(session.events)?.start({
 			kind: "sense",
 			label: LABEL,
+			toolCallId: "call-1",
 			carry: { anywhere: true, what, handed: () => handed.push("handed") },
 		});
 		return { session, handed, id: job?.id };
@@ -153,7 +154,9 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 		expect(entries(session, CARRIED_ENTRY)).toEqual([
 			{
 				at: expect.any(Number),
-				jobs: [{ id, kind: "sense", label: LABEL, work: WAIT }],
+				jobs: [
+					{ id, kind: "sense", label: LABEL, toolCallId: "call-1", work: WAIT },
+				],
 				results: [],
 			},
 		]);
@@ -184,6 +187,24 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 
 		expect(leaveEnds(session.events, "s1", [])).toBeUndefined();
 		expect(session.appended).toEqual([]);
+	});
+
+	it("is no job that ended, whose result is left to be said as any is", async () => {
+		const session = activate();
+		await session.fire("session_start", { reason: "startup" });
+		session.session.busy = true;
+		findJobHost(session.events)
+			?.start({
+				kind: "sense",
+				label: LABEL,
+				carry: { anywhere: true, what: () => WAIT, handed: () => {} },
+			})
+			.finish({ summary: "Word came of one sense." });
+
+		expect(leaveEnds(session.events, "s1", [])).toBeTypeOf("function");
+		expect(entries(session, CARRIED_ENTRY)).toEqual([
+			expect.objectContaining({ jobs: [], results: [expect.anything()] }),
+		]);
 	});
 
 	it("is said as one a carry to another machine loses nothing of, while it has work to hand on", async () => {
