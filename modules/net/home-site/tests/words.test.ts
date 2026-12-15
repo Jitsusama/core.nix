@@ -90,6 +90,17 @@ it("names a device in an address the way the network page does, and reads it bac
   assert.equal(fragmentOf(twice, place(LIVING, twice)), LIVING);
 });
 
+// A TV's address was its id while a console of its name was on and its slug once that went
+// away, and only the form written now landed, so a link kept from before opened nothing.
+it("reads back an address by a device's id, whatever form it is written in now", () => {
+  const alone = house();
+  assert.equal(fragmentOf(alone, place(LIVING, alone)), "living-room");
+  assert.equal(namedBy(alone, `#device=${LIVING}`)?.id, LIVING, "its id no longer landed");
+  const twice = house(renamed(DEN, "Living-Room"));
+  assert.equal(namedBy(twice, "#device=living-room"), undefined, "a shared slug landed");
+  assert.equal(namedBy(twice, `#device=${LIVING}`)?.id, LIVING);
+});
+
 // The network page counts only the devices on the network, and net's finder settles a name
 // among those before it looks at the consoles away (src/views/finding.rs).
 it("names a device as the network page and net do, whatever console away shares its name", () => {
