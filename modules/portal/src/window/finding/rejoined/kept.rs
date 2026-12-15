@@ -33,6 +33,14 @@ const KEPT: &str = "kept to send";
 /// sent, after which session ended.
 const UNSENT: &str = "nothing kept was sent";
 
+/// What one wait keeps of what he typed, and whether a piece of
+/// it was past what a wait keeps, after which it keeps no more.
+#[derive(Debug, Default)]
+pub(super) struct Typed {
+    bytes: Vec<u8>,
+    past: bool,
+}
+
 impl<Out: Write> Window<Out> {
     /// Whether what he types to the cell shown is kept for now: it
     /// is waited for unasked, and no join made again shows a thing.
@@ -52,12 +60,13 @@ impl<Out: Write> Window<Out> {
         let Some(waited) = self.rejoins.waited.as_mut().filter(its) else {
             return;
         };
-        if waited.past || waited.typed.len() + bytes.len() > MOST {
-            waited.past = true;
+        let typed = &mut waited.typed;
+        if typed.past || typed.bytes.len() + bytes.len() > MOST {
+            typed.past = true;
             self.says_it_ended();
             return;
         }
-        waited.typed.extend(bytes);
+        typed.bytes.extend(bytes);
         let lost = waited.lost;
         let mut said = self.says_it_waits(lost);
         said.insert(0, KEPT.to_owned());
@@ -73,11 +82,10 @@ impl<Out: Write> Window<Out> {
         let Some(waited) = self.rejoins.waited.as_mut().filter(its) else {
             return;
         };
-        waited.past = false;
-        if waited.typed.is_empty() {
+        let typed = std::mem::take(&mut waited.typed).bytes;
+        if typed.is_empty() {
             return;
         }
-        let typed = std::mem::take(&mut waited.typed);
         let how = format!("was sent {} bytes typed in its wait", typed.len());
         self.joined.write(typed);
         self.journal.rejoined(&self.cell, &how);
@@ -93,11 +101,12 @@ impl<Out: Write> Window<Out> {
     /// where the cell is the one shown still on the line of the
     /// turn its wait ends in. A cell he left is said by what its
     /// buffer was last called, or by its address alone.
-    pub(super) fn says_unsent(&mut self, typed: &[u8], address: &str) {
-        if typed.is_empty() {
+    pub(super) fn says_unsent(&mut self, typed: &Typed, address: &str) {
+        if typed.bytes.is_empty() {
             return;
         }
-        let how = format!("was sent none of {} bytes typed in its wait", typed.len());
+        let bytes = typed.bytes.len();
+        let how = format!("was sent none of {bytes} bytes typed in its wait");
         let mut cell = self.cell.clone();
         if address == cell.address {
             if let Some((_, says, _)) = &mut self.gone {

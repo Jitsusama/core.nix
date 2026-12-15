@@ -162,10 +162,8 @@ struct Waited {
     /// Whether he asked for it, over a session that ended and is
     /// shown still: asked of the node once, and never turned from.
     asked: bool,
-    /// What he typed to it since, kept to send (`kept`), and
-    /// whether a piece of it was past what a wait keeps.
-    typed: Vec<u8>,
-    past: bool,
+    /// What he typed to it since, kept to send (`kept`).
+    typed: kept::Typed,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -363,8 +361,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost,
             asked: false,
-            typed: Vec::new(),
-            past: false,
+            typed: kept::Typed::default(),
         });
         None
     }
@@ -448,8 +445,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost: false,
             asked: true,
-            typed: Vec::new(),
-            past: false,
+            typed: kept::Typed::default(),
         });
         true
     }
