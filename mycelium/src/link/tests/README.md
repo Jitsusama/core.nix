@@ -2,10 +2,11 @@
 
 The link's tests past those in `../mod.rs`, one file to an area, each
 a module of its `tests` that shares its helpers.
-Each area is kept out of `../mod.rs`, so that file's tests grow no
-further, and has a file of its own, so two areas sharing one would
-hide one from a reader. An area of more than one file is a folder,
-and `../README.md` says which file is its module:
+Many entries because each area is kept out of `../mod.rs`, so that
+file's tests grow no further, and has a file of its own, so two
+areas sharing one would hide one from a reader. An area of more than
+one file is a folder, and `../README.md` says which file is its
+module:
 
 - `ahead_unsaid.rs`: a line of a session that lives on its machine,
   sent before its link had said that session's presence, as where
@@ -26,7 +27,8 @@ and `../README.md` says which file is its module:
   node's reader says, no more than a window past what its asker took
   and two asks at once, with eight that follow apart from them. An
   ask a session makes is handed that node as the session's, a
-  worker's too, and one whose asker is no session's id is refused.
+  worker's too, and one whose asker is no session's id is refused;
+  a session's asks take turns of their own (`entries/`).
   An end no key proved, a worker whose ask names no session that
   asks, and a node that answers amiss are each refused or failed in
   this end's words. The asking end says no ask whose asker left
