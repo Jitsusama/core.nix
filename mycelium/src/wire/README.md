@@ -6,6 +6,8 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
+- `arrange.rs`: what the person arranges with an author, as a
+  surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the

@@ -1087,6 +1087,16 @@ areas sharing one would hide one from a reader:
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same.
+- `arrange_asked.rs`: what a node keeps of an arrangement a surface
+  asks at its socket. One asked at a surface the node proves is kept
+  and answered as kept, the node writing who arranges and when, and
+  a list of the kind says it; an ending takes the place of the one
+  held, its names in any case, and is stamped later; one from a
+  surface that isn't proved, one that names its surface in no word,
+  an agent's, and one whose name, word or path an arrangement can't
+  hold are each refused saying why, a path by its place, and nothing
+  is kept; and one the node's file can't take is refused, the
+  arrangement it held standing.
 - `bid_asked.rs`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
