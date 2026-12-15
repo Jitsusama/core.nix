@@ -45,18 +45,14 @@ import type {
 import { askCompactionStatus } from "../../lib/compaction/status.ts";
 import { sessionCell } from "../../lib/core/session/index.ts";
 import { cacheLifetimeOf } from "../../lib/internal/cache/cache-warming.ts";
-import { firingsFolder, type Held } from "../../lib/internal/firings/kept.ts";
+import type { Held } from "../../lib/internal/firings/kept.ts";
 import {
 	ranOnTime,
 	restDueAt,
 	WARMER,
 	warmsSince,
 } from "../../lib/internal/firings/rest.ts";
-import {
-	countHeld,
-	silenceUntold,
-} from "../../lib/internal/firings/silence.ts";
-import { raiseSilence } from "./notice.ts";
+import { countAndTell } from "./notice.ts";
 
 /** Modes whose sessions sit idle between runs; a subagent ends with its run. */
 const IDLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
@@ -208,17 +204,7 @@ export function registerWarmerCount(pi: ExtensionAPI): WarmerCount {
 		const ended = left();
 		const row = ended?.held ? judged(pi, ctx, ended) : undefined;
 		if (!row) return keeping;
-		const folder = firingsFolder();
-		keeping = keeping
-			.then(() => countHeld(folder, row))
-			.then(async (silence) => {
-				if (!silence) return;
-				if (!(await raiseSilence(silence, ctx))) {
-					await silenceUntold(folder, silence.mechanism);
-				}
-			})
-			// Whatever went wrong, the count is all that is lost.
-			.catch(() => undefined);
+		keeping = keeping.then(() => countAndTell(row, ctx));
 		return keeping;
 	};
 
