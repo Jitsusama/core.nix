@@ -422,6 +422,21 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
         let said = shown(&sockets, &[on(11, "B3QV1X")], &asked, WAITS);
 
         assert_eq!(code_of(&said), "bad-address", "{asked} was answered {said}");
+        // Only an ask with no words where the address goes named none:
+        // one that said some is told what an address is.
+        let said_one = asked["address"]
+            .as_str()
+            .is_some_and(|said| !said.is_empty());
+        assert_eq!(
+            words_of(&said).contains("named none"),
+            !said_one,
+            "{asked} was told {said}"
+        );
+        assert_eq!(
+            words_of(&said).contains("at most 64 letters, figures, - and _"),
+            said_one,
+            "{asked} was told {said}"
+        );
         let none_open = shown(&sockets, &[], &asked, WAITS);
         assert_eq!(
             code_of(&none_open),
