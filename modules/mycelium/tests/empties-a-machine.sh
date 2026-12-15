@@ -646,7 +646,8 @@ says "moved skiff to osprey" "asked twice two hours ago"
 
 # A machine that isn't fit is refused at 77 before anything is asked:
 # the one left not ready or older than this carry, the landing one not
-# listed, not ready, older, lacking something, over or saturated.
+# listed, not ready, older, carrying a taint whose effect is `never`,
+# lacking something, over or saturated.
 # CASE and what it says, then which machine is other than fit and what
 # is laid over it, or `gone` where it isn't listed.
 unfit() {
@@ -688,6 +689,16 @@ unfit "the landing machine starting" \
 	osprey '{"state":"starting"}'
 unfit "the landing machine older" "$takes_none $older, or name another" \
 	osprey '{"declared":{"arrives_fenced":null}}'
+never='{"key":"stepping","effect":"never","why":"kept for trials"}'
+trial='{"key":"a trial","effect":"never","why":"lent to one"}'
+rather='{"key":"dear","effect":"prefer_not","why":"costs more"}'
+tainted="$takes_none it carries a taint whose effect is never"
+unfit "the landing machine tainted never" \
+	"$tainted (stepping); name a machine that carries none" \
+	osprey "{\"declared\":{\"taints\":[$rather,$never]}}"
+unfit "the landing machine tainted never twice" \
+	"$tainted (stepping, a trial); name a machine that carries none" \
+	osprey "{\"declared\":{\"taints\":[$never,$trial]}}"
 unfit "the landing machine lacking" \
 	"$takes_none a session there would lack a fence; name a machine that lacks nothing" \
 	osprey '{"room":{"lacks":["a fence"]}}'
@@ -697,6 +708,15 @@ unfit "the landing machine over" \
 unfit "the landing machine saturated" \
 	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"saturated":true}}'
+
+# A taint of any other effect on the landing machine refuses nothing.
+fresh
+dear=$(machine osprey "{\"declared\":{\"taints\":[$rather]}}")
+made "$kestrel" "$dear"
+listing "$one"
+run --all
+ends 0 "the landing machine tainted prefer_not"
+says "moved skiff to osprey" "the landing machine tainted prefer_not"
 
 # A list the node doesn't give, or answers with no list in it, ends the
 # run at 69 with nothing asked and its count said, whichever read of
