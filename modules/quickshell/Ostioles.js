@@ -79,6 +79,23 @@ function unlisted(answer) {
     return typeof code === "string" && coded.test(code) ? code : "no list";
 }
 
+// What the one address answered a show (modules/portal/contract, Show), as
+// { state, refused }: `state` "shown" or "opening" where a window took it
+// and `refused` "", else `state` "" and `refused` its error's code, held
+// to a code's shape as a list's is (unlisted), "no answer" for none at
+// all and "no word" for any other.
+function shown(answer) {
+    const state = answer?.shown?.state;
+    if (state === "shown" || state === "opening") {
+        return { state, refused: "" };
+    }
+    if (answer === null || answer === undefined) {
+        return { state: "", refused: "no answer" };
+    }
+    const code = answer.error?.code;
+    return { state: "", refused: typeof code === "string" && coded.test(code) ? code : "no word" };
+}
+
 // `then`, run by the first call alone: an answer and the wait for it each
 // end an ask, and whichever comes second finds it ended.
 function once(then) {

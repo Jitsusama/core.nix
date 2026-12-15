@@ -254,7 +254,7 @@ function lasts(one, pace, at) {
         const ms = (fall(one.from.y) + fall(one.to.y)) * MarginCat.MS;
         const flies = one.paced ? pace : ACROSS.flies;
         return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / flies) * MarginCat.MS,
-            (one.paced ? 0 : one.stages?.length ?? 0) * ROUNDS);
+            (one.paced ? 0 : new Set(one.stages).size) * ROUNDS);
     }
     const ground = Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y);
     return (ground / at.cell / pace) * MarginCat.MS;

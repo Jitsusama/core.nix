@@ -245,7 +245,7 @@ impl<'s, 'a> Page<'s, 'a> {
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
-            let rate = rent::an_hour(spoken, rent.rate).map(|rate| kept(rate, 3));
+            let rate = rent.an_hour(spoken).map(|rate| kept(rate, 3));
             let today = rent::about(rent.today)
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
             rate.into_iter().chain(today)
@@ -254,16 +254,18 @@ impl<'s, 'a> Page<'s, 'a> {
         // One listed at amounts too small to say is unread too: a lent
         // machine costs something, and "none" would be a zero said. So
         // would it be of one rent lists, or last listed, that the node
-        // doesn't flag: a machine listed is rented, as Idle reads it.
-        let listed = self.survey.rent_listed.contains(&self.name);
-        if said.is_empty() && (survey::lent(self.machine) || listed) {
+        // doesn't flag, and of any machine where rent says nothing of
+        // which are rented: the one rule Idle reads its fold by
+        // (survey.rs's `rentable`).
+        if said.is_empty() && self.survey.rentable(self.machine) {
             return vec![kept(spoken.unread(), 3)];
         }
         said
     }
 
     /// Rent's figures under AI Spend, each where spend-watch says it:
-    /// its rate as its row in Machines says it, what it cost today and
+    /// its rate as its row in Machines says it, a floor where it leaves
+    /// something out with a note under it saying so, what it cost today and
     /// this month, since when it is rented and whom it was made for.
     fn rented(&self) -> Vec<Row> {
         let Some(rent) = self.rent() else {
@@ -282,7 +284,13 @@ impl<'s, 'a> Page<'s, 'a> {
                 .under(&ready::key(&self.place, "spend"))
         });
         let figures = [
-            figure("rent", rent::an_hour(spoken, rent.rate)),
+            figure("rent", rent.an_hour(spoken)),
+            // Why its rate wears a plus, where spend-watch marks it.
+            figure(
+                "rent-note",
+                rent.unpriced
+                    .then(|| spoken.word("agents:spend:rent/short")),
+            ),
             figure("rent-today", rent::about(rent.today)),
             figure("rent-month", rent::about(rent.month)),
             since,
@@ -717,10 +725,62 @@ mod tests {
         );
     }
 
+    // Idle's amount and a machine's own page read one rule
+    // (survey.rs's `rentable`): where Idle withholds its sum over a
+    // machine, that machine's page says no "none".
+    #[test]
+    fn a_machine_rent_cant_rule_out_or_lists_with_no_figure_says_its_rent_unread() {
+        let read = Read::new();
+        let unspent = |_: &str| None;
+        let side = |spend: &Value| {
+            let survey = Survey {
+                rent: Rent::read(Some(spend), NOW),
+                rent_lapsed: Rent::lapsed(Some(spend), NOW),
+                rent_listed: rent::listed(Some(spend)),
+                spent: &unspent,
+                ..read.survey()
+            };
+            let made = place(&survey, "harbour").expect("harbour is listed");
+            let listed = survey
+                .rent_listed
+                .as_ref()
+                .map(|listed| listed.contains(&"harbour"));
+            (
+                survey.rent.is_some(),
+                listed,
+                row(&made, "spend")["side"].clone(),
+            )
+        };
+        let unread = json!([{"said": "\u{2026}", "keep": 3}]);
+        // As a watch on hold writes it: unread, and no machine listed.
+        let mut held = read.spend().clone();
+        held["rent"] = json!({"unread": true, "machines": {}, "seen": "", "notes": []});
+        assert_eq!(
+            side(&held),
+            (false, None, unread.clone()),
+            "rent that says nothing of which machines are rented rules out none, his own \
+             too: unread, as Idle's amount is over it"
+        );
+        // Listed now, with a rate that is no amount.
+        let mut blank = read.spend().clone();
+        blank["rent"]["machines"]["harbour"] = json!({"rate": null, "today": 0.3});
+        assert_eq!(
+            side(&blank),
+            (true, Some(true), unread),
+            "one rent lists now with no figure to say is rented all the same: unread"
+        );
+        assert_eq!(
+            side(read.spend()),
+            (true, Some(false), json!([{"said": "none"}])),
+            "and his own, which rent read whole doesn't list, has none"
+        );
+    }
+
     /// The rows under AI Spend that say rent, by the last part of each key.
     fn rent_rows(made: &Made) -> Vec<(&str, &Value)> {
         let ids = [
             "rent",
+            "rent-note",
             "rent-today",
             "rent-month",
             "rented-since",
@@ -731,6 +791,48 @@ mod tests {
             ids.contains(&id).then_some((id, row))
         });
         rows.collect()
+    }
+
+    #[test]
+    fn a_machine_whose_rate_leaves_something_out_says_a_floor_and_why_under_it() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
+        let short = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let made = place(&short, "heron").expect("heron is listed");
+        assert_eq!(
+            row(&made, "spend")["side"][0],
+            json!({"said": "about $2.05+ an hour", "keep": 3}),
+            "a rate spend-watch marks short is a floor, never the bare figure"
+        );
+        let rows = rent_rows(&made);
+        let said: Vec<(&str, &Value, &Value)> = rows
+            .iter()
+            .take(2)
+            .map(|(id, row)| (*id, &row["name"], &row["side"]))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (
+                    "rent",
+                    &json!("Rent"),
+                    &json!([{"said": "about $2.05+ an hour"}])
+                ),
+                (
+                    "rent-note",
+                    &json!("Note"),
+                    &json!([{"said": "some of it has no rate"}])
+                ),
+            ],
+            "and the figure under it says why, in the launcher's word"
+        );
+        let whole = place(&read.survey(), "heron").expect("heron is listed");
+        let noted = rent_rows(&whole).iter().any(|(id, _)| *id == "rent-note");
+        assert!(!noted, "a rate not marked has no note");
     }
 
     #[test]

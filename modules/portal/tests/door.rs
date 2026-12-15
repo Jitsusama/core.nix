@@ -162,6 +162,13 @@ fn started(home: &Folder, socket: &Path) -> Joined {
 /// Starts it as [`started`] does, `with` these options before the
 /// cell it names.
 fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
+    begun_carrying(home, socket, with, None)
+}
+
+/// Starts it as [`begun`] does, its own process carrying the name
+/// `mark` of a session's where one is given, as a portal a
+/// session's command began does.
+fn begun_carrying(home: &Folder, socket: &Path, with: &[&str], mark: Option<&str>) -> Joined {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-ins");
@@ -177,7 +184,7 @@ fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
         .expect("a shell to write the stand-ins");
     assert!(written.success(), "the stand-ins weren't written");
     let path = std::env::var("PATH").expect("a path to find a shell on");
-    let words: Vec<String> = [
+    let mut words: Vec<String> = [
         "env",
         "-u",
         A_SESSION_S[0],
@@ -206,6 +213,12 @@ fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
     .chain(["gate"])
     .map(str::to_owned)
     .collect();
+    // Set after each of a session's names is taken off, and before
+    // the program is named.
+    let set = words.iter().position(|word| word.starts_with("HOME="));
+    if let (Some(mark), Some(set)) = (mark, set) {
+        words.insert(set, format!("{mark}=1"));
+    }
     let size = Size {
         columns: 80,
         rows: 25,
@@ -293,6 +306,59 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
             && entry.contains("\nPORTAL_ASKED_CAME=refused\n")
     });
     assert!(refused, "the refusal wasn't journalled: {entries:?}");
+    // Its own process carries none of a session's names, and it
+    // says nothing of carrying one.
+    let carries = entries.iter().any(|entry| entry.contains(CARRIES));
+    assert!(!carries, "it said it carries a session's name: {entries:?}");
+}
+
+/// What a window whose own process carries a session's name says
+/// of it once, as it starts.
+const CARRIES: &str = "this window's own process carries ";
+
+#[test]
+fn a_portal_whose_own_process_carries_a_session_s_name_says_so_once_as_it_starts() {
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "quiet");
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([gate]), session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let heard = UnixDatagram::bind(runtime.join("journal")).expect("a socket to hear on");
+    // The pause between one look at the journal and the next.
+    heard
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .expect("a wait that ends");
+    let mark = A_SESSION_S[1];
+    let _portal = begun_carrying(&home, &node.socket, &[], Some(mark));
+    let mut entries = Vec::new();
+    let mut entry = vec![0; 64 * 1024];
+    let started = Timed::start();
+    let said = format!("MESSAGE={CARRIES}{mark}");
+    // It says so as its socket is served, and a show can be asked.
+    loop {
+        assert!(
+            started.within(PATIENCE),
+            "{said:?} wasn't journalled: it {}; it journalled {entries:?}",
+            started.said(PATIENCE)
+        );
+        if let Ok(read) = heard.recv(&mut entry) {
+            entries.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
+        let served = sockets.is_some_and(|mut sockets| sockets.next().is_some());
+        if served && entries.iter().any(|entry| entry.starts_with(&said)) {
+            break;
+        }
+    }
+    // Whatever else it says as it starts is read until it says no
+    // more for a look's length.
+    while let Ok(read) = heard.recv(&mut entry) {
+        entries.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+    }
+    let times = entries.iter().filter(|entry| entry.starts_with(&said));
+    assert_eq!(times.count(), 1, "{said:?} once: it journalled {entries:?}");
 }
 
 // A show asked of a portal that still waited for its cell was let

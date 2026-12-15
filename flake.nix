@@ -443,6 +443,13 @@
         mx-brio = ./modules/mx-brio/nixos.nix;
         mx-brio-seat = ./modules/mx-brio-seat/nixos.nix;
         mycelium = moduleFrom ./modules/mycelium/nixos.nix { inherit mycelium; };
+        # Handed the commit this core is, for a machine that imports it
+        # to say its system was built from it; none where core is taken
+        # by a path or from a tree with changes, which is no one commit.
+        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/nixos.nix {
+          commit = self.rev or null;
+          floor = self.lastModified or 0;
+        };
         name-service = ./modules/name-service/nixos.nix;
         sd-switch = ./modules/sd-switch/nixos.nix;
         net = ./modules/net/nixos.nix;
