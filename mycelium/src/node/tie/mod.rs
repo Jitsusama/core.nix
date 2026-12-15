@@ -62,7 +62,8 @@ pub(super) const HOUR: i64 = 60 * 60 * 1000;
 /// A day, in milliseconds.
 const DAY: i64 = 24 * HOUR;
 
-/// How long a tie lives past its last message, in milliseconds: a day.
+/// How long a tie of talk lives past its last message, in
+/// milliseconds: a day.
 pub const LIVES_FOR: i64 = DAY;
 
 /// The intents in the order a tie says them, each its bit in a tie's

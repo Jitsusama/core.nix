@@ -762,8 +762,10 @@ on a shared machine that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more.
 tests/written.rs, those that read PROTOCOL.md against what the crate
-makes public, and tests/mission_written.rs,
+makes public, tests/mission_written.rs,
 which reads the socket's page against what a node keeps of a mission,
+and tests/idle_written.rs, which reads the page of ending an idle cell
+against six numbers the crate names,
 run in a check of their own that a merge waits for,
 `mycelium-says-its-pages`: its source alone holds the pages, so a head
 of pages alone builds it and no other check that runs a test.

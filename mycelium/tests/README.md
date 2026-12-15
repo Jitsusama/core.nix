@@ -754,5 +754,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
+- `idle_written.rs`: six of the numbers the page of ending an idle
+  cell says a node holds, laid there by hand, each read against the
+  constant the crate names it by (`idle_bounds`): how long a session
+  sits idle before its cells are told, how long from a store's
+  opening another account's lease no copy is kept of reads as work,
+  how long a message is kept, how often the messages are tidied, how
+  many a node holds in memory and how long a tie of talk lives. It is
+  apart from `written.rs`, which is full, and runs where that file
+  does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database
