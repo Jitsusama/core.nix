@@ -4,9 +4,10 @@
 //! which told Joel nothing of a stop that still stood. So each cause
 //! the daemon can tell says words of its own, Starts Stopped's
 //! (`agents:starts-stopped`), beside the reason it journals: no node
-//! on this machine, an ask that wasn't the launcher's, a node that
-//! answered nothing in time or couldn't be reached, a node that
-//! refused, and an answer that couldn't be read. A node's refusal is
+//! on this machine, an ask that wasn't the launcher's or whose asker
+//! couldn't be told, a node that answered nothing in time or couldn't
+//! be reached, a node that refused, and an answer that couldn't be
+//! read. A node's refusal is
 //! its own sentence, so which it is is read from how the node words
 //! it (`mycelium/src/node/asker/persons.rs` and its `starts_asked`):
 //! one worded otherwise says only that the node refused, and a cause
@@ -35,7 +36,12 @@ pub enum Cause<'a> {
     NoNode,
     /// Something other than the launcher asked.
     Outside,
-    /// The node answered nothing in time, so it may have let them start.
+    /// Who asked couldn't be told, as while the user's manager is
+    /// asked nothing: it may have been the launcher, so the words for
+    /// an ask from outside would tell Joel to press what he pressed.
+    Untold,
+    /// The node answered nothing: it fell silent past its time or hung
+    /// up, so it may have let them start.
     Silent,
     /// The node couldn't be reached.
     Unreached,
@@ -52,6 +58,7 @@ impl Cause<'_> {
         match self {
             Self::NoNode => "noNode",
             Self::Outside => "outside",
+            Self::Untold => "untold",
             Self::Silent => "unanswered",
             Self::Unreached => "unreached",
             Self::Node(words) if words.contains(PERSONS) || words.starts_with(UNTOLD) => "notYours",
@@ -68,16 +75,24 @@ impl Cause<'_> {
         said.word(self.key())
     }
 
-    /// The answer that refuses the act for this cause: `why` is the
-    /// reason as the journal has it, and `said` holds Starts Stopped's
-    /// words. A node that answered nothing may have done the act, so
-    /// its code is its own.
+    /// Whether the node may have let them start for all this cause
+    /// says: it answered nothing, or what can't be read. Of any other
+    /// the stop stands.
+    #[must_use]
+    pub fn may_have_started(self) -> bool {
+        matches!(self, Self::Silent | Self::Unread)
+    }
+
+    /// The answer that refuses the act for this cause: `why` is its
+    /// `message`, and `said` holds Starts Stopped's words. A cause
+    /// that may have done the act is coded as its own, never as starts
+    /// that weren't let start.
     #[must_use]
     pub fn refusal(self, why: &str, said: &Said) -> Value {
-        let code = if self == Self::Silent {
-            "unanswered"
-        } else {
-            "unstarted"
+        let code = match self {
+            Self::Silent => "unanswered",
+            Self::Unread => "unread",
+            _ => "unstarted",
         };
         let mut error = json!({"code": code, "message": why});
         let words = self.words(said);
@@ -85,6 +100,20 @@ impl Cause<'_> {
             error["said"] = json!(words);
         }
         json!({"error": error})
+    }
+
+    /// The same, its reason `why` journalled first: as starts that
+    /// weren't let start, or, of a cause the node may have let them
+    /// start for all it says, as starts that may not have been.
+    #[must_use]
+    pub fn told(self, why: &str, said: &Said) -> Value {
+        let stand = if self.may_have_started() {
+            "may not have been"
+        } else {
+            "weren't"
+        };
+        eprintln!("agents: agents' starts {stand} let start: {why}");
+        self.refusal(why, said)
     }
 }
 
@@ -118,6 +147,7 @@ mod tests {
         assert_eq!(
             [
                 foot(Cause::NoNode),
+                foot(Cause::Untold),
                 foot(Cause::Silent),
                 foot(Cause::Unreached),
                 foot(Cause::Node(
@@ -132,6 +162,10 @@ mod tests {
             ],
             [
                 told("this machine runs no node", "unstarted"),
+                told(
+                    "who asked couldn't be told, so the stop stands",
+                    "unstarted"
+                ),
                 told(
                     "the node didn't answer in time, so they may start already",
                     "unanswered"
@@ -148,11 +182,25 @@ mod tests {
                 told("the node refused, so the stop stands", "unstarted"),
                 told(
                     "the node's answer couldn't be read, so they may start already",
-                    "unstarted"
+                    "unread"
                 ),
             ],
-            "each cause says its own words beside the reason journalled, and only a node \
-             that answered nothing is coded as unanswered"
+            "each cause says its own words beside its message, and one that may have let \
+             them start is coded as its own, never as starts that weren't let start"
+        );
+        assert_eq!(
+            [
+                Cause::NoNode,
+                Cause::Outside,
+                Cause::Untold,
+                Cause::Silent,
+                Cause::Unreached,
+                Cause::Node("any"),
+                Cause::Unread
+            ]
+            .map(Cause::may_have_started),
+            [false, false, false, true, false, false, true],
+            "only a node that answered nothing, or what can't be read, may have let them start"
         );
         assert!(
             foot(Cause::Outside)

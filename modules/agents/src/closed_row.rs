@@ -67,7 +67,9 @@ fn gone(spoken: &Spoken, record: &Value) -> Option<(String, String)> {
 /// gone under a name of its own, which its row has room for one of.
 /// None where a new session has somewhere to start, where its quest
 /// named no start folder or the one it ran in, or where the launcher's
-/// words hold no name or saying for it.
+/// words hold no name or saying for either fact. Titled by what the
+/// orchestrator goes by, as every drawer this daemon serves in a row
+/// is by its row's name.
 pub fn drawer(spoken: &Spoken, record: &Value) -> Option<Value> {
     let closed = &record["closed"];
     let whole = closed["gone"].as_object()?;
@@ -81,7 +83,9 @@ pub fn drawer(spoken: &Spoken, record: &Value) -> Option<Value> {
     let cwd = folder("cwd", whole.get("cwd").unwrap_or(&Value::Null));
     let quest = folder("quest", &closed["start"]);
     let starts = whole.get("start").and_then(Value::as_str).unwrap_or("");
-    if !starts.is_empty() || quest.is_empty() || quest == cwd {
+    // One folder written with and without its last stroke is one.
+    let same = quest.trim_end_matches('/') == cwd.trim_end_matches('/');
+    if !starts.is_empty() || quest.is_empty() || same {
         return None;
     }
     let fact = |name: &str, folder: &str| {
@@ -93,7 +97,11 @@ pub fn drawer(spoken: &Spoken, record: &Value) -> Option<Value> {
         fact("agents:folder", &cwd)?,
         fact("agents:starts-in", &quest)?,
     ];
-    Some(json!({"facts": facts}))
+    let mut drawer = json!({"facts": facts});
+    if let Some(name) = closed["name"].as_str().filter(|name| !name.is_empty()) {
+        drawer["title"] = json!(name);
+    }
+    Some(drawer)
 }
 
 /// The row's side: that it's closed, then what its quests spent today.
@@ -148,31 +156,46 @@ mod tests {
         assert_eq!(
             (&made["drawer"], &made["acts"], &made["side"][0]["said"]),
             (
-                &json!({"facts": [
+                &json!({"title": "Moorings", "facts": [
                     {"name": "Folder", "said": "~/trees/moorings is gone"},
                     {"name": "Starts In", "said": "~/moorings is gone"},
                 ]}),
                 &json!([]),
                 &json!("~/trees/moorings is gone")
             ),
-            "its drawer says each folder gone, the one it ran in and the one its quest \
-             starts in, beside a row that has room for the first alone and still no act"
+            "its drawer, titled as its row is named, says each folder gone, the one it ran \
+             in and the one its quest starts in, beside a row that has room for the first \
+             alone and still no act"
         );
+        // A launcher's words older than this drawer's: all but the one
+        // thing its second fact is named by, and all but the act whose
+        // words say a folder gone.
+        let without = |id: &str| {
+            let mut older: Value = serde_json::from_str(crate::said::LAUNCHERS).expect("the words");
+            let things = older["things"].as_array_mut().expect("its things");
+            things.retain(|thing| thing["id"] != id);
+            Spoken::from_vocabulary(&older.to_string()).expect("words read")
+        };
+        let (unnamed, unsaid) = (without("agents:starts-in"), without(AFRESH));
         let somewhere = json!({"cwd": ran, "start": "/home/skiff/moorings"});
         let drawers = [
             started(&somewhere, None, "/home/skiff/moorings", &spoken()),
             started(&nowhere, None, ran, &spoken()),
+            started(&nowhere, None, &format!("{ran}/"), &spoken()),
             started(&nowhere, None, "", &spoken()),
             started(&Value::Null, None, "/home/skiff/moorings", &spoken()),
             started(&nowhere, None, "/home/skiff/moorings", &Spoken::default()),
+            started(&nowhere, None, "/home/skiff/moorings", &unnamed),
+            started(&nowhere, None, "/home/skiff/moorings", &unsaid),
         ]
         .map(|made| made.get("drawer").cloned());
         assert_eq!(
             drawers,
-            [None, None, None, None, None],
+            [None, None, None, None, None, None, None, None],
             "no drawer where a new session has somewhere to start, where its quest starts \
-             in the folder it ran in or names none, where its folder is there, or where \
-             the launcher's words name no such fact"
+             in the folder it ran in, however written, or names none, where its folder is \
+             there, or where the launcher's words name no such fact, name only the first, \
+             or say no folder gone"
         );
     }
 

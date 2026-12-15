@@ -283,8 +283,11 @@ pub fn follow(node: PathBuf, told: Arc<Told>) {
 /// says whether the shell asked, and `node` is the realm's, none where
 /// this machine runs no node. Only resuming is asked here; Joel stops
 /// them with `mycelium starts stop`, and `said` is Starts Stopped's words.
-/// Each refusal is journalled whole and says its cause in words for the
-/// launcher's foot (`starts_refused.rs`).
+/// Each refusal is journalled with its reason and says its cause in
+/// words for the launcher's foot (`starts_refused.rs`). Its `message`
+/// is that reason, or the foot's words again where the daemon has none
+/// of its own to give: an ask from outside, whose asker's words are
+/// another act's, and a node that answered nothing.
 pub fn answer(
     asker: Result<(), String>,
     node: Option<&Path>,
@@ -295,30 +298,26 @@ pub fn answer(
         return (Cause::NoNode.refusal(why, said), None);
     };
     if let Err(why) = asker {
-        // The asker's own words say only the launcher starts new work,
-        // which isn't this act's; why it was refused is journalled.
         eprintln!("agents: agents' starts weren't let start: {why}");
-        return (Cause::Outside.refusal(said.word("outside"), said), None);
+        // The asker's own words say only the launcher starts new work,
+        // which isn't this act's, so one that isn't the launcher is
+        // told who may let them start. One nothing could be told of may
+        // be the launcher, as while the user's manager answers nothing:
+        // told the same, his own Return would be told to press Return.
+        if why == crate::asker::REFUSED {
+            return (Cause::Outside.refusal(said.word("outside"), said), None);
+        }
+        return (Cause::Untold.refusal(&why, said), None);
     }
     match asked(node, "resume") {
         Ok(stood) => (json!({"stopped": stood.stopped}), Some(stood)),
         // The node may have let them start and answered late, as a
         // sprout's silence may have started one: the next poll says.
-        Err(Unasked::Silent) => {
-            let why = said.word("unanswered");
-            eprintln!("agents: agents' starts may not have been let start: {why}");
-            (Cause::Silent.refusal(why, said), None)
-        }
-        Err(Unasked::Unreached(why)) => (unstarted(Cause::Unreached, &why, said), None),
-        Err(Unasked::Refused(why)) => (unstarted(Cause::Node(&why), &why, said), None),
-        Err(Unasked::Unread(why)) => (unstarted(Cause::Unread, &why, said), None),
+        Err(Unasked::Silent) => (Cause::Silent.told(said.word("unanswered"), said), None),
+        Err(Unasked::Unreached(why)) => (Cause::Unreached.told(&why, said), None),
+        Err(Unasked::Refused(why)) => (Cause::Node(&why).told(&why, said), None),
+        Err(Unasked::Unread(why)) => (Cause::Unread.told(&why, said), None),
     }
-}
-
-/// The refusal for `cause`, its reason `why` journalled whole.
-fn unstarted(cause: Cause, why: &str, said: &Said) -> Value {
-    eprintln!("agents: agents' starts weren't let start: {why}");
-    cause.refusal(why, said)
 }
 
 /// At most [`SAID_AT_MOST`] characters of `text`, ended by an ellipsis
@@ -728,6 +727,15 @@ mod tests {
             "anyone but the shell is refused before the node is asked, in this act's words"
         );
         assert_eq!(none, None, "and nothing moves");
+        let untold = "who asked can't be told: systemd didn't say the main process";
+        let (unproved, _) = super::answer(Err(untold.to_owned()), Some(&gone), &words().starts);
+        assert_eq!(
+            unproved,
+            json!({"error": {"code": "unstarted", "message": untold,
+                "said": "who asked couldn't be told, so the stop stands"}}),
+            "an asker nothing could be told of may be the launcher, so it is told that \
+             and never to press what it pressed"
+        );
         let (unreached, _) = super::answer(Ok(()), Some(&gone), &words().starts);
         assert!(
             unreached["error"]["message"]
@@ -766,12 +774,14 @@ mod tests {
         let (socket, asked) = node("unread", r#"{"Ok": {"Other": 1}}"#);
         let (answer, now) = super::answer(Ok(()), Some(&socket), &words().starts);
         assert_eq!(
-            (&answer["error"]["said"], now),
+            (&answer["error"]["said"], &answer["error"]["code"], now),
             (
                 &json!("the node's answer couldn't be read, so they may start already"),
+                &json!("unread"),
                 None
             ),
-            "an answer that can't be read is no refusal: the node may have let them start"
+            "an answer that can't be read is no refusal: the node may have let them \
+             start, so it is coded as unread and never as starts that weren't let start"
         );
         let _ = asked.join();
         let _ = std::fs::remove_file(&socket);

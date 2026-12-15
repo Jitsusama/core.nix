@@ -649,7 +649,8 @@
         "notYours": "the node didn't take the ask as yours, so the stop stands",
         "unchanged": "the node couldn't lift the stop",
         "refused": "the node refused, so the stop stands",
-        "unread": "the node's answer couldn't be read, so they may start already"
+        "unread": "the node's answer couldn't be read, so they may start already",
+        "untold": "who asked couldn't be told, so the stop stands"
       },
       "tells": {
         "stopped": "You stopped every session an agent asks to start. Sessions you start yourself still start."
