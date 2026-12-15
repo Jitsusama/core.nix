@@ -487,8 +487,9 @@ pub(super) fn is_name_byte(byte: u8) -> bool {
 /// session's write landing in between would be taken for this one, and
 /// never cross.
 ///
-/// The file is made at `mode`, or at the mode `path` has already, and only
-/// then written, so a secret is never readable by more than it should be.
+/// The file is made at `mode`, or at the mode `path` has already, as the
+/// folder it lands in has it ([`for_its_group`]), and only then written,
+/// so a secret is never readable by more than it should be.
 fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Option<Seen>> {
     let folder = path
         .parent()
@@ -508,6 +509,7 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
             .ok()
             .map(|held| held.permissions().mode() & PERMISSIONS),
     };
+    let mode = mode.map(|mode| for_its_group(folder, mode));
     // One left by an earlier process of the same id would keep its mode.
     let _ = fs::remove_file(&staged);
     let mut options = fs::OpenOptions::new();
@@ -537,6 +539,27 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
 
 /// The bits of a mode that say who may read, write and run a file.
 const PERMISSIONS: u32 = 0o777;
+
+/// The bits of a folder's mode that say its group writes in it and
+/// that what is made in it is that group's too.
+const GROUP_WORKS: u32 = 0o2020;
+
+/// The mode a file sent at `mode` is laid at in `folder`: `mode`, with
+/// its group given what it gives its owner where the folder gives its
+/// group write and passes its group on ([`GROUP_WORKS`]). The mode
+/// another machine says is of its own accounts. On a worker machine
+/// the node lays the file and the sessions that write it are another
+/// account, of the folder's group: laid at home's mode they read it
+/// and can't write it where it stands. One stat of the folder a file
+/// laid, and a folder that can't be read gives its group nothing.
+fn for_its_group(folder: &Path, mode: u32) -> u32 {
+    let works = |held: fs::Metadata| held.permissions().mode() & GROUP_WORKS == GROUP_WORKS;
+    if fs::metadata(folder).is_ok_and(works) {
+        mode | ((mode & 0o700) >> 3)
+    } else {
+        mode
+    }
+}
 
 #[cfg(test)]
 mod tests {
