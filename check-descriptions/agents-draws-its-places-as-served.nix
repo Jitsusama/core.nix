@@ -21,5 +21,8 @@
   the count comes, the unread mark never drawn, or with none come draw the mark no sooner
   than 100 ms on, each wearing the mark, hue, graph and note it wore for as long as its count
   is kept and the unread row's only with the mark, each read as Agents hears its place, while a
-  row made apart from the list says the mark as served
+  row made apart from the list says the mark as served; a closed orchestrator served no act
+  and its drawer in the row keeps the drawer and is a line; and a lift of his stop the daemon
+  refuses is taken back on its row with the daemon's own line as why, or the launcher's where
+  the daemon gives none
 ''
