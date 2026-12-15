@@ -333,8 +333,9 @@ fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
         // unread. Its cells and its carries are the node's lists as
         // its machines are, each by a watch of its own: one of them
         // unread beside machines read is a list the node has yet to
-        // answer, which may hold a stuck cell or a carry refused.
-        // Another check unread holds nothing back: its source may not
+        // answer, which may hold a stuck cell or a carry refused. How
+        // its starts stand is its own answer too, and unread it may
+        // be a stop. Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.
         let read = |id: &str| {
@@ -1283,7 +1284,7 @@ mod tests {
     }
 
     #[test]
-    fn all_well_is_said_when_no_check_is_ill() {
+    fn all_well_is_said_only_of_a_node_that_answered_all_it_says() {
         let read = Read::new();
         let survey = read.survey();
         let machines: Vec<&Value> = vec![survey.machine("lighthouse").expect("it is listed")];
@@ -1308,13 +1309,13 @@ mod tests {
             "with the node's machines, cells, carries and starts read and well, the checks \
              whose sources are silent here hold nothing back, and there is no strip to draw"
         );
-        let none = Some(&[][..]);
-        let asked = [
-            (false, none, Some(false)),
+        let empty = Some(&[][..]);
+        let lacking = [
+            (false, empty, Some(false)),
             (true, None, Some(false)),
-            (true, none, None),
+            (true, empty, None),
         ];
-        let short = asked.map(|(cells_read, carries, starts_stopped)| {
+        let short = lacking.map(|(cells_read, carries, starts_stopped)| {
             let signs = Signs {
                 starts_stopped,
                 cells_read,

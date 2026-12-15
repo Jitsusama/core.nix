@@ -1131,6 +1131,11 @@ mod tests {
              and nothing ill is not all well"
         );
         inputs.stood = stood;
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "and said again, all is well again"
+        );
         let receptors = inputs.measured.receptors.take();
         assert_eq!(
             fact(&inputs),
