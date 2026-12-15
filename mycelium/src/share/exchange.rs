@@ -16259,6 +16259,7 @@ mod tests {
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
+    mod emptied_then_written;
     mod ended_unread;
     mod made_here;
     mod made_here_aside;
