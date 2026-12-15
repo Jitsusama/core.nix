@@ -7,7 +7,10 @@
   a frame by its own box, a table that scrolls sideways measured by what scrolls it, a table
   short of the column on a phone, the lone last card of a row marked up as a list or of one
   whose cards don't start level, a row set inline, and what a sheet, a box that clips or one
-  with no box of its own wraps; it passes
+  with no box of its own wraps, a note, a section's own head and a floated drawing among the
+  page's words, and a centred line or a rule off the column's axis; it holds the column to
+  where most of the page's letters are set, or most of its drawings where it has no words; it
+  passes
   a page whose every block is on the column, a phone's where the column is the window, a
   drawing or a rule across the whole window, a frame on the column on a phone, words centred on
   the column's axis, a band across the window

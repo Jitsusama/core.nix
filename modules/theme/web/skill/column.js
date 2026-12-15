@@ -66,18 +66,24 @@
     );
   };
 
-  // What frames the page, what a reader opens over it and what is set
-  // out of the page's flow hold no block of its column. A box with no box
-  // of its own (display: contents) flows as what it holds does.
-  const framing = "header, nav, footer, dialog, aside, figcaption, template, script, style";
+  // What a reader opens over the page, a caption, what draws nothing and
+  // what is placed out of the page's flow hold no block of its column,
+  // wherever they stand. A head, a nav and a foot hold none where they
+  // frame the whole page: in main itself, or in a box that holds most of
+  // its letters. Among the page's words each is a block like any other,
+  // as a note set aside and a floated figure are: no tag frees a block
+  // from the column. A box with no box of its own (display: contents)
+  // flows as what it holds does.
+  const apart = "dialog, figcaption, template, script, style";
+  const furniture = "header, nav, footer";
   const words = "p, ul, ol, dl, pre, blockquote, hr, details, h1, h2, h3, h4, h5, h6";
   const lists = "ul, ol, dl";
   const pictures = "img, svg, picture, video, canvas, iframe, object";
   const flows = (element) => {
     const style = look(element);
-    const out = ["absolute", "fixed"].includes(style.position) || style.float !== "none";
+    const out = ["absolute", "fixed"].includes(style.position);
     const drawn = shown(element) || style.display === "contents";
-    return drawn && !out && !element.matches(framing);
+    return drawn && !out && !element.matches(apart);
   };
   // The lines a grid's or a flex box's children sit on, each the children
   // that stand beside one another, wherever each starts: cards of unlike
@@ -118,14 +124,16 @@
   const bleeds = (box) => box.left <= slack && box.left + box.width >= across - slack;
   const letters = (element) => element.textContent.trim().length;
   const sheet = (element) => letters(element) * 2 > letters(main);
-  const walk = (parent) => {
+  const walk = (parent, framesThePage) => {
     for (const child of [...parent.children].filter(flows)) {
       const box = laid(child);
       const style = look(child);
       const block = (kind) => blocks.push({ element: child, kind, box });
       const scrolling = scrolls(child, style);
-      if (style.display === "contents") {
-        walk(child);
+      if (framesThePage && child.matches(furniture)) {
+        // The page's own head, nav or foot.
+      } else if (style.display === "contents") {
+        walk(child, framesThePage);
       } else if (child.matches(pictures)) {
         if (box.width >= least && box.height >= least) {
           block("a drawing");
@@ -148,11 +156,11 @@
       } else if (framed(child) && !bleeds(box) && !sheet(child)) {
         block("a frame");
       } else {
-        walk(child);
+        walk(child, framesThePage && sheet(child));
       }
     }
   };
-  walk(main);
+  walk(main, true);
 
   // The column is where most of the page's words are set, by their
   // letters; a page of drawings alone has the one most of them share.

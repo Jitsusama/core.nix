@@ -16,7 +16,9 @@ up as a list, a row whose cards don't start level, a row set inline, a
 sheet, a box that clips and one with no box of its own round the whole
 page, a main with nothing to measure, and a phone, where a frame on the
 column was looked into and a table short of it passed as the window's
-own. The probe's text comes from WEB_SKILL,
+own; a note, a head or a floated drawing among the page's words, each
+freed by its tag alone; and how the column is chosen, held by no case.
+The probe's text comes from WEB_SKILL,
 as the check running this sets it, and its browser and tab from
 probe_browser.py, loaded as a plugin.
 """
@@ -216,10 +218,58 @@ def test_blocks_inside_a_plain_box_are_the_pages_own(desk: Page) -> None:
 def test_what_frames_the_page_is_no_block_of_its_column(desk: Page) -> None:
     """A head, a foot, a caption and a part set out of the flow are left alone."""
     head = f'<header style="max-inline-size: 900px"><p>{CARD}</p></header>'
-    under = f'<figcaption style="max-inline-size: 300px">{CARD}</figcaption>'
+    foot = f'<footer><p style="max-inline-size: 300px">{CARD}</p></footer>'
+    under = f'<figcaption><p style="max-inline-size: 300px">{CARD}</p></figcaption>'
     caption = f"<figure>{drawing('100%')}{under}</figure>"
     aside = f'<p style="position: absolute; inline-size: 200px">{CARD}</p>'
-    assert read(desk, f"{head}<p>{WORDS}</p>{caption}{aside}") == []
+    assert read(desk, f"{head}<p>{WORDS}</p>{caption}{aside}{foot}") == []
+
+
+def test_a_note_or_a_head_inside_the_pages_words_is_a_block_of_the_page(desk: Page) -> None:
+    """No tag frees a block from the column: only what frames the whole page is left alone."""
+    narrow = f'<p style="max-inline-size: 400px">{CARD}</p>'
+    body = f"<section><p>{WORDS}</p><p>{WORDS}</p></section>"
+    for inside in (f"<aside>{narrow}</aside>", f"<section><header>{narrow}</header></section>"):
+        found = read(desk, body + inside)
+        assert len(found) == 1, found
+        assert found[0].startswith('words ("The reviewer asks'), found
+
+
+def test_a_floated_drawing_is_a_block_of_the_page(desk: Page) -> None:
+    """A drawing floated beside the words is narrower than they are, and is named."""
+    floated = f'<figure style="float: left; margin: 0">{drawing("300px")}</figure>'
+    found = read(desk, f"<p>{WORDS}</p>{floated}<p>{WORDS}</p>")
+    assert len(found) == 1, found
+    assert found[0].startswith('a drawing ("svg") is 300 px wide'), found
+
+
+def test_the_column_is_where_most_of_the_pages_letters_are_set(desk: Page) -> None:
+    """Neither the first block nor the most blocks: one long paragraph outweighs three short."""
+    narrow = f'<p style="max-inline-size: 400px">{CARD}</p>'
+    for body in (f"{narrow}<p>{WORDS}</p><p>{WORDS}</p>", f"{narrow * 3}<p>{WORDS}</p>"):
+        found = read(desk, body)
+        assert len(found) == 1, found
+        assert found[0].startswith('words ("The reviewer asks'), found
+        assert ON_THE_COLUMN in found[0], found
+
+
+def test_a_page_of_drawings_alone_has_the_column_most_of_them_share(desk: Page) -> None:
+    """With no words to weigh, two drawings on one line outvote a third on another."""
+    found = read(desk, f"{drawing('100%')}{drawing('100%')}{drawing('400px')}")
+    assert len(found) == 1, found
+    assert found[0].startswith('a drawing ("svg") is 400 px wide'), found
+    assert ON_THE_COLUMN in found[0], found
+
+
+def test_a_centred_line_or_a_rule_off_the_columns_axis_is_named(desk: Page) -> None:
+    """Set centred in a box that begins at the column's left, a line has an axis of its own."""
+    lead = '<p style="max-inline-size: 400px; text-align: center">What does it cost to hold?</p>'
+    rule = '<hr style="max-inline-size: 120px; margin-inline: 0 auto">'
+    found = read(desk, f"<p>{WORDS}</p><div>{lead}{rule}</div><p>{WORDS}</p>")
+    assert [line.split(" is ")[0] for line in found] == [
+        'words ("What does it cost to hold?")',
+        'words ("hr")',
+    ], found
 
 
 def test_a_row_that_fills_and_a_row_of_unlike_things_pass(desk: Page) -> None:
