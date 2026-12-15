@@ -23,7 +23,7 @@ const ROOM = diskOf("/world/world.git/objects", "/world/trees");
 
 describe("what a pi-carry says its arrival takes", () => {
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line", () => {
-		expect(takesSaid(ROOM)).toBe('{"takes":1,"roomTrees":true}');
+		expect(takesSaid(ROOM)).toBe('{"takes":1,"roomTrees":true,"wants":true}');
 	});
 
 	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
@@ -36,10 +36,10 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(
-			'{"takes":1,"roomTrees":false}',
+			'{"takes":1,"roomTrees":false,"wants":true}',
 		);
 		expect(takesSaid(diskOf()), "neither mark").toBe(
-			'{"takes":1,"roomTrees":false}',
+			'{"takes":1,"roomTrees":false,"wants":true}',
 		);
 	});
 });

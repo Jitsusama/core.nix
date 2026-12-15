@@ -13,15 +13,19 @@
  * (room-takes.ts).
  *
  * The line is JSON: `takes`, the number 1, the shape this reader
- * knows; and `roomTrees`, whether an arrival here makes a tree in a
- * room's shared trees, which it does only on a room's disk. Whatever
- * else it holds is passed over, so a later pi-carry may say more. A
- * reader vouches for nothing it can't read: a word of another number,
- * one that is no such line, and one longer than any pi-carry prints
- * are none that says such a tree is made. They are told apart from
- * the word a node writes for a room that declared none
- * ({@link UNSAID}), and from an empty line, since what mends them
- * lies with whatever wrote the word and not in the room's
+ * knows; `roomTrees`, whether an arrival here makes a tree in a
+ * room's shared trees, which it does only on a room's disk; and
+ * `wants`, that an arrival here lays again what the session it
+ * brings had standing to its person, a question or a block
+ * (arrived-wants.ts). Whatever picks a machine for a session with
+ * one standing reads that key, since a pi-carry older than the key
+ * says none. Whatever else the line holds is passed over, so a later
+ * pi-carry may say more. A reader vouches for nothing it can't read:
+ * a word of another number, one that is no such line, and one longer
+ * than any pi-carry prints are none that says such a tree is made.
+ * They are told apart from the word a node writes for a room that
+ * declared none ({@link UNSAID}), and from an empty line, since what
+ * mends them lies with whatever wrote the word and not in the room's
  * declaration.
  *
  * The line is the room's own claim, checked against nothing. Whatever
@@ -54,6 +58,7 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 	return JSON.stringify({
 		takes: 1,
 		roomTrees: roomShared(disk) !== undefined,
+		wants: true,
 	});
 }
 
