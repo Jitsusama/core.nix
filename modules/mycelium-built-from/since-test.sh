@@ -152,13 +152,15 @@ status=0
 
 # The line's folder is its own: one that is a link, another account's
 # or shared by a sticky mark is refused as it stands, its mode and what
-# it holds left alone.
+# it holds left alone, and each refusal ends on what its asker does.
+mend="name a FILE in a folder this account made for it"
 ln -s "$here/state" "$here/linked"
 printf '%s 1700000000\n' "$one" > "$file"
 if "$since" "$other" "$here/linked/since" 2> "$here/said"; then
   fail "a folder that is a link passed"
 fi
 grep -q "is a link" "$here/said" || fail "a folder that is a link wasn't said so"
+grep -q ": $mend\$" "$here/said" || fail "a folder that is a link didn't end on the mend"
 holds "$one 1700000000" "a folder that is a link had its line written"
 mkdir "$here/shared"
 chmod 1777 "$here/shared"
@@ -167,12 +169,14 @@ if "$since" "$one" "$here/shared/since" 2> "$here/said"; then
   fail "a folder shared by a sticky mark passed"
 fi
 grep -q "sticky mark" "$here/said" || fail "a shared folder wasn't said so"
+grep -q ": $mend\$" "$here/said" || fail "a shared folder didn't end on the mend"
 of_mode "$here/shared" 1777
 holding "$here/shared" "a shared folder was cleared or written in" 1
 if "$since" "$one" /nix/store/since 2> "$here/said"; then
   fail "another account's folder passed"
 fi
 grep -q "another account's" "$here/said" || fail "another account's folder wasn't said so"
+grep -q ": $mend\$" "$here/said" || fail "another account's folder didn't end on the mend"
 
 # A folder standing where the line should fails the run and takes
 # nothing in.
