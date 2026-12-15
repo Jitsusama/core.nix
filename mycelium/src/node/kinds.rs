@@ -9,12 +9,12 @@ use crate::{feed, forage, murmur, receptor, unanswered, words};
 
 use super::{
     BUILDER, EVENT, SESSION_LIVE, arrangements, bidding, cell, ended, formed, hub, hyphae, network,
-    sensing, team, tie, woven,
+    sensing, starts, team, tie, woven,
 };
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 26] = [
+pub const HOLDS: [&str; 27] = [
     "session",
     "machine",
     "message",
@@ -41,6 +41,7 @@ pub const HOLDS: [&str; 26] = [
     hyphae::KIND,
     ended::every::KIND,
     ended::gone::KIND,
+    starts::KIND,
 ];
 
 /// Each of those kinds with the fields of its records that move
@@ -73,6 +74,7 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         hyphae,
         ends,
         gone,
+        starts,
     ] = HOLDS.map(str::to_owned);
     BTreeMap::from([
         (
@@ -134,5 +136,6 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         (hyphae, hyphae::LIVE.to_vec()),
         (ends, ended::every::LIVE.to_vec()),
         (gone, ended::gone::LIVE.to_vec()),
+        (starts, starts::LIVE.to_vec()),
     ])
 }

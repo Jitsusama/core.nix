@@ -18,16 +18,14 @@ const LEFT_KEY: &str = "start:tern/h-left";
 /// What the `start` kind lists of `starts`, each record by its key.
 /// The one place these tests ask it.
 fn listed(starts: &Starts) -> BTreeMap<String, Value> {
-    _ = starts;
-    todo!()
+    starts.records()
 }
 
 /// What tells the kind's watchers of `starts`, as one that has heard
 /// all that was told so far holds it. The one place these tests ask
 /// it.
 fn watching(starts: &Starts) -> watch::Receiver<u64> {
-    _ = starts;
-    todo!()
+    starts.told()
 }
 
 /// Whether `watch` was told since it was last asked, which this

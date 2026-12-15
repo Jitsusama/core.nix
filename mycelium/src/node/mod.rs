@@ -7495,6 +7495,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             woven::KIND => return Some(self.woven_records()),
             hyphae::KIND => return Some(self.hyphae.records()),
             sensing::KIND => Some(self.sensing.records()),
+            starts::KIND => Some(self.starts.records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
             _ => self.served.shown(kind),
@@ -7573,6 +7574,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A quest comes, goes or changes in the store, as a look at it
             // finds.
             hyphae::KIND => Some(self.hyphae.told()),
+            // A start that began a hold is kept, says how its hold ended
+            // or is let go, as the book is told.
+            starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
     }
