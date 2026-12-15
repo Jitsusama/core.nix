@@ -1078,5 +1078,23 @@
       }
     ]
   },
-  "now": 1700000000
+  "now": 1700000000,
+  "silent": [
+    {
+      "concern": "unanswered",
+      "device": "switch",
+      "key": "concern:unanswered:switch",
+      "kind": "concern",
+      "rank": 0,
+      "says": "The switch hasn't answered for 5 d 8 h; its pages can stop while it still switches, and turning it off and on at its plug mends that."
+    },
+    {
+      "concern": "unanswered",
+      "device": "switch",
+      "key": "concern:unanswered:switch",
+      "kind": "concern",
+      "rank": 0,
+      "says": "The switch hasn't answered for 2 h; eero lists its hardware address at 192.168.4.9, not at 192.168.4.2, the one its reader is set to read, though any box may claim it."
+    }
+  ]
 }

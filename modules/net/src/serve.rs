@@ -272,7 +272,7 @@ mod tests {
     use super::*;
 
     use crate::model::{Device, Role};
-    use crate::sources::eero;
+    use crate::sources::{eero, switch};
 
     fn network() -> Network {
         let text = include_str!("../tests/network.json");
@@ -290,6 +290,44 @@ mod tests {
     /// test that holds it is left unrun without `--include-ignored`, so
     /// `NET_BLESS=1 cargo test` alone runs none of it and writes nothing.
     const BLESS: &str = "NET_BLESS=1 cargo test -- --include-ignored";
+
+    /// Both ways net says a switch its reader says silent, as records of
+    /// the house's minute alone: five days and eight hours on, mended at its
+    /// plug, and two hours on with eero listing the house's own switch at
+    /// another address than its reader's. No round of the house says either,
+    /// since only collecting a reader's report does, so the page reads its
+    /// words from here rather than a copy of its own.
+    fn said_silent(network: &Network) -> Value {
+        let now = network.collected_at;
+        let report = |since: u64, hardware: Option<&str>| switch::Report {
+            schema: switch::SCHEMA.into(),
+            read_at: now,
+            state: SourceState::Unreachable,
+            reason: Some(format!(
+                "its System Info page {}: it timed out",
+                switch::NO_ANSWER
+            )),
+            status: None,
+            answered_at: None,
+            since: Some(since),
+            hardware: hardware.map(str::to_owned),
+            address: Some("192.168.4.2".into()),
+        };
+        let forms = [
+            report(now - 460_800, None),
+            report(now - 7_200, Some("00:00:5e:00:53:40")),
+        ];
+        let said = forms.iter().flat_map(|form| {
+            let concerns = switch::unanswered(Some(form), true, &network.devices, now);
+            let alone = Network {
+                concerns: concerns.into_iter().collect(),
+                ..network.clone()
+            };
+            let told = records(&alone).into_iter();
+            told.filter(|record| record["kind"] == "concern")
+        });
+        json!(said.collect::<Vec<_>>())
+    }
 
     /// Each record of `kind` the page's made-up house holds, read back as
     /// the model's own.
@@ -388,7 +426,8 @@ mod tests {
     /// its links don't give, or a sentence it doesn't write. Beside them,
     /// under `before_eero`, is what the round before eero's daemon has
     /// written its record tells otherwise, so the page is tried on that
-    /// minute's house as net serves it too. After a change
+    /// minute's house as net serves it too, and under `silent` both ways
+    /// net says a silent switch (`said_silent`). After a change
     /// to the house's devices, links, sources or internet, or to what net
     /// tells, `NET_BLESS=1 cargo test -- --include-ignored` writes the rest
     /// of the house anew; read the diff before committing it. They're
@@ -417,6 +456,7 @@ mod tests {
         }
         let whole = records(&network);
         let otherwise = told_otherwise(&whole, &records(&before_eero(&network)));
+        let silent = said_silent(&network);
         let mut served: BTreeMap<String, Vec<Value>> = BTreeMap::new();
         for record in whole {
             let kind = record["kind"].as_str().expect("a record says its kind");
@@ -425,6 +465,7 @@ mod tests {
         if std::env::var_os("NET_BLESS").is_some() {
             house["kinds"] = json!(served);
             house["before_eero"] = otherwise.clone();
+            house["silent"] = silent.clone();
             let text = serde_json::to_string_pretty(&house).expect("it writes") + "\n";
             std::fs::write(&file, text).expect("the page's house is written");
         }
@@ -452,6 +493,10 @@ mod tests {
             house["before_eero"], otherwise,
             "the house's round before eero has written isn't as net would tell it; \
              {BLESS} if that's meant"
+        );
+        assert_eq!(
+            house["silent"], silent,
+            "the house's silent switch isn't as net would say it; {BLESS} if that's meant"
         );
     }
 
