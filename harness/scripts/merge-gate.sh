@@ -27,7 +27,9 @@
 # file deleted whole each passed every gate, since a run that still
 # passes says nothing of a check that stopped running. Beside the counts
 # main's copy of one more rule holds the type check's settings, which a
-# head could loosen and so pass the check it loosened. Then it hands
+# head could loosen and so pass the check it loosened, and another holds
+# Biome's config the same way: the lint rules it turns off are a list
+# that only shrinks. Then it hands
 # the commit to lent-check-gate.sh beside it, which runs the type check,
 # knip, changed tests and load check at that commit, and that to
 # host-gate.sh, which runs the whole of test:host for anything pi hosts
@@ -88,13 +90,14 @@ gate_pass_begun merge-gate "$sha"
 biome="$PWD/node_modules/.bin/biome"
 vitest="$PWD/node_modules/.bin/vitest"
 # The rules whose counts only fall, each with its shrink-only list and how
-# the rule reads the list's lines: whole, a path each, or a path and its
-# count.
+# the rule reads the list's lines: whole, a path or a rule turned off
+# each, or a path and its count.
 code=tests/package/code
 rules=(
   "$code/every-long-file-says-why.test.ts $code/long-files-waiting.txt whole"
   "$code/linters-stay-on.test.ts $code/suppressions-waiting.txt counted"
   "$code/tests-stay-on.test.ts $code/skips-waiting.txt counted"
+  "$code/lint-rules-stay-on.test.ts $code/lint-rules-off.txt whole"
 )
 # The rules that hold what is set rather than a count, so have no list:
 # main's copy of each judges the merged tree all the same.
@@ -417,8 +420,9 @@ if [[ ${#judged[@]} -gt 0 ]]; then
   echo "merge-gate: Biome passes the ${#judged[@]} file(s) it judges at $sha"
 
   # A head judges itself by its own config, as pnpm lint at the head would,
-  # so a change that loosens a rule passes its own check. It may mean to,
-  # so it isn't refused, but the files main's config would fault are
+  # so a change that loosens a rule passes its own check. The rule that
+  # holds the lint rules refuses that further on, by the config alone;
+  # here the files main's config would fault are
   # named, for whoever merges to see what the change lets through. Main's
   # own config is read, not the merge-base's, so a rule main tightened
   # since the cut counts and one it loosened isn't blamed on the change.
@@ -447,11 +451,11 @@ if [[ ${#judged[@]} -gt 0 ]]; then
       if names_any "$(< "$scratch/before.said")" "${others[@]}"; then
         echo "merge-gate: $sha changes Biome's config, and main's config faults what it lets through:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes, said here." >&2
+        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       else
         echo "merge-gate: $sha changes Biome's config, and Biome couldn't judge its files by main's config:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so what the change lets through goes unnamed; that passes, said here." >&2
+        echo "merge-gate: so what the change lets through goes unnamed; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       fi
     fi
   fi
@@ -460,11 +464,13 @@ fi
 # judges as main has it, and main's config passes those, so nothing it
 # lets through can be named yet: a later change brings that, and passes by
 # the rule this one loosened. So the config it changes is named, for
-# whoever merges. pnpm lint judges more kinds of file than the gate does,
+# whoever merges, and the rule that holds the lint rules judges a
+# config further on: a plugin's own file and a rule's options it leaves
+# to whoever reads the change. pnpm lint judges more kinds of file than the gate does,
 # so the notice speaks only for the gate's.
 if [[ $config_changed == 1 && ${#others[@]} -eq 0 ]]; then
   mapfile -d '' -t configs_changed < "$scratch/changed-configs"
-  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes, said here:" >&2
+  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes here, and the rule that holds the lint rules judges a config after, though neither a plugin's own file nor a rule's options:" >&2
   # printf %q escapes control characters but not the bidi ones, so the
   # names go through shown too.
   printf '  %q\n' "${configs_changed[@]}" | shown >&2
