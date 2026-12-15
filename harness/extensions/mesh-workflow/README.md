@@ -149,7 +149,18 @@ Pieces, so a change to one piece touches that piece's note.
   hour and today. A message ties its sender to each peer its
   `to` names and to the one it answers; one only to groups ties
   no one. With no node, or one before ties, it says nothing of
-  them. A bare name joins a peer's
+  them. It ends on whether a person is behind this session, as
+  the harness reads it, and what says so: a line of theirs in
+  its log, its node's word that they asked its start, or the
+  word of the cell that asked it, which goes one start and no
+  further (`tools/behind.ts`), on a line of its own that opens
+  `Person behind:`. It is one thing an act in their name is
+  judged by, and no proof of who asked or word of what they
+  asked for. It asks the node once a call at the most, bounded
+  at three seconds, and not at all where the log holds a line
+  of theirs, the node has said yes before, or a pi host runs
+  the session.
+  A bare name joins a peer's
   home group when some peer goes by it, and a named group
   otherwise; joining a group nobody is in makes it. A join
   answers with the group's last ten messages, a line each, so

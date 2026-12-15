@@ -65,6 +65,7 @@ import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
 import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
+import { behindSaid } from "./tools/behind.ts";
 import { end } from "./tools/end.ts";
 import {
 	groupsText,
@@ -730,15 +731,19 @@ export function registerTools(
 		name: "mesh_groups",
 		label: "Mesh",
 		description:
-			"List the peers on the mesh and what each works on, the groups, who is in each, and which this peer is in, the leases peers hold (what each is changing, answering, holding or waiting on, and the heavy work it runs or waits its turn for in the machine's queue), and the peers this one is tied to by who has talked with whom in the last day, strongest first.",
+			"List the peers on the mesh and what each works on, the groups, who is in each, and which this peer is in, the leases peers hold (what each is changing, answering, holding or waiting on, and the heavy work it runs or waits its turn for in the machine's queue), and the peers this one is tied to by who has talked with whom in the last day, strongest first. It ends on whether a person is behind this session, as the harness reads it, and what says so.",
 		parameters: Type.Object({}),
-		execute: using(async (at) => {
-			const [census, ties] = await Promise.all([peers(at), at.ties?.()]);
+		execute: using(async (at, _params: unknown, ctx) => {
+			const [census, ties, behind] = await Promise.all([
+				peers(at),
+				at.ties?.(),
+				behindSaid(ctx),
+			]);
 			// A presence says its strings as it likes; listed, each keeps to
 			// its own line.
 			const standing = listable(census);
 			return answer(
-				`${groupsText(standing, at.peer, census.present)}${refusedSection(standing.present, at.presences.refusal)}${peersText(standing.present, at.peer, Date.now(), standing.resuming)}${leasesText(at.board.all(), standing.present, Date.now(), at.queue?.())}${tiesText(ties, standing.present)}`,
+				`${groupsText(standing, at.peer, census.present)}${refusedSection(standing.present, at.presences.refusal)}${peersText(standing.present, at.peer, Date.now(), standing.resuming)}${leasesText(at.board.all(), standing.present, Date.now(), at.queue?.())}${tiesText(ties, standing.present)}${behind}`,
 				{ groups: at.peer.groups },
 			);
 		}),
