@@ -25,7 +25,7 @@ use super::{Shared, asker};
 use crate::link::starts as link;
 use crate::record::bidding::Bidding;
 use crate::store::Store;
-use crate::wire::{Bid, Reply, Response, Sprout};
+use crate::wire::{Bid, Reply, Request, Response, Sprout};
 
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
@@ -70,6 +70,17 @@ pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Ar
 }
 
 impl<S: Store> Shared<S> {
+    /// Answers what the person asks at a surface of a post in their
+    /// name: a bid ([`Self::bid_asked`]) or an arranging
+    /// ([`Self::arrange_asked`]).
+    pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
+        match asked {
+            Request::Bid(bid) => self.bid_asked(bid).await,
+            Request::Arrange(arranged) => self.arrange_asked(arranged).await,
+            _ => Err("only a bid and an arranging are answered so".to_owned()),
+        }
+    }
+
     /// Keeps what the person bids on a change as `asked` says it, and
     /// answers the bidding as kept. Refused, nothing kept, where the
     /// person's own login doesn't ask it, where the surface it names
