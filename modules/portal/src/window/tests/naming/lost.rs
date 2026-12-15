@@ -212,6 +212,12 @@ fn a_join_being_made_again_is_left_for_another_buffer_as_any_is() {
     its_join_is_lost(&mut opened, "Rooms Link to Rooms");
     runs(&mut opened, "b 1");
     asked_for_and_shown(&mut opened, "GATE01");
+    // What he types there at once is the gate's: the wait he left
+    // is none of its, though the window has yet to look at it.
+    opened.type_in("ix");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let unsent = said.first().is_some_and(|first| first == "nothing sent");
+    assert!(!unsent, "a key to the cell he went to went nowhere");
     let later = Instant::now() + Duration::from_secs(60);
     let ended = woken_at(&mut opened, later);
     assert_eq!(ended, None, "a wait he left ended the window");
