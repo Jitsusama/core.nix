@@ -9,6 +9,14 @@
 //! the first way it came: here a piece read as on his machine too soon
 //! is a landing read as seen, and a session's run dropped from the card.
 //!
+//! Two ways it can still read too soon are known and left. A merge
+//! reads as reached from the first update that built it, whatever came
+//! after: update-to-main writes no ending for a rollback by hand, so a
+//! machine rolled back behind a merge reads as holding it still. And
+//! his install's moves are found by pi-packages' name in the account's
+//! journal, which any program of his can write under, as the days'
+//! count finds them.
+//!
 //! The hour reads no journal for its mains, since ten days of the two
 //! journals filled its memory (`axes/repository.rs`). These are read one
 //! after the other, each once and within [`READ_WITHIN`], from no
@@ -17,6 +25,8 @@
 //! takes of the hour's memory on the laptop hasn't been measured.
 
 use std::collections::BTreeSet;
+use std::io;
+use std::process::Stdio;
 use std::time::Duration;
 
 use super::mirror::{self, IN_CORE};
@@ -32,9 +42,24 @@ use crate::watch::down::ended;
 /// an hour on.
 const READ_WITHIN: Duration = Duration::from_secs(60);
 
-/// Where journalctl's own word of a read that failed is: it writes it
-/// to the hour's journal itself, so it isn't read here to be said again.
-const WHY: &[u8] = b"it says why itself, in the line before this";
+/// What a run of journalctl gave: the code it exited with, none where a
+/// signal ended it, and what it wrote; or why it couldn't be run, or
+/// that it was stopped at its deadline.
+pub type Ended = io::Result<(Option<i32>, String)>;
+
+/// journalctl run with `asked`, stopped after [`READ_WITHIN`], for the
+/// hour: its own complaints go to the hour's journal as it says them.
+pub fn aloud(asked: &[&str]) -> Ended {
+    ended("journalctl", asked, READ_WITHIN, Stdio::inherit())
+}
+
+/// journalctl run with `asked`, stopped after [`READ_WITHIN`], for a
+/// look someone typed: its own complaints are dropped, since the look's
+/// stderr holds only what the look says, and under JSON only an error
+/// as JSON. A read that failed is still said, by its code.
+pub fn quietly(asked: &[&str]) -> Ended {
+    ended("journalctl", asked, READ_WITHIN, Stdio::null())
+}
 
 /// What says when a merge of core's main reached the laptop.
 #[derive(Debug, Default)]
@@ -47,65 +72,67 @@ pub struct Reach {
     pub(crate) moves: Vec<Look>,
 }
 
-/// What journalctl answers to `asked` within [`READ_WITHIN`], by `run`,
-/// which runs it and gives the code it exited with and what it wrote:
-/// no line where its match found none, which it says by a failure's
-/// code, and why where it didn't read, as the tick tells the two
-/// ([`answered`]). Its own complaints go to cadence's journal as it
-/// says them.
-fn journal(
-    asked: &[&str],
-    run: impl FnOnce(&[&str]) -> std::io::Result<(Option<i32>, String)>,
-) -> Result<String, String> {
-    let (code, said) = run(asked).map_err(|error| error.to_string())?;
+/// What journalctl answers to `asked`, by `run`, which runs it: no line
+/// where its match found none, which it says by a failure's code, and
+/// why where it didn't read, as the tick tells the two ([`answered`]).
+/// Its own word of a failure isn't read here: where `run` lets it
+/// through, it stands in the hour's journal beside this one.
+fn journal(asked: &[&str], run: impl FnOnce(&[&str]) -> Ended) -> Result<String, String> {
+    let (code, said) = run(asked).map_err(|error| match error.kind() {
+        io::ErrorKind::TimedOut => error.to_string(),
+        _ => format!("journalctl couldn't be run: {error}"),
+    })?;
     let asked: Vec<String> = asked.iter().map(|one| (*one).to_owned()).collect();
-    answered(&asked, code, said.as_bytes(), WHY)
+    answered(&asked, code, said.as_bytes(), b"")
+        .map_err(|why| why.trim_end_matches([':', ' ']).to_owned())
 }
 
-/// journalctl run with `asked`, stopped after [`READ_WITHIN`].
-fn within(asked: &[&str]) -> std::io::Result<(Option<i32>, String)> {
-    ended("journalctl", asked, READ_WITHIN)
-}
-
-/// The looks `journal` holds as `read` reads them; none, said why, where
-/// it wasn't read. One read that holds no line is said by nothing.
+/// The looks `journal` holds as `read` reads them, or why it wasn't
+/// read. One read that holds no line is said by nothing.
 fn looks(
     what: &str,
     journal: Result<String, String>,
     read: impl Fn(&str) -> Vec<Look>,
-) -> Vec<Look> {
-    match journal {
-        Ok(journal) => read(&journal),
-        Err(error) => {
-            eprintln!(
-                "cadence: {what} wasn't read, so no landing that waits on it is read as seen \
-                 this hour: {error}"
-            );
-            Vec::new()
-        }
-    }
+) -> Result<Vec<Look>, String> {
+    journal.map(|journal| read(&journal)).map_err(|error| {
+        format!("{what} wasn't read, so no landing that waits on it is read as seen: {error}")
+    })
 }
 
 impl Reach {
     /// Reads from the machine each update and each move of his install
     /// since `since`, in seconds, to be asked of the commits of `main`,
-    /// newest first. Nothing is fetched, and a journal that doesn't read
-    /// holds nothing, so none of what waits on it reads as reached.
+    /// newest first, with why each journal that didn't read didn't.
+    /// `run` runs journalctl with the arguments given ([`aloud`] or
+    /// [`quietly`]). Nothing is fetched, and a journal that doesn't
+    /// read holds nothing, so none of what waits on it reads as
+    /// reached.
     #[must_use]
-    pub fn read(main: Vec<String>, since: i64) -> Self {
-        Reach {
+    pub fn read(
+        main: Vec<String>,
+        since: i64,
+        run: impl Fn(&[&str]) -> Ended,
+    ) -> (Self, Vec<String>) {
+        let updates = looks(
+            "update-to-main's journal",
+            updates_since(since, |asked| journal(asked, &run)),
+            records::parse_looks,
+        );
+        let moves = looks(
+            "pi-packages' journal of his install's moves",
+            mirror::moved_since(since, |asked| journal(asked, &run)),
+            mirror::moves,
+        );
+        let unread = [&updates, &moves]
+            .into_iter()
+            .filter_map(|read| read.as_ref().err().cloned())
+            .collect();
+        let reach = Reach {
             main,
-            updates: looks(
-                "update-to-main's journal",
-                updates_since(since, |asked| journal(asked, within)),
-                records::parse_looks,
-            ),
-            moves: looks(
-                "pi-packages' journal of his install's moves",
-                mirror::moved_since(since, |asked| journal(asked, within)),
-                mirror::moves,
-            ),
-        }
+            updates: updates.unwrap_or_default(),
+            moves: moves.unwrap_or_default(),
+        };
+        (reach, unread)
     }
 
     /// When the merge `sha` of core's main, which moved `files`, reached
@@ -172,11 +199,57 @@ mod tests {
     }
 
     #[test]
+    fn each_journal_is_read_by_its_own_reader_and_one_that_didnt_read_is_said() {
+        // Each journal as journalctl writes it: an update that built a
+        // core at 5000, and his install's move at 6000.
+        let both = |asked: &[&str]| -> Ended {
+            let said = if asked.contains(&"update-to-main.service") {
+                r#"5000.0 host update[1]: {"step":"done","followed":{"core":"aaaa"}}"#
+            } else {
+                "6000.5 host pi-packages[7]: agentic-harness.pi: moved from 1111111 to 2222222"
+            };
+            Ok((Some(0), format!("{said}\n")))
+        };
+        let held = |looks: &[Look]| -> Vec<(i64, String)> {
+            looks.iter().map(|one| (one.at, one.core.clone())).collect()
+        };
+        let (reach, unread) = Reach::read(main(2), 100, both);
+        assert_eq!(
+            (held(&reach.updates), held(&reach.moves), unread.len()),
+            (
+                vec![(5000, "aaaa".to_owned())],
+                vec![(6000, "2222222".to_owned())],
+                0
+            ),
+            "a journal wasn't read by its own reader, or one that read was said unread"
+        );
+        assert_eq!(reach.main, main(2), "main's commits weren't kept to ask of");
+        let (reach, unread) = Reach::read(main(2), 100, |asked| {
+            if asked.contains(&"--user") {
+                Ok((Some(1), String::new()))
+            } else {
+                both(asked)
+            }
+        });
+        assert_eq!(
+            (reach.updates.len(), reach.moves.len(), unread),
+            (
+                1,
+                0,
+                vec![
+                    "pi-packages' journal of his install's moves wasn't read, so no landing \
+                     that waits on it is read as seen: journalctl exited 1"
+                        .to_owned()
+                ]
+            ),
+            "a journal that didn't read held a look, took the other with it, or wasn't said"
+        );
+    }
+
+    #[test]
     fn a_journal_whose_match_found_none_is_no_line_and_one_unread_says_why() {
         let run = |code: Option<i32>, said: &'static str| {
-            move |_: &[&str]| -> std::io::Result<(Option<i32>, String)> {
-                Ok((code, said.to_owned()))
-            }
+            move |_: &[&str]| -> Ended { Ok((code, said.to_owned())) }
         };
         // Each journal as the hour asks for it, from 100 seconds on.
         let asks = [
@@ -201,9 +274,20 @@ mod tests {
             "a journal's lines weren't read, or one whose match found none was unread"
         );
         let failed = moved(Some(1), "");
+        assert_eq!(
+            failed,
+            Err("journalctl exited 1".to_owned()),
+            "a journal that didn't read was read as holding no line, or didn't say how it \
+             ended and no more, its own word being journalctl's to say"
+        );
+        let absent = journal(&["--grep=a"], |_| {
+            Err(std::io::Error::from(std::io::ErrorKind::NotFound))
+        });
         assert!(
-            failed.as_ref().is_err_and(|why| why.contains("exited 1")),
-            "a journal that didn't read was read as holding no line: {failed:?}"
+            absent
+                .as_ref()
+                .is_err_and(|why| why.starts_with("journalctl couldn't be run: ")),
+            "a journalctl that couldn't be run didn't say that it couldn't: {absent:?}"
         );
         let stopped = journal(&["--grep=a"], |_| {
             Err(std::io::Error::new(
@@ -216,9 +300,14 @@ mod tests {
             Err("journalctl took over 60s".to_owned()),
             "a journal stopped at its deadline didn't say so"
         );
-        assert!(
-            looks("a journal", stopped, mirror::moves).is_empty(),
-            "a journal that didn't read held a look"
+        assert_eq!(
+            looks("a journal", stopped, mirror::moves),
+            Err(
+                "a journal wasn't read, so no landing that waits on it is read as seen: \
+                 journalctl took over 60s"
+                    .to_owned()
+            ),
+            "a journal that didn't read held a look, or didn't say what that leaves unseen"
         );
     }
 

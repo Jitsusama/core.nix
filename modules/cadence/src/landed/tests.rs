@@ -12,6 +12,7 @@ fn knowing<'a>(landed: &'a [Landing], known: &pieces::Known) -> Answer<'a> {
     Answer {
         runs: pieces::rows(landed, known),
         unsaid: to_see::unsaid_by(landed),
+        unread: &[],
         landed,
         now: NOON,
     }
@@ -220,6 +221,7 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
                      "oldest": "2026-12-06T11:20:00Z"},
                 ]}],
             "unsaid": [{"by": "OTHER1", "changes": ["harness#10"]}],
+            "unread": [],
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
          of one, didn't tell a landing that gave him nothing from one that didn't say, \

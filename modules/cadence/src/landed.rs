@@ -8,7 +8,10 @@
 //! counted apart, as it is in no run. A look: it keeps nothing.
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule, with what this
-//! machine knows of them as the hour reads it.
+//! machine knows of them as the hour reads it. What of that it couldn't
+//! read it says itself, before its rows or in its JSON's `unread`, and
+//! journalctl's own complaints it drops: its stderr holds only its own
+//! words.
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -16,6 +19,7 @@ use terminal_kit::ink::Pen;
 use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure};
 
+use crate::axes::landings::reach;
 use crate::hour::measures::to_see::pieces::{self, Row};
 use crate::hour::measures::to_see::{self, IN_A_ROW, Landing, Run};
 use crate::mesh::Mesh;
@@ -36,18 +40,15 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
     };
     let now = now_ms() / 1000;
     // The mesh holds tens of thousands of messages a day and each is
-    // opened, so the wait is said, but for the JSON form, whose stderr
+    // opened, and what the machine knows of them is read from two
+    // journals that may each take a minute where one is held, so the
+    // wait is said over both, but for the JSON form, whose stderr
     // carries only an error.
     let reading = (!context.format().is_json())
         .then(|| context.wait("reading two days of the mesh's messages"))
         .and_then(Result::ok);
     let landed = match to_see::read(&mesh, now) {
-        Ok(landed) => {
-            if let Some(reading) = reading {
-                let _ = reading.done(&format!("read {}", changes(landed.len())));
-            }
-            landed
-        }
+        Ok(landed) => landed,
         Err(why) => {
             if let Some(reading) = reading {
                 let _ = reading.failed("the mesh's messages weren't read");
@@ -57,10 +58,23 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
             );
         }
     };
-    let known = to_see::known::read(&folder, &state_home, now, &landed);
+    // journalctl's own complaints are dropped and what didn't read is
+    // said here instead: to a person once the wait is over, and in the
+    // JSON.
+    // Which landing he has seen is the hour's journal's to say.
+    let read = to_see::known::read(&folder, &state_home, now, &landed, reach::quietly);
+    if let Some(reading) = reading {
+        let _ = reading.done(&format!("read {}", changes(landed.len())));
+    }
+    if !context.format().is_json() {
+        for why in &read.unread {
+            eprintln!("cadence: {why}");
+        }
+    }
     let answer = Answer {
-        runs: pieces::rows(&landed, &known),
+        runs: pieces::rows(&landed, &read.known),
         unsaid: to_see::unsaid_by(&landed),
+        unread: &read.unread,
         landed: &landed,
         now,
     };
@@ -76,12 +90,14 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 
 /// What the look answers with: the landings, oldest first, each
 /// session's run of one or more pieces, longest first, each session's
-/// that didn't say what they gave him, the most first, and when it was
-/// read, in seconds.
+/// that didn't say what they gave him, the most first, why each source
+/// of what the machine knows of them didn't read, and when it was read,
+/// in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Row>,
     unsaid: Vec<Run>,
+    unread: &'a [String],
     now: i64,
 }
 
@@ -108,7 +124,10 @@ impl Answer<'_> {
     /// under the first a run was landings in a row, each counted, and
     /// a script that counted a run's `changes` now counts its `pieces`.
     /// A landing's `gave` is null both where it gave him nothing and
-    /// where no line says, which `said` tells apart.
+    /// where no line says, which `said` tells apart. `unread` says why
+    /// each source of the machine's own knowledge didn't read, where
+    /// one didn't: with core's merges unread every landing is a piece
+    /// of its own, which a script couldn't else tell from real pieces.
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
@@ -151,6 +170,7 @@ impl Answer<'_> {
             "landings": landings,
             "runs": runs,
             "unsaid": unsaid,
+            "unread": self.unread,
         })
     }
 

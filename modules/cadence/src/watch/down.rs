@@ -588,7 +588,7 @@ impl Tell {
 /// still running after `within`, when it's stopped. Its own complaints go
 /// to cadence's journal as it says them, so a failure says why.
 pub fn answer(program: &str, args: &[&str], within: Duration) -> io::Result<String> {
-    match ended(program, args, within)? {
+    match ended(program, args, within, Stdio::inherit())? {
         (Some(0), said) => Ok(said),
         _ => Err(io::Error::other(format!(
             "{program} {} failed",
@@ -601,13 +601,18 @@ pub fn answer(program: &str, args: &[&str], within: Duration) -> io::Result<Stri
 /// where a signal ended it, for a caller whose program says something by
 /// a code but nought, as journalctl does of a match that found nothing;
 /// an error when it can't be run or is still running after `within`,
-/// when it's stopped.
-pub fn ended(program: &str, args: &[&str], within: Duration) -> io::Result<(Option<i32>, String)> {
+/// when it's stopped. Its own complaints go where `complaints` says.
+pub fn ended(
+    program: &str,
+    args: &[&str],
+    within: Duration,
+    complaints: Stdio,
+) -> io::Result<(Option<i32>, String)> {
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(complaints)
         .spawn()?;
     let mut out = child.stdout.take().expect("its output was piped");
     // Read beside the wait, so an answer past a pipe's buffer can't stall

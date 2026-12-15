@@ -297,6 +297,7 @@ fn looked(mut known: Known, reached: &[(&str, i64)], by: &str, opened: i64) -> K
     known.opened = vec![Opened {
         by: by.to_owned(),
         at: at(opened),
+        look: "a (opened, by its openedAt)".to_owned(),
     }];
     known
 }
@@ -400,6 +401,28 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         held(&rows(&landed, &known)),
         [1, 1],
         "the landings after one he has seen didn't each count"
+    );
+    let at = |hours: i64| TEN / 1000 + hours * 3600;
+    assert_eq!(
+        ended_seen(&landed, &known),
+        [format!(
+            "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
+             his machine at {} and he opened the look a (opened, by its openedAt) at {}, \
+             in seconds",
+            at(3),
+            at(4)
+        )],
+        "the landing that ended the run by his having seen it wasn't said with when it \
+         reached him and the look that saw it, or an older one he has seen was said too"
+    );
+    // A page that said what it gave him, on his machine before the look.
+    let mut worded = landed.to_vec();
+    worded.push(landing(302, "WRITER1", "core.nix#7", Some("a page")));
+    let mut paged = known.clone();
+    paged.reached.insert("core.nix#7".to_owned(), at(3));
+    assert!(
+        ended_seen(&worded, &paged).is_empty() && ended_seen(&landed, &moving(&[])).is_empty(),
+        "a landing he has seen was said to end a run that words ended, or that nothing did"
     );
 }
 

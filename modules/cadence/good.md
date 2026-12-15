@@ -215,13 +215,19 @@ holding a space, as one broken across two lines does, is counted too.
   part of it. A run ends too at the newest landing he has seen: it had reached his machine,
   what it moved in the harness's folder by his install's move and the rest by a system
   update, and after that he opened, on his own screen, a look its session laid. The look is
-  one that stands opened, or that left his list by his opening or answering it, on this
-  machine or carried from another of his; one cleared, expired or taken back is none, nor is
-  one opened by word from away. A page he opens by a press that is no look leaves no record
+  one that stands opened, or that left his list by his opening it, or by his answering it
+  where its file says when he opened it, on this machine or carried from another of his. One
+  cleared, expired or taken back is none, nor is one opened by word from away, nor one
+  answered with no time of his opening it, as a pick sent from away is and a pick made on
+  his screen within a minute of the look's laying can be. A machine rolled back by hand
+  behind a merge still reads as holding it, since no journal says a rollback. A page he
+  opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
-  towards counting. Each landing read as seen is said in the hour's journal. The
-  card names the runs past the rule, and `cadence landed` lists every run. A
+  towards counting. The landing that ends a run by his having seen it is said in the hour's
+  journal, with when it reached his machine and which look saw it. The
+  card names the runs past the rule, and `cadence landed` lists every run, saying which of
+  the machine's own records it couldn't read. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more

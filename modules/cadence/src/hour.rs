@@ -631,8 +631,14 @@ fn read_apart(
     // the state folder by the one name wherever the hour runs.
     let folder = state_home.join("cadence");
     let known = |landed: &[measures::to_see::Landing]| {
-        measures::to_see::known::read(&folder, state_home, now, landed)
+        let aloud = crate::axes::landings::reach::aloud;
+        measures::to_see::known::read(&folder, state_home, now, landed, aloud).said()
     };
+    // The counts are read before the landings, though said after them:
+    // what the landings ask of the machine can take two minutes where a
+    // journal is held, and counts a sweep wrote in that time would read
+    // as dated ahead of `read_at`.
+    let counts = measures::uncarried::read(open_work, sends, read_at, measures::ORCHESTRATOR);
     let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told, &known);
     measures.extend(landings);
     measures.extend(file);
@@ -643,12 +649,7 @@ fn read_apart(
              machine's settings name no file"
         );
     }
-    measures.extend(measures::uncarried::read(
-        open_work,
-        sends,
-        read_at,
-        measures::ORCHESTRATOR,
-    ));
+    measures.extend(counts);
 }
 
 /// Counts the heavy runs started on this machine into `measures`, from

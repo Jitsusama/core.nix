@@ -78,7 +78,7 @@ fn each_merge_of_cores_main_is_read_with_the_files_it_moved() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let dir = mirror(root.path());
     let now = crate::now_ms() / 1000;
-    let main = main_read(&dir, now);
+    let main = main_read(&dir, now).expect("the mirror read");
     assert_eq!(
         moved(&main),
         [
@@ -110,9 +110,20 @@ fn each_merge_of_cores_main_is_read_with_the_files_it_moved() {
     // Read from two days and an hour on, the merges are before the days read.
     assert_eq!(
         main_read(&dir, now + READ + SLACK + 120),
-        Main::default(),
+        Ok(Main::default()),
         "a merge from before the days the landings are read from was read"
     );
+    let none = main_read(&root.path().join("none.git"), now);
+    assert!(
+        none.as_ref()
+            .is_err_and(|why| why.contains("none.git weren't read, so each landing is a piece")),
+        "a mirror that isn't there didn't say so with what that leaves unknown: {none:?}"
+    );
+}
+
+/// A journalctl that must not be run.
+fn never(_: &[&str]) -> Ended {
+    panic!("a journal was read with nothing to ask of it")
 }
 
 #[test]
@@ -175,6 +186,7 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
     let one = [Opened {
         by: "WRITER1".to_owned(),
         at: ten(0),
+        look: "a (opened, by its openedAt)".to_owned(),
     }];
     assert_eq!(
         opened(&texts, &sessions, ten(1)),
@@ -216,6 +228,10 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         // before the harness's clock stamps when it was opened.
         left("seen", ""),
         left("answered: Keep It", at_ten),
+        // One answered from away, by a reader of his list elsewhere,
+        // says no time he opened it; nor does one he answers before
+        // the clock has stamped it.
+        left("answered: Keep It", ""),
         left("seen", &format!(r#"{at_ten},"openedBy":"word""#)),
         left("merged", at_ten),
         left("taken back", ""),
@@ -231,16 +247,21 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         a_look("WRITER1", &format!(r#","state":"waiting"{at_ten}"#)),
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
-    let at: Vec<i64> = opened(&texts, &sessions, ten(2))
+    let opened = opened(&texts, &sessions, ten(2));
+    let at: Vec<(&str, i64)> = opened
         .iter()
-        .map(|look| look.at)
+        .map(|look| (look.look.as_str(), look.at))
         .collect();
     assert_eq!(
         at,
-        [ten(1), ten(0)],
+        [
+            ("a (resolved, by its resolvedAt)", ten(1)),
+            ("a (resolved, by its openedAt)", ten(0)),
+        ],
         "a look resolved as seen wasn't read by when it was resolved, or one he answered \
-         by when he opened it, or one that left his list another way, or by word from \
-         away, was read as opened by him"
+         by when he opened it, or one that left his list another way, by word from away \
+         or by an answer that says no time he opened it, was read as opened by him, or \
+         one didn't say which look it is and the field its time is from"
     );
 }
 
@@ -284,6 +305,7 @@ fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() 
         vec![Opened {
             by: session.to_owned(),
             at: ten(1),
+            look: String::new(),
         }]
     };
     let never = |_: i64| -> Reach { panic!("the machine was read with nothing to ask of it") };
@@ -319,7 +341,7 @@ fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() 
 #[test]
 fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    mirror(root.path());
+    let built = git(&mirror(root.path()), &["rev-parse", "main~2"]);
     let now = crate::now_ms() / 1000 + 1;
     let looks = root.path().join("pi/agentic-harness.pi/looks");
     fs::create_dir_all(&looks).expect("a folder of looks");
@@ -330,24 +352,42 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
     ];
-    // An update built the first change's merge, and none a later one.
-    let reach = |commits: Vec<String>, since: i64| {
-        assert_eq!(
-            commits.len(),
-            4,
-            "the machine wasn't asked of main's commits"
-        );
+    // An update built the first change's merge, and none a later one;
+    // his install hasn't moved. Each journal answers as journalctl
+    // writes it, so each is read by its own reader.
+    let journalctl = |asked: &[&str]| -> Ended {
+        let since = asked
+            .iter()
+            .find_map(|one| one.strip_prefix("--since=@"))
+            .and_then(|at| at.parse::<i64>().ok());
         assert!(
-            (now - 3600..=now).contains(&since),
-            "the machine wasn't read from when the oldest change asked of merged: {since}"
+            since.is_some_and(|since| (now - 3600..=now).contains(&since)),
+            "a journal wasn't read from when the oldest change asked of merged: {asked:?}"
         );
-        Reach {
-            updates: vec![look(now - 5, &commits[2])],
-            main: commits,
-            moves: Vec::new(),
+        if asked.contains(&"update-to-main.service") {
+            let said = format!(r#"{{"step":"done","followed":{{"core":"{built}"}}}}"#);
+            Ok((Some(0), format!("{}.0 host update[1]: {said}\n", now - 5)))
+        } else {
+            Ok((Some(1), "-- No entries --\n".to_owned()))
         }
     };
-    let known = read_by(root.path(), root.path(), now, &landed, reach);
+    let read = read(root.path(), root.path(), now, &landed, journalctl);
+    assert_eq!(
+        (read.unread.as_slice(), read.seen.as_slice()),
+        (
+            &[] as &[String],
+            &[format!(
+                "core.nix#1 by WRITER1 is read as seen and ends that session's run: it \
+                 reached his machine at {} and he opened the look a (opened, by its \
+                 openedAt) at {}, in seconds",
+                now - 5,
+                now - 1
+            )][..]
+        ),
+        "a journal that read was said unread, or the landing that ended the run by his \
+         having seen it wasn't said with when it reached him and the look that saw it"
+    );
+    let known = &read.known;
     assert_eq!(
         known.reached,
         BTreeMap::from([("core.nix#1".to_owned(), now - 5)]),
@@ -363,16 +403,40 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
         "a change on his machine, with a look of its session's opened after, wasn't \
          seen, or one not on it was, or it was seen by another session's look"
     );
+    // Neither journal reads: nothing reached him, and each says why.
+    let failed = |_: &[&str]| -> Ended { Ok((Some(1), String::new())) };
+    let read = super::read(root.path(), root.path(), now, &landed, failed);
+    let why = "wasn't read, so no landing that waits on it is read as seen: journalctl exited 1";
+    assert_eq!(
+        (read.known.reached.len(), read.seen.len(), &read.unread),
+        (
+            0,
+            0,
+            &vec![
+                format!("update-to-main's journal {why}"),
+                format!("pi-packages' journal of his install's moves {why}"),
+            ]
+        ),
+        "a journal that didn't read left something reached, or wasn't said unread with why"
+    );
 }
 
 #[test]
 fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let landed = [landing(0, "WRITER1", "core.nix#1", None)];
+    let nothing = read(root.path(), root.path(), ten(0), &landed, never);
     assert_eq!(
-        read(root.path(), root.path(), ten(0), &landed),
-        Known::default(),
+        (&nothing.known, nothing.seen.len()),
+        (&Known::default(), 0),
         "with no mirror and no looks something was known"
+    );
+    assert!(
+        nothing.unread.len() == 2
+            && nothing.unread[0].contains("core's merges at")
+            && nothing.unread[1].contains("weren't listed, so no landing is seen by one"),
+        "a mirror and a folder of looks that aren't there weren't each said unread: {:?}",
+        nothing.unread
     );
     let looks = root.path().join("pi/agentic-harness.pi/looks");
     fs::create_dir_all(&looks).expect("a folder of looks");
@@ -382,10 +446,13 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     )
     .expect("a look written");
     assert_eq!(
-        read(root.path(), root.path(), ten(0), &landed).opened,
+        read(root.path(), root.path(), ten(0), &landed, never)
+            .known
+            .opened,
         [Opened {
             by: "WRITER1".to_owned(),
             at: ten(0),
+            look: "a (opened, by its openedAt)".to_owned(),
         }],
         "a look in the folder wasn't read for a session with a quiet landing"
     );
@@ -398,7 +465,10 @@ fn a_day_with_no_quiet_landing_asks_nothing_of_the_machine() {
     let now = crate::now_ms() / 1000;
     let quiet = [landing(0, "WRITER1", "core.nix#1", None)];
     assert_eq!(
-        read(root.path(), root.path(), now, &quiet).moved.len(),
+        read(root.path(), root.path(), now, &quiet, never)
+            .known
+            .moved
+            .len(),
         3,
         "the mirror wasn't read for a day with a quiet landing"
     );
@@ -407,8 +477,8 @@ fn a_day_with_no_quiet_landing_asks_nothing_of_the_machine() {
         unsaid(1, "WRITER1", "core.nix#2"),
     ];
     assert_eq!(
-        read(root.path(), root.path(), now, &gave),
-        Known::default(),
+        read(root.path(), root.path(), now, &gave, never),
+        Read::default(),
         "a day whose landings each gave him something, or didn't say, read the mirror"
     );
 }

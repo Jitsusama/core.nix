@@ -36,10 +36,12 @@
 //! He has seen a quiet landing once it has reached his machine and he
 //! has opened, after that, a look its session laid on his list, the one
 //! record there is of his opening anything: a look that stands opened,
-//! or that left his list by his opening or answering it (`known`). It
+//! or that left his list by his opening it, or by his answering it
+//! where it says when he opened it (`known`). It
 //! rests on what sessions leave in the looks' folder, which any of them
-//! can write, as the count rests on their landings' own words; each
-//! landing read as seen is said in the hour's journal, so a wrong one
+//! can write, as the count rests on their landings' own words; the
+//! landing that ends a run so is said in the hour's journal with the
+//! look that saw it ([`ended_seen`]), so a wrong one
 //! can be found. It is held to when the look
 //! was opened and not when it was laid, since a look pointed at again
 //! keeps the time of its first laying; so a look laid before the
@@ -78,6 +80,9 @@ pub struct Opened {
     pub by: String,
     /// When he opened it, in seconds.
     pub at: i64,
+    /// Which look it is and where its file says when, for the hour's
+    /// journal: its id, its state and the field its time was read from.
+    pub look: String,
 }
 
 /// What the hour knows of the day's landed changes beyond their notes,
@@ -131,16 +136,24 @@ impl Known {
         one.intersection(other).any(|file| !shared(file))
     }
 
-    /// Whether Joel has seen the `change` that `by` landed: it has
-    /// reached his machine, and he opened a look of that session's
-    /// after it did.
+    /// The look by which Joel has seen the `change` that `by` landed:
+    /// the first of that session's he opened once the change had
+    /// reached his machine. None where it hasn't reached it, or he
+    /// opened none after it did.
+    #[must_use]
+    pub fn seen_by(&self, by: &str, change: &str) -> Option<&Opened> {
+        let on = self.reached.get(change)?;
+        self.opened
+            .iter()
+            .filter(|look| look.by == by && look.at >= *on)
+            .min_by_key(|look| look.at)
+    }
+
+    /// Whether Joel has seen the `change` that `by` landed
+    /// ([`Known::seen_by`]).
     #[must_use]
     pub fn seen(&self, by: &str, change: &str) -> bool {
-        self.reached.get(change).is_some_and(|on| {
-            self.opened
-                .iter()
-                .any(|look| look.by == by && look.at >= *on)
-        })
+        self.seen_by(by, change).is_some()
     }
 }
 
@@ -240,17 +253,34 @@ impl Row {
     }
 }
 
-/// The pieces of the run `said` ends in, newest first: the landings of
-/// the session `by` that say what they gave him, nothing or something,
-/// newest first, as far back as the first that gave him something or
-/// that he has seen.
+/// Each session's landings among `landings`, in the order they landed,
+/// that say what they gave him, nothing or something, newest first.
+fn streams(landings: &[Landing]) -> BTreeMap<&str, Vec<&Landing>> {
+    let mut streams: BTreeMap<&str, Vec<&Landing>> = BTreeMap::new();
+    for landing in landings.iter().rev().filter(|one| one.gave.said()) {
+        streams
+            .entry(landing.by.as_str())
+            .or_default()
+            .push(landing);
+    }
+    streams
+}
+
+/// How many of `said`, the landings of the session `by` newest first,
+/// are in its run: those before the first that gave him something or
+/// that he has seen, which ends it.
+fn in_run(said: &[&Landing], by: &str, known: &Known) -> usize {
+    said.iter()
+        .position(|one| one.gave.words().is_some() || known.seen(by, &one.change))
+        .unwrap_or(said.len())
+}
+
+/// The pieces of the run `said` ends in, newest first, where `said` is
+/// the landings of the session `by`, newest first.
 fn run(said: &[&Landing], by: &str, known: &Known) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = Vec::new();
     let mut last: Option<&Landing> = None;
-    let quiet = said
-        .iter()
-        .take_while(|one| one.gave.words().is_none() && !known.seen(by, &one.change));
-    for landing in quiet {
+    for landing in &said[..in_run(said, by, known)] {
         match (pieces.last_mut(), last) {
             (Some(piece), Some(newer)) if piece.holds(newer, landing, known) => {
                 piece.take(landing);
@@ -270,14 +300,7 @@ fn run(said: &[&Landing], by: &str, known: &Known) -> Vec<Piece> {
 /// seen, so a session whose newest landing did has none.
 #[must_use]
 pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
-    let mut streams: BTreeMap<&str, Vec<&Landing>> = BTreeMap::new();
-    for landing in landings.iter().rev().filter(|one| one.gave.said()) {
-        streams
-            .entry(landing.by.as_str())
-            .or_default()
-            .push(landing);
-    }
-    let mut rows: Vec<Row> = streams
+    let mut rows: Vec<Row> = streams(landings)
         .into_iter()
         .map(|(by, said)| Row {
             by: by.to_owned(),
@@ -288,6 +311,31 @@ pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
     // Sorting is stable, so runs of one length stay by session.
     rows.sort_by_key(|row| std::cmp::Reverse(row.pieces.len()));
     rows
+}
+
+/// Each landing among `landings` that ended its session's run by his
+/// having seen it, as the hour's journal says it: the one landing a
+/// run stopped at, not every one he has seen, with when it reached his
+/// machine and the look that saw it. A run ended so leaves the card
+/// without a word, so a wrong one could otherwise not be found.
+#[must_use]
+pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<String> {
+    streams(landings)
+        .into_iter()
+        .filter_map(|(by, said)| {
+            let ended = said.get(in_run(&said, by, known))?;
+            // One that gave him something ended it by its words.
+            let look = known
+                .seen_by(by, &ended.change)
+                .filter(|_| ended.gave.words().is_none())?;
+            let on = known.reached.get(&ended.change)?;
+            Some(format!(
+                "{} by {by} is read as seen and ends that session's run: it reached his \
+                 machine at {on} and he opened the look {} at {}, in seconds",
+                ended.change, look.look, look.at
+            ))
+        })
+        .collect()
 }
 
 #[cfg(test)]

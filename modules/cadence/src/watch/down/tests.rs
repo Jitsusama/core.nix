@@ -771,11 +771,11 @@ fn a_notices_body_is_kept_from_markup_and_a_slow_node_is_stopped() {
         "a node that wouldn't answer held the tick"
     );
     let (five, said) = (Duration::from_secs(5), "said\n".to_owned());
-    let failed = ["-c", "echo said; exit 3"];
+    let failed = ["-c", "echo said; echo why >&2; exit 3"];
     assert_eq!(
         (
             answer(&shell, &["-c", "echo said"], five).ok(),
-            ended(&shell, &failed, five).ok(),
+            ended(&shell, &failed, five, Stdio::null()).ok(),
             answer(&shell, &failed, five).ok(),
         ),
         (Some(said.clone()), Some((Some(3), said)), None),
