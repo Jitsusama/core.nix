@@ -94,6 +94,20 @@ export function throughHeaders(
 }
 
 /**
+ * Why a request never reached an answer, as fetch says it: its own
+ * words, which are the same for every cause, then its cause's, which
+ * tell a redirect it refused from a host of no address and a network
+ * that is down. Neither holds a header.
+ */
+function whyUnsent(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const { cause } = error;
+	return cause instanceof Error
+		? `${error.message}: ${cause.message}`
+		: error.message;
+}
+
+/**
  * Send `body` on to `upstream` and stream its answer back on `response`,
  * as it came, until the soak's side goes. Resolves with the refusal when
  * the upstream refused it or couldn't be reached, nothing otherwise.
@@ -120,7 +134,7 @@ export async function passOn(
 		});
 	} catch (error) {
 		if (gone.signal.aborted) return undefined;
-		const said = error instanceof Error ? error.message : String(error);
+		const said = whyUnsent(error);
 		if (!response.headersSent) response.writeHead(502);
 		response.end();
 		return { tag, status: 0, said: said.slice(0, REFUSAL_CHARACTERS) };

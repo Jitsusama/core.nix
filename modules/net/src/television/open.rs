@@ -1,4 +1,4 @@
-//! Opening and closing one of a TV's apps: `net devices <name> apps open
+//! Opening and closing one of a TV's apps: `home devices <name> apps open
 //! <app>`, and `close`. Samsung's TVs open an app on a POST to
 //! `:8001/api/v2/applications/<id>` and close it on a DELETE there, from
 //! anyone on the home network, as they say its page to a GET (apps.rs).
@@ -493,7 +493,7 @@ fn settled(
     }
 }
 
-/// `net devices <name> apps <act> <app>`: opens or closes the app the TV
+/// `home devices <name> apps <act> <app>`: opens or closes the app the TV
 /// says it has by that name or id, waiting until it stands as asked or
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
@@ -667,21 +667,21 @@ fn unsettled(
     };
     Failure::new(Exit::TryAgain, what)
         .because(why)
-        .try_this(format!("net devices {} apps", word_for(device)))
+        .try_this(format!("home devices {} apps", word_for(device)))
 }
 
 /// Why nothing was done for an act net doesn't know.
 fn unknown(device: &Device, act: &str) -> Failure {
     Failure::new(Exit::Usage, format!("net can't {act} a TV's app"))
         .because("it opens or closes one, or lists them")
-        .try_this(format!("net devices {} apps", word_for(device)))
+        .try_this(format!("home devices {} apps", word_for(device)))
 }
 
 /// Why nothing was done for an act naming no app.
 fn which(device: &Device, act: Act) -> Failure {
     Failure::new(Exit::Usage, format!("{} which app?", act.word()))
         .because("an app is named by its name or its id, as the list says them")
-        .try_this(format!("net devices {} apps", word_for(device)))
+        .try_this(format!("home devices {} apps", word_for(device)))
 }
 
 /// Why nothing was sent, or what the TV said to what was, in the three
@@ -705,19 +705,19 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
             },
             |what| format!("{what} where a TV gives its page, so it may be another box"),
         ))
-        .try_this(format!("net devices {here}")),
+        .try_this(format!("home devices {here}")),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(
                 "its page says so, and a TV in standby can't {} an app",
                 act.word()
             ))
-            .try_this(format!("net devices {here} wake")),
+            .try_this(format!("home devices {here} wake")),
         Unacted::Unpowered => {
             Failure::new(Exit::Unavailable, format!("{name} doesn't say it's on"))
                 .because(
                     "its page gives no power of on, and net acts only on a TV that says it's on",
                 )
-                .try_this(format!("net devices {here}"))
+                .try_this(format!("home devices {here}"))
         }
         Unacted::Unnamed(unsure) => unnamed(device, word, unsure),
         Unacted::Unsure(app, others) => Failure::new(
@@ -728,14 +728,14 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
             "{name} says it isn't by one of its ids, and net didn't learn either way of \
              {others} more of them"
         ))
-        .try_this(format!("net devices {here} apps")),
+        .try_this(format!("home devices {here} apps")),
         Unacted::Several(ids) => Failure::new(
             Exit::Usage,
             format!("{name} has {} apps net calls {word}", ids.len()),
         )
         .because(format!("their ids are {}", ids.join(", ")))
         .try_this(format!(
-            "net devices {here} apps {} {}",
+            "home devices {here} apps {} {}",
             act.word(),
             ids.first().map_or("", String::as_str)
         )),
@@ -758,13 +758,13 @@ fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     };
     Failure::new(exit, format!("{} has no app net calls {word}", device.name))
         .because(why)
-        .try_this(format!("net devices {} apps", word_for(device)))
+        .try_this(format!("home devices {} apps", word_for(device)))
 }
 
 /// Why the TV didn't take an act on the app named `app`.
 fn missed_as(device: &Device, act: Act, app: &str, missed: Missed) -> Failure {
     let name = &device.name;
-    let apps = format!("net devices {} apps", word_for(device));
+    let apps = format!("home devices {} apps", word_for(device));
     match missed {
         Missed::Gone => Failure::new(Exit::NotFound, format!("{name} no longer has {app}"))
             .because(format!("it said so when asked to {} it", act.word()))
@@ -777,7 +777,7 @@ fn missed_as(device: &Device, act: Act, app: &str, missed: Missed) -> Failure {
         Missed::Unreachable(error) => {
             Failure::new(Exit::Unavailable, format!("{name} didn't answer"))
                 .because(format!("it's asleep or off ({error})"))
-                .try_this(format!("net devices {} wake", word_for(device)))
+                .try_this(format!("home devices {} wake", word_for(device)))
         }
         // Taken as maybe taken, and settled on before it's said: `acted`
         // never hands it here.

@@ -196,6 +196,7 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
         failed,
         by_hand: None,
         of_note: None,
+        landed: false,
     }
 }
 
@@ -498,6 +499,16 @@ impl Carrier {
                         self.hold_alone(one.place(), name, answered);
                         let told = unsure::told(name, one, failed.as_deref(), &why);
                         self.aside.push(told);
+                        continue;
+                    }
+                    if took.recorded && failed.is_some() {
+                        // It holds the stop, and only the note of how
+                        // it took it failed: said as given, not as one
+                        // that couldn't be.
+                        carried.push(Carried {
+                            landed: true,
+                            ..tried(name, one, failed)
+                        });
                         continue;
                     }
                     failed

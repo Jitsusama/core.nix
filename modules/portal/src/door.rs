@@ -119,7 +119,8 @@ pub struct Refusal {
 pub enum Code {
     /// Its node holds no cell at the address.
     NoCell,
-    /// Its node isn't answering, and it holds no cell there.
+    /// Its node isn't answering, and it holds no cell there; or
+    /// it holds one and has no way left to ask its node for it.
     NodeSilent,
     /// It heard the ask once its caller had been told it was slow.
     TooLate,

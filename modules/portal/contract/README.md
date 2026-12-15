@@ -39,6 +39,10 @@ account's alone (0700) and so is the socket (0600). What lay at the name,
 left by a process of that number that was killed, is taken away before it
 is made, and the socket goes as the window ends by itself.
 
+No caller is heard until the window takes shows: one that comes sooner
+waits, and is answered as any other is. As a window ends it holds no
+record, and each watch of it is told its key is gone.
+
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
 of a window plainly open: a caller that reads one at `portal/open/PID`
@@ -94,8 +98,11 @@ journal says which process asked.
 
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
-isn't made. An ask is answered within five seconds or refused as
-`too-slow`. A `show` may be the first line on its connection: no `hello`
+isn't made. Its record says so before the ask is answered, so a caller
+that lists it next reads what it was just told. A window asked for the
+cell it shows while it opens another leaves that one unopened: the cell
+asked for last is the one shown. An ask is answered within five seconds
+or refused as `too-slow`. A `show` may be the first line on its connection: no `hello`
 is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
@@ -119,7 +126,7 @@ lets the ask go and `too-slow` where it says nothing.
 | `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
 | `busy`            | the window holds eight shows unanswered already, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
-| `node-silent`     | its node isn't answering, and the window holds no cell at the address |
+| `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
 | `no-answer`       | the window let the ask go unheard, as one that is ending does: nothing is moved |
 | `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
@@ -157,13 +164,14 @@ through the login's service manager.
 A show the window refuses for who asked it is said in the window's
 journal, with the process that asked, the cell it named and why. Each
 reason is said once a minute at most, and the next line of it ends with
-how many like it went unsaid since the last. Its field `PORTAL_ASKED`
-holds the address, and is empty where the ask named no cell as a cell is
-named. A window whose own process carries one of those names says so in
-its journal once, as its socket is first served: if he began that
-window, his login's environment holds a session's names, and every show
-asked from that login is refused, his own press too, until a window is
-begun from a login without them.
+how many like it went unsaid since the last. A caller the window hangs
+up on, and a show refused `busy`, are each said there at that pace too.
+Its field `PORTAL_ASKED` holds the address, and is empty where the ask
+named no cell as a cell is named. A window whose own process carries one
+of those names says so in its journal once, as its socket is first
+served: if he began that window, his login's environment holds a
+session's names, and every show asked from that login is refused, his
+own press too, until a window is begun from a login without them.
 
 ## The One Address
 
@@ -239,7 +247,8 @@ account's alone as theirs is. A caller says one line, `show ADDRESS`, and
 is answered one:
 
 - `shown`
-- `refused:`, a space and why, where the window wouldn't show the cell
+- `refused:`, a space and why, where the window wouldn't show the cell:
+  its node holds none there, isn't answering, or can no longer be asked
 - `unanswered:`, a space and why, where the window said nothing in five
   seconds, or let the ask go unheard as one that is ending does, which
   the door says at once

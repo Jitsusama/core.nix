@@ -1,4 +1,4 @@
-//! `net devices NAME forget [here]`: unpairing an accessory, and what
+//! `home devices NAME forget [here]`: unpairing an accessory, and what
 //! net forgets here by what the accessory answered.
 
 use std::io;
@@ -24,7 +24,7 @@ pub fn here(words: &[&str]) -> Option<bool> {
     }
 }
 
-/// `net devices NAME forget [here]`: asks the accessory to forget this
+/// `home devices NAME forget [here]`: asks the accessory to forget this
 /// machine, then forgets the pairing here, as `forgetting` decides.
 pub fn forget(context: &Context, device: &Device, here: bool) -> Result<(), Failure> {
     let mac = mac(device)?;
@@ -128,8 +128,8 @@ fn forgetting(
 /// It names no command, which only the try line does, drawn whole.
 fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     let word = word_for(device);
-    let ask_again = format!("net devices {word} forget");
-    let here = Some(format!("net devices {word} forget here"));
+    let ask_again = format!("home devices {word} forget");
+    let here = Some(format!("home devices {word} forget here"));
     let again = Some(ask_again.clone());
     let (what, offered) = match &unasked {
         Unverified::Missed(why) if why.passing() => {

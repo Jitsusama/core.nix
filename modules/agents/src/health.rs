@@ -549,6 +549,12 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
         let said = Spoken::dotted(&[worst.clone(), more.unwrap_or_default()]);
         return (Some(Reading::new(*health, said)), None);
     }
+    // Whether one out of reach holds a cell is the cells' list to say:
+    // before that list has answered, none in it is not none held, and
+    // no well is said of them. An ill is said all the same above.
+    if away_idle > 0 && !survey.signs.cells_read {
+        return (None, None);
+    }
     // Well with some out of reach that hold no cell is still well, and
     // says so: "all in reach" is said only where none is out of reach.
     let said = match away_idle {
@@ -959,8 +965,23 @@ mod tests {
             .filter(|cell| cell.machine != "dory")
             .copied()
             .collect();
+        let unanswered = Survey {
+            cells: &cells,
+            ..read.survey()
+        };
+        assert_eq!(
+            check(&place(&unanswered), "machines")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "before the cells' list has answered, none in it is not none held: no well \
+             is said of machines out of reach"
+        );
+        let answered = Signs {
+            cells_read: true,
+            ..UNREAD_SIGNS.clone()
+        };
         let survey = Survey {
             cells: &cells,
+            signs: &answered,
             ..read.survey()
         };
         let made = place(&survey);
@@ -978,7 +999,7 @@ mod tests {
             let reached = |one: &&Value| {
                 let mut one = (*one).clone();
                 if back.iter().any(|name| one["name"] == *name) {
-                    one["state"] = json!("reachable");
+                    one["state"] = json!("ready");
                 }
                 one
             };
@@ -986,6 +1007,7 @@ mod tests {
             let survey = Survey {
                 machines: machines.iter().collect(),
                 cells: &cells,
+                signs: &answered,
                 ..read.survey()
             };
             let machines = check(&place(&survey), "machines").clone();

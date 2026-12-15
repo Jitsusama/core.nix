@@ -140,6 +140,8 @@
   page and Footprint's disk, each amount as about, a machine's by its name alone,
   a rate spend-watch marks as leaving something out said as a floor with a plus
   and never bare, a machine's with a note under it saying why,
+  no rate on the row or the page of a machine rent saw stopped that the node
+  reaches, as Idle says none over it,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
   or one rent last listed or any at all where rent says nothing of which are rented,
@@ -159,8 +161,11 @@
   headlines say, watched only while Health or Agents' top is on screen, Spec saying
   how many readings nothing counts yet under no tick with cadence's phrase in its
   drawer where all it counted are in spec, Spec and Asked For saying in a drawer
-  which source is short once the wait for cadence is over, Machines saying all in
-  reach only where none is out of reach, the row
+  which source is short once the wait for cadence is over, in cadence's own phrase
+  where it read the place short of a source and with the second a reading ran out
+  for as long as none stands, Machines saying all in
+  reach only where none is out of reach and nothing well of those out of reach
+  before the cells' list has answered, the row
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read

@@ -16,18 +16,16 @@
 //! ```text
 //! net                             each source, the devices, and what's worth a look
 //! net devices [NAME]              every device, or one in full (views.rs)
-//! net devices NAME press KEY      press a key on a TV's remote (television/)
-//! net devices NAME wake           wake a TV from standby (television/)
-//! net devices NAME pair [CODE]    pair a HomeKit accessory by its code (homekit/)
-//! net devices NAME forget [here]  unpair a HomeKit accessory, there and here (homekit/)
-//! net devices NAME thermostat     read a paired thermostat, or set it (homekit/)
+//! net home ...                    the house's devices and their controls (home/)
 //! net daemon                      keep the home network's record
 //! net switch-reader ADDRESS       read the switch for the daemon (switch_reader.rs)
 //! net uplink                      who filled this machine's uplink just now (uplink/)
 //! ```
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
-//! through the terminal kit.
+//! through the terminal kit. Installed as `home` too, it answers as
+//! `net home` does, since a device in the house is reached by what it is
+//! rather than through the network.
 
 mod awake;
 mod collect;
@@ -35,6 +33,7 @@ mod commands;
 mod daemon;
 mod figures;
 mod history;
+mod home;
 mod homekit;
 pub mod model;
 mod record;
@@ -60,7 +59,24 @@ use serde_json::Value;
 use terminal_kit::{Context, Exit, Failure};
 
 fn main() -> ExitCode {
-    terminal_kit::main(&commands::help(), env!("CARGO_PKG_VERSION"), run)
+    let version = env!("CARGO_PKG_VERSION");
+    if invoked_as_home() {
+        terminal_kit::main(&home::help(), version, |context| {
+            let words: Vec<&str> = context.args.iter().map(String::as_str).collect();
+            run_home(context, &words)
+        })
+    } else {
+        terminal_kit::main(&commands::help(), version, run)
+    }
+}
+
+/// Whether this process was started by the name `home`, the link the
+/// package lays beside net.
+fn invoked_as_home() -> bool {
+    std::env::args_os()
+        .next()
+        .map(PathBuf::from)
+        .is_some_and(|program| program.file_name().is_some_and(|name| name == "home"))
 }
 
 /// Runs what the words ask, which the kit has walked down net's tree
@@ -92,6 +108,61 @@ fn run(context: &Context) -> Result<(), Failure> {
                 views::device(&network, device, now(), &context.out, context.room)
             })
         }
+        // A device's act typed here before it moved to Home is Home's to
+        // do, as typed, so no line typed before stops working.
+        ["devices" | "device", name, act, rest @ ..] if commands::MOVED.contains(act) => {
+            run_home(context, &moved(name, act, rest))
+        }
+        ["devices" | "device", _, extra, ..] => {
+            Err(Failure::new(Exit::Usage, "net devices takes no more words")
+                .because(format!("{extra} is one too many"))
+                .try_this("net devices --help"))
+        }
+        ["home", rest @ ..] => run_home(context, rest),
+        _ => Err(unknown()),
+    }
+}
+
+/// Runs what Home's words ask (home/), typed to `home` or after `net home`.
+fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
+    match words {
+        // Typed bare, as `net` shows the network, `home` shows the house.
+        [] | ["devices" | "device"] => {
+            let network = record()?;
+            show(context, &home::devices_json(&network), || {
+                home::devices(&network, now(), &context.out, context.room)
+            })
+        }
+        ["devices" | "device", name] => {
+            let network = record()?;
+            let device = named(&network, name)?;
+            let place = home::place(device).ok_or_else(|| outside(device))?;
+            show(
+                context,
+                &home::device_json(&network, &place, device),
+                || home::device(&place, device, now(), &context.out, context.room),
+            )
+        }
+        ["devices" | "device", name, "read"] => {
+            let network = record()?;
+            homekit::thermostat(context, named(&network, name)?, &[])
+        }
+        // A setting with no value is said so before the record is read; one
+        // value too many the kit refuses before here.
+        [
+            "devices" | "device",
+            name,
+            change @ ("mode" | "heat" | "cool"),
+        ] => Err(unvalued(name, change)),
+        [
+            "devices" | "device",
+            name,
+            change @ ("mode" | "heat" | "cool"),
+            value,
+        ] => {
+            let network = record()?;
+            homekit::thermostat(context, named(&network, name)?, &[*change, *value])
+        }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
             television::press(context, &network, named(&network, name)?, key)
@@ -116,16 +187,60 @@ fn run(context: &Context) -> Result<(), Failure> {
             homekit::pair(context, device, code.first().copied())
         }
         ["devices" | "device", name, "forget", rest @ ..] => {
-            let here = homekit::here(rest).ok_or_else(unknown)?;
+            let here = homekit::here(rest).ok_or_else(unknown_home)?;
             let network = record()?;
             homekit::forget(context, named(&network, name)?, here)
         }
-        ["devices" | "device", name, "thermostat", asked @ ..] => {
-            let network = record()?;
-            homekit::thermostat(context, named(&network, name)?, asked)
-        }
-        _ => Err(unknown()),
+        _ => Err(unknown_home()),
     }
+}
+
+/// Why a device only on the network has no place in the house.
+fn outside(device: &Device) -> Failure {
+    Failure::new(
+        Exit::NotFound,
+        format!(
+            "{} is on the network, not a device in the house",
+            device.name
+        ),
+    )
+    .because("the house holds the thermostats and the TVs net hears from")
+    .try_this(format!(
+        "net devices {}",
+        terminal_kit::failure::shell_word(&device.name)
+    ))
+}
+
+/// Home's words for an act once typed after `net devices NAME`, so a line
+/// typed before does what it did: each act as it was but the thermostat,
+/// whose words after it are Home's own settings, or a read where none
+/// follow.
+fn moved<'a>(name: &'a str, act: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
+    let mut words = vec!["devices", name];
+    match (act, rest) {
+        ("thermostat", []) => words.push("read"),
+        ("thermostat", _) => {}
+        _ => words.push(act),
+    }
+    words.extend_from_slice(rest);
+    words
+}
+
+/// What Home says to a thermostat's setting typed with no value, naming
+/// the line with one.
+fn unvalued(name: &str, change: &str) -> Failure {
+    let value = if change == "mode" { "auto" } else { "21" };
+    Failure::new(Exit::Usage, format!("{change} needs a value"))
+        .because("a thermostat is set to a mode, or a set point in degrees")
+        .try_this(format!(
+            "home devices {} {change} {value}",
+            terminal_kit::failure::shell_word(name)
+        ))
+}
+
+/// What Home says to words it doesn't take.
+fn unknown_home() -> Failure {
+    Failure::new(Exit::Usage, "home doesn't know those words").try_this("home --help")
 }
 
 /// The device `name` names in the record, every command's one way to it,

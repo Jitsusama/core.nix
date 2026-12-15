@@ -326,7 +326,7 @@ fn unopened_for(device: &Device, why: &Unopened) -> Failure {
     let failure = unopened(&device.name, why);
     match why {
         Unopened::Unsealed | Unopened::Unread => {
-            failure.try_this(format!("net devices {} forget", word_for(device)))
+            failure.try_this(format!("home devices {} forget", word_for(device)))
         }
         _ => failure,
     }
@@ -358,7 +358,7 @@ fn typed_in(context: &Context, name: &str) -> Result<String, Failure> {
     Ok(line.trim().to_owned())
 }
 
-/// `net devices NAME pair [CODE]`: pairs this machine with the accessory
+/// `home devices NAME pair [CODE]`: pairs this machine with the accessory
 /// by the code on its screen, and keeps the pairing. With no code it's
 /// read from stdin, so it needn't sit in the shell's history.
 pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(), Failure> {
@@ -448,7 +448,7 @@ fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
                 Exit::Usage,
                 format!("{} isn't paired with this machine", device.name),
             )
-            .try_this(format!("net devices {} pair <code>", word_for(device)))
+            .try_this(format!("home devices {} pair <code>", word_for(device)))
         })?;
     verified(&device.name, &pairing, address(device)?, ANSWERED)
 }
@@ -511,10 +511,10 @@ fn read<S: Read + Write>(name: &str, session: &mut Session<S>) -> Result<Thermos
 
 /// The lowest and highest set point taken, in °C: wider than any home
 /// is kept, so only a slip of the keys is refused before the accessory.
-const COLDEST: f64 = 5.0;
-const HOTTEST: f64 = 35.0;
+pub const COLDEST: f64 = 5.0;
+pub const HOTTEST: f64 = 35.0;
 
-/// What `net devices NAME thermostat [...]` asks: to read it, or to set
+/// What `home devices NAME read|mode|heat|cool` asks: to read it, or to set
 /// its mode or one of its set points.
 enum Asked {
     Read,
@@ -547,7 +547,7 @@ fn asked(words: &[&str]) -> Result<Asked, Failure> {
         ["cool", word] => degrees(word).map(Asked::Cool),
         _ => Err(
             Failure::new(Exit::Usage, "a thermostat takes mode, heat or cool")
-                .try_this("net devices <name> thermostat heat 21"),
+                .try_this("home devices <name> heat 21"),
         ),
     }
 }
@@ -608,7 +608,7 @@ fn told<S: Read + Write>(
     Err(Failure::new(Exit::Refused, format!("{name} refused the change")).because(why))
 }
 
-/// `net devices NAME thermostat [mode M | heat °C | cool °C]`.
+/// `home devices NAME read`, `mode M`, `heat °C` or `cool °C`.
 pub fn thermostat(context: &Context, device: &Device, words: &[&str]) -> Result<(), Failure> {
     let asked = asked(words)?;
     let mut session = session(device)?;

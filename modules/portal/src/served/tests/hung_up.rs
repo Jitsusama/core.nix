@@ -71,7 +71,8 @@ fn callers_hung_up_on_are_said_once_a_minute_and_the_next_says_how_many_went_uns
 fn a_caller_that_reads_no_more_is_hung_up_on_and_the_journal_is_told_which() {
     let state = State::of("sv-h");
     let (heard, journal, folder) = listening("served");
-    let mut served = Served::journalled(Some(&state.0), None, journal);
+    let bound = Served::journalled(Some(&state.0), None, journal);
+    let mut served = bound.taking_by(drop, whose::his, HELD);
     let mut watcher = caller(&state);
     watcher.ask(&json!({"id": 1, "ask": "watch", "kind": "window"}));
     // From here it reads nothing, and the record moves each second

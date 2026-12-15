@@ -110,6 +110,7 @@ const PROCESS_TESTS = [
 	"tests/lib/internal/stripped-source-node.test.ts",
 	"tests/host/service/own-threads.test.ts",
 	"tests/host/service/gateway-key-command.test.ts",
+	"tests/host/soak/upstream/real-ready.test.ts",
 	"tests/host/service/heap-summary.test.ts",
 	"tests/lib/internal/shell/spawner-register-sockets.test.ts",
 	"tests/lib/internal/shell/spawner-starts.test.ts",

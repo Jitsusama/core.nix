@@ -1,10 +1,11 @@
 //! How often the socket tells the journal of what a program can
 //! make it say as fast as it asks. A show refused for who asked it
-//! is a line, and so is a caller hung up on, and any program of
-//! the account, a pi session's command among them, can cause
-//! either without end: a line for each would crowd the window's
-//! others out of the journal, and journald drops a unit's lines
-//! once it has said too many in a while. So a line of one kind is
+//! is a line, and so is one refused by a window that is full and
+//! a caller hung up on, and any program of the account, a pi
+//! session's command among them, can cause one without end: a
+//! line for each would crowd the window's others out of the
+//! journal, and journald drops a unit's lines once it has said
+//! too many in a while. So a line of one kind is
 //! said once a minute at most, and the next of that kind says how
 //! many like it went unsaid meanwhile. Kinds are paced apart, so
 //! a flood of one never holds back the first of another.
@@ -26,12 +27,15 @@ pub(super) enum Kind {
     Unread,
     /// One refused where the kernel names no process that asked.
     Unnamed,
-    /// A caller the socket hung up on.
+    /// One refused by a window that holds all the shows it takes.
+    Full,
+    /// A caller the socket hung up on. The last, which the count
+    /// of kinds is read from: a new kind goes above it.
     HungUp,
 }
 
-/// How many kinds there are.
-const KINDS: usize = 5;
+/// How many kinds there are: one more than the last's place.
+const KINDS: usize = Kind::HungUp as usize + 1;
 
 /// When a line of one kind was last said, and how many more of it
 /// went unsaid since.
@@ -84,7 +88,7 @@ mod tests {
         let after = |seconds| began + Duration::from_secs(seconds);
         let first = pace.due(Kind::Carries, began);
         assert_eq!(first, Some(0), "the first of its kind");
-        for second in 1..=3 {
+        for second in [1, 2, 59] {
             let held = pace.due(Kind::Carries, after(second));
             assert_eq!(held, None, "one {second} s after the last was said");
         }
@@ -106,6 +110,7 @@ mod tests {
             Kind::Started,
             Kind::Unread,
             Kind::Unnamed,
+            Kind::Full,
             Kind::HungUp,
         ];
         assert_eq!(kinds.len(), KINDS, "a kind is paced by no count of its own");

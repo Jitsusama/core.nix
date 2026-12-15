@@ -26,6 +26,10 @@ is drawn from.
 way: it runs a case's shell and fails the case where a line of the shell
 threw while it ran. The Wi-Fi cases and the Go To cases are built with it.
 
+`go-to-ends.nix` holds the journal lines the two Go To checks want of the
+shell, read by `sessions.nix` alone, which stays under its length without
+them.
+
 A check copies the shell's own files with `copied` from `helpers.nix`,
 naming only the ones it uses. `imports.nix` says what each file imports of
 the shell's, and `copied` brings those with it, so a file gaining an import

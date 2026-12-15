@@ -762,5 +762,5 @@ fn a_tv_that_didnt_answer_is_offered_its_wake() {
     let tv = device("Living Room", &["television"], &["10.0.0.90"]);
     let failure = unanswered(&tv, "timed out").json(false);
     assert_eq!(failure["exit"], Exit::Unavailable.code());
-    assert_eq!(failure["try"], "net devices mac:02:00:00:00:00:90 wake");
+    assert_eq!(failure["try"], "home devices mac:02:00:00:00:00:90 wake");
 }
