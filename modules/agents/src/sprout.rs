@@ -380,7 +380,16 @@ pub(crate) fn asked(
     request: &Value,
     patience: Duration,
 ) -> Result<Value, Unanswered> {
-    let mut stream = UnixStream::connect(socket).map_err(Unanswered::Unreached)?;
+    let stream = UnixStream::connect(socket).map_err(Unanswered::Unreached)?;
+    asked_over(stream, request, patience)
+}
+
+/// Asks `request` over `stream`, a line to the node already reached.
+fn asked_over(
+    mut stream: UnixStream,
+    request: &Value,
+    patience: Duration,
+) -> Result<Value, Unanswered> {
     stream
         .set_read_timeout(Some(patience))
         .and_then(|()| stream.set_write_timeout(Some(patience)))
