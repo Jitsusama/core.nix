@@ -144,7 +144,7 @@ pub struct Crowded {
     /// the stop was last said (the crowded measure's bound). Of a machine
     /// held off or whose link rests it would be when the node
     /// answered, but such a row is none that is off.
-    pub stopped: Option<i64>,
+    pub stop_said: Option<i64>,
 }
 
 impl Crowded {
@@ -269,7 +269,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                         .as_str()
                         .and_then(|at| at.parse::<jiff::Timestamp>().ok())
                         .map(jiff::Timestamp::as_second),
-                    stopped: m["stopped"]["said"].as_i64().filter(|said| *said > 0),
+                    stop_said: m["stopped"]["said"].as_i64().filter(|said| *said > 0),
                 })
             })
             .collect(),
@@ -319,7 +319,7 @@ mod tests {
                     away: false,
                     lost: false,
                     measured: None,
-                    stopped: None,
+                    stop_said: None,
                 },
                 Crowded {
                     machine: "also-over".into(),
@@ -330,7 +330,7 @@ mod tests {
                     away: false,
                     lost: false,
                     measured: None,
-                    stopped: None,
+                    stop_said: None,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -512,7 +512,7 @@ mod tests {
         let read = crowded(&answer).unwrap_or_default();
         assert_eq!(
             read.iter()
-                .map(|c| (c.machine.as_str(), c.stopped))
+                .map(|c| (c.machine.as_str(), c.stop_said))
                 .collect::<Vec<_>>(),
             [
                 ("said", Some(1_794_700_000)),
