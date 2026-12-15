@@ -225,13 +225,17 @@ feed speaks.
   shape it runs on or a kind of disk it holds, says so in its row by
   `unpriced: true`, a key left out of a row the table prices whole,
   so a reader that sums the rows can withhold the sum. `rent` says
-  the same key at its top wherever the last sample holds anything
-  the table has no rate for, a loose disk's kind too, since its own
-  `rate`, `loose` and `said.rate` are then short. Both speak of the
-  last sample and this pass's table, not of the hours already kept.
-  A key left out proves a rate whole only in a collection written by
-  a build that holds both keys: before it, the notes' «The table has
-  no rate for» line alone says a rate short. A disk that counts as
+  `unpriced` at its top too, `true` wherever the last sample holds
+  anything the table has no rate for, a loose disk's kind too, since
+  its own `rate`, `loose` and `said.rate` are then short, and `false`
+  where it holds nothing such or no sample speaks of now. Both speak
+  of the last sample and this pass's table, not of the hours already
+  kept. The top key is left out of rent unread alone, so rent that
+  is read and holds no top key was written by a build from before
+  it: a row's key left out then proves nothing, and the notes' «The
+  table has no rate for» line alone says a rate short.
+  A row's key left out says its rate whole only beside a top key
+  that is there. A disk that counts as
   nothing by its size, of no GB or out of bounds, takes nothing
   from a rate whatever the table holds, so it marks nothing and its
   kind is named in no note, of a kind with a rate or without: a key

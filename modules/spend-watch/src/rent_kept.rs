@@ -109,10 +109,15 @@ pub struct Rent {
     pub rate: Option<f64>,
     /// Whether the last sample holds a shape or a kind of disk the
     /// table has no rate for, a loose disk's too, so `rate`, `loose`
-    /// and `said.rate` are short of it, as `notes` name. Left out
-    /// where the table prices all the sample lists.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub unpriced: bool,
+    /// and `said.rate` are short of it, as `notes` name. Said `false`
+    /// where the table prices all the sample lists, and where no
+    /// sample speaks of now: left out there, it couldn't be told from
+    /// a build that never wrote it, which says nothing of a rate
+    /// being whole (round 000463, F11, F19). Left out of rent unread
+    /// alone, so the key itself says a build that asks the rule
+    /// wrote the rent, and each row's `unpriced` with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unpriced: Option<bool>,
     /// Since local midnight.
     pub today: f64,
     /// Since the month's first day, or the first sample where that's
@@ -215,7 +220,7 @@ fn none_read(notes: Vec<String>) -> Rent {
     Rent {
         unread: true,
         rate: None,
-        unpriced: false,
+        unpriced: None,
         today: 0.0,
         month: 0.0,
         hours: Vec::new(),
@@ -563,7 +568,7 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     Ok(Rent {
         unread: false,
         rate,
-        unpriced: !unpriced.is_empty(),
+        unpriced: Some(!unpriced.is_empty()),
         today: spent_today,
         month: spent_month,
         hours: by_hour,

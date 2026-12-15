@@ -170,8 +170,13 @@ fn rent_says_its_rate_short_at_its_top_of_a_list_too_old_to_say_a_rate() {
 // reader handed that figure had to walk every row to learn it was
 // short, and a loose disk of a kind with no rate marked no row at
 // all. So rent says `unpriced` at its top wherever the notes name
-// anything the table has no rate for, and leaves the key out where
-// they name nothing (round 000459, F19, F15).
+// anything the table has no rate for (round 000459, F19, F15). Where
+// they name nothing it says `false`, and so does rent read before
+// any sample: left out there, the key couldn't be told from a build
+// that never wrote it, and a reader that took a key left out for a
+// rate whole was wrong of every collection an older watch left
+// (round 000463, F11, F19). Only rent unread leaves it out, as the
+// contract's examples of a hold do.
 #[test]
 fn rent_says_at_its_top_that_its_rate_leaves_out_what_has_no_rate() {
     let priced = [machine("rent-priced", "RUNNING", "big", ("fast", 1000.0))];
@@ -194,11 +199,21 @@ fn rent_says_at_its_top_that_its_rate_leaves_out_what_has_no_rate() {
             top(no_slow, &priced),
         ],
         [
-            (None, 0, false),
+            (Some(false), 0, false),
             (Some(true), 1, true),
             (Some(true), 0, true)
         ],
         "rent didn't say at its top that its rate leaves out what the table has no \
-         rate for, a loose disk's kind too, or said it where the notes name nothing"
+         rate for, a loose disk's kind too, or didn't say that it leaves nothing out \
+         where the notes name nothing"
+    );
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let unlisted = renting_at(&dir.path().join("samples.jsonl"));
+    let rent = pass(&History::memory(), Some(&unlisted), &Zone::utc(), NOW);
+    let rent = serde_json::to_value(rent.expect("rent is said")).expect("rent is JSON");
+    assert_eq!(
+        (rent["unread"].as_bool(), rent["unpriced"].as_bool()),
+        (None, Some(false)),
+        "rent read before any sample didn't say at its top that nothing is left out"
     );
 }
