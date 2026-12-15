@@ -1,6 +1,10 @@
 //! The tests of where the switch's reader takes a round as made, from the
 //! kernel's routes as a little-endian machine lists them and each link's
-//! kind, and of a round read both before and after.
+//! kind, of each link read from a folder laid out as `/sys/class/net` is,
+//! and of a round read both before and after.
+
+use std::os::unix::fs::symlink;
+use std::path::PathBuf;
 
 use super::*;
 
@@ -42,18 +46,23 @@ fn away() -> Vec<String> {
 }
 
 /// Each link as the kernel says it: Ethernet and Wi-Fi cards alike, a
-/// bridge made in the machine, one whose device can't be read, a tunnel,
-/// a modem, and a link gone since the routes were read.
+/// bridge over a card, a container's bridge made in the machine, one whose
+/// device can't be read, a tunnel, a modem, and a link gone since the
+/// routes were read.
 fn kind(link: &str) -> Option<Link> {
-    let (kind, hardware) = match link {
-        "wlan0" | "eth0" => (1, Some(true)),
-        "br0" => (1, Some(false)),
-        "hid0" => (1, None),
-        "wg0" => (65_534, Some(false)),
-        "ppp0" => (512, Some(false)),
+    let (sort, beneath) = match link {
+        "wlan0" | "eth0" => (1, Under::Card),
+        "br0" => (1, Under::Over("eth0".into())),
+        "docker0" => (1, Under::Made),
+        "hid0" => (1, Under::Unread("hid0's device, permission denied".into())),
+        "wg0" => (65_534, Under::Made),
+        "ppp0" => (512, Under::Made),
         _ => return None,
     };
-    Some(Link { kind, hardware })
+    Some(Link {
+        kind: sort,
+        under: beneath,
+    })
 }
 
 /// `rows` with `more` after them.
@@ -178,7 +187,7 @@ fn the_route_a_round_takes_is_the_narrowest_then_the_cheapest() {
 }
 
 #[test]
-fn a_link_not_a_wired_or_wifi_card_is_said_as_away_and_one_unread_as_untold() {
+fn a_link_on_no_card_is_said_as_away_and_one_unread_as_untold() {
     let over = |link: &str| {
         with(
             away(),
@@ -191,23 +200,42 @@ fn a_link_not_a_wired_or_wifi_card_is_said_as_away_and_one_unread_as_untold() {
         "a tunnel's route over the switch's addresses, away, was taken as home"
     );
     assert_eq!(
-        said(&over("br0")),
+        said(&over("docker0")),
         away_for(
-            "the routes reach 10.0.0.30 over br0, a link made in the machine, as a bridge or a \
-             tap is, not a wired or Wi-Fi one"
+            "the routes reach 10.0.0.30 over docker0, a link made in the machine with no wired \
+             or Wi-Fi card beneath it, as a container's bridge, a veth or a tap is"
         ),
-        "a bridge's route over the switch's addresses, away, was taken as home"
+        "a container bridge's route over the switch's addresses, away, was taken as home"
     );
-    for link in ["hid0", "gone0"] {
-        assert_eq!(
-            said(&over(link)),
-            Place::Untold(format!(
-                "the kind of {link}, the link the routes reach 10.0.0.30 over, can't be read, so \
-                 every round counts toward the switch's silence as if made at home"
-            )),
-            "a link not wholly read wasn't said as untold"
-        );
-    }
+    assert_eq!(
+        said(&over("br0")),
+        Place::Home(
+            "rounds count toward the switch's silence: the routes reach 10.0.0.30 directly over \
+             br0, which stands on eth0"
+                .into()
+        ),
+        "a bridge over a card, as a machine bridging its guests holds its address on, was \
+         taken as away"
+    );
+    assert_eq!(
+        said(&over("hid0")),
+        Place::Untold(
+            "what hid0, the link the routes reach 10.0.0.30 over, stands on can't be read \
+             (hid0's device, permission denied), so every round counts toward the switch's \
+             silence as if made at home"
+                .into()
+        ),
+        "a link whose device can't be read wasn't said as untold, naming what"
+    );
+    assert_eq!(
+        said(&over("gone0")),
+        Place::Untold(
+            "the kind of gone0, the link the routes reach 10.0.0.30 over, can't be read, so \
+             every round counts toward the switch's silence as if made at home"
+                .into()
+        ),
+        "a link gone since the routes were wasn't said as untold"
+    );
     assert_eq!(
         which(&on_link(&table(&away()), "switch.home", kind)),
         "untold",
@@ -305,7 +333,8 @@ fn where_rounds_are_made_is_journalled_at_the_first_and_at_each_change() {
     let rounds: Vec<(bool, Option<String>)> = [
         (at("home"), at("home")),
         (at("home"), at("home")),
-        (at("home"), gone()),
+        (at("wired"), at("wired")),
+        (at("wired"), gone()),
         (gone(), at("home")),
         (gone(), gone()),
         (at("home"), at("home")),
@@ -320,6 +349,7 @@ fn where_rounds_are_made_is_journalled_at_the_first_and_at_each_change() {
         vec![
             (true, line("home")),
             (true, None),
+            (true, line("wired")),
             (false, line("gone")),
             (false, None),
             (false, None),
@@ -328,4 +358,72 @@ fn where_rounds_are_made_is_journalled_at_the_first_and_at_each_change() {
         ],
         "a round's place wasn't counted as read, or was journalled other than at a change"
     );
+}
+
+/// A folder laid out as `/sys/class/net` is, for the test `name`: each of
+/// `laid` a link's folder holding its `type`, a `device` where it's a card,
+/// and a `lower_` entry for each link it stands on, named with commas
+/// between.
+fn links(name: &str, laid: &[(&str, &str, bool, &str)]) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("net-switch-links-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for (link, sort, card, lowers) in laid {
+        let folder = root.join(link);
+        fs::create_dir_all(&folder).expect("a link's folder");
+        fs::write(folder.join("type"), format!("{sort}\n")).expect("a link's type");
+        if *card {
+            // Left dangling, since the entry alone is read, not where it
+            // leads.
+            symlink("../../devices/gone", folder.join("device")).expect("a card's device");
+        }
+        for lower in lowers.split(',').filter(|lower| !lower.is_empty()) {
+            symlink(format!("../{lower}"), folder.join(format!("lower_{lower}")))
+                .expect("a link it stands on");
+        }
+    }
+    root
+}
+
+#[test]
+fn each_link_is_read_as_a_card_one_standing_on_a_card_or_one_on_none() {
+    let root = links(
+        "read",
+        &[
+            ("eth0", "1", true, ""),
+            ("eth1", "1", true, ""),
+            ("br0", "1", false, "eth0"),
+            ("bond0", "1", false, "eth1,eth0"),
+            ("vlan10", "1", false, "bond0"),
+            ("veth1", "1", false, ""),
+            ("docker0", "1", false, "veth1"),
+            ("virbr0", "1", false, ""),
+            ("wg0", "65534", false, ""),
+        ],
+    );
+    let on = |card: &str| Under::Over(card.to_owned());
+    for (link, read) in [
+        ("eth0", Some((1, Under::Card))),
+        ("br0", Some((1, on("eth0")))),
+        ("bond0", Some((1, on("eth0")))),
+        ("vlan10", Some((1, on("eth0")))),
+        ("docker0", Some((1, Under::Made))),
+        ("virbr0", Some((1, Under::Made))),
+        ("wg0", Some((65_534, Under::Made))),
+        ("gone0", None),
+    ] {
+        assert_eq!(
+            link_in(&root, link),
+            read.map(|(sort, beneath)| Link {
+                kind: sort,
+                under: beneath
+            }),
+            "{link} wasn't read as the kernel lays it out"
+        );
+    }
+    assert_eq!(
+        under(&root, "gone0", NESTED),
+        Under::Unread("gone0's folder, entity not found".into()),
+        "a link gone between its two reads wasn't said as unread"
+    );
+    let _ = fs::remove_dir_all(&root);
 }

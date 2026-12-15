@@ -88,6 +88,170 @@ ShellRoot {
         return Object.assign({}, one, { head: Object.assign({}, one.head, { side: side }) });
     }
 
+    // What a row says at its side in a watch's whole answer where a case sets it, and in a
+    // telling straight after that answer, "" for none: the unread mark and then its
+    // count, as the daemon says a figure it reads only once the place is watched. By the
+    // record's key, `[first, then]`.
+    readonly property var saidAt: ({})
+    function saying(key) {
+        const one = record(key);
+        const side = { side: [{ said: saidAt[key][0] }] };
+        return Object.assign({}, one, {
+            row: Object.assign({}, one.row, side, one.row.place === "mycelium" ? {} : { acts: [] })
+        });
+    }
+    // What the daemon tells straight after its whole answer to the watch of `ask`.
+    function toldAfter(ask) {
+        return Object.keys(saidAt).filter(key => saidAt[key][1] !== "" && !ask.keys
+            && ask.kind.includes("row") && record(key).row.place === ask.place)
+            .map(key => {
+                saidAt[key] = [saidAt[key][1], ""];
+                return saying(key);
+            });
+    }
+
+    // The rows whose unread side is watched waiting (launcher/FirstRead.js): Health at the
+    // top, watched again as the launcher is shut and opened, which is the blink he saw at
+    // each opening of Agents; and Spec in Health, watched again as Health is left for the
+    // machine's page and stepped into. Each is read as Agents hears its place: the top by
+    // a binding to its rows, and a place a step holds as `moved` moves, never by a signal
+    // of the place's own that the launcher doesn't listen to.
+    readonly property var waiters: [
+        { key: "row:mycelium:health", name: "Health", watch: "row+head of mycelium", top: true },
+        { key: "row:health:spec", name: "Spec", watch: "row+head of health", top: false }
+    ]
+    property int waiter: -1
+    readonly property var waits: waiters[waiter] ?? null
+    readonly property var topRows: waits?.top ? places.rows() : []
+    onTopRowsChanged: sideRead()
+    Connections {
+        target: places
+        enabled: root.waits !== null && !root.waits.top
+        function onMovedChanged() {
+            root.sideRead();
+        }
+    }
+
+    // These cases stand between the machine's page and the shut launcher, and are led to
+    // from here alone, so they change no line of another case: whether one of them took
+    // this turn.
+    property bool waitsHeld: false
+    function waitNext() {
+        if (waiting === "the shut watch" && !waitsHeld)
+            waitBegins(0);
+        else if (waiting === "a figure at the side")
+            figureFirst();
+        else if (waiting === "the figure, soon after the mark")
+            figureSoon();
+        else if (waiting.startsWith("its watch ended"))
+            watchedAgain();
+        else if (waiting === "the mark, no figure come")
+            markStands();
+        else
+            return false;
+        return true;
+    }
+
+    // The row's place is watched afresh, its watch answering the row with a count.
+    function waitBegins(at) {
+        root.waiter = at;
+        saidAt[waits.key] = ["257", ""];
+        again("a figure at the side");
+    }
+
+    // What the row drew at its side each time its place was heard, and when: `[side,
+    // whether it waits, at]`, one said again left out. A row made apart from the list
+    // while the list's own waits, as a door's page is, is read once beside it.
+    readonly property var drew: []
+    property string apart: ""
+    function sideRead() {
+        if (waits === null)
+            return;
+        const row = named(waits.top ? places.rows() : places.rowsOf("health"), waits.name);
+        const read = [row?.side ?? null, row?.sideWaits === true];
+        const last = drew[drew.length - 1];
+        if (last === undefined || last[0] !== read[0] || last[1] !== read[1])
+            drew.push(read.concat([Date.now()]));
+        const ready = places.watched.health;
+        if (read[1] && !waits.top && apart === "")
+            root.apart = String(ready.thing(ready.served(waits.key), waits.key, {})?.side);
+    }
+    // Each side it drew in turn, and whether any was one kept while its own waited.
+    function sides() {
+        return [drew.map(one => one[0]).filter((side, at, all) => side !== all[at - 1]),
+            drew.some(one => one[1])];
+    }
+    // The row's place watched no more, the launcher shut for the top and Health left for
+    // the machine's page, and watched again once its watch has ended, a case then waiting
+    // on `next`.
+    property string afterAgain: ""
+    function stoodAt(steps) {
+        return [{ row: { key: "collection:agents" } }].concat(waits.top ? [] : steps);
+    }
+    function again(next) {
+        drew.splice(0);
+        root.afterAgain = next;
+        root.waiting = `its watch ended, for ${next}`;
+        theLauncher.open = !waits.top;
+        theLauncher.held = stoodAt([{ row: places.stepping("machine/heron") }]);
+    }
+    function watchedAgain() {
+        if (watching().includes(waits.watch))
+            return;
+        root.waiting = root.afterAgain;
+        theLauncher.open = true;
+        theLauncher.held = stoodAt([{ row: named(places.rows(), "Health") }]);
+    }
+
+    // The row has drawn a count. The next watch of its place says it unread in its whole
+    // answer and its count in a telling straight after.
+    function figureFirst() {
+        if (drew[drew.length - 1]?.[0] !== "257")
+            return;
+        saidAt[waits.key] = ["\u2026", "19+"];
+        again("the figure, soon after the mark");
+    }
+
+    // The count the row last drew stands through the mark, which is never drawn. The next
+    // watch says the mark and no count after it.
+    function figureSoon() {
+        if (drew[drew.length - 1]?.[0] !== "19+")
+            return;
+        Expect.same(`${waits.name} keeps the side it last drew through an unread first answer,`
+            + " and its figure is drawn as if first, the mark never",
+            sides(), [["257", "19+"], true]);
+        saidAt[waits.key] = ["\u2026", ""];
+        again("the mark, no figure come");
+    }
+
+    // With no figure come the mark is drawn once the wait is over, and the figure of the
+    // last watch stands no longer. The wait is 120 ms from the watch's first answer; what
+    // is held here is short of it by what a slow turn could put between the two reads.
+    // The row is then served as the seam has it, the next row's cases begun, and after
+    // the last the launcher is shut as it was found.
+    readonly property int waited: 100
+    function markStands() {
+        if (drew[drew.length - 1]?.[0] !== "\u2026")
+            return;
+        Expect.same(`with no figure ${waits.name}'s last stands for the wait, then the mark does`,
+            sides(), [["19+", "\u2026"], true]);
+        const kept = drew.find(one => one[1])[2];
+        const marked = drew[drew.length - 1][2];
+        Expect.expect("and the mark is drawn no sooner than the wait",
+            marked - kept >= root.waited, `${marked - kept} ms after the side kept`);
+        delete saidAt[waits.key];
+        if (waiter + 1 < waiters.length) {
+            waitBegins(waiter + 1);
+            return;
+        }
+        Expect.same("a row a place makes apart from the list while the list's own waits says"
+            + " its side as served", root.apart, "\u2026");
+        root.waiter = -1;
+        root.waitsHeld = true;
+        root.waiting = "the shut watch";
+        theLauncher.open = false;
+    }
+
     // What the shell watches now, each as its kinds and place, and each
     // other thing it asked.
     property var watches: []
@@ -134,7 +298,8 @@ ShellRoot {
                                 .includes(one.kind) && (one.kind === "row"
                                     ? one.row.place === ask.place
                                     : one.key === `${one.kind}:${ask.place}`))
-                                .map(root.headed) };
+                                .map(root.headed).map(one => one.key in root.saidAt
+                                    ? root.saying(one.key) : one) };
                     } else if (ask.ask === "unwatch" && ask.id === "all") {
                         line.unwatched();
                     } else if (ask.ask === "named") {
@@ -159,6 +324,9 @@ ShellRoot {
                         root.said = root.said.concat([ask]);
                     }
                     line.write(`${JSON.stringify(answer)}\n`);
+                    const after = ask.ask === "watch" ? root.toldAfter(ask) : [];
+                    if (after.length > 0)
+                        line.write(`${JSON.stringify({ changed: after })}\n`);
                     line.flush();
                 }
             }
@@ -327,6 +495,8 @@ ShellRoot {
         }
     }
     function next() {
+        if (waitNext())
+            return;
         if (waiting === "the top")
             top();
         else if (waiting.startsWith("Cells' rows"))

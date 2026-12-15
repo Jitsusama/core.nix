@@ -55,6 +55,11 @@ pub struct Rented<'a> {
     pub month: f64,
     /// Whether the cloud says it runs.
     pub running: bool,
+    /// Whether spend-watch says the rate leaves out something its
+    /// table has no rate for, the shape it runs on or a disk it holds:
+    /// the rate is then a floor. A key left out proves nothing, since
+    /// a build from before the key writes none.
+    pub unpriced: bool,
     /// The word its name says it was made for, where it says one: a
     /// cell's address where a cell made it, and none otherwise.
     pub made_for: &'a str,
@@ -121,11 +126,31 @@ impl<'a> Rent<'a> {
             today: amount("today")?,
             month: amount("month").unwrap_or(0.0),
             running: listed["running"] == true,
+            unpriced: listed["unpriced"] == true,
             made_for: listed["askedBy"].as_str().unwrap_or_default(),
             since: listed["since"]
                 .as_str()
                 .and_then(|_| clock::ms_of(&listed["since"])),
         })
+    }
+
+    /// Whether spend-watch says the whole's rate leaves out something
+    /// its table has no rate for, a loose disk's kind too: every rate
+    /// summed from it is then a floor.
+    #[must_use]
+    pub fn unpriced(&self) -> bool {
+        self.0["unpriced"] == true
+    }
+
+    /// The whole's rate as the headline says it: spend-watch's own
+    /// words, or the figure as a floor where it is short, never the
+    /// bare words of a rate that leaves something out.
+    #[must_use]
+    pub fn rate_said(&self, spoken: &Spoken) -> Option<String> {
+        if self.unpriced() {
+            return at_least(spoken, self.0["rate"].as_f64()?);
+        }
+        self.said("rate")
     }
 
     /// Whether the cloud lists a machine as `name` at all, its figures
@@ -221,6 +246,28 @@ pub fn about(amount: f64) -> Option<String> {
     (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
 }
 
+impl Rented<'_> {
+    /// Its rate as it is said: as a floor where spend-watch says it
+    /// leaves something out.
+    #[must_use]
+    pub fn an_hour(&self, spoken: &Spoken) -> Option<String> {
+        if self.unpriced {
+            at_least(spoken, self.rate)
+        } else {
+            an_hour(spoken, self.rate)
+        }
+    }
+}
+
+/// A rate that leaves out what the table can't price, said as a floor,
+/// "about $2.05+ an hour": the plus is this daemon's sign, as the one
+/// Asked For's floor wears.
+#[must_use]
+pub fn at_least(spoken: &Spoken, rate: f64) -> Option<String> {
+    let rate = format!("{}+", about(rate)?);
+    Some(spoken.say("agents:spend/anHour", &[("rate", &rate)]))
+}
+
 /// A rate of rent as it is said, "about $2.05 an hour".
 #[must_use]
 pub fn an_hour(spoken: &Spoken, rate: f64) -> Option<String> {
@@ -246,7 +293,7 @@ mod tests {
                 "heron": {"rate": 2.05, "today": 41.0, "month": 310.5, "running": true,
                     "askedBy": "TIDE01", "since": "2026-12-11T08:30:00Z"},
                 "skiff": {"rate": 0.04, "today": 0.96, "running": false, "askedBy": "",
-                    "since": "three days ago"},
+                    "since": "three days ago", "unpriced": true},
                 "wreck": {"rate": "dear", "today": 3.0},
                 "hulk": {"rate": 1.0},
                 "shoal": {"rate": -2.05, "today": 3.0},
@@ -461,6 +508,7 @@ mod tests {
                 today: 41.0,
                 month: 310.5,
                 running: true,
+                unpriced: false,
                 made_for: "TIDE01",
                 since: Some(1_796_977_800_000),
             }),
@@ -473,10 +521,12 @@ mod tests {
                 today: 0.96,
                 month: 0.0,
                 running: false,
+                unpriced: true,
                 made_for: "",
                 since: None,
             }),
-            "one stopped still pays for its disks; a making time that doesn't read is none"
+            "one stopped still pays for its disks, here with one the table has no rate \
+             for; a making time that doesn't read is none"
         );
         assert_eq!(
             ["wreck", "hulk", "shoal", "Heron", "harbour"].map(|name| rent.machine(name)),
@@ -508,6 +558,11 @@ mod tests {
             [an_hour(&spoken, 2.05), an_hour(&spoken, 0.0)],
             [Some("about $2.05 an hour".to_owned()), None],
             "a rate in the launcher's own words for one"
+        );
+        assert_eq!(
+            [at_least(&spoken, 2.05), at_least(&spoken, 0.0)],
+            [Some("about $2.05+ an hour".to_owned()), None],
+            "and one that leaves something out as a floor, none where it comes to nothing"
         );
     }
 

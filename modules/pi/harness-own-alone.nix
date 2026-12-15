@@ -64,7 +64,10 @@ let
   # turns a setting off and laid elsewhere turns nothing off. Or its
   # section, or `sections` itself, is there and no set, which at the
   # home's own config would take every key under it away: that is
-  # named, as the keys under it were never written.
+  # named, as the keys under it were never written. Sections, or a
+  # workplace section, that are no set fail the shape too
+  # (harness-hidden.nix), so a machine declaring one so is refused
+  # twice, and mends the shape first.
   declaredBy =
     settings: row:
     let
@@ -98,10 +101,10 @@ let
     if shorter == home || shorter == "" then home else unstroked shorter;
 
   # Whether a config home at `configHome` is the home's own at
-  # `ownConfigHome`, a closing stroke on either aside. A link that leads
+  # `ownConfigHome`, its closing strokes aside. A link that leads
   # to the same folder is another spelling Nix can't see, so a machine
   # naming one is refused and told to name the home's own.
-  atOwn = configHome: ownConfigHome: unstroked configHome == unstroked ownConfigHome;
+  atOwn = configHome: ownConfigHome: unstroked configHome == ownConfigHome;
 in
 {
   inherit
