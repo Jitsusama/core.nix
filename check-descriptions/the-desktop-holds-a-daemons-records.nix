@@ -1,6 +1,7 @@
 ''
   the shell holds a daemon's records over one connection it keeps: a daemon that's down is said and
-  never waited on, one that starts is connected to by itself, a watch narrowed to those listed
+  never waited on, a name nothing listens behind says it was refused and each try of it says it
+  reached nothing, one that starts is connected to by itself, a watch narrowed to those listed
   holds them alone, a search's answer is never held, keys watched ahead and a get's answer land by
   key, what was held stays through a gap unless the client lets it go there, a client of two
   kinds names both in every watch, a field asked deep is mended with only what moved inside it
