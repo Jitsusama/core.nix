@@ -2018,16 +2018,25 @@ mod tests {
         // Unshared with no rent, AI Spend's own amounts still stand;
         // a hold read no day, so it has none to say.
         let cases = [
-            ("absent", &absent, 1),
-            ("on hold and renting nothing", &held_bare, 0),
-            ("shared", &shared, 0),
-            ("shared and stale", &shared_stale, 0),
-            ("shared and on hold", &shared_on_hold, 0),
+            ("absent", &absent, true),
+            ("on hold and renting nothing", &held_bare, false),
+            ("shared", &shared, false),
+            ("shared and stale", &shared_stale, false),
+            ("shared and on hold", &shared_on_hold, false),
         ];
         for (why, inputs, amounts) in cases {
+            // Each place is made when asked for alone, so a silence
+            // below is a place that says nothing, not one left unmade.
+            for place in places {
+                made(inputs, &[place]);
+            }
             let said = said(inputs, &whole);
+            assert_eq!(
+                said.contains('$'),
+                amounts,
+                "{why}, an amount is said only where AI Spend's own stand: {said}"
+            );
             let words = [
-                "$",
                 "an hour",
                 "Rent",
                 "on hold",
@@ -2035,7 +2044,7 @@ mod tests {
                 "Made For",
                 "drawer:mycelium:machines",
             ];
-            for word in &words[amounts..] {
+            for word in words {
                 assert!(!said.contains(word), "{why}, nothing says {word}: {said}");
             }
         }
