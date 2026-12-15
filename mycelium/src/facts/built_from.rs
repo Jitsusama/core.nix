@@ -189,13 +189,19 @@ fn says_fault(line: &str) -> bool {
 
 /// What another node said a machine's system was built from, or none
 /// where it names no commit whole: so a newer node's word costs its
-/// record only this, never the whole machine. A moment that counts no
-/// seconds is left out alone.
+/// record only this, never the whole machine. The word is taken as
+/// it was written and read apart from its record, so one that can't
+/// be read at all, a number past any counted or a word nested deeper
+/// than is read, is none said too. A moment that counts no seconds
+/// is left out alone.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BuiltFrom>, D::Error> {
     use serde::Deserialize as _;
-    let said = serde_json::Value::deserialize(said)?;
+    let written = Box::<serde_json::value::RawValue>::deserialize(said)?;
+    let Ok(said) = serde_json::from_str::<serde_json::Value>(written.get()) else {
+        return Ok(None);
+    };
     let commit = said
         .get("commit")
         .and_then(serde_json::Value::as_str)

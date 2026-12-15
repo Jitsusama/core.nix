@@ -21,6 +21,10 @@ pub struct Record {
     what: &'static str,
     meanwhile: &'static str,
     failing: Option<io::ErrorKind>,
+    /// Whether the last write went onto the disk, for a test to tell a
+    /// durable write from a plain one, which leave the same file.
+    #[cfg(test)]
+    durably: Option<bool>,
 }
 
 impl Record {
@@ -37,7 +41,16 @@ impl Record {
             what,
             meanwhile,
             failing: None,
+            #[cfg(test)]
+            durably: None,
         }
+    }
+
+    /// Whether the last write went onto the disk, or none before one.
+    #[cfg(test)]
+    #[must_use]
+    pub const fn durably(&self) -> Option<bool> {
+        self.durably
     }
 
     pub fn file(&self) -> &Path {
@@ -54,13 +67,23 @@ impl Record {
     /// Writes `contents` whole, answering with what to say of it, as
     /// `heard` says.
     pub fn keep(&mut self, contents: &str) -> Option<String> {
+        #[cfg(test)]
+        {
+            self.durably = Some(false);
+        }
         let written = write(&self.file, contents);
         self.heard(&written)
     }
 
     /// Writes `contents` whole and onto the disk, as `write_durably` does,
-    /// answering as `keep` does: for a file written once, not each minute.
+    /// answering as `keep` does: for a file written on a change rather
+    /// than each minute, as the switch's spell is, at most each two and a
+    /// half minutes of a silence.
     pub fn keep_durably(&mut self, contents: &str) -> Option<String> {
+        #[cfg(test)]
+        {
+            self.durably = Some(true);
+        }
         let written = write_durably(&self.file, contents);
         self.heard(&written)
     }
@@ -95,8 +118,8 @@ pub fn write(file: &Path, contents: &str) -> io::Result<()> {
 }
 
 /// Writes a file whole, its contents on the disk before it's put in place
-/// and its place after, for a file written once whose loss to a power cut
-/// would change what's done: a rename alone may reach the disk before what
+/// and its place after, for a file written on a change whose loss to a
+/// power cut would change what's done: a rename alone may reach the disk before what
 /// it renames, leaving an empty file where the last one stood.
 pub fn write_durably(file: &Path, contents: &str) -> io::Result<()> {
     let folder = file

@@ -132,6 +132,26 @@ describe("loadPackageConfig", () => {
 		expect(loadPackageConfigSync(path)).toMatchObject({ ok: false, how });
 	});
 
+	// Its words are said where a model reads them, and a config may
+	// hold a command's words: JSON's own parser quotes the file where
+	// it gave up.
+	it.each([
+		["a word where a value goes", '{"sections": kestrel print-key', ""],
+		["a bare word alone", "sk-osprey", ""],
+		["a comma before the end", '{"skiff": 1,}', ", by line 1 column 13"],
+	] as const)(
+		"says a file that isn't JSON without quoting it, on %s",
+		(_what, text, where) => {
+			const path = join(dir, "config.json");
+			writeFileSync(path, text);
+
+			expect(loadPackageConfigSync(path)).toMatchObject({
+				ok: false,
+				error: `Could not parse package config at ${path}: it isn't JSON${where}`,
+			});
+		},
+	);
+
 	it("says a file it can't open failed at the read, with the system's code", () => {
 		const path = join(dir, "osprey", "config.json");
 		writeFileSync(join(dir, "osprey"), "a file where a folder goes");

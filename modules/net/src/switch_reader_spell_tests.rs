@@ -652,9 +652,14 @@ fn a_signed_out_switch_or_rounds_away_write_the_spell_once() {
     for at in (0..=10 * 60).step_by(60) {
         taken(&mut spelled, Unreachable, at);
     }
+    let home = written(&path);
     let mut said = round(Unreachable, 11 * 60);
     spelled.after(&mut said, false);
     let left = written(&path);
+    assert_ne!(
+        left.0, home.0,
+        "the first round away didn't write that rounds are paused"
+    );
     for at in (12 * 60..=40 * 60).step_by(60) {
         spelled.after(&mut round(Unreachable, at), false);
     }
@@ -663,12 +668,70 @@ fn a_signed_out_switch_or_rounds_away_write_the_spell_once() {
         left,
         "rounds away, which add nothing, were written down past the first"
     );
-    let (said, _) = taken(&mut restarted(&path), Unreachable, 41 * 60);
+    // Within a gap of the last round heard at home, which a restart from
+    // the file that round left would add as heard.
+    let (said, _) = taken(&mut restarted(&path), Unreachable, 12 * 60);
     assert_eq!(
         said.silent_for,
         Some(10 * 60),
-        "a restart home after rounds away added time across them"
+        "a restart home after a round away added time across it"
     );
+}
+
+#[test]
+fn every_write_of_the_spell_goes_onto_the_disk() {
+    use SourceState::{Answering, Unreachable};
+    let kept = file("durably");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    let mut last = None;
+    // Each round writes for one reason alone: the last moves only the
+    // count's half-gap mark, from 3660 to 3780.
+    for (case, state, at) in [
+        ("a first answer", Answering, 0),
+        ("an answer an hour on", Answering, HOUR),
+        ("a silence begun", Unreachable, HOUR + 60),
+        ("the count leaving nothing", Unreachable, HOUR + 120),
+        ("the count's half-gap mark", Unreachable, HOUR + 180),
+    ] {
+        taken(&mut spelled, state, at);
+        let now = written(&path).0;
+        assert_ne!(Some(now), last, "{case} wasn't written");
+        last = Some(now);
+        assert_eq!(
+            spelled.file.as_ref().and_then(Record::durably),
+            Some(true),
+            "{case} was written plainly, which a power cut can leave empty"
+        );
+    }
+}
+
+#[test]
+fn a_spell_file_cut_short_is_said_and_the_silence_counted_anew_from_the_round() {
+    use SourceState::Unreachable;
+    for (case, left) in [("empty", ""), ("cut short", r#"{"answered_at":1"#)] {
+        let kept = file(&format!("cut-{}", left.len()));
+        let path: PathBuf = kept.file().to_path_buf();
+        fs::write(&path, left).expect("a spell as a power cut leaves it");
+        let (said, told) = taken(&mut restarted(&path), Unreachable, HOUR);
+        assert_eq!(
+            (said.since, said.silent_for, said.answered_at),
+            (Some(HOUR), Some(0), None),
+            "a spell file {case} wasn't taken as no silence"
+        );
+        assert!(
+            told.iter().any(|line| line.contains("isn't a spell")),
+            "a spell file {case} went unsaid: {told:?}"
+        );
+        let again: Spell =
+            serde_json::from_str(&fs::read_to_string(&path).expect("the file is there"))
+                .expect("the file is a spell again");
+        assert_eq!(
+            again.since,
+            Some(HOUR),
+            "the round after a spell file {case} didn't write it whole"
+        );
+    }
 }
 
 #[test]

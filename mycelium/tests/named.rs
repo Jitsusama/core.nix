@@ -229,10 +229,10 @@ fn a_command_goes_by_the_name_its_node_was_given() {
     );
 }
 
-// A variable set to nothing names no folder. Read as one, it had a node
-// keep its name, its realm and its links' claims in whatever folder it
-// was started from, where no command run from another folder finds
-// them.
+// A variable set to nothing names no folder: a node that read it as
+// one would keep its name, its realm and its links' claims in whatever
+// folder it was started from, where no command run from another folder
+// finds them.
 #[test]
 fn a_node_whose_folders_are_set_to_nothing_keeps_its_name_under_its_home() {
     let home = tempfile::tempdir().expect("a home");

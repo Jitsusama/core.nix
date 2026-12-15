@@ -81,8 +81,9 @@ export type ConfigLoadResult =
 			 * its root's shape; a file holding nothing, or blanks alone,
 			 * is told apart from one that isn't JSON, and what opened but
 			 * is no plain file (`kind`) from what didn't. For a reader that
-			 * says how in words of its own, since `error` may quote the
-			 * file.
+			 * says how in words of its own. `error` never quotes the file:
+			 * it is said where a model reads it, and a config may hold a
+			 * command's words.
 			 */
 			how?: "read" | "kind" | "empty" | "parse" | "envelope";
 			/** The system's code where opening failed, such as `EACCES`. */
@@ -185,7 +186,7 @@ function configIn(text: string, path: string): ConfigLoadResult {
 		return {
 			ok: false,
 			path,
-			error: `Could not parse package config at ${path}: ${errorMessage(error)}`,
+			error: `Could not parse package config at ${path}: it isn't JSON${whereGaveUp(error)}`,
 			how: "parse",
 		};
 	}
@@ -267,4 +268,14 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Where JSON's own parser gave up on a config, where its message
+ * says: the line and column alone, never the message, which quotes
+ * the file beside them.
+ */
+function whereGaveUp(error: unknown): string {
+	const at = /\(line (\d+) column (\d+)\)/u.exec(errorMessage(error));
+	return at ? `, by line ${at[1]} column ${at[2]}` : "";
 }

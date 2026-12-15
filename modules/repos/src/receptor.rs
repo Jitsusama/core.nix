@@ -22,11 +22,14 @@
 //! daemon's receptors share (../receptor-say).
 //!
 //! Whose review counts, and which owners are the realm's, are declared by
-//! the machine's config alone, in `REPOS_RECEPTOR_LOGIN` and
-//! `REPOS_RECEPTOR_OWNERS` (home.nix), never read from a record, a
-//! checkout or any file a refresh writes. Each fails closed: with no login
-//! nothing is said, a repository of an owner the realm doesn't list counts
-//! nowhere, and an owner listed for two realms counts in neither.
+//! the machine's config alone, in `REPOS_RECEPTOR_LOGIN`,
+//! `REPOS_RECEPTOR_TEAMS` and `REPOS_RECEPTOR_OWNERS` (home.nix), never
+//! read from a record, a checkout or any file a refresh writes. A change
+//! asking a declared team's review counts as one asking the login's
+//! (whose.rs). Each fails closed: with no login nothing is said, a team
+//! not declared whole counts for nobody, a repository of an owner the
+//! realm doesn't list counts nowhere, and an owner listed for two realms
+//! counts in neither.
 //!
 //! A refresh that couldn't read one of the owners' repositories names no
 //! change, so mycelium keeps those it had, and is said failing once that
@@ -42,6 +45,8 @@
 use std::ffi::OsString;
 
 use receptor_say::{Declared, Owners, Source, Speaker, State, Told, named};
+
+use whose::{Asks, Teams, Whose};
 
 use crate::github::{Seen, is_unseen};
 use crate::model::Change;
@@ -90,9 +95,10 @@ fn holds(owners: &Owners, key: &str) -> bool {
 /// What the receptor says of what a refresh saw at `now`, in seconds: as
 /// `today`, the open changes it read in the owners' repositories, every one
 /// read today; as `hour`, those updated within the hour; and as
-/// `addressed`, those asking `login`'s review, however long ago it was
-/// asked, since a review waits on Joel until he gives it. Mycelium refuses
-/// an `addressed` past `today`, so the two count from the same changes.
+/// `addressed`, those asking a review `whose` counts, however long ago
+/// it was asked, since a review waits on Joel until he gives it.
+/// Mycelium refuses an `addressed` past `today`, so the two count from
+/// the same changes.
 /// It's failing while any of the owners' repositories has gone unread
 /// [`UNREAD_ROUNDS`] refreshes in a row, or for as long as no refresh
 /// dated, its counts then of those read; one unread for less is the
@@ -101,7 +107,7 @@ fn holds(owners: &Owners, key: &str) -> bool {
 /// while another of theirs was read, since no later refresh would read
 /// it; with none read it fails the refresh, since a realm that reads
 /// nothing knows nothing of what waits.
-pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
+pub fn told(seen: &Seen, owners: &Owners, whose: &impl Asks, now: u64) -> Told {
     let read: Vec<&Change> = seen
         .changes
         .iter()
@@ -116,10 +122,7 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
     });
     let any_read = seen.changes.keys().any(|key| holds(owners, key));
     let unread = failed_long || (!unseen.is_empty() && !any_read);
-    let addressed = count(
-        read.iter()
-            .filter(|change| change.review_asked_of.iter().any(|one| login.is(one))),
-    );
+    let addressed = count(read.iter().filter(|change| whose.asks(change)));
     let state = if unread {
         State::Failing
     } else if addressed > 0 {
@@ -154,25 +157,26 @@ fn unread_of<'a>(seen: &'a Seen, owners: &Owners) -> (Vec<&'a str>, Vec<&'a str>
     (keys(unseen), keys(failed))
 }
 
-/// The changes asking `login`'s review in the owners' repositories, as
-/// `owner/name#N` spelled as GitHub spells the pull request, newest first
-/// and at most [`MOST_ITEMS`]. GitHub's spelling, not a clone's, so two
-/// clones of one repository, or a remote typed in another case, name a
-/// change once and by the name a quest's alias copies. One whose link
-/// isn't GitHub's pull request of its number, whose owner isn't the
-/// realm's, or whose owner or name holds more than mycelium takes in one
-/// (letters, digits, `-`, `_` and `.`), is left out, so it can't make
-/// mycelium refuse the counts it's said beside. Each is followed by who
-/// wrote it, as `owner/name#N@login`, where GitHub says a person's
-/// account wrote it and that is a person's login ([`is_login`]), the
-/// newest copy's where two clones read one change.
-pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
+/// The changes asking a review `whose` counts in the owners'
+/// repositories, as `owner/name#N` spelled as GitHub spells the pull
+/// request, newest first and at most [`MOST_ITEMS`]. GitHub's spelling,
+/// not a clone's, so two clones of one repository, or a remote typed in
+/// another case, name a change once and by the name a quest's alias
+/// copies. One whose link isn't GitHub's pull request of its number,
+/// whose owner isn't the realm's, or whose owner or name holds more
+/// than mycelium takes in one (letters, digits, `-`, `_` and `.`), is
+/// left out, so it can't make mycelium refuse the counts it's said
+/// beside. Each is followed by who wrote it, as `owner/name#N@login`,
+/// where GitHub says a person's account wrote it and that is a person's
+/// login ([`is_login`]), the newest copy's where two clones read one
+/// change.
+pub fn asked(seen: &Seen, owners: &Owners, whose: &impl Asks) -> Vec<String> {
     let mut asked: Vec<(u64, String, Option<&str>)> = seen
         .changes
         .iter()
         .filter(|(key, _)| holds(owners, key))
         .flat_map(|(_, changes)| changes)
-        .filter(|change| change.review_asked_of.iter().any(|one| login.is(one)))
+        .filter(|change| whose.asks(change))
         .filter_map(|change| {
             let github = change.github.as_ref()?;
             let item = spelled(&github.url, github.number)?;
@@ -222,7 +226,7 @@ fn count<T>(items: impl Iterator<Item = T>) -> u64 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Receptor {
     speaker: Speaker,
-    login: Declared,
+    whose: Whose,
     owners: Owners,
 }
 
@@ -244,12 +248,16 @@ impl Receptor {
         }
         Some(Self {
             speaker: Speaker::named(program, Some(realm.into()))?,
-            login: Declared::login(login)?,
+            whose: Whose {
+                login: Declared::login(login)?,
+                teams: Teams::default(),
+            },
             owners,
         })
     }
 
-    /// The receptor the service's environment declares.
+    /// The receptor the service's environment declares, with the teams
+    /// `REPOS_RECEPTOR_TEAMS` names.
     pub fn from_env() -> Option<Self> {
         Self::named(
             std::env::var_os("MYCELIUM"),
@@ -257,12 +265,28 @@ impl Receptor {
             std::env::var_os("REPOS_RECEPTOR_LOGIN"),
             std::env::var_os("REPOS_RECEPTOR_OWNERS"),
         )
+        .map(|receptor| receptor.with_teams(std::env::var_os("REPOS_RECEPTOR_TEAMS")))
+    }
+
+    /// This receptor, also counting a change that asks the review of a
+    /// team `teams` declares, each as `org/slug` and separated by commas,
+    /// as one asking the login. A word naming no organisation and slug
+    /// whole declares no team.
+    #[must_use]
+    pub fn with_teams(self, teams: Option<OsString>) -> Self {
+        Self {
+            whose: Whose {
+                teams: Teams::of(teams),
+                ..self.whose
+            },
+            ..self
+        }
     }
 
     /// What mycelium is given for what a refresh saw at `now`, said for
     /// the process `pid`, which owns the refresh's timer.
     pub fn arguments(&self, seen: &Seen, now: u64, pid: u32) -> Vec<OsString> {
-        let told = told(seen, &self.owners, &self.login, now);
+        let told = told(seen, &self.owners, &self.whose, now);
         self.speaker
             .arguments_with(told, EVERY, pid, self.items(seen, told.state))
     }
@@ -283,7 +307,7 @@ impl Receptor {
         if state == State::Failing || !unread_of(seen, &self.owners).1.is_empty() {
             return Vec::new();
         }
-        self.owners.naming(&asked(seen, &self.owners, &self.login))
+        self.owners.naming(&asked(seen, &self.owners, &self.whose))
     }
 
     /// Says what a refresh saw at `now`.
@@ -292,11 +316,13 @@ impl Receptor {
     ///
     /// When mycelium can't be run, or refuses what it's told.
     pub fn say(&self, seen: &Seen, now: u64, pid: u32) -> Result<(), String> {
-        let told = told(seen, &self.owners, &self.login, now);
+        let told = told(seen, &self.owners, &self.whose, now);
         self.speaker
             .say_with(told, EVERY, pid, self.items(seen, told.state))
     }
 }
+
+mod whose;
 
 #[cfg(test)]
 mod tests;
