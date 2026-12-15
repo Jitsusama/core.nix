@@ -264,7 +264,9 @@ interface Plan {
  * quest's folder `apart` where one is named, into `plan`. What stays
  * of that folder is named under it, and an entry of a name the
  * scratch holds too, in whatever case, stays whole: laid where it
- * lands it would lie over the scratch's own.
+ * lands it would lie over the scratch's own. So does one under a
+ * name of the harness's own, which the harness keeps only in the
+ * scratch.
  */
 async function gathered(
 	packing: Packing,
@@ -278,7 +280,9 @@ async function gathered(
 	for (const entry of entries) {
 		const whole = said(named(entry.name, entry));
 		if (isHarnessOwn(entry.name)) {
-			if (!isKeptAs(entry.name, entry.isDirectory())) {
+			// The harness keeps its own in the scratch alone, so under the
+			// folder apart such a name is a session's, and stays named.
+			if (apart || !isKeptAs(entry.name, entry.isDirectory())) {
 				stayed.push({ path: whole, why: WHY.kept });
 			}
 			continue;

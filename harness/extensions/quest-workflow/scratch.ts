@@ -178,21 +178,33 @@ function linkTo(link: string, target: string): string | undefined {
  * in the scratch, which a carry takes. An empty folder there is taken
  * away first. A folder that holds anything is left, since a carry
  * takes what it holds as the scratch's own
- * (lib/internal/carry/scratch-packed.ts), and so is anything else
- * that is not this account's link.
+ * (lib/internal/carry/scratch-packed.ts), and so is a link or a file
+ * there, wherever it leads.
  */
 function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
 	const named = path.join(cacheRoot, questId);
 	try {
 		mkdirSync(cacheRoot, { recursive: true });
 		const stat = lstatSync(named, { throwIfNoEntry: false });
-		// The workspace itself, where it lies under the cache, holds its
-		// `tmp` by now, so it is left as any folder that holds something.
+		// The workspace by this name or another is never taken away.
+		if (stat && leadsTo(named) === leadsTo(dir)) return;
+		// A folder that holds anything throws here, and is left.
 		if (stat?.isDirectory()) rmdirSync(named);
-		linkTo(named, dir);
+		// A link or a file there throws here, and is left wherever it
+		// leads: a carry names it.
+		symlinkSync(dir, named);
 	} catch {
 		// A folder that holds something, or a cache that can't be
 		// written: the name stays as it is.
+	}
+}
+
+/** Where `at` really lies, or nothing where it leads nowhere. */
+function leadsTo(at: string): string | undefined {
+	try {
+		return realpathSync(at);
+	} catch {
+		return undefined;
 	}
 }
 

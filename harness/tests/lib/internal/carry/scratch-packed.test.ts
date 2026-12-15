@@ -439,12 +439,17 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			stayed: [
 				{ path: `${apart}/Labs/`, why: TWICE, needed: true },
 				{ path: `${apart}/data/`, why: TWICE, needed: true },
+				{
+					path: `${apart}/handover/`,
+					why: "a name the harness keeps",
+					needed: true,
+				},
 				{ path: `${apart}/notes.md`, why: TWICE, needed: true },
 				{ path: `${apart}/runs/.env`, why: "a hidden name", needed: true },
 				{ path: `${apart}/tmp/`, why: TMP, needed: false },
 				{ path: "tmp/", why: TMP, needed: false },
 			],
-			stayedNeeded: 4,
+			stayedNeeded: 5,
 		});
 		expect(heldIn(join(at.into, NAME))).toEqual({
 			Data: "/",
