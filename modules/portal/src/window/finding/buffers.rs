@@ -782,7 +782,10 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Says a note on the line and leaves the keys whose they are.
+    /// It says nothing of how many need him, whatever one before
+    /// it said, so it isn't old once that changes.
     pub(super) fn notes(&mut self, note: &[&str]) {
+        self.modes.counted();
         let parts = note.iter().map(|part| (*part).to_owned());
         self.modes.note = Some(parts.collect());
     }
