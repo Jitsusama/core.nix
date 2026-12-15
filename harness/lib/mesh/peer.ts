@@ -83,7 +83,7 @@ import {
 	type StandsAtTop,
 	workOf,
 } from "./presence.ts";
-import { stepsToSay } from "./presence-carry.ts";
+import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
@@ -315,6 +315,11 @@ export interface Peer {
 	 * once; none says it waits on nothing (see Presence's `waits`).
 	 */
 	setWaits(waits: readonly JobWait[]): void;
+	/**
+	 * Say how a carry ordered of it stands, at once; none says no order
+	 * stands (see Presence's `carry`).
+	 */
+	setCarry(carry: CarrySaid | undefined): void;
 	/**
 	 * Say its strip as it stands, at once; one with no line says none
 	 * (see Presence's `strip`).
@@ -841,6 +846,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
+	// Never carried either: an order is of the process that took it.
+	let carry: CarrySaid | undefined;
 	// Never carried either: whoever keeps the strip says it again as the
 	// session starts (lib/internal/session/strip.ts).
 	let strip: Strip | undefined;
@@ -915,6 +922,8 @@ export function localPeer(at: Surroundings): Peer {
 			...(usage ? { usage } : {}),
 			// An ended session runs nothing, whatever its job host last said.
 			...(waits.length > 0 && !ended ? { waits } : {}),
+			// An ended session carries nothing and refuses nothing more.
+			...(carry && !ended ? { carry } : {}),
 			...(Object.keys(lines).length > 0 ? { strip: lines } : {}),
 			// An ended session draws no line, and a parked one's pi has
 			// gone until it is woken, so none is said for either: what
@@ -1246,6 +1255,10 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setWaits(next) {
 			waits = waitsToSay(next);
+			publish();
+		},
+		setCarry(next) {
+			carry = next && carryToSay(next);
 			publish();
 		},
 		setStrip(next) {

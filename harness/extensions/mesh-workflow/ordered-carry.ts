@@ -86,6 +86,7 @@ import {
 import { allOf } from "../../lib/internal/session/free.ts";
 import type { LeftEnd } from "../../lib/jobs/leaving.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
+import { type CarrySaid, carrySaying } from "../../lib/mesh/presence-carry.ts";
 import {
 	machineRecordUnread,
 	nodeMachine,
@@ -310,6 +311,8 @@ export interface OrderedCarryHost {
 	 * take that back, or nothing where nothing was written.
 	 */
 	readonly leave?: (ends: readonly LeftEnd[]) => (() => void) | undefined;
+	/** Say in its presence how an order stands, or that none does (presence-carry.ts). */
+	readonly stands?: (carry: CarrySaid | undefined) => void;
 	/** Write words into the conversation, carried with it, starting no turn. */
 	readonly note?: (text: string) => void | Promise<void>;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */
@@ -395,6 +398,8 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	// What takes back the ends the last carry left in the log, for one
 	// that fails or is found never to have left.
 	let unleave: (() => void) | undefined;
+	// How an order stands, said in the session's presence as it changes.
+	const standing = carrySaying(host.stands, now);
 	// Whether a refusal stamped as it was asked is being written, while
 	// which a carry is said on screen alone, since its node may read that
 	// refusal as its own. One stamped from its steer's name is older than
@@ -444,6 +449,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const stamped = stamp !== undefined;
 		const at = stamp ?? new Date(asked);
 		taken.settled = true;
+		standing.stands(ordered, end, "refused", why);
 		if (taken.ended) owed = { ordered, why };
 		if (underWay === taken) underWay = undefined;
 		// Refused, it carries nothing, so it holds nothing while its refusal
@@ -618,6 +624,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			// done file says the session left, which is so for any carry
 			// its node began before it was written, so it is dated then,
 			// and at its order only where the clock stands before that.
+			standing.stands(ordered, putEnd(ordered), "carrying");
 			await host.carry(ordered, putEnd(ordered));
 		} catch (error) {
 			unleave?.();
@@ -705,6 +712,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			const ended = ordered.endedRun === true;
 			const taken: Taken = { held: NO_DOORS, ended, settled: false };
 			underWay = taken;
+			standing.stands(ordered, putEnd(ordered), "waiting");
 			try {
 				await carryOrdered(taken, ordered, back);
 			} catch (error) {
@@ -741,6 +749,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		neverLeft() {
 			carried = false;
 			unleave?.();
+			standing.none();
 			closing?.neverLeft();
 			closing = undefined;
 		},

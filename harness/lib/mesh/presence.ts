@@ -92,7 +92,7 @@ import {
 import { homeNodeSocket } from "./node.ts";
 import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
-import { stepsSaid } from "./presence-carry.ts";
+import { type CarrySaid, carrySaid, stepsSaid } from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
@@ -448,6 +448,11 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * `share` alone or no word at all.
 	 */
 	readonly carryFailedSteps?: readonly string[];
+	/**
+	 * How a carry ordered of it stands (presence-carry.ts): missing from
+	 * a peer no order stands for, or whose harness doesn't say.
+	 */
+	readonly carry?: CarrySaid;
 	/**
 	 * What its harness leases: `background` when each command it hands
 	 * to the background holds a heavy lease until it ends, so a node
@@ -1378,6 +1383,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),
 		...stepsSaid(one.carryFailedSteps),
+		...carrySaid(one.carry),
 		...(isPresenceLeases(one.leases)
 			? { leases: { background: one.leases.background } }
 			: {}),
