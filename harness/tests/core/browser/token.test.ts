@@ -161,6 +161,13 @@ describe("a token a read sends, in a real browser", () => {
 					`<h1>Own</h1><iframe src="${theirs}/frame" onload="document.body.append(Object.assign(new Image(), { src: '/after-frame.png' }))"></iframe>`,
 				);
 			}
+			if (path === "/theirs-first") {
+				const after =
+					"document.body.append(Object.assign(new Image(), { src: '/after-theirs.png' }))";
+				return shown(
+					`<h1>Own</h1><img alt="" src="${theirs}/first.png" onload="${after}" onerror="${after}">`,
+				);
+			}
 			if (path === "/asks") {
 				return shown(
 					'<h1>Own</h1><script>fetch("/api", { headers: { authorization: "Bearer page-own" } });</script>',
@@ -285,6 +292,13 @@ describe("a token a read sends, in a real browser", () => {
 
 		expect(other.paths()).toContain("/frame");
 		expect(own.bearer("/after-frame.png")).toBe("Bearer tok-3i");
+	});
+
+	it("goes still with what the page asks once it has loaded from elsewhere", async () => {
+		await read("/theirs-first", { token: "tok-3j" }, "/after-theirs.png");
+
+		expect(other.paths()).toContain("/first.png");
+		expect(own.bearer("/after-theirs.png")).toBe("Bearer tok-3j");
 	});
 
 	it("leaves a bearer header the page set itself as it is", async () => {
