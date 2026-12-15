@@ -14,7 +14,7 @@ import QtQuick
 import "Letters.js" as Letters
 
 QtObject {
-    // A test that throws ends as a failure, rather than leaving qml running.
+    // A case that throws fails the run, where qml would else stay up waiting.
     Component.onCompleted: {
         try {
             run();

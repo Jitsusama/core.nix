@@ -458,6 +458,13 @@
 # for either end would not show, as none showed that a branch's door in
 # Code stands behind rows the launcher never lists: VM tests' lines rose
 # by 52, and what is held by as many, to 49776.
+# Super+N opening what needs Joel next is his default, and that the real
+# chord with the option unset opens a session's ask, a meeting begun and
+# a battery about to go, each by itself, shows only with niri's bind, a
+# node holding a session, the calendar and a battery together: the one
+# case of it rose VM tests' lines by 126, and what is held by as many, to
+# 49902. Which letter opens, what it says and what each key does are
+# held under it, in Qt's engine and the offscreen shell.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -478,7 +485,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49776;
+    vm-test-lines = 49902;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
