@@ -6,9 +6,10 @@
 //! it refuses before the seat is told.
 
 use super::carried_beside::as_its_links_end;
+use super::carries_itself::skiff_given_a_session_alone;
 use super::carries_itself::told_its_session;
 use super::run_whole::QUEST;
-use super::weighed::skiff_given_a_session;
+use super::weighed::{WEIGHED, handed, skiff_given_a_session, weighs_beside};
 use super::*;
 
 /// The unit the program that asks runs in, on kestrel.
@@ -45,6 +46,19 @@ fn refused(told: &Answer) -> &str {
 /// Whether skiff's seat was told nothing and no carry is kept.
 fn untold(dir: &Path) -> bool {
     told_its_session(dir).is_empty() && !dir.join("carries.jsonl").exists()
+}
+
+/// Where skiff, all it keeps in `dir`, keeps which machines kestrel
+/// said were given its quests.
+fn said_given(dir: &Path) -> PathBuf {
+    dir.join("places").join("state").join("siblings")
+}
+
+/// Takes away all kestrel said of the machines it gave its quests,
+/// in what skiff keeps in `dir`: skiff as it stands before that word
+/// first comes.
+fn nothing_said_given(dir: &Path) {
+    fs::remove_dir_all(said_given(dir)).expect("what kestrel said is taken away");
 }
 
 // The owner's order of 9 December 2026: a program on the machine that
@@ -131,6 +145,11 @@ async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_as
         crate::lines::said()[before..].contains(&said),
         "and its node's log says which seat, where to and who asked"
     );
+    assert_eq!(
+        crate::lines::said_holding("keeps tern as given"),
+        [""; 0],
+        "and nothing of keeping a word kestrel had said already"
+    );
 }
 
 // Whoever opens a node's socket may say the ask, so the node believes
@@ -182,9 +201,159 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     );
 }
 
+// Home gives the landing machine a quest and asks the carry as soon
+// as that machine holds it, and its word of the gift reaches the
+// machine left at its link's own pace, which may be a quarter of a
+// second after the ask. Home asks a carry only to a machine it gave
+// the quest, so its ask is its word of the gift: the machine left
+// keeps it as that word, where home's own word of every machine is
+// kept, and then asks the landing machine first, as it asks any
+// machine beside it. Skiff here keeps nothing kestrel said of any
+// machine, so only a word kept, and not one merely believed, has it
+// take tern for a machine beside it and ask it before it carries.
+#[tokio::test]
+async fn a_makers_ask_that_comes_before_its_word_of_the_gift_is_carried_and_kept_as_that_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
+    nothing_said_given(dir.path());
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    assert!(
+        !(shares.sibling_given("tern", QUEST)).expect("the record reads"),
+        "kestrel's word that tern was given the quest hasn't come"
+    );
+    let mut weighed = weighs_beside(&machine, "tern", Some(WEIGHED)).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let before = crate::lines::said().len();
+    let told = answered(&end, Ok(asks("tern"))).await;
+    // Stopped, so the carry it carries on goes no further.
+    machine
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Carried(_))),
+        "kestrel's ask is its word that tern was given the quest, so the carry is made: {told:?}"
+    );
+    assert!(
+        handed(&mut weighed).await.is_some(),
+        "tern, kept as a machine beside skiff, is asked first whether it lets the arrival"
+    );
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its session told once"
+    );
+    assert!(
+        (shares.sibling_given("tern", QUEST)).expect("the record reads"),
+        "and skiff keeps tern as given the quest, where kestrel's own word is kept"
+    );
+    let kept = format!(
+        "skiff keeps tern as given {QUEST} on the asking of the machine that made it, which \
+         asks a carry there and hadn't said so here"
+    );
+    let said = crate::lines::said();
+    assert_eq!(
+        said[before..].iter().filter(|line| **line == kept).count(),
+        1,
+        "its log says once that it kept the word by an asking"
+    );
+}
+
+// What kestrel says of the machines it gave a quest is kept of 32 a
+// quest and no more. Its asking keeps a 32nd, counted as one
+// kestrel's own word kept, and no machine past them, or a program
+// that asked a carry to each name it could write would fill skiff's
+// record a folder an ask.
+#[tokio::test]
+async fn a_makers_ask_keeps_no_more_machines_a_quest_than_its_word_of_them_does() {
+    for said in [31, 32] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let machine = skiff_given_a_session(dir.path(), &store).await;
+        nothing_said_given(dir.path());
+        for beside in 1..=said {
+            let name = format!("wren-{beside}");
+            let mark = said_given(dir.path()).join(name).join(QUEST);
+            fs::create_dir_all(&mark).expect("the mark's folder");
+            fs::write(mark.join("given"), "").expect("kestrel said it was given the quest");
+        }
+        // A folder that keeps no mark of this quest is no machine
+        // given it, and counts for nothing.
+        let other = said_given(dir.path())
+            .join("gull")
+            .join("QEST-20261106-OTHER1");
+        fs::create_dir_all(other).expect("a machine given another quest");
+        let end = as_its_links_end(dir.path(), &machine);
+        let told = answered(&end, Ok(asks("tern"))).await;
+        machine
+            .stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let mark = said_given(dir.path()).join("tern");
+        if said == 31 {
+            assert!(
+                matches!(&told, Answer::Ok(Response::Carried(_))),
+                "a 32nd machine is kept by an asking, and carried to: {told:?}"
+            );
+            assert!(mark.join(QUEST).join("given").is_file(), "kept as the 32nd");
+            continue;
+        }
+        let most = format!(
+            "7WRKR1 isn't carried: skiff keeps 32 machines as given {QUEST}, the most it keeps \
+             of one quest, and \"tern\" is none of them, so its session is carried to one of \
+             those or not at all"
+        );
+        assert_eq!(refused(&told), most, "a 33rd machine is kept by no asking");
+        assert!(!mark.exists(), "and nothing is kept of tern");
+        assert!(untold(dir.path()), "with its session told nothing");
+    }
+}
+
+// A word that can't be kept is no word: where the record's folder
+// for tern is a file, skiff can keep nothing under it; and where
+// the mark itself is a link, what skiff writes there reads back as
+// no mark, since the record takes a link for nothing. Either way
+// the carry is refused as one whose word can't be read, and the log
+// alone names the file.
+#[tokio::test]
+async fn a_makers_ask_whose_word_of_the_gift_cant_be_kept_tells_its_session_nothing() {
+    fn a_file_for_its_folder(said: &Path) {
+        fs::create_dir_all(said).expect("the record's folder");
+        fs::write(said.join("tern"), "").expect("a file where a folder goes");
+    }
+    fn a_link_for_its_mark(said: &Path) {
+        let pair = said.join("tern").join(QUEST);
+        fs::create_dir_all(&pair).expect("the pair's folder");
+        std::os::unix::fs::symlink(said.join("elsewhere"), pair.join("given"))
+            .expect("a link where the mark goes");
+    }
+    let unkeepable = [
+        ("a file for its folder", a_file_for_its_folder as fn(&Path)),
+        ("a link for its mark", a_link_for_its_mark),
+    ];
+    for (which, laid) in unkeepable {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let machine = skiff_given_a_session(dir.path(), &store).await;
+        nothing_said_given(dir.path());
+        laid(&said_given(dir.path()));
+        let end = as_its_links_end(dir.path(), &machine);
+        let told = answered(&end, Ok(asks("tern"))).await;
+        machine
+            .stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            refused(&told).ends_with("so 7WRKR1 isn't carried: asking again reads it again")
+                && !refused(&told).contains("siblings"),
+            "{which}: refused in words that name none of skiff's files: {told:?}"
+        );
+        assert!(untold(dir.path()), "{which}: with its session told nothing");
+    }
+}
+
 // A seat told to carry ends, so whatever the node or the room beside
-// would refuse is refused first: a room its maker didn't say was
-// given the quest, its maker and itself among them; a quest no seat
+// would refuse is refused first: a machine its maker's record keeps
+// for no quest, which its maker, itself and a name that is no
+// machine's are, and no asking makes one; a quest no seat
 // here runs; a reason or a unit's name the room beside would not
 // take; a hold its node says runs strict; and a quest with a second
 // session standing here, since a program's asking carries one seat.
@@ -194,14 +363,24 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
-    for to in ["heron", "kestrel", "skiff"] {
+    for to in ["kestrel", "skiff", "tern/../heron", "-tern"] {
         let told = answered(&end, Ok(asks(to))).await;
-        let ungiven = format!("the machine that made skiff never said {to:?} was given {QUEST}");
-        assert!(
-            refused(&told).contains(&ungiven),
-            "{to} was never given the quest by its maker's word: {told:?}"
+        let none_beside = format!(
+            "7WRKR1 isn't carried: skiff carries its session at a program's asking only to \
+             another machine made by the machine that made it, and {to:?} is skiff itself, \
+             that machine, or no machine's name"
+        );
+        assert_eq!(
+            refused(&told),
+            none_beside,
+            "{to} is no machine beside skiff, whoever asks"
         );
     }
+    let kept: Vec<_> = fs::read_dir(said_given(dir.path()))
+        .expect("what kestrel said is listed")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(kept, ["tern"], "and none of them is kept as given a quest");
     let elsewhere = asked(("QEST-20261106-OTHER1", "tern"), "kestrel", (UNIT, WHY));
     let told = answered(&end, Ok(elsewhere)).await;
     assert!(
