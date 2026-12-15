@@ -1887,6 +1887,7 @@ pub(super) mod tests {
     use crate::room::{Limit, Pressure, Room, Takes};
 
     mod looser;
+    mod nearly_full;
     mod own_name;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";

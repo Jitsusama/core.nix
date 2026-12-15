@@ -2,6 +2,12 @@
 
 Each file here is a module of `../empties.rs` and shares its helpers.
 
+`nearly_full.rs` holds what the look of a machine told to empty
+says of a session where the machine that would take it says more
+than seven tenths of its work disk used: the session stays, said of
+that machine by name, where it is the one machine to take it, and
+would go to a busier machine with three tenths left.
+
 `set_apart.rs` holds what the look of a machine told to empty says
 of a session that neither runs nor is parked this boot, which a look
 sets apart: each is named as one that stays, since no carry takes
