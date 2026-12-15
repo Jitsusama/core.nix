@@ -33,10 +33,11 @@
 # `asked.tsv` under its state folder. Asked for every session, it
 # passes over one the person wrote in that can't say when, since that
 # may be inside the day; such a one moves only where it is named.
-# Each is judged so twice: from the list the run first reads, and
-# again from a list read just before its own asking, since a carry
-# takes minutes and a session may take up work, or the person sit down
-# at it, while the ones before it move. Sessions the person doesn't
+# Each is judged so three times: from the list the run first reads,
+# from a list read just before its own asking, since a carry takes
+# minutes and a session may take up work, or the person sit down at
+# it, while the ones before it move, and from a list read once its
+# quest was given, which may take two minutes. Sessions the person doesn't
 # drive are asked first. A later run asks a session passed over; no
 # run asks one twice.
 #
@@ -351,7 +352,26 @@ came_whole() {
 # The last line a command said, short enough for one line of this and
 # with no control character in it.
 last_of() {
-	printf '%s\n' "$1" | tail -n 1 | LC_ALL=C sed 's/[[:cntrl:]]/ /g' | cut -c1-300
+	printf '%s\n' "$1" | tail -n 1 | jq -Rr 'gsub("\\p{Cc}"; " ")' | cut -c1-300
+}
+
+# How the session of an id reads by a list read now: «ask», «gone»
+# where it no longer stands on the machine, else what passes it over;
+# nothing where the list can't be read.
+judged_now() {
+	local anew again
+	anew=$("${asks[@]}" sessions -o json </dev/null) || anew=""
+	if [[ -z "$anew" ]]; then
+		return
+	fi
+	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" '$2 == id { print $1 "\t" $6 }')
+	if [[ -z "$again" ]]; then
+		echo gone
+	elif [[ "${again%%"$tab"*}" == ask ]]; then
+		echo ask
+	else
+		echo "${again#*"$tab"}"
+	fi
 }
 
 if ((dry == 1)); then
@@ -381,6 +401,11 @@ pass() {
 	left+=("$1 ($2): $3")
 	say "passes over $1: $3"
 }
+unread() {
+	say "stops asking: the node's list of sessions can't be read"
+	left+=("$1 ($2): not asked, the list of sessions wasn't read")
+	unlisted=1
+}
 for one in "${only[@]+"${only[@]}"}"; do
 	if ! cut -f3 <<<"$list" | grep -qxF -- "$one"; then
 		pass "$one" "-" "no session of that address stands on $from by the list"
@@ -406,22 +431,22 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	fi
 	# Judged again, from a list read now: the first read may be many
 	# carries old.
-	anew=$("${asks[@]}" sessions -o json </dev/null) || anew=""
-	if [[ -z "$anew" ]]; then
-		say "stops asking: the node's list of sessions can't be read"
-		left+=("$address ($quest): not asked, the list of sessions wasn't read")
-		unlisted=1
+	again=$(judged_now "$id")
+	case "$again" in
+	ask) ;;
+	"")
+		unread "$address" "$quest"
 		break
-	fi
-	again=$(judged <<<"$anew" | awk -F '\t' -v id="$id" '$2 == id { print $1 "\t" $6 }')
-	if [[ -z "$again" ]]; then
+		;;
+	gone)
 		pass "$address" "$quest" "it no longer stands on $from by the list"
 		continue
-	fi
-	if [[ "${again%%"$tab"*}" != ask ]]; then
-		pass "$address" "$quest" "${again#*"$tab"}, read again before its asking"
+		;;
+	*)
+		pass "$address" "$quest" "$again, read again before its asking"
 		continue
-	fi
+		;;
+	esac
 	taken=$(unfit)
 	if [[ -n "$taken" ]]; then
 		say "stops asking: $to takes no arrival now: $taken"
@@ -442,6 +467,24 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		pass "$address" "$quest" "$to doesn't say it holds its quest: $said"
 		continue
 	fi
+	# And once more, since the giving may have taken two minutes: the
+	# carry is asked of a session read fit a moment before.
+	again=$(judged_now "$id")
+	case "$again" in
+	ask) ;;
+	"")
+		unread "$address" "$quest"
+		break
+		;;
+	gone)
+		pass "$address" "$quest" "it no longer stands on $from by the list"
+		continue
+		;;
+	*)
+		pass "$address" "$quest" "$again, read again once its quest was given"
+		continue
+		;;
+	esac
 	mkdir -p "$state"
 	began=$(date -u +%s)
 	printf '%s\t%s\t%s\t%s\n' "$began" "$id" "$address" "$to" >>"$state/asked.tsv"
