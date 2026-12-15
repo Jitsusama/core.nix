@@ -74,6 +74,45 @@ came_whole() {
 		echo "holds no record that reads"
 }
 
+# What a session's arrival says of its quest's scratch, by its file
+# here, one `came_whole` read as whole. Its first line is `laid`,
+# `unlaid` where the carry brought it and it wasn't laid where the
+# session landed, `unsaid` where the file says nothing of it, as an
+# older harness's does, or `unread` where what it says doesn't read:
+# only a `scratch` that is an object whose `laid` is true or false,
+# whose `files` and `bytes` are whole numbers, and whose `stayed`,
+# where it says one, lists objects that each say a `path` in words.
+# A whole number is one under 2 to the 53rd, which jq says digit for
+# digit and this shell can sum; a larger one doesn't read.
+# Under `laid` and `unlaid` comes a line of the files and bytes that
+# came, then `stayed`, a tab and a path with its why for each path
+# that stayed on the machine left, sixteen at the most, and `more`, a
+# tab and how many more stayed. A path and a why are a session's
+# words, said with no control character in them and 200 characters
+# each at the most.
+scratch_came() {
+	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
+	jq -r '
+		def plain: tostring | gsub("\\p{Cc}"; " ") | .[0:200];
+		def whole: type == "number" and . >= 0 and . == floor and . < 9007199254740992;
+		def of($one; $many): if . == 1 then "1 " + $one else "\(.) " + $many end;
+		if (type != "object") or (has("scratch") | not) then "unsaid"
+		else .scratch as $s
+		| ($s | if type == "object" then .stayed // [] else null end) as $stayed
+		| if ($stayed | type) != "array" or ($s.laid | type) != "boolean"
+			or ($s.files | whole | not) or ($s.bytes | whole | not)
+			or (($s.more // 0) | whole | not)
+			or ($stayed | all(type == "object" and (.path | type) == "string") | not)
+		then "unread"
+		else (if $s.laid then "laid" else "unlaid" end),
+			($s.files | of("file"; "files")) + ", " + ($s.bytes | of("byte"; "bytes")),
+			($stayed[0:16][]
+				| "stayed\t" + (.path | plain) + " (" + (.why // "it says no why" | plain) + ")"),
+			(([($stayed | length) - 16, 0] | max) + ($s.more // 0)
+				| select(. > 0) | "more\t\(.)")
+		end end' "$file" 2>/dev/null || echo unread
+}
+
 # The last line a command said, whole, since a refusal ends on what
 # its asker is to do, and with no control character in it.
 last_of() {

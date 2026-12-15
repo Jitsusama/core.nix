@@ -21,10 +21,15 @@
 # each five seconds until it holds the session on the landing machine
 # and on no other. Where a folder of arrivals is named, the arrival's
 # file, QUEST/outbox.from-MACHINE/SESSION.arrival.json, must then say
-# it came whole, in a file written since the carry was asked. Only
-# then is the next session asked. A carry not read back so stops the
-# run, which says which session and ends 1, so one carry at most is
-# ever in doubt.
+# it came whole, in a file written since the carry was asked. What
+# that file says of the quest's scratch (`scratch`) is said under the
+# move: the files and bytes that came, and each path that stayed on
+# the machine left with its why; a file that says nothing of it is
+# said so. Only then is the next session asked. A carry not read back
+# so, or one whose scratch its file says wasn't laid where the session
+# landed, or says in a way that doesn't read, stops the run, which
+# says which session and ends 1, so one carry at most is ever in
+# doubt.
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
@@ -129,7 +134,8 @@ EXAMPLES
 EXIT
   0     each session named was moved or passed over, and
         each is said
-  1     a carry asked wasn't read back whole; the run
+  1     a carry asked wasn't read back whole, or its
+        scratch wasn't laid where it landed; the run
         stopped there and says which
   64    asked wrongly: an unknown word, or no machines or
         sessions named
@@ -553,7 +559,7 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		stopped=1
 		break
 	fi
-	whole="not read, since no folder of arrivals was named"
+	whole="not read, since no folder of arrivals was named" brought=()
 	if [[ -n "$arrivals" ]]; then
 		whole=$(came_whole "$quest" "$id" "$began")
 		# A file that says whether it came whole is the answer; any
@@ -571,9 +577,50 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 			stopped=1
 			break
 		fi
+		# A file that came whole says what the carry brought of the
+		# quest's scratch too. One brought and not laid where the
+		# session landed, or said in a way that doesn't read, is a
+		# move not whole: the session stands there without its files.
+		scratch=$(scratch_came "$quest" "$id")
+		mapfile -t brought <<<"$scratch"
+		case "${brought[0]}" in
+		laid | unsaid) ;;
+		unlaid)
+			say "STOPS: $address stands on $to after $took s, and its arrival's file says" \
+				"its scratch wasn't laid there (${brought[1]})"
+			left+=("$address ($quest): on $to, its scratch not laid there")
+			stopped=1
+			break
+			;;
+		*)
+			say "STOPS: $address stands on $to after $took s, and what its arrival's file" \
+				"says of its scratch can't be read"
+			left+=("$address ($quest): on $to, what came of its scratch not read")
+			stopped=1
+			break
+			;;
+		esac
 		by_file=$((by_file + 1))
 	fi
 	moved=$((moved + 1))
 	say "moved $address to $to in $took s; its arrival's file: $whole"
+	# What came of its scratch, and each path that stayed on the
+	# machine left with its why, so that whatever stops that machine
+	# reads here what it would take with it.
+	case "${brought[0]-}" in
+	laid) say "of $address's scratch ${brought[1]} came to $to" ;;
+	unsaid) say "of $address's scratch its arrival's file says nothing" ;;
+	*) ;;
+	esac
+	for stayed in "${brought[@]:2}"; do
+		case "$stayed" in
+		stayed"$tab"*) say "of $address's scratch, stayed on $from: ${stayed#*"$tab"}" ;;
+		more"$tab"*)
+			say "of $address's scratch, stayed on $from and not named:" \
+				"${stayed#*"$tab"} more"
+			;;
+		*) ;;
+		esac
+	done
 done 3<<<"$list"
 closes

@@ -19,9 +19,11 @@ path.
 | `package.nix`   | the program built as a command, with what it runs        |
 
 `../tests/empties-a-machine.sh` holds the program to how a session is
-moved and `../tests/empties-a-machine-asks.sh` to whom it asks and where it
-lands them, both on `../tests/empties-a-machine-kit.sh` with a stand-in
-`mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+moved, `../tests/empties-a-machine-asks.sh` to whom it asks and where it
+lands them and `../tests/empties-a-machine-brings.sh` to what it says a
+carry brought of a session's scratch, each on
+`../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
+`../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
 No machine's configuration takes the command: whoever runs it builds
 `package.nix` or runs `a-machine.sh` from this folder, taken whole.
@@ -34,7 +36,13 @@ carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each five seconds
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
-file written since the carry was asked. Only then is the next asked. Its
+file written since the carry was asked, and what it says of the quest's
+scratch (`scratch`) is said under the move: the files and bytes that came,
+and each path that stayed on the machine left with its why, sixteen named
+at the most and the rest counted. A scratch the file says wasn't laid where
+the session landed, or says in a way that doesn't read, stops the run at 1
+as a carry not read back does; a file that says nothing of a scratch is
+said so, and the move stands. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
 file apart from those read back by the list alone. A list of the node's
 that can't be read, or that it answers with no list in it, ends the run at
