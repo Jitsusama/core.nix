@@ -6,20 +6,30 @@
 //! starting of machines by demand run dry, so a day of kept lines
 //! says what that would have done before anything does it.
 //!
-//! A stand-in until the change that says it: its cases are laid
-//! first, and each is red on this.
+//! One more is said as soon as it is held, since a run that waits is
+//! the dearer. One fewer is said only once the watch has held it of
+//! the same machine, line after line, for [`QUIET_SECONDS`]: a held
+//! verdict looks back ten minutes, and a machine stopped on ten quiet
+//! minutes is started again by the next burst.
 
 use serde::{Deserialize, Serialize};
 
-use super::Pack;
+use super::pack::Verdicts;
+use super::{Pack, Verdict};
 
 /// How long a watch holds one fewer of the same machine, unbroken,
-/// before it says what it would do with it: twenty minutes.
+/// before it says what it would do with it: twenty minutes. Replayed
+/// over two days of a realm's kept readings, ten made a quarter more
+/// starts than twenty and an hour kept one machine more for a third
+/// fewer.
 pub const QUIET_SECONDS: i64 = 1200;
 
 /// What a watch would do by the verdict it holds, as a kept line
-/// says it.
+/// says it. One with a part this build doesn't know isn't read, so
+/// reads as none said: a later build may mean more by it than this
+/// one would act on rightly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Would {
     /// The act.
     pub act: Act,
@@ -34,9 +44,24 @@ pub struct Would {
 
 impl Would {
     /// What a line says of it after what its watch holds, `named`
-    /// drawing a machine's name as a line may print it.
-    pub(super) fn said(&self, _named: impl Fn(&str) -> String) -> String {
-        todo!("said by the change these cases are laid for")
+    /// drawing a machine's name as a line may print it. Its `since`
+    /// is said by its minute where it is a time and left out where it
+    /// isn't, and one that would stop or empty no machine it names
+    /// says nothing.
+    pub(super) fn said(&self, named: impl Fn(&str) -> String) -> String {
+        let act = match (self.act, self.machine.as_deref().map(named)) {
+            (Act::Stop, Some(machine)) => {
+                format!("would stop {machine}, which holds no session")
+            }
+            (Act::Empty, Some(machine)) => format!("would empty {machine} and then stop it"),
+            (Act::Start, _) => "would start one more".to_owned(),
+            (Act::Stop | Act::Empty, None) => return String::new(),
+        };
+        let since = self.since.parse::<jiff::Timestamp>().map_or_else(
+            |_| String::new(),
+            |since| format!(", held unbroken since {}", since.strftime("%H:%MZ")),
+        );
+        format!("; by that it {act}{since}, and nothing is done by this")
     }
 }
 
@@ -52,15 +77,117 @@ pub enum Act {
     Start,
 }
 
+/// What a follower's watch keeps of the pack from line to line: what
+/// it counts of the verdict, and what it has held unbroken.
+#[derive(Debug, Default)]
+pub struct Packs {
+    verdicts: Verdicts,
+    unbroken: Unbroken,
+}
+
+impl Packs {
+    /// Takes in a line's `pack`, the line read `at`, and writes into
+    /// it what is held of its verdict ([`Verdicts::take`]) and what
+    /// the watch would do by that ([`Unbroken::take`]). A line with
+    /// no pack is counted as one that holds nothing.
+    pub fn hold(&mut self, mut pack: Option<&mut Pack>, at: &str) {
+        let held = self.verdicts.take(pack.as_deref(), at.parse().ok());
+        if let Some(pack) = pack.as_deref_mut() {
+            pack.held = Some(held);
+        }
+        let would = self.unbroken.take(pack.as_deref(), at);
+        if let Some(pack) = pack {
+            pack.would = would;
+        }
+    }
+}
+
 /// What a watch has held of the pack, line after line.
 #[derive(Debug, Default)]
-pub struct Unbroken {}
+pub struct Unbroken {
+    held: Option<Held>,
+}
+
+/// A verdict held unbroken: the verdict, the machine it names,
+/// whether that machine holds sessions where the pack says, the
+/// time of the first line that held them, as that line said it and
+/// as read, and the time of the last.
+#[derive(Debug)]
+struct Held {
+    verdict: Verdict,
+    machine: Option<String>,
+    holds: Option<bool>,
+    since: String,
+    began: jiff::Timestamp,
+    last: jiff::Timestamp,
+}
 
 impl Unbroken {
     /// Takes in what a line's `pack` holds, the line read `at`,
-    /// answering what the watch would do now.
-    pub fn take(&mut self, _pack: Option<&Pack>, _at: &str) -> Option<Would> {
-        todo!("judged by the change these cases are laid for")
+    /// answering what the watch would do now. It would start one as
+    /// soon as one more is held. It would stop or empty the machine
+    /// one fewer names once that has been held of it in every line
+    /// since one read [`QUIET_SECONDS`] before this or earlier: stop
+    /// where each of those lines says it holds no session, empty
+    /// where each says it holds some. A line that holds nothing,
+    /// holds that they stay as they are, names another machine or
+    /// was read at no time it says, or before the line it follows,
+    /// breaks the count, which begins again with the next that
+    /// holds. So does one in which the machine holds sessions where
+    /// it held none, or none where it held some: a machine just
+    /// emptied is quiet for the whole of the count before it would
+    /// stop, and a line that reads its sessions wrongly for a minute
+    /// stops nothing. A pack whose emptiest isn't the machine held
+    /// says nothing of that machine's sessions, so it breaks the
+    /// count too.
+    pub fn take(&mut self, pack: Option<&Pack>, at: &str) -> Option<Would> {
+        let Ok(read) = at.parse::<jiff::Timestamp>() else {
+            self.held = None;
+            return None;
+        };
+        let watched = pack.and_then(|pack| pack.held.as_ref());
+        let verdict = watched.and_then(|watched| watched.verdict);
+        let Some(verdict) = verdict.filter(|verdict| *verdict != Verdict::AsIs) else {
+            self.held = None;
+            return None;
+        };
+        let machine = watched.and_then(|watched| watched.machine.clone());
+        let emptiest = pack.and_then(|pack| pack.emptiest.as_ref());
+        let holds = (emptiest.filter(|one| Some(&one.machine) == machine.as_ref()))
+            .map(|one| one.sessions > 0);
+        if verdict == Verdict::OneFewer && holds.is_none() {
+            self.held = None;
+            return None;
+        }
+        let unbroken = self.held.take().filter(|held| {
+            held.verdict == verdict
+                && held.machine == machine
+                && held.holds == holds
+                && held.last <= read
+        });
+        let held = self.held.insert(unbroken.unwrap_or_else(|| Held {
+            verdict,
+            machine: machine.clone(),
+            holds,
+            since: at.to_owned(),
+            began: read,
+            last: read,
+        }));
+        held.last = read;
+        let would = |act, machine| Would {
+            act,
+            machine,
+            since: held.since.clone(),
+        };
+        if verdict == Verdict::OneMore {
+            return Some(would(Act::Start, None));
+        }
+        let machine = machine?;
+        if read.duration_since(held.began).as_secs() < QUIET_SECONDS {
+            return None;
+        }
+        let act = if holds? { Act::Empty } else { Act::Stop };
+        Some(would(act, Some(machine)))
     }
 }
 

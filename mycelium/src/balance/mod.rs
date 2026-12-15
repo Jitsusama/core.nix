@@ -569,7 +569,7 @@ fn deviation(values: &[f64]) -> f64 {
 pub struct Watch {
     seen: VecDeque<Vec<Flag>>,
     held: BTreeSet<Flag>,
-    packs: pack::Verdicts,
+    packs: would::Packs,
 }
 
 impl Watch {
@@ -600,15 +600,12 @@ impl Watch {
 
     /// Takes `reading` in and writes into it what is held now: its
     /// flags ([`Watch::take`]) and, in its pack where it has one, what
-    /// is held of the verdict ([`pack::Verdicts::take`]), by the time
-    /// the reading says it was read at.
+    /// is held of the verdict and what the watch would do by it
+    /// ([`would::Packs::hold`]), by the time the reading says it was
+    /// read at.
     pub fn hold(&mut self, reading: &mut Reading) {
         reading.held = Some(self.take(reading));
-        let at = reading.at.parse().ok();
-        let held = self.packs.take(reading.pack.as_deref(), at);
-        if let Some(pack) = reading.pack.as_mut() {
-            pack.held = Some(held);
-        }
+        self.packs.hold(reading.pack.as_deref_mut(), &reading.at);
     }
 }
 
