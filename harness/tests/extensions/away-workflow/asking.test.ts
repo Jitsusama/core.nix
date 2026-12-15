@@ -27,6 +27,9 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: none; it was overtaken",
 		"Needs you: nothing, while you were out a peer answered it",
 		"Needs you: nothing, a peer approved it",
+		// 15 December 2026: this one was listed as a question, and rang.
+		"Needs you: nothing from me; the choice is on your list from its own session.",
+		"Needs you: nothing from this session",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
 			const reply = `It was answered elsewhere.\n\n${last}`;
@@ -60,6 +63,8 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing, waiting on the gate",
 		"Needs you: nothing. Please approve the plan.",
 		"Needs you: nothing now that the gate passed",
+		"Needs you: nothing from me yet",
+		"Needs you: nothing from me, but say if the first is wrong",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -162,6 +167,8 @@ describe("a reply marked as needing its person", () => {
 			"nothing - answered through a peer",
 			"nothing (a peer answered it)",
 			"none needed. The other seat merged it.",
+			"nothing from me; the choice is on your list from its own session.",
+			"nothing from me yet",
 		]) {
 			expect(
 				needsYouLine(`All green.\n\nNeeds you: ${nothing}`),
