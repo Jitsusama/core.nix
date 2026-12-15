@@ -8221,20 +8221,105 @@ Singleton {
     // An answer he didn't wait for makes its own softer sound, held the same way, where the
     // presence speaks of the want that rang (SessionLines' wantRung, of what the presence
     // says of that very thing: wantStood).
+    // One free to sound is held while a call is on too (Joel, 2026-12-15: "silence the
+    // bell in calls for sure"): it rang into four of his calls that day. The calls program
+    // is asked only then, and what holds a sound is read again as it answers, since his
+    // screen may have locked meanwhile.
     function sounds(session, thing) {
         const wants = SessionLines.wantRung(SessionLines.wantStood(session.presence, thing),
             thing.since);
         const sound = SessionLines.wantSound(wants, Options.sounds);
-        const bell = SessionLines.wantBell(sound, Quiet.on, markedAway,
+        const belled = () => SessionLines.wantBell(sound, Quiet.on, markedAway,
             SessionLines.shellSays(root.behindTheLock, root.stillAnHour));
-        if (bell === "rung")
-            Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
-        if (bell !== "")
-            console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
-        // What had the keys as it sounded, so a ring for a cell on his
-        // screen can be told from one for a cell that wasn't.
-        if (bell === "rung")
-            console.info(SessionWindows.keysSaid(focusSaw));
+        const said = bell => {
+            if (bell !== "")
+                console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+        };
+        if (belled() !== "rung") {
+            said(belled());
+            return;
+        }
+        root.callAsked(ended => {
+            const untold = WantRaisings.callUntold(ended);
+            if (untold !== "")
+                console.warn(untold);
+            const bell = WantRaisings.wantBellInCall(belled(), ended);
+            if (bell === "rung")
+                Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
+            said(bell);
+            // What had the keys as it sounded, so a ring for a cell on his
+            // screen can be told from one for a cell that wasn't.
+            if (bell === "rung")
+                console.info(SessionWindows.keysSaid(focusSaw));
+        });
+    }
+    // Runs the calls program `command` and tells `then` how it ended, as
+    // its exit: -1 where a signal ended it, and null where it couldn't be
+    // run at all, which Quickshell says by ending it unstarted. The cases
+    // put their own in its place.
+    property var asksCalls: (command, then) => callAsk.createObject(root,
+        { command: command, then: then })
+    Component {
+        id: callAsk
+
+        Process {
+            id: ask
+
+            required property var then
+            property bool began: false
+
+            running: true
+            onStarted: began = true
+            onRunningChanged: {
+                if (!running && !began)
+                    then(null);
+            }
+            onExited: (code, status) => then(status === 0 ? code : -1)
+        }
+    }
+    // Asks the calls program whether a call is on and tells `then` how it
+    // ended, once: 0 while one is and 1 while none is, by its own help.
+    // One that runs and never ends is ended at the second look of its
+    // patience and told as undefined, so a want's sound is never left
+    // unmade and unsaid behind it.
+    property var callAsking: []
+    function callAsked(then) {
+        const ask = { looked: false, told: false, process: null };
+        ask.tell = ended => {
+            if (ask.told)
+                return;
+            ask.told = true;
+            root.callAsking = root.callAsking.filter(one => one !== ask);
+            try {
+                then(ended);
+            } finally {
+                if (ask.process?.running)
+                    ask.process.running = false;
+                ask.process?.destroy();
+            }
+        };
+        root.callAsking = root.callAsking.concat([ask]);
+        callPatience.start();
+        ask.process = root.asksCalls([Options.sounds.calls], ask.tell) ?? null;
+    }
+    // Read by its case, that a calls program never answering ends.
+    readonly property alias callTimer: callPatience
+    readonly property int callSpan: 2000
+    Timer {
+        id: callPatience
+        interval: root.callSpan
+        repeat: true
+        onTriggered: {
+            // Those standing as this look began: one asked as another
+            // ends here is new, and has its own two looks.
+            const standing = root.callAsking;
+            for (const ask of standing.filter(one => one.looked))
+                ask.tell(undefined);
+            for (const ask of standing)
+                ask.looked = true;
+            if (root.callAsking.length === 0)
+                stop();
+        }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own
     // record (PiSource's markKind): false until a node has answered and while it says no

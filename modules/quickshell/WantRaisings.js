@@ -288,3 +288,39 @@ function wantHushed(said, thing, held, rang) {
     return { kept: Object.assign(kept, { [anew]: count + 1 }), says: true,
         last: count + 1 === HUSHED_AT_MOST };
 }
+
+// What becomes of a want's bell once the calls program has answered
+// whether a call is on, `bell` being SessionLines.js's wantBell's word
+// as it answers and `ended` how the program ended (Sessions.qml's
+// callAsked): "called" where one free to ring meets a call, which holds
+// it (Joel, 2026-12-15: "silence the bell in calls for sure"), and else
+// `bell` as it is. Only an end of 0 says a call is on. Where the program
+// couldn't tell, couldn't be run or never answered, the bell rings as
+// with no call on, behind a line saying so (callUntold): the ring is the
+// side to fail on, since a bell kept silent by a program that broke is a
+// want unheard with nothing to show for it. One held so is never rung
+// later, as no held bell is.
+function wantBellInCall(bell, ended) {
+    return bell === "rung" && ended === 0 ? "called" : bell;
+}
+
+// What the journal says where the calls program didn't say whether a
+// call is on, by how it ended: "" where it said, 0 for one on and 1 for
+// none; else that a sound is made as with none on, and why, null being a
+// program that couldn't be run and undefined one that gave no answer in
+// time.
+function callUntold(ended) {
+    if (ended === 0 || ended === 1) {
+        return "";
+    }
+    let why = `it ended ${ended}`;
+    if (ended === null) {
+        why = "it couldn't be run";
+    } else if (ended === undefined) {
+        why = "it gave no answer in time";
+    } else if (ended === -1) {
+        why = "a signal ended it";
+    }
+    return "sessions: the calls program didn't say whether a call is on, "
+        + `since ${why}, so a sound is made as with none on`;
+}
