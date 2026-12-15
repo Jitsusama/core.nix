@@ -40,6 +40,22 @@ fn asked_as(start: &Kept) -> Option<(Option<&str>, &str)> {
     Some((start.relayed_from.as_deref(), session))
 }
 
+/// What the starts that began some work say of whether `pair`
+/// asked it, `said` holding what each of them says asked it
+/// ([`asked_as`]): [`Began::ByAnother`] where any says another
+/// session or another machine; else [`Began::NotKnown`] where
+/// there is none, or one says no asking session; else
+/// [`Began::ByIt`].
+fn answered(said: &[Option<(Option<&str>, &str)>], pair: (Option<&str>, &str)) -> Began {
+    if said.iter().flatten().any(|one| *one != pair) {
+        Began::ByAnother
+    } else if said.is_empty() || said.contains(&None) {
+        Began::NotKnown
+    } else {
+        Began::ByIt
+    }
+}
+
 impl Starts {
     /// Whether the session `asker` asked the start that began the
     /// session `begun`. `from` is the machine whose node says
@@ -59,12 +75,6 @@ impl Starts {
         let anew = |one: &&Kept| one.began_anew() && one.session.iter().any(|kept| kept == begun);
         let book = self.lock();
         let said: Vec<_> = book.lines().filter(anew).map(asked_as).collect();
-        if said.iter().flatten().any(|pair| *pair != (from, asker)) {
-            Began::ByAnother
-        } else if said.is_empty() || said.contains(&None) {
-            Began::NotKnown
-        } else {
-            Began::ByIt
-        }
+        answered(&said, (from, asker))
     }
 }
