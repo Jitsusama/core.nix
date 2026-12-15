@@ -13,3 +13,10 @@ showed STARTED in the ostiole in window 51 and raised it, for his start of a ses
 showed LEADS in the ostiole in window 51 and raised it, for his start of a session
 showed CARRIED in the ostiole in window 51 and raised it, for his words to a new session
 showed RESUMED in the ostiole in window 51 and raised it, for his reopening of it
+showed ROWMOVED in no ostiole, for its row's Reopen: the focus moved since the press
+showed ROWNONE in no ostiole, for its row's Reopen: none is open that the desk can tell
+showed ROWTYPED in no ostiole, for its row's Reopen: an ostiole was typed in or begun since the press
+found ROWKEPT in the ostiole in window 50 and left it where it is, for its row's Reopen: an ostiole was typed in or begun since the press
+showed ROWEARLY in no ostiole, for its row's Reopen: the focus moved since the press
+s-unbegun, begun by its row's Reopen, is shown in no ostiole: nothing is begun for it now
+s-never, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time

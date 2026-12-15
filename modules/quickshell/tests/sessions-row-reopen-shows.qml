@@ -8,11 +8,18 @@ pragma ComponentBehavior: Bound
 // the one on its cell already, else the one he used last, raised as it
 // says it shows the cell or has begun to. Where his keys moved before it
 // ran no ostiole is asked and one opens on it without the focus; where
-// they moved while the ostiole was asked that one is left where it is. An
+// they moved while the ostiole was asked that one is left where it is. His
+// keys are read as he presses, so a move before the session's folder is
+// found counts; and one typed in or begun since the press is never
+// turned or raised over, since the list says so though the focus stayed.
+// Each such end is said for the journal with its reason. An
 // ostiole that refuses, none open, an error in a list's place and an
 // address that never answers each end in an ostiole opened on the cell,
 // the refusal said; one that comes to run long after the press is shown
-// nowhere; and with no Ostiole installed it opens in a window of its own
+// nowhere, as is one that never does, by a clock of the shell's own, and
+// one nothing came to begin is let go at once; two due at once are each
+// shown as it comes to run, and one told of with no address waits for
+// it; and with no Ostiole installed it opens in a window of its own
 // as it did. A session he starts on a quest, his words carried to a new
 // one and a closed one resumed take the same road, the first two under
 // an id the shell mints, each saying which act it was for; words told
@@ -35,6 +42,17 @@ ShellRoot {
     readonly property string folder: `${Quickshell.env("XDG_STATE_HOME")}/trees/keel`
     // What the journal says of a Reopen, after what it did.
     readonly property string of: "for its row's Reopen"
+    // Why one is shown in no ostiole, or left where it is: his keys
+    // moved, or the list says an ostiole was used since he pressed.
+    readonly property string moved: "the focus moved since the press"
+    readonly property string typed: "an ostiole was typed in or begun since the press"
+    // The patience the shell began with, put back after a step set it
+    // short.
+    property int fullPatience: 0
+    property int fullSweep: 0
+    // How often the shell looks for one due that never came to run, in
+    // the step that waits for that: far short of the shell's own.
+    readonly property int shortSweep: 200
     // How long an ask of the address is waited for in the step whose
     // answer never comes: long enough for the ask to reach the stand-in,
     // and far short of the twenty seconds the shell begins with.
@@ -84,6 +102,25 @@ ShellRoot {
     }
     function unsaved(id) {
         return `started unsaved session ${id} without a window`;
+    }
+    // The journal's line for one shown in no ostiole, and the one for
+    // the ostiole opened on it without the focus.
+    function inNone(address, why) {
+        return `showed ${address} in no ostiole, ${root.of}: ${why}`;
+    }
+    function behind(address, why) {
+        return `opened an ostiole on ${address}, held here, left where it opened: ${why}`;
+    }
+    // The ostioles that run, the one at `nth` used in the second after
+    // this one, as the address says it: floored to the second.
+    function usedNow(nth, address) {
+        return root.running.map((one, each) => each !== nth ? one
+            : Object.assign(GoToCases.ostiole(one.process, one.terminal, address),
+                { touched: Math.floor(Date.now() / 1000) * 1000 + 1000 }));
+    }
+    function reopens(id) {
+        Sessions.reopen({ id, cwd: root.folder },
+            folder => root.gone = root.gone.concat([folder]));
     }
     // What the node was asked to start since the last press, after the
     // words that place it: the program, and what it is begun with.
@@ -145,8 +182,8 @@ ShellRoot {
             id: "s-moved", address: "ROWMOVED",
             then: () => GoToCases.keys(Niri, 52, 52),
             meant: () => ({ raised: [], begun: ["an ostiole on ROWMOVED without the focus"],
-                said: [root.resumed("s-moved"), "opened an ostiole on ROWMOVED, held here, "
-                    + "left where it opened: the focus moved since the press"],
+                said: [root.resumed("s-moved"), root.inNone("ROWMOVED", root.moved),
+                    root.behind("ROWMOVED", root.moved)],
                 shows: [], due: [] }),
             clears: () => GoToCases.keys(Niri, null, null) },
         { path: "one whose ostioles are slow to be listed",
@@ -188,8 +225,8 @@ ShellRoot {
                 at.answers();
             },
             meant: () => ({ raised: [], begun: ["an ostiole on ROWLISTING without the focus"],
-                said: [root.resumed("s-listing"), "opened an ostiole on ROWLISTING, held here, "
-                    + "left where it opened: the focus moved since the press"],
+                said: [root.resumed("s-listing"), root.inNone("ROWLISTING", root.moved),
+                    root.behind("ROWLISTING", root.moved)],
                 shows: [], due: [] }),
             clears: () => GoToCases.keys(Niri, null, null) },
         { path: "one the ostiole asked refuses",
@@ -220,6 +257,7 @@ ShellRoot {
         { path: "one where the address never answers",
             id: "s-mute", address: "ROWMUTE",
             sets: () => {
+                root.fullPatience = Sessions.ostiolePatience;
                 Sessions.ostiolePatience = root.shortPatience;
                 at.keeps = true;
             },
@@ -228,6 +266,7 @@ ShellRoot {
                     + "those open were never listed",
                     "opened an ostiole on ROWMUTE, held here"], shows: [], due: [] }),
             clears: () => {
+                Sessions.ostiolePatience = root.fullPatience;
                 at.keeps = false;
                 at.answers();
             } },
@@ -240,8 +279,8 @@ ShellRoot {
             },
             then: () => GoToCases.keys(Niri, 52, 52),
             meant: () => ({ raised: [], begun: ["an ostiole on ROWAWAY without the focus"],
-                said: [root.resumed("s-away"), "opened an ostiole on ROWAWAY, held here, "
-                    + "left where it opened: the focus moved since the press"],
+                said: [root.resumed("s-away"), root.inNone("ROWAWAY", root.moved),
+                    root.behind("ROWAWAY", root.moved)],
                 shows: [], due: [] }),
             clears: () => {
                 GoToCases.keys(Niri, null, null);
@@ -254,10 +293,86 @@ ShellRoot {
                 at.windows = [];
             },
             meant: () => ({ raised: [], begun: ["an ostiole on ROWNONE"],
-                said: [root.resumed("s-none"), "opened an ostiole on ROWNONE, held here"],
+                said: [root.resumed("s-none"),
+                    root.inNone("ROWNONE", "none is open that the desk can tell"),
+                    "opened an ostiole on ROWNONE, held here"],
                 shows: [], due: [] }),
             clears: () => {
                 at.windows = root.running;
+            } },
+        // He doesn't want his typing to stop anything, nor anything to
+        // stop his typing (Joel, 2026-12-14): the focus stayed where it
+        // was, so only the list says he used the ostiole since.
+        { path: "one whose pi ran after he typed in the ostiole he used last",
+            id: "s-typed", address: "ROWTYPED",
+            then: () => {
+                at.windows = root.usedNow(1, "");
+            },
+            meant: () => ({ raised: [], begun: ["an ostiole on ROWTYPED without the focus"],
+                said: [root.resumed("s-typed"), root.inNone("ROWTYPED", root.typed),
+                    root.behind("ROWTYPED", root.typed)],
+                shows: [], due: [] }),
+            clears: () => {
+                at.windows = root.running;
+            } },
+        // No second ostiole opens on a cell one shows already.
+        { path: "one an ostiole typed in since the press is on already",
+            id: "s-kept", address: "ROWKEPT",
+            then: () => {
+                at.windows = root.usedNow(0, "ROWKEPT");
+            },
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-kept"),
+                "found ROWKEPT in the ostiole in window 50 and left it where it is, "
+                + `${root.of}: ${root.typed}`], shows: [], due: [] }),
+            clears: () => {
+                at.windows = root.running;
+            } },
+        // His keys are read as he presses: read once its folder was
+        // found, a move in between passed for where he pressed.
+        { path: "one whose press his keys moved straight after",
+            id: "s-early", address: "ROWEARLY",
+            press: () => {
+                root.reopens("s-early");
+                GoToCases.keys(Niri, 52, 52);
+            },
+            meant: () => ({ raised: [], begun: ["an ostiole on ROWEARLY without the focus"],
+                said: [root.resumed("s-early"), root.inNone("ROWEARLY", root.moved),
+                    root.behind("ROWEARLY", root.moved)],
+                shows: [], due: [] }),
+            clears: () => GoToCases.keys(Niri, null, null) },
+        // Two pressed before either runs, told of in the other order.
+        { path: "two reopened together, the second running first",
+            id: "s-pair", address: "PAIRONE", dues: 2,
+            press: () => {
+                root.reopens("s-pair");
+                root.reopens("s-twin");
+            },
+            then: () => root.tells("s-twin", "PAIRTWO"),
+            meant: () => ({ raised: [51, 51], begun: [],
+                said: [root.resumed("s-pair"), root.resumed("s-twin"),
+                    `showed PAIRTWO in the ostiole in window 51 and raised it, ${root.of}`,
+                    `showed PAIRONE in the ostiole in window 51 and raised it, ${root.of}`],
+                shows: ["PAIRTWO window:9002", "PAIRONE window:9002"], due: [] }) },
+        { path: "one told of running before it says its address",
+            id: "s-quiet", address: "ROWQUIET",
+            then: () => {
+                root.tells("s-quiet", "");
+                Expect.same("one that runs with no address said stays due an ostiole",
+                    Object.keys(Sessions.rowsDue), ["s-quiet"]);
+            },
+            meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-quiet"),
+                `showed ROWQUIET in the ostiole in window 51 and raised it, ${root.of}`],
+                shows: ["ROWQUIET window:9002"], due: [] }) },
+        // Listed, as it is asked, as one nothing here may begin: no pi
+        // comes of it, so it is due nothing from then, said.
+        { path: "one nothing came to begin",
+            id: "s-unbegun", address: "",
+            sets: () => {
+                Sessions.reopenEntry = id => ({ id, returning: { by: "nothing" } });
+            },
+            meant: () => ({ raised: [], begun: [], said: [], shows: [], due: [] }),
+            clears: () => {
+                Sessions.reopenEntry = id => Sessions.toReopen.find(each => each.id === id);
             } },
         // Its pi says it runs long after the press: no window comes of
         // it by the shell's own hand.
@@ -271,6 +386,24 @@ ShellRoot {
             ended: () => root.find("ROWLATE") !== undefined,
             meant: () => ({ raised: [], begun: [], said: [root.resumed("s-late")], shows: [],
                 due: [] }) },
+        // Its pi never says it runs: nothing the node tells lets it go,
+        // so the shell looks by a clock of its own.
+        { path: "one that never comes to run",
+            id: "s-never", address: "ROWNEVER", untold: true,
+            sets: () => {
+                root.fullSweep = Sessions.rowsSwept;
+                Sessions.rowsSwept = root.shortSweep;
+            },
+            then: () => {
+                Sessions.rowsDue = Object.assign(Object.create(null), { "s-never":
+                    Object.assign({}, Sessions.rowsDue["s-never"],
+                        { at: Date.now() - root.longAgo }) });
+            },
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-never")], shows: [],
+                due: [] }),
+            clears: () => {
+                Sessions.rowsSwept = root.fullSweep;
+            } },
         // He asked that the launcher bring things up in an ostiole and
         // not a new window (Joel, 2026-12-14): a start, his words to a
         // new session and a resume are begun and shown as a Reopen is.
@@ -337,6 +470,14 @@ ShellRoot {
                 .map(one => Ostioles.shown(one)).map(one => `${one.state}|${one.refused}`),
             ["shown|", "opening|", "|no word", "|too-slow", "|no word", "|no answer",
                 "|no answer", "|no word"]);
+        // A press at 5,400 ms: a touch in its own second may have come
+        // before it, so only one in a later second is since.
+        Expect.same("an ostiole is used since a press only by a touch in a later second",
+            [[{ kind: "window", touched: 5000 }], [{ kind: "window", touched: 6000 }],
+                [{ kind: "window", touched: 4000 }, { kind: "window", touched: 7000 }],
+                [{ kind: "cell", touched: 6000 }], [{ kind: "window", touched: "6000" }],
+                [], null].map(records => Ostioles.usedSince(records, 5400)),
+            [false, true, true, false, false, false, false]);
     }
 
     function begin(one) {
@@ -354,8 +495,7 @@ ShellRoot {
             one.press();
             return;
         }
-        Sessions.reopen({ id: one.id, cwd: root.folder },
-            folder => root.gone = root.gone.concat([folder]));
+        root.reopens(one.id);
     }
     function check() {
         try {
@@ -381,12 +521,17 @@ ShellRoot {
             // The node tells of the session running once it is due an
             // ostiole, as its pi would say so after it was begun: under
             // the step's id, or the one the shell minted, the only one
-            // due.
-            const due = one.id ?? Object.keys(Sessions.rowsDue)[0];
-            if (!pressed.told && due !== undefined && Sessions.rowsDue[due] !== undefined) {
+            // due; a step that presses several waits until each is due
+            // (`dues`), and one whose session never runs tells of none
+            // (`untold`).
+            const waiting = Object.keys(Sessions.rowsDue);
+            const due = one.id ?? waiting[0];
+            if (!pressed.told && due !== undefined && Sessions.rowsDue[due] !== undefined
+                && waiting.length >= (one.dues ?? 1)) {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
-                tells(due, one.address);
+                if (one.untold !== true)
+                    tells(due, one.address);
             }
             const ended = one.ended ? pressed.told && one.ended()
                 : JSON.stringify(came()) === JSON.stringify(one.meant(pressed.began));
