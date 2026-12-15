@@ -5597,6 +5597,105 @@ ShellRoot {
             JSON.stringify(Sessions.putOffAsked));
         Sessions.putOffAsked = [];
         Sessions.knowns = {};
+        // What a session asked stands on his list while that session is unheard, a
+        // row made of the agents daemon's record alone, counted, and answered from
+        // it: the daemon keeps his answer for when the session says the ask again.
+        // Before, what a session asked left his list for as long as its move took
+        // (his desktop, 2026-12-15, seven minutes).
+        const goneAt = "2026-12-15T12:00:00.000Z";
+        const goneAsk = { key: "want:agents:GONEA", kind: "want", address: "GONEA",
+            title: "Session Gone", asked: "Which way?", wants: "question", said: "Which way?",
+            whole: "", withheld: false, since: goneAt, known: `GONEA question ${goneAt}`,
+            sum: "aa", rings: false, putOff: false, unheard: true, also: [],
+            answers: { want: `question@${goneAt}`, own: true, choices: [
+                { value: "north", label: "North", recommended: true },
+                { value: "south", label: "South" }] } };
+        const goneKey = "on:waiting:want:GONEA";
+        // The foot as it stood, put back once these have read what each answer said.
+        const footGone = [theLauncher.said, theLauncher.saidLoose];
+        const goneRow = () => forYou().find(row => row.key === goneKey);
+        const countBefore = ForYouHolds.count;
+        // Of all that needs him with what agents ask, which is one list whether
+        // or not what agents ask is gathered under Agents (ForYou.js's banded).
+        const needsBefore = now.forYouBands.all.length;
+        Sessions.unheardAsks = [goneAsk];
+        const gone = goneRow();
+        expect("what an unheard session asked is a row of its own, saying so, and counted",
+            gone !== undefined && gone.name === "Session Gone" && gone.note === "Which way?"
+                && gone.side === "its session isn't heard just now"
+                && ForYouHolds.count === countBefore + 1
+                && now.forYouBands.all.length === needsBefore + 1,
+            JSON.stringify([gone?.name, gone?.note, gone?.side, ForYouHolds.count - countBefore,
+                now.forYouBands.all.length - needsBefore]));
+        expect("it offers each answer, his own words and Put It Off, and no way to a session",
+            JSON.stringify(actsOf(gone)) === JSON.stringify(["verb:on:waiting:answer:0",
+                "verb:on:waiting:answer:1", "verb:on:waiting:own", "verb:on:waiting:notNow"])
+                && gone.verbs().slice(0, 3).every(act => act.refusesWalks === true),
+            JSON.stringify(actsOf(gone)));
+        expect("asked again as its record reads the same, its row is the one kept",
+            goneRow() === gone, goneRow()?.key);
+        // A walk answers nothing, as with a session that is heard.
+        theLauncher.walking = true;
+        theLauncher.walkTold = [];
+        gone.verbs()[0].run();
+        expect("a walk's answer to it is refused in words and nothing is asked kept",
+            Sessions.unheardAnswered.length === 0 && theLauncher.walkTold.length === 1
+                && theLauncher.walkTold[0].startsWith("what Session Gone asks is answered by you"),
+            JSON.stringify([Sessions.unheardAnswered, theLauncher.walkTold]));
+        theLauncher.walking = false;
+        theLauncher.walkTold = null;
+        Sessions.unheardReply = { kept: "GONEA" };
+        gone.verbs()[0].run();
+        expect("his Return on a choice asks the daemon to keep it, and the foot says it is kept",
+            JSON.stringify(Sessions.unheardAnswered)
+                === JSON.stringify([["GONEA", { want: `question@${goneAt}`, value: "north" }]])
+                && theLauncher.said[0][0]
+                    === "North kept \u00b7 it's given once its session is heard again"
+                && theLauncher.saidLoose === false,
+            JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { error: { code: "not-an-ask",
+            message: "GONEA asks something else now" } };
+        gone.verbs()[2].given("  go west  ");
+        expect("his own words go as words, and a refusal is said as the daemon said it",
+            JSON.stringify(Sessions.unheardAnswered)
+                === JSON.stringify([["GONEA", { want: `question@${goneAt}`, other: "go west" }]])
+                && theLauncher.said[0][0] === "GONEA asks something else now"
+                && theLauncher.saidLoose === true,
+            JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
+        Sessions.unheardReply = null;
+        gone.verbs()[1].run();
+        expect("an answer nothing was there to keep is said not kept",
+            theLauncher.said[0][0]
+                === "your answer wasn't kept, as nothing answered \u00b7 try again in a moment"
+                && theLauncher.saidLoose === true, JSON.stringify(theLauncher.said));
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "" };
+        gone.verbs()[3].run();
+        expect("its Put It Off names the ask its record says",
+            JSON.stringify(Sessions.putOffAsked) === JSON.stringify([`GONEA ${goneAsk.known}`]),
+            JSON.stringify(Sessions.putOffAsked));
+        Sessions.putOffAsked = [];
+        // One whose session still stands among those wanting him, as through a
+        // redial, is that session's row and counted once.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { address: "wantb" })];
+        expect("an ask kept of a session that still stands here makes no second row",
+            forYou().filter(row => row.key === "on:waiting:want:WANTB").length === 1
+                && ForYouHolds.count === countBefore,
+            JSON.stringify([forYou().map(row => row.key), ForYouHolds.count - countBefore]));
+        // One that offers no answers is still his to put off.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: null })];
+        const plainGone = goneRow();
+        expect("one that offers no answers holds Put It Off alone, its row made anew",
+            plainGone !== gone
+                && JSON.stringify(actsOf(plainGone)) === '["verb:on:waiting:notNow"]',
+            JSON.stringify(actsOf(plainGone ?? { verbs: () => [] })));
+        Sessions.unheardAsks = [];
+        expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
+            goneRow() === undefined && ForYouHolds.count === countBefore
+                && now.forYouBands.all.length === needsBefore,
+            JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
+        [theLauncher.said, theLauncher.saidLoose] = footGone;
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and
