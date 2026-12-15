@@ -27,6 +27,7 @@ mod keeps_unattended;
 mod kit;
 mod known_here;
 mod made_by;
+pub(crate) mod misread;
 mod reached;
 mod stopped;
 mod stops_and_starts;
@@ -644,6 +645,10 @@ pub struct Machine {
         deserialize_with = "built_from::heard"
     )]
     pub starts_under: Option<BuiltFrom>,
+    /// The keys its node said that this build read as none said or
+    /// without a part ([`misread`]), taken out by its link's end.
+    #[serde(skip)]
+    pub misread: Vec<&'static str>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -1347,6 +1352,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(&sources.system.harness),
+        misread: Vec::new(),
     }
 }
 
@@ -2188,6 +2194,7 @@ mod tests {
 
     // Each key of a record that may come in a shape unknown here.
     mod hears_each_key_in_any_shape;
+    mod notes_what_it_reads_as_none;
 
     // How the mark of the person, here or away, is read off its
     // file.

@@ -1720,6 +1720,7 @@ mod tests {
     mod for_a_person;
     mod lends;
     mod on_no_pipe;
+    mod rules_heard;
     mod surfaces;
     use std::os::unix::fs::PermissionsExt;
 
