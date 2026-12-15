@@ -65,9 +65,12 @@ function napping(machine, id, address) {
 // `sessions` and on niri's stand-in `niri`: each window a terminal's one,
 // given as [id, pid, order], `order` greater the later he used it. His
 // keys are laid as heard of and long still, since nothing heard of them
-// is raised over nothing.
+// is raised over nothing. The shell's clock for one begun that ended
+// unseen is put out of the case's reach: a look it made mid-step would
+// be a listing the step never asked.
 function desk(sessions, niri, given) {
     sessions.keysTouch = { inUse: false, came: 1, went: 2 };
+    sessions.endsTimer.interval = 3600000;
     const kept = Object.create(null);
     const listed = Object.create(null);
     for (const [id, pid, order] of given) {
