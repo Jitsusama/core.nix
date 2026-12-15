@@ -150,7 +150,8 @@
   # `workplace` section, or a whole `config` where what it shows lies
   # outside one. The rows are read from the home's own config alone, so
   # a machine declaring them with its config home elsewhere is refused
-  # too.
+  # too, as is one declaring there the change host or the key's command,
+  # which the harness reads from that file alone as well.
   pi-harness-hides-only-rows-it-reads =
     let
       hidden = import ./harness-hidden.nix { inherit lib; };
@@ -174,6 +175,18 @@
             hidden = [ { home = ".local/state/tideline/"; } ];
           }
         )
+      );
+      # The change host and the key's command are read from the home's own
+      # config alone as well, so each is held to the same home.
+      keyed = {
+        changeHost = "changes.shoal.example";
+        tokenCommand = [
+          "skiff"
+          "print-key"
+        ];
+      };
+      keyedElsewhere = map (check: check.message) (
+        refused (declaringWith { xdg.configHome = "/srv/kestrel"; } keyed)
       );
       refused = home: lib.filter (check: !check.assertion) home.assertions;
       # Each way the settings fail the shape, and the mend said for it.
@@ -260,7 +273,7 @@
       }. Mend `unshaped` in modules/pi/harness-hidden.nix.";
 
     holds "pi-harness-hides-only-rows-it-reads"
-      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring its places with its config home elsewhere does (${toString (builtins.length elsewhere)}, wanted one naming xdg.configHome), or one declaring its places in shape, or none, is refused. Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings."
+      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring its places with its config home elsewhere does (${toString (builtins.length elsewhere)}, wanted one naming xdg.configHome), or one declaring its change host and its key's command there does, or isn't told what each would do without (${toString (builtins.length keyedElsewhere)} refusals, wanted one naming both), or one declaring its places in shape, those two at its own config home, or none, is refused. Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings."
       (
         builtins.length said == 1
         && lib.hasInfix "a list of at most 16 rows" (lib.head said)
@@ -269,6 +282,14 @@
         && lib.hasSuffix "Name the list hidden, spelt so, in sections.workplace." (lib.head slipSaid)
         && builtins.length elsewhere == 1
         && lib.hasInfix "xdg.configHome is /srv/kestrel" (lib.head elsewhere)
+        && lib.hasInfix "declares hidden in sections.workplace" (lib.head elsewhere)
+        && lib.hasInfix "Nothing would read them: no place would be hidden. Leave" (lib.head elsewhere)
+        && builtins.length keyedElsewhere == 1
+        && lib.hasInfix "declares changeHost, tokenCommand in sections.workplace" (lib.head keyedElsewhere)
+        && lib.hasInfix "Nothing would read them: no fenced command would be handed a token for the change host; a host with no key in its environment would fail each request. Leave" (
+          lib.head keyedElsewhere
+        )
+        && refused (declaring keyed) == [ ]
         && refused (declaringWith { xdg.configHome = "/srv/kestrel"; } { ownMachine = "tern"; }) == [ ]
         &&
           refused (declaring {

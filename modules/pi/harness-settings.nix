@@ -14,6 +14,17 @@ let
   # The places this machine declares it hides of its own.
   rows = settings.sections.workplace.hidden or [ ];
   namesHidden = rows != [ ];
+  # What the harness reads from the home's own config alone, each by what
+  # a machine declaring it elsewhere would do without.
+  ownAlone = {
+    hidden = "no place would be hidden";
+    changeHost = "no fenced command would be handed a token for the change host";
+    tokenCommand = "a host with no key in its environment would fail each request";
+  };
+  # Those of them this machine declares.
+  declaredOwnAlone = lib.filter (
+    key: if key == "hidden" then namesHidden else (settings.sections.workplace.${key} or null) != null
+  ) (lib.attrNames ownAlone);
   ownConfigHome = "${config.home.homeDirectory}/.config";
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
@@ -45,7 +56,10 @@ in
       whose rows it can't read. The harness reads them from
       `~/.config/pi/agentic-harness.pi/config.json` alone, the one file its
       fence keeps from every command, so the build fails too where they are
-      declared and `xdg.configHome` is anywhere else.
+      declared and `xdg.configHome` is anywhere else. The same holds for
+      `sections.workplace.changeHost` and `sections.workplace.tokenCommand`,
+      the host a fence's token is minted for and the command a host's key
+      is resolved by, which the harness reads from that file alone too.
 
       The build judges a row's shape alone. The harness also refuses, on
       the machine, a row the disk doesn't bear out: one that ends in "/"
@@ -113,8 +127,10 @@ in
         message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. ${hidden.mend settings}";
       }
       {
-        assertion = !namesHidden || config.xdg.configHome == ownConfigHome;
-        message = "jitsusama.pi.harness.settings names places for this machine to hide, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them, so nothing would be hidden. Leave xdg.configHome at ${ownConfigHome} on this machine, or declare no hidden place.";
+        assertion = declaredOwnAlone == [ ] || config.xdg.configHome == ownConfigHome;
+        message = "jitsusama.pi.harness.settings declares ${lib.concatStringsSep ", " declaredOwnAlone} in sections.workplace, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them: ${
+          lib.concatMapStringsSep "; " (key: ownAlone.${key}) declaredOwnAlone
+        }. Leave xdg.configHome at ${ownConfigHome} on this machine, or declare none of them.";
       }
     ];
 
