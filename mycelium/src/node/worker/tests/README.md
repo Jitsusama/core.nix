@@ -36,6 +36,10 @@ area, each a module of `tests.rs` that shares its helpers:
 - `cells.rs`: a read of this machine's cells refused for who asks
   it, as the node's log tells of it: that it was refused and why, in
   the node's own fixed words, which name no hold.
+- `client.rs`: no cases of its own: the client every file here asks
+  the worker socket through, as a worker's session does. It connects
+  once the node has bound the socket, waiting ten seconds at most,
+  says a line and reads the next.
 - `elsewhere.rs`: which machine a quest was read from, said to a
   worker machine's session. On the quest's own answer where another
   machine answered it, by the name the link knows that machine by;
@@ -51,6 +55,12 @@ area, each a module of `tests.rs` that shares its helpers:
   node lists there, for the machine above to judge by. A strict hold
   refused a quest is told whom to say what its work needs, and one
   answered its own machine's cells is told of no read refused.
+- `glimpse.rs`: a session's glimpse of what a daemon its node was
+  given serves. Each bound of an ask refused naming its key, the one
+  line the daemon is asked, a reading ended by its lines, its hanging
+  up or five seconds, one glimpse out a session and none begun within
+  two seconds of the last, four read at once, and the log's one line
+  for each kind of refusal.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -127,10 +137,10 @@ area, each a module of `tests.rs` that shares its helpers:
   build's take in `reads/stood.rs`, what a session is refused of one
   in `reads/refused.rs`, how a worker machine's places are shared
   among the holds that ask in `reads/shares.rs`, the pin of a place
-  given up in
-  `reads/given_up.rs`, the words its node holds, read by the same
-  holds, in `reads/words.rs`, and what a need reads of it, by the
-  same holds, in `reads/needs.rs` ([their README](reads/README.md)).
+  given up in `reads/given_up.rs`, the words its node holds, read by
+  the same holds, in `reads/words.rs`, and what a need reads of it,
+  by the same holds, in `reads/needs.rs`
+  ([their README](reads/README.md)).
 - `said.rs`: what bounds the log's word of the groups a session lists
   that don't count. No more than 64 sessions are said of in a minute,
   and one past them a minute on, to the second; a session said of

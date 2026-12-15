@@ -238,7 +238,11 @@ nothing autoplays, and a page whose script doesn't run is complete
 - **Eyebrows say what this is and for whom**: "the ledger · a design for
   its engineers", "the project · its deploys · the crossing".
 - **The standing line is one sentence with a glyph**: a half-filled gold
-  dot, where the work is, and when it was updated.
+  dot, where the work is, and when it was updated. Where the page asks
+  something of its reader, the ask is the sentence after it, in the same
+  line or under it: what's wanted and how to give it ("Nothing is built
+  yet. Say yes here and one week of it runs."). A page that asks nothing
+  has none.
 - **Each part ends on a lead that hands over**: "None of this is free. Here
   is what it costs."
 - **It owns its limits** ("What the ledger won't fix on its own") and may

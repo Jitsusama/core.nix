@@ -21,7 +21,7 @@ it for as long as fifteen seconds:
 
 | Key | What it is |
 | --- | --- |
-| `on` | the machine whose daemon is read, by the name its node goes by; this machine's own name asks this node itself |
+| `on` | the machine whose daemon is read, by the name its node goes by, 1 to 64 letters, digits, `-`, `_` and `.`; this machine's own name asks this node itself |
 | `of` | the daemon, by the name that machine's node was given it under: 1 to 32 lowercase letters, digits and `-` |
 | `kinds` | the kinds of record asked of it, 1 to 4 kinds and none twice, each 1 to 32 lowercase letters, digits and `-` |
 | `place` | only where the daemon keeps places, the one asked of: 1 to 64 letters, digits, `-`, `_`, `.` and `:`; left out, none is named to the daemon |
@@ -79,9 +79,10 @@ of a machine whose node was`. A socket that can't be connected to
 within a second is refused `MACHINE's daemon NAME didn't answer at
 its socket: ask again once it runs there`. Neither node keeps
 anything of a glimpse: not what was asked, not a line read. Its log
-says a refusal once for each reason and again an hour on, with the
-daemon's name and the reason, and never a place asked of or a line
-read.
+says a refusal once for each kind of reason, and for each daemon it
+was given, and again an hour on, with the daemon's name and the
+reason, and never a place asked of or a line read; a name no node
+was given makes no line of its own.
 
 #### Who Is Answered
 

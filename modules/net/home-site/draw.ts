@@ -182,8 +182,9 @@ function readFact(place: Place): Fact | undefined {
 /**
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
- * model, address and who read it; one away, when it was last on, in the kit's own age words, or nothing
- * where it was never seen on, and neither model nor address, whatever its place holds.
+ * model, address and that eero read it, where eero's reading has a moment; one away, when it
+ * was last on, in the kit's own age words, or nothing where it was never seen on, and neither
+ * model, address nor reading, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
   const { is } = place;
@@ -242,15 +243,16 @@ function opens(house: House, place: Place, now: number): boolean {
 }
 
 /**
- * A device in the house: its drawing, name, what it's doing and when it was read. One that
- * holds nothing says nothing of opening.
+ * A device in the house: its drawing, name, what it's doing and when it was read, once that is
+ * past a moment, as a live page is fresh unless it says otherwise. One that holds nothing says
+ * nothing of opening.
  */
 function placeNode(place: Place, drawing: Drawing): string {
   const said = placeSaid(place);
   const drawn = drawingOf(place, said);
   const held = placeHeld(place, drawing);
   const empty = held === "";
-  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
+  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now, "aged");
   const inside = (): string => held;
   return node(
     {

@@ -5,10 +5,13 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
+  age,
+  ageless,
   ageSaid,
   degrees,
   escaped,
   fragmentOf,
+  momentsOf,
   namedBy,
   naming,
   shellWord,
@@ -29,6 +32,18 @@ it("says an age a moment ago under two minutes, then in its largest unit", () =>
   assert.equal(ageSaid(0, 600, "ago"), "10 minutes ago");
   assert.equal(ageSaid(0, 3 * 3600, "ago"), "3 hours ago");
   assert.equal(ageSaid(0, 3 * 86_400, "for"), "3 days");
+});
+
+// A live page is fresh unless it says otherwise, so a row says how old its reading is only once
+// that is past a moment, and says it from then on as the page tells its ages again each minute.
+it("says a row's age only once it is past a moment, and marks it to be told again so", () => {
+  assert.equal(ageSaid(100, 160, "aged"), "", "a reading a moment old said an age");
+  assert.equal(ageSaid(0, 600, "aged"), "10 minutes ago");
+  assert.equal(age(100, 160, "aged"), '<span class="age" data-at="100" data-aged></span>');
+  assert.equal(age(100, 160), '<span class="age" data-at="100">a moment ago</span>');
+  const drawn = `<b>${age(100, 160, "aged")}</b>`;
+  assert.equal(ageless(drawn), '<b><span class="age" data-aged></span></b>');
+  assert.deepEqual(momentsOf(drawn), ["100"]);
 });
 
 it("makes a record's words safe in markup", () => {

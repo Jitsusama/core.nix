@@ -3,7 +3,7 @@
 The tests of a hold that named its next program, past those in
 `../park.rs`, each a module of it that shares its helpers:
 
-- `asking.rs`: what a hold's seat is told of the asking of its
+- `asking.rs`: what a hold's session is told of the asking of its
   start, beside who started it. How the hold it was asked from
   stood, what that hold's session said was typed and whether it
   said the person is behind it, as the book's line keeps them of a
@@ -24,7 +24,7 @@ The tests of a hold that named its next program, past those in
   again leaves the hold told who asked its start. The one the hold's
   command names, present yet or not, by its id or by its record's path,
   which name one session; and where that command names none,
-  the seat the node took first there, alone at its look and no
+  the session the node took first there, alone at its look and no
   conversation a host runs. A naming of any other marks the hold,
   which is told that nobody attends it still, where the book says so.
 - `surface.rs`: which of the person's surfaces asked a hold's

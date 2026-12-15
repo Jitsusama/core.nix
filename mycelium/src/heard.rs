@@ -152,10 +152,11 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
     said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
 }
 
-/// How deep a word a record keeps as it was said may nest, a value
-/// that holds none the first: half of what `serde_json`'s reader
-/// of text takes, 127, so a record that says such a word again is
-/// still read where it lies 63 deep in what a node answers.
+/// How deep the lists and objects of a word a record says again as
+/// it was said may lie one inside another, whatever the innermost
+/// holds: half of the 127 `serde_json`'s reader of text takes, so
+/// a record that says such a word again is still read where it
+/// lies 63 deep in what a node answers.
 const DEEPEST: usize = 64;
 
 /// The word `said` hands, as [`word`] reads it, for a record that
@@ -174,8 +175,15 @@ const DEEPEST: usize = 64;
 /// precision: built with those, the library keeps a second such
 /// name, for a number's text, which nothing here looks for.
 pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Value>, D::Error> {
-    let passed_on = |word: &Value| !names_written(word) && !nests_past(word, DEEPEST);
     Ok(Some(word(said)?).filter(|word| !word.is_null() && passed_on(word)))
+}
+
+/// Whether a record may say `word` again as it was said, as
+/// [`kept`] holds a kept word to: it neither is nor holds a map
+/// keyed by [`WRITTEN`], and its lists and objects lie no deeper
+/// than [`DEEPEST`].
+pub(crate) fn passed_on(word: &Value) -> bool {
+    !names_written(word) && !nests_past(word, DEEPEST)
 }
 
 /// Whether `key` is [`WRITTEN`], the one name a record says again
@@ -184,8 +192,9 @@ pub(crate) fn written(key: &str) -> bool {
     key == WRITTEN
 }
 
-/// Whether `word` holds values nested deeper than `most`, itself
-/// the first where it holds any.
+/// Whether the lists and objects of `word` lie deeper than `most`
+/// one inside another, `word` the first where it is one: what is
+/// neither lies no deeper than what holds it.
 fn nests_past(word: &Value, most: usize) -> bool {
     match (word, most.checked_sub(1)) {
         (Value::Object(held), Some(most)) => held.values().any(|word| nests_past(word, most)),
