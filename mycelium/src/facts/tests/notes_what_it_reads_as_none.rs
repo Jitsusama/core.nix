@@ -1,0 +1,290 @@
+//! The tests of which keys of a machine's record are noted as said
+//! and read as none said, how a record carries them and says them
+//! to no reader, and the one line in ten minutes the end of the
+//! machine's link tells its log of them.
+
+use std::time::{Duration, Instant};
+
+use super::hears_a_word_of_any_shape::{named, said_alone};
+use super::hears_each_key_in_any_shape::KEYS;
+use crate::facts::Machine;
+use crate::facts::misread::{Told, told};
+
+/// A commit as a build says one.
+const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}";
+
+/// The keys the one reader reads that [`KEYS`] leaves out, each with
+/// a word this build knows.
+const MORE: [(&str, &str); 3] = [
+    ("booted", "{\"at\":\"2026-12-15T15:00:00Z\"}"),
+    ("built_from", COMMIT),
+    ("starts_under", COMMIT),
+];
+
+/// The keys a record of a machine named `tern` is read without,
+/// where it says `word` under `key` and no other word under it.
+fn noted(key: &str, word: &str) -> Vec<&'static str> {
+    let machine: Machine = serde_json::from_str(&said_alone(key, word))
+        .unwrap_or_else(|why| panic!("{word} as {key} costs the record: {why}"));
+    machine.misread
+}
+
+/// Words no reader of `key` takes: the private name's map under the
+/// keys that keep or read any shape else, and a count and a list of
+/// one under the rest.
+fn unread(key: &str) -> Vec<String> {
+    if ["declared", "updated", "taken"].contains(&key) {
+        vec![named("7")]
+    } else {
+        vec!["7".to_owned(), "[7]".to_owned()]
+    }
+}
+
+// Each key the one reader reads is noted where its word is one no
+// reader of it takes, or is past reading, and under no word this
+// build knows, nor under null, which says nothing.
+#[test]
+fn a_key_said_in_a_way_not_read_is_noted_and_one_this_build_knows_is_not() {
+    for (key, known) in KEYS.into_iter().chain(MORE) {
+        for said in [known, "null"] {
+            let read = noted(key, said);
+            assert!(
+                read.is_empty(),
+                "{key} said as {said} is read whole, and was noted: {read:?}"
+            );
+        }
+        let past = "1e999".to_owned();
+        for said in unread(key).iter().chain([&past]) {
+            assert_eq!(
+                noted(key, said),
+                [key],
+                "{key} said as {said} reads as none said, so it alone is noted"
+            );
+        }
+    }
+}
+
+// A key whose word has named parts is noted where a map is said
+// that isn't one of its shape, and where its parts are said as a
+// list, each by its place: no node says one so, and it is none
+// said.
+#[test]
+fn a_word_of_named_parts_said_in_another_map_or_as_a_list_is_noted() {
+    for (key, said) in [
+        ("here_mark", "{\"mark\":7}"),
+        ("here_mark", "[\"here\",5]"),
+        ("booted", "{\"at\":7}"),
+        ("booted", "[\"2026-12-15T15:00:00Z\"]"),
+        ("beside", "{\"ran\":\"many\"}"),
+        ("beside", "[{},3]"),
+        ("health", "{\"health\":7}"),
+    ] {
+        assert_eq!(
+            noted(key, said),
+            [key],
+            "{key} said as {said} reads as none said, so it is noted"
+        );
+        let kept = super::hears_a_word_of_any_shape::kept_alone(key, said);
+        assert!(kept.is_null(), "{key} said as {said} is kept as {kept}");
+    }
+}
+
+// What a machine reaches and its accelerators are read without the
+// part this build can't read, and each is noted where one was left
+// out.
+#[test]
+fn a_key_read_without_a_part_of_it_is_noted_too() {
+    let reached = "{\"home\":true,\"cove\":7}";
+    assert_eq!(
+        noted("reached", reached),
+        ["reached"],
+        "a network with no yes or no is left out, and the key noted"
+    );
+    let accelerators =
+        "[{\"kind\":\"gpu\",\"driver\":\"xe\"},{\"kind\":\"later\",\"driver\":\"xe\"}]";
+    assert_eq!(
+        noted("accelerators", accelerators),
+        ["accelerators"],
+        "an accelerator of a kind unknown here is left out, and the key noted"
+    );
+}
+
+// A record's keys are its own: what a reader of no record noted
+// before it, and what a record that couldn't be read noted, are in
+// no record read after.
+#[test]
+fn what_was_noted_before_a_record_is_none_of_its_keys() {
+    crate::heard::misread::note("reached");
+    let read = noted("made_by", "\"osprey\"");
+    assert!(
+        read.is_empty(),
+        "a key noted by a reader of no record is in the next record: {read:?}"
+    );
+
+    let unnamed = said_alone("reached", "7").replacen("\"name\":\"tern\"", "\"name\":7", 1);
+    let refused = serde_json::from_str::<Machine>(&unnamed);
+    assert!(
+        refused.is_err(),
+        "a record whose name is a count is read: {refused:?}"
+    );
+    let left = crate::heard::misread::taken();
+    assert!(
+        left.is_empty(),
+        "a record that can't be read leaves its keys noted: {left:?}"
+    );
+}
+
+// The keys a record was read without ride it in memory alone: it
+// says them to no reader, so no record, share or frame carries
+// them on.
+#[test]
+fn the_keys_a_record_was_read_without_are_said_to_no_reader() {
+    let machine: Machine =
+        serde_json::from_str(&said_alone("reached", "7")).expect("the record is kept");
+    assert_eq!(
+        machine.misread,
+        ["reached"],
+        "the key is with the record once read"
+    );
+    let said = serde_json::to_string(&machine).expect("a record");
+    assert!(
+        !said.contains("misread") && !said.contains("\"reached\""),
+        "the record says what it was read without, or the word again: {said}"
+    );
+    let again: Machine = serde_json::from_str(&said).expect("the record said again");
+    assert!(
+        again.misread.is_empty(),
+        "a record said again is read without keys it didn't say: {:?}",
+        again.misread
+    );
+}
+
+// The end of a machine's link takes the keys out of the record,
+// so nothing that keeps or sends the record on holds them, and
+// tells one line that names the machine and each key.
+#[test]
+fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
+    let mut machine: Machine =
+        serde_json::from_str(&said_alone("reached", "7")).expect("the record is kept");
+    machine.misread.push("declared");
+    told("tern", &mut machine);
+    assert!(
+        machine.misread.is_empty(),
+        "the record still holds the keys: {:?}",
+        machine.misread
+    );
+    let line = "tern said `reached`, `declared` in a way this build doesn't read, so each reads \
+                as none said, or without what isn't read; where tern's build is the newer, \
+                update this machine, and where it is not, look at tern's";
+    let lines = crate::lines::said_holding("in a way this build doesn't read");
+    assert_eq!(lines, [line], "one line, of the machine and each key");
+
+    machine.misread.push("health");
+    told("tern", &mut machine);
+    assert!(
+        machine.misread.is_empty(),
+        "the record still holds a key told too soon to be said: {:?}",
+        machine.misread
+    );
+    let lines = crate::lines::said_holding("in a way this build doesn't read");
+    assert_eq!(lines, [line], "no second line of it at once");
+}
+
+// One line of a machine in ten minutes: the first key is told at
+// once, each noted meanwhile waits and is named once in the next,
+// which a record that notes none brings as well as one that does,
+// and a machine with nothing waiting has no line.
+#[test]
+fn a_machine_has_one_line_in_ten_minutes_that_names_each_key_since_its_last() {
+    let (mut list, start) = (Told::none(), Instant::now());
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    let nothing: [&str; 0] = [];
+    assert_eq!(
+        list.tells("tern", vec!["reached"], at(0)),
+        ["reached"],
+        "the first key of a machine is told at once"
+    );
+    assert_eq!(
+        list.tells("tern", vec!["health"], at(1)),
+        nothing,
+        "a second line a second on"
+    );
+    assert_eq!(
+        list.tells("tern", vec!["health", "taken"], at(300)),
+        nothing,
+        "a second line five minutes on"
+    );
+    assert_eq!(
+        list.tells("tern", Vec::new(), at(599)),
+        nothing,
+        "a second line a second short of ten minutes"
+    );
+    assert_eq!(
+        list.tells("osprey", vec!["taken"], at(599)),
+        ["taken"],
+        "another machine's first key waits on none of tern's"
+    );
+    assert_eq!(
+        list.tells("tern", Vec::new(), at(600)),
+        ["health", "taken"],
+        "each key since the last line, once, at ten minutes, on a record that notes none"
+    );
+    assert_eq!(
+        list.tells("tern", Vec::new(), at(1200)),
+        nothing,
+        "a line of a machine with no key waiting"
+    );
+    assert_eq!(
+        list.tells("tern", vec!["reached"], at(1200)),
+        ["reached"],
+        "a key noted ten minutes after the last line is told at once"
+    );
+}
+
+// The list is bounded over all machines: with 64 held, one more is
+// told nothing of, whatever it says, until one of those has had no
+// line for ten minutes and nothing waiting, or has kept keys
+// waiting that long on a word it never said.
+#[test]
+fn no_more_machines_are_told_of_at_once_than_the_list_holds() {
+    let (mut list, start) = (Told::none(), Instant::now());
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    let nothing: [&str; 0] = [];
+    for machine in 0..64 {
+        let told = list.tells(&format!("first{machine}"), vec!["reached"], at(0));
+        assert_eq!(told, ["reached"], "machine {machine} of 64 is told of");
+    }
+    assert_eq!(
+        list.tells("late", vec!["reached"], at(599)),
+        nothing,
+        "a 65th machine is told of while 64 are held"
+    );
+    assert_eq!(
+        list.tells("late", vec!["reached"], at(600)),
+        ["reached"],
+        "once the 64 have had no line for ten minutes, the next is told of"
+    );
+
+    for machine in 0..63 {
+        let name = format!("second{machine}");
+        let told = list.tells(&name, vec!["reached"], at(600));
+        assert_eq!(told, ["reached"], "machine {machine} of the next 63");
+        let told = list.tells(&name, vec!["health"], at(601));
+        assert_eq!(told, nothing, "its second key waits");
+    }
+    assert_eq!(
+        list.tells("late", vec!["health"], at(601)),
+        nothing,
+        "the second key of the machine told first of these waits"
+    );
+    assert_eq!(
+        list.tells("last", vec!["taken"], at(1199)),
+        nothing,
+        "a 65th is told of while each of 64 was told within ten minutes"
+    );
+    assert_eq!(
+        list.tells("last", vec!["taken"], at(1200)),
+        ["taken"],
+        "a machine silent ten minutes with keys waiting makes way for the next"
+    );
+}

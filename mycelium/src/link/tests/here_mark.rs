@@ -139,6 +139,43 @@ async fn a_word_its_makers_node_did_not_answer_takes_back_no_mark() {
     );
 }
 
+// A mark said in a way this build doesn't read is none kept, and
+// the log is told once, by the name the link proved, which key the
+// machine's record was read without; the record kept holds no such
+// key, and a machine said again at once has no second line.
+#[tokio::test]
+async fn a_mark_this_build_doesnt_read_is_told_once_of_the_machine_that_said_it() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    let told = || crate::lines::said_holding("in a way this build doesn't read");
+    for tag in ["first", "second"] {
+        let said = saying(HOME, tag, &Value::Null);
+        let mut said = serde_json::to_value(said).expect("a frame is JSON");
+        said["Machine"]["here_mark"] = json!(7);
+        (writing.write_all(format!("{said}\n").as_bytes()).await).expect("the far end speaks");
+        let mark = kept_once_said(&skiff, HOME, tag).await;
+        assert_eq!(mark, None, "a mark that is a count is kept as one");
+    }
+    let kept = (skiff.machines().into_iter()).find(|one| one.name == HOME.machine);
+    let misread = kept.map(|kept| kept.misread);
+    assert_eq!(
+        misread,
+        Some(Vec::new()),
+        "the record kept holds the keys it was read without"
+    );
+    let line = format!(
+        "{0} said `here_mark` in a way this build doesn't read, so each reads as none said, or \
+         without what isn't read; where {0}'s build is the newer, update this machine, and \
+         where it is not, look at {0}'s",
+        HOME.machine
+    );
+    assert_eq!(
+        told(),
+        [line],
+        "one line, of the machine as its link names it"
+    );
+}
+
 // Each word of the maker's machine is stamped with when it was
 // heard, so until 10 December 2026 each read as saying more than
 // the last written and was written as said: the machines the
