@@ -454,6 +454,53 @@ fn made_refuses_a_help_flag_beside_a_word_naming_the_call_that_is_taught() {
     }
 }
 
+// Help is printed, and the command ends 0, where a help flag is the
+// command's one word and where mycelium's own help is asked of it.
+#[test]
+fn made_prints_its_help_where_a_help_flag_is_its_one_word() {
+    let home = tempfile::tempdir().expect("a home");
+    for words in [
+        &["made", "-h"][..],
+        &["made", "--help"][..],
+        &["help", "made"][..],
+        &["--socket", "made", "made", "-h"][..],
+    ] {
+        let ended = mycelium(home.path(), words)
+            .output()
+            .expect("the command runs");
+        let printed = String::from_utf8_lossy(&ended.stdout);
+        assert_eq!(
+            ended.status.code(),
+            Some(0),
+            "{words:?} prints help: {}",
+            String::from_utf8_lossy(&ended.stderr)
+        );
+        assert!(
+            printed.contains("Usage: mycelium made"),
+            "{words:?}: the command's own: {printed}"
+        );
+    }
+}
+
+// What the command says of `--by` given no words is its own: another
+// command's `--by` given none is refused in other words.
+#[test]
+fn made_says_nothing_of_another_commands_by_given_no_words() {
+    let home = tempfile::tempdir().expect("a home");
+    let ended = mycelium(
+        home.path(),
+        &["web", "QEST-20261112-HARBOR", "say", "look", "--by"],
+    )
+    .output()
+    .expect("the command runs");
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert_eq!(ended.status.code(), Some(64), "it is no call: {failed}");
+    assert!(
+        !failed.contains("mycelium made"),
+        "and is told nothing of a maker's word: {failed}"
+    );
+}
+
 // Whose words they are is one word after `--by`: a flag of the
 // command's own there is refused as no call, never read as that
 // flag, in a line that ends on the call that joins them: joined to
