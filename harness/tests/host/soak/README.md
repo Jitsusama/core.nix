@@ -128,7 +128,8 @@ runs no slice and is told the setting and the file
 (`upstream/soak-upstream.ts`). It takes the key from its own
 environment as the machine's host reads its own: `PI_PROXY_API_KEY`, then a bearer in
 `PI_PROXY_AUTH_HEADER`, then the variables that config's host section
-names (`keyVariables`), never a value that is a command for a key. It
+names (`keyVariables`), never a value that is a command for a key and
+never one that is no single line of plain characters. It
 sends it only in each request's header to that base, refusing a
 request the base answers by pointing elsewhere: neither side's sealed
 home has it. The soak's first line and its
@@ -140,9 +141,14 @@ of its own, as a transient service (`systemd-run --user --unit=NAME
 --collect`, which outlives a restart of the host where a `--scope`
 doesn't). The service takes the key by its variable's name
 (`--setenv=PI_PROXY_API_KEY`) from the environment it is started
-from, and systemd holds it in the unit's record for as long as the
-unit stands, which `--collect` ends with the run. Keep it small:
-claude-haiku-5-5 takes about a dime a million tokens read.
+from. Known wrong: systemd holds it in the unit's record, a file under
+the login's runtime folder that `systemctl --user show` reads back to
+any program of the login, for as long as the unit stands: the run and
+its wait on the machine's memory before it, up to an hour, which
+`--collect` ends. A service is told a secret this way nowhere else
+here; the slice is, since its key is released to one command and kept
+in no file of the person's. Keep it small: claude-haiku-5-5 takes
+about a dime a million tokens read.
 
 `scripts/soak-real.sh MODEL OUT` runs the day's slice so: 4
 conversations of 10 turns through a restart mid-run and one at the end,
@@ -152,16 +158,27 @@ once the machine's memory isn't under pressure, its lines to
 cost well under a dollar.
 
 ```sh
-systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
-  --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=PI_PROXY_API_KEY \
-  -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+node --no-warnings tests/host/soak/upstream/real-ready.mts &&
+  systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
+    --expand-environment=no --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    --setenv=TMPDIR="${TMPDIR:-/tmp}" --setenv=PI_PROXY_API_KEY \
+    -- scripts/soak-real.sh claude-haiku-5-5 "$out"
 ```
 
-The service starts with the user manager's environment and not the
-shell's, so the path and the home are passed as they are here, and the
-key by its name alone: its value is read from the shell that runs
-this, where it must be exported, and never typed on the line.
-`journalctl --user -u NAME` says how the run ended.
+The first line asks, in the shell, what the script asks before it
+waits, so a machine that names no base or holds no key is refused
+where the person reads it; started alone, the service says only that
+a unit runs, and its refusal goes to the journal. The service starts
+with the user manager's environment and not the shell's, so the
+path, the home and the temp folder are passed as they are here, and
+the key by its name alone: its value is read from the shell that runs
+this, where it must be exported, and never typed on the line. A
+machine that holds its key under another name passes that name in
+place of `PI_PROXY_API_KEY`, and one whose shell sets
+`XDG_STATE_HOME`, `PI_HOST_RUNTIME`, `MYCELIUM_BIN` or
+`NODE_EXTRA_CA_CERTS` passes each the same way, or the service runs
+with the manager's. `journalctl --user -u NAME` says how the run
+ended.
 
 ## Running at a Real Pace
 

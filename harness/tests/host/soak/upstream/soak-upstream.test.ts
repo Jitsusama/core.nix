@@ -39,6 +39,12 @@ function naming(modelProxy: unknown, host?: unknown) {
 
 const BASE = "https://models.tideline.example/apis/anthropic";
 
+/** A base of `characters` in all, in the shape read. */
+const baseOf = (characters: number): string => {
+	const opening = "https://models.tideline.example/";
+	return `${opening}${"a".repeat(characters - opening.length)}`;
+};
+
 describe("where a real-model slice sends its requests", () => {
 	it("is the base this machine's own config names, as it is written", () => {
 		expect(
@@ -51,6 +57,14 @@ describe("where a real-model slice sends its requests", () => {
 				naming("https://models.tideline.example"),
 			).baseUrl,
 		).toBe("https://models.tideline.example");
+		expect(
+			upstreamOf(
+				"kestrel",
+				{ PI_PROXY_API_KEY: "the-key" },
+				naming(baseOf(2048)),
+			).baseUrl,
+			"the longest base taken is taken",
+		).toHaveLength(2048);
 	});
 
 	it("refuses, naming the setting and the file, where the config names none", () => {
@@ -70,10 +84,7 @@ describe("where a real-model slice sends its requests", () => {
 		["with a user", "https://osprey@models.tideline.example/apis"],
 		["with a user's key", "https://osprey:skiff@models.tideline.example/apis"],
 		["with a key and no user", "https://:skiff@models.tideline.example/apis"],
-		[
-			"past the longest taken",
-			`https://models.tideline.example/${"a".repeat(2048)}`,
-		],
+		["one character past the longest taken", baseOf(2049)],
 		["with a query", "https://models.tideline.example/apis?to=shoal"],
 		["with a fragment", "https://models.tideline.example/apis#shoal"],
 		// A closing ? or # parses as none at all, and would be sent on
@@ -87,13 +98,24 @@ describe("where a real-model slice sends its requests", () => {
 		["climbing back up its path", "https://models.tideline.example/a/../b"],
 		["with no host", "https://"],
 		["as a list", [BASE]],
-	])("refuses a base written %s, saying the shape", (_how, written) => {
-		expect(() =>
-			upstreamOf("kestrel", { PI_PROXY_API_KEY: "the-key" }, naming(written)),
-		).toThrow(
-			/^usage: --real can't tell where to send its requests: the workplace section of .*config\.json isn't in the shape read, where modelProxy, spelt so, is .*Mend it there, then run again\.$/u,
-		);
-	});
+	])(
+		"refuses a base written %s, saying the shape and none of it",
+		(_how, written) => {
+			let refusal = "a base was taken";
+			try {
+				upstreamOf("kestrel", { PI_PROXY_API_KEY: "the-key" }, naming(written));
+			} catch (error) {
+				refusal = error instanceof Error ? error.message : String(error);
+			}
+
+			expect(refusal).toMatch(
+				/^usage: --real can't tell where to send its requests: the workplace section of .*config\.json isn't in the shape read, where modelProxy, spelt so, is .*Mend it there, then run again\.$/u,
+			);
+			// Two rows hold a key, and each a host: the shape is said in
+			// fixed words, with nothing of what was written.
+			expect(refusal).not.toMatch(/skiff|osprey|tideline/iu);
+		},
+	);
 
 	it("refuses a key spelt another way rather than read a machine told none", () => {
 		expect(() =>
@@ -152,6 +174,19 @@ describe("the key a real-model slice sends", () => {
 	const keyOf = (env: Record<string, string>, config = own) =>
 		upstreamOf("kestrel", env, config).key;
 
+	/** What a slice with `env` is refused by, on the machine `config` describes. */
+	const refusalOf = (
+		env: Record<string, string>,
+		config: () => ConfigLoadResult,
+	): string => {
+		try {
+			keyOf(env, config);
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
+		}
+		return "a key was taken";
+	};
+
 	// The host renews its own and a launcher's may have gone stale, so
 	// a slice that took the launcher's first would send a key the host
 	// under test never would.
@@ -186,6 +221,24 @@ describe("the key a real-model slice sends", () => {
 		expect(() => keyOf({ PI_PROXY_API_KEY: "!osprey --print-key" })).toThrow(
 			"as the key itself and not a command for one",
 		);
+		expect(
+			refusalOf({ PI_PROXY_API_KEY: "!osprey --print-key" }, own),
+		).not.toContain("osprey");
+	});
+
+	// fetch refuses a header's value that holds a line break in words
+	// that say the value, and those words would reach the slice's log:
+	// such a key is refused here first, and none of it said.
+	it.each([
+		["a line break inside it", "sk-osprey\nkestrel"],
+		["a space inside it", "sk-osprey kestrel"],
+		["a character no key holds", "sk-osprey\u00e9kestrel"],
+	])("refuses a key with %s, saying none of it", (_how, key) => {
+		const refusal = refusalOf({ PI_PROXY_API_KEY: key }, own);
+
+		expect(refusal).toBe(
+			"usage: --real holds a key that is no single line of plain characters: a line break, a space or a character no key holds is inside it, and each request would be refused before it is sent. Release the key alone to this command, as one line.",
+		);
 	});
 
 	it("refuses, naming each place it looked in, where none holds a key", () => {
@@ -200,19 +253,6 @@ describe("the key a real-model slice sends", () => {
 		);
 	});
 
-	/** What a slice with `env` is refused by, on the machine `config` describes. */
-	const refusalOf = (
-		env: Record<string, string>,
-		config: () => ConfigLoadResult,
-	): string => {
-		try {
-			keyOf(env, config);
-		} catch (error) {
-			return error instanceof Error ? error.message : String(error);
-		}
-		return "a key was taken";
-	};
-
 	// A slip in the host section would otherwise read as a machine that
 	// named no variable, and send its reader to release a key it holds.
 	// The likeliest slip is a key written where its variable's name
@@ -225,19 +265,54 @@ describe("the key a real-model slice sends", () => {
 
 		expect(refusal).toMatch(
 			new RegExp(
-				`never to a file\\. The host section of ${PATH_HELD} names 2 in keyVariables, of which the host takes 1: each is a variable's name that says it holds a credential, as one ending _KEY or TOKEN does, never a key itself, so the rest aren't looked in: mend it there\\.$`,
+				`never to a file\\. The host section of ${PATH_HELD} names 1 in keyVariables that the host won't take, so it isn't looked in: each name there is to be a variable's, not one of the harness's own, which start PI_, and to say it holds a credential, as one ending _KEY or TOKEN does, never a key itself\\. Mend it there\\.$`,
 				"u",
 			),
 		);
 		expect(refusal).not.toContain("sk-osprey-kestrel");
 	});
 
+	// The host refuses a name three ways, and a name of the harness's
+	// own, ending as a credential's does, is one a reader told only
+	// the last would find nothing to mend in.
+	it("counts each name the host won't take, one of the harness's own among them", () => {
+		expect(
+			refusalOf(
+				{},
+				naming(BASE, {
+					keyVariables: ["SKIFF_KEY", "PI_SHOAL_KEY", "kestrel key", 7],
+				}),
+			),
+		).toContain(
+			"names 3 in keyVariables that the host won't take, so they aren't looked in: each name there is to be a variable's, not one of the harness's own, which start PI_,",
+		);
+	});
+
+	it.each([
+		["a word", "shoal"],
+		["a list", ["SHOAL_KEY"]],
+		["nothing", null],
+	])(
+		"says a host section written as %s is no object, naming none of it",
+		(_how, host) => {
+			const refusal = refusalOf({}, naming(BASE, host));
+
+			expect(refusal).toMatch(
+				new RegExp(
+					`never to a file\\. The host section of ${PATH_HELD} is written as no object, the one shape the host reads it in, so no variable it names is looked in\\. Mend it there\\.$`,
+					"u",
+				),
+			);
+			expect(refusal).not.toMatch(/shoal/iu);
+		},
+	);
+
 	it("says a list of key variables in no shape the host reads", () => {
 		expect(
 			refusalOf({}, naming(BASE, { keyVariables: "sk-osprey-kestrel" })),
 		).toMatch(
 			new RegExp(
-				`never to a file\\. The host section of ${PATH_HELD} names its keyVariables in no shape the host reads, a list of variables' names, so the rest aren't looked in: mend it there\\.$`,
+				`never to a file\\. The host section of ${PATH_HELD} names its keyVariables in no shape the host reads, a list of variables' names, so none of them is looked in\\. Mend it there\\.$`,
 				"u",
 			),
 		);
@@ -261,6 +336,26 @@ describe("the key a real-model slice sends", () => {
 		);
 		expect(refusal).not.toContain("skiff");
 	});
+
+	// The host's own reader refuses a command in another shape, and
+	// one with a second spelling beside it: a reader sent to a command
+	// nothing runs is sent nowhere.
+	it.each([
+		["as one line", { tokenCommand: "skiff print-key" }],
+		["as nothing", { tokenCommand: null }],
+		["by a path from where it stands", { tokenCommand: ["./skiff"] }],
+		[
+			"beside a second spelling",
+			{ tokenCommand: ["skiff"], tokenCommands: ["skiff"] },
+		],
+	])(
+		"says nothing of a key command written %s, which the host won't run",
+		(_how, told) => {
+			expect(
+				refusalOf({}, loaded({ workplace: { modelProxy: BASE, ...told } })),
+			).toMatch(/never to a file\.$/u);
+		},
+	);
 
 	// A slip elsewhere in the host section hides no key variable, and
 	// one named twice, or the harness's own named again, is no slip.
