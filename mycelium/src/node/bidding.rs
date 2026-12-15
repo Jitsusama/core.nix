@@ -7,7 +7,9 @@
 //! the instant itself, so no asker says either.
 //!
 //! One bid at another of the person's machines is kept as a link's end
-//! hands it over ([`heard`]), with the person and the instant that
+//! hands it over ([`heard`]), in this node's own process or as the end
+//! of its link with the machine that made it, with the person and the
+//! instant that
 //! machine's node wrote, and is told to no machine; and each bid here
 //! is handed to the node's links to tell the machines they reach
 //! ([`kept_beside`]).
@@ -32,7 +34,10 @@ const NONE_KEPT: &str = "no bidding is kept";
 
 /// What answers a bid and an arranging, which the node's plain answers
 /// never reach.
-pub(super) const ANSWERED_BY: &str = "answered by `bid_asked` or `arrange_asked`";
+pub(super) const ANSWERED_BY: &str = "answered by `of_a_surface`";
+
+/// What answers a bidding a link heard, which they never reach either.
+pub(super) const HEARD_ANSWERED_BY: &str = "answered by `bidden_asked`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
