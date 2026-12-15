@@ -86,13 +86,13 @@ async fn a_sprouts_line_keeps_how_its_hold_stood_and_what_its_asker_says_was_typ
     let (stop, node) = alone_with(&store, &socket, node_given);
     let present = present_in_its_hold(&worker, &socket).await;
 
-    // A holder from before the count says none, and nothing is kept
-    // of a hold whose terminals nobody counted, which the log says.
+    // A holder from before the count says none, and of a hold whose
+    // terminals nobody counted only which session asked is kept.
     let before = crate::lines::said().len();
     let uncounted = asks(&worker, json!({"Sprout": {"words": ["Count nothing"]}})).await;
     let logged = crate::lines::said().split_off(before);
     let line = line_of(&socket, &uncounted);
-    assert_eq!(line["asked"], Value::Null, "no count, no word: {line}");
+    asker::keeps_which_session_asked_alone(&line);
     let said = format!("7WRKR1 in 5e551011 {UNCOUNTED}");
     let told = logged.iter().filter(|line| **line == said).count();
     assert_eq!(told, 1, "said once of a hold nothing counts: {logged:?}");
