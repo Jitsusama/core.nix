@@ -635,8 +635,10 @@ impl Screens {
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
-    /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first.
+    /// on its screen this minute, since an old look's app isn't on it now,
+    /// but still has the apps its last look found, which a busy minute
+    /// doesn't take from it, and keeps that look, so the next asks after
+    /// the same apps first.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -683,6 +685,7 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    tv.apps = named(&last.has);
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,
                     // so it's swept again the next minute.

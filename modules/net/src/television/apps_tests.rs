@@ -647,7 +647,7 @@ fn a_tv_gone_from_eeros_list_is_forgotten() {
 }
 
 #[test]
-fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
+fn a_failing_look_says_no_app_on_screen_keeps_its_apps_and_the_last_and_is_said_once() {
     let (mut screens, looks) = (Screens::default(), Mutex::new(0));
     screens.look(&mut [on()], false, netflix(&looks));
     let kept = screens.shown.clone();
@@ -659,15 +659,15 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
         let mut tvs = [on()];
         said.extend(screens.look(&mut tvs, false, failing(why)));
         // The failed look counts toward the hourly sweep, and is all
-        // that changes of the last.
+        // that changes of the last; the TV still has the apps it found.
         let mut counted = kept.clone();
         for last in counted.values_mut() {
             last.since_swept += failed;
         }
         assert_eq!(
-            (tvs[0].app.clone(), &screens.shown),
-            (None, &counted),
-            "a failing look said an old app, lost the last or wasn't counted"
+            (tvs[0].app.clone(), tvs[0].apps.clone(), &screens.shown),
+            (None, named(&["3201907018807".to_owned()]), &counted),
+            "a failing look said an old app, lost its apps or the last, or wasn't counted"
         );
     }
     said.extend(screens.look(&mut [on()], false, netflix(&looks)));
