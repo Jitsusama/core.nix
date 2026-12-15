@@ -36,6 +36,9 @@ const STANDS = "puppyStanding";
 const STOOD = "puppyTrottingB";
 // Its bow to her, its own drawing: the ledge's puppy bows in another.
 const BOWING = "puppyPlayBowing";
+// Its sit by her, turned three quarters her way and never square on to Joel (Joel,
+// 2026-12-15 19:39Z: "he just starees at me").
+const SITS = "puppySettling";
 
 // Its trot over `cells` of the cat's: at the pace the cat walks a way that
 // long (MarginCat.js), so a short way is an amble and a long one never
@@ -76,7 +79,7 @@ function visit(at) {
     const near = past(NEAR);
     const trots = trot(far - NEAR);
     const still = pose => ({ from: near, to: near, pose, facing: -dir });
-    const sits = still("puppySitting");
+    const sits = still(SITS);
     const puppy = {
         within: { left: x - spare.left, right: x + at.wide + spare.right },
         stride: trots.stride,

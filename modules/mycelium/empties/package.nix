@@ -3,7 +3,7 @@
 # whoever runs it: the machine that made both machines has its own, in
 # the realm the run names, and a build pinned here would ask an older
 # node's words. The program reads its parts from its own folder, so the
-# command runs it where it is kept with them, a folder of the three in
+# command runs it where it is kept with them, a folder of the four in
 # the store.
 {
   bash,
@@ -20,6 +20,7 @@ let
     root = ./.;
     fileset = lib.fileset.unions [
       ./a-machine.sh
+      ./ends.sh
       ./judges.sh
       ./reads-back.sh
     ];

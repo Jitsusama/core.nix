@@ -36,7 +36,9 @@
 //! so each row keeps its order. A watch names the row kind to hear them,
 //! so the network page's watches aren't woken by them. Home's asks are
 //! taken only beside them (src/home/act.rs), and what a done act changed
-//! is served at once, over a round's reading taken before it.
+//! is served at once, over a round's reading taken before it: a
+//! thermostat's by when the round read it, a TV's by when it asked its
+//! TVs.
 //!
 //! Long because the tests of how each record is told sit at its foot,
 //! past the serving itself, which runs under four hundred lines.
@@ -54,7 +56,7 @@ use crate::home::act::{self, ASK};
 use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::homekit::heard::Reading;
-use crate::model::{Network, SourceState, Television};
+use crate::model::{Network, ScreenApp, SourceState, Television};
 use crate::sources::homekit::figures;
 
 /// The daemon as its clients know it.
@@ -87,6 +89,18 @@ struct Held {
     /// Each thermostat as an act left it, by its device's id, served over
     /// a round's reading taken before or in the act's second, if any.
     set: BTreeMap<String, Reading>,
+    /// Each TV as an act changed it, by its device's id, served over a
+    /// round that asked its TVs before or in the second the act ended.
+    told: BTreeMap<String, Told>,
+}
+
+/// What an act left of a TV that a round may not have heard yet, and the
+/// second the act ended.
+struct Told {
+    power: Option<String>,
+    answering: bool,
+    app: Option<ScreenApp>,
+    at: u64,
 }
 
 /// What a done act changed, served before the next round reads it.
@@ -138,13 +152,26 @@ impl Served {
         served
     }
 
+    /// Serves `network` as a round that asked its TVs after every act so
+    /// far, as `round` does: the tests' round, since the daemon's says
+    /// when it asked.
+    #[cfg(test)]
+    pub fn network(&self, network: &Network) {
+        self.round(network, u64::MAX);
+    }
+
     /// Serves this round's network and Home's rows of it, keeping the uplink.
     /// A thermostat an act set since the round read it is served as the act
     /// left it, answering as the round found, until a round reads it after.
     /// It's kept through a round that lists no such device, as one that
-    /// couldn't read eero's record lists none, and given up on a round
-    /// that lists the device with no thermostat, as after a forget.
-    pub fn network(&self, network: &Network) {
+    /// couldn't read eero's record lists none and one where eero lists the
+    /// thermostat off the network, and given up on a round that lists the
+    /// device with no thermostat, as after a forget. A TV
+    /// an act changed after the round `asked` its TVs, in seconds, is
+    /// served as the act left its power, answering and app, until a round
+    /// asks after; it's kept through a round that lists no such TV, but
+    /// puts none back.
+    pub fn round(&self, network: &Network, asked: u64) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = network.clone();
         held.set.retain(|id, reading| {
@@ -162,6 +189,22 @@ impl Served {
             }
             kept
         });
+        // A round's TVs are asked as it begins and an act's end stamped
+        // after its last word with the TV, so a round asked in that second
+        // asked before the act ended.
+        held.told.retain(|id, told| {
+            if told.at < asked {
+                return false;
+            }
+            let mut devices = network.devices.iter_mut();
+            let found = devices.find(|device| &device.id == id);
+            if let Some(said) = found.and_then(|device| device.television.as_mut()) {
+                said.power.clone_from(&told.power);
+                said.answering = told.answering;
+                said.app.clone_from(&told.app);
+            }
+            true
+        });
         self.serve(&mut held, network);
     }
 
@@ -173,14 +216,22 @@ impl Served {
 
     /// Serves what a done act changed of the device `id`, and Home's rows
     /// with it, before the act is answered. A thermostat is said answering,
-    /// since it just answered the act. Where the house served now holds no
-    /// such device, or none of the act's kind on it, nothing is served or
-    /// kept, though the act is still answered done, since its write landed.
+    /// since it just answered the act. A TV the act changed is kept as it
+    /// left it, with the second it ended, and one it changed nothing of
+    /// keeps nothing. Where the house served now holds no such device, as
+    /// after a round that couldn't read eero's record, nothing is served,
+    /// but a thermostat's reading is kept for the next round that lists it
+    /// to judge, as one kept before. Where it holds the device with none of
+    /// the act's kind on it, nothing is served or kept. Either way the act
+    /// is still answered done, since its write landed.
     pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
         let mut devices = network.iter_mut().flat_map(|house| &mut house.devices);
         let Some(device) = devices.find(|device| device.id == id) else {
+            if let Mend::Thermostat(reading) = mend {
+                held.set.insert(id.to_owned(), *reading);
+            }
             return;
         };
         match mend {
@@ -195,7 +246,18 @@ impl Served {
                 let Some(said) = device.television.as_mut() else {
                     return;
                 };
+                let before = said.clone();
                 change(said);
+                if *said == before {
+                    return;
+                }
+                let told = Told {
+                    power: said.power.clone(),
+                    answering: said.answering,
+                    app: said.app.clone(),
+                    at: crate::time::now(),
+                };
+                held.told.insert(id.to_owned(), told);
             }
         }
         if let Some(house) = network {

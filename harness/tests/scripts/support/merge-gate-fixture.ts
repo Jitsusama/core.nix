@@ -34,6 +34,7 @@ export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
 	"tests-stay-on.test.ts",
+	"lint-rules-stay-on.test.ts",
 	"the-type-check-stays-strict.test.ts",
 	"package-files.ts",
 ];
@@ -61,8 +62,71 @@ export const suppressionList = (...lines: string[]): string =>
 export const PINNED = biomePin(
 	readFileSync(join(ROOT, "package.json"), "utf8"),
 );
-/** A config judging as the harness does: tabs, and the recommended rules. */
-export const CONFIG = `{ "formatter": { "indentStyle": "tab" } }\n`;
+/** Biome's config as this harness holds it, whole. */
+export const CONFIG = readFileSync(join(ROOT, "biome.jsonc"), "utf8");
+/** The plugin that config loads, from the package's top. */
+export const PLUGIN = "lib/internal/files/recursive-delete.grit";
+/** The line of that config whose preset runs every rule. */
+export const PRESET = '\t\t\t"preset": "all",\n';
+/** The lint rule's list, and what it holds on main: this harness's own. */
+export const LINT_LIST = `${CODE_RULES}/lint-rules-off.txt`;
+export const LINT_LISTED = readFileSync(join(ROOT, LINT_LIST), "utf8");
+
+/** The line of the config that opens its overrides. */
+const OVERRIDES = '\t"overrides": [\n';
+/** The files the looser config's override rules: nothing holds them. */
+const LOOSE_FILES = '["lib/loose/**"]';
+
+/** An override turning `rule` of `group` off for those files, as Biome formats it. */
+const loose = (group: string, rule: string): string =>
+	[
+		"\t\t{",
+		`\t\t\t"includes": ${LOOSE_FILES},`,
+		'\t\t\t"linter": {',
+		'\t\t\t\t"rules": {',
+		`\t\t\t\t\t"${group}": {`,
+		`\t\t\t\t\t\t"${rule}": "off"`,
+		"\t\t\t\t\t}",
+		"\t\t\t\t}",
+		"\t\t\t}",
+		"\t\t},",
+		"",
+	].join("\n");
+
+/**
+ * A rule the config turns off for every file, found by the list and not
+ * named here, so the cases stand whichever rule is turned back on next:
+ * its line of the list, the config with that rule on again, and the
+ * config with it off once more, in an override of its own.
+ */
+function turnedOff(): { line: string; on: string; looser: string } {
+	for (const line of LINT_LISTED.split("\n")) {
+		const [, group, rule] = /^all (\w+)\/(\w+) off$/.exec(line) ?? [];
+		const set = `\n\t\t\t\t"${rule}": "off",\n`;
+		if (group && rule && CONFIG.includes(set) && CONFIG.includes(OVERRIDES)) {
+			return {
+				line,
+				on: CONFIG.replace(set, "\n"),
+				looser: CONFIG.replace(OVERRIDES, OVERRIDES + loose(group, rule)),
+			};
+		}
+	}
+	throw new Error(
+		"biome.jsonc turns no rule off for every file on a line another follows, or opens no overrides, so the gate's cases have no rule to turn",
+	);
+}
+
+/**
+ * The config with a rule it turns off turned back on, that rule's line
+ * of the list, and the config with one more override turning it off.
+ */
+export const {
+	on: TIGHTER_CONFIG,
+	line: RULE_OFF_LINE,
+	looser: LOOSER_CONFIG,
+} = turnedOff();
+/** The line of the list the looser config wants, and may not have. */
+export const LOOSER_LINE = `${LOOSE_FILES} ${RULE_OFF_LINE.slice("all ".length)}`;
 
 /** The type check's settings as this harness holds them, whole. */
 export const TSCONFIG = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
@@ -111,11 +175,13 @@ export function packageJson(version: string, typecheck = TYPECHECK): string {
 export function judgedOnMain(): Record<string, string> {
 	const files: Record<string, string> = {
 		"biome.jsonc": CONFIG,
+		[PLUGIN]: readFileSync(join(ROOT, PLUGIN), "utf8"),
 		"package.json": packageJson(PINNED),
 		"tsconfig.json": TSCONFIG,
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
 		[SKIP_LIST]: "# Nothing waits.\n",
+		[LINT_LIST]: LINT_LISTED,
 		[SUPPRESSION_LIST]: suppressionList(`${OLD} 1`),
 		[OLD]: LOOSE,
 	};

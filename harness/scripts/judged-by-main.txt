@@ -69,6 +69,8 @@ harness/tests/package/code/linters-stay-on.test.ts
 harness/tests/package/code/suppressions-waiting.txt
 harness/tests/package/code/tests-stay-on.test.ts
 harness/tests/package/code/skips-waiting.txt
+harness/tests/package/code/lint-rules-stay-on.test.ts
+harness/tests/package/code/lint-rules-off.txt
 harness/tests/package/code/the-type-check-stays-strict.test.ts
 harness/tests/package/code/package-files.ts
 

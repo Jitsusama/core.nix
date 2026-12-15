@@ -1867,6 +1867,78 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyShoulderingB;
   };
+  # Sat up offering a letter to Joel, for what waits on him (Joel, 2026-12-15 19:39Z:
+  # "he just starees at me"): his three-quarter sit, never square on, his head up as he
+  # carries, a row down and two columns in over his chest, his jaws a row apart for
+  # the letter. Wag is the same but for his tail, up beside him.
+  puppyOffering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyOffering;
+  };
+  puppyOfferingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyOfferingWag;
+  };
+  # Things of his own to do while he waits (Joel, 2026-12-15 19:39Z: "i want more
+  # attention on the dog"), each side on or three quarters round: looking up at her
+  # on the window above, his nose over his eyes; lying with his chin on his forepaws;
+  # and scratching his ear, eyes shut, a hind paw up to it, a row lower in B.
+  puppyLookingUp = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyLookingUp;
+  };
+  puppyLying = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyLying;
+  };
+  puppyScratchingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyScratchingA;
+  };
+  puppyScratchingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyScratchingB;
+  };
+  # His gallop with the bag on, for a long way after her (Joel, 2026-12-15 19:39Z:
+  # "follow after the kitty when I move windows"): his head, trunk and bag are
+  # puppyPostingA's own and only his legs change. A pushes off his hind legs, B is
+  # stretched out a row lower, C lands on his forelegs, D gathers all four under him.
+  puppyBoltingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingA;
+  };
+  puppyBoltingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingB;
+  };
+  puppyBoltingC = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingC;
+  };
+  puppyBoltingD = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingD;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than

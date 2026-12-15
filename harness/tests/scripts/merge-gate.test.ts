@@ -51,16 +51,23 @@ import {
 	judgedOnMain,
 	KEPT_TEST,
 	keptTest,
+	LINT_LIST,
+	LINT_LISTED,
 	LISTLESS_RULES,
 	LONG_LIST,
 	LOOSE,
+	LOOSER_CONFIG,
+	LOOSER_LINE,
 	OLD,
 	PINNED,
+	PRESET,
 	packageJson,
+	RULE_OFF_LINE,
 	SKIP_LIST,
 	STRICT,
 	SUPPRESSION_LIST,
 	suppressionList,
+	TIGHTER_CONFIG,
 	TSCONFIG,
 	tooled,
 } from "./support/merge-gate-fixture.ts";
@@ -107,6 +114,20 @@ async function harness(): Promise<string> {
 	await git(checkout, "commit", "-q", "-m", "biome");
 	await git(checkout, "push", "-q", "origin", "HEAD:main");
 	tooled(checkout);
+	return checkout;
+}
+
+/**
+ * A harness whose main's lint rule passes any config, for the cases
+ * that show what Biome's own stage makes of one: main's real rule
+ * refuses most of the configs they try, once that stage has spoken.
+ */
+async function harnessOfAnyConfig(): Promise<string> {
+	const checkout = await harness();
+	await landed(checkout, {
+		[`${CODE_RULES}/lint-rules-stay-on.test.ts`]:
+			'import { it } from "vitest";\n\nit("passes", () => {});\n',
+	});
 	return checkout;
 }
 
@@ -890,7 +911,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("judges a change to Biome's own config by the config it makes", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// The config is the one file the gate checks out whatever changed, so
 		// a change to it must still be checked out once, and read as the head has it.
 		const sha = await change(checkout, {
@@ -920,7 +941,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names the files a change to the config lets through that main's would fault", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
 			"lib/spaced.ts": "export function spaced(): number {\n  return 1;\n}\n",
@@ -936,7 +957,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("says nothing of loosening when the config changes and the files pass both", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "tab", "lineWidth": 100 } }\n`,
 			"lib/tidy.ts": "export const tidy = 1;\n",
@@ -951,8 +972,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		);
 	});
 
-	it("lets a change to the config alone through", async () => {
-		const checkout = await harness();
+	it("lets a change to the config alone through Biome's stage, naming it", async () => {
+		const checkout = await harnessOfAnyConfig();
 		// No other file changes, so the list of others the gate builds is empty.
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "tab", "lineWidth": 100 } }\n`,
@@ -969,7 +990,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a plugin a change edits alone, though no file it judges changes", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1065,8 +1086,14 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what a change lets through by main's root biome.json, as by a biome.jsonc", async () => {
-		const checkout = await harness();
-		await git(checkout, "mv", "biome.jsonc", "biome.json");
+		const checkout = await harnessOfAnyConfig();
+		// Plain JSON takes no comment, and the harness's own config holds some.
+		await git(checkout, "rm", "-q", "biome.jsonc");
+		writeFileSync(
+			join(checkout, "biome.json"),
+			`{ "formatter": { "indentStyle": "tab" } }\n`,
+		);
+		await git(checkout, "add", "biome.json");
 		await git(checkout, "commit", "-q", "-m", "plain json");
 		await git(checkout, "push", "-q", "origin", "HEAD:main");
 		const sha = await change(checkout, {
@@ -1084,7 +1111,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what a nested config the head adds lets through, judged by main's alone", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// The nested config rules lib/ alone, so only it lets these spaces
 		// through; main's run must leave it out to fault them.
 		const sha = await change(checkout, {
@@ -1151,7 +1178,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		["named like an option", "--spaced.ts"],
 		["whose name git would quote", "lib/odd é.ts"],
 	])("names a file %s on main's run", async (_, name) => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
 			[name]: "export function spaced(): number {\n  return 1;\n}\n",
@@ -1170,7 +1197,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("judges main's run by main's plugin, not the head's edit of it", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1195,7 +1222,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("loads the plugins the head's config names, though the change leaves them be", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1231,7 +1258,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a file main's own plugin faults, once the head's config stops loading it", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1254,7 +1281,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what an edit to a plugin alone lets through, by main's plugin", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1488,7 +1515,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("loads a plugin whose name git would quote", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no alert é.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1627,7 +1654,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a file by main's config as it is now, not as it was at the cut", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// A config of several lines, so main's edit at the top and the head's
 		// at the bottom merge cleanly, as edits to a real config do.
 		const config = (indent: string, size: number) =>
@@ -1657,7 +1684,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("says nothing of loosening when main has no config to compare", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		await git(checkout, "rm", "-q", "biome.jsonc");
 		await git(checkout, "commit", "-q", "-m", "no config");
 		await git(checkout, "push", "-q", "origin", "HEAD:main");
@@ -2699,6 +2726,86 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		const answered = await gate(checkout, sha);
 
 		expect(answered.code, answered.said).toBe(0);
+	});
+
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it over the config, and compares its list with main's.
+	it.each([
+		["turns a lint rule off", { "biome.jsonc": LOOSER_CONFIG }, LOOSER_LINE],
+		[
+			"turns a lint rule off and lists it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[LINT_LIST]: `${LINT_LISTED}${LOOSER_LINE}\n`,
+			},
+			"raises a list that only shrinks",
+		],
+		[
+			"drops the preset that runs every lint rule",
+			{ "biome.jsonc": CONFIG.replace(PRESET, "") },
+			'linter.rules.preset is no longer "all"',
+		],
+		[
+			"turns a lint rule back on and leaves its line",
+			{ "biome.jsonc": TIGHTER_CONFIG },
+			"no longer turns off or lowers",
+		],
+		[
+			"gives a folder a config of its own",
+			{ "lib/biome.jsonc": `{ "root": false }\n` },
+			"holds a Biome config beside biome.jsonc",
+		],
+		[
+			"turns a lint rule off and rewrites the rule to allow it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[`${CODE_RULES}/lint-rules-stay-on.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			LOOSER_LINE,
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		expect(CONFIG, "the config no longer writes it so").toContain(PRESET);
+		const checkout = await harness();
+		const sha = await change(checkout, files);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a change through that turns a lint rule back on, its line taken off", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"biome.jsonc": TIGHTER_CONFIG,
+			[LINT_LIST]: LINT_LISTED.replace(`${RULE_OFF_LINE}\n`, ""),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+	});
+
+	it("names what a looser config lets through, then refuses the config", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
+			"lib/spaced.ts": "export function spaced(): number {\n  return 1;\n}\n",
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		const named = answered.said.indexOf(
+			"main's config faults what it lets through",
+		);
+		expect(named, answered.said).toBeGreaterThan(-1);
+		expect(
+			answered.said.indexOf("formatter is no longer"),
+			answered.said,
+		).toBeGreaterThan(named);
 	});
 
 	// A rule the gate's list leaves out runs only under a whole pnpm test,

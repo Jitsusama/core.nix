@@ -5,7 +5,7 @@
 
 use super::super::ending::two_builds;
 use super::super::*;
-use super::{WAITING, journalled, types_on_with_its_wait_over, until_its_join_ends};
+use super::{WAITING, its_join_ends, journalled, types_on_with_its_wait_over, until_its_join_ends};
 
 /// What the line says while a join lost is made again.
 const AGAIN: &str = "joining it again";
@@ -618,4 +618,71 @@ fn a_node_that_says_nothing_joins_the_cell_of_a_join_lost_is_asked_again() {
     let lasted = ended + Duration::from_secs(13);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
     notes(&opened, &["joined Gate on a Room again"]);
+}
+
+/// Asks for the cell at `address` a second into its wait and
+/// joins it by words that show nothing, as a way to a machine
+/// does while nothing there answers it.
+fn joined_by_a_way_that_shows_nothing(opened: &mut Opened, address: &str) {
+    let asks = woken_at(opened, Instant::now() + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait ended the window");
+    let asked = format!("join {address}");
+    assert_eq!(opened.asked(), [asked], "its cell wasn't asked for");
+    opened.hears_joined(address, "sleep 30");
+}
+
+// He was told a session began again that had quit for good: the
+// node here still held its cell a second on and gave words for
+// it, and the join they made hung on a machine with nothing left
+// to join, for as long as he stayed (read in his portal's
+// journal, 2026-12-15).
+#[test]
+fn a_join_made_again_that_shows_nothing_is_no_session_begun_again() {
+    let (heard, journal, folder) = crate::journal::tests::listening("silent");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    its_join_ends(&mut opened);
+    joined_by_a_way_that_shows_nothing(&mut opened, "ROOMS1");
+    let lasted = Instant::now() + Duration::from_secs(5);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
+    assert_eq!(opened.asked(), [""; 0], "it asked over a join it made");
+    // The while passes with nothing shown: it never began again.
+    let passed = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, passed), None, "it ended the window");
+    opened.until("opening Gate on a Room");
+    assert_eq!(opened.asked(), ["join GATE01"], "it stayed on a blank join");
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].contains(" its join didn't begin again after "),
+        "a join that showed nothing was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+#[test]
+fn a_lone_window_whose_join_made_again_shows_nothing_ends_after_the_minute() {
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    its_lone_session_ends(&mut opened);
+    joined_by_a_way_that_shows_nothing(&mut opened, "GATE01");
+    let lasted = Instant::now() + Duration::from_secs(11);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
+    notes(&opened, &["Gate on a Room ended", WAITING, CLOSES]);
+    let passed = Instant::now() + Duration::from_secs(60);
+    went_with(woken_at(&mut opened, passed).as_ref(), 0);
+}
+
+#[test]
+fn a_join_lost_and_made_again_that_shows_nothing_is_joined_to_nothing_yet() {
+    let mut opened = alone_on_a_gate_that_ends_with(1);
+    its_join_is_lost(&mut opened, "Gate on a Room");
+    joined_by_a_way_that_shows_nothing(&mut opened, "GATE01");
+    let lasted = Instant::now() + Duration::from_secs(13);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
+    notes(&opened, &["the join to Gate on a Room ended", AGAIN]);
+    // A way that is slow is waited on however long it takes.
+    let long = Instant::now() + Duration::from_secs(120);
+    assert_eq!(woken_at(&mut opened, long), None, "a slow way ended it");
+    notes(&opened, &["the join to Gate on a Room ended", AGAIN]);
+    shows_the_cell(&opened, "GATE01");
 }

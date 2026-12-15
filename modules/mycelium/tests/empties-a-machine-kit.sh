@@ -85,11 +85,13 @@ fresh() {
 }
 
 # Runs the program from kestrel onto osprey with WORDS, keeping what
-# it said and how it ended.
+# it said and how it ended. It asks each session once (`--again 0`)
+# unless WORDS say how long it goes round again, as the cases of
+# empties-a-machine-again.sh do.
 run() {
 	ended=0
 	bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
-		--arrivals "$WORK/arrivals" "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
+		--arrivals "$WORK/arrivals" --again 0 "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
 }
 
 ends() {

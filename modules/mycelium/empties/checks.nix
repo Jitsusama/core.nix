@@ -31,7 +31,9 @@ onLinux {
   # of an arrival under way), ../tests/empties-a-machine-brings.sh (what
   # it says a carry brought of a session's scratch) and
   # ../tests/empties-a-machine-keeps.sh (what it keeps of what stayed
-  # and says of letting the machine go), whose stand-in mycelium
+  # and says of letting the machine go) and
+  # ../tests/empties-a-machine-again.sh (how it goes round its sessions
+  # again), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them.
@@ -44,6 +46,7 @@ onLinux {
         bash ${../tests/empties-a-machine-arrives.sh} ${held}
         bash ${../tests/empties-a-machine-brings.sh} ${held}
         bash ${../tests/empties-a-machine-keeps.sh} ${held}
+        bash ${../tests/empties-a-machine-again.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';
