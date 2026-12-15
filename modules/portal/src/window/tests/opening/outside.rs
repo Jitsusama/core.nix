@@ -190,3 +190,67 @@ fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
     }
     journal::tests::gone(&folder);
 }
+
+#[test]
+fn a_cell_the_window_can_t_ask_its_node_for_is_refused_and_not_said_to_be_opening() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    // What asks the node has ended, as it has in a portal that is
+    // ending: the window holds the cell and can open none.
+    opened.asked = mpsc::channel().1;
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let words = "its node can't be asked, so it opens no cell at MIRROR; ask another";
+    let wont = refused(Code::NodeSilent, words);
+    assert_eq!(answered.try_recv(), Ok(wont), "a cell it can't ask for");
+    assert_eq!(opened.window.opening, None, "it holds one as opening");
+    notes(&opened, &["nothing is left to ask the node"]);
+}
+
+#[test]
+fn an_ask_from_outside_for_the_cell_shown_calls_off_one_being_opened() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "a cell it doesn't show");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
+    // Asked next for the cell it shows still, it says that one is
+    // shown: the mirror's join, answered after, must open nothing.
+    let answered = asks_outside(&mut opened, "GATE01");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    assert_eq!(opened.window.opening, None, "the mirror opens still");
+    notes(&opened, &["shown from outside"]);
+    let joins = joins(&opened, "MIRROR", "echo mirror; sleep 30");
+    opened.window.hear(joins).expect("it hears");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "a join called off was opened");
+}
+
+#[test]
+fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_answered() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    let state = State::of("out-rec");
+    let served = crate::served::Served::open(Some(&state.0), None);
+    opened.window.shows.serves(served);
+    let (answer, answered) = mpsc::channel();
+    let asked = door::Asked {
+        address: "MIRROR".to_owned(),
+        by: None,
+        at: Instant::now(),
+        answer,
+    };
+    // The window's answer alone, with nothing of what follows each
+    // thing it hears: a caller that reads the record as it is
+    // answered reads what it was just told.
+    opened.window.asked_from_outside(&asked);
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "what its caller is told");
+    let named = std::process::id().to_string();
+    let socket = state.0.join("portal/windows").join(named);
+    let mut caller = daemon_client::Client::connect(&socket);
+    let listed = caller.ask(&json!({"id": 7, "ask": "list", "kind": "window"}));
+    let opens = &listed["records"][0]["opening"];
+    assert_eq!(*opens, "MIRROR", "its record as it answered: {listed}");
+}
