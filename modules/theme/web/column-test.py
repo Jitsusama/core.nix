@@ -422,7 +422,8 @@ def test_a_frame_under_the_pages_head_holds_a_column_of_its_own(desk: Page) -> N
     assert len(found) == 1, found
     assert found[0].startswith('words ("A sandbox granted'), found
     assert IN_A_FRAME in found[0], found
-    assert found[0].endswith("set every block inside it on that column, or across the whole of it")
+    cure = "set every block inside it on that column, or across the whole of it"
+    assert found[0].endswith(cure), found
     # A drawing across the whole of a frame, over words set in from its edges, passes.
     card = f'{drawing("100%")}<div style="padding: 24px"><p>{WORDS}</p></div>'
     assert read(desk, f'<p>{WORDS}</p><div style="border: 1px solid">{card}</div>') == []
