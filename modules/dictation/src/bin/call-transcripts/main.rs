@@ -29,6 +29,11 @@
 //! call-transcripts ask SUMMARIZER_DIR
 //!     answer prompts a line each, as JSON, with the language model in
 //!     SUMMARIZER_DIR, until the input ends (ask.rs)
+//! call-transcripts room SUMMARIZER_DIR STAMP
+//!     as root, make the room the language model in SUMMARIZER_DIR
+//!     loads into out of the whole machine's idle cache, for whoever is
+//!     on its standing output, and say there how it ended; STAMP keeps
+//!     when a round last asked for cache (room.rs)
 //! call-transcripts transcribe MODEL_DIR MINE.wav THEIRS.wav
 //!     print, as Markdown, the transcript of a call's two sides, each a
 //!     16 kHz mono WAV starting at the call's start
@@ -102,6 +107,7 @@ mod presence;
 mod private;
 mod receptor;
 mod rings;
+mod room;
 mod said;
 mod score;
 mod split;
@@ -150,6 +156,7 @@ fn help() -> Help {
                 .exit(SHORT_OF_MEMORY, "too little memory to load it yet")
                 .exit(ASKS_SPENT, "too little yet, after cache was asked for"),
         )
+        .subcommand(room_help())
         .subcommand(
             Help::new("transcribe", "a call's two sides, as Markdown")
                 .argument("<model-dir>", "the speech model's folder")
@@ -228,6 +235,17 @@ fn help() -> Help {
         .exit(ASKS_SPENT, "too little yet, after cache was asked for it")
 }
 
+/// What `room` is told of, apart since `help` is as long as it may be.
+fn room_help() -> Help {
+    Help::new("room", "as root, makes the summarizer's room")
+        .argument("<summarizer-dir>", "the language model's folder")
+        .argument("<stamp>", "the file kept when a round asks")
+        .example(
+            "call-transcripts room ~/s /run/r/asked",
+            "what its socket's unit runs",
+        )
+}
+
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         act(&context.args)
@@ -249,6 +267,10 @@ fn act(args: &[String]) -> Result<(), Failure> {
             Path::new(calls),
         ),
         ["ask", summarizer] => return ask::serve(Path::new(summarizer)),
+        ["room", summarizer, stamp] => {
+            room::serve(Path::new(summarizer), Path::new(stamp));
+            return Ok(());
+        }
         ["summarize", summarizer, title, transcript] => {
             summarize(Path::new(summarizer), title, None, Path::new(transcript))
         }
