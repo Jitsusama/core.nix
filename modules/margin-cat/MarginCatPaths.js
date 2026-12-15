@@ -177,8 +177,8 @@ function follows(way, stops, now) {
 // Onto a side at `stop`: over a top's edge, across a gap to the side facing it, or up to it
 // or down from where she is, each but the first crouched for. Told how far she `climbs` it
 // next, she comes onto it level and heads the way she'll climb; else she `heads` up it or
-// down it as told. Over her own top's end, with her length or more of its side to go down,
-// she bends over its corner (Posed.bends), at her walk's pace where she walked up to it.
+// down it as told. Over the end of the top she's on, with her length or more of side to go,
+// she bends down over its corner (Posed.bends) or reaches up onto it (Posed.boards), at pace.
 // Else she leaps in the drawings that round a corner (Posed.rounds): off the side she's on,
 // if she's headed the other way, and onto this; to go down from level she goes out clear in
 // the first, lowering herself in her stride, then tips and dives head first in the second.
@@ -201,10 +201,10 @@ function ontoSide(way, stop, { climbs = 0, heads = 0, cols }) {
         holds(way, "crouches", MarginCat.CROUCHES);
     }
     Ways.clings(way, stop.side, heads || Math.sign(climbs) || (over ? 1 : -1));
-    if (over && !clung && climbs >= way.at.tall) {
+    if (over && !clung && Math.abs(climbs) >= way.at.tall) {
         const strode = strides(way);
-        Ways.leap(way, { x: stop.x, y: stop.y + way.at.tall }, 0, "over");
-        return Posed.bends(way, stop, true, strode);
+        Ways.leap(way, { x: stop.x, y: stop.y + Math.sign(climbs) * way.at.tall }, 0, "over");
+        return climbs > 0 ? Posed.bends(way, stop, true, strode) : Posed.boards(way, strode);
     }
     const same = clung !== null && clung.facing * clung.turn === way.facing * way.turn;
     const off = clung && !same ? Posed.rounds(faces, clung, false) : [];
