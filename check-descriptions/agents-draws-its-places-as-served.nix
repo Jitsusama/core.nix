@@ -24,5 +24,6 @@
   row made apart from the list says the mark as served; a closed orchestrator served no act
   and its drawer in the row keeps the drawer and is a line; and a lift of his stop the daemon
   refuses is taken back on its row with the daemon's own line as why, or the launcher's where
-  the daemon gives none
+  the daemon gives none; and a row made a line while the launcher's collection held no row
+  for it is made again, it alone, once that collection holds one
 ''

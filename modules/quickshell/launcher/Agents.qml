@@ -107,6 +107,22 @@ Provider {
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
     onSpecChanged: places.lentMoved()
+    // A collection's own row can come after the served row that stands on it
+    // was made, as a budget's does when a shared screen ends: each collection
+    // a place is held by says its things changed, and the rows left lines for
+    // want of one are made again (MyceliumPlaces.qml's lentCame).
+    Instantiator {
+        model: Mycelium.lenders()
+
+        Connections {
+            required property string modelData
+            target: provider.source(modelData)
+
+            function onChanged() {
+                places.lentCame();
+            }
+        }
+    }
 
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,
