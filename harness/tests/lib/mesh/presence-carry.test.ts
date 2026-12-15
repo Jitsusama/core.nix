@@ -61,6 +61,19 @@ describe("a carry as a reader takes it from a presence", () => {
 		});
 	});
 
+	it("cuts a machine's name and a why past 400 characters, as its writer does", () => {
+		const long = "x".repeat(900);
+		const { carry } = carrySaid({
+			...WAITING,
+			to: long,
+			state: "refused",
+			why: `it holds\na lease ${long}`,
+		});
+		expect([...(carry?.to ?? "")].length).toBeLessThanOrEqual(403);
+		expect([...(carry?.why ?? "")].length).toBeLessThanOrEqual(403);
+		expect(carry?.why).toMatch(/^it holds a lease x+\.\.\.$/);
+	});
+
 	it("is nothing where a field is out of shape, a state unknown or a time unplaced", () => {
 		for (const said of [
 			undefined,
