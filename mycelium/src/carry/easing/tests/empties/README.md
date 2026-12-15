@@ -7,6 +7,12 @@ machine told to empty says have ended: one whose process went with
 no park and one parked in the boot before, and neither one parked
 this boot that no machine takes nor one out of reach.
 
+`kept.rs` holds what keeping a look's line leaves in the folder:
+that what the line says of emptying is kept whole in a file of its
+own until a line says none, whatever becomes of the line in its
+day's file, and that what can't be written or taken away there is
+named.
+
 `nearly_full.rs` holds what the look of a machine told to empty
 says of a session where the machine that would take it says more
 than seven tenths of its work disk used: the session stays, said of

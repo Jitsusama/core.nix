@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use super::act::{ASK, PRESSED};
 use super::words::Words;
-use super::{Control, Kind, POWER, Place, places};
-use crate::model::{Device, Network, ScreenApp};
+use super::{Control, Kind, POWER, Place, away, places};
+use crate::model::{Device, Network, Offline, ScreenApp};
 
 /// The place Home's rows are in, as the launcher watches it.
 pub const PLACE: &str = "home";
@@ -46,9 +46,16 @@ const LEVELS: i32 = 6;
 const TEMPERATURE: &str = "home:thermostat:temperature";
 const HUMIDITY: &str = "home:thermostat:humidity";
 const ADDRESS: &str = "home:address";
+/// The thing a game console's model is labelled by in its drawer.
+const MODEL: &str = "home:model";
 
-/// Every row of the house, each device's followed by those inside it.
+/// Every row of the house, each device's followed by those inside it,
+/// then each game console away from the network.
 pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
+    let away_rows = away(network)
+        .iter()
+        .map(|(place, off)| away_row(place, off, words))
+        .collect::<Vec<_>>();
     places(network)
         .iter()
         .flat_map(|(place, device)| {
@@ -67,6 +74,7 @@ pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
             }
             rows
         })
+        .chain(away_rows)
         .collect()
 }
 
@@ -83,6 +91,7 @@ const fn thing(kind: Kind) -> &'static str {
     match kind {
         Kind::Thermostat => "home:thermostat",
         Kind::Television => "home:television",
+        Kind::GameConsole => "home:game-console",
     }
 }
 
@@ -102,6 +111,7 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
     let mut side = match place.kind {
         Kind::Thermostat => thermostat_side(place, device, words),
         Kind::Television => television_side(device, words),
+        Kind::GameConsole => vec![json!({"said": words.said(thing, "on", &[])})],
     };
     if !place.answering {
         side.insert(
@@ -109,6 +119,27 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
             json!({"said": words.said(thing, "silent", &[]), "hue": "warning"}),
         );
     }
+    own_row(
+        place,
+        &side,
+        ("read", place.read_at),
+        &drawer(place, device, words),
+        words,
+    )
+}
+
+/// The row a device stands in, whether on the network or away from it:
+/// its name, `side` beside it, beneath it the time `note` names said in
+/// that phrase of its thing's, a time the shell words, and `drawer`; it
+/// steps in only where it holds controls.
+fn own_row(
+    place: &Place,
+    side: &[Value],
+    (phrase, at): (&str, Option<u64>),
+    drawer: &Value,
+    words: &Words,
+) -> Value {
+    let thing = thing(place.kind);
     let mut acts = vec![json!({"key": "verb:details", "step": "drawer"})];
     if !place.controls.is_empty() {
         acts.insert(0, json!({"key": "verb:more", "step": "rows"}));
@@ -123,12 +154,12 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
         "hue": "machine",
         "depth": 0,
         "side": side,
-        "note": place.read_at.map(|read| json!({
-            "at": read.saturating_mul(1000),
+        "note": at.map(|then| json!({
+            "at": then.saturating_mul(1000),
             "as": "ago",
-            "said": words.said(thing, "read", &[]),
+            "said": words.said(thing, phrase, &[]),
         })),
-        "drawer": drawer(place, device, words),
+        "drawer": drawer,
         "held": {"device": place.device},
         "acts": acts,
     })
@@ -267,10 +298,33 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             facts.push(json!({"name": sensor.name, "said": said.join(", ")}));
         }
     }
+    if place.kind == Kind::GameConsole {
+        facts.extend(device.model.clone().map(|model| fact(MODEL, model)));
+    }
     if let Some(address) = device.addresses.first() {
         facts.push(fact(ADDRESS, address.clone()));
     }
     json!({"title": place.name, "facts": facts})
+}
+
+/// A game console away from the network: its name, "away" beside it,
+/// when it was last on beneath, a time the shell words, and its model in
+/// its drawer, with no address, since one away holds none. It's read from
+/// the network's record, never asked, so it's never said not to answer,
+/// and it holds no control, so nothing steps into it.
+fn away_row(place: &Place, off: &Offline, words: &Words) -> Value {
+    let facts: Vec<Value> = off
+        .model
+        .iter()
+        .map(|model| json!({"name": words.name(MODEL, &[]), "said": model}))
+        .collect();
+    own_row(
+        place,
+        &[json!({"said": words.said(thing(place.kind), "away", &[])})],
+        ("lastOn", place.last_on),
+        &json!({"title": place.name, "facts": facts}),
+        words,
+    )
 }
 
 /// Whose a row inside a device is, its device and its control, said in

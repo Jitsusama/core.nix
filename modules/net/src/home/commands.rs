@@ -63,6 +63,7 @@ fn devices() -> Help {
     .subcommand(press())
     .subcommand(apps())
     .subcommand(wake())
+    .subcommand(power())
 }
 
 /// What a thermostat's every act may end in.
@@ -331,6 +332,38 @@ fn wake() -> Help {
     .exit(
         Exit::Unavailable,
         "the TV didn't wake (Wi-Fi: Power On with Mobile), it's a console off, or no record yet",
+    )
+    .exit(Exit::Failed, "the wake couldn't be sent")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// Set a TV's power on or to standby, rather than toggling it.
+fn power() -> Help {
+    Help::new(
+        "power",
+        "set a TV on or to standby, pressing power only while it says it's on",
+    )
+    .argument("<power>", "on or standby")
+    .example(
+        "home devices Living power standby",
+        "the TV goes to standby, or is left there",
+    )
+    .example(
+        "home devices Living power on --json",
+        "the TV comes on, said as net.powered/1",
+    )
+    .exit(
+        Exit::Usage,
+        "it isn't a TV, or the power isn't on or standby",
+    )
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
+    )
+    .exit(
+        Exit::Unavailable,
+        "the TV didn't wake or answer, there's no record yet, or it's a console off",
     )
     .exit(Exit::Failed, "the wake couldn't be sent")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")

@@ -22,10 +22,11 @@ use crate::link::starts::Unsent;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
+use serde_json::Value;
 
-/// The longest a pair of rooms' turn is held for a carry asked
-/// between them whose seat is seen neither where it went nor again
-/// where it left.
+/// The longest a pair of machines' turn is held for a carry asked
+/// between them whose session is seen neither where it went nor
+/// again where it left, and doesn't say it refused it.
 const TURN_HELD: Duration = Duration::from_secs(60 * 60);
 
 /// What an answer and the log say of a seat a window here is joined
@@ -72,14 +73,12 @@ impl Turns {
             && turn.began.elapsed() < TURN_HELD
         {
             return Err(format!(
-                "{} holds the turn of {} and {} since {}: a pair of rooms carries one seat at \
-                 a time at a program's asking, until that seat is seen where it went or again \
-                 where it left, an hour at most, so {}'s carry isn't asked",
+                "{} holds the turn of {} and {} since {}, an hour at most: ask again once \
+                 its carry ends or the hour has gone",
                 turn.quest.escape_debug(),
                 pair.0,
                 pair.1,
-                turn.since,
-                quest.escape_debug()
+                turn.since
             ));
         }
         let taking = TAKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -100,6 +99,49 @@ impl Turns {
             held.remove(pair);
         }
     }
+}
+
+/// Whether `one` lives on `machine` as a session of `quest`.
+fn lives_on(one: &Session, machine: &str, quest: &str) -> bool {
+    one.machine == machine
+        && one.quest.as_deref() == Some(quest)
+        && matches!(one.state, State::Busy | State::Idle)
+}
+
+/// Since when `one` says in its presence that it refused a carry to
+/// `to`, as it says it (`carry`, its `since`): nothing where it says
+/// no carry, one to another machine, one it didn't refuse, or no
+/// time in words, as a harness says one.
+fn refused_since<'a>(one: &'a Session, to: &str) -> Option<&'a Value> {
+    let said = one.presence.get("carry")?;
+    let refused = said["state"] == "refused" && said["to"] == to;
+    said.get("since")
+        .filter(|since| refused && since.is_string())
+}
+
+/// Since when each session of `quest` living on `from`, among
+/// `sessions`, says it refused a carry to `to`, by its id: what a
+/// pair's turn holds each to as it is taken.
+fn refusals(sessions: &[Session], (quest, from, to): (&str, &str, &str)) -> HashMap<String, Value> {
+    let living = sessions.iter().filter(|one| lives_on(one, from, quest));
+    living
+        .filter_map(|one| Some((one.id.clone(), refused_since(one, to)?.clone())))
+        .collect()
+}
+
+/// The session of `quest` living on `from`, among `sessions`, that
+/// says it refused a carry to `to` since another time than `before`
+/// holds for it. A session says what it last said of a carry until
+/// another is ordered, so a refusal since the same time is an
+/// earlier carry's, whatever else of its words moved.
+fn refused_anew<'a>(
+    sessions: &'a [Session],
+    before: &HashMap<String, Value>,
+    (quest, from, to): (&str, &str, &str),
+) -> Option<&'a Session> {
+    let anew = |since: &Value, one: &Session| before.get(&one.id) != Some(since);
+    let mut living = sessions.iter().filter(|one| lives_on(one, from, quest));
+    living.find(|one| refused_since(one, to).is_some_and(|since| anew(since, one)))
 }
 
 impl<S: Store> Shared<S> {
@@ -123,11 +165,13 @@ impl<S: Store> Shared<S> {
     /// give: a program's word moves a seat only among rooms made for
     /// agents, and never to or from the machine it runs on.
     ///
-    /// A pair of rooms carries one seat at a time ([`Turns::take`]),
-    /// and the turn is taken before anything is waited for. It goes
-    /// at once where nothing may be under way
-    /// ([`Self::ask_its_machine`]), and otherwise once this node sees
-    /// the seat where it went or again where it left
+    /// A pair of machines carries one session at a time
+    /// ([`Turns::take`]), and the turn is taken before anything is
+    /// waited for: an ask it refuses is said in the log, once for
+    /// the same words. It goes at once where nothing may be under
+    /// way ([`Self::ask_its_machine`]), and otherwise once this node
+    /// sees the session where it went or again where it left, or the
+    /// session says it refused the carry
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
     /// is made once and never again by this node.
     pub(super) async fn carry_for_a_program(&self, quest: &str, to: &str, why: &str) -> Reply {
@@ -155,7 +199,15 @@ impl<S: Store> Shared<S> {
         };
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
-        let taking = self.turns.take(&pair, quest)?;
+        let taking = self.turns.take(&pair, quest).inspect_err(|held| {
+            self.says_once(&format!(
+                "{} asks a carry of {} to {}, which isn't asked of {from}: {held}",
+                unit.escape_debug(),
+                quest.escape_debug(),
+                to.escape_debug()
+            ));
+        })?;
+        let before = refusals(&sessions, (quest, &from, to));
         let session = |one: &&Session| one.machine == from && one.quest.as_deref() == Some(quest);
         let joined = sessions
             .iter()
@@ -165,7 +217,7 @@ impl<S: Store> Shared<S> {
             .ask_its_machine((&unit, why), (quest, &from, to), joined)
             .await;
         if under_way {
-            self.turn_until_seen(pair, taking, (quest, &from, to));
+            self.turn_until_seen(pair, taking, (quest, &from, to), before);
         } else {
             self.turns.let_go(&pair, taking);
         }
@@ -347,16 +399,19 @@ impl<S: Store> Shared<S> {
     /// Lets `pair`'s turn go, where `taking` still holds it, once
     /// this node sees a session of `quest` living on `to`, or living
     /// on `from` after it saw none of the quest there but ended
-    /// ones, or [`TURN_HELD`] has gone: looked at as each change of
-    /// the sessions is told, by a task of its own that ends with the
-    /// turn. A session whose machine is out of reach is neither
-    /// living nor gone, so a link that drops and comes back lets no
-    /// turn go.
+    /// ones, or living on `from` and saying it refused a carry to
+    /// `to` since another time than `before` holds for it
+    /// ([`refused_anew`]), which the log says, or [`TURN_HELD`] has
+    /// gone: looked at as each change of the sessions is told, by a
+    /// task of its own that ends with the turn. A session whose
+    /// machine is out of reach is neither living nor gone, so a link
+    /// that drops and comes back lets no turn go.
     fn turn_until_seen(
         &self,
         pair: (String, String),
         taking: u64,
         (quest, from, to): (&str, &str, &str),
+        before: HashMap<String, Value>,
     ) {
         let (quest, from, to) = (quest.to_owned(), from.to_owned(), to.to_owned());
         let (mut told, shared) = (self.said.sessions.subscribe(), self.clone());
@@ -366,15 +421,27 @@ impl<S: Store> Shared<S> {
             let mut left = false;
             loop {
                 let sessions = shared.lock().state.sessions();
-                let on = |machine: &str, one: &Session| {
-                    one.machine == machine && one.quest.as_deref() == Some(quest.as_str())
+                let its = |one: &Session| {
+                    one.machine == from && one.quest.as_deref() == Some(quest.as_str())
                 };
-                let lives = |one: &Session| matches!(one.state, State::Busy | State::Idle);
-                let gone = |one: &Session| !on(&from, one) || matches!(one.state, State::Ended);
+                let gone = |one: &Session| !its(one) || matches!(one.state, State::Ended);
                 left |= sessions.iter().all(gone);
-                let landed = sessions.iter().any(|one| on(&to, one) && lives(one));
-                let back = sessions.iter().any(|one| on(&from, one) && lives(one));
+                let landed = sessions.iter().any(|one| lives_on(one, &to, &quest));
+                let back = sessions.iter().any(|one| lives_on(one, &from, &quest));
+                let refused = refused_anew(&sessions, &before, (&quest, &from, &to))
+                    .map(|one| one.address.clone());
                 drop(sessions);
+                if let Some(address) = refused {
+                    said!(
+                        "the turn of {} and {} that {}'s carry held goes: {} says it refused \
+                         its carry to {to}",
+                        pair.0,
+                        pair.1,
+                        quest.escape_debug(),
+                        address.escape_debug()
+                    );
+                    break;
+                }
                 if landed || (left && back) {
                     break;
                 }

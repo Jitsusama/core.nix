@@ -19,9 +19,10 @@ mod hung_up;
 // What a refusal of the daemon's own says back of the ask.
 mod said_back;
 
-/// What a window standing in does with an ask.
+/// What a window standing in does with an ask, a line's to say as
+/// much as a show's (../say/tests.rs).
 #[derive(Clone)]
-enum Does {
+pub(crate) enum Does {
     /// Answers this, under the ask's id.
     Says(Value),
     /// Hangs up with no answer, and listens on.
@@ -46,11 +47,44 @@ enum Does {
 
 /// A folder of windows' sockets, a case's own: the name is this
 /// file's, so no case of another's in the same process shares it.
-fn sockets(case: &str) -> PathBuf {
+pub(crate) fn sockets(case: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("ostioles-p-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("the windows' folder is made");
     folder
+}
+
+/// A socket named for `process` in `sockets` that takes no connection
+/// more: its queue holds one, which is made here and never taken. Both
+/// ends are given to be kept for as long as it is to stay full.
+pub(crate) fn full(sockets: &Path, process: u32) -> (UnixListener, UnixStream) {
+    use std::os::fd::AsRawFd;
+
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(&socket).expect("its socket is made");
+    // SAFETY: listen takes a socket that is open, which the listener
+    // holds, and a count; it keeps neither.
+    let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
+    assert_eq!(shrunk, 0, "its queue is cut to one connection");
+    let waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+    (listener, waiting)
+}
+
+/// A socket named for `process` in `sockets` whose window takes what
+/// it is written a little at a time and answers nothing. A little is
+/// taken within any wait a write is given, so no one write of an ask
+/// runs out, and an ask past what a socket holds unread is written
+/// only as fast as it's taken.
+pub(crate) fn takes_a_little_at_a_time(sockets: &Path, process: u32) {
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(socket).expect("its socket is made");
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a connection is taken");
+        let mut some = [0; 4096];
+        while stream.read(&mut some).is_ok_and(|read| read > 0) {
+            thread::sleep(Duration::from_millis(20));
+        }
+    });
 }
 
 /// Waits until `listener` has a connection to take, and takes none.
@@ -64,10 +98,10 @@ fn connected_to(listener: &UnixListener) {
 }
 
 /// A window standing in at the socket of `process` in `sockets`,
-/// which `does` this with each show; what it's asked to show is heard
-/// on what this answers. It answers a hello, as any window that runs
-/// does.
-fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
+/// which `does` this with each ask but a hello; what it's asked is
+/// heard on what this answers. It answers a hello, as any window that
+/// runs does.
+pub(crate) fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
     let socket = sockets.join(process.to_string());
     let listener = UnixListener::bind(&socket).expect("its socket is made");
     let (tells, asked_of_it) = mpsc::channel();
@@ -227,11 +261,11 @@ fn ended_in(
 
 /// How long a case waits on a show that is to be answered at once,
 /// however busy the host is; only a case that fails waits it out.
-const PATIENCE: Duration = Duration::from_secs(10);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a show answers on a thread of its own, or none where it
 /// hasn't within a case's patience.
-fn answered(show: impl FnOnce() -> Value + Send + 'static) -> Option<Value> {
+pub(crate) fn answered(show: impl FnOnce() -> Value + Send + 'static) -> Option<Value> {
     let (says, said) = mpsc::channel();
     thread::spawn(move || {
         // A case that gave it up hears no answer.
@@ -639,16 +673,8 @@ fn a_line_that_is_no_answer_is_read_past_for_the_one_that_is() {
 
 #[test]
 fn a_socket_that_takes_no_connection_is_too_slow() {
-    use std::os::fd::AsRawFd;
-
     let sockets = sockets("full");
-    let socket = sockets.join("11");
-    let listener = UnixListener::bind(&socket).expect("its socket is made");
-    // SAFETY: listen takes a socket that is open, which the listener
-    // holds, and a count; it keeps neither.
-    let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
-    assert_eq!(shrunk, 0, "its queue is cut to one connection");
-    let _waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+    let _full = full(&sockets, 11);
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let answer = answered(move || {
@@ -678,16 +704,7 @@ fn a_socket_that_takes_no_connection_is_too_slow() {
 #[test]
 fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
     let sockets = sockets("slow-taker");
-    let listener = UnixListener::bind(sockets.join("11")).expect("its socket is made");
-    thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("a connection is taken");
-        let mut some = [0; 4096];
-        while stream.read(&mut some).is_ok_and(|read| read > 0) {
-            // Its pace: a little is taken within any wait a write is
-            // given, so no one write of the ask runs out.
-            thread::sleep(Duration::from_millis(20));
-        }
-    });
+    takes_a_little_at_a_time(&sockets, 11);
     // An address past what a socket holds unread, so the ask is
     // written only as fast as it's taken: the better part of a minute.
     // A show names none so long, so the window is asked it here as a
