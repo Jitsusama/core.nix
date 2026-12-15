@@ -303,8 +303,8 @@ page's own, wherever they sit, and moving them down is no fix.
 - **A wide screen is used.** The page's one column is as wide as a line
   of prose reads at, half a desk's window, and a drawing, a table, a pair
   or a row of counts spans it, so at 1280 px and wider a page to read's
-  widest row, as drawn, spans half the window or more, and in a window
-  past 1440 px half of that one: a line of prose reads no better for a
+  widest row, as drawn, spans half the window or more, and 720 px or
+  more in a window past 1440 px: a line of prose reads no better for a
   wider screen. Until 15 December
   2026 this rule gave those parts a wider line than the words, which is
   what he then turned down (Measure, Grid and Space, below).

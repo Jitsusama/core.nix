@@ -90,11 +90,11 @@ through axe-core and its own console.
    to two lines at most wherever it sits; the "?" control is no larger
    than 48 px each way, or is its key beside the one word Keys, 48 px
    high at most; and at 1280 px and wider a page to read's widest
-   row spans half the window or more, a window past 1440 px asking no
-   more than that one does, measured as drawn: a drawing or a table by
-   its own box, the page's words by the lines they set or, where they
-   wrap, the box they fill, things side by side together, and a head's
-   lines not at all. An interface's
+   row spans half the window or more, and 720 px or more in a window
+   past 1440 px, measured as drawn: a drawing or a table by its own box,
+   the page's words by the lines they set or, where they wrap, the box
+   they fill, things side by side together, and a head's lines not at
+   all. An interface's
    runs aren't counted and its rows keep their measure. Run `walls.js`
    on every page to read, the pages behind the first among them, at any
    one width: it names each stretch of the page's sentences that runs
