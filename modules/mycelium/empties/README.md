@@ -14,9 +14,9 @@ path.
 | `package.nix`  | the program built as a command, with what it runs         |
 
 `../tests/empties-a-machine.sh` holds the program to its cases with a
-stand-in `mycelium`, and `../callers.nix` holds each call it makes to what
-the locked program takes. No machine's configuration takes the command:
-whoever runs it builds `package.nix` or runs the file.
+stand-in `mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+`../callers.nix` holds each call it makes to what the locked program takes.
+No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
 
 ## What It Asks, and of Whom
 

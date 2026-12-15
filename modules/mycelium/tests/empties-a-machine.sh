@@ -10,21 +10,17 @@
 # anything is asked, and no run asks a session a third time inside an
 # hour.
 #
-# Usage: tests/empties-a-machine.sh EMPTIES
+# Usage: tests/empties-a-machine.sh EMPTIES [NODE]
 #
-# The mycelium here is a stand-in, first on the path, that writes each
-# call's words to a file the cases read and answers what the case set:
-# the lists from files, a share and a carry by marks a case lays, a
-# carry that lands moving its quest's sessions in the list and writing
-# their arrival files. A case may say what the list of sessions holds
-# once it was first read (`after-first-list`) or once a quest was
-# carried (`after-carry.QUEST`), each a jq filter over the list, and
-# which read of the list fails (`no-sessions-at`). So is sleep, so a
-# wait takes no time and is counted, and a case may say what happens
-# during one (`on-sleep`, a script run once).
+# The mycelium here is a stand-in, first on the path: NODE, or else
+# a-node-an-emptying-asks.sh beside this, which says what marks a case
+# lays for it. So is sleep, so a wait takes no time and is counted,
+# and a case may say what happens during one (`on-sleep`, a script run
+# once).
 set -euo pipefail
 
 empties=$1
+node=${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}
 WORK=$(mktemp -d)
 export WORK
 trap 'rm -rf "$WORK"' EXIT
@@ -51,118 +47,7 @@ if [[ -e "$WORK/on-sleep" ]]; then
 fi
 EOF
 printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
-cat >>"$WORK/bin/mycelium" <<'EOF'
-set -euo pipefail
-echo "$*" >>"$WORK/calls"
-if [[ "${1:-}" == --realm ]]; then
-	shift 2
-fi
-verb=$1
-shift
-case "$verb" in
-sessions | machines)
-	if [[ -e "$WORK/no-$verb" ]]; then
-		exit 1
-	fi
-	if [[ -e "$WORK/no-$verb-once" ]]; then
-		rm "$WORK/no-$verb-once"
-		exit 1
-	fi
-	if [[ "$verb" == sessions ]]; then
-		echo read >>"$WORK/reads"
-		if [[ -e "$WORK/no-sessions-at" ]]; then
-			read_now=$(wc -l <"$WORK/reads")
-			fails_at=$(cat "$WORK/no-sessions-at")
-			if ((read_now == fails_at)); then
-				exit 1
-			fi
-		fi
-	fi
-	cat "$WORK/$verb"
-	if [[ "$verb" == sessions && -e "$WORK/after-first-list" ]]; then
-		jq -c -f "$WORK/after-first-list" "$WORK/sessions" >"$WORK/sessions.next"
-		mv "$WORK/sessions.next" "$WORK/sessions"
-		rm "$WORK/after-first-list"
-	fi
-	;;
-share)
-	# Reads what it is given to read, as a program that asked a
-	# question would: the sessions still to come must not be there.
-	cat >>"$WORK/read"
-	if [[ -e "$WORK/share-refused.$1" ]]; then
-		echo "this machine made no machine of that name"
-		exit 1
-	fi
-	if [[ -e "$WORK/share-unheld.$1" ]]; then
-		echo '{"held":false}'
-		exit 0
-	fi
-	echo "waiting for it to hold the quest"
-	echo '{"held":true}'
-	if [[ -e "$WORK/after-share.$1" ]]; then
-		jq -c -f "$WORK/after-share.$1" "$WORK/sessions" >"$WORK/sessions.next"
-		mv "$WORK/sessions.next" "$WORK/sessions"
-	fi
-	;;
-carry)
-	quest=$1 to=$3
-	cat >>"$WORK/read"
-	if [[ -s "$WORK/carry-refused.$quest" ]]; then
-		cat "$WORK/carry-refused.$quest" >&2
-		exit 1
-	fi
-	if [[ -e "$WORK/carry-refused.$quest" ]]; then
-		echo "its session holds a lease, so it stays" >&2
-		exit 1
-	fi
-	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
-	if [[ -e "$WORK/carry-lost.$quest" ]]; then
-		exit 0
-	fi
-	if [[ -e "$WORK/flaky" ]]; then
-		touch "$WORK/no-sessions-once"
-	fi
-	arrival=whole
-	if [[ -e "$WORK/arrival.$quest" ]]; then
-		arrival=$(cat "$WORK/arrival.$quest")
-	fi
-	at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
-	if [[ "$arrival" == stale ]]; then
-		at=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.000Z)
-	fi
-	into="$WORK/arrivals/$quest/outbox.from-$to"
-	mkdir -p "$into"
-	ids=$(jq -r --arg quest "$quest" \
-		'.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions")
-	for id in $ids; do
-		case "$arrival" in
-		whole | stale)
-			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
-			;;
-		unwhole)
-			echo "{\"at\":\"$at\",\"whole\":false}" >"$into/$id.arrival.json"
-			;;
-		scrawl)
-			echo "not a record" >"$into/$id.arrival.json"
-			;;
-		*) ;;
-		esac
-	done
-	jq -c --arg quest "$quest" --arg to "$to" \
-		'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
-		"$WORK/sessions" >"$WORK/sessions.next"
-	mv "$WORK/sessions.next" "$WORK/sessions"
-	if [[ -e "$WORK/after-carry.$quest" ]]; then
-		jq -c -f "$WORK/after-carry.$quest" "$WORK/sessions" >"$WORK/sessions.next"
-		mv "$WORK/sessions.next" "$WORK/sessions"
-	fi
-	;;
-*)
-	echo "the stand-in knows no $verb" >&2
-	exit 64
-	;;
-esac
-EOF
+cat "$node" >>"$WORK/bin/mycelium"
 chmod +x "$WORK/bin/sleep" "$WORK/bin/mycelium"
 
 # A session as the node lists one: its id and address from NAME, on
