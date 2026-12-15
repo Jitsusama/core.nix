@@ -77,7 +77,7 @@ pub const UNASKED: i32 = 79;
 pub const UNASKED_SIGNAL: i32 = rustix::process::Signal::USR2.as_raw();
 
 /// The exit code that says [`UNASKED_SIGNAL`] ended a program its
-/// holder doesn't start itself: a session a room runs is the child of
+/// holder doesn't start itself: a session a worker runs is the child of
 /// a first process of its own, which ends with 128 and the number of
 /// the signal that ended its pi, as a shell does, so its holder sees
 /// no signal.
@@ -529,7 +529,7 @@ impl Drop for Files {
 }
 
 /// Why a program that was to start in `folder` didn't, by the system's
-/// `error`: where it is the folder that can't be entered, as a room
+/// `error`: where it is the folder that can't be entered, as a worker
 /// login's home can't by the account its node holds as, said as that,
 /// with the folder and how a start names another, since the system's
 /// own words name neither. The folder is its asker's word, so it is

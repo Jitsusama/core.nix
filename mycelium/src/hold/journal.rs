@@ -49,7 +49,7 @@ pub enum How {
         by_signal: bool,
     },
     /// It quit unasked by that signal below a first process of its own,
-    /// as a room's session runs, which said so by its own exit
+    /// as a worker's session runs, which said so by its own exit
     /// ([`UNASKED_BELOW`]): started again as the others are. Read from
     /// its exit alone, as they are, so a run that said it parks or was
     /// asked to end, and ended so, is journalled the same.
