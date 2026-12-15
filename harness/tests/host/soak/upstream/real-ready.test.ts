@@ -127,6 +127,45 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(status).toBe(2);
 	});
 
+	// A shell that starts the slice as a service holds more than the
+	// service is given: a key it holds as a bearer passes the gate
+	// asked of the whole shell, and the service, passed one name, is
+	// refused in a journal nobody is reading.
+	it("asks as a service passed only the names said would, where it is told them", () => {
+		naming(BASE);
+		const passed = "--passed=PATH,HOME,PI_PROXY_API_KEY";
+		const gate = [process.execPath, "--no-warnings", GATE];
+		const shell = {
+			PI_PROXY_API_KEY: "",
+			PI_PROXY_AUTH_HEADER: "Bearer the-key",
+		};
+
+		expect(asked(shell).status, "the whole shell holds a key").toBe(0);
+		const { status, said } = run([...gate, passed], shell);
+		expect(said).toContain(
+			"soak-real: usage: --real needs the key its requests carry, in PI_PROXY_API_KEY",
+		);
+		expect(status).toBe(2);
+		expect(
+			run([...gate, passed], { ...shell, PI_PROXY_API_KEY: "the-key" }),
+			"the name passed holds the key",
+		).toEqual({ status: 0, said: "", out: "" });
+	});
+
+	it("refuses a word it doesn't take, saying the one it does", () => {
+		naming(BASE);
+
+		const { status, said } = run(
+			[process.execPath, "--no-warnings", GATE, "--pased=PATH"],
+			{ PI_PROXY_API_KEY: "the-key" },
+		);
+
+		expect(said).toBe(
+			"soak-real: the one word it takes is --passed=NAMES, the variables a service is passed, between commas: say it so, or say none\n",
+		);
+		expect(status).toBe(2);
+	});
+
 	// The soak takes a stand-in, as its test needs, and the script
 	// would record a run no model saw as real.
 	it("refuses a stand-in named in its environment, though base and key are there", () => {
