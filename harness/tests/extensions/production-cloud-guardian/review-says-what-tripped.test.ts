@@ -290,6 +290,14 @@ describe("what the person's row says of a change held for them", () => {
 		);
 	});
 
+	it("shows them a file with no plain name as that", async () => {
+		const report = await held("python3 'odd name.py'");
+
+		expect(report?.body).toContain(
+			"Read as such a call in 1 place of a file with no plain name, the first on line 3:",
+		);
+	});
+
 	it("shows them a shell script's call as read, and no line", async () => {
 		const report = await held("bash deploy.sh");
 
