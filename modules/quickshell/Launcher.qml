@@ -1421,6 +1421,19 @@ Scope {
         oneJump(() => walkTo(spot));
     }
 
+    // What a held step offers a walk's next: its rows, and its parts too
+    // where it is a collection. A place opened straight into holds no rows
+    // of its own (placeStep), its collection listed whole each time it's
+    // searched, so it offers what that lists now: a door pressed in Agents
+    // opened by its chord found nothing on offer there, and walked from
+    // home all the same.
+    function walkOffers(step) {
+        const from = step.row.from;
+        if (!from)
+            return step.rows;
+        return step.rows.length > 0 ? step.rows.concat(partsListed(from)) : listedWhole(from);
+    }
+
     // Each step's row is found among what the step before offers, never
     // among what's listed, so the steps on the way are passed through:
     // only the last is searched and drawn, and one before it is listed
@@ -1450,8 +1463,7 @@ Scope {
         // test, which has no clock to hold it by.
         const onto = spot.onto ?? null;
         const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
-            (step.row.from ? step.rows.concat(partsListed(step.row.from)) : step.rows)
-                .some(one => steadyId(one) === id));
+            walkOffers(step).some(one => steadyId(one) === id));
         // He stands in the trail's last step, so what's listed is what it
         // offers, and nothing is let go.
         const stands = onto !== null && kept === spot.trail.length && kept === held.length;
@@ -1471,9 +1483,8 @@ Scope {
             // From the top, a place or an answer home is, such as Disk;
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
-            const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsListed(from)) : offered;
+                : walkOffers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)

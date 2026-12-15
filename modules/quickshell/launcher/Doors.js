@@ -75,9 +75,13 @@ function stoodOn(step) {
 }
 
 // Whether an act that keeps the launcher only goes somewhere: a row that
-// lands where it leads, or a door gone through, which says so. It changed
-// no row, so the launcher shows nothing again for it, as it does after an
-// act that may have.
+// lands where it leads, or a door gone through, which says so. A row
+// lands by saying `lands` itself, as a door's row, a cell found and the
+// find's rows that step into a part or a thing's acts do, each a walk
+// and nothing more; the launcher's own lands(), which reads whether
+// Return lands on a row, is no part of this. It changed no row, so the
+// launcher shows nothing again for it, as it does after an act that may
+// have.
 function goesOnly(row) {
     return row?.lands === true || row?.through === true;
 }
