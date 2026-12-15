@@ -1,6 +1,7 @@
-//! Whose bidding an end takes, how many wait on the node and what
-//! the log says of one let go, the asking of the node for each, and
-//! a link run whole that hears one.
+//! Whose bidding an end takes, how long one may be, how many wait on
+//! the node and what the log says of one let go, the asking of the
+//! node for each with the count of those it keeps none of, and a link
+//! run whole that hears one.
 
 use super::*;
 use crate::link::dial::{self, Connection};
@@ -59,30 +60,83 @@ async fn said_of(words: &str, at_least: usize) -> Vec<String> {
 fn a_bidding_is_taken_from_a_proven_machine_that_shows_carries_or_made_this_one() {
     for own in [(true, false), (false, true), (true, true)] {
         assert_eq!(
-            whose(true, own, true),
+            whose(true, false, own, true),
             Ok(()),
             "a proven end that shows carries or made this machine, {own:?}"
         );
         assert_eq!(
-            whose(false, own, true),
+            whose(false, false, own, true),
             Err(LetGo::Unproved),
             "the same end over a link no key proved, {own:?}"
         );
         assert_eq!(
-            whose(true, own, false),
+            whose(true, false, own, false),
             Err(LetGo::Nodeless),
             "the same end where no node takes one, {own:?}"
         );
     }
     assert_eq!(
-        whose(true, (false, false), true),
+        whose(true, false, (false, false), true),
         Err(LetGo::NotItsOwn),
         "a proven end that neither shows carries nor made this machine"
     );
     assert_eq!(
-        whose(false, (false, false), false),
+        whose(false, false, (false, false), false),
         Err(LetGo::Unproved),
         "what no key proved is said first"
+    );
+}
+
+// A machine this one made holds what its sessions hold, so its word
+// of what the person bid is never taken. Today a link whose way
+// releases the other end shows no carries and so is refused as not
+// this machine's own; the refusal is its own all the same, and stands
+// whatever such a link is ever said to show, or to be made by.
+#[test]
+fn a_bidding_is_taken_from_no_machine_this_one_made_whatever_else_is_so_of_it() {
+    for own in [(false, false), (true, false), (false, true), (true, true)] {
+        assert_eq!(
+            whose(true, true, own, true),
+            Err(LetGo::MadeHere),
+            "a proven end this one made, said to show carries or to be the maker as {own:?}"
+        );
+        assert_eq!(
+            whose(false, true, own, true),
+            Err(LetGo::Unproved),
+            "the same end over a link no key proved, {own:?}"
+        );
+    }
+}
+
+// What waits on the node is bounded in bytes as in count: a bidding
+// a node keeps holds a change of 300 letters at the most, and one
+// told longer than the bound, written as JSON, is let go unread.
+#[test]
+fn a_bidding_told_longer_than_its_bound_is_let_go() {
+    let of = |letters: usize| json!("b".repeat(letters));
+    let quotes = 2;
+    assert_eq!(
+        short(&of(LONGEST - quotes)),
+        Ok(()),
+        "one of {LONGEST} bytes as written"
+    );
+    assert_eq!(
+        short(&of(LONGEST - quotes + 1)),
+        Err(LetGo::Long),
+        "one a byte longer"
+    );
+    let longest_kept = json!({
+        "change": "\u{1F980}".repeat(300),
+        "person": "person",
+        "mode": "decline",
+        "by": "\u{1F980}".repeat(64),
+        "surface": "\u{1F980}".repeat(64),
+        "at": "2026-12-15T12:00:00.123456789Z",
+    });
+    assert_eq!(
+        short(&longest_kept),
+        Ok(()),
+        "the longest a node keeps, each letter of four bytes"
     );
 }
 
@@ -148,9 +202,19 @@ fn each_reason_a_bidding_is_let_go_for_is_said_in_its_own_words() {
         "of an end that is neither"
     );
     assert_eq!(
+        said(LetGo::MadeHere),
+        "tern told a bidding, which is taken from no machine this one made, so it is dropped",
+        "of an end this machine made"
+    );
+    assert_eq!(
         said(LetGo::Nodeless),
         "tern told a bidding, which no node here takes",
         "where no node is"
+    );
+    assert_eq!(
+        said(LetGo::Long),
+        "tern told a bidding longer than 4096 bytes, which is dropped",
+        "of one past its bound"
     );
     assert_eq!(
         said(LetGo::Uncarried),
@@ -162,6 +226,68 @@ fn each_reason_a_bidding_is_let_go_for_is_said_in_its_own_words() {
         said(LetGo::Crowded),
         "tern told a bidding while 64 wait on this machine's node, so it is dropped",
         "past those that may wait"
+    );
+}
+
+// What the node refuses holds words of the bidding itself, so a
+// machine that tells another with each would write a line a bidding.
+// Each why is counted by itself and said of its first, its tenth and
+// each ten times as many, with how many there were: a thousand
+// refused write four lines, and a why not yet met is still said at
+// once.
+#[test]
+fn one_the_node_keeps_none_of_is_said_of_its_whys_first_tenth_and_ten_times_as_many() {
+    let mut unkept = Unkepts::default();
+    let mut said = Vec::new();
+    for told in 1..=1000 {
+        let why = format!("no bidding is kept: the {told}th reason");
+        said.extend(unkept.heard(Unkept::Refused, "tern", &why));
+    }
+    assert_eq!(
+        said,
+        [
+            "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: the \
+             1th reason; the first of this link its node refused, and the next is said when \
+             there are ten",
+            "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: the \
+             10th reason; 10 of this link its node refused so far, and the next is said when \
+             there are 100",
+            "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: the \
+             100th reason; 100 of this link its node refused so far, and the next is said \
+             when there are 1000",
+            "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: the \
+             1000th reason; 1000 of this link its node refused so far, and the next is said \
+             when there are 10000",
+        ],
+        "a thousand refused, each for words of its own"
+    );
+    let others = [
+        (Unkept::Another, "its node answered otherwise"),
+        (Unkept::Silent, "its node gave no answer to"),
+        (Unkept::Stopped, "whose giving stopped"),
+    ];
+    for (kind, of) in others {
+        assert_eq!(
+            unkept.heard(kind, "tern", "why"),
+            Some(format!(
+                "mycelium: a bidding tern told this machine isn't kept: why; the first of \
+                 this link {of}, and the next is said when there are ten"
+            )),
+            "the first of another why, after a thousand refused"
+        );
+        assert_eq!(unkept.heard(kind, "tern", "why"), None, "its second");
+    }
+    let forged = format!("one line\nmycelium: another{}", "z".repeat(300));
+    let line = (Unkepts::default().heard(Unkept::Refused, "tern", &forged)).expect("its first");
+    assert!(
+        line.contains(": one line mycelium: another") && !line.contains('\n'),
+        "what ends a line is a blank in the one line said: {line:?}"
+    );
+    let shown = line.matches('z').count();
+    assert_eq!(
+        shown,
+        WHY_SHOWN - "one line mycelium: another".len(),
+        "the why is cut to {WHY_SHOWN} letters"
     );
 }
 
@@ -194,25 +320,31 @@ async fn bidden_next(listener: &UnixListener, answer: &Value) -> Value {
 
 // Each bidding told is asked of the node as one a link heard, under
 // the name of the machine that told it, one at a time and in the
-// order told. What the node refuses is said, once for as long as it
-// refuses for the same reason, so a machine that tells a hundred
-// the node won't keep writes one line.
+// order told. What the node refuses is counted and said of the
+// first and the tenth, whatever each was refused for, so a machine
+// that tells ten the node won't keep writes two lines.
 #[tokio::test]
-async fn each_bidding_told_is_asked_of_the_node_in_order_and_a_refusal_said_once_while_it_stays() {
+async fn each_bidding_told_is_asked_of_the_node_in_order_and_its_refusals_said_by_their_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let node = dir.path().join("node.sock");
     let listener = UnixListener::bind(&node).expect("the node listens");
     let (telling, told) = mpsc::channel(WAITING_MOST);
     let _giving = to_node(node, "tern", told);
-    let changes = ["o/r#1", "o/r#2", "o/r#3", "o/r#4", "o/r#5"];
-    for change in changes {
+    let changes: Vec<String> = (1..=12).map(|change| format!("o/r#{change}")).collect();
+    for change in &changes {
         (telling.send(a_bidding(change)).await).expect("a bidding waits");
     }
     let old = json!({"Err": "no bidding is kept: it was bid over 30 days ago"});
     let kept = json!({"Ok": {"Bidding": a_bidding("o/r#3")}});
     let ahead = json!({"Err": "no bidding is kept: it was bid 301 s ahead"});
-    let answers = [&old, &old, &kept, &old, &ahead];
-    for (change, answer) in changes.into_iter().zip(answers) {
+    for (told, change) in changes.iter().enumerate() {
+        // The third and the last are kept; of the ten refused between
+        // them the tenth, the eleventh told, is for another reason.
+        let answer = match told {
+            2 | 11 => &kept,
+            10 => &ahead,
+            _ => &old,
+        };
         assert_eq!(
             bidden_next(&listener, answer).await,
             json!({"Bidden": {"from": "tern", "bidding": a_bidding(change)}}),
@@ -224,23 +356,36 @@ async fn each_bidding_told_is_asked_of_the_node_in_order_and_a_refusal_said_once
         said,
         [
             "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: it was \
-             bid over 30 days ago",
+             bid over 30 days ago; the first of this link its node refused, and the next is \
+             said when there are ten",
             "mycelium: a bidding tern told this machine isn't kept: no bidding is kept: it was \
-             bid 301 s ahead",
+             bid 301 s ahead; 10 of this link its node refused so far, and the next is said \
+             when there are 100",
         ],
-        "three refused for one reason, one kept between them, and one for another"
+        "ten refused, two kept among them"
     );
 }
 
 /// How skiff's end of a link with tern is let in and runs.
 struct Linked {
-    /// Whether a key proved tern.
-    proven: bool,
-    /// Whether tern is a worker of skiff's.
-    worker: bool,
+    /// Who tern is to skiff.
+    tern: Tern,
     /// Whether skiff's node keeps the link, having dialled it, or
     /// tern dialled it.
     kept: bool,
+}
+
+/// Who the machine that tells a bidding is to the one that hears it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tern {
+    /// A machine a key proved, which shows its carries.
+    Proven,
+    /// A machine no key proved.
+    Unproved,
+    /// A worker of skiff's.
+    Worker,
+    /// A machine skiff made: skiff's way in releases it.
+    Made,
 }
 
 /// Skiff's end of a link with tern, as `linked` says, its node's
@@ -265,8 +410,8 @@ async fn tern_tells_skiff(dir: &Path, linked: &Linked, told: Value) -> WriteHalf
         writing: Box::new(writing),
         keep: Box::new(()),
         said: None,
-        releases: false,
-        worker: linked.worker,
+        releases: linked.tern == Tern::Made,
+        worker: linked.tern == Tern::Worker,
         keeps_copies: None,
         hello_within: Some(dial::HELLO_WITHIN),
         named: None,
@@ -279,7 +424,7 @@ async fn tern_tells_skiff(dir: &Path, linked: &Linked, told: Value) -> WriteHalf
         name: "work".to_owned(),
         machine: machine.to_owned(),
     };
-    let (skiff, proven) = (realm("skiff"), linked.proven);
+    let (skiff, proven) = (realm("skiff"), linked.tern != Tern::Unproved);
     tokio::spawn(async move {
         let (store, starting) = (Memory::default(), Some(starting));
         if proven {
@@ -326,8 +471,7 @@ async fn a_link_its_node_keeps_asks_the_node_to_keep_a_bidding_a_proven_machine_
     let dir = tempfile::tempdir().expect("a temporary folder");
     let listener = UnixListener::bind(dir.path().join("node.sock")).expect("the node listens");
     let linked = Linked {
-        proven: true,
-        worker: false,
+        tern: Tern::Proven,
         kept: true,
     };
     let _tern = tern_tells_skiff(dir.path(), &linked, a_bidding("o/r#7")).await;
@@ -339,30 +483,35 @@ async fn a_link_its_node_keeps_asks_the_node_to_keep_a_bidding_a_proven_machine_
     );
 }
 
-// A worker speaks for its own sessions and never for the person, and
-// a machine no key proved is whoever it says it is: a bidding either
-// tells reaches no node, and the log says which it was.
+// A worker speaks for its own sessions and never for the person, a
+// machine no key proved is whoever it says it is, and a machine this
+// one made holds what its sessions hold: a bidding any of them tells
+// reaches no node, nor does one past its bound from a machine that
+// is believed, and the log says which it was.
 #[tokio::test]
 async fn a_bidding_a_worker_or_a_machine_no_key_proved_tells_reaches_no_node() {
-    let unproved = Linked {
-        proven: false,
-        worker: false,
-        kept: true,
-    };
-    let worker = Linked {
-        proven: true,
-        worker: true,
-        kept: true,
-    };
+    let linked = |tern: Tern| Linked { tern, kept: true };
+    let (told, long) = (a_bidding("o/r#8"), a_bidding(&"r".repeat(LONGEST)));
     let cases = [
-        (unproved, "over a link its key didn't prove"),
-        (worker, "which is taken only over a link whose two ends"),
+        (Tern::Unproved, &told, "over a link its key didn't prove"),
+        (
+            Tern::Worker,
+            &told,
+            "which is taken only over a link whose two ends",
+        ),
+        (
+            Tern::Made,
+            &told,
+            "which is taken from no machine this one made",
+        ),
+        (Tern::Proven, &long, "longer than 4096 bytes"),
     ];
-    for (linked, why) in cases {
+    for (tern, told, why) in cases {
+        let linked = linked(tern);
         let dir = tempfile::tempdir().expect("a temporary folder");
         let listener = UnixListener::bind(dir.path().join("node.sock")).expect("the node listens");
         let before = crate::lines::said_holding("tern told a bidding").len();
-        let _tern = tern_tells_skiff(dir.path(), &linked, a_bidding("o/r#8")).await;
+        let _tern = tern_tells_skiff(dir.path(), &linked, told.clone()).await;
         let said = said_of("tern told a bidding", before + 1).await;
         assert!(
             said.last().is_some_and(|line| line.contains(why)),
@@ -382,8 +531,7 @@ async fn a_bidding_a_worker_or_a_machine_no_key_proved_tells_reaches_no_node() {
 async fn a_bidding_told_over_a_link_the_other_machine_dialled_is_let_go_and_said_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let linked = Linked {
-        proven: true,
-        worker: false,
+        tern: Tern::Proven,
         kept: false,
     };
     let mut tern = tern_tells_skiff(dir.path(), &linked, a_bidding("o/r#9")).await;

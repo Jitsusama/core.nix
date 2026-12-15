@@ -26,6 +26,14 @@ use tokio::sync::{mpsc, watch};
 /// faster than the node keeps them grows nothing here.
 pub(in crate::link) const WAITING_MOST: usize = 64;
 
+/// How many bytes a bidding told holds at the most, written as JSON,
+/// where this end gives it to its node.
+pub(in crate::link) const LONGEST: usize = 4096;
+
+/// How many letters of why the node kept none the log shows.
+#[cfg(test)]
+const WHY_SHOWN: usize = 200;
+
 /// What the other end says that this machine's node takes, as the
 /// link's end holds it to give: the lend it handed last, and each
 /// bidding it told.
@@ -89,6 +97,13 @@ impl ForNode {
 enum LetGo {
     /// No key proved the other end to be its machine.
     Unproved,
+    /// This end's way in releases the other end's machine, as the end
+    /// that made it does. A stand-in: no end says it yet.
+    #[cfg(test)]
+    MadeHere,
+    /// It is longer than [`LONGEST`]. A stand-in: no end says it yet.
+    #[cfg(test)]
+    Long,
     /// The other end is neither a machine this one tells its carries
     /// with nor the one that made it.
     NotItsOwn,
@@ -113,6 +128,8 @@ impl LetGo {
                  dropped"
             ),
             Self::Nodeless => format!("{other} told a bidding, which no node here takes"),
+            #[cfg(test)]
+            Self::MadeHere | Self::Long => todo!("{LONGEST} bytes, and no machine this one made"),
             Self::Uncarried => format!(
                 "{other} told a bidding over a link this machine's node doesn't keep, which \
                  hands it none, so it is dropped"
@@ -129,7 +146,15 @@ impl LetGo {
 /// key `proven` to be its machine, where the two ends tell each other
 /// their carries (`shows`) or that end made this machine (`maker`),
 /// and where a `node` here takes it.
-const fn whose(proven: bool, (shows, maker): (bool, bool), node: bool) -> Result<(), LetGo> {
+const fn whose(
+    proven: bool,
+    made_here: bool,
+    (shows, maker): (bool, bool),
+    node: bool,
+) -> Result<(), LetGo> {
+    if made_here {
+        todo!()
+    }
     if !proven {
         Err(LetGo::Unproved)
     } else if !(shows || maker) {
@@ -152,8 +177,8 @@ impl<S: Store> End<S> {
     /// link. What the bidding says is the node's to read and refuse.
     pub(in crate::link) fn take_bidding(&self, bidding: Value) {
         let own = (self.shows, self.made_by_other());
-        let taken =
-            whose(self.proven, own, self.node.is_some()).and_then(|()| self.handed_on.bid(bidding));
+        let taken = whose(self.proven, false, own, self.node.is_some())
+            .and_then(|()| self.handed_on.bid(bidding));
         let Err(why) = taken else {
             return;
         };
@@ -195,6 +220,42 @@ pub(super) fn to_node(node: PathBuf, from: &str, mut told: mpsc::Receiver<Value>
             }
         }
     }))
+}
+
+/// Whether `bidding` is short enough to give the node, written as
+/// JSON. A stand-in.
+#[cfg(test)]
+fn short(_bidding: &Value) -> Result<(), LetGo> {
+    todo!("no longer than {LONGEST} bytes")
+}
+
+/// Why this machine's node kept none of a bidding given it.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unkept {
+    /// The node refused it, saying why.
+    Refused,
+    /// The node answered, and not with a bidding.
+    Another,
+    /// The node gave no answer.
+    Silent,
+    /// The asking itself stopped.
+    Stopped,
+}
+
+/// How many biddings one link gave its node that the node kept none
+/// of, by why. A stand-in.
+#[cfg(test)]
+#[derive(Debug, Default)]
+struct Unkepts;
+
+#[cfg(test)]
+impl Unkepts {
+    /// Counts one the node kept none of, and gives the log's line of
+    /// it where one is owed.
+    fn heard(&mut self, _kind: Unkept, _from: &str, _why: &str) -> Option<String> {
+        todo!("its why's first, its tenth and each ten times as many")
+    }
 }
 
 #[cfg(test)]
