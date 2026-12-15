@@ -149,7 +149,7 @@ mod tests {
     use super::super::put_off::tests::{HalfAway, UNIT, at, writer};
     use super::super::runaways::thaw;
     use super::super::tests::{running, watched_at, watching};
-    use super::{also_on, held_on, taken_as_frozen};
+    use super::{also_on, held_on, holds_on, taken_as_frozen};
     use crate::band::Band::{self, CriticallyFull, Filling, Healthy, NearlyFull};
     use crate::band::Space;
     use crate::journal::Journal;
@@ -283,6 +283,46 @@ mod tests {
             "a disk a pass left healthy outranked one nothing has measured by the band its \
              step read, or a disk last left critically full that its step couldn't measure \
              ranked under a nearly full one"
+        );
+    }
+
+    // A take, a thaw's hold and a pass's wait need only which
+    // watched disks a writer is on, so each ends its walk once a
+    // file is found on each. Walked whole at any of the three, a
+    // file past the last it needed, on a disk that wouldn't
+    // answer, held that one off.
+    #[test]
+    fn a_take_a_hold_and_a_wait_each_end_the_walk_once_each_watched_disk_is_found() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("file");
+        let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
+        let walked = super::super::running::tests::writer;
+        let (running, looked) = walked(home.path(), &open, |_| Ok(7));
+        // Its stat, which says it started at the tick the sample did.
+        let stat = format!("700 (dd) S{} 1", " 0".repeat(18));
+        std::fs::write(home.path().join("proc/700/stat"), stat).unwrap();
+        let watched = BTreeMap::from([(7, watched_at("/seven", NearlyFull, Some(ROOM)))]);
+        let looks = || std::mem::take(&mut *looked.lock().unwrap()).len();
+        let sample = Sample {
+            pid: 700,
+            start: 1,
+            parent: 0,
+            uid: 0,
+            name: "dd".to_owned(),
+            written: 0,
+            cgroup: None,
+        };
+        let mut taken = taken_as_frozen(&running, &watched, UNIT.to_owned(), &sample, 0.0);
+        let take = looks();
+        let stays = holds_on(&mut taken, &running, &watched);
+        let thaw = looks();
+        let also = also_on(&taken, &running, &watched, 8);
+        assert_eq!(
+            (taken.path, take, stays, thaw, also, looks()),
+            (PathBuf::from("/seven"), 1, true, 1, Vec::new(), 1),
+            "a writer with three files on the one watched disk, nearly full, wasn't \
+             taken for it, or held on it; or a take, a hold or a pass's wait looked \
+             up more of its files than the first"
         );
     }
 
