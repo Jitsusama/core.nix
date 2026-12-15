@@ -226,7 +226,7 @@ at once is shown where the window read who asked in time, and refused
 `not-the-persons` where it did not. A window on a Mac reads no asker,
 and refuses every `show` at its socket `not-the-persons`, his own press
 and the daemon's ask among them. `say` is held to whom `show` is held, by
-the same reading and the same refusals, in `show`'s own words.
+the same reading and the same code, in words that open on the line.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
 descends from no session can still move which cell a window shows, which

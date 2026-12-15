@@ -61,8 +61,8 @@ const TOO_OFTEN: &str = "this window took six lines in the last minute and takes
     one of them is a minute old, so this one was not said; say it again then";
 
 /// What a line the window let go unheard is answered.
-const UNHEARD: &str = "this window let the line go unsaid, as one that is ending or has no row \
-    yet does; list the kind \"window\" to find another, or say it again";
+const UNHEARD: &str = "this window let the line go unsaid, as one that is ending does; list \
+    the kind \"window\" to find another, or say it again";
 
 /// What a line the window said nothing of in time is answered.
 const SILENT: &str = "this window said nothing in five seconds, so the line may yet be said on \
@@ -144,7 +144,7 @@ pub(super) fn refused(
         let process = by.caller.as_ref().map(|caller| caller.process);
         journal.say_refused(process, &counted(&why.journalled(), unsaid));
     }
-    who_asked::refusal(why)
+    who_asked::line::refusal(why)
 }
 
 /// Says in the journal that a line the process `by` asked for was
