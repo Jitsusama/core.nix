@@ -56,6 +56,13 @@ QtObject {
             ends(named(onto, "falls")), [346, 7, 346, 291]);
         expect("and lands there, never walking through the air",
             names(onto).slice(-2), ["falls", "lands"]);
+        const gathers = way => {
+            const at = names(way).lastIndexOf("falls");
+            const before = way.beats[at - 1];
+            return [before.name, before.pose, Math.round(before.ends - before.begins)];
+        };
+        expect("over it she gathers before she hops down, her walk never ending in a fall",
+            gathers(onto), ["crouches", "pouncing", MarginCat.CROUCHES]);
         const landed = last(onto, "lands");
         expect("landing a beat longer from past a leap's height",
             landed && Math.round(landed.ends - landed.begins), 2 * MarginCat.LANDS);
@@ -1048,6 +1055,8 @@ QtObject {
             [ends(named(dropsHigh, "falls")), offTop(dropsHigh), endsAt(dropsHigh),
                 breaks(dropsHigh), breaks(upHigh)],
             [[800, 0, 800, 91], [], [800, 91], [], []]);
+        expect("and gathers there first as she does on the screen",
+            gathers(dropsHigh), ["crouches", "pouncing", MarginCat.CROUCHES]);
         const wholly = float(500, 2, 250, 200);
         const whollyOver = Paths.walk({ x: 100, y: -3 }, { x: 1000, y: -3 },
             world({ cols: Paths.columns(highTiles, 0), floats: [wholly] }));
