@@ -333,3 +333,27 @@ fn a_walk_that_ended_early_says_first_what_it_gave_and_left() {
         "one was given and one left before the walk ended early"
     );
 }
+
+// The bits above who may read, write and run a file stay as they
+// stood: giving its group what its owner has takes none of them
+// away. A system that keeps no such bit on a file can't judge this.
+#[test]
+fn a_file_given_its_groups_bits_keeps_the_bits_above_them() {
+    let case = a_file_given_its_groups_bits_keeps_the_bits_above_them;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = file_at(dir.path(), "note.md", 0o1644);
+    if mode_at(&file) != 0o1644 {
+        judged_nothing(case, "this system keeps no sticky bit on a file");
+        return;
+    }
+    assert_eq!(
+        became(&gave(&file, WORKED)),
+        "given",
+        "the control: the file lacked its group's write"
+    );
+    assert_eq!(
+        mode_at(&file),
+        0o1664,
+        "wanted the sticky bit kept through the change that gave its group write"
+    );
+}
