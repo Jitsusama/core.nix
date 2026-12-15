@@ -33,9 +33,9 @@ listed() {
 }
 
 # Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One that doesn't say `arrives_fenced` runs
-# a build older than the carry asked here. `unlisted` where the list
-# of machines can't be read.
+# and read back, or nothing. One whose system doesn't declare
+# `arrives_fenced` runs a build older than the carry asked here.
+# `unlisted` where the list of machines can't be read.
 unready() {
 	local list
 	list=$(listed machines)
@@ -51,7 +51,8 @@ unready() {
 			then "it is \($found[0].state), not ready; "
 				+ "ask again once `mycelium machines` says it is"
 			elif ($found[0].declared.arrives_fenced // false) != true
-			then "it doesn'"'"'t say `arrives_fenced`; lay a build that says it there first"
+			then "its system doesn'"'"'t declare `arrives_fenced`; "
+				+ "switch it to a system that does first"
 			else "" end' <<<"$list"
 }
 
@@ -77,8 +78,8 @@ unfit() {
 			| if $m.state != "ready"
 				then "it is \($m.state), not ready; ask again once it is, or name another"
 				elif ($m.declared.arrives_fenced // false) != true
-				then "it doesn'"'"'t say `arrives_fenced`; "
-					+ "lay a build that says it there first, or name another"
+				then "its system doesn'"'"'t declare `arrives_fenced`; "
+					+ "switch it to a system that does first, or name another"
 				elif ($m.declared.taints // [] | map(select(.effect == "never")) | length) > 0
 				then ($m.declared.taints | map(select(.effect == "never") | .key)) as $keys
 					| "it carries a taint whose effect is never (\($keys | join(", "))); "
