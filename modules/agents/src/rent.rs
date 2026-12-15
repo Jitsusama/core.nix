@@ -116,6 +116,14 @@ impl<'a> Rent<'a> {
         })
     }
 
+    /// Whether the cloud lists a machine as `name` at all, its figures
+    /// reading or not: one listed is rented, whatever else is known of
+    /// it.
+    #[must_use]
+    pub fn lists(&self, name: &str) -> bool {
+        self.0["machines"].get(name).is_some()
+    }
+
     /// What the disks no machine uses cost an hour, in dollars.
     #[must_use]
     pub fn loose(&self) -> Option<f64> {

@@ -1078,7 +1078,7 @@ impl Held {
     /// reads it from then on, and its file is written soon and not
     /// now. On 7 December a node wrote one quest's ledger of 4.9 MB
     /// whole for each such change, 80 MB a second to a person's disk,
-    /// forty rooms each asking for 900 files. It is written by the
+    /// forty workers each asking for 900 files. It is written by the
     /// next keep of any kind, by whoever holds it once it has stood
     /// unwritten [`UNWRITTEN_FOR`] ([`write_held_back`]), by each
     /// link's look from then on ([`Ledgers::write_due`]), as a link
@@ -1236,7 +1236,7 @@ fn unwritten_for() -> Duration {
 /// its holder goes on with nothing lost. On 7 December 2026 such
 /// changes were dropped, 54 times in a node's first six minutes on
 /// the build that held them back, where share commands wrote
-/// ledgers its rooms were taking from: what a room said it held
+/// ledgers its workers were taking from: what a worker said it held
 /// was lost until its link was made again. One taken away meanwhile
 /// is let be, since writing it would share its quest again: what
 /// was held back of it is let go, and said. One of a quest a person
@@ -1980,9 +1980,9 @@ mod tests {
         fs::write(path, text).expect("the file written");
     }
 
-    // 6 Dec: a room's node, which reads its sessions' quests as another
+    // 6 Dec: a worker's node, which reads its sessions' quests as another
     // user, met one file a session had made for itself alone, and each look
-    // failed whole for as long as it stood, so no quest of the room's
+    // failed whole for as long as it stood, so no quest of the worker's
     // reached home. A scan that stopped at such a path would, had it gone
     // on, also have taken every file under a folder it couldn't list as
     // deleted, and said so to every machine.
@@ -2581,8 +2581,8 @@ mod tests {
 
     // K205V7's 1b6ef55d, 7 December 2026: a node wrote one quest's
     // ledger of 4.9 MB whole 16 times a second, 80 MB a second to a
-    // person's disk, since each file a room asked for and each word
-    // of what it held was kept at once, forty rooms over.
+    // person's disk, since each file a worker asked for and each word
+    // of what it held was kept at once, forty workers over.
     #[test]
     fn a_ledger_kept_soon_is_read_here_at_once_and_written_by_a_later_hold() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -2817,7 +2817,7 @@ mod tests {
     // 2026, a node's first six minutes on that build: where another
     // process wrote the ledger between, what was held back was
     // dropped, 54 times, by share commands run beside the node on
-    // quests its rooms were taking, so what a room said it held was
+    // quests its workers were taking, so what a worker said it held was
     // lost until its link was made again. It is made again in the
     // ledger as that process left it, and written.
     #[test]
@@ -3370,8 +3370,8 @@ mod tests {
     // KP0L6A's finding 51a51497, 6 December: home knew a worker to be
     // only behind by one hash, the copy of its own the worker last said
     // it held while home still held it. Home wrote a day's journal twice
-    // before a room's word of the first write came back, so the room's
-    // copy, home's own earlier one, was taken for the room's writing and
+    // before a worker's word of the first write came back, so the worker's
+    // copy, home's own earlier one, was taken for the worker's writing and
     // put beside: eleven such copies stood on home that day. A ledger
     // keeps the copies of its own it sent a worker since the one that
     // worker last said it held.

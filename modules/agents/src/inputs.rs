@@ -151,12 +151,26 @@ fn write_heard(
     }
 }
 
+/// Whether the node's watch of its sessions, and of its carries, has
+/// answered with its records and has not gone away since. Until then
+/// the list held is an empty one or the last, and no reading of now,
+/// which Health's Cells and Carried tell from a node with none stuck
+/// and none carried (health.rs).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Answered {
+    pub sessions: bool,
+    pub carries: bool,
+}
+
 /// What each source last said.
 #[derive(Default)]
 pub struct Inputs {
     pub words: Words,
     /// The node's `session` records.
     pub sessions: Held,
+    /// Which of the node's lists Health judges are a reading of now
+    /// (`Answered`).
+    pub answered: Answered,
     /// The node's `job` records, each job of the machine's queue.
     pub jobs: Held,
     /// The node's `landing` records, what the realm's sessions landed.

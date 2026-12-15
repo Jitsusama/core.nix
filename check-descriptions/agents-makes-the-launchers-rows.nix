@@ -139,7 +139,8 @@
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
   the idle's summed over those still running and said as unread short of a lent
-  one rent doesn't list or any it lists as stopped, its notes only in Machines'
+  one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
+  while rent is unread, its notes only in Machines'
   drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
@@ -155,8 +156,9 @@
   which source is short once the wait for cadence is over, Machines saying all in
   reach only where none is out of reach, the row
   that lets starts begin again standing under Starts with its drawer while they are
-  stopped and at no other time, a look its first act, Starts stepping in to it then
-  and holding no act otherwise, with open
+  stopped and the node answers and at no other time, a look its first act, Starts
+  stepping in to it then and holding no act otherwise, Cells and Carried each read
+  only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and
   never as the sum, no all well said while a cadence on this machine hasn't said

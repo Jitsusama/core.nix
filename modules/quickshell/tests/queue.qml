@@ -18,6 +18,8 @@ import qs
 import Quickshell
 import QtQuick
 import "launcher" as Launcher
+import "launcher/Catalogue.js" as Catalogue
+import "launcher/Doors.js" as Doors
 
 ShellRoot {
     id: root
@@ -156,16 +158,17 @@ ShellRoot {
                 names(parts) === "Quest, Session, Command, Class, Needs, Memory, Since, Last Run",
                 names(parts));
             // The doors into Agents, stood in, naming the cell a row would open
-            // and placing it by the verb it's told, as launcher/Doors.js does.
-            const cell = (acts, address, _name, verb) => {
-                const at = acts.findIndex(one => one.verb === verb) === 0 ? 1 : 0;
-                return acts.slice(0, at).concat([{ name: `Its Cell ${address}` }], acts.slice(at));
-            };
+            // and placing it by the doors' own rule and the verb it's told.
+            const cell = (acts, address, _name, verb) =>
+                Doors.withAct(acts, { name: `Its Cell ${address}` }, verb);
             theLauncher.sources = [quests, { settings: { name: "doors" }, withCell: cell }];
             expect("in a launcher that holds the doors, its cell is ahead of all but the Session "
                 + "row the launcher leads its step with, as what Return does",
                 names(house.verbs()).startsWith("Its Cell QUEUE1, Quest, Session, Command, "),
                 names(house.verbs()));
+            const stepped = names(Catalogue.leading(house, house.verbs(), ""));
+            expect("and second in the step once the launcher leads it with that row",
+                stepped.startsWith("Session, Its Cell QUEUE1, Quest, Command, "), stepped);
             theLauncher.sources = [quests];
             expect("its quest by its title", parts[0].side === "Make Tea", parts[0].side);
             parts[0].run();

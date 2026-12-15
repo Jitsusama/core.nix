@@ -521,7 +521,7 @@ mod tests {
     // KP0L6A's ruling of 6 December on #1186: a lot kept within the
     // hour before the one just made was held to no size, so a file cut
     // and written again each second kept a copy each time, and an hour
-    // of that could fill a room's disk. What is kept within the hour
+    // of that could fill a worker's disk. What is kept within the hour
     // is held to four times the size, the oldest of it going first, so
     // a sweep heard as several words still stays whole up to that.
     #[test]
