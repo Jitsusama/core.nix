@@ -30,13 +30,13 @@ export interface Upstream {
 	readonly model: string;
 }
 
-/** One request the upstream refused, or that never reached it. */
+/** One request the upstream refused, that never reached it, or whose answer it cut off. */
 export interface Refusal {
 	/** The tag of the turn it was for, or nothing outside the script. */
 	readonly tag: string | undefined;
-	/** Its HTTP status, or 0 when the upstream was never reached. */
+	/** Its HTTP status, a cut answer's 200 among them, or 0 when the upstream was never reached. */
 	readonly status: number;
-	/** The start of what the upstream said, or the error that kept it from answering. */
+	/** The start of what the upstream said, or the error that kept it from answering or cut its answer. */
 	readonly said: string;
 }
 
@@ -122,7 +122,9 @@ const PART_AT_LEAST = 8;
  * The most of a refusal's words that are read for a key and handed
  * on. No API's refusal is as long, and a gateway's error page that
  * is longer would hold the soak's one loop while each of its
- * characters is weighed against the key's.
+ * characters is weighed against the key's. The whole of it is still
+ * taken off the wire first, so this bounds the weighing and not the
+ * memory a page takes.
  */
 export const READ_CHARACTERS = 32_768;
 
@@ -228,7 +230,8 @@ function rowAt(
  * spells it or as it stands, so a key whose own characters spell an
  * escape is caught whole however the rest of it is said. Not caught:
  * fewer than eight of its characters, a key encoded twice over, and
- * one said in another form altogether, as base64. Taking a part out
+ * one said in another form altogether, as base64 or with a page's
+ * entities for its marks. Taking a part out
  * tells whoever reads the result that the part is the key's: a
  * refusal that says back words its asker chose would answer a guess
  * at eight characters, which the soak's scripted requests don't give.
@@ -239,11 +242,17 @@ export function keyless(said: string, key: string): string {
 	const atLeast = Math.min(PART_AT_LEAST, key.length);
 	let kept = "";
 	let at = 0;
+	// Whether what is kept ends on a backslash that escapes nothing yet.
+	let open = false;
 	while (at < said.length) {
 		const row = rowAt(said, at, key, places);
-		const whole = row.length >= atLeast;
-		kept += whole ? KEY_SAID_BACK : said.charAt(at);
-		at = whole ? row.end : at + 1;
+		const character = row.length >= atLeast ? undefined : said.charAt(at);
+		// A row may begin in the second half of an escaped backslash: the
+		// first half is given its pair back, or it would escape the fixed
+		// words, which is no JSON.
+		kept += character ?? (open ? `\\${KEY_SAID_BACK}` : KEY_SAID_BACK);
+		open = character === "\\" && !open;
+		at = character === undefined ? row.end : at + 1;
 	}
 	return kept;
 }
@@ -270,6 +279,21 @@ function causeSaid(cause: unknown): string {
 }
 
 /**
+ * What an answer cut off mid-stream is counted as saying: the fixed
+ * words, and after them the failure's own and its cause's, which
+ * tell an upstream that hung up from a stall and from a body that
+ * wouldn't decode.
+ */
+function cutOffSaying(error: unknown): string {
+	const cause = error instanceof Error ? error.cause : undefined;
+	const words = [causeSaid(error), causeSaid(cause)]
+		.filter((said) => said !== NO_CAUSE)
+		.join(": ");
+	if (words === "") return ANSWER_CUT_OFF;
+	return `${ANSWER_CUT_OFF} Its stream ended saying: ${words}`;
+}
+
+/**
  * Why a request never reached an answer. Where fetch tried to send
  * it, its own words are the same for every cause and its cause's are
  * the network's, which tell a redirect it refused from a host of no
@@ -286,7 +310,9 @@ export function whyUnsent(error: unknown): string {
  * Send `body` on to `upstream` and stream its answer back on `response`,
  * as it came, until the soak's side goes. Resolves with the refusal when
  * the upstream refused it, couldn't be reached or hung up mid-answer,
- * nothing otherwise.
+ * nothing otherwise. An answer the upstream ends cleanly but short of
+ * its last event is passed on as it came and counted as none: only a
+ * stream that fails is told from a whole one here.
  */
 export async function passOn(
 	body: Readonly<Record<string, unknown>>,
@@ -345,14 +371,19 @@ export async function passOn(
 			if (response.destroyed) return undefined;
 			response.write(chunk);
 		}
-	} catch {
+	} catch (error) {
 		// The fetch ends with an abort when the soak's side goes: no refusal.
 		if (gone.signal.aborted) return undefined;
 		// An upstream that hung up mid-answer: a fault to count, and not
 		// the end of a paid run. pi's side is cut as the upstream's was,
 		// since an answer ended cleanly there would read as a whole one.
 		response.destroy();
-		return { tag, status: answer.status, said: ANSWER_CUT_OFF };
+		const said = keyless(cutOffSaying(error), upstream.key);
+		return {
+			tag,
+			status: answer.status,
+			said: said.slice(0, REFUSAL_CHARACTERS),
+		};
 	}
 	response.end();
 	return undefined;

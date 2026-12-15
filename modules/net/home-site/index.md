@@ -48,7 +48,8 @@ the line, shown whole, for you to copy and run.
 
 A TV's apps and keys are offered only while it says it's on, since net
 refuses them in standby, and so is its power key, since the key turns it
-either way. A value no line is sure to reach says so in its line's place.
+either way. A value no line is sure to reach says so in its line's place,
+and an app whose id net won't take says net can't name it.
 
 ## Keys
 

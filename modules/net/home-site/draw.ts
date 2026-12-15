@@ -63,23 +63,27 @@ function code(words: string): string {
   return `<code class="code" translate="no">${escaped(words)}</code>`;
 }
 
-/** What a value with no line says instead: where the device stands, or that none reaches it. */
+/**
+ * What a value with no line says instead: that net can't name it, where the device stands, or
+ * that none reaches it from what the device said.
+ */
+const UNNAMED = "net can't name it in a line";
 const STANDS = "where it stands";
 const UNREACHED = "no line is sure to reach it now";
 
 /**
  * A value a control may take: where it stands marked, and the line that sets it shown whole,
- * or, where it has none, whether that is because it stands there or because no line is sure to
- * reach it from what the device said.
+ * or, where it has none, whether that is because net can't name it, because it stands there
+ * or because no line is sure to reach it from what the device said.
  */
 function valueNode(value: Value, shown: Shown): string {
-  const unlined = value.chosen ? STANDS : UNREACHED;
+  const unlined = value.unnamed ? UNNAMED : value.chosen ? STANDS : UNREACHED;
   const says = value.line === undefined ? unlined : code(value.line);
   return node(
     {
       id: value.id,
       level: 3,
-      classes: `value${value.chosen ? " chosen" : ""}`,
+      classes: `value${value.chosen ? " chosen" : ""}${value.unnamed ? " unnamed" : ""}`,
       cells: `<span class="g">${value.chosen ? CHOSEN : ""}</span><span class="what">${named(value.name)}</span><span class="says">${says}</span>`,
       ...(value.line === undefined ? {} : { line: value.line }),
     },

@@ -178,9 +178,9 @@ function copy(line: string): void {
 }
 
 /**
- * A press on the row named `id`: a value's copies the line that sets it, a value that stands
- * already says so, one no line is sure to reach says that, and any other row opens in place or
- * shuts, as the walk does.
+ * A press on the row named `id`: a value's copies the line that sets it, a value with no line
+ * says why it has none (net can't name it, it stands there, or no line is sure to reach it),
+ * and any other row opens in place or shuts, as the walk does.
  */
 function press(id: string): void {
   const row = rowOf(tree, id);
@@ -190,11 +190,20 @@ function press(id: string): void {
     walk.mark({ arriving: false, scroll: false });
     copy(line);
   } else if (row?.classList.contains("value") === true) {
-    const stands = row.classList.contains("chosen");
-    sayDone(stands ? "It stands there already." : "No line is sure to reach that now.");
+    sayDone(unlinedSaid(row.classList));
   } else {
     walk.toggle(id);
   }
+}
+
+/** What a press on a value with no line says, by why it has none. */
+function unlinedSaid(classes: DOMTokenList): string {
+  if (classes.contains("unnamed")) {
+    return "Net can't name that app in a line, as its id isn't one net takes.";
+  }
+  return classes.contains("chosen")
+    ? "It stands there already."
+    : "No line is sure to reach that now.";
 }
 
 /**

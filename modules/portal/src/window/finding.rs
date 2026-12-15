@@ -632,6 +632,7 @@ impl<Out: Write> Window<Out> {
         self.modes.stand(&[&opening, self.esc()]);
         self.by = by;
         self.opening = Some(cell.address.clone());
+        self.rejoins.lets_go();
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
             self.modes.stand(&["nothing is left to ask the node"]);
