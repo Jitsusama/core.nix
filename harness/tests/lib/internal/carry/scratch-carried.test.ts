@@ -148,6 +148,7 @@ describe("a quest's scratch, going with a carried session", () => {
 
 		for (const scratch of [
 			{ files: 0, bytes: 0 },
+			{ files: 0, bytes: 0, stayedNeeded: 0 },
 			{ ...NOTHING_HELD, stayed: [{ path: ".env", why: "a hidden name" }] },
 			{ ...NOTHING_HELD, stayedNeeded: 2 },
 		]) {
@@ -158,7 +159,7 @@ describe("a quest's scratch, going with a carried session", () => {
 			told.push((await arriving(from)).told);
 		}
 
-		expect(told).toEqual([[], [], []]);
+		expect(told).toEqual([[], [], [], []]);
 	});
 
 	it("is laid where its session arrives, and the arrival is told what was", async () => {
