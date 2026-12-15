@@ -2,17 +2,17 @@
 //! asked for it: his launcher, of a press that raised this window
 //! and brought it no cell. It is a note like any other the row
 //! says, until the row's next thing or his next key, and
-//! `:messages` reads it back. It takes the row from the note
-//! before it, as each note does, but for the line of a cell that
-//! opens: that line names the one key the window hears until the
-//! cell is up, so the caller's line is said after it, in place of
-//! one a caller had said after it before. A mark stands before
-//! the words,
+//! `:messages` reads it back. A mark stands before the words,
 //! which are the caller's to choose, so no line a program wrote
 //! reads as the window's own; a row too narrow for both sheds the
 //! words and keeps the mark. Nothing else moves: the keys stay
 //! whose they were, and so do the cell shown, its buffers and the
 //! cursor.
+//!
+//! It takes the row from the note before it, as each note does,
+//! but for the line of a cell that opens: that line names the one
+//! key the window hears until the cell is up, so the caller's line
+//! is said after it, in place of one a caller said there before.
 //!
 //! Its caller is told the line was said once the window has it on
 //! its row. One heard only after its caller was told the window
