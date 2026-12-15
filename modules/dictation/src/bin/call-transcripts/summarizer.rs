@@ -9,16 +9,24 @@
 //! and trying again once it's over; and holds a delay on sleep while it
 //! runs, stopping when the laptop is about to sleep and trying again a
 //! while after it wakes. The model's process waits itself for the memory
-//! it needs (ask.rs), making what it can of it free a step at a time
-//! before it loads so that other programs wait on the load as little as
-//! may be (freed.rs), and one that fails, as when the GPU runs out, is
-//! tried again a few times. A summary stopped or failed writes nothing,
-//! since a summary of part of a call reads as the whole.
+//! it needs (ask.rs), asking for its room a step at a time before it
+//! loads (freed.rs) and loading only once the model's own size is
+//! free, so that no program waits on the load for memory it's using.
+//! A wait that asked for nothing is looked at again in minutes; one
+//! that spent a round of asks and was still short has cost what runs
+//! in the background its cache, so the next round comes much later.
+//! A model that fails, as when the GPU runs out, is tried again a few
+//! times. A summary stopped or failed writes nothing, since a summary
+//! of part of a call reads as the whole.
 //!
 //! A call with too little said isn't given to the model, and with no
 //! summarizer, a call written down whole is said so in a notice that
 //! opens its transcript. What can't be summed up is said in a notice
 //! (notices.rs).
+//!
+//! Long because the one thread minds every manner a summary has, a
+//! call, the charger, sleep, memory and a model that fails, and what's
+//! kept and told of each, with the cases of each beside it.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -30,7 +38,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::ask::SHORT_OF_MEMORY;
+use crate::ask::{ASKS_SPENT, SHORT_OF_MEMORY};
 use crate::book::{Record, SUMMARY, Shared, TRANSCRIPT, write_whole};
 use crate::hear::Job;
 use crate::{filed, notices, said, summary};
@@ -43,9 +51,16 @@ const LOOK: Duration = Duration::from_secs(5);
 /// wakes, and the summary is begun again then.
 const AFTER_SLEEP: Duration = Duration::from_mins(1);
 
-/// How long a summary that failed, or found too little memory free,
-/// waits before it's tried again.
+/// How long a summary that failed, or found too little memory free and
+/// asked for none, waits before it's tried again.
 const AFTER_FAILING: Duration = Duration::from_mins(5);
+
+/// How long a summary waits whose room's asks were taken and left it
+/// short. A round takes the idle cache of everything in the background,
+/// 8133 MiB of it in the one measured (2026-12-15), which those
+/// programs read back from the disk; every five minutes that would be
+/// some 95 GiB an hour evicted for nothing.
+const AFTER_ASKING: Duration = Duration::from_mins(30);
 
 /// How many times a summary that failed is tried before it's given up
 /// on, and Joel told.
@@ -76,9 +91,26 @@ enum Stop {
 enum Tried {
     Summed(String),
     Stopped(Stop),
-    /// The model's process found too little memory free.
+    /// The model's process found too little memory free, and asked for
+    /// none.
     Short,
+    /// The model's process had cache asked for, and was short still.
+    Spent,
     Failed(String),
+}
+
+/// What came of a try whose summary `summed` so and whose model's
+/// process ended with `code`: a summary whatever the process then did,
+/// and otherwise what the process said of memory by how it ended, or a
+/// failure.
+fn tried(summed: Result<String, String>, code: Option<i32>) -> Tried {
+    let ended_with = |exit: terminal_kit::Exit| code == Some(i32::from(exit.code()));
+    match summed {
+        Ok(written) => Tried::Summed(written),
+        Err(_) if ended_with(SHORT_OF_MEMORY) => Tried::Short,
+        Err(_) if ended_with(ASKS_SPENT) => Tried::Spent,
+        Err(why) => Tried::Failed(why),
+    }
 }
 
 /// Sums up every call whose key comes, until no more can.
@@ -185,6 +217,7 @@ fn sum_up(
                 }
             }
             Tried::Short => not_before = Instant::now() + AFTER_FAILING,
+            Tried::Spent => not_before = Instant::now() + AFTER_ASKING,
             Tried::Failed(why) => {
                 failures += 1;
                 eprintln!("call-transcripts: summing up failed ({failures}): {why}");
@@ -243,11 +276,7 @@ impl Summarizer {
             drop(model);
             return Tried::Stopped(stop);
         }
-        match (summed, model.end()) {
-            (Ok(written), _) => Tried::Summed(written),
-            (Err(_), Some(code)) if code == i32::from(SHORT_OF_MEMORY.code()) => Tried::Short,
-            (Err(why), _) => Tried::Failed(why),
-        }
+        tried(summed, model.end())
     }
 }
 
@@ -738,6 +767,43 @@ mod tests {
         };
         assert!(why.contains("couldn't be read"), "said as unread: {why}");
         assert!(!can_pass, "a file that can't be read offered Try Again");
+    }
+
+    #[test]
+    fn how_the_models_process_ended_says_what_a_summary_waits_for() {
+        let ended = "the summarizer ended before it answered".to_owned();
+        let with = |exit: terminal_kit::Exit| Some(i32::from(exit.code()));
+        assert!(
+            matches!(
+                tried(Err(ended.clone()), with(SHORT_OF_MEMORY)),
+                Tried::Short
+            ),
+            "a model that waits for memory, having asked for none, was a failure or \
+             waited as a round of asks does"
+        );
+        assert!(
+            matches!(tried(Err(ended.clone()), with(ASKS_SPENT)), Tried::Spent),
+            "a round of asks that left the room short is asked again in five minutes, \
+             or counted as a failure"
+        );
+        assert!(
+            matches!(
+                tried(Err(ended.clone()), with(terminal_kit::Exit::Failed)),
+                Tried::Failed(_)
+            ),
+            "a model that failed waits as one short of memory does, uncounted"
+        );
+        assert!(
+            matches!(tried(Err(ended), None), Tried::Failed(_)),
+            "a model a signal ended wasn't a failure"
+        );
+        assert!(
+            matches!(
+                tried(Ok("- a summary".to_owned()), with(ASKS_SPENT)),
+                Tried::Summed(_)
+            ),
+            "a summary made was lost to how its model's process then ended"
+        );
     }
 
     #[test]
