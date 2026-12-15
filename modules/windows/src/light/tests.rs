@@ -57,6 +57,7 @@ fn facts_of(records: &[Value], reading: Reading, in_the_room: bool) -> Vec<Value
     let seen = Seen {
         light: &light,
         reading,
+        early: reading == Reading::Waiting,
         now: 1500,
         looked: true,
     };

@@ -20,6 +20,7 @@ fn only_the_screen_holding_the_brightness_says_the_light_and_only_while_looked_a
     let seen = Seen {
         light: &light,
         reading: crate::light::Reading::Read,
+        early: false,
         now: 0,
         looked: true,
     };
@@ -76,6 +77,7 @@ fn a_light_with_no_lux_read_keeps_its_room_light_its_answer_and_the_summarys_two
         let seen = Seen {
             light: &light,
             reading,
+            early: false,
             now: 500,
             looked: true,
         };

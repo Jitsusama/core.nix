@@ -7,7 +7,7 @@ use ready_rows::numbers::Numbers;
 use serde_json::{Value, json};
 
 use super::super::tests::told;
-use super::super::{Held, WATCH};
+use super::super::{Held, Light, WATCH};
 use super::*;
 
 /// The room's sensor hearing `lux`, as light.rs says it.
@@ -33,7 +33,14 @@ fn served(light: &Light, read: Reading) -> Option<Value> {
         numbers: &numbers,
         now: 0,
     };
-    row(light, &inside, read, &told())
+    let seen = Seen {
+        light,
+        reading: read,
+        early: read == Reading::Waiting,
+        now: 0,
+        looked: true,
+    };
+    row(&seen, &inside, &told())
 }
 
 #[test]

@@ -78,6 +78,11 @@ pub struct Held {
     /// look's.
     looks: u64,
     pub reading: Reading,
+    /// Whether the look that stands is in its first second, where what
+    /// the machine daemon leaves unsaid may still be on its way: a
+    /// watch's first answer says no lux (its main.rs's unheard), which
+    /// follows in a change. Past it, what is unsaid is said as it is.
+    pub early: bool,
     /// The connection to the machine daemon while it's watched, hung up
     /// on once nothing looks.
     pub stream: Option<UnixStream>,
@@ -90,6 +95,7 @@ impl Default for Held {
             looking: false,
             looks: 0,
             reading: Reading::Waiting,
+            early: false,
             stream: None,
         }
     }
@@ -123,6 +129,7 @@ impl Held {
             return false;
         }
         self.looking = looking;
+        self.early = looking;
         if looking {
             self.looks += 1;
             self.reading = Reading::Waiting;
@@ -162,6 +169,7 @@ impl Held {
     /// first second has only begun.
     pub fn late(&mut self, look: Look) {
         if self.looking && self.looks == look.0 {
+            self.early = false;
             self.lapsed(false);
         }
     }
@@ -194,6 +202,7 @@ impl Held {
         self.stream = None;
         let stands = self.looking && self.looks == look.0;
         if stands {
+            self.early = false;
             self.lapsed(true);
         }
         stands
@@ -637,10 +646,12 @@ fn warmth(warmth: &Warmth, name: &str, now: u64, words: &Words, numbers: &Number
 /// warmth's night light is said by, and whether a screen is looked at,
 /// which its drawer says the light only while it is. The Warmth's rows
 /// are served from what's held whether or not one is, so they keep their
-/// place as screens are selected.
+/// place as screens are selected. `early` is the look's first second
+/// ([`Held::early`]).
 pub struct Seen<'a> {
     pub light: &'a Light,
     pub reading: Reading,
+    pub early: bool,
     pub now: u64,
     pub looked: bool,
 }

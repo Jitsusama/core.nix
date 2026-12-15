@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Inside, Light, Reading, Words, reading};
+use super::{Inside, Reading, Seen, Words, reading};
 use crate::screens::{PLACE, key};
 
 /// The lux the bar is full at: daylight, which a sensor indoors seldom
@@ -42,10 +42,10 @@ fn level(lux: f64) -> f64 {
 /// says the same of one not yet read. The Brightness beside it says a
 /// look the machine daemon didn't answer.
 #[must_use]
-pub fn row(light: &Light, inside: &Inside, read: Reading, words: &Words) -> Option<Value> {
-    let sensor = light.sensor.as_ref()?;
+pub fn row(seen: &Seen, inside: &Inside, words: &Words) -> Option<Value> {
+    let sensor = seen.light.sensor.as_ref()?;
     let name = inside.name;
-    let heard = sensor.lux.filter(|_| read == Reading::Read);
+    let heard = sensor.lux.filter(|_| seen.reading == Reading::Read);
     let said = heard.map_or_else(|| "\u{2026}".to_owned(), |lux| reading(lux, inside.numbers));
     let acts = if heard.is_some() {
         json!([{"key": "verb:copy", "copy": said}])
