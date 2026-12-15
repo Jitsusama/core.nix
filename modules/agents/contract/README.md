@@ -752,12 +752,17 @@ shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
-many of its machines are out of reach; its names are Name, Shape and
+many of its machines are out of reach, and "…" with neither to say
+where the node has said no machine, or the network names any cell and
+the node's watch of its sessions has yet to answer or is away beside a
+node that answers, as Health's Cells reads that list; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
+as does one rent lists, or last listed, with no figure to say, whatever
+the node's record says of it,
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
 no `sessionsOver` that is an object: none is
@@ -945,7 +950,9 @@ list, or any machine there is one rent lists as stopped or with a rate
 that doesn't read, the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
-and a lent machine, or one that rent last listed, is in the fold. That mark gives way first when the
+and a lent machine, or one that rent last listed, is in the fold, or
+rent then lists no machine at all, as a watch on hold writes it: which
+of the fold is rented is not known there. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
 alone it would read as the fold unread. Where no rent is held, or none
 there is lent or was listed while rent is unread, or the sum comes to
@@ -1081,7 +1088,10 @@ read by the watch its own list comes from, the node's of its sessions
 and of its carries: unread until that watch has answered with its
 records, while it is away, and while the machines' watch is. What a
 node last said is no reading of now, and neither is the empty list of
-a watch yet to answer, which would say none stuck and none today.
+a watch yet to answer, which would say none stuck and none today. An
+answer whose records don't each say a string `key` is outside the
+interface and leaves its list unread, one read before too, until that
+watch says its records again.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a
@@ -1286,7 +1296,8 @@ The last row is the act Pause All Agents, after a gap, which asks first.
 more, with a strip of a stroke a check where not all is well. While
 Machines is unread, the node away or yet to say a machine, or Cells or
 Carried is, its own watch yet to answer, or Starts is, the node not
-saying how they stand, or a
+saying how they stand, or the node's watch of its receptors has yet
+to answer, or a
 cadence on this machine hasn't said both its headlines, or a source of
 Asked For is here and unread, and no check is ill, it says "…":
 nothing ill is then not all well, and the top's row wears Health's

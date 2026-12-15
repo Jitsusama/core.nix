@@ -140,7 +140,9 @@
   page and Footprint's disk, each amount as about, a machine's by its name alone,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
-  while rent is unread, its notes only in Machines'
+  or one rent last listed or any at all where it lists none while rent is unread, a
+  machine rent lists never said to cost none on its own page, its notes only in
+  Machines'
   drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
@@ -159,7 +161,9 @@
   read, one count alone said as a floor with a plus once cadence's wait is over and
   never as the sum, no all well said while a cadence on this machine hasn't said
   both its headlines or while a source of Asked For is here and unread or the node
-  has yet to answer its cells or its carries or how its starts stand, a wait that
+  has yet to answer its cells or its carries or its receptors or how its starts
+  stand, a network's own Health held to the cells' watch the same, a list unread
+  after records that don't each say a key, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
