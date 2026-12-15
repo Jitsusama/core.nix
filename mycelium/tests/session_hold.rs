@@ -119,20 +119,24 @@ fn a_machines_session_whose_node_answers_no_record_and_holds_none_ends_refused()
 /// `holds` run under `home` at `worker`, the account's own folder of
 /// holds there shut to `mode` for the run and opened again before
 /// anything is judged, so the home can be cleared away whatever is
-/// found. The mode has to shut it to this run, or the run judges
-/// nothing: root reads any folder.
-fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Output {
+/// found. None where the mode shut it to nobody here, as under root,
+/// which reads any folder: the run then judges nothing, and says so
+/// aloud, past what a test's run holds back.
+fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Option<Output> {
     let held = home.join("mycelium").join("work.held");
     fs::set_permissions(&held, fs::Permissions::from_mode(mode)).expect("its mode");
     let shut = fs::symlink_metadata(held.join(".")).is_err();
     let listed = on_worker(home, worker, "work", &["holds"], "");
     fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("its mode back");
-    assert!(
-        shut,
-        "mode {mode:o} shut the folder to nobody here, so this judged nothing: run it as an \
-         account that isn't root"
-    );
-    listed
+    if !shut {
+        let aloud = format!(
+            "a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused \
+             judged nothing: mode {mode:o} shut the folder to nobody here, as under root\n"
+        );
+        let said = std::io::stderr().write_all(aloud.as_bytes());
+        said.expect("said aloud");
+    }
+    shut.then_some(listed)
 }
 
 // On a worker the hold its node answers is printed before the
@@ -160,7 +164,9 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
     let (answers, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     // One that doesn't list, and one that lists and can't be searched.
     for mode in [0o000, 0o400] {
-        let listed = listed_shut(home.path(), &answers, mode);
+        let Some(listed) = listed_shut(home.path(), &answers, mode) else {
+            return;
+        };
         let why = said(&listed.stderr);
         assert_eq!(
             listed.status.code(),
@@ -186,7 +192,9 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
     // refusal says so, as it does off a worker.
     let older = tempfile::tempdir().expect("a socket's folder");
     let (refuses, _) = worker(older.path(), OLDER.to_owned());
-    let listed = listed_shut(home.path(), &refuses, 0o000);
+    let Some(listed) = listed_shut(home.path(), &refuses, 0o000) else {
+        return;
+    };
     let why = said(&listed.stderr);
     assert_eq!(
         (listed.status.code(), said(&listed.stdout)),
