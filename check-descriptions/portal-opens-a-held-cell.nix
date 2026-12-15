@@ -33,6 +33,8 @@
   names, and no other key a mode could take, gives its line way in one order as the window
   narrows with the mode never drawn over, answers the daemon interface at a socket of its
   window's own with one record of how that window stands, told to each watch as it changes,
+  shows a cell asked for there by a process that runs for no pi session, refuses one a
+  session's command asked and stays where it was,
   and refuses a name no cell or several answer to,
   a node that isn't answering or says nothing, and a line with no terminal
 ''
