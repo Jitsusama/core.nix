@@ -1155,8 +1155,9 @@ that keeps no queue's record says nothing of one for good, so the sum is
 of the queues there are. Traffic sums the same way what each machine
 that says any carries a day, as a machine's page says it, and "…"
 where none does, so it falls for a day when a machine boots; the
-top's Footprint row says it third, only where a machine says any. What holds disk on another machine has no source
-yet and says "…". Disk says last what the disks
+top's Footprint row says it third, only where a machine says any.
+What holds disk on another machine has no source yet and says "…".
+Disk says last what the disks
 no machine uses cost an hour ("loose disks about $0.80 an hour"),
 where rent says they cost anything; rent counts no such disks, so no
 number of them is said.
