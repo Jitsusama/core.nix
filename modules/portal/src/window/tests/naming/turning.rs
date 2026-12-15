@@ -381,6 +381,12 @@ fn a_turn_held_hears_no_key_but_escape_which_leaves_it_and_closes_nothing() {
     let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(ended, None, "Escape in the hold ended the window");
     notes(&opened, &ENDED);
+    // What he typed blind in the hold holds no key of his after.
+    let ended = opened.press(KeyCode::Char(':'), KeyModifiers::NONE);
+    assert_eq!(ended, None, "a key after the hold ended the window");
+    let typing = matches!(opened.window.modes.mode, Mode::Command(_));
+    assert!(typing, "the key after the hold wasn't his");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
     // The hold is over with the turn: no second on asks again.
     let later = Instant::now() + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
