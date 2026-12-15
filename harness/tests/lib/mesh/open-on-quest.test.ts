@@ -15,7 +15,11 @@ import {
 	ownerFolder,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
-import { openCount, openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
+import {
+	openCount,
+	openOnQuest,
+	questsListed,
+} from "../../../lib/mesh/open-on-quest.ts";
 import { addWaiting, waitingFile } from "../../../lib/mesh/waiting.ts";
 import {
 	seedDocument,
@@ -219,6 +223,37 @@ describe("what stands open on a quest", () => {
 				expect(openCount(open(dir))).toBe(1);
 			} finally {
 				chmodSync(kept, 0o700);
+			}
+		},
+	);
+});
+
+describe("the quests a machine lists", () => {
+	it("holds every quest under the folder of quests", () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+
+		const listed = questsListed(questState().questsRoot);
+
+		expect([...(listed?.quests.keys() ?? [])]).toEqual([QUEST]);
+	});
+
+	it("holds no quest, as a thing known, where there is no folder of quests", () => {
+		const listed = questsListed(join(folder, "no-quests"));
+
+		expect(listed?.quests.size).toBe(0);
+	});
+
+	// One who may read anything lists it all the same.
+	it.skipIf(process.getuid?.() === 0)(
+		"is not known where the folder of quests is there and can't be listed, though what is in it can be reached",
+		() => {
+			seedQuest(questState(), "Calm Water", { id: QUEST });
+			const quests = questState().questsRoot;
+			chmodSync(quests, 0o300);
+			try {
+				expect(questsListed(quests)).toBeUndefined();
+			} finally {
+				chmodSync(quests, 0o700);
 			}
 		},
 	);
