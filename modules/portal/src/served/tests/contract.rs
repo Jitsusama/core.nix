@@ -222,7 +222,11 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         let state = State::of(&format!("s{at}"));
         let terminal = window["terminal"].as_u64().map(u32::try_from);
         let terminal = terminal.and_then(Result::ok);
-        let _served = Served::open(Some(&state.0), terminal).taking_by(tell, whose);
+        // Said to no journal: a session's show is refused here, and
+        // the login's own would keep a refusal no window ever gave.
+        let silent = Journal::default();
+        let served = Served::journalled(Some(&state.0), terminal, silent);
+        let _served = served.taking_by(tell, whose);
         let answer = caller(&state).ask(&example["ask"]);
         if wanted["shown"].is_object() {
             // The window that answers is the one given, which here
