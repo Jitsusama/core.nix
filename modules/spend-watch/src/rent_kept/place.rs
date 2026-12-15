@@ -350,7 +350,11 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
 /// stood, the line warned of a count that state rules out. Under a
 /// stamp ahead it is the lowered length that lets the stamp go, by
 /// where a line ends (`took`), and the line says that (round 000457,
-/// F1, F2, F8). It is said once the lowered length is kept, so a
+/// F1, F2, F8). Under none kept that reads the reading goes on from
+/// where it stopped, so a second count turns on what the file holds
+/// past there, where the words of a place forgotten spoke of a
+/// reading from the file's start that this pass doesn't make (round
+/// 000459, F13). It is said once the lowered length is kept, so a
 /// pass whose history can't be written says nothing and fails, and
 /// the pass that keeps it says it (F9).
 pub(super) fn met_short(
@@ -371,6 +375,10 @@ pub(super) fn met_short(
                  ahead it is let go for the first line that ends past {length} bytes, so \
                  a sample on that line or after may be one counted before"
             ),
+            Mark::Unread => "no last sample counted is kept that reads, so a span counted \
+                             before is counted again if the file holds it past where its \
+                             reading stopped"
+                .to_owned(),
             mark => mark.says().to_owned(),
         };
         say(format!(

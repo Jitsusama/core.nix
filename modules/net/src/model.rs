@@ -34,9 +34,8 @@ pub struct Network {
     /// before it had this reads as not said, as do the concerns below.
     #[serde(default)]
     pub internet: Option<Internet>,
-    /// What's worth a look, worked out from the figures above
-    /// (src/room.rs): a busy radio, a weak signal, a slow cable, or the
-    /// internet being the narrowest hop.
+    /// What's worth a look, from the figures above (src/room.rs) and a
+    /// switch silent at home (`switch::unanswered`).
     #[serde(default)]
     pub concerns: Vec<Concern>,
     /// The game consoles off the network now, each with when it was last
@@ -136,21 +135,24 @@ pub enum ConcernKind {
     /// One of the modem's downstream channels lost far more than the
     /// others, which points at noise on its frequency.
     Lost,
+    /// The switch's pages silent at home past `switch::SILENT_FOR`.
+    Unanswered,
 }
 
 impl ConcernKind {
     /// How far a concern of this kind reaches, the widest first: the line
-    /// itself, and a device filling it, touch every device; a slow cable
-    /// everything behind it; a busy radio all it carries; a weak signal
-    /// one device. The internet's ceiling is the line's speed, not a fault.
+    /// itself, and a device filling it, touch every device; a silent switch
+    /// hides all behind it, a slow cable slows it; a busy radio all it
+    /// carries; a weak signal one device. The ceiling is the line's speed.
     fn reach(self) -> u8 {
         match self {
             ConcernKind::Lost => 0,
             ConcernKind::Fills => 1,
-            ConcernKind::Slow => 2,
-            ConcernKind::Busy => 3,
-            ConcernKind::Weak => 4,
-            ConcernKind::Ceiling => 5,
+            ConcernKind::Unanswered => 2,
+            ConcernKind::Slow => 3,
+            ConcernKind::Busy => 4,
+            ConcernKind::Weak => 5,
+            ConcernKind::Ceiling => 6,
         }
     }
 }
@@ -211,8 +213,8 @@ pub type Kept = (u64, Source);
 /// doesn't answer, naming none of its devices, loses nothing. An outage
 /// carries only from a minute in the last `LATELY`, so none carries across
 /// a suspend, but when a source last answered stays true however long net
-/// wasn't looking, so that carries from any earlier minute. One dated ahead
-/// of the clock is dropped before anything is carried.
+/// wasn't looking, so one without its own answer takes the later from any
+/// earlier minute, never one ahead of the clock. A minute ahead is dropped.
 pub fn carry_over(sources: &mut [Source], kept: &mut Vec<Kept>, now: u64) {
     kept.retain(|(at, _)| *at <= now);
     for source in sources.iter_mut() {
@@ -227,9 +229,9 @@ pub fn carry_over(sources: &mut [Source], kept: &mut Vec<Kept>, now: u64) {
         {
             source.since = Some(then);
         }
-        if source.read_at.is_none() {
-            source.read_at = before.read_at;
-        }
+        let own = source.state == SourceState::Answering && source.read_at.is_some();
+        let earlier = before.read_at.filter(|then| !own && *then <= now);
+        source.read_at = source.read_at.max(earlier);
     }
     kept.retain(|(_, earlier)| sources.iter().all(|source| source.name != earlier.name));
     kept.extend(sources.iter().map(|source| (now, source.clone())));

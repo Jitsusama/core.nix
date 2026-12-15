@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use mycelium::wire::{MadeSaid, MadeWord, Request, Response};
 
-use super::{Client, Exit, Lines};
+use super::{Client, Environment, Exit, Lines};
 
 /// How long the connect to the node is given. What is left of it
 /// once connected is what the word is written in and, again, what
@@ -119,9 +119,11 @@ fn helped_beside_a_word(words: &[String]) -> bool {
 /// program reads as its word said, and `--by` given no words it could
 /// take. Each ends as a call asked wrongly, in one line that ends on
 /// the call that works, written whole however narrow the terminal:
-/// a call broken over two lines copies as none. Help is printed as
-/// ever where a help flag is the command's one word, or where it has
-/// none, as in `mycelium help made`.
+/// a call broken over two lines copies as none. It is marked an
+/// error where stderr is the journal's, as a run's error is, so a
+/// search of the journal for errors finds a word that was never
+/// said. Help is printed as ever where a help flag is the command's
+/// one word, or where it has none, as in `mycelium help made`.
 pub(super) fn no_call(error: &clap::Error) -> Option<ExitCode> {
     use clap::error::{ContextKind, ContextValue, ErrorKind};
     let words = || -> Vec<String> {
@@ -150,7 +152,12 @@ pub(super) fn no_call(error: &clap::Error) -> Option<ExitCode> {
         }
         _ => return None,
     };
-    tell!("mycelium: {why}");
+    let mark = if Environment::here().journal {
+        "<3>"
+    } else {
+        ""
+    };
+    tell!("{mark}mycelium: {why}");
     Some(ExitCode::from(Exit::Usage.code()))
 }
 

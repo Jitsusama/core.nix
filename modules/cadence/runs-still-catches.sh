@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Shows runs-still.sh is a guard and not only a pass: it must accept
 # the files as they are, and refuse each changed as a rewording in
-# mycelium, a third word there, or another reading of the two would
+# mycelium, a third word there, another reading of the two, or another
+# name for the key a stop's time is read by on either side would
 # change it, saying the line it misses, so a case caught by another
 # line can't stand in for its own. Each change is made from today's
 # file, anchored on the line it changes, so the copies can't drift from
@@ -60,3 +61,9 @@ refused rest-read-otherwise 3 \
 refused a-third-word 3 \
   's/^        self\.holds_off() || self\.rests()$/& || self.naps()/' \
   'no longer has the line:         self.holds_off() || self.rests()'
+refused said-renamed 3 \
+  's/^    pub said: i64,$/    pub last_said: i64,/' \
+  'no longer has the line:     pub said: i64,'
+refused said-read-otherwise 0 \
+  's/m\["stopped"\]\["said"\]\.as_i64()/m["stopped"]["last_said"].as_i64()/' \
+  'm["stopped"]["said"].as_i64()'

@@ -343,7 +343,7 @@ function timed(way) {
     Posed.standsFrom(beats, at.drawnIn, STRIDING.goes, SHOWN);
     const from = way.legs[0]?.from ?? { x: way.x, y: way.y };
     const route = { from, to: { x: way.x, y: way.y }, facing: way.facing, stride, beats, ends,
-        cell: at.cell, drawnIn: at.drawnIn ?? null };
+        cell: at.cell, drawnIn: at.drawnIn ?? null, facedIn: at.facedIn ?? null };
     // Striding beats joined, a walk onto a climb or a climb onto a walk, stride on as one
     // round the corner, rather than each starting its strides over or holding a drawing
     // across a short one (joined()). One set off mid-stride holds the drawn stride for the
@@ -409,11 +409,11 @@ function frame(route, t) {
     const kept = beat.kept === pose ? Number(t - beat.begins >= SHOWN) : null;
     // Its drawing: a stride walked is the stride's or the one a step on from it; the stride
     // it stands in, held as it turns, thinks or settles, is its stand, and half turned as it
-    // comes to a stand or a crouch from facing Joel or goes from one to; any other pose its own.
+    // comes to a stand or a crouch from facing Joel or goes from one to, or turned about as
+    // it turns from sat one way to the other (Posed.turning); any other pose its own.
     const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
     const stood = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
-    const drawing = Posed.halfTurned(route, beat, t, SHOWN)
-        ? Posed.HALF_TURNED : stood;
+    const drawing = Posed.turning(route, beat, t, SHOWN) ?? stood;
     return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
         clears: beat.clears === true,

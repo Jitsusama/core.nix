@@ -9,9 +9,18 @@
  * when the stamp moves, when the expiry is near, or once after the
  * gateway refuses it. A failed resolve fails the request with the dev
  * tool's own cure; it never falls back to another key.
+ *
+ * The host holds no name of the launcher's command: the machine's
+ * config tells it (`lib/internal/workplace/token-command.ts`), read
+ * once as the host starts. A host told none, with no key in its
+ * environment, fails each request saying which setting names one.
+ *
+ * Known wrong: the stamp is still one launcher's cache path. A
+ * machine whose launcher keeps none there has no stamp, which is an
+ * unknown expiry, so its command is run for every request.
  */
 
-import { execFile } from "node:child_process";
+import { type ExecFileException, execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -49,7 +58,18 @@ export interface GatewayKeyOptions {
 	 * only the harness's own.
 	 */
 	keyVariables?: readonly string[];
-	/** Resolves the cached personal key; defaults to the dev tool. */
+	/**
+	 * The launcher's command that prints the cached personal key, as the
+	 * machine's config names it: its program, then its words. None leaves
+	 * a host with no key in its environment unable to resolve one.
+	 */
+	tokenCommand?: readonly string[];
+	/**
+	 * Why no command is named, in fixed words, where the config tried to
+	 * name one and couldn't be read; a failed resolve says it.
+	 */
+	untold?: string;
+	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** The cache's plaintext expiry stamp. */
 	stampFile?: string;
@@ -60,8 +80,8 @@ export interface GatewayKeyOptions {
 /**
  * The key a host's provider requests use. A usable key in the host's
  * environment wins and stays fixed, as the launcher treats it; otherwise
- * the personal key is resolved through the dev tool and renewed as its
- * cache stamp says.
+ * the personal key is resolved by the launcher's command and renewed as
+ * its cache stamp says.
  */
 export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 	const fixed = inheritedKey(options.env, options.keyVariables ?? []);
@@ -76,7 +96,7 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		};
 	}
 	return renewingKey(
-		options.resolve ?? printToken,
+		options.resolve ?? resolverOf(options.tokenCommand, options.untold),
 		options.stampFile ?? defaultStampFile(options.env),
 		options.now ?? Date.now,
 	);
@@ -146,9 +166,10 @@ async function readStamp(file: string): Promise<string | undefined> {
 /**
  * The launcher's inherited key, in its order: the harness's own
  * variable, the bearer in its header variable, then the launcher's own
- * variables, as the host was told them.
+ * variables, as the host was told them. A value that is blank, or opens
+ * with `!` as a command for a key does, is no key.
  */
-function inheritedKey(
+export function inheritedKey(
 	env: NodeJS.ProcessEnv,
 	keyVariables: readonly string[],
 ): string | undefined {
@@ -183,27 +204,67 @@ function defaultStampFile(env: NodeJS.ProcessEnv): string {
 	);
 }
 
-/** The launcher's own resolver: the dev tool prints the cached key. */
-function printToken(): Promise<string> {
-	return new Promise((resolve, reject) => {
-		execFile(
-			"devx",
-			["llm-gateway", "print-token", "--key"],
-			{ timeout: RESOLVE_TIMEOUT_MS, encoding: "utf8" },
-			(error, stdout, stderr) => {
-				const key = stdout.trim();
-				if (error || !key) {
-					reject(new Error(resolveFailure(stderr, error)));
-					return;
-				}
-				resolve(key);
-			},
-		);
-	});
+/** What a host told no command says of a key it can't resolve. */
+export const NO_TOKEN_COMMAND =
+	"this machine's package config names no tokenCommand in its workplace section";
+
+/**
+ * The launcher's own resolver: `command` prints the cached key, run as
+ * it is written, by no shell. Told no command, it fails, saying why
+ * none is told and what mends it.
+ */
+function resolverOf(
+	command: readonly string[] | undefined,
+	untold: string | undefined,
+): ResolveKey {
+	const [program, ...words] = command ?? [];
+	if (program === undefined) {
+		const why = `the host's environment holds no key and ${untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, restart the host`;
+		return () => Promise.reject(new Error(`${UNRESOLVED}: ${why}`));
+	}
+	return () =>
+		new Promise((resolve, reject) => {
+			execFile(
+				program,
+				words,
+				{ timeout: RESOLVE_TIMEOUT_MS, encoding: "utf8" },
+				(error, stdout, stderr) => {
+					const key = stdout.trim();
+					if (error || !key) {
+						const why = whyNoKey(program, stderr, error);
+						reject(new Error(`${UNRESOLVED}: ${why}`));
+						return;
+					}
+					resolve(key);
+				},
+			);
+		});
 }
 
-function resolveFailure(stderr: string, error: Error | null): string {
+/** How every failed resolve begins. */
+const UNRESOLVED = "Gateway key could not be resolved";
+
+/**
+ * Why a told command gave no key: the last line it said of itself,
+ * else fixed words that name its program and the setting that names
+ * it, never its other words, which a request's failure would carry to
+ * where a model reads them.
+ */
+function whyNoKey(
+	program: string,
+	stderr: string,
+	error: ExecFileException | null,
+): string {
+	const named = `the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names,`;
+	if (error?.code === "ENOENT") {
+		return `${named} wasn't found by the host; mend the program's name there or the host's PATH, and restart the host`;
+	}
 	const said = stderr.trim().split("\n").filter(Boolean).at(-1);
-	const why = said ?? error?.message ?? "it printed no key";
-	return `Gateway key could not be resolved: ${why}`;
+	if (said !== undefined) return said;
+	const how = error?.killed
+		? `was stopped after ${RESOLVE_TIMEOUT_MS / 1000} seconds`
+		: error
+			? `ended ${error.code ?? error.signal ?? "badly"}`
+			: "printed no key";
+	return `${named} ${how} and said nothing of why; run it by hand as the host's user to see`;
 }

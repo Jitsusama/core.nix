@@ -296,7 +296,7 @@ holding a space, as one broken across two lines does, is counted too.
   the later first, then a row past the hour. One thing turns that: a link known to have
   carried the machine after its stop was last said, at a time that reads, not ahead of the
   hour, and over ten minutes after, is over the stop, since the machine ran after it; a stop
-  that says no time stands. Each
+  that says no time stands, and a machine counted over a stop says so in its line. Each
   node counts its own realm's
   held sessions, so such a machine is set aside only where every row of it says it holds
   nothing, but one that says it is off: a row past the hour that held something still counts

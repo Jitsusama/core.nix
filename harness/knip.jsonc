@@ -20,6 +20,9 @@
 		"tests/host/soak/soak.mts",
 		// A day of the week's soak, which scripts/soak-day.sh runs.
 		"tests/host/soak/day.mts",
+		// Whether this machine can run a real-model slice, which
+		// scripts/soak-real.sh asks before it waits.
+		"tests/host/soak/real-ready.mts",
 		"vitest*.config.ts",
 		// The engines a sealed host process imports by path, whose `engine`
 		// no static import names.
@@ -50,7 +53,6 @@
 		"btrfs",
 		"bwrap",
 		"cc",
-		"devx",
 		"kitty",
 		"mkfifo",
 		"mycelium",

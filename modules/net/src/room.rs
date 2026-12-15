@@ -45,7 +45,8 @@ const LOST_TIMES: u64 = 10;
 const FILLS_PCT: f64 = 80.0;
 
 /// Fills in each device's path and the network's concerns, replacing any
-/// worked out before, so the same record gives the same answer.
+/// worked out before, so the same record gives the same answer; a silent
+/// switch, which only collecting hears, is kept as it was.
 pub fn work_out(network: &mut Network) {
     let paths: Vec<Option<Path>> = {
         let toward = toward_the_modem(network);
@@ -58,7 +59,17 @@ pub fn work_out(network: &mut Network) {
     for (device, path) in network.devices.iter_mut().zip(paths) {
         device.path = path;
     }
-    network.concerns = crate::model::worst_first(concerns(network));
+    let mut concerns = concerns(network);
+    // A switch silent past an hour at home is its reader's word, which no
+    // figure shows and only collecting hears (`switch::unanswered`), so a
+    // minute worked out again, as the daemon's is once its day is
+    // recalled, keeps it.
+    let silent = network
+        .concerns
+        .iter()
+        .filter(|concern| concern.kind == ConcernKind::Unanswered);
+    concerns.extend(silent.cloned());
+    network.concerns = crate::model::worst_first(concerns);
 }
 
 /// For each device the links reach from the modem, the next device on its

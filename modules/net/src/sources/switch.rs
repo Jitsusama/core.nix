@@ -16,6 +16,10 @@ use serde_json::{Map, Value};
 
 use crate::model::{Device, LinkState, Port, PortKind, Role, Source, SourceState};
 
+#[path = "switch_silent.rs"]
+mod silent;
+pub use silent::{NO_ANSWER, SILENT_FOR, quiet, unanswered};
+
 /// The source's name.
 pub const NAME: &str = "switch";
 
@@ -23,7 +27,9 @@ pub const NAME: &str = "switch";
 pub const SCHEMA: &str = "net.switch/1";
 
 /// Where the switch's reader writes its report, readable by any account,
-/// since it holds only what the status pages show.
+/// since it holds only what the status pages show and, while they don't
+/// answer, the hardware address the switch served them from and the
+/// address read, which any box on its network sees.
 pub const REPORT: &str = "/run/net-switch/report.json";
 
 /// The pages read, each at `/<page>.htm` once signed in.
@@ -58,6 +64,21 @@ pub struct Report {
     pub state: SourceState,
     pub reason: Option<String>,
     pub status: Option<Status>,
+    /// When the switch last served its status, as far as the reader has
+    /// kept it, restarts and boots included; `None` before it ever has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_at: Option<u64>,
+    /// The first round of this state, where it isn't answering, kept as
+    /// `answered_at` is; a reader older than this gives neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<u64>,
+    /// The hardware address the reader keeps as the switch's, and the
+    /// address it reads, so net can say where eero lists the switch when
+    /// it's taken another (`moved`); a reader older than these gives neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 /// The switch as its pages say it.
@@ -342,6 +363,21 @@ fn standalone(page: &str, start: usize) -> bool {
 /// neither a suspend nor a round stamped as it began counts against it.
 const UNREPORTED: u64 = 5 * 60;
 
+/// Why net won't take the reader's `report` for the switch now, with `age`
+/// how long it has stood, where it won't: another schema, or one stopped.
+pub fn refused(report: &Report, age: Option<u64>) -> Option<String> {
+    if report.schema != SCHEMA {
+        Some(format!(
+            "its reader's report is {}, not {SCHEMA}",
+            report.schema
+        ))
+    } else if age.is_some_and(|age| age > UNREPORTED) {
+        Some("its reader's report stopped being written; see systemctl status net-switch".into())
+    } else {
+        None
+    }
+}
+
 /// The switch as its reader reported it, or why it isn't there, with `age`
 /// how long the report has stood.
 pub fn read(
@@ -350,20 +386,7 @@ pub fn read(
     age: Option<u64>,
 ) -> (Source, Option<Device>) {
     let what = "the switch's status pages, read by its own reader".to_owned();
-    let report = report.and_then(|report| {
-        if report.schema != SCHEMA {
-            Err(format!(
-                "its reader's report is {}, not {SCHEMA}",
-                report.schema
-            ))
-        } else if age.is_some_and(|age| age > UNREPORTED) {
-            Err("its reader's report stopped being written; \
-                 see systemctl status net-switch"
-                .into())
-        } else {
-            Ok(report)
-        }
-    });
+    let report = report.and_then(|report| refused(&report, age).map_or(Ok(report), Err));
     match report {
         Ok(Report {
             read_at,
@@ -391,11 +414,13 @@ pub fn read(
                 } else {
                     report.state
                 },
-                read_at: None,
-                // The report says only when its reader last looked, not
-                // when this began, so this minute it is, and the daemon
+                // Neither is taken from ahead of the clock, as a clock
+                // stepped back leaves them.
+                read_at: report.answered_at.filter(|at| *at <= now),
+                // A reader older than `since` says only when it last
+                // looked, so this minute it is then, and the daemon
                 // carries the earlier minute's over.
-                since: Some(now),
+                since: Some(report.since.filter(|since| *since <= now).unwrap_or(now)),
                 reason: report
                     .reason
                     .or_else(|| Some("its reader gave no status".into())),
@@ -506,6 +531,10 @@ mod tests {
             state: SourceState::Answering,
             reason: None,
             status: Some(status),
+            answered_at: Some(1_794_700_000),
+            since: None,
+            hardware: Some("02:00:00:00:00:30".into()),
+            address: Some("10.0.0.30".into()),
         }
     }
 
@@ -702,6 +731,10 @@ mod tests {
             state: SourceState::SignedOut,
             reason: Some("no password is set for it".into()),
             status: None,
+            answered_at: None,
+            since: None,
+            hardware: None,
+            address: None,
         };
         let (source, device) = read(Ok(report), 1_794_700_005, Some(5));
         assert_eq!(source.state, SourceState::SignedOut);

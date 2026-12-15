@@ -246,8 +246,11 @@ fn waits_that_cant_be_read_are_told() {
     fs::write(state.join(WAITS), "{").expect("a torn file");
     let (_, torn) = Looking::kept(&state, 0);
     assert!(
-        torn.is_some_and(|line| line.starts_with("<4>couldn't read how long each machine")),
-        "waits that can't be read are told"
+        torn.is_some_and(
+            |line| line.starts_with("<4>couldn't read how long each machine")
+                && line.contains(", so each a look reaches is tried at once: ")
+        ),
+        "waits that can't be read are told, and that each machine a look reaches is tried"
     );
     let _ = fs::remove_dir_all(&state);
 }
