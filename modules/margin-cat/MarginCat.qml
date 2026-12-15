@@ -19,7 +19,7 @@
 // window's top and back, one in three over the gap onto the top next
 // door, about twice a minute;
 // ten seconds with no keys, gentle plays in place every few seconds, at
-// random; a minute, as often a move: hops, a dash, a string to chase, a
+// random; a minute, as often a move: hops, a dash, a butterfly to chase, a
 // wander and back or a trip next door, on the same walk. Each wait is one
 // timer, never a poll, a key ends any play at once but a wander, which
 // walks on there and back whether he types or stops, and it keeps still in

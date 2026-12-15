@@ -151,7 +151,10 @@ or launchd, and [`home.nix`][2] the account's.
   neither is there, as after a boot. A guard whose `--state` is named by
   hand keeps none for the boot, so one tried beside the machine's own
   writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own.
+  alone isn't told from the machine's own. Its status is another
+  matter: a guard tried by hand writes the account's where the
+  account's own does, on a Mac whatever the environment says, unless
+  its config leaves `status_file` off.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -2517,7 +2520,12 @@ or launchd, and [`home.nix`][2] the account's.
   write. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
-  desktop and `disk-guard status` read. A thread of its own writes it
+  desktop and `disk-guard status` read. A Mac has no runtime
+  directory, so the account's is in the folder macOS keeps for the
+  account's temporary files, asked of macOS itself before any
+  variable: a shell's `TMPDIR` may be a harness's own, and the
+  command would read where no daemon writes. `XDG_RUNTIME_DIR`, then
+  `TMPDIR`, decide only where macOS names no folder. A thread of its own writes it
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and

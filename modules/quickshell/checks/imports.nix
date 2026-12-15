@@ -234,6 +234,14 @@
     "launcher/Order.js"
     "launcher/Seen.js"
   ];
+  "launcher/Code.qml" = [
+    "Fuzzy.js"
+    "launcher/CodeLinks.js"
+  ];
+  "launcher/Doors.qml" = [
+    "launcher/Doors.js"
+    "launcher/ReadyRows.js"
+  ];
   "launcher/DrawerSaid.js" = [
     "launcher/Pacing.js"
     "launcher/Presented.js"

@@ -175,26 +175,32 @@ pub fn place(survey: &Survey) -> Made {
 /// does any machine it lists as stopped, lent by the node's word or
 /// not: no machine here is one the node says is out of reach or
 /// stopped, so of that one the node and the last sample disagree. A
-/// sum short of a machine is not said as the whole's.
+/// sum short of a machine is not said as the whole's: the amount's
+/// place says unread, so a sum withheld isn't taken for none to say.
+/// Where rent is no reading at all, or the sum comes to nothing,
+/// nothing stands there.
 fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
     let spoken = survey.spoken;
     let cores: u64 = idle.iter().map(|one| survey::cores(one.machine)).sum();
-    let rate = |one: &Stood| {
-        let rented = survey.rent?.machine(survey::name_of(one.machine));
-        match rented {
-            Some(rent) if rent.running => Some(rent.rate),
-            Some(_) => None,
-            None if survey::lent(one.machine) => None,
-            None => Some(0.0),
-        }
-    };
-    let rates: Option<Vec<f64>> = idle.iter().map(rate).collect();
-    let rate = rates.and_then(|rates| rent::an_hour(spoken, rates.iter().sum()));
     let mut side = vec![
         kept(spoken.count("machines", idle.len()), 1),
         kept(cores_said(spoken, cores), 0),
     ];
-    side.extend(rate.map(|rate| kept(rate, 2)));
+    let Some(rent) = survey.rent else {
+        return side;
+    };
+    let rate = |one: &Stood| match rent.machine(survey::name_of(one.machine)) {
+        Some(rent) if rent.running => Some(rent.rate),
+        Some(_) => None,
+        None if survey::lent(one.machine) => None,
+        None => Some(0.0),
+    };
+    let rates: Option<Vec<f64>> = idle.iter().map(rate).collect();
+    let amount = match rates {
+        Some(rates) => rent::an_hour(spoken, rates.iter().sum()),
+        None => Some(spoken.unread().clone()),
+    };
+    side.extend(amount.map(|amount| kept(amount, 2)));
     side
 }
 
@@ -607,12 +613,32 @@ mod tests {
         let unlisted = lent("fulmar");
         // Listed as stopped, and nothing in the node's record says it is lent.
         let unflagged = json!({"name": "shag", "state": "ready", "cpu": {"cores": 8, "busy": 0.0}});
+        let unread = json!({"said": "\u{2026}", "keep": 2});
         assert_eq!(
             [&unlisted, &gannet, &unflagged].map(|short| with(&[&petrel, short])),
-            [Value::Null, Value::Null, Value::Null],
+            [unread.clone(), unread.clone(), unread],
             "a sum short of a machine is not said as the whole's, beside one that runs: a lent \
              one rent doesn't list, and one the last sample listed as stopped that the node \
-             doesn't say is, lent by its record or not"
+             doesn't say is, lent by its record or not; the amount's place says unread, so \
+             a sum withheld isn't taken for none to say"
+        );
+        let amount_of = |machines: Vec<&Value>, rent: Option<Rent>| {
+            let survey = Survey {
+                machines,
+                rent,
+                ..read.survey()
+            };
+            said_by(&survey, "row:machines:fold:idle")[2].clone()
+        };
+        let rent = Rent::read(Some(&spend), fixture::NOW);
+        assert_eq!(
+            [
+                amount_of(vec![&own], rent),
+                amount_of(vec![&petrel, &unlisted], None)
+            ],
+            [Value::Null, Value::Null],
+            "where nothing there is rented, and where rent is not read at all, nothing \
+             stands in the amount's place"
         );
     }
 
@@ -689,7 +715,11 @@ mod tests {
             2,
             "no machine holds a cell, so only the folds"
         );
-        assert_eq!(said(&made.rows[0]), ["50 machines", "4,800 cores"]);
+        // Each is lent and rent lists none of them: their sum is withheld.
+        assert_eq!(
+            said(&made.rows[0]),
+            ["50 machines", "4,800 cores", "\u{2026}"]
+        );
         assert_eq!(said(&made.rows[1]), ["53 machines"]);
         let away = away(&survey);
         assert_eq!(

@@ -26,7 +26,7 @@ seconds:
 | `MarginCatFalls.js`  | what it does as the window under it moves or goes        |
 | `MarginCatFloats.js` | floating windows' tops as stops                          |
 | `MarginCatPlays.js`  | a play's beats, as a route on its ways                   |
-| `MarginCatChases.js` | the plays that cover ground: hops, a dash and the string |
+| `MarginCatChases.js` | the plays that cover ground: hops, a dash and the butterfly |
 | `MarginCatPuppy.js`  | the puppy's visit: its track, and the cat's answer       |
 | `MarginCatLetters.js` | the letters beside it, the puppy on duty, and the corner |
 | `MarginCatShown.js`  | how its walks reached the screen, the beats they passed  |
@@ -476,7 +476,7 @@ animals."
 - Held by `margin-cat-pets.qml`: "or reached out low from its chest on its other side, under its
   head"
 - Held by `margin-cat-games.qml`: "a click on the cat rolls its yarn in, noticed and eyed"
-- Held by `margin-cat-games.qml`: "from just behind its column's edge, never appearing at rest"
+- Held by `margin-cat-games.qml`: "from just behind its column's edge, its thread held there"
 - Held by `margin-cat-games.qml`: "a click on the yarn's near side rolls it four to eight cells
   away"
 - Held by `margin-cat-games.qml`: "a cell short of its column's end, and with no room for a bat,
@@ -611,7 +611,9 @@ gallop was taken back the same day, and it walks. Between, it does more and
 roams further: it licks its paw, washes
 its face, scratches behind its ear and yawns, even while he types; and once
 he's left the keys it hops along its window's top, dashes to the far end of
-it and back, and chases a string that slips away each time it's pounced on.
+it and back, and chases what slips away each time it's pounced on: a string
+as first drawn, a butterfly since he took the string for a snake (What He Saw
+Wrong in the Finer Cat, below).
 It kept to its own window's top that morning; since the afternoon it goes onto the
 top next door as well (the next heading).
 
@@ -627,7 +629,7 @@ top next door as well (the next heading).
   quick strokes"
 - Held by `margin-cat-chases.qml`: "hops' beats, in order, three of them"
 - Held by `margin-cat-chases.qml`: "a dash's beats, in order"
-- Held by `margin-cat-chases.qml`: "the string's beats, in order, three rounds of it"
+- Held by `margin-cat-chases.qml`: "the butterfly's beats, in order, three rounds of it"
 - Held by `margin-cat-chases.qml`: "as are a gallop's four, a lick, a wash, a scratch and a yawn"
 - Held by `margin-cat-chases.qml`: "it sets off after the window he switches to within a third
   of a second"
@@ -635,9 +637,9 @@ top next door as well (the next heading).
   seconds' run"
 - Held by `margin-cat-scenes.qml`: "24 to 128 cells, either way"
 - Owed since 2026-12-14: on nested niri, a switch of windows gone after a third of a
-  second on, and hops, a dash and the string each seen whole on real columns.
+  second on, and hops, a dash and the butterfly each seen whole on real columns.
 - Held by `margin-cat-scenes.qml`: "away, half its wanders go next door, either way"
-- Owed since 2026-12-14: a hop, a dash or the string on the top next door, for "not so
+- Owed since 2026-12-14: a hop, a dash or the butterfly on the top next door, for "not so
   confined"; only a wander goes there, and those three keep to its own window's top.
 
 ### Cuter, Calm, and No Part of Her Stiff
@@ -665,7 +667,7 @@ back or her tail, which the theme's check holds (`modules/theme/pose-rules.nix`,
 the walk's `whole` rule). Where she stops to turn or think she stands on all
 four paws rather than in mid-stride. After the keys she walks however far it
 is, an amble near and a trot far, 60 cells a second at the most, under four of
-her lengths; a gallop is only for what she chases, her string and her dash,
+her lengths; a gallop is only for what she chases, her butterfly and her dash,
 at 120, and its four drawings are held to the same rule as her walk's
 (`every-drawing-of-the-cats-gallop-moves-her`): gathered with her back
 arched, launched with her chest rising and her tail streaming, stretched flat
@@ -699,7 +701,8 @@ no case can: a drawing he turns down is drawn again.
 - Held by `margin-cat-chases.qml`: "her walk is eight drawings in order, each of them drawn"
 - Held by `margin-cat-chases.qml`: "where she stops to turn or think she stands, all four paws
   under her"
-- Held by `margin-cat-chases.qml`: "no higher than the gap leaves clear over her ears"
+- Held by `margin-cat-chases.qml`: "no higher than her leap's drawings leave clear over her
+  ears"
 - Held by `margin-cat-scenes.qml`: "one in three it strolls: off along its window's top, a sit, and
   back"
 - Held by `margin-cat-scenes.qml`: "a stroll runs on as he types, stops typing or leaves the keys"
@@ -762,6 +765,90 @@ stretch, and whether its pace feels right, his eye says on his own screen.
 - Owed since 2026-12-14: on nested niri, the drawings of the unlock's stretch seen in their
   order; the case there reads only that she stretches and then sits, since her report says
   she's stretching and not which drawing she's at.
+
+### What He Saw Wrong in the Finer Cat
+
+Joel, 2026-12-14 ~23:00Z, of the finer cat on his laptop the first evening: "the stretch
+is still a bit off. the yarn rolling to her is weird, having a trailing string that stsays
+the same length makes no sense. the cat looks like it is frowning. there was also something
+that looked like a snake or something? not a fan of that. i would like the yarn to behave
+better. i do think this is an improvement though. please evaluate all of the frames to make
+them as amazing as possible, also ensure every frame transition looks beautiful." And
+~23:10Z: "the cat's jump looks very low and also seems like the cat's geometry is off, like
+it is getting squished down."
+
+Her frown was two things at her size: her brow's stripes met between her eyes, a scowl,
+and her mouth was two lines falling from her nose. The stripes stand apart now, high
+between her ears, and her mouth is a w under her nose with its corners up, in every
+drawing that shows her face; with her eyes shut in a smile they sit a row higher, clear of
+it.
+
+Her jump was low because it didn't rise: on his laptop she's as tall as her gap, the
+screen held her square to its top, and a hop was a change of drawing, to long flat ones,
+which is the squish. Her leap's three drawings keep her whole trunk, tipped nose up as she
+rises, level at the top with her eyes open, nose down as she comes in; they stand low in
+their square, seven rows or more clear over her ears; and in a leap the screen puts her
+square over its top as far as her drawing is clear in it, so none of her is cut. In any
+other drawing it's held to the top as it was. A hop, alone or along
+her window's top, is three cells high, six rows of her, where it was one or two. Her
+crouch is three rows down from standing, where it was five, and her gallop's drawings keep
+her whole trunk too.
+
+The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. No end
+is drawn on the ball now: the shell lays its thread from the edge the ball came out from to
+the ball, so it's as long as the ball has rolled, and winds back up as the ball rolls back.
+The ball turns as a wheel does, an eighth of a turn a drawing, forward as it rolls one way
+and back the other, and lies as it stopped. It still rolls in by itself; if that is what
+read as weird, rather than the thread, his eye says.
+
+The snake was her string, a line lying in waves and drawn thicker that afternoon, which
+made it worse. A string couldn't be drawn to read as one at her size, so what she chases is
+a butterfly: it flies in six cells off the ground, comes down by her paws with its wings
+spread, and each time she runs after it and leaps at it, it's off again from under her
+nose, then away behind the edge. She never pins it; what she catches is her yarn. His
+"chasing string" is kept as the play it named.
+
+The stretch he saw was still the one drawing snapped to; the bow she goes into (A Stretch
+She Goes Into and Comes Out Of) reached his laptop after he said this.
+
+- Held by `margin-cat-games.qml`: "three cells up and back where it sat, never along"
+- Held by `margin-cat-games.qml`: "with no room above its square, it still hops three cells"
+- Held by `margin-cat-games.qml`: "and its leap's drawings are clear that far over its ears,
+  and more"
+- Held by `margin-cat-games.qml`: "in no other drawing is its square put over the screen's
+  top"
+- Held by `margin-cat-chases.qml`: "each rising three cells and landing on the top again"
+- Held by `margin-cat.qml`: "on the top row it rises to three cells over the screen's top and
+  no further"
+- Held by `margin-cat-games.qml`: "its thread is held at the edge it came out from, whichever
+  side that is"
+- Held by `margin-cat-games.qml`: "and no end is drawn on the ball, which stands in the middle
+  of its square"
+- Held by `margin-cat-games.qml`: "it turns as it rolls, through all four of its drawings,
+  never mirrored"
+- Held by `margin-cat-games.qml`: "batted on, it turns back the other way, and lies as it
+  stopped again"
+- Held by `margin-cat-games.qml`: "a click's play takes it up as it lay, its thread held
+  where it was"
+- Held by `margin-cat-chases.qml`: "drawn as a butterfly, its wings beating as it flies and
+  spread as it rests"
+- Held by `margin-cat-chases.qml`: "it flies six cells off the ground, up from where it rested
+  and down to rest"
+- Held by `margin-cat-pets.qml`: "her mouth turns up at its corners, her brow's stripes
+  apart, wherever she faces him"
+- Owed since 2026-12-14: on nested niri, a hop's rise seen on the screen's top row, the
+  thread's length seen to follow the ball, and the butterfly seen off the ground; the Qt
+  cases hold where the scripts put each, not what the screen draws.
+- Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
+  drawings this pass didn't redraw: sitting to standing, a walk's stop, a groom's strokes.
+
+Joel, 2026-12-14 ~23:15Z: "i'm noticing something else, when i use my touchpad to move my
+window over and haven't committed to it yet, the cat stays fixed on the screen instead of
+staying in the window position it was in."
+
+- Owed since 2026-12-14: she rides her window while a touchpad swipe slides it, before the
+  swipe is let go; today she's told where windows are only once niri says where they'll
+  rest.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 
@@ -888,9 +975,8 @@ pair lands, its head nodding, its ear flopping and its tail wagging, so no part
 of it is carried stiff, which the theme's check holds each drawing to
 (`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
 with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn and her string are drawn at her size too, a third bigger
-than they were. Whether the trot looks right now, his eye says on his own
-screen.
+answers. Her yarn is drawn at her size too, a third bigger than it was.
+Whether the trot looks right now, his eye says on his own screen.
 
 - Held by `margin-cat-letters.qml`: "its coming under a second and a half, and it never
   walks in or out"

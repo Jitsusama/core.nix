@@ -1342,7 +1342,7 @@ other holds together, and it takes two holds to keep a third from a
 machine's word. A hold's third is refused at
 once, its own share being looked at before the machine's: `2 asks of
 how MACHINE's take went are with this node or wait on it already for
-this session's hold, as many as one hold has of a room's 4, through
+this session's hold, as many as one hold has of a machine's 4, through
 its worker socket: ask again once one is answered`. A place is given
 back however its ask ends, and an ask refused takes none. A session
 that hangs up while it waits

@@ -18,6 +18,14 @@ const LEAPS_AT_LEAST = 160;
 const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
+// How far over the screen's top a leap may carry her square, in her cells: her leap's three
+// drawings stand low in theirs, seven rows or more clear over her ears (margin-cat-games.qml
+// holds them to it), and the screen puts her as far over its top as a leap's drawing is clear
+// (MarginCat.over). So in a gap no deeper than she is tall, as on his laptop, she
+// still leaves the ground: held to the screen's top she only changed drawings, flat ones
+// (Joel, 2026-12-14: "the cat's jump looks very low and also seems like the cat's geometry
+// is off, like it is getting squished down").
+const ROOM_OVER = 3;
 // The least of a cell a walk set off again still has to go before its first step: a
 // thousandth, so the part of one it carries from the frame before (timed()'s lead) never
 // takes that step for it.
@@ -94,12 +102,13 @@ function goes(way, x, y) {
 }
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
-// never above the screen where both ends are on it, but by the cell every leap leaves the
-// ground by: a cat as tall as its gap, as at a scale of 1, hops with its ears off the top.
+// where both ends are on the screen never more than ROOM_OVER cells above its top, where her
+// leap's drawings are still whole, but by the cell every leap leaves the ground by.
 function leap(way, to, rises, name) {
     const highest = Math.min(way.y, to.y);
     const top = highest - rises * way.at.cell;
-    const held = Math.min(highest - Math.min(rises, 1) * way.at.cell, Math.max(0, top));
+    const held = Math.min(highest - Math.min(rises, 1) * way.at.cell,
+        Math.max(-ROOM_OVER * way.at.cell, top));
     const apex = highest >= 0 ? held : top;
     leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping" });
 }

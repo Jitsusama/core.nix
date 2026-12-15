@@ -323,20 +323,35 @@ impl Env {
         };
         // SAFETY: geteuid only reads the process's own credentials.
         let uid = unsafe { libc::geteuid() };
-        Env::for_os(std::env::consts::OS, var, uid)
+        #[cfg(target_os = "macos")]
+        let temp = crate::macos::account_temp();
+        #[cfg(not(target_os = "macos"))]
+        let temp = None;
+        Env::for_os(std::env::consts::OS, var, uid, temp)
     }
 
     /// The places on `os`, as Rust names it, given the environment `var`
-    /// reads and the account `uid`. A Mac keeps a daemon's state in
-    /// /var/db and what lasts a boot in /var/run, and has no runtime
-    /// directory for an account: its own temporary directory, which
-    /// launchd gives an agent, lasts until the next boot too.
-    pub fn for_os(os: &str, var: impl Fn(&str) -> Option<PathBuf>, uid: u32) -> Env {
+    /// reads, the account `uid` and `temp`, the folder a Mac says it
+    /// keeps for the account's temporary files. A Mac keeps a daemon's
+    /// state in /var/db and what lasts a boot in /var/run, and has no
+    /// runtime directory for an account: its own temporary directory,
+    /// which launchd gives an agent, lasts until the next boot too. It
+    /// is the system's word for that folder before any variable's: a
+    /// shell's may be a harness's own, and a command reading by it looks
+    /// where no daemon writes.
+    pub fn for_os(
+        os: &str,
+        var: impl Fn(&str) -> Option<PathBuf>,
+        uid: u32,
+        temp: Option<PathBuf>,
+    ) -> Env {
         let home = var("HOME").unwrap_or_else(|| PathBuf::from("/"));
         let config = var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
         let state = var("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state"));
         let mac = os == "macos";
-        let runtime = var("XDG_RUNTIME_DIR").unwrap_or_else(|| {
+        // Only a Mac names such a folder, and an empty answer names none.
+        let temp = temp.filter(|folder| mac && !folder.as_os_str().is_empty());
+        let runtime = temp.or_else(|| var("XDG_RUNTIME_DIR")).unwrap_or_else(|| {
             if mac {
                 var("TMPDIR").unwrap_or_else(|| home.join("Library/Caches"))
             } else {

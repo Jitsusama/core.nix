@@ -55,9 +55,10 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// isn't there read no day, and neither did the one a watch on hold
 /// writes, which parses and holds no session: none said of either
 /// would be a figure made up, where the top's AI Spend says "…". Nor
-/// is a file with no cut by session a day read: spend-watch writes
-/// that cut always, empty too, and it is where a cell's figure is
-/// looked for, so without it no cell could have been said to spend.
+/// is a file whose cut by session is no object a day read here,
+/// whatever total it holds for the top: that cut is where a cell's
+/// figure is looked for and spend-watch writes it always, empty too,
+/// so without it none here would say of every cell what nothing read.
 pub(crate) fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
     let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
     match spend.filter(read) {
@@ -974,6 +975,25 @@ mod tests {
     }
 
     #[test]
+    fn every_row_the_contract_writes_serves_its_acts_as_a_list_though_it_has_none() {
+        let written = include_str!("../contract/places.json");
+        let written: Vec<Value> = serde_json::from_str(written).expect("the contract's places");
+        let rows = written.iter().filter(|record| record["kind"] == "row");
+        let (listed, bare): (Vec<&Value>, Vec<&Value>) =
+            rows.partition(|record| record["row"]["acts"].is_array());
+        let bare: Vec<&Value> = bare.iter().map(|record| &record["key"]).collect();
+        assert!(
+            bare.is_empty(),
+            "a row with no act serves an empty list, never no `acts` at all: {bare:?}"
+        );
+        let empty = |record: &&&Value| record["row"]["acts"] == json!([]);
+        assert!(
+            listed.iter().any(|record| empty(&record)),
+            "and the contract writes a row whose list is empty"
+        );
+    }
+
+    #[test]
     fn healths_starts_steps_in_exactly_while_the_row_that_lifts_a_stop_is_under_it() {
         let mut inputs = contract::inputs();
         let mut both = |stopped: Option<bool>| {
@@ -982,7 +1002,8 @@ mod tests {
                 newest: Vec::new(),
             });
             let records = made(&inputs, &["health"]);
-            let under = |record: &Value| record["key"] == "row:health:starts:stopped";
+            // Told as the step finds it: by the row it is under.
+            let under = |record: &Value| record["row"]["parent"] == "row:health:starts";
             let acts = keyed(&records, "row:health:starts")["row"]["acts"].clone();
             (acts, records.iter().any(under))
         };
@@ -1012,6 +1033,8 @@ mod tests {
             "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
         });
         let shapeless = json!({"today": "$0", "findings": []});
+        let null = json!({"today": "$0", "findings": [], "sessionsOver": null});
+        let listed = json!({"today": "$0", "findings": [], "sessionsOver": []});
         let unread = json!([{"said": "\u{2026}"}]);
         let mut inputs = contract::inputs();
         inputs.spend = Some(quiet.clone());
@@ -1028,6 +1051,14 @@ mod tests {
             (
                 Some(shapeless),
                 "nor did a file with no cut by session, where a figure is read",
+            ),
+            (
+                Some(null),
+                "nor one whose cut is null, as an older watch wrote it",
+            ),
+            (
+                Some(listed),
+                "nor one whose cut is a list: only an object is one",
             ),
             (None, "nor did one whose collection isn't there"),
         ];

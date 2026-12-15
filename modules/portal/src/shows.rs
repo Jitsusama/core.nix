@@ -42,6 +42,7 @@ use std::path::PathBuf;
 
 use crate::last::write_whole;
 use crate::node;
+use crate::served::Served;
 use crate::stands::Stands;
 
 /// Where the cell shown is said, and what was last said there.
@@ -58,6 +59,9 @@ pub struct Shows {
     /// That the portal runs and on which cell, said with the focus
     /// or without it.
     stands: Stands,
+    /// How the window stands, said to each program that asks it
+    /// (`served`): nothing until the portal says where.
+    served: Served,
 }
 
 impl Shows {
@@ -80,7 +84,19 @@ impl Shows {
                 .into_iter()
                 .collect(),
             said: None,
+            served: Served::default(),
         }
+    }
+
+    /// Has how the window stands said through `served` from here to
+    /// the portal's end.
+    pub fn serves(&mut self, served: Served) {
+        self.served = served;
+    }
+
+    /// Where the window says how it stands.
+    pub fn served(&mut self) -> &mut Served {
+        &mut self.served
     }
 
     /// Names a file by the cell he named as the portal began, in
