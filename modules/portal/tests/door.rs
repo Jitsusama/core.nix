@@ -106,6 +106,41 @@ fn its_line_asks_the_door_of_the_process_named_and_ends_as_that_door_answers() {
     );
 }
 
+#[test]
+fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
+    let home = Folder::new();
+    let doors = home.0.join("portal/door");
+    std::fs::create_dir_all(&doors).expect("a folder for the door");
+    let door = UnixListener::bind(doors.join("4242")).expect("a door to stand in at");
+    // A door whose window is too slow to say what came of the ask.
+    let slow = "unanswered: its window didn't answer in time\n";
+    let answering = std::thread::spawn(move || {
+        let (caller, _) = door.accept().expect("a caller");
+        let mut line = String::new();
+        let mut lines = BufReader::new(&caller);
+        lines.read_line(&mut line).expect("its line");
+        (&caller).write_all(slow.as_bytes()).expect("it is answered");
+        line
+    });
+    let (_, code, said) = asks(&home.0, &["--to", "4242", "GATE01"], None);
+    assert_eq!(code, Some(69), "a slow window ended otherwise: {said}");
+    let unsaid = "the portal of process 4242 didn't say whether it shows GATE01";
+    assert!(said.contains(unsaid), "a slow window said: {said}");
+    let why = "its window didn't answer in time";
+    assert!(said.contains(why), "a slow window's why: {said}");
+    let none = "no portal of process 4242 answered";
+    assert!(!said.contains(none), "a door that answered said: {said}");
+    let line = answering.join().expect("the door answered");
+    assert_eq!(line, "show GATE01\n", "what it was asked");
+    // An address past 64 letters names no one cell, so no door is
+    // asked: none is at this number, and it isn't said as silent.
+    let long = "a".repeat(65);
+    let (_, code, said) = asks(&home.0, &["--to", "4243", &long], None);
+    assert_eq!(code, Some(64), "65 letters ended otherwise: {said}");
+    let takes = "one cell's address";
+    assert!(said.contains(takes), "65 letters said: {said}");
+}
+
 /// Starts `portal gate` on a pseudo-terminal, in `home` and against
 /// the node at `socket`, with what it says of itself sent to the
 /// socket `journal` under its runtime folder, as Joel runs it.

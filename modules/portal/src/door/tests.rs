@@ -118,6 +118,15 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
     let (said, told) = said_to(&[b'a'; MOST + 1], PATIENCE);
     assert_eq!(said, "refused: its line is too long\n", "a long line");
     assert_eq!(told, [], "the window was told of a long line");
+    // An address is 64 letters at the most, and one of so many
+    // is asked of the window.
+    let long = format!("show {}\n", "a".repeat(65));
+    let (said, told) = said_to(long.as_bytes(), PATIENCE);
+    assert_eq!(said, takes, "what an address of 65 letters is answered");
+    assert_eq!(told, [], "the window was told of an address of 65");
+    let most = format!("show {}\n", "a".repeat(64));
+    let (said, told) = said_to(most.as_bytes(), PATIENCE);
+    assert_eq!(told.len(), 1, "an address of 64 letters: {said}");
     // The line a caller is held to is taken.
     let (said, told) = said_to(b"show GATE01\n", PATIENCE);
     assert_eq!(said, "shown\n", "the line it takes");
@@ -167,6 +176,23 @@ fn an_end_that_says_nothing_is_given_up_on_in_the_time_it_is_given() {
     ours.read_to_string(&mut said).expect("an answer");
     let slow = "unanswered: its window didn't answer in time\n";
     assert_eq!(said, slow, "what a window too slow is said as");
+}
+
+#[test]
+fn a_window_that_lets_an_ask_go_is_said_so_at_once_and_not_as_slow() {
+    let (mut ours, theirs) = UnixStream::pair().expect("two ends");
+    // A window that is ending hears nothing more, and what it was
+    // told goes with nothing said of it.
+    let lets_go = |asked: Asked| drop(asked);
+    ours.write_all(b"show GATE01\n").expect("the line is taken");
+    let began = Instant::now();
+    answer(theirs, &lets_go, PATIENCE);
+    let took = began.elapsed();
+    assert!(took < PATIENCE, "an ask let go held the door {took:?}");
+    let mut said = String::new();
+    ours.read_to_string(&mut said).expect("an answer");
+    let gone = "unanswered: its window let the ask go unheard; ask it again, or ask another\n";
+    assert_eq!(said, gone, "what an ask let go is said as");
 }
 
 #[test]

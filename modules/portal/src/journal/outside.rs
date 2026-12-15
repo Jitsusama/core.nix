@@ -72,6 +72,19 @@ mod tests {
         for field in [by.as_str(), "PORTAL_ASKED_CAME=refused\n"] {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
+        // One heard too late refused nothing: its caller was told
+        // the window didn't answer, and the journal says the same.
+        let late = Refusal {
+            code: Code::TooLate,
+            words: "its window heard too late to answer".to_owned(),
+        };
+        journal.outside("MIRROR", None, Some(&late));
+        let entry = next(&heard).expect("an entry for one heard late");
+        let unanswered = "MESSAGE=asked from outside by a process the door didn't name to show \
+            MIRROR: unanswered, its window heard too late to answer\n";
+        assert!(entry.starts_with(unanswered), "what it says: {entry}");
+        let came = "PORTAL_ASKED_CAME=unanswered\n";
+        assert!(entry.contains(came), "{came:?} unsaid: {entry}");
         gone(&folder);
     }
 }
