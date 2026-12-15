@@ -94,3 +94,60 @@ fn a_host_another_could_speak_through_is_told_whole_what_lets_it() {
         "the reason whole, where the kernel says nothing of who may trace"
     );
 }
+
+// A host's word is taken only where each thing its proof reads says
+// it holds the session: the owners this node proves, and a claim of
+// that very session, process and start. Any one of them amiss is no
+// host, in the same words.
+#[test]
+fn a_host_is_refused_as_no_host_by_each_thing_its_proof_reads() {
+    let procs = a_host_and_its_spawners();
+    let kernel = folder(procs.path());
+    let its = [("s-one".to_owned(), 78)];
+    let anothers = [("s-one".to_owned(), 79)];
+    let said = |owners: &[(String, i32)], claims: &[Claim]| {
+        Spawners::default().register(
+            (Some(78), Some(1)),
+            (82, 82),
+            "s-one",
+            &kernel,
+            owners,
+            claims,
+        )
+    };
+    assert_eq!(
+        said(&its, &[claim("s-one", 78, Some(1), Some("work"))]),
+        Ok(()),
+        "taken, where the owners and a claim say process 78, started at 1, holds s-one"
+    );
+    let no_host =
+        Err("process 78 is no pi host proving the session, so it can't say its spawner".to_owned());
+    for (owners, claimed, amiss) in [
+        (
+            &anothers,
+            claim("s-one", 78, Some(1), Some("work")),
+            "the owners say the session is process 79's",
+        ),
+        (
+            &its,
+            claim("s-one", 78, Some(2), Some("work")),
+            "the claim says another start",
+        ),
+        (
+            &its,
+            claim("s-one", 79, Some(1), Some("work")),
+            "the claim names another process",
+        ),
+        (
+            &its,
+            claim("s-two", 78, Some(1), Some("work")),
+            "the only claim is of another session",
+        ),
+    ] {
+        assert_eq!(
+            said(owners, &[claimed]),
+            no_host,
+            "refused whole as no host, where {amiss}"
+        );
+    }
+}
