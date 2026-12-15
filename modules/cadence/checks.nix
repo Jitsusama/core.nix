@@ -1205,7 +1205,11 @@ onLinux {
   # The two words that end what a machine is said stopped by while it
   # runs still are copied from mycelium, which cadence doesn't build
   # against: a machine stopped on any other word is off and unjudged, so
-  # one reworded there would read as no machine crowded.
+  # one reworded there would read as no machine crowded. It holds this
+  # tree's two sides to each other and no more: the words a machine
+  # holds a node off by are written by that machine's build, so from a
+  # rewording until every machine runs it, one on the older build reads
+  # as off here, which no check of one tree can see (round 000446, F17).
   cadence-knows-a-machine-that-runs-still =
     pkgs.runCommand "cadence-knows-a-machine-that-runs-still" { }
       ''

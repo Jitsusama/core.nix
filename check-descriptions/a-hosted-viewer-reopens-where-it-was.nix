@@ -38,5 +38,12 @@
   whatever road it came: one whose record says nothing here may begin it, or says a return
   with no verdict, is asked no start and joined by no window, one only his press begins is
   asked none in a boot's own walk and begun through the node at his press, and one whose
-  row names a hold is asked none and joins that hold
+  row names a hold is asked none and joins that hold; and his press where an Ostiole is
+  installed asks the sessions' terminal for no window, of one held here in no window, one
+  parked, one to begin, one pi's host serves or one another machine holds, opens one ostiole
+  for them all in a terminal of its own, begins through the node only the one that doesn't
+  run, asks no place for the window of the one it wakes, and still tells each to carry on,
+  and one parked that no hold keeps is asked its wake alone and, refused, begun through the
+  node where it left off, a place kept as either sleeper went to sleep is marked unasked,
+  and one asleep in pi's host, which only a view wakes, is asked nothing and begun by none
 ''

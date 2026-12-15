@@ -522,11 +522,32 @@ Programs run beside the repository rather than built into the command:
   build that made some of a half's programs and held others fresh
   passes; and a head that moves no file of the crate over the last
   one built in that tree and target, a second run of one head among
-  them, builds nothing and is red, its line saying how to ask again;
+  them, builds nothing and is said red by that line, then asked
+  again from nothing where its target folder was kept, as below;
   and a program named to cargo as its compiler that builds nothing
   has cargo say the line all the same, which the log's line of that
   name alone shows, a compiler named in a cargo config file not
   even so.
+  A half that is red over a target folder kept from an earlier
+  run, one that held anything as the half began, is asked once more
+  from nothing: the folder is emptied, a line that opens `ANEW`
+  says so and where what each step had said by then is kept, and
+  the half is red only where the second asking is, so a red a kept
+  folder made is never the run's. A green over a kept folder
+  stands as it is. A log that ends `rc=0` may so hold the first
+  asking's red lines above the `ANEW` line, an `IS RED` among them,
+  which judge nothing: who reads a log reads the lines after it.
+  Each line of a build's end closes `kept` or `from-nothing`, after
+  its seconds and its time, as the folder was when the half began:
+  the seconds of the two are not one measure.
+  Red-first builds in a folder of its own, never a half's. Known
+  wrong: red-first's own red over the folder it keeps is not asked
+  again; a kept folder that can't be emptied leaves the red
+  standing, in a line that opens `NOT ANEW`, says it is one over a
+  kept folder and ends on what to do; a half red by its own head
+  takes its time twice over a kept folder; and nothing reads
+  whether a green over a kept folder is the folder's, which the
+  checks before a merge stand against.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
@@ -624,8 +645,10 @@ Programs run beside the repository rather than built into the command:
   nothing of the tree, of a program named to cargo as its compiler
   and of a value, an address or a word of git's or cargo's said in
   the log that holds a line of its own or a byte that is no plain
-  one, the stand-in cargo saying at a build what a case orders in
-  place of the crate compiled and keeping each such name it held,
+  one, and of a half that is red or green over a kept target
+  folder, the stand-in cargo saying at a build what a case orders in
+  place of the crate compiled, keeping each such name it held and
+  taking an order laid in the target folder ahead of the case's,
   run beside them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that

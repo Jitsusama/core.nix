@@ -48,4 +48,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   };
 
   tests = ./switch-paces-a-running-node-vm-test.py;
+  # What this shares with the other test of a switch under a running node,
+  # a module of the driver's Python only those two are given, so a change
+  # to it moves no other VM test.
+  extraPythonPackages = python: [ (pkgs.callPackage ./switched-node.nix { } python) ];
 }

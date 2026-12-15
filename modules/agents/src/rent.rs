@@ -116,6 +116,14 @@ impl<'a> Rent<'a> {
         })
     }
 
+    /// Whether the cloud lists a machine as `name` at all, its figures
+    /// reading or not: one listed is rented, whatever else is known of
+    /// it.
+    #[must_use]
+    pub fn lists(&self, name: &str) -> bool {
+        self.0["machines"].get(name).is_some()
+    }
+
     /// What the disks no machine uses cost an hour, in dollars.
     #[must_use]
     pub fn loose(&self) -> Option<f64> {
@@ -132,6 +140,16 @@ impl<'a> Rent<'a> {
 /// The rent `spend` holds, spend-watch's collection, where it holds any.
 fn held(spend: Option<&Value>) -> Option<&Value> {
     spend?.get("rent").filter(|rent| rent.is_object())
+}
+
+/// The machines the rent `spend` holds lists, whether or not it is a
+/// reading of now: one it last listed was rented, and stays so in
+/// Idle's eyes while its figures can't be read.
+#[must_use]
+pub fn listed(spend: Option<&Value>) -> Vec<&str> {
+    let machines = held(spend).and_then(|rent| rent["machines"].as_object());
+    let names = machines.into_iter().flatten();
+    names.map(|(name, _)| name.as_str()).collect()
 }
 
 /// Whether `spend` is the collection a spend-watch on hold writes: it

@@ -9,7 +9,8 @@
   begins, counted once the node's look has begun the one session only it knows of; the two
   that ran in a fence are begun by no boot, their node leaving each to a hand and the shell
   saying why of each, and his Reopen Them All then brings the fenced one back once, under
-  the fence, in a window, told to carry on, and still not the one whose list and node name
+  the fence, with no window, told to carry on, one ostiole opened on a cell it picks, and not
+  the one whose list and node name
   two fences, said again; after a boot whose agents daemon kept no
   places the node's look begins each with no window, each is a row of Agents, and Go To on it
   opens no window of its own, one ostiole standing on the one pressed last, and begins none

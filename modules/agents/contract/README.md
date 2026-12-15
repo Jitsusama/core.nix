@@ -84,8 +84,10 @@ launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
 changes hue for it and no count is zeroed; only Health's checks of what
-the node says, Cells, Machines, Queue, Receptors and Carried, read "…",
-since they judge now. Every place's headline says it,
+the node says, Cells, Machines, Queue, Receptors, Starts and Carried,
+read "…", since they judge now: a stop last heard is not a stop known,
+so Starts has no step then and no row under it, and says the stop
+again once the node answers. Every place's headline says it,
 a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
 leads its `side` with the same two items, its line as it last stood.
 
@@ -148,8 +150,14 @@ can't be reopened how many can and why not the rest, as today's says it
 ("1 of 2", then "1 folder gone" in `alert`). It serves no act,
 since the daemon opens no window: it holds `held.act`, the act's id
 (`verb:agents:to-reopen:all`), and `held.count`, and the shell reopens
-from the `reopen:agents:*` records served beside, as it does today. It
-is gone when none wait, and the fold's own place never has it.
+from the `reopen:agents:*` records served beside, as it does today. With
+an Ostiole installed that press opens no window on any of them: each
+comes back held with none and is told to carry on, one ostiole is opened
+or raised for them all as he presses, a session another machine holds is
+said `joined` with no window on it, and the shell asks `put-off` as its
+walk ends, since none it reached has a window to end its offer by. A
+row's own Reopen still opens that session's window. The row is gone when
+none wait, and the fold's own place never has it.
 
 **A place's name says its thing.** A page or a list is asked by watching
 its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
@@ -284,8 +292,11 @@ and its folder's name), the door finds no row of Code's.
   where its page's Today says one, read by one function, and ends
   with nothing where that says "none" or "…", so a file with no cut
   by session, or a hold's, says no amount on a row either. Its
-  drawer's Spent Today reads the day's book by a rule of its own
-  still, and says an amount over such a file. In the costliest lens
+  drawer's Spent Today is read by that function too: the amount its
+  page's Today says, what went on its councils and fleets beside it,
+  and no fact at all where that Today says no amount; an ended cell's
+  drawer says it though its row doesn't. What rebuilding its context
+  cost is said in the drawer only of a day read. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -922,10 +933,16 @@ name, one out of reach or stopped too, whose disks are paid for either
 way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
-list, or any machine there is one rent lists as stopped, the sum would
-be short of it and is not said, and "…" stands in the amount's place,
-so a sum withheld is not taken for none to say; where rent is no
-reading at all, or the sum comes to nothing, nothing stands there. No
+list, or any machine there is one rent lists as stopped or with a rate
+that doesn't read, the sum would be short of it and is not said, and
+"…" stands in the amount's place, so a sum withheld is not taken for
+none to say; it does too where rent is held and is no reading of now
+and a lent machine, or one that rent last listed, is in the fold. That mark gives way first when the
+row is short of room (`keep` 0, the count's 2 and the cores' 1), since
+alone it would read as the fold unread. Where no rent is held, or none
+there is lent or was listed while rent is unread, or the sum comes to
+nothing,
+nothing stands there. No
 machine in the fold is one the node
 says is out of reach, stopped or released, so of one the last sample
 found stopped the two disagree, and which is the older word is not
@@ -1047,15 +1064,18 @@ and that is the place the top's Start opens, Carried the
 agents' own, since what is carried is a cell, and Budgets, Spec and
 Asked For their places' (`agents:budgets`, `agents:spec`,
 `agents:asked-for`). Machines is judged by `system status`'s own
-code over the node's machines. It, Queue, Cells and Carried are unread
-while the node's watch of its machines is away, or has said no machine
-yet, and Queue while no machine's queue is read: what a node last said
-is no reading of now, and neither is the empty list of one that has
-yet to answer, which would say none stuck and none today. Cells is
-worth a look while a cell is
-stuck. Queue sums the heavy work the reached machines have in hand and
-is worth a look while work waits on a machine short of memory. Starts is
-worth a look while Joel has them stopped. Carried is bad while a carry
+code over the node's machines. It and Queue are unread while the
+node's watch of its machines is away, or has said no machine yet, and
+Queue while no machine's queue is read. Cells and Carried are each
+read by the watch its own list comes from, the node's of its sessions
+and of its carries: unread until that watch has answered with its
+records, while it is away, and while the machines' watch is. What a
+node last said is no reading of now, and neither is the empty list of
+a watch yet to answer, which would say none stuck and none today.
+Cells is worth a look while a cell is stuck. Queue sums the heavy work
+the reached machines have in hand and is worth a look while work waits
+on a machine short of memory. Starts is worth a look while Joel has
+them stopped. Carried is bad while a carry
 was refused or is stuck, and worth a look while one has been on its way
 over ten minutes.
 
@@ -1221,7 +1241,8 @@ said on its own row.
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, or a
+Machines is unread, the node away or yet to say a machine, or Cells or
+Carried is, its own watch yet to answer, or a
 cadence on this machine hasn't said both its headlines, or a source of
 Asked For is here and unread, and no check is ill, it says "…":
 nothing ill is then not all well, and the top's row wears Health's

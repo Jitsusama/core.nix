@@ -1046,7 +1046,7 @@ impl Modes {
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
         self.rows = false;
-        self.note = None;
+        (self.note, self.went) = (None, None);
         self.counts = false;
         self.unled();
     }
