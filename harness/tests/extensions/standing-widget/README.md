@@ -22,3 +22,6 @@ tool: said after the answer to a call that says a landing and at no
 other, only where a count moved, kept as a line of the machine's
 record and an entry of the session's log, and written to the record
 again by a session that starts where it holds no line of its last.
+`reading-whose-line.test.ts` shows that reading is nobody's line on
+the roads a log is read some other way: a pi host's held log, a
+client's words over RPC and compaction of the answer that held it.
