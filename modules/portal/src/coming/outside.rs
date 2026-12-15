@@ -30,15 +30,16 @@ pub(super) fn heard(asked: Outside, _says: &mut impl FnMut(&str), _tells: &impl 
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::sync::mpsc::{self, TryRecvError};
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     use daemon_serve::watch::Held;
     use serde_json::json;
 
     use super::super::tests::{cell, untold};
-    use super::super::{Wait, held};
-    use crate::door::{Asked, Came, Outside, Refusal};
+    use super::super::{Said, Wait, held};
+    use crate::door::{Asked, Came, Code, Line, Outside, PATIENCE, Refusal, TOO_LATE};
     use crate::node::Heard;
     use crate::window::Told;
 
@@ -121,6 +122,102 @@ mod tests {
         let ended = held(named, nothing, &told, |_: &str| {}, || {}, untold(), |_| {});
         assert!(ended.is_ok(), "its cell came and the wait went on");
         assert_eq!(answered.try_recv(), LET_GO, "what its caller was told");
+    }
+
+    /// A line a caller asks of it from outside, with where its
+    /// answer is waited for, asked at the moment `at`.
+    fn line(words: &str, at: Instant) -> (Outside, mpsc::Receiver<Result<(), Refusal>>) {
+        let (answer, answered) = mpsc::channel();
+        let line = Line {
+            words: words.to_owned(),
+            by: Some(7),
+            at,
+            answer,
+        };
+        (Outside::Say(line), answered)
+    }
+
+    /// What a wait for the gate said and told once it was told
+    /// each of `asked` from outside and then that its cell came.
+    fn waited_through(asked: Vec<Outside>) -> (Vec<String>, Vec<Said>) {
+        let (tell, told) = mpsc::channel();
+        let gate = cell("GATE01", "π - Gate on a Room - core.nix");
+        let came = Told::Node(Heard::Answer(json!({"changed": [gate]})));
+        let asked = asked.into_iter().map(Told::Outside);
+        for heard in asked.chain([came]) {
+            tell.send(heard).expect("it's heard");
+        }
+        let said = RefCell::new(Vec::new());
+        let says = |words: &str| said.borrow_mut().push(words.to_owned());
+        let telling = RefCell::new(Vec::new());
+        let tells = |did: Said| telling.borrow_mut().push(did);
+        let nothing = || Ok(Held::default());
+        let named = (true, Some("GATE01"));
+        let ended = held(named, nothing, &told, says, || {}, untold(), tells);
+        assert!(ended.is_ok(), "its cell came and the wait went on");
+        (said.into_inner(), telling.into_inner())
+    }
+
+    /// What a wait for the gate says it waits on.
+    const WAITS: &str = "no cell answers to GATE01 yet: waiting for it · Ctrl+C leaves";
+
+    /// The press a line was made for raised an ostiole that waits
+    /// for a cell that never comes: it has no row, so it says the
+    /// line where it says what it waits on, after the mark a row
+    /// says before one, and goes on waiting.
+    #[test]
+    fn a_line_asked_of_a_wait_is_said_where_it_says_what_it_waits_on() {
+        let (asked, answered) = line("the session you reopened ended at once", Instant::now());
+        let (said, told) = waited_through(vec![asked]);
+        let marked = "said from outside · the session you reopened ended at once";
+        assert_eq!(said, [WAITS, marked], "what the wait said");
+        assert_eq!(answered.try_recv(), Ok(Ok(())), "what its caller was told");
+        let line = Said::Line {
+            by: Some(7),
+            said: Some(marked.to_owned()),
+        };
+        assert_eq!(told, [line], "what it told of the line");
+    }
+
+    /// One heard only once its caller was told nothing answered is
+    /// said nowhere, and told as unsaid.
+    #[test]
+    fn a_line_a_wait_hears_too_late_is_said_nowhere_and_its_caller_is_told_so() {
+        let long = PATIENCE + Duration::from_secs(1);
+        // A machine up less long than that has no instant so far back.
+        let Some(since) = Instant::now().checked_sub(long) else {
+            return;
+        };
+        let (asked, answered) = line("a line heard late", since);
+        let (said, told) = waited_through(vec![asked]);
+        assert_eq!(said, [WAITS], "what the wait said");
+        let code = Code::TooLate;
+        let words = TOO_LATE.to_owned();
+        let late = Ok(Err(Refusal { code, words }));
+        assert_eq!(answered.try_recv(), late, "what its caller was told");
+        let unsaid = Said::Line {
+            by: Some(7),
+            said: None,
+        };
+        assert_eq!(told, [unsaid], "what it told of the line");
+    }
+
+    /// A line is the wait's own thread's while the wait lasts and
+    /// its window's after: either way it is handed on, unanswered.
+    #[test]
+    fn a_line_is_handed_on_whether_or_not_the_wait_lasts() {
+        let over = Wait::begun(true, Some("GATE01"));
+        over.over();
+        for wait in [Wait::begun(true, Some("GATE01")), over] {
+            let (asked, answered) = line("a line", Instant::now());
+            let handed = wait.takes(asked);
+            assert!(
+                matches!(handed, Some(Outside::Say(_))),
+                "it wasn't handed on"
+            );
+            let unsaid = Err(TryRecvError::Empty);
+            assert_eq!(answered.try_recv(), unsaid, "the wait answered it");
+        }
     }
 
     /// A show among what is asked from outside is the wait's to

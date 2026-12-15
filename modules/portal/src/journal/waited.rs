@@ -23,6 +23,7 @@ impl Journal {
                 unsaid,
             } => (address, *by, *opening, *unsaid),
             Said::Left(count) => return self.left(*count),
+            Said::Line { .. } => return,
         };
         let more = match unsaid {
             0 => String::new(),
@@ -111,6 +112,40 @@ mod tests {
         let entry = next(&heard).expect("an entry that counts one unsaid");
         let counted = "to come; 1 more like it went unsaid since the last\n";
         assert!(entry.contains(counted), "what it says: {entry}");
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_line_asked_of_a_wait_is_an_entry_that_holds_what_it_said_or_that_it_said_nothing() {
+        let (heard, journal, folder) = listening("wait-said");
+        let asked = "MESSAGE=asked from outside by a process the door didn't name to say a line";
+        let line = "said from outside \u{b7} the session you reopened ended at once";
+        let said = Some(line.to_owned());
+        journal.waited(Some("GATE01"), &Said::Line { by: None, said });
+        let entry = next(&heard).expect("an entry for a line it said");
+        // No window was there to journal the line as its row's note,
+        // so this entry is the one place the words are kept.
+        let whole =
+            format!("{asked}: said, where this ostiole says what it still waits for: {line}\n");
+        assert!(entry.starts_with(&whole), "one it said: {entry}");
+        let kept = format!("\nPORTAL_SAID={line}\n");
+        for field in ["\nPORTAL_SAY_CAME=said\n", kept.as_str()] {
+            assert!(entry.contains(field), "{field:?} unsaid: {entry}");
+        }
+        journal.waited(
+            None,
+            &Said::Line {
+                by: None,
+                said: None,
+            },
+        );
+        let entry = next(&heard).expect("an entry for a line heard late");
+        let late = format!("{asked}: unanswered, its window heard too late to answer\n");
+        assert!(entry.starts_with(&late), "one heard late: {entry}");
+        assert!(
+            !entry.contains("PORTAL_SAID"),
+            "words it never said: {entry}"
+        );
         gone(&folder);
     }
 
