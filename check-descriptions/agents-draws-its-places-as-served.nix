@@ -5,7 +5,11 @@
   nothing else watched; a part of the launcher's own stands as the row Agents lends, saying what
   the daemon serves of it, and one the launcher holds no row for steps nowhere, a line whose
   Return holds still where the step was its only act; a place is
-  watched only once its step is held, and its rows fill the step as they come; a cell's Return
+  watched once its step is held, and its rows fill the step as they come, or ahead of the step
+  once the selection has rested on its row, asked for once, never for a row only passed nor
+  while the launcher is shut, holding records that make no row and tell no change, so the
+  step finds its rows as it's taken, a row long unread saying its mark at once, and the places
+  kept for it are the eight held lately and no more; a cell's Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which

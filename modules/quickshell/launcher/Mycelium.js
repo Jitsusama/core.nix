@@ -295,6 +295,21 @@ function opened(rows) {
     return places;
 }
 
+// The place a row's Return steps to, which is watched ahead of that step
+// while the selection rests on the row (MyceliumPlaces.qml's `ahead`): what
+// the row `watches`, and "" for one that steps nowhere or whose Return is an
+// act of its own, as a cell's is. Return never opens such a row's page, and
+// each cell rested on would ask the daemon for a whole page nobody stepped to.
+function rested(row) {
+    return row?.returnsFirst === true ? "" : String(row?.watches ?? "");
+}
+
+// The places watched: those the steps hold, in the order held, then the one
+// rested on where no step holds it.
+function watchedWith(wanted, ahead) {
+    return ahead === "" || wanted.includes(ahead) ? wanted : wanted.concat([ahead]);
+}
+
 // What a `mycelium:` link asks Agents to open, from what follows its
 // scheme: the top for nothing, a part of the top by its name, a cell's
 // page, or a quest or a budget of the launcher's own. `{ place }` as a
