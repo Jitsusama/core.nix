@@ -378,7 +378,7 @@ Scope {
         if (active)
             return;
         for (const store of [made, madeOf, madeFrom, drawers, ticking, clocked, repeats, lending,
-            typedHeld, owedAhead]) {
+            typedHeld, owedAhead, sideWaiting, firstRead.figured, firstRead.last]) {
             for (const key of Object.keys(store))
                 delete store[key];
         }
@@ -395,7 +395,7 @@ Scope {
     // told with only its order moved keeps what was made of it and only moves. Its lists come
     // through the signal converted, so they're copied by index.
     function took(changed, gone) {
-        FirstRead.heard(firstRead, Date.now());
+        FirstRead.heard(firstRead, KeyTimes.now());
         // Its two parts are noted inside the line's hearing (Daemon's
         // noting): its rows placed again, then every reader of them told.
         // Only over its own connection, whose lines are named by this
@@ -554,8 +554,13 @@ Scope {
     function rowAt(key) {
         if (!(key in made)) {
             const row = served(key);
+            // Said while the list's own row of the key is made, and put back after, since
+            // a place's `make` may ask for another row inside it (sideDrawn).
+            const outer = listing.key;
+            listing.key = key;
             const lent = row ? lentOf(row, key) : null;
             made[key] = lent ?? (row && row.lentOnly !== true ? ready.make(row, key) : null);
+            listing.key = outer;
             if (made[key])
                 madeOf[made[key].key] = key;
             madeFrom[key] = row;
@@ -1442,26 +1447,27 @@ Scope {
     // by key. Plain objects, so a row made notifies nothing by writing them.
     readonly property var firstRead: FirstRead.unwatched()
     readonly property var sideWaiting: ({})
-    // Whether an unread side waits at all: a check that reads the mark the moment it's
-    // served switches it off.
-    property bool firstReadWaits: true
+    // The key whose row the list is making now (rowAt), null outside it.
+    readonly property var listing: ({ key: null })
     onLiveChanged: {
         if (live)
             FirstRead.begun(firstRead);
     }
-    // The side the row of `key` draws, `{ items, waits }`: its served items, but for a row of
-    // the watch's own saying only that its figure isn't read, which keeps what it last drew
+    // The side the row of `key` draws, `{ items, waits }`: its served items, but for a row
+    // the list makes saying only that its figure isn't read, which keeps what it last drew
     // for a moment after the watch's first answer (FirstRead.js) and is made again once that
-    // has passed. A row found by typing, or one an act becomes, is drawn as served: no
-    // telling of the watch would make it again. The watch's own is told by its side being
-    // the one the watch holds, which a place's copy of the row with other acts still is
-    // (MyceliumPlaces.qml's made). `waits` tells the launcher's walk a row whose side is
-    // withheld from one saying nothing (Catalogue.js's acts).
+    // has passed. Only the list's own row waits, whatever a place's `make` makes of it
+    // (MyceliumPlaces.qml's made): a row found by typing, one an act becomes and a page a
+    // place makes of a row and keeps itself are drawn as served, since the wait's end
+    // makes only the list's rows again. The wait is read on the launcher's monotonic clock
+    // (KeyTimes), so a clock set back holds no figure for the length of its step. `waits`
+    // tells the launcher's walk a row whose side is withheld from one saying nothing
+    // (Catalogue.js's acts).
     function sideDrawn(row, key) {
         const items = itemsOf(row);
-        if (!firstReadWaits || Ready.rowOf(held[key])?.side !== row?.side)
+        if (listing.key !== key)
             return { items: items, waits: false };
-        const side = FirstRead.drawn(firstRead, key, items, Date.now());
+        const side = FirstRead.drawn(firstRead, key, items, KeyTimes.now());
         if (side.wait > 0) {
             sideWaiting[key] = true;
             Qt.callLater(ready.sideWaitBegun, side.wait);
@@ -1478,14 +1484,18 @@ Scope {
         sideWaited.start();
     }
     // One wait for every row of the watch, since each runs from its first answer: the rows
-    // still waiting are made again, their figure not come, to say the mark.
+    // still waiting are made again, their figure not come, to say the mark. They're told
+    // as a change is, since what they draw has changed: a place that lists again only as
+    // it hears one, as a place a step holds does (MyceliumPlaces.qml's `moved`), kept the
+    // figure withheld until the daemon next told it (a council, 2026-12-15).
     Timer {
         id: sideWaited
         onTriggered: {
             const keys = Object.keys(ready.sideWaiting);
             for (const key of keys)
                 delete ready.sideWaiting[key];
-            ready.letGo(keys);
+            if (ready.letGo(keys) > 0)
+                ready.heard(keys, []);
         }
     }
 

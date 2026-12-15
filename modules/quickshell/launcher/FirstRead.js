@@ -25,7 +25,8 @@ const WAITS = 120;
 // A place's rows as nothing has watched them yet: `from` is when the
 // watch now standing first answered, null until it has; `figured` the rows
 // that have drawn a side of this watch's that wasn't the mark, by key; and
-// `last` the side each row last drew, by key, whatever watch it was of.
+// `last` the side each row last drew, by key, whatever watch it was of,
+// kept only for a row that drew one.
 function unwatched() {
     return { from: null, figured: {}, last: {} };
 }
@@ -38,8 +39,8 @@ function begun(rows) {
     rows.figured = {};
 }
 
-// An answer of the watch heard at `now`: the first is what the wait runs
-// from.
+// An answer of the watch heard at `now`, a time on a clock that only goes
+// forward: the first is what the wait runs from.
 function heard(rows, now) {
     if (rows.from === null) {
         rows.from = now;
@@ -64,7 +65,11 @@ function drawn(rows, key, items, now) {
     if (rows.from !== null && !unread(items)) {
         rows.figured[key] = true;
     }
-    rows.last[key] = items;
+    if (items.length > 0) {
+        rows.last[key] = items;
+    } else {
+        delete rows.last[key];
+    }
     return { items, wait: 0 };
 }
 
