@@ -2812,14 +2812,23 @@ or launchd, and [`home.nix`][2] the account's.
   found the step out had to run on, once in all. With either
   reached between them, the
   guard is at work, and two beats that each met an asking are
-  no run. Other looks
-  the step's thread makes are held by nothing, among them:
+  no run. The other looks a step makes as it notes its disks
+  are held as out too, each said as a lookup of what it asks:
   whether the disk of a folder that failed its lookup is
-  mounted where it was, where a disk first watched is mounted
-  and which image backs it, the store's disk asked again for
+  mounted where it was, asked of that place; where a disk
+  first watched is mounted, each directory above its folder
+  an asking of its own, the last of them on another disk; and
+  which image backs it and where its links lead, one asking
+  of the folder, which no case sees made. A look above that
+  fails is said as failed. Other looks the step's thread
+  makes are held by nothing: the store's disk asked again for
   its garbage, the disk of each path the machine's guard says
-  it collects on, and the disks of a pass's own folder and of
-  the guard's state as its pacer is made.
+  it collects on, the disk of a path a user's guard asks a
+  pass on, the disk of each path asked before its survey, the
+  disk of each root the hourly marks walk, a survey's own
+  looks of the folders it sizes, the disks of a pass's own
+  folder and of the guard's state as its pacer is made, and
+  the disk of each file a writer has open.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
