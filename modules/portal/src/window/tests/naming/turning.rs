@@ -42,6 +42,43 @@ fn a_buffer_turned_to_that_can_t_be_joined_is_turned_on_from_until_none_is_left(
     assert_eq!(opened.asked(), [""; 0], "one refused was asked for again");
 }
 
+// Why a buffer couldn't be opened was said in a note the turn's
+// own took the place of before a frame drew it, so the journal
+// and `:messages`, which keep what is drawn, never held it: the
+// turn's note keeps it, after what he can do.
+#[test]
+fn a_turn_s_note_keeps_why_the_buffer_before_it_couldn_t_be_opened() {
+    let (heard, journal, folder) = crate::journal::tests::listening("turned-on");
+    let mut opened = turning_to_the_gate();
+    opened.window.journal = journal;
+    let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+    let what = "no session is held for GATE01 at the socket its machine named";
+    let why = "its machine let the session go";
+    let refused = Failure::new(Exit::NotFound, what).because(why);
+    let refused = Told::Reach(Answered::Words(Box::new(gate), Err(refused)));
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a buffer refused ended the window");
+    let cant = "can't open Gate on a Room";
+    let opening = "opening lanes Are Woven";
+    let closes = "Esc closes the window";
+    notes(&opened, &[cant, opening, closes, what, why]);
+    // Sixty columns hold the first two, whole.
+    opened.window.draw().expect("it draws");
+    let rows = opened.rows();
+    let row = rows.last().map(|row| row.trim()).unwrap_or_default();
+    let whole = row.starts_with(cant) && row.ends_with(opening);
+    assert!(whole, "the row under the line: {row:?}");
+    // The journal and `:messages` hold why, each as it was drawn.
+    let entries = std::iter::from_fn(|| crate::journal::tests::next(&heard));
+    let said: Vec<_> = entries.collect();
+    let journalled = said.iter().any(|entry| entry.contains(why));
+    assert!(journalled, "the journal holds no why: {said:?}");
+    let kept: Vec<_> = opened.window.recorded.told.words(None).collect();
+    let read_back = kept.iter().any(|note| note.contains(why));
+    assert!(read_back, "`:messages` holds no why: {kept:?}");
+    crate::journal::tests::gone(&folder);
+}
+
 // A buffer the node refused long before the session ended was
 // left out of the turn, so a window ended with a buffer it never
 // asked for: each is asked for anew as a window turns.
@@ -84,5 +121,9 @@ fn a_buffer_turned_to_whose_join_can_t_start_is_turned_on_from_too() {
     assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
     let cant = "couldn't join Gate on a Room";
     let closes = "Esc closes the window";
-    notes(&opened, &[cant, "opening lanes Are Woven", closes]);
+    // And last, why it couldn't, in the system's own words.
+    let note = opened.window.modes.note.as_deref().unwrap_or_default();
+    let (why, said) = note.split_last().expect("a note");
+    assert_eq!(said, [cant, "opening lanes Are Woven", closes], "the line");
+    assert!(!why.is_empty(), "it says no why: {note:?}");
 }
