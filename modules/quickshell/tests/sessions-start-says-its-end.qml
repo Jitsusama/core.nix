@@ -166,6 +166,9 @@ ShellRoot {
     function yard() {
         Sessions.start("QEST-YARD", root.folder, false, "Yard");
     }
+    function wharf() {
+        Sessions.start("QEST-WHARF", root.folder, false, "Wharf");
+    }
 
     // Each press in turn: `does` presses it or lays what ends it, `meant`
     // is what came of it, and `after` puts back what it set.
@@ -481,37 +484,63 @@ ShellRoot {
             },
             meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
         // A listing's answer acted on the first as it stood when it was
-        // asked: let go meanwhile, and said so at the foot, another was
-        // begun by a press the foot had answered already.
-        { path: "that one let go while what is held is listed, its listing's answer begins none",
+        // asked. Shown meanwhile, its window is the press's answer:
+        // another was begun beside the one on his screen.
+        { path: "that one is shown while what is held is listed for a press of the same start",
             does: () => {
                 root.aged(root.minted[13], Sessions.startsWithin + root.short);
                 root.holdsLater = true;
                 root.yard();
-                Sessions.begunAt = Object.create(null);
+                root.runs(root.minted[13], "YARDED");
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldCame"], { raised: [51], due: 0 }) },
+        { path: "the listing answered then, nothing held, begins none beside the one shown",
+            does: () => {
                 root.holdsLater = false;
                 root.holdsOwed.forEach(then => then(""));
                 root.holdsOwed = [];
             },
-            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost"], { due: 0 }) },
+            meant: root.meant([], {}) },
+        { path: "the same start pressed once that one is shown begins another",
+            does: root.yard, meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // Let go meanwhile, the foot says to start it again, and the
+        // press that does begins one: the listing asked before then
+        // answered for a first that is no more, and began one beside it.
+        { path: "let go while what is held is listed, and pressed again, it is begun once",
+            does: () => {
+                root.aged(root.minted[14], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.yard();
+                Sessions.begunAt = Object.create(null);
+                root.holdsLater = false;
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost", "Yard: heldBegun"],
+                { started: 1, due: 1 }) },
+        { path: "the listing asked before answers, nothing held: none is begun beside that one",
+            does: () => {
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Yard: heldAlready"], { due: 1 }) },
         // A node that began none leaves the start to a holder of the
         // shell's own, and that is a begin landed too: held as still
         // out, each press of it was refused until it was let go.
         { path: "one more start is begun by a holder of the shell's own, its node beginning none",
             does: () => {
                 root.startsSaid = JSON.stringify({ Err: "no room is kept here" });
-                root.yard();
+                root.wharf();
             },
-            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }),
+            meant: root.meant(["Wharf: heldBegun"], { started: 1, due: 2 }),
             after: () => {
                 root.startsSaid = null;
             } },
         { path: "said not shown yet and pressed with nothing held, that start begins another",
             does: () => {
-                root.aged(root.minted[14], Sessions.startsWithin + root.short);
-                root.yard();
+                root.aged(root.minted[16], Sessions.startsWithin + root.short);
+                root.wharf();
             },
-            meant: root.meant(["Yard: heldUnseen", "Yard: heldBegun"], { started: 1, due: 1 }) }
+            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldBegun"], { started: 1, due: 2 }) }
     ]
     property int step: -1
 
