@@ -2,8 +2,9 @@
 # share-built's test: over a stand-in store it hands on, once, the outputs
 # the store built itself of what another of a main's checks builds on,
 # through a derivation between as well, and of what lies beneath them that
-# the record doesn't name, leaving out and counting one past its largest
-# size; passes over a part its push
+# the record doesn't name, a keeper's build making one of those, leaving
+# out a download and, counted, one past its largest size; passes over a
+# part its push
 # fails and stops at its bound, ending 0 and handing the rest on at the
 # next run; builds first, for a keeper, what the store lacks, and hands
 # on what a failed build did build; and ends 0 with one line where no
@@ -31,14 +32,15 @@ cat >> bin/nix-store << 'EOF'
 set -euo pipefail
 at=$SHARE_BUILT_TEST
 if [ -e "$at/store-fails" ]; then exit 1; fi
-# Says what the derivation $1 refers to, and all that refers to in turn.
+# Says what the derivation $1 refers to, and all that refers to in turn,
+# a source among it as the store says one.
 beneath() {
   local path
   [ -f "$1" ]
   printf '%s\n' "$1"
   if [ ! -e "$at/references/${1##*/}" ]; then return; fi
   while IFS= read -r path; do
-    if [[ $path == *.drv ]]; then beneath "$path"; fi
+    if [[ $path == *.drv ]]; then beneath "$path"; else printf '%s\n' "$path"; fi
   done < "$at/references/${1##*/}"
 }
 case "$1 ${2:-}" in
@@ -51,6 +53,7 @@ case "$1 ${2:-}" in
   ;;
 '--query --requisites')
   shift 2
+  if [ -e "$at/requisites-fail" ]; then exit 1; fi
   for path in "$@"; do beneath "$path"; done
   ;;
 '--query --outputs')
@@ -74,13 +77,16 @@ set -euo pipefail
 at=$SHARE_BUILT_TEST
 case "$1 $2" in
 'path-info --sigs' | 'path-info --size')
-  # Asked for sizes too, each path's bytes stand between it and its
-  # signatures, as nix prints them: what a file under sizes says, and
-  # 1000 where none does.
+  # Each path, then what was asked of it, as nix prints them: its bytes
+  # set to the right in eleven columns, what a file under sizes says and
+  # 1000 where none does, and then how it is signed, two signatures
+  # where it was fetched and nothing where one fetched is unsigned.
   sized=''
+  signed=''
   shift
   while [[ ${1:-} == --* ]]; do
     if [ "$1" = --size ]; then sized=yes; fi
+    if [ "$1" = --sigs ]; then signed=yes; fi
     shift
   done
   for path in "$@"; do
@@ -89,12 +95,14 @@ case "$1 $2" in
     if [ -n "$sized" ]; then
       bytes=1000
       if [ -e "$at/sizes/${path##*/}" ]; then bytes=$(< "$at/sizes/${path##*/}"); fi
-      printf '\t%s' "$bytes"
+      printf '\t%11s' "$bytes"
     fi
-    if [ -e "$at/built-here/${path##*/}" ]; then
-      printf '\tultimate\n'
+    if [ -z "$signed" ] || [ -e "$at/unsigned/${path##*/}" ]; then
+      printf '\n'
+    elif [ -e "$at/built-here/${path##*/}" ]; then
+      printf '\tultimate cache.example-1:signed\n'
     else
-      printf '\tcache.example-1:signed\n'
+      printf '\tcache.example-1:signed other.example-1:signed\n'
     fi
   done
   ;;
@@ -107,6 +115,17 @@ case "$1 $2" in
     if [ ! -e "$at/valid/${output##*/}" ]; then
       touch "$at/valid/${output##*/}" "$at/built-here/${output##*/}"
     fi
+    # A build makes first what its derivation refers to and the store
+    # lacks.
+    refers=$at/references/${word##*/}
+    refers=${refers%^\*}
+    if [ ! -e "$refers" ]; then continue; fi
+    while IFS= read -r path; do
+      made=${path%.drv}-out
+      if [[ $path == *.drv ]] && [ ! -e "$at/valid/${made##*/}" ]; then
+        touch "$at/valid/${made##*/}" "$at/built-here/${made##*/}"
+      fi
+    done < "$refers"
   done
   if [ -e "$at/build-fails" ]; then exit 1; fi
   ;;
@@ -151,17 +170,26 @@ lay() {
 }
 
 # Lays beneath the derivation between, which the record doesn't name,
-# three more it doesn't name: one built here, one fetched, and one built
-# here of a byte past 256 MiB.
+# five more it doesn't name: one built here of 256 MiB to the byte, one
+# fetched and unsigned, one built here of a byte more, a download this
+# store made, which names the hash of what it makes, and a source; and
+# beneath the package the store lacks one more that it lacks. The first
+# package is nine bytes, which read as words lie past any size.
 deeper() {
-  mkdir -p at/sizes
-  touch store/i-unnamed.drv store/j-large.drv store/k-unnamed-fetched.drv
+  mkdir -p at/sizes at/unsigned
+  touch store/i-unnamed.drv store/j-large.drv store/k-unnamed-fetched.drv store/m-made.drv
+  printf 'Derive([("out","%s","r:sha256","0abc")],[],[])' "$store/n-download-out" \
+    > store/n-download.drv
   printf '%s\n' "$store/g-deep.drv" "$store/i-unnamed.drv" "$store/j-large.drv" \
-    "$store/k-unnamed-fetched.drv" > at/references/h-between.drv
-  touch at/valid/i-unnamed-out at/valid/j-large-out at/valid/k-unnamed-fetched-out
-  touch at/built-here/i-unnamed-out at/built-here/j-large-out
+    "$store/k-unnamed-fetched.drv" "$store/n-download.drv" "$store/o-source" \
+    > at/references/h-between.drv
+  printf '%s\n' "$store/m-made.drv" > at/references/c-lacking.drv
+  touch at/valid/i-unnamed-out at/valid/j-large-out at/valid/k-unnamed-fetched-out \
+    at/valid/n-download-out at/unsigned/k-unnamed-fetched-out
+  touch at/built-here/i-unnamed-out at/built-here/j-large-out at/built-here/n-download-out
   printf '268435457\n' > at/sizes/j-large-out
   printf '268435456\n' > at/sizes/i-unnamed-out
+  printf '9\n' > at/sizes/a-package-out
 }
 
 # Runs share-built with the words given, keeping what it said, its exit
@@ -217,9 +245,30 @@ says 0 "handed on 1 of $short's outputs this store built$" \
 lay
 deeper
 run --build "$main" -- push
+says 0 "handed on 5 of $short's outputs this store built, leaving out 1 past 256 MiB$" \
+  "a keeper didn't hand on what its build of a named one made beneath it"
 wanted="$store/a-package.drv^* $store/b-fetched.drv^* $store/c-lacking.drv^* "
 [ "$asked" = "$wanted$store/g-deep.drv^* " ] ||
   fail "--build asked nix for more than the four the record names: $asked"
+wanted="$store/a-package-out $store/c-lacking-out $store/g-deep-out $store/i-unnamed-out "
+[ "$pushed" = "$wanted$store/m-made-out " ] ||
+  fail "a keeper's five weren't the three, the one it built and the one that made: $pushed"
+
+lay
+deeper
+touch at/push-fails
+run "$main" -- push
+says 0 "handed on 0 of $short's 3 outputs this store built; push ended 3, so the rest are \
+dropped until a later run, leaving out 1 past 256 MiB$" \
+  "share-built didn't say, of a push that failed, the one it leaves out as well"
+
+lay
+deeper
+touch at/requisites-fail
+run "$main" -- push
+says 0 "handed on nothing: a step of its own ended [0-9]* at line [0-9]*$" \
+  "a store that failed asked what lies beneath was read as one with nothing beneath"
+[ -z "$pushed" ] || fail "something was handed on though the store failed: $pushed"
 
 lay
 touch at/push-fails
@@ -285,3 +334,5 @@ SHARE_BUILT_AT_ONCE=0 run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to hand on none at once"
 SHARE_BUILT_LARGEST=large run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, given a largest size no number"
+SHARE_BUILT_LARGEST=8796093022208 run "$main" -- push
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, given a size its sums can't hold"
