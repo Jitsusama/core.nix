@@ -31,18 +31,18 @@ pub enum Band {
 }
 
 /// A band as another machine's node said it, or none where it names one
-/// this build doesn't know, so that a newer node's word costs its record
-/// only the band, never the whole machine.
+/// this build doesn't know or says it in no word at all, so that a
+/// newer node's word costs its record only the band, never the whole
+/// machine.
 ///
 /// # Errors
 ///
-/// Fails only where the band isn't a word at all.
+/// Fails only where the reader that hands the word does, as on text
+/// that is no JSON.
 pub fn band_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Band>, D::Error> {
-    Ok(Option::<String>::deserialize(said)?.and_then(|word| {
-        Band::deserialize(
-            IntoDeserializer::<serde::de::value::Error>::into_deserializer(word.as_str()),
-        )
-        .ok()
+    let said = crate::heard::word(said)?;
+    Ok(said.as_str().and_then(|word| {
+        Band::deserialize(IntoDeserializer::<serde::de::value::Error>::into_deserializer(word)).ok()
     }))
 }
 
@@ -96,7 +96,7 @@ struct Filesystem {
 fn room_said<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
     said: D,
 ) -> Result<Option<T>, D::Error> {
-    Ok(serde_json::from_value(serde_json::Value::deserialize(said)?).ok())
+    Ok(serde_json::from_value(crate::heard::word(said)?).ok())
 }
 
 impl Filesystem {
