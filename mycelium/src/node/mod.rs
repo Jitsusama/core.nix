@@ -3172,6 +3172,7 @@ where
         given,
         to_dial,
     );
+    carried::counted::say(&shared.carries);
     shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
@@ -11241,20 +11242,6 @@ impl<S: Store> Shared<S> {
             })
             .filter(|carry| kept::shown(carry, since))
             .collect())
-    }
-
-    /// The carries this node ordered as far back as settling looks
-    /// (`settle::LOOKED_FOR`), newest first; none where they can't be
-    /// read.
-    fn carries_looked_at(&self) -> Vec<kept::Kept> {
-        self.carries_looked_at_read().unwrap_or_default()
-    }
-
-    /// As [`Shared::carries_looked_at`], or why they can't be read.
-    fn carries_looked_at_read(&self) -> io::Result<Vec<kept::Kept>> {
-        let now = jiff::Timestamp::now();
-        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        kept::read(&self.carries, since)
     }
 
     /// Settles each carry ordered from here that is due (`settle::due`),
@@ -27372,6 +27359,8 @@ mod tests {
     mod paced_asked_again;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
+    // And what a node says of its record of carries as it starts.
+    mod carries_counted;
     mod stops;
     mod stops_asked;
     // And what a node told of idle lanes, kept past its own life.

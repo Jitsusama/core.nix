@@ -55,7 +55,12 @@ feed speaks.
   reach into the month before, has `sessionsOver` there too:
   its last hour, today, this week and this month, each as dollars, whether
   estimated, and the two said, for Agents to cut by session, network and
-  machine. Spend is kept by the clock hour, so the last hour is this
+  machine. Beside it `sessionsOverNames` says whom it names, `month`: a
+  reader that finds the key may take a session `sessionsOver` doesn't
+  name as having spent nothing this month. A file without the key is a
+  watch's from before 15 December, which named only the last seven
+  days' spenders, or a watch on hold's, which read nothing. Spend is
+  kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
   is no part of today: just after midnight it reaches into yesterday,

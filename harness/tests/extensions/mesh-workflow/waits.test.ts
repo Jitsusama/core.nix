@@ -21,6 +21,10 @@ const COMMAND: JobWait = {
 	until: "2026-12-03T12:00:00.000Z",
 };
 
+/** What bash answers a call it hands to the background as j7. */
+const HANDED_OFF =
+	"Running as background command j7. Its result will arrive as a message of its own when it ends.";
+
 /** This session's presence, as the node reads it. */
 const presence = () =>
 	createPresences(join(fixture.paths.mesh, "presence")).of(session);
@@ -47,5 +51,39 @@ describe("the jobs a session's presence says it waits on", () => {
 
 		emit("jobs:waits:v1", { session, waits: [] });
 		expect(presence()).not.toHaveProperty("waits");
+	});
+
+	it("say which of them a carry to another machine loses nothing of, once its call is judged a wait", async () => {
+		const wait = { ...COMMAND, job: "j7", label: "sleep 600" };
+		const laid = { ...wait, laidAgain: true as const };
+		const { emit, fire } = await startSession(
+			noNode(),
+			{},
+			[],
+			undefined,
+			undefined,
+			(emit, on) => answerWaits({ emit, on } as never, () => [COMMAND, laid]),
+		);
+		expect(presence()?.waits, "no call judged it").toEqual([COMMAND, wait]);
+
+		await fire("tool_call", {
+			toolName: "bash",
+			toolCallId: "1",
+			input: { command: "sleep 600" },
+		});
+		emit("jobs:waits:v1", { session, waits: [COMMAND, laid] });
+		expect(presence()?.waits, "its call not yet answered").toEqual([
+			COMMAND,
+			wait,
+		]);
+
+		await fire("tool_result", {
+			toolCallId: "1",
+			content: [{ type: "text", text: HANDED_OFF }],
+		});
+		expect(presence()?.waits, "said of that one alone").toEqual([
+			COMMAND,
+			laid,
+		]);
 	});
 });

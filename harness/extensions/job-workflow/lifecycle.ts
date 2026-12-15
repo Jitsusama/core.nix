@@ -32,6 +32,7 @@ import {
 	JOBS_YIELD,
 	type JobFinished,
 } from "../../lib/jobs/index.ts";
+import { answerLeaveEnds } from "../../lib/jobs/leaving.ts";
 import {
 	answerWaits,
 	type SessionWaits,
@@ -47,6 +48,7 @@ import {
 	takeParked,
 } from "./carry.ts";
 import { createJobs, type Jobs } from "./jobs.ts";
+import { leaveBehind } from "./moved.ts";
 import { createOutbox, type Outbox, STEERED_RESULTS } from "./outbox.ts";
 import { type JobRecorder, recordJobs } from "./recorded.ts";
 
@@ -293,6 +295,7 @@ function freshSession(
 	let withdraw: (() => void) | undefined;
 	let yielding: (() => void) | undefined;
 	let answering: (() => void) | undefined;
+	let leaving: (() => void) | undefined;
 	const listen = () => {
 		withdraw = announceJobHost(runtime.pi.events, jobs);
 		// Only for the session it holds: none noted yet says it waits on none.
@@ -300,6 +303,17 @@ function freshSession(
 			if (asked !== sessionIdOf(runtime.ctx)) return undefined;
 			return waiting?.session === asked ? waiting.waits : [];
 		});
+		// A carry to another machine, about to copy this session's log.
+		leaving = answerLeaveEnds(runtime.pi.events, (asked, ends) =>
+			asked === sessionIdOf(runtime.ctx)
+				? leaveBehind(
+						outbox,
+						ends,
+						(type, data) => runtime.pi.appendEntry(type, data),
+						Date.now(),
+					)
+				: undefined,
+		);
 		yielding = runtime.pi.events.on(JOBS_YIELD, (data) => {
 			if (!isYieldAsk(data) || data.parked) return;
 			if (data.session !== sessionIdOf(runtime.ctx)) return;
@@ -315,6 +329,8 @@ function freshSession(
 		yielding = undefined;
 		answering?.();
 		answering = undefined;
+		leaving?.();
+		leaving = undefined;
 		outbox.pause();
 	};
 

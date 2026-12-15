@@ -129,6 +129,11 @@ area, each a module of `tests.rs` that shares its helpers:
   `reads/given_up.rs`, the words its node holds, read by the same
   holds, in `reads/words.rs`, and what a need reads of it, by the
   same holds, in `reads/needs.rs` ([their README](reads/README.md)).
+- `said.rs`: what bounds the log's word of the groups a session lists
+  that don't count. No more than 64 sessions are said of in a minute,
+  and one past them a minute on, to the second; a session said of
+  again is the last to be forgotten; and a session is remembered by
+  no more than the first 128 bytes of its id.
 - `sensed.rs`: what cells sense, as a room asks it. A reader says what
   it found and a lane reads what its own cell was told, at once or
   waiting, only where the node's start line opens it; every unit so

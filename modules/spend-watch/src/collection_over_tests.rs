@@ -118,6 +118,29 @@ fn a_session_that_spent_in_the_last_seven_days_and_not_this_month_is_still_named
     );
 }
 
+// A build before 15 December named only the last seven days' spenders,
+// in the same shape, and a reader can run beside an older watch: so the
+// collection says which sessions it names, for a reader to take one it
+// doesn't name as having spent nothing this month. A watch on hold
+// names none and says neither.
+#[test]
+fn the_collection_says_its_spans_name_the_months_spenders_and_a_hold_says_neither() {
+    let config = config();
+    let picture = Picture::read(&History::memory(), &config, NOW).expect("the picture reads");
+    let collected =
+        serde_json::to_value(collection(&picture, &[], &config)).expect("the collection is JSON");
+    assert_eq!(
+        collected["sessionsOverNames"], "month",
+        "a collection didn't say its spans name each of the month's spenders"
+    );
+    let held = serde_json::to_value(super::held(1, None)).expect("a hold is JSON");
+    assert_eq!(
+        (held.get("sessionsOverNames"), &held["sessionsOver"]),
+        (None, &serde_json::json!({})),
+        "a watch on hold, which read nothing, said whom its spans name"
+    );
+}
+
 // The last hour is no part of today: at ten past midnight its sixty
 // minutes reach fifty into yesterday, so a session that spent only
 // before midnight says a last hour and no today.
