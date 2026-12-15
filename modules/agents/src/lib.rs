@@ -84,6 +84,7 @@
 //! - `machine_page`: one machine's page, part by part.
 //! - `health`: the place Health, nine checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
+//! - `spend_beat`: spend-watch's collection, shown only while its watch runs.
 //! - `rent`: what the machines rented for the work cost, as spend-watch
 //!   says it, read only while that is a reading of now.
 //! - `heads`: cadence's two headlines, watched while Health is on screen.
@@ -173,6 +174,7 @@ pub mod shut;
 pub mod signs;
 pub mod sources;
 pub mod spacing;
+pub mod spend_beat;
 pub mod spoken;
 pub mod sprout;
 pub mod standing;
