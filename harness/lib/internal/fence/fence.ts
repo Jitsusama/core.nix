@@ -305,11 +305,11 @@ export const NEVER_THROUGH = [
 	// sealed with `systemd-creds --user`: the login keyring's password and
 	// eero's session among them (IDEGAT, 13 November).
 	"/run/systemd/io.systemd.Credentials",
-	// The door to root's making of the call summarizer's room, which
-	// drops the machine's idle file cache for whoever in wheel asks, at
-	// most once in ten minutes (core's modules/call-transcripts/nixos.nix):
-	// a fenced command that reached it could cost every program its
-	// cache, and hold the summarizer's own round back.
+	// The socket where root makes the call summarizer's room, dropping
+	// the machine's idle file cache for whoever in wheel asks, at most
+	// once in ten minutes (core's modules/call-transcripts/nixos.nix): a
+	// fenced command that reached it could cost every program its cache,
+	// and hold the summarizer's own round back.
 	"/run/summarizer-room.sock",
 	// The eero daemon's socket, where core's daemon listens
 	// (modules/eero/src/daemon.rs), which reserves addresses and changes

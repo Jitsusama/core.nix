@@ -165,7 +165,7 @@ describe.skipIf(landrun === undefined)(
 			).toContain("/run/nix-offload-standing.sock");
 		});
 
-		it("names the door to the summarizer's room among what never goes through", () => {
+		it("names the socket of the summarizer's room among what never goes through", () => {
 			expect(
 				NEVER_THROUGH,
 				"a change to the fence could let a fenced command drop the machine's file cache unseen",
