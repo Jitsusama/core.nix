@@ -98,14 +98,18 @@ describe("the token a command prints", () => {
 	it("is none in its time where what the command started holds its output", async () => {
 		const holds =
 			'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { detached: true, stdio: "inherit" }).unref(); process.stdout.write("abc");';
+		let clock: NodeJS.Timeout | undefined;
 		const late = new Promise<string>((resolve) => {
-			setTimeout(resolve, 8_000, "still asked");
+			// The bound is what's measured: a mint still asked past it
+			// waits on what the command started.
+			clock = setTimeout(resolve, 8_000, "still asked");
 		});
 
 		const token = await Promise.race([
 			minted(node(holds), undefined, 200),
 			late,
 		]);
+		clearTimeout(clock);
 
 		expect(token).toBeUndefined();
 	}, 15_000);

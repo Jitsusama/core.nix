@@ -98,10 +98,14 @@ async function read(path: string, sent: Sent, last?: string): Promise<void> {
 	other.forget();
 	await withTab({ wallMs: 30_000, what: `reading ${url}` }, async (page) => {
 		await sendToken(page, url, sent);
+		const answered =
+			last === undefined
+				? undefined
+				: page.waitForResponse(
+						(response) => new URL(response.url()).pathname === last,
+					);
 		await page.goto(url, { waitUntil: "networkidle0" });
-		while (last !== undefined && !own.paths().includes(last)) {
-			await new Promise((resolve) => setTimeout(resolve, 50));
-		}
+		await answered;
 	});
 }
 
@@ -150,6 +154,11 @@ describe("a token a read sends, in a real browser", () => {
 			if (path === "/framed") {
 				return shown(
 					`<h1>Own</h1><iframe src="${theirs}/frame"></iframe><iframe src="/inner"></iframe>`,
+				);
+			}
+			if (path === "/frame-first") {
+				return shown(
+					`<h1>Own</h1><iframe src="${theirs}/frame" onload="document.body.append(Object.assign(new Image(), { src: '/after-frame.png' }))"></iframe>`,
 				);
 			}
 			if (path === "/asks") {
@@ -269,6 +278,13 @@ describe("a token a read sends, in a real browser", () => {
 			undefined,
 		);
 		expect(own.bearer("/inner"), "the origin's own frame").toBeUndefined();
+	});
+
+	it("goes still with what the page asks once a frame of it is elsewhere", async () => {
+		await read("/frame-first", { token: "tok-3i" }, "/after-frame.png");
+
+		expect(other.paths()).toContain("/frame");
+		expect(own.bearer("/after-frame.png")).toBe("Bearer tok-3i");
 	});
 
 	it("leaves a bearer header the page set itself as it is", async () => {
