@@ -125,15 +125,36 @@ pub fn journalled(
 /// its own process reads as a pi session's: a window reads who
 /// passed it a show, which is the daemon, and refuses each one. None
 /// where it reads as the person's, or can't be read at all.
+///
+/// The two ways it comes about are said apart, since what ends each
+/// differs. A window reads the daemon's starters as they are at each
+/// show, so where one of those carries the name the refusals last
+/// only as long as it runs. Where the daemon carries it itself it
+/// was either started by hand from a session, which its unit cures,
+/// or handed the name by its service manager, which its unit hands
+/// it again: so the line says where that is read and taken out.
 #[must_use]
 pub fn started(own: Option<&Refused>) -> Option<String> {
-    let why = own.filter(|why| matches!(why, Refused::ASessionS { .. }))?;
-    Some(format!(
-        "this daemon was started as a pi session's command is, so each window will refuse \
-         the shows it passes on as not the person's: {}; start it by its unit, as \
-         `systemctl --user restart ostioles` does",
-        why.journalled()
-    ))
+    let Some(Refused::ASessionS { asked, carrier, .. }) = own else {
+        return None;
+    };
+    let why = own?.journalled();
+    let said = if carrier == asked {
+        format!(
+            "this daemon was started as a pi session's command is, so each window will \
+             refuse the shows it passes on as not the person's: {why}; unset that name where \
+             `systemctl --user show-environment` lists it, then start it by its unit, as \
+             `systemctl --user restart ostioles` does"
+        )
+    } else {
+        format!(
+            "this daemon was started as a pi session's command is, so each window will \
+             refuse the shows it passes on as not the person's: {why}, and they are \
+             refused for as long as that process runs; start it by its unit, as \
+             `systemctl --user restart ostioles` does"
+        )
+    };
+    Some(said)
 }
 
 /// What was `written` between quotes: a quote in it is written as its
