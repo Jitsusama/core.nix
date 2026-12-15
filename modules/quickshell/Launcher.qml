@@ -6907,11 +6907,11 @@ Scope {
         // a name of its own (walkSpan): his opening of 05:31:56Z, 15 Dec
         // 2026, into Notices was usable 52 ms in, its fill one turn of 22
         // ms, 14 of them said only as filling.
-        const walking = walk?.begun ? KeyTimes.now() : -1;
+        const walkFrom = walk?.begun ? KeyTimes.now() : -1;
         const things = asThing(row, held.length === 0 || collecting);
         const spent = {};
         const into = inside(row, things, spent);
-        const walkMade = walkSpan("a walk's rows", walking);
+        const walkMade = walkSpan("a walk's rows", walkFrom);
         // A collection with nothing in it still holds the places its
         // vocabulary names, which a step into it shows: Agents with no
         // agent running still leads to its Quests and Runs. A row
@@ -6982,7 +6982,6 @@ Scope {
         return went();
     }
 
-    // When a step began, on each clock its timing reads.
     // A part of a walk's step that began at `from` is felt by `name`, and
     // gives when the next begins: nothing is read or said for a step that
     // is no walk's (`from` under 0), his own Return's being his.
@@ -6993,6 +6992,7 @@ Scope {
         return KeyTimes.now();
     }
 
+    // When a step began, on each clock its timing reads.
     function stepBegun() {
         return { began: Date.now(), heard: KeyTimes.now(), pressed: KeyTimes.pressed(),
             collected: Heap.collected(), thread: threadNow() };

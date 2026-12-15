@@ -1486,9 +1486,9 @@ QtObject {
             + " fillTurnsWaited = 0; fillTurn.stop();"];
         // A walk's step says each part of its work to an opening's stall by
         // a name of its own, and a step that is no walk's reads no clock.
-        const walked = ["const walking = walk?.begun ? KeyTimes.now() : -1;",
+        const walked = ["const walkFrom = walk?.begun ? KeyTimes.now() : -1;",
             "const into = inside(row, things, spent);"
-            + " const walkMade = walkSpan(\"a walk's rows\", walking);",
+            + " const walkMade = walkSpan(\"a walk's rows\", walkFrom);",
             "const pushed = Date.now();"
             + " const walkHeld = walkSpan(\"a walk's step\", walkMade);",
             "const walkOpened = walkSpan(\"a walk's place opening\", walkHeld);",
