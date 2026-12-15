@@ -209,15 +209,21 @@ input pipeline or screen. No unit or running host is installed yet.
   the `workplace` section (`lib/internal/workplace/token-command.ts`),
   is read apart, from the home folder's own config alone
   (`lib/internal/workplace/own-config.ts`): the host runs it as the
-  person, outside every fence, so it comes only from a file that
-  truly lies under the home's settings, which no fenced command
-  writes, whatever config home the host was started with. hostStart
+  person, outside every fence, so it comes only from a file no link
+  on the way to strays from the home's settings, which no fenced
+  command writes, whatever config home the host was started with. hostStart
   hands it to the gateway key and says it in the journal by its
   program's name alone (commandSaid): which program resolves the key,
   that none would and why (none named, one out of shape, a config
-  that can't be read or is reached through a link out of the
-  settings), or that the host's environment holds a key and no
-  command is run. The host starts either way.
+  that can't be read or is reached through a link that strays from
+  the settings), or that the host's environment holds a key and no
+  command is run. The host starts either way. A host told no command
+  reads that config again at each request its key is resolved for,
+  so a machine given its settings after its host started needs no
+  second restart; it says the command once (commandToldLate) and
+  keeps it until it restarts. A failed command's own last line
+  reaches the request's failure only where it is short and doesn't
+  name the command by every word of it.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:

@@ -12,8 +12,11 @@
  *
  * The host holds no name of the launcher's command: the machine's
  * config tells it (`lib/internal/workplace/token-command.ts`), read
- * once as the host starts. A host told none, with no key in its
- * environment, fails each request saying which setting names one.
+ * as the host starts. A command once told is the host's until it
+ * restarts. A host told none, with no key in its environment, fails
+ * each request saying which setting names one, and asks the config
+ * again at the next, so a machine given its settings after its host
+ * started needs no second restart.
  *
  * Known wrong: the stamp is still one launcher's cache path. A
  * machine whose launcher keeps none there has no stamp, which is an
@@ -48,6 +51,14 @@ export interface GatewayKey {
 	readonly inherited: boolean;
 }
 
+/** What a machine's config tells of the launcher's command. */
+export interface ToldCommand {
+	/** The command, its program first, where one is told. */
+	readonly command?: readonly string[];
+	/** Why none is told, in fixed words, where the config tried to name one. */
+	readonly untold?: string;
+}
+
 /** What a gateway key is read from. */
 export interface GatewayKeyOptions {
 	/** The host's environment, checked in the launcher's order. */
@@ -69,8 +80,16 @@ export interface GatewayKeyOptions {
 	 * name one and couldn't be read; a failed resolve says it.
 	 */
 	untold?: string;
+	/**
+	 * What the config tells now, asked at each resolve of a host that
+	 * was told no command, until it tells one. Without it such a host
+	 * is told none until it restarts.
+	 */
+	toldNow?: () => ToldCommand;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
+	/** How long the command told may take, for tests; half a minute otherwise. */
+	resolveWithinMs?: number;
 	/** The cache's plaintext expiry stamp. */
 	stampFile?: string;
 	/** The clock, for tests. */
@@ -96,7 +115,17 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		};
 	}
 	return renewingKey(
-		options.resolve ?? resolverOf(options.tokenCommand, options.untold),
+		options.resolve ??
+			resolverOf(
+				{
+					...(options.tokenCommand === undefined
+						? {}
+						: { command: options.tokenCommand }),
+					...(options.untold === undefined ? {} : { untold: options.untold }),
+				},
+				options.toldNow,
+				options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
+			),
 		options.stampFile ?? defaultStampFile(options.env),
 		options.now ?? Date.now,
 	);
@@ -209,62 +238,116 @@ export const NO_TOKEN_COMMAND =
 	"this machine's package config names no tokenCommand in its workplace section";
 
 /**
- * The launcher's own resolver: `command` prints the cached key, run as
- * it is written, by no shell. Told no command, it fails, saying why
- * none is told and what mends it.
+ * The launcher's own resolver: the command told prints the cached
+ * key, run as it is written, by no shell. Told no command, it asks
+ * `toldNow` for one at each resolve, keeps the first it is told, and
+ * until then fails, saying why none is told and what mends it.
  */
 function resolverOf(
-	command: readonly string[] | undefined,
-	untold: string | undefined,
+	started: ToldCommand,
+	toldNow: (() => ToldCommand) | undefined,
+	withinMs: number,
 ): ResolveKey {
-	const [program, ...words] = command ?? [];
-	if (program === undefined) {
-		const why = `the host's environment holds no key and ${untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, restart the host`;
-		return () => Promise.reject(new Error(`${UNRESOLVED}: ${why}`));
-	}
-	return () =>
-		new Promise((resolve, reject) => {
-			execFile(
-				program,
-				words,
-				{ timeout: RESOLVE_TIMEOUT_MS, encoding: "utf8" },
-				(error, stdout, stderr) => {
-					const key = stdout.trim();
-					if (error || !key) {
-						const why = whyNoKey(program, stderr, error);
-						reject(new Error(`${UNRESOLVED}: ${why}`));
-						return;
-					}
-					resolve(key);
-				},
-			);
-		});
+	let told = started;
+	return () => {
+		if (told.command?.[0] === undefined && toldNow) told = toldNow();
+		const [program, ...words] = told.command ?? [];
+		if (program === undefined) {
+			const mend = toldNow
+				? "the host reads it at its next request"
+				: "restart the host";
+			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
+			return Promise.reject(new Error(`${UNRESOLVED}: ${why}`));
+		}
+		return printedBy(program, words, withinMs);
+	};
+}
+
+/** The key `program` prints, run with `words` by no shell. */
+function printedBy(
+	program: string,
+	words: readonly string[],
+	withinMs: number,
+): Promise<string> {
+	return new Promise((resolve, reject) => {
+		execFile(
+			program,
+			words,
+			{ timeout: withinMs, encoding: "utf8" },
+			(error, stdout, stderr) => {
+				const key = stdout.trim();
+				if (error || !key) {
+					const why = whyNoKey(program, words, stderr, error, withinMs);
+					reject(new Error(`${UNRESOLVED}: ${why}`));
+					return;
+				}
+				resolve(key);
+			},
+		);
+	});
 }
 
 /** How every failed resolve begins. */
 const UNRESOLVED = "Gateway key could not be resolved";
 
+/** The longest line of a command's own that a request's failure carries. */
+const SAID_AT_MOST = 200;
+
+/** Node's code for a command stopped for printing more than is read. */
+const PRINTED_TOO_MUCH = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
+
+/**
+ * The last line a failed command said of itself, where a request's
+ * failure may carry it: `undefined` where it said none, and `null`
+ * where it said one that is kept back, since it runs past
+ * {@link SAID_AT_MOST} characters, holds a character no plain line has, or
+ * names the command by every one of its `words`, as a usage line
+ * does. A line that holds only some of them is carried: the tool's
+ * own cure often names its program's next word.
+ */
+function lastSaid(
+	stderr: string,
+	words: readonly string[],
+): string | null | undefined {
+	const line = stderr.trim().split("\n").filter(Boolean).at(-1)?.trim();
+	if (line === undefined || line === "") return undefined;
+	const namesItself =
+		words.length > 0 && words.every((word) => line.includes(word));
+	const plain = [...line].every((character) => character >= " ");
+	return line.length > SAID_AT_MOST || namesItself || !plain ? null : line;
+}
+
 /**
  * Why a told command gave no key: the last line it said of itself,
- * else fixed words that name its program and the setting that names
- * it, never its other words, which a request's failure would carry to
- * where a model reads them.
+ * where that may be carried ({@link lastSaid}) and the command wasn't
+ * stopped for running long, else fixed words that name its program,
+ * how it ended and the setting that names it, never its other words,
+ * which a request's failure would carry to where a model reads them.
  */
 function whyNoKey(
 	program: string,
+	words: readonly string[],
 	stderr: string,
 	error: ExecFileException | null,
+	withinMs: number,
 ): string {
 	const named = `the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
 		return `${named} wasn't found by the host; mend the program's name there or the host's PATH, and restart the host`;
 	}
-	const said = stderr.trim().split("\n").filter(Boolean).at(-1);
-	if (said !== undefined) return said;
-	const how = error?.killed
-		? `was stopped after ${RESOLVE_TIMEOUT_MS / 1000} seconds`
+	const said = lastSaid(stderr, words);
+	const ranLong = error?.killed === true && error.code !== PRINTED_TOO_MUCH;
+	if (typeof said === "string" && !ranLong) return said;
+	const how = ranLong
+		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
 			: "printed no key";
-	return `${named} ${how} and said nothing of why; run it by hand as the host's user to see`;
+	const why =
+		said === undefined
+			? "and said nothing of why"
+			: said === null
+				? "and its last line is kept from here, since it runs long, isn't plain or names the command whole"
+				: `saying last: ${said}`;
+	return `${named} ${how} ${why}; run it by hand as the host's user to see`;
 }
