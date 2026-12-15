@@ -106,11 +106,20 @@ describe("the host's settings", () => {
 
 	it.each([
 		["a keyVariables that isn't a list", { keyVariables: "LAUNCHER_KEY" }],
-		['names "not a name" in keyVariables', { keyVariables: ["not a name"] }],
-		["names 3 in keyVariables", { keyVariables: [3] }],
-		['names "" as its launchSettingsVariable', { launchSettingsVariable: "" }],
 		[
-			'names ["A"] as its launchSettingsVariable',
+			"names, as entry 1 of keyVariables, one that isn't a variable's name",
+			{ keyVariables: ["not a name"] },
+		],
+		[
+			"names, as entry 1 of keyVariables, one that isn't a variable's name",
+			{ keyVariables: [3] },
+		],
+		[
+			"names a launchSettingsVariable that isn't a variable's name",
+			{ launchSettingsVariable: "" },
+		],
+		[
+			"names a launchSettingsVariable that isn't a variable's name",
 			{ launchSettingsVariable: ["A"] },
 		],
 	])(
@@ -135,8 +144,8 @@ describe("the host's settings", () => {
 		});
 		expect(said).toEqual([
 			expect.stringContaining("collectWhenQuiet that isn't true or false"),
-			expect.stringContaining("names 3 in keyVariables"),
-			expect.stringContaining('names "not a name" in keyVariables'),
+			expect.stringContaining("names, as entry 2 of keyVariables, one that"),
+			expect.stringContaining("names, as entry 3 of keyVariables, one that"),
 		]);
 		for (const one of said)
 			expect(one).toContain("keeps its default for that and reads the rest");
@@ -154,10 +163,33 @@ describe("the host's settings", () => {
 				keyVariables: [name, "LAUNCHER_KEY"],
 			});
 			expect(settings.keyVariables).toEqual(["LAUNCHER_KEY"]);
-			expect(said).toEqual([expect.stringContaining(`"${name}"`)]);
+			expect(said).toEqual([
+				expect.stringContaining("names, as entry 1 of keyVariables, one that"),
+			]);
 			expect(said[0]).toContain(why);
 		},
 	);
+
+	// A key pasted where a name goes would else be written, whole, into
+	// the host's journal, which more can read than the config file.
+	it("quotes nothing it refuses, which may be a key put where a name goes", async () => {
+		const { said } = await read({
+			keyVariables: [
+				"LAUNCHER_KEY",
+				"pasted-key-0123456789",
+				"LAUNCHER_GATEWAY",
+			],
+			launchSettingsVariable: "pasted key 9876543210",
+		});
+		expect(said).toHaveLength(3);
+		const all = said.join("\n");
+		expect(all).not.toContain("pasted-key-0123456789");
+		expect(all).not.toContain("pasted key 9876543210");
+		expect(
+			all,
+			"a name the host won't take is a text like any other",
+		).not.toContain("LAUNCHER_GATEWAY");
+	});
 
 	it("names each key variable once, and leaves out the harness's own without a word", async () => {
 		const { settings, said } = await read({
