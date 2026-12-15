@@ -380,10 +380,17 @@ fn a_cell_asked_for_from_outside_that_can_t_be_joined_leaves_a_window_its_turn_t
     assert_eq!(opened.asked(), ["join GATE01"], "the turn it goes on with");
     let cant = "NEARBY has nothing to join";
     notes(&opened, &[cant, "opening Gate on a Room", "Esc leaves it"]);
+    // Read by the terminal before the gate came.
+    let before = Instant::now();
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
     let on = &opened.window.cell.address;
     assert_eq!(on, "GATE01", "the buffer it came to");
+    // It came by the window's own turn and no ask: what he typed
+    // as it came isn't kept from it, as an ask's cell would be.
+    opened.pressed_at(KeyCode::Char('i'), before);
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Cell, "an i typed as it came");
 }
 
 #[test]
