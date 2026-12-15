@@ -273,23 +273,24 @@ export function keyRefusedLate(path: string): string {
 
 /**
  * What a host says each time a command it was told late, and had
- * kept, fails and is let go: that `path` is read again, and where
- * the reason is. Without it a host that kept a command for days
- * would leave it with no line, and the journal would end on a
- * command the host no longer goes by.
+ * kept, fails and is let go: `why`, as the request that ran it
+ * fails saying, and that `path` is read again. Without it a host
+ * that kept a command for days would leave it with no line, and
+ * the journal would end on a command the host no longer goes by.
  */
-export function keyFailedLate(path: string): string {
-	return `The launcher's command ${path} names, which the host was told after it started and had kept, gave no key at a request, whose own failure says why. The host lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`;
+export function keyFailedLate(path: string, why: string): string {
+	return `The launcher's command ${path} names, which the host was told after it started and had kept, gave no key at a request, which failed saying: ${why}. The host lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`;
 }
 
 /**
- * What a host says once where it let a command go and its config
- * tells none by then: why, and that every request fails until one
- * is named, since the command let go is run no more.
+ * What a host says once where its config tells none after a command
+ * it was told late, kept or not, let go or not: why, and that every
+ * request fails until one is named, since the command last said is
+ * run no more. Without it the journal would end on that command.
  */
 export function noneToldLate(path: string, untold?: string): string {
 	const why = untold ?? NO_TOKEN_COMMAND;
-	return `The host let its launcher's command go and is told none now: ${why} (${path}). The command let go is run no more, so each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it at its next request and needs no restart.`;
+	return `The host is told no launcher's command now: ${why} (${path}). The command it was told after it started is run no more, so each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it at its next request and needs no restart.`;
 }
 
 /**
@@ -414,9 +415,9 @@ export async function hostStart(options: {
 			const was = letGo;
 			letGo = undefined;
 			if (program === undefined) {
-				// Said only of a command that was kept and let go: a host
-				// that never kept one said it can resolve no key as it started.
-				if (was !== undefined) report(noneToldLate(again.path, now.untold));
+				// Said after any command said late, kept or not: a host
+				// told none since it started returned above, unsaid.
+				report(noneToldLate(again.path, now.untold));
 				return now;
 			}
 			const sameAs = whole === was?.whole ? was.by : undefined;
@@ -424,7 +425,7 @@ export async function hostStart(options: {
 			return now;
 		},
 		refusedLate: () => letGoBy("refusal", keyRefusedLate(own.path)),
-		failedLate: () => letGoBy("failure", keyFailedLate(own.path)),
+		failedLate: (why) => letGoBy("failure", keyFailedLate(own.path, why)),
 	});
 	report(commandSaid(told.command?.[0], told.untold, key.inherited, own.path));
 	return {
