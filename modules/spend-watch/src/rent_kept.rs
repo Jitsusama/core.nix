@@ -655,3 +655,7 @@ mod short_tests;
 #[cfg(test)]
 #[path = "rent_kept_unpriced_tests.rs"]
 mod unpriced_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_uncounted_tests.rs"]
+mod uncounted_tests;
