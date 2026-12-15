@@ -224,19 +224,26 @@ input pipeline or screen. No unit or running host is installed yet.
   program and the count of its words (commandToldLate), comparing
   the command whole, so one changed in a word alone is said again;
   it keeps the first that prints a key, and reads the config again
-  once that command fails or the gateway refuses its key, saying a
-  refusal (keyRefusedLate) and then the command it reads, and where
-  that is word for word the one let go. One named wrongly is so
-  mended in the config alone, whether it failed or printed something
-  that was no key. A key is one word of plain ASCII characters: a
-  command that prints a blank, a second line or any other character,
-  as one printing its usage does, printed no key, and is never kept;
-  it is told so before any line of its own. A refusal is a 401 in a
-  request's error and says no key, so a request still out with an
-  older key lets the command kept since go as well, at the cost of
-  one more run and one more line. A refusal may be of a key grown old, the command right: the
-  config read then may tell none, which fails that one request and
-  is read again at the next. A failed command's own last line
+  once that command fails or the gateway refuses its key, saying
+  each (keyFailedLate, keyRefusedLate) and then what it reads: the
+  command, and where that is word for word the one let go, or that
+  the config tells none by then. One named wrongly is so mended in
+  the config alone, whether it failed or printed something that was
+  no key. The cost is that a kept command's one failure, a slow
+  machine's among them, puts the host on whatever its config says
+  then: where that tells none, each request fails until it is
+  mended, and the journal says so once. A key is one word of plain
+  ASCII characters, 8,192 at most and the first no exclamation
+  mark: a command that prints a blank, a second line or any other
+  character, as one printing its usage does, printed no key, and is
+  never kept; where it ended well it is told so before any line of
+  its own, and where it ended badly its own last line stands alone.
+  A refusal is a 401 in a request's error and says no key, so a
+  request still out with an older key lets the command kept since
+  go as well, at the cost of one more run and two more lines. A
+  refusal may be of a key grown old, the command right: the config
+  read then may tell none, which fails that one request and is read
+  again at the next. A failed command's own last line
   reaches the request's failure, said as the command's, only where
   it is short, plain and doesn't say the command back, whole or from
   one of its words on.
