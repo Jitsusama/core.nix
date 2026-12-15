@@ -710,10 +710,13 @@ On a cell's page as the daemon makes it today:
   and "…" where it wasn't; its other figures say "…".
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
-  the cell's drawer: "none" of a cell the watch names that rebuilt
-  under a cent, where the drawer holds no such fact; "…" of a day it
-  didn't read or a cell it names in none of its books; nothing while
-  the screen is shared.
+  the cell's drawer. It is "none" where the watch's book of today
+  names the cell and says it in no words, under a cent, and the drawer
+  then holds no such fact. It is "…" of a day the watch didn't read
+  and of a cell its book of today doesn't name: that book holds only
+  cells that spent a cent today, so one running on a plan, or on a
+  machine whose logs weren't brought, may have rebuilt unseen. It
+  says nothing while the screen is shared.
 - Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is

@@ -12,7 +12,8 @@ use crate::inputs::Inputs;
 use crate::survey::SpendSeen;
 use crate::surveyed::spend_seen;
 
-/// What a span of a cell's spend says.
+/// What a span of a cell's spend says, or what rebuilding its context
+/// cost today (`rebuilt`), which is said the same three ways.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Span<'a> {
     /// The screen is shared: no amount is said, and none is.
@@ -62,24 +63,20 @@ pub fn amount<'a>(
 }
 
 /// What the watch says rebuilding `session`'s context cost today, for
-/// its page's Context Rebuilt and its drawer's alike: the watch's words
-/// of a day read; no words of a session it names that rebuilt under a
-/// cent; and unread of a session it names in none of its books, as its
-/// spend is.
+/// its page's Context Rebuilt and its drawer's alike. Its book of today
+/// says it of each session that spent a cent today, in words, and in no
+/// words where that came under a cent. Of a session that book doesn't
+/// name nothing is read, whatever its spans say: one whose turns today
+/// drew on a plan spent nothing and may have rebuilt all the same, and
+/// one on a machine whose logs weren't brought today can't be told from
+/// one at rest. Nothing orders by it, so its amount is nothing.
 pub fn rebuilt<'a>(spend: Option<&'a Value>, sharing: bool, session: &str) -> Span<'a> {
     if sharing {
         return Span::Hidden;
     }
-    let Some(watch) = seen(spend, sharing) else {
-        return Span::Unread;
-    };
-    let day = &watch["sessionsToday"][session];
-    let named = day.is_object()
-        || watch["sessionsOver"][session].is_object()
-        || watch["sessions"][session].is_string();
-    match day["rebuilt"].as_str() {
+    let day = seen(spend, sharing).map(|watch| &watch["sessionsToday"][session]);
+    match day.and_then(|day| day["rebuilt"].as_str()) {
         Some(said) => Span::Said(said, 0.0),
-        None if named => Span::Said("", 0.0),
         None => Span::Unread,
     }
 }

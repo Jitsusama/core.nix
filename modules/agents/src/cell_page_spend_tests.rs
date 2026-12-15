@@ -208,44 +208,62 @@ fn a_cells_row_its_drawer_and_its_pages_today_say_one_amount_or_none_of_them_doe
     );
 }
 
-/// What `cell`'s drawer says rebuilding its context cost, and what its
-/// page's Context Rebuilt says at its right.
-fn rebuilt(inputs: &Inputs, cell: &str) -> (Option<String>, Value) {
-    let side = page(inputs, cell)("rebuilt")["side"].clone();
-    let said = side.as_array().expect("a side").iter();
+/// What `cell`'s drawer says rebuilding its context cost, then what
+/// its page's Context Rebuilt says at its right and what Return on it
+/// copies.
+fn rebuilt(inputs: &Inputs, cell: &str) -> (Option<String>, Value, Value) {
+    let row = page(inputs, cell)("rebuilt");
+    let each = |list: &Value, field: &str| {
+        let list = list.as_array().expect("a list").iter();
+        json!(list.map(|item| item[field].clone()).collect::<Vec<_>>())
+    };
     (
         fact(inputs, cell, "Context Rebuilt"),
-        json!(said.map(|item| item["said"].clone()).collect::<Vec<_>>()),
+        each(&row["side"], "said"),
+        each(&row["acts"], "copy"),
     )
 }
 
 // A cell's page said "…" of Context Rebuilt always, beside a drawer
 // that said its dollars, and the drawer read them whatever the day.
 #[test]
-fn a_cells_page_and_its_drawer_say_what_rebuilding_cost_by_one_function() {
-    let (none, unread) = (json!(["none"]), json!(["\u{2026}"]));
-    let inputs = contract::inputs();
+fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
+    let said = |said: &str| (None, json!([said]), json!([said]));
+    let unread = (None, json!(["\u{2026}"]), json!([]));
+    // As the watch writes a session that spent today and rebuilt under
+    // a cent: named in its book of today, in no words.
+    let inputs = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsToday"]["s-reef02"] = json!({"rebuilt": ""});
+    });
     assert_eq!(
-        ["TIDE01", "KELP01", "SKIF01"].map(|cell| rebuilt(&inputs, cell)),
+        ["TIDE01", "REEF02", "KELP01", "SKIF01"].map(|cell| rebuilt(&inputs, cell)),
         [
-            (Some("$1.20".to_owned()), json!(["$1.20"])),
-            (None, none),
-            (None, unread.clone()),
+            (Some("$1.20".to_owned()), json!(["$1.20"]), json!(["$1.20"])),
+            said("none"),
+            unread.clone(),
+            unread.clone(),
         ],
-        "of a day read both say the watch's amount; one it names that rebuilt under a \
-         cent is none on its page and no fact in its drawer; one it names nowhere is \
-         unread"
+        "both say the watch's amount, which Return copies; one its book of today says \
+         in no words is none on its page and no fact in its drawer; one that book \
+         doesn't name is unread, named in its spans or nowhere"
     );
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
     });
+    let dayless = contract::inputs_but(|realm| realm["spend"]["sessionsToday"] = Value::Null);
     let mut shared = contract::inputs();
     shared.sharing = true;
     assert_eq!(
-        [&spanless, &held, &shared].map(|inputs| rebuilt(inputs, "TIDE01")),
-        [(None, unread.clone()), (None, unread), (None, json!([]))],
-        "of a file with no cut by session or a hold's the page is unread and the drawer \
-         holds no such fact, and while shared neither says a thing"
+        [&spanless, &held, &dayless, &shared].map(|inputs| rebuilt(inputs, "TIDE01")),
+        [
+            unread.clone(),
+            unread.clone(),
+            unread,
+            (None, json!([]), json!([]))
+        ],
+        "of a file with no cut by session, a hold's or one with no book of today the \
+         page is unread and the drawer holds no such fact, and while shared neither \
+         says a thing and Return copies none"
     );
 }
