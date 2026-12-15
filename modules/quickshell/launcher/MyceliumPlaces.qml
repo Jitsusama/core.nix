@@ -850,13 +850,18 @@ Scope {
         // Spend wore the agent's (B3QV1X, 2026-12-14).
         const marked = row.glyph === undefined ? {}
             : { glyph: Ready.glyphOf(row.glyph, Theme.glyph), hue: row.hue ?? "" };
+        // Its side is the served row's, so it waits for its first figure of a watch as
+        // that row would (ReadyRows.qml's sideDrawn): Health's page is made of such rows,
+        // and each blinked the unread mark as he stepped in.
+        const side = ready.sideDrawn(row, key);
         return maker.member(Object.assign({}, own, {
             name: row.name ?? own.name,
-            side: ready.sideOf(row),
-            sideItems: ready.itemsOf(row),
+            side: Ready.sideJoined(side.items),
+            sideItems: side.items,
             note: ready.noteOf(row),
             graph: row.graph ?? null
-        }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
+        }, side.waits ? { sideWaits: true } : {}, marked,
+            row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
     // and those of each place held, where Health and a cell's page stand on them too. Only
