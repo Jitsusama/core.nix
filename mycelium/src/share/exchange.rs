@@ -4120,10 +4120,10 @@ pub struct Exchange {
     /// this link, by quest and file, so another hash of it said and missed
     /// again isn't told again until a copy of it is taken.
     told_untrue: BTreeSet<(String, String)>,
-    /// Each file the log was told on this link that the other end, a
-    /// worker, holds cut to nothing and this end let be
-    /// ([`Self::letting_be`]), by quest and file.
-    left_cut: BTreeSet<(String, String)>,
+    /// What this link said of the files the other end, a worker,
+    /// held cut to nothing, each thing once a file
+    /// ([`emptied::Said`]).
+    cut_said: emptied::Said,
     /// The hash of the last copy of the other end's put beside this
     /// end's, and the name it is beside under, by quest and file, so one
     /// still beside isn't asked again though its text, read back, names
@@ -5163,7 +5163,7 @@ impl Exchange {
             said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
-            left_cut: BTreeSet::new(),
+            cut_said: emptied::Said::default(),
             beside_as: BTreeMap::new(),
             apart_beside: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
@@ -13611,7 +13611,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
+                let written = self.take_over((id, key), (&quest, &shared), &held, (body, mode))?;
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());

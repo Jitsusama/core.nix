@@ -13,11 +13,10 @@
 // has no column and answers nothing. It ends without a semicolon, since
 // an eval asked for one expression answers nothing for a statement.
 (() => {
-  const missing = [];
   const page = document;
   const root = page.documentElement;
   if (root.dataset.kind === "interface") {
-    return missing;
+    return [];
   }
   const main = page.querySelector("main");
   if (main === null) {
@@ -156,11 +155,14 @@
     cell.matches(words) ||
     cell.querySelector(`${words}, table`) !== null ||
     [cell, ...cell.querySelectorAll(pictures)].some((one) => one.matches(pictures) && big(one));
-  const tabled = (element) => cellsOf(element).map((cell) => cell.localName).join() === "table";
+  const tabled = (element) => {
+    const held = cellsOf(element);
+    return held.length === 1 && held[0].matches("table");
+  };
   // The letters set straight in a box, in no block of their own, and
   // where the box sets them: inside its border and its padding.
-  // A run in a line and a box with no box of its own are read through,
-  // so a block one of them holds is never counted as loose words too.
+  // A run in a line and a box with no box of its own are read through
+  // where they show, so a block one of them holds is never loose words.
   const through = ["inline", "contents"];
   const strayed = (element) =>
     [...element.childNodes]
@@ -168,8 +170,8 @@
         if (node instanceof Text) {
           return node.data;
         }
-        const read = node instanceof Element && through.includes(look(node).display);
-        return read ? strayed(node) : "";
+        const run = node instanceof Element && through.includes(look(node).display);
+        return run && flows(node) ? strayed(node) : "";
       })
       .join(" ");
   const loose = (element) => strayed(element).replace(/\s+/gu, "").length;
@@ -189,7 +191,8 @@
       width: edges.width - pad("paddingLeft") - pad("paddingRight"),
     };
     const quote = clipped(strayed(element));
-    return { element, kind: "words", box, frames: false, own: loose(element), quote };
+    const own = loose(element);
+    return own > 0 ? [{ element, kind: "words", box, frames: false, own, quote }] : [];
   };
   const row = "things side by side";
   const walk = (children, framesThePage, found) => {
@@ -209,9 +212,8 @@
         block("a drawing");
       } else if (child.matches(pictures) || (inLine && !blocky(child)) || box.width <= 1) {
         // A mark, a run of words in a line, or what is kept for a screen reader.
-      } else if (child.localName === "hr") {
-        // A rule cuts what overflows it by the browser's own sheet.
-        block("words");
+      } else if (button(child) && !opened.has(child)) {
+        block("a frame");
       } else if (table || (scrolling && tabled(child))) {
         block("a table");
       } else if (scrolling) {
@@ -226,9 +228,7 @@
         block("a frame");
       } else {
         walk(kids(child), framesThePage && holdsMost(child), found);
-        if (style.display !== "inline" && loose(child) > 0) {
-          found.push(ownWords(child));
-        }
+        found.push(...(style.display === "inline" ? [] : ownWords(child)));
       }
     }
   };
@@ -277,43 +277,42 @@
   };
 
   // What one line draws: words' own two ends, unless they stand beside
-  // a drawing in one block, and the box of a button or a chip: a frame
-  // that holds one line and no block, its label in a box of its own or
-  // not, and is a control, or is as wide as it would be left to itself
-  // and no wider, its mark and its least width counted. A framed note
-  // set to a width of its own is a frame, however short its line. The
-  // width a box would take is asked of the browser and put back.
+  // a drawing in one block, and the box of a button or a chip. A button
+  // is a control that holds one line and no block, whatever lays out its
+  // mark and its label. A chip is a frame that holds the same and is as
+  // wide as it would be left to itself and no wider, its mark counted: a
+  // framed note set to a width of its own, a least one too, is a frame,
+  // however short its line. The width a box would take is asked of the
+  // browser through its style, which is put back as it stood.
   const controls = "a, button, summary, label";
   const bare = (element) => {
     const held = [];
     walk(kids(element), false, held);
-    return held.every((one) => one.own !== undefined);
+    return held.every((one) => one.own !== undefined) && lineOf(element) !== undefined;
   };
+  const button = (element) => element.matches(controls) && bare(element);
   const hugs = (element, box) => {
     if (!(element instanceof HTMLElement)) {
       return false;
     }
     const was = element.getAttribute("style");
     element.style.setProperty("inline-size", "max-content", "important");
+    element.style.setProperty("min-inline-size", "0", "important");
     const alone = element.offsetWidth;
-    if (was === null) {
+    element.style.cssText = was ?? "";
+    if (was === null && element.hasAttribute("style")) {
       element.removeAttribute("style");
-    } else {
-      element.setAttribute("style", was);
     }
     return box.width <= alone + slack;
   };
   const pictured = (element) => [...element.querySelectorAll(pictures)].some(big);
-  const drawn = ({ element, kind, box, own }) => {
-    if (kind === "words" && element.localName !== "hr") {
-      return own === undefined && pictured(element) ? undefined : lineOf(element);
+  const chip = ({ element, kind, box }) =>
+    kind === "a frame" && bare(element) && (element.matches(controls) || hugs(element, box));
+  const drawn = (one) => {
+    if (one.kind === "words" && one.element.localName !== "hr") {
+      return one.own === undefined && pictured(one.element) ? undefined : lineOf(one.element);
     }
-    const chip =
-      kind === "a frame" &&
-      bare(element) &&
-      lineOf(element) !== undefined &&
-      (element.matches(controls) || hugs(element, box));
-    return chip ? { left: box.left, right: box.left + box.width } : undefined;
+    return chip(one) ? { left: one.box.left, right: one.box.left + one.box.width } : undefined;
   };
 
   // What leaves a column, each in a line. Words set centred, a rule and
@@ -386,7 +385,9 @@
   // of its own is a row, as a frame or a part that scrolls is where it
   // lays its own out side by side. The cells that stand alone in their
   // lines are stacked as a page's blocks are, and share one column: one
-  // pair side by side frees no page laid out in a grid from the rule.
+  // pair side by side frees no page laid out in a grid from the rule. A
+  // button or a chip alone in its line is a line of the row, as buttons
+  // that wrap one to a line are, and no block of that stack.
   // What is not words may run across the whole of such a box.
   const holds = { "a frame": "the frame", "a part that scrolls": "the part that scrolls" };
   const inner = "set every block inside it on that column, or across the whole of it";
@@ -402,8 +403,9 @@
     const stacked = [];
     const alone = [].concat(...lines.filter((cells) => cells.length === 1));
     walk(alone, one.frames && holdsMost(one.element), stacked);
+    const held = stacked.filter((each) => !chip(each));
     const where = "the column of the blocks stacked with it";
-    return [...scopes, { box: one.element, held: stacked, where }];
+    return [...scopes, { box: one.element, held, where }];
   };
   const heldIn = (one) => {
     if (one.kind === row || (one.kind in holds && sideBySide(one.element))) {
@@ -414,9 +416,7 @@
     }
     const held = [];
     walk(kids(one.element), one.frames && holdsMost(one.element), held);
-    if (loose(one.element) > 0) {
-      held.push(ownWords(one.element));
-    }
+    held.push(...ownWords(one.element));
     return [{ box: one.element, held, where: insideOf(holds[one.kind]) }];
   };
   const within = (found) => {
@@ -457,9 +457,7 @@
     for (;;) {
       const found = [];
       walk(kids(main), true, found);
-      if (loose(main) > 0) {
-        found.push(ownWords(main));
-      }
+      found.push(...ownWords(main));
       const column = columnOf(found);
       const band =
         column && found.find((one) => one.kind === "a frame" && wholeBy(column, one));
@@ -487,13 +485,12 @@
     const all = [...lines].map(([line, count]) =>
       count > 1 ? `${line} (and ${count - 1} more like it)` : line,
     );
-    const rest = all.length - told;
+    const rest = [...lines.values()].slice(told).reduce((sum, count) => sum + count, 0);
     const more = rest > 0 ? [`and ${rest} more ${rest === 1 ? one : many}: mend these first`] : [];
     return [...all.slice(0, told), ...more];
   };
-  missing.push(
+  return [
     ...capped(off, ["leaves its column", "leave their column"]),
     ...capped(short, ["row left part empty", "rows left part empty"]),
-  );
-  return missing;
+  ];
 })()
