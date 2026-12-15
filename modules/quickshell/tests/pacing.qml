@@ -70,6 +70,56 @@ QtObject {
             failures.push(`${what}: got ${got}, wanted ${want}`);
     }
 
+    // A frame's drawing is said apart whenever what waited on it runs:
+    // in the turn that heard its swap or one after (Thread.frameSplit),
+    // and the launcher's source is held to tell the rule which it was.
+    function drawnApart(failures) {
+        const said = (times, begun, shown, carried) => {
+            const split = Thread.frameSplit(times, begun, shown, carried);
+            return split === null ? "none"
+                : `${split.syncing} ${split.rendering} ${split.heard}`;
+        };
+        const frame = swapped => ({ synchronizing: 1001, synchronized: 1004, rendered: 1020,
+            swapped });
+        check(failures, "a frame's drawing is said apart by its own times",
+            said(frame(1021), 1000, 1023), "4 17 2");
+        check(failures, "a frame heard swapped before its swap is kept was heard as it swapped",
+            said(frame(0), 1000, 1021), "4 17 0");
+        // Where the GUI thread renders, the swap's time is kept after the
+        // shell's own handler heard it, and what waits on a frame is told
+        // of it a turn later once that turn had no room.
+        check(failures, "a swap kept after it was heard, read a turn later, was heard as it "
+            + "swapped too", said(frame(1029), 1000, 1021, true), "4 17 0");
+        // Read in the turn that heard the swap, a time kept later is
+        // another frame's: a render thread keeps its own before it's heard.
+        check(failures, "a swap kept after it was heard, read in the hearing's own turn, is "
+            + "another frame's", said(frame(1029), 1000, 1021), "none");
+        check(failures, "a swap kept as it was heard is the frame's own",
+            said(frame(1021), 1000, 1021), "4 17 0");
+        check(failures, "a frame synced after the swap heard, read a turn later, is another's",
+            said({ synchronized: 1030, rendered: 1040, swapped: 1041 }, 1000, 1021, true),
+            "none");
+        check(failures, "a frame told no beginning says none",
+            said(frame(1021), undefined, 1023), "none");
+        check(failures, "a frame whose sync ended before it was told to begin isn't its own",
+            said(frame(1021), 1010, 1023), "none");
+        check(failures, "a frame with no sync says none",
+            said({ rendered: 1020, swapped: 1021 }, 1000, 1023), "none");
+        check(failures, "a frame synced and not rendered says none",
+            said({ synchronized: 1004 }, 1000, 1023), "none");
+        check(failures, "a frame with no times says none", said({}, 1000, 1023), "none");
+        const source = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["function frameSplit(key, shown, carried) { return Thread.frameSplit("
+                + "surface.FramePresentation.timesOf(key.frame ?? 0), key.begun, shown,"
+                + " carried === true); }",
+            "function openShown(begun, frame, swappedAt, carried) {",
+            "openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn, carried);",
+            "function openDrawn(beganAt, frame, swappedAt, carried) {",
+            "? null : frameSplit({ frame, begun: beganAt }, sized, carried));"];
+        check(failures, "the launcher's source tells a frame's split whether it was carried",
+            wired.filter(line => !source.includes(line)).join(" | "), "");
+    }
+
     // An opening's chord is felt from as its frame was heard, however late
     // openDrawn runs after it, so the keys' and the acts' handlers before
     // it never lengthen the chord's figure (Presented.chordBefore).
@@ -2337,7 +2387,8 @@ QtObject {
         const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard,"
                 + " carried) => { const ran = root.drawerFramed(framing);",
             "const took = Math.round(now - began); const slow = DrawerSaid.past(took, () =>"
-                + " root.drawerSlow( { frame, begun, heard, made, now }, ran, framing.clocks));"
+                + " root.drawerSlow( { frame, begun, heard, made, now, carried }, ran,"
+                + " framing.clocks));"
                 + " const waiting = Math.round(begun - made);",
             "trials.drawerTimed(said, took, Object.assign({ making, split, waiting, drawing,"
                 + " came }, slow)); }); }",
@@ -2353,7 +2404,8 @@ QtObject {
                 + " drawerSpans = null;"
                 + " return framing.spans.concat(Hearing.besideEnded(framing.lines)); }",
             "function drawerSlow(at, ran, clocks) { const thread = Thread.spent(clocks,"
-                + " threadNow()); return DrawerSaid.slow(at, ran, frameSplit(at, at.now),"
+                + " threadNow());"
+                + " return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried),"
                 + " thread); }"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
             wired.filter(line => !source.includes(line)).join(" | "), "");
@@ -3321,6 +3373,7 @@ QtObject {
         const every = 250;
         drawers(failures);
         drawersFromTheirKeys(failures);
+        drawnApart(failures);
         chordBefore(failures);
         openingShownFirst(failures);
         openingDroppedAsks(failures);

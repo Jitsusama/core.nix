@@ -3698,6 +3698,36 @@ def test_what_waits_on_one_frame_runs_a_turn_apart(shell: Shell) -> None:
     assert after == [0, 1, 2], f"waiting on one frame, the three ran in turns {swapped}"
 
 
+def test_an_opening_told_of_its_frame_a_turn_later_says_its_drawing_apart(shell: Shell) -> None:
+    """An opening told of its first frame a turn after its swap says its drawing apart still.
+
+    What waits on a frame runs in the turn that hears its swap only while that turn has room,
+    and an opening on a loaded builder was told a turn later: its line said no drawing apart,
+    and the first chord's case above failed on it once (2026-12-15). The frame here is drawn
+    on the shell's own thread, which keeps the swap's time after the shell's handler heard it,
+    so read a turn later the time kept made the hearing come before the swap. The shell has
+    one wait ahead of the opening's own and gives each a turn of its own, so the opening is
+    told a turn later on every run and no load is waited for; that wait holds its turn two
+    milliseconds, since a swap kept a fifth of a millisecond after it was heard rounded to
+    none and said its split under the old rule too.
+    """
+    shell.unshared()
+    shell.launcher_until(lambda shown: shown.get("kept"))
+    since = shell.mark()
+    shell.as_account(shell.ipc("frameWorkTried", "opening"))
+    try:
+        opened_from_kept(shell)
+        shell.reported("one waited ahead of an opening's frame", lambda _: True, since)
+        said = said_of_chords(shell, since).splitlines()
+    finally:
+        shell.close_launcher()
+    took = [line for line in said if "opening took" in line]
+    assert took, "the opening said nothing of its time"
+    assert DRAWING_SPLIT.search(took[-1]), (
+        f"an opening told of its frame a turn later didn't say its drawing apart: {took[-1]}"
+    )
+
+
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
     """A kept home's fill finds home again, and joins, in a slice of its own after the fill.
 
