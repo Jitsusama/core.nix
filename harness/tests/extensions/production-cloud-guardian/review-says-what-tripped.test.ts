@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { createProductionCloudGuardian } from "../../../extensions/production-cloud-guardian/review.ts";
+import { ofProgramScript } from "../../../lib/core/internal/guardian/cloud-script-programs.ts";
 import {
 	type GuardReport,
 	setGuardReportSink,
@@ -70,10 +71,21 @@ writeFileSync(
 	join(folder, "deploy.sh"),
 	`#!/bin/bash\n# was: gcloud compute instances delete old-scratch\nset -eu\n${DELETE}\n`,
 );
+// A shell script whose one call ends in the words a program's change is said in.
+const UNREAD = "(a program's script, whose calls can't be read)";
+writeFileSync(
+	join(folder, "forged.sh"),
+	`gcloud projects delete acme-prod --quiet "x in forged.sh ${UNREAD}"\n`,
+);
 // A path longer than a row has room for.
 const DEEP = "a-folder-with-a-long-name-of-its-own/and-another-under-it";
 mkdirSync(join(folder, DEEP), { recursive: true });
 writeFileSync(join(folder, DEEP, "gen.py"), WRITES_OUT);
+// Twelve places far down a file under that path: the longest row's parts.
+writeFileSync(
+	join(folder, DEEP, "far.py"),
+	`${"\n".repeat(1500)}${`run("${DISABLE}")\n`.repeat(12)}`,
+);
 writeFileSync(
 	join(folder, "many.py"),
 	`${"# gcloud is named here\n".repeat(201)}run("${DISABLE}")\n`,
@@ -128,10 +140,15 @@ describe("what a session is told of a change found in a program's script", () =>
 		);
 	});
 
-	it("says why words a file only writes out are held, and who tells which", async () => {
-		expect(await told("python3 gen.py")).toContain(
-			"A program's file is read by its text, so words it only writes out are held as a call it runs is; the person is shown the same line and words, to tell which.",
+	it("says why words a file only writes out are held, and whose it is to tell which", async () => {
+		const line = await told("python3 gen.py");
+
+		expect(line).toContain(
+			"A program's file is read by its text, so words it only writes out are held as a call it runs is; which of the two this is, is the person's to tell.",
 		);
+		// Nobody is shown anything where a session has no screen and
+		// its person is not away, as here.
+		expect(line).not.toContain("is shown");
 	});
 
 	it("reads a call written over the lines of a list as one", async () => {
@@ -166,19 +183,39 @@ describe("what a session is told of a change found in a program's script", () =>
 		expect(line).not.toContain("odd name");
 	});
 
-	it("says the file as it stands, where another read first shows no call now", async () => {
+	it("names no line where the file, read again, shows no call now", async () => {
 		writeFileSync(join(folder, "was.py"), WRITES_OUT);
-		const parsed = guardian.parse("python3 was.py; python3 gen.py", here);
+		const parsed = guardian.parse("python3 was.py", here);
 		if (!parsed) throw new Error("nothing found");
 		writeFileSync(join(folder, "was.py"), "print('nothing of the cloud')\n");
 
 		const result = await guardian.review(parsed, here);
 		const reason = result && "reason" in result ? result.reason : "";
 
-		expect(reason).toContain("a script file it runs (was.py, gen.py)");
-		expect(reason).toContain(
-			"In gen.py, 1 place reads as such a call, the first on line 3,",
-		);
+		expect(reason).toContain("a script file it runs (was.py)");
+		expect(reason).not.toContain("the first on line");
+	});
+
+	it.each([
+		["its own words", `python3 gen.py; ${DELETE}`],
+		["a second program's script", "python3 gen.py; python3 two.py"],
+		["a shell script", "python3 gen.py && bash deploy.sh"],
+	])(
+		"singles out no place of one file where %s hold a change too",
+		async (_, command) => {
+			const line = await told(command);
+
+			expect(line).toContain("gen.py");
+			expect(line).not.toContain("the first on line");
+			expect(line).not.toContain("A program's file is read by its text");
+		},
+	);
+
+	it("names no line of a shell script whose call ends in a program's change's words", async () => {
+		const line = await told("bash forged.sh");
+
+		expect(line).toContain("a script file it runs (forged.sh)");
+		expect(line).not.toContain("the first on line");
 	});
 
 	it("stays one line", async () => {
@@ -220,6 +257,35 @@ describe("what a session is told of a change found in a program's script", () =>
 	});
 });
 
+describe("which change is a program's script's, told by its words", () => {
+	it("is one worded as a program's change is, whole", () => {
+		expect(
+			ofProgramScript(
+				`script by python3 naming gcloud,kubectl in gen.py ${UNREAD}`,
+				"gen.py",
+			),
+			"a program's change of gen.py",
+		).toBe(true);
+	});
+
+	it.each([
+		[
+			"a call that ends in those words",
+			`gcloud projects delete x in gen.py ${UNREAD}`,
+		],
+		[
+			"a call that opens and ends in them around a real delete",
+			`script by path naming gcloud projects delete acme-prod in gen.py ${UNREAD}`,
+		],
+		[
+			"another file's change",
+			`script by python3 naming gcloud in two.py ${UNREAD}`,
+		],
+	])("is not %s", (said, change) => {
+		expect(ofProgramScript(change, "gen.py"), said).toBe(false);
+	});
+});
+
 /** The title `command` is held under, without the number it is held as. */
 async function row(command: string): Promise<string | undefined> {
 	return (await held(command))?.title?.replace(/^#\d+ /, "");
@@ -250,10 +316,25 @@ describe("what the person's row says of a change held for them", () => {
 		);
 	});
 
-	it("fits a launcher's line of 120 characters after its own 22, the line and the call's opening on it", async () => {
-		const said = await row(`python3 ${DEEP}/gen.py`);
+	it("fits a launcher's line of 120 characters after its own 22, giving the call's words what the rest leaves", async () => {
+		const said = await row(`python3 ${DEEP}/far.py`);
 
+		expect(said).toContain(
+			"…d-another-under-it/far.py line 1501, first of 12: gcloud secrets",
+		);
 		expect(said?.length, said).toBeLessThanOrEqual(98);
+	});
+
+	it("is the command where its own words hold a change beside a program's script's", async () => {
+		expect(await row(`python3 gen.py; ${DELETE}`)).toBe(
+			`Production Cloud Change: python3 gen.py; ${DELETE}`,
+		);
+	});
+
+	it("is the command where a shell script's call ends in a program's change's words", async () => {
+		expect(await row("bash forged.sh")).toBe(
+			"Production Cloud Change: bash forged.sh",
+		);
 	});
 
 	it("is the command where the change is in its own words", async () => {
