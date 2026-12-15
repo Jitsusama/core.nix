@@ -553,6 +553,51 @@ fn a_head_let_go_keeps_no_test_a_later_head_has_judged() {
 }
 
 #[test]
+fn a_net_that_begins_from_nothing_keeps_a_failure_whose_search_still_runs() {
+    // A test that failed twice has no hold until its search settles,
+    // and the settler keeps the search from the moment it failed.
+    let state = Scratch::named("green-begun-search");
+    let job = json!({ "kind": "search", "base": "e", "head": "g", "test": "vm-x" });
+    fs::create_dir_all(state.root.join("settling")).unwrap();
+    fs::write(state.root.join("settling/vm-x.json"), job.to_string()).unwrap();
+    round(&state, "j", "", "vm-b");
+    let log = said(&state);
+    let line = "j isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-x (failed twice at g)";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(line)),
+        (None, true),
+        "a net begun from nothing said a head green over a failure still searched: {log}"
+    );
+}
+
+#[test]
+fn a_head_let_go_frees_no_head_before_the_one_that_judged_its_test() {
+    // m waits on what g moved. j moves it again and passes it, which
+    // says nothing of m: m is between the two, and runs what g runs.
+    let state = Scratch::named("green-trim-before-judged");
+    round(&state, "g", "vm-long", "vm-a");
+    round(&state, "m", "", "vm-b");
+    begins(&state, "j", "vm-long");
+    failed_round(&state, "j", (&[], &[]));
+    heard(&state, "j", "vm-long", Came::Passed);
+    for at in 0..KEPT - 2 {
+        let behind = if at == 0 { "vm-y" } else { "" };
+        begins(&state, &format!("k{at}"), behind);
+        failed_round(&state, &format!("k{at}"), (&[], &[]));
+    }
+    heard(&state, "k0", "vm-y", Came::Passed);
+    let log = said(&state);
+    let unheard = "m isn't said green: its round didn't run vm-long, of which nothing was \
+                   heard from behind the round at g";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(unheard)),
+        (None, true),
+        "a head before the one that judged a let-go head's test was freed: {log}"
+    );
+}
+
+#[test]
 fn a_break_takes_no_head_past_one_that_still_runs_the_test() {
     // j runs the test behind its own round, so what it comes to
     // there is the word for m, whatever it came to at g.
