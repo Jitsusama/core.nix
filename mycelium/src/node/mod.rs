@@ -91,6 +91,7 @@ mod held_before;
 mod held_here;
 mod kept_told;
 mod line_kept;
+mod link_fared;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
@@ -7566,7 +7567,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             arrangements::KIND => return Some(self.arrangements.records()),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
-            "machine" => Some(self.machine_records()),
+            "machine" => Some(self.machines_served()),
             "message" => return Some(self.message_records()),
             team::KIND => Some(self.teams_told(&self.telling()).as_ref().clone()),
             unanswered::KIND => Some(self.unanswered_records()),
@@ -13099,27 +13100,22 @@ impl<S: Store> Shared<S> {
             .records(jiff::Timestamp::now().as_second(), &purposes)
     }
 
-    /// Every machine of the realm as the daemon interface holds it, each
-    /// saying whether it is this one, and this one whether its boot's
-    /// first look is over ([`Self::first_look_over`]).
+    /// Every machine of the realm as the node holds it, each saying
+    /// whether it is this one, and this one whether its boot's first
+    /// look is over ([`Self::lays_own_word`]). The `machine` kind is
+    /// served with more laid on each ([`Self::machines_served`]).
     fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
         let kind = "machine";
         self.known_machines()
             .into_iter()
             .map(|machine| {
                 let heard = millis_at(&machine.measured_at);
-                let name = machine.name.clone();
                 let mut fields = json_of(&machine);
                 if let Some(fields) = fields.as_object_mut() {
-                    let here = name == self.machine;
-                    fields.insert("here".to_owned(), here.into());
-                    if here {
-                        let over = self.first_look_over();
-                        fields.insert("first_look_over".to_owned(), over.into());
-                    }
+                    self.lays_own_word(&machine.name, fields);
                 }
-                let record = daemon::record(kind, &name, heard, fields);
-                (daemon::key(kind, &name), record)
+                let record = daemon::record(kind, &machine.name, heard, fields);
+                (daemon::key(kind, &machine.name), record)
             })
             .collect()
     }

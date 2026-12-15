@@ -14,10 +14,9 @@ use crate::node::tests::{P4242, P4343};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 
-/// How many times this thread read how a link fared. A stand-in
-/// that says none, for a node that reads no such word.
+/// How many times this thread read how a link fared.
 fn links_fared() -> u32 {
-    0
+    crate::node::link_fared::LINKS_FARED.get()
 }
 
 // A read of this machine's cells keeps this machine's record alone,

@@ -39,16 +39,16 @@ fn record_of(skiff: &Shared<Memory>, machine: &str) -> Value {
 }
 
 /// What a record says of a refusal kept at `at`, whole seconds
-/// since the epoch. A stand-in that says nothing, for a node
-/// whose records say no refusal.
-fn refused_said(_at: i64) -> Value {
-    Value::Null
+/// since the epoch.
+fn refused_said(at: i64) -> Value {
+    crate::node::link_fared::refused_said(at)
 }
 
 /// Dates the refusal skiff's store keeps of `machine`'s link as one
-/// kept at `at`, whole seconds since the epoch. A stand-in that
-/// dates nothing, for a store that keeps no such time.
-fn kept_at(_skiff: &Shared<Memory>, _machine: &str, _at: i64) {}
+/// kept at `at`, whole seconds since the epoch.
+fn kept_at(skiff: &Shared<Memory>, machine: &str, at: i64) {
+    skiff.store.date_refusal(machine, at);
+}
 
 // A machine the store keeps no drop and no refusal of says none
 // dropped and no refusal, so a reader finds the word on every
