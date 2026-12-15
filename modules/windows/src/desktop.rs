@@ -734,12 +734,20 @@ mod tests {
         .expect("an event is JSON");
         assert_eq!(desktop.hear(&dragged), Heard::Changed);
         assert_eq!(desktop.hear(&dragged), Heard::Nothing);
-        assert!(records(&desktop).contains_key("drag:2"));
+        assert!(
+            records(&desktop).contains_key("drag:2"),
+            "a drag said twice is still kept: {:?}",
+            records(&desktop).keys().collect::<Vec<_>>()
+        );
         hear(
             &mut desktop,
             r#"{"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"eDP-1","is_urgent":false,"is_active":true,"is_focused":true,"active_window_id":10}]}}"#,
         );
-        assert!(!records(&desktop).contains_key("drag:2"));
+        assert!(
+            !records(&desktop).contains_key("drag:2"),
+            "a drag outlived its workspace: {:?}",
+            records(&desktop).keys().collect::<Vec<_>>()
+        );
     }
 
     #[test]

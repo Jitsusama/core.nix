@@ -881,14 +881,6 @@ She Goes Into and Comes Out Of) reached his laptop after he said this.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
   drawings this pass didn't redraw: sitting to standing, a walk's stop, a groom's strokes.
 
-Joel, 2026-12-14 ~23:15Z: "i'm noticing something else, when i use my touchpad to move my
-window over and haven't committed to it yet, the cat stays fixed on the screen instead of
-staying in the window position it was in."
-
-- Owed since 2026-12-14: she rides her window while a touchpad swipe slides it, before the
-  swipe is let go; today she's told where windows are only once niri says where they'll
-  rest.
-
 ### Letters Beside the Kitty, the Puppy for What Waits
 
 Joel, 2026-12-14 00:21Z: "I love the idea of integrating the kitty into
