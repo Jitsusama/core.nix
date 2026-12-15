@@ -9,7 +9,10 @@
   press, none is turned or raised: one on the cell already is left where it is, else one opens
   on it without the focus; where his keys moved while one was asked that one is left where it
   is; a refusal, none open, an error in a list's place and an address that never answers each
-  end in an ostiole opened on the cell; two due at once are each shown as it runs, and one
+  end in an ostiole opened on the cell; an address that drops the shell is waited for, said,
+  and asked again as it greets, and nothing at the address, gone under a show or away at the
+  press by no name or by one that refuses, ends in an ostiole opened on the cell saying so,
+  until the address is back; two due at once are each shown as it runs, and one
   told of with no address stays due; one nothing came to begin is let go at once, and one
   that runs long after the press or never is shown nowhere, the last by a clock of the
   shell's own; with no Ostiole installed it opens in a window of its own; each end is a line

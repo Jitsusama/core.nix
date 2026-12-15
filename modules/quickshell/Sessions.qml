@@ -4780,8 +4780,11 @@ Singleton {
     // (ostiolesAt), never among those a file says: a file outlives an
     // ostiole killed outright, and raised on its word his press ended in
     // a bare terminal and no ostiole (a council, 2026-12-15). With
-    // nothing at that address none is listed, and one is opened; an
-    // address there and not answering is waited for (ostiolesAsked). Else
+    // nothing at that address none is listed: the one the shell opened
+    // before is raised while the desk has its window, else one is
+    // opened, said with why (ostioleSettled); an address there and not
+    // answering is waited for, and one last found away is tried again
+    // at the press (ostiolesAsked). Else
     // one is opened naming no cell, which goes to the first that needs him,
     // else the one he was in last (the portal's own choice), in a terminal
     // of its own as his press on its row among Programs opens one: drawn
@@ -4821,10 +4824,13 @@ Singleton {
             root.ostioleSaid(`raised the ostiole opened in window ${coming.came}`, "");
             return;
         }
-        if (coming?.opened === true && coming.came === null)
-            root.ostioleSaid("gave up on the ostiole opened", "its window never came");
         if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
             return;
+        // Said as the press asks afresh, and so once: said before the
+        // kept ones came back it was said again at the press after, the
+        // one opened still held as coming (a council, 2026-12-15).
+        if (coming?.opened === true && coming.came === null)
+            root.ostioleSaid("gave up on the ostiole opened", "its window never came");
         const asked = { at: Date.now(), from: root.keysAt(), opened: false, came: null,
             had: [], over: false };
         const end = Ostioles.once(answer => root.ostioleSettled(asked, answer));
@@ -4850,16 +4856,31 @@ Singleton {
     // greets (ostiolesHeard), inside the asker's own wait. Once that wait
     // has ended the ask a late answer or the link's going is nothing to
     // it: the link holds every ask until it is answered or goes.
+    // Away is what the link's last try found, as long as a minute ago by
+    // its own back-off, so an ask that finds the link down and the
+    // address away tries the link once and is held for that try's end:
+    // read as it stood, an address back at its name was taken for away
+    // until the shell's next try, and a press then opened an ostiole
+    // beside those he had (a council, 2026-12-15). A name gone or
+    // refusing answers a try at once, so the ask waits a turn of the
+    // loop and no longer.
     function ostiolesAsked(said, asked) {
+        const down = ostiolesAt.wire === null;
         ostiolesAt.find(said, answer => {
             if (asked.over)
                 return;
-            if (answer !== null || root.ostiolesAway()) {
+            const away = answer === null && root.ostiolesAway();
+            if (answer !== null || (away && (!down || asked.tried === true))) {
                 asked.settle(answer);
                 return;
             }
             ostiolesHeld = ostiolesHeld.concat([{ said, asked }]);
-            asked.waits();
+            if (!away) {
+                asked.waits();
+                return;
+            }
+            asked.tried = true;
+            ostiolesAt.connectAgain();
         });
     }
     // Whether the address last failed as one with no daemon behind it:
@@ -4875,9 +4896,10 @@ Singleton {
     }
     // The asks held for the address to greet, each { said, asked }.
     property var ostiolesHeld: []
-    // The address greeted (`there`), or found away: each ask
-    // held for it is asked now, or answered that no daemon is there. One
-    // whose wait ended meanwhile is asked nothing: its asker has gone on.
+    // The address greeted (`there`), or a try of it found it away: each
+    // ask held for it is asked now, or answered that no daemon is there.
+    // One whose wait ended meanwhile is asked nothing: its asker has gone
+    // on.
     function ostiolesHeard(there) {
         const held = ostiolesHeld.filter(one => !one.asked.over);
         ostiolesHeld = [];
@@ -4895,7 +4917,10 @@ Singleton {
             if (answer?.id === "hello")
                 root.ostiolesHeard(true);
         }
-        function onFailedWithChanged() {
+        // Each try that reached nothing, and not only one that failed
+        // another way than the last: an ask held for a try made at its
+        // press (ostiolesAsked) ends with that try.
+        function onUnreached() {
             if (root.ostiolesAway())
                 root.ostiolesHeard(false);
         }
@@ -4916,16 +4941,27 @@ Singleton {
         const moved = answer === undefined ? "those open were never listed"
             : unlisted !== "" ? `those open were not listed, the address saying ${unlisted}`
             : root.keysWent(asked.from) ? "the focus moved since the press" : "";
+        // With nothing at the address none can be listed, and the one the
+        // shell opened and took a window for is the one ostiole it knows
+        // of: that window is raised for as long as the desk has it,
+        // however long since. Let go with the wait for it, as it was,
+        // every press past that wait opened one more for as long as the
+        // address stayed away (a council, 2026-12-15).
+        const away = answer === null ? root.ostiolesGone : "";
+        const kept = away !== "" && ostioleTook !== null && String(ostioleTook) in Niri.windows;
         const one = answer === undefined || unlisted !== "" ? null
+            : kept ? { window: ostioleTook }
             : Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(), null);
+        const named = one === null ? ""
+            : `the ostiole${kept ? " opened" : ""} in window ${one.window}`;
         const runs = portalRuns();
         if (one !== null && moved === "") {
             ostioleComing = null;
             Niri.act({ FocusWindow: { id: one.window } });
-            root.ostioleSaid(`raised the ostiole in window ${one.window}`, "");
+            root.ostioleSaid(`raised ${named}`, away);
         } else if (one !== null || moved !== "" || runs.length === 0) {
             ostioleComing = null;
-            root.ostioleSaid(one !== null ? `left the ostiole in window ${one.window} where it is`
+            root.ostioleSaid(one !== null ? `left ${named} where it is`
                 : "opened no ostiole", moved || "no Ostiole is installed");
         } else {
             // The windows the desk has are read as it is opened, and its
@@ -4935,9 +4971,18 @@ Singleton {
             ostioleComing = Object.assign({}, asked, { opened: true, at: Date.now(),
                 had: Object.keys(Niri.windows) });
             Niri.spawn(["kitty"].concat(runs));
-            root.ostioleSaid("opened an ostiole", "");
+            // Why, where nothing answers: said bare, the line read as
+            // the one for none open at an address that answers.
+            root.ostioleSaid("opened an ostiole", away);
         }
     }
+    // Why an ostiole is opened, or the one opened raised, with no daemon
+    // at the one address.
+    readonly property string ostiolesGone: "nothing answers at the one address"
+    // The window taken for the ostiole the shell last opened for his
+    // Reopen Them All (portalCame), null until one is: kept past the
+    // wait for it, for a press that finds nothing at the address.
+    property var ostioleTook: null
     // What a press of his Reopen Them All did about its ostiole, and why
     // where it did nothing, said to the journal whatever the reports
     // option says: said through Report alone, which writes only for a
@@ -5036,10 +5081,11 @@ Singleton {
     // over him, since he doesn't want anything stopping his typing
     // (Joel, 2026-12-14). One on the cell already is then left where it
     // is, never given a second beside it. With
-    // none open, none the desk can tell, nothing at the address, no
-    // answer in an ask's patience or a refusal, it opens as a Go To with
-    // no ostiole to turn does (openedOwn), without the focus where his
-    // keys moved or he typed, and a refusal is said with its code. Each
+    // none open, none the desk can tell, nothing at the address as it
+    // is asked to list or to show, no answer in an ask's patience or a
+    // refusal, it opens as a Go To with no ostiole to turn does
+    // (openedOwn), without the focus where his keys moved or he typed,
+    // and a refusal is said with its code. Each
     // end is said with why (rowSaid), since the reports that said some
     // are off on his own machine.
     function rowShown(session, press) {
@@ -5063,8 +5109,9 @@ Singleton {
             "the one address is not answering", act);
         root.ostiolesAnswer({ ask: "list", kind: "window" }, waits, answer => {
             const unlisted = Ostioles.unlisted(answer);
-            if (answer === undefined || unlisted !== "") {
+            if (answer === undefined || answer === null || unlisted !== "") {
                 own(answer === undefined ? "those open were never listed"
+                    : answer === null ? root.ostiolesGone
                     : `those open were not listed, the address saying ${unlisted}`);
                 return;
             }
@@ -5087,6 +5134,13 @@ Singleton {
             }
             const named = { ask: "show", address, window: `window:${one.pid}` };
             root.ostiolesAnswer(named, waits, shown => {
+                // The address gone under the show is no refusal of the
+                // ostiole's: said as one, his journal named a process
+                // that had said nothing.
+                if (shown === null) {
+                    own(root.ostiolesGone);
+                    return;
+                }
                 const told = Ostioles.shown(shown);
                 if (told.refused !== "") {
                     own(`the ostiole of process ${one.pid} said ${told.refused}`);
@@ -6110,11 +6164,17 @@ Singleton {
         // window of that name niri didn't list as it was opened is taken
         // for it. A terminal of his own opened in the moment after is
         // taken for it instead, and a press inside the wait then raises
-        // that one.
+        // that one. Only inside the wait for it, the stretch a press
+        // would raise it in: taken whenever it came, a terminal he opened
+        // an hour after an ostiole that never showed was written down as
+        // that ostiole's window, and the press after then left unsaid
+        // that its window never came (a council, 2026-12-15).
         const coming = ostioleComing;
         if (coming?.opened === true && coming.came === null && named === "kitty"
+            && Date.now() - coming.at < viewPatience
             && !coming.had.includes(String(window.id))) {
             ostioleComing = Object.assign({}, coming, { came: window.id });
+            ostioleTook = window.id;
             root.ostioleSaid(`took window ${window.id} for the ostiole opened`, "");
         }
     }
