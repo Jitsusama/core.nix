@@ -68,3 +68,41 @@ fn a_named_folder_of_the_scratch_gives_its_files_to_its_group() {
     );
     assert_eq!(mode_at(&file), 0o664, "its group has what its owner has");
 }
+
+// A link may lead anywhere on this machine, and nothing that
+// crosses is read or written through one: a named folder that is a
+// link gives nothing to the files it leads to, though the folder
+// it leads to is one its group works in.
+#[test]
+fn a_named_folder_that_is_a_link_gives_nothing_to_the_files_it_leads_to() {
+    let case = a_named_folder_that_is_a_link_gives_nothing_to_the_files_it_leads_to;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (quest, scratch) = quest_under(dir.path());
+    let elsewhere = dir.path().join("elsewhere");
+    if !works(&elsewhere, case) {
+        return;
+    }
+    let file = file_at(&elsewhere, "note.md", 0o644);
+    std::os::unix::fs::symlink(&elsewhere, scratch.join(NAMED)).expect("the link made");
+    let mut listed = Vec::new();
+    let walked = quest.each_file(&mut |shared| {
+        listed.push(shared.path);
+        Ok(())
+    });
+    walked.expect("the quest's files listed");
+    assert_eq!(
+        listed,
+        [format!("{NAMED}/note.md")],
+        "the control: the quest's walk lists the file through the link"
+    );
+    assert_eq!(
+        quest.give_group().said(QUEST),
+        None,
+        "wanted nothing given, and nothing said, through a link"
+    );
+    assert_eq!(
+        mode_at(&file),
+        0o644,
+        "wanted the file the link leads to left as it stood"
+    );
+}
