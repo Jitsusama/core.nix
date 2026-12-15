@@ -18,7 +18,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use serde_json::Value;
 
-use super::pieces::{self, Known, Opened};
+use super::pieces::{self, Known, Opened, Seen};
 use super::{Landing, READ, the_same};
 use crate::axes::landings::reach::{Ended, Reach};
 use crate::hour::measures::misses::merged_numbers;
@@ -118,8 +118,9 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
     })
 }
 
-/// When he opened `look` on his own screen, as its file says it, and
-/// the field that says it; none where he didn't, or it says no time.
+/// When he opened `look` on his own screen, in seconds, as its file
+/// says it, and the field that says it; none where he didn't, or it
+/// says no time that reads.
 /// Only a look that stands opened,
 /// or that left his list by his opening or answering it, is one: any
 /// session can write the folder, and a look cleared, expired or taken
@@ -129,48 +130,84 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// only for such a word, so a look that names anyone is none, whatever
 /// the name.
 ///
-/// The launcher marks a look opened without a time, and the harness's
-/// each-minute clock then stamps one on a look that waits on his
-/// answer, but first resolves as seen a look that only shows, which so
-/// never gets one (`leaveSeenLooks`, then `stampOpenedLooks`). Such a
-/// look is read by when it was resolved. Either time is the clock's
-/// and not his press's: a minute late at most while a session of his
-/// runs to tick it, and as late as the next session's first tick where
-/// none does, as across a restart. A look he pressed before a change
-/// reached him can so read as opened after it, and see it: a known
-/// wrong, left until the launcher records his presses itself.
+/// The launcher marks a look he opens there opened, with the time of
+/// his press as its `resolvedAt` and no `openedAt` (`settle_look` in
+/// modules/to-do). The harness's each-minute clock then stamps an
+/// `openedAt` on a look that waits on his answer, keeping the press
+/// beside it, so a look that stands opened is read by the earlier of
+/// the two: his press where the launcher opened it, the stamp where a
+/// session did. A look that only shows the clock resolves as seen
+/// first, writing its own time over the press, so it never gets an
+/// `openedAt` (`leaveSeenLooks`, then `stampOpenedLooks`) and is read
+/// by when it was resolved. That time, and an answered look's
+/// `openedAt`, are the clock's and not his press's: a minute late at
+/// most while a session of his runs to tick it, and as late as the
+/// next session's first tick where none does, as across a restart. A
+/// look of those two kinds he pressed before a change reached him can
+/// so read as opened after it, and see it: a known wrong, left until
+/// the launcher's record of his presses is read.
 ///
 /// A look he answered is one only where it says when he opened it. A
 /// pick sent from away, by a reader of his list on another machine,
 /// resolves it as answered with no such time and nothing that tells it
 /// from a pick on his screen, so it is none; nor then is one he picks
 /// on his screen within the minute before the clock has stamped it.
-fn opened_at(look: &Value) -> Option<(&'static str, &str)> {
+fn opened_at(look: &Value) -> Option<(&'static str, i64)> {
     let word = |name: &str| look.get(name).and_then(Value::as_str);
+    let time = |name: &'static str| {
+        let at: Timestamp = word(name)?.parse().ok()?;
+        Some((name, at.as_second()))
+    };
     if look.get("openedBy").is_some() {
         return None;
     }
-    let opened = word("openedAt").map(|at| ("openedAt", at));
     match (word("state")?, word("how")) {
-        ("opened", _) => opened,
-        ("resolved", Some("seen")) => {
-            opened.or_else(|| word("resolvedAt").map(|at| ("resolvedAt", at)))
-        }
-        ("resolved", Some(how)) if how.starts_with("answered: ") => opened,
+        ("opened", _) => [time("resolvedAt"), time("openedAt")]
+            .into_iter()
+            .flatten()
+            .min_by_key(|(_, at)| *at),
+        ("resolved", Some("seen")) => time("openedAt").or_else(|| time("resolvedAt")),
+        ("resolved", Some(how)) if how.starts_with("answered: ") => time("openedAt"),
         _ => None,
     }
 }
 
+/// Whether `look` says who opened it with anything but the one name
+/// this cadence knows, the harness's `word` for a word from away: a
+/// look a later harness wrote another way, one that holds the field
+/// with no name in it, or one a session forged. Each is passed over
+/// ([`opened_at`]), and counted so the hour can say so: were a later
+/// harness to name his own press there, every look would be passed
+/// over and no landing seen, with nothing else to show for it.
+fn opener_unknown(look: &Value) -> bool {
+    look.get("openedBy")
+        .is_some_and(|by| by.as_str() != Some("word"))
+}
+
 /// A look's `id` as the hour's journal may say it: its first letters,
-/// digits, dashes, dots and lines under, [`ID_SAID`] at most, each
-/// other character a `?`. The harness makes an id of those alone.
+/// digits, dashes, dots and lines under, [`ID_SAID`] at most with
+/// [`CUT`] after where it held more, each other character a `?`. The
+/// folder's reader hands over only a look whose id is its file's name,
+/// of letters, digits, dashes and lines under (`looks::own`), so from
+/// the folder this holds only the id's length; the letters are held
+/// here too for a look's text read another way.
 fn named(id: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
-    id.chars()
+    let said: String = id
+        .chars()
         .take(ID_SAID)
         .map(|c| if plain(c) { c } else { '?' })
-        .collect()
+        .collect();
+    if id.chars().nth(ID_SAID).is_some() {
+        said + CUT
+    } else {
+        said
+    }
 }
+
+/// What follows an id said short of its whole, so the word isn't taken
+/// for the file's name.
+const CUT: &str = "...";
 
 /// How many characters of a look's id the hour's journal says.
 const ID_SAID: usize = 64;
@@ -179,32 +216,39 @@ const ID_SAID: usize = 64;
 /// look's file as it reads, that one of `sessions` laid, with when he
 /// opened each: those opened in the days read to `now`, in seconds,
 /// since an older one sees no landing of them, and one dated ahead is
-/// no record of his. One whose time doesn't read is none. Each is kept
+/// no record of his. One whose time doesn't read is none, nor one with
+/// no id, which the folder's reader hands over none of. Each is kept
 /// with its id, its state and the field its time came from, so the
-/// hour's journal can name the look behind a landing read as seen;
-/// the id as a short word of one line, since any session can write a
-/// look's file and the id is said in the hour's journal as it reads.
-fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> Vec<Opened> {
-    texts
+/// look behind a landing read as seen can be named; the id as a short
+/// word of one line ([`named`]). With them, how many
+/// looks of those sessions were passed over for naming an opener this
+/// cadence doesn't know ([`opener_unknown`]).
+fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, usize) {
+    let looks: Vec<Value> = texts
         .iter()
-        .filter_map(|text| {
-            let look: Value = serde_json::from_str(text).ok()?;
+        .filter_map(|text| serde_json::from_str(text).ok())
+        .filter(|look: &Value| {
+            let by = look.get("address").and_then(Value::as_str);
+            by.is_some_and(|by| sessions.contains(by))
+        })
+        .collect();
+    let unknown = looks.iter().filter(|look| opener_unknown(look)).count();
+    let opened = looks
+        .iter()
+        .filter_map(|look| {
             let word = |name: &str| look.get(name).and_then(Value::as_str);
-            let by = word("address")?;
-            let (field, at) = opened_at(&look)?;
-            let at: Timestamp = at.parse().ok()?;
-            let at = at.as_second();
-            (sessions.contains(by) && (now - READ - SLACK..=now).contains(&at)).then(|| Opened {
+            let (by, id) = (word("address")?, word("id")?);
+            let (field, at) = opened_at(look)?;
+            (now - READ - SLACK..=now).contains(&at).then(|| Opened {
                 by: by.to_owned(),
                 at,
-                look: format!(
-                    "{} ({}, by its {field})",
-                    word("id").map_or_else(|| "with no id".to_owned(), named),
-                    word("state").unwrap_or_default()
-                ),
+                look: named(id),
+                state: word("state").unwrap_or_default().to_owned(),
+                field,
             })
         })
-        .collect()
+        .collect();
+    (opened, unknown)
 }
 
 /// When each change of `landings` that gave him nothing reached his
@@ -249,14 +293,15 @@ pub struct Read {
     pub unread: Vec<String>,
     /// Each landing that ended a session's run by his having seen it
     /// ([`pieces::ended_seen`]).
-    pub seen: Vec<String>,
+    pub seen: Vec<Seen>,
 }
 
 impl Read {
     /// What was known, each of the rest said in the hour's journal.
     #[must_use]
     pub fn said(self) -> Known {
-        for line in self.unread.iter().chain(&self.seen) {
+        let seen = self.seen.iter().map(Seen::journal);
+        for line in self.unread.into_iter().chain(seen) {
             eprintln!("cadence: {line}");
         }
         self.known
@@ -292,7 +337,15 @@ pub fn read(
     });
     let list = state_home.join("pi/agentic-harness.pi/looks");
     let opened = if let Some(texts) = looks::texts(&list) {
-        opened(&texts, &quiet, now)
+        let (opened, unknown) = opened(&texts, &quiet, now);
+        if unknown > 0 {
+            unread.push(format!(
+                "looks at {} that name an opener this cadence doesn't know, and so see no \
+                 landing: {unknown}",
+                list.display()
+            ));
+        }
+        opened
     } else {
         unread.push(format!(
             "the looks at {} weren't listed, so no landing is seen by one",
