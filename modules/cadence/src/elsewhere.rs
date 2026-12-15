@@ -531,7 +531,7 @@ mod tests {
 
     /// When a stop was last said is read as its record says it, a
     /// whole number of seconds: one that says none, or says it another
-    /// way, says no time, and the hour's measure lets that stop stand.
+    /// way, says no time, which the hour's measure weighs by.
     /// One at the epoch or before it says no time either: `0` is how
     /// `mycelium machines` prints a stop its node said with none,
     /// since its reader takes none as the epoch and writes that, and
