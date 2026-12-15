@@ -835,10 +835,13 @@ trunk and her tail were somewhere else from one frame to the next. A drawing sta
 between them now (`halfTurned`): she's still sat, her head half round and between the
 two sizes, her chest up off her haunch, her tail half lifted. Any stand or crouch that
 follows her sit or one of her sat poses is drawn so for its first four frames, and any
-that her sit follows for its last four, wherever she walks, climbs, hops or pounces; it
-changes only what's drawn, never where she is or how long the hold is, and a hold too
-short to show its own drawing besides keeps its own. Into a stretch and out of it, where
-each drawing is held an eighth of a second, it's held as long as the rest.
+that her sit follows for its last four, wherever she walks, climbs, hops or pounces.
+Where she sets off walking or running straight from a sat pose, as after her butterfly
+or up to her yarn, or stops into one, with no stand between, it's that sat pose's own
+last four frames, or first. It changes only what's drawn, never where she is or how
+long the hold is, and a hold too short to show its own drawing besides keeps its own.
+Into a stretch and out of it, where each drawing is held an eighth of a second, it's
+held as long as the rest.
 
 - Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
 - Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
@@ -902,10 +905,15 @@ each drawing is held an eighth of a second, it's held as long as the rest.
   half turned"
 - Held by `margin-cat-games.qml`: "as she does from watching her yarn into a crouch, and
   from landing on it to pin it"
+- Held by `margin-cat-games.qml`: "she turns half round out of her watch to walk up to it,
+  and into her bat"
+- Held by `margin-cat-chases.qml`: "from watching it flit she turns half round for four
+  frames, then bolts"
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
   drawings not yet gone over: a walk's last stride into its stop, a groom's strokes, her
-  turn of the head to her yarn, and each play's way back to her sit; and "evaluate all of
-  the frames" for the drawings this pass and the last didn't redraw.
+  turn of the head to her yarn, each play's way back to her sit, and her gallop, whose
+  head swings six rows between two of its drawings; and "evaluate all of the frames" for
+  the drawings this pass and the last didn't redraw.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

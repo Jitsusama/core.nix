@@ -425,6 +425,16 @@ QtObject {
         const played = chased(0);
         expect("the cat's eyes follow it, it walks up to it and bats it on",
             played.beats.map(each => each.name), ["follows", "goes", "bats", "watches"]);
+        // She walks up to it straight from watching it roll, sat, and bats it
+        // as she stops, with no stand at either end, so the watch's last
+        // frames and the bat's first are the half turn (Joel, 2026-12-14:
+        // "ensure every frame transition looks beautiful").
+        const walks = played.beats.find(each => each.name === "goes");
+        const drawnAt = t => at(played, t).drawing;
+        expect("she turns half round out of her watch to walk up to it, and into her bat",
+            [drawnAt(walks.begins - 67), drawnAt(walks.begins - 66), drawnAt(walks.begins - 1),
+                drawnAt(walks.ends), drawnAt(walks.ends + 65), drawnAt(walks.ends + 66)],
+            ["earFlick", "halfTurned", "halfTurned", "halfTurned", "halfTurned", "battingLeft"]);
         expect("two cells short of it, and the bat sends it three more",
             [played.to, rested(played), at(played, played.ends).done],
             [{ x: 104, y: 20 }, 117, true]);

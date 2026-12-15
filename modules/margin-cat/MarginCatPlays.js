@@ -110,8 +110,9 @@ const QUICKEST = 125;
 // out, her chest sinks and her arms reach (BOWS), she's down in it, and
 // she rises the way she came (RISES), each drawing between held an eighth
 // of a second, the first and last of them her half turned between her sit
-// and her stand (MarginCatPosed.js), so neither is snapped to. By itself she pushes a little deeper before she rises;
-// after a yawn and as the screen unlocks (UNLOCKS) she's down and up.
+// and her stand (MarginCatPosed.js), so neither is snapped to. By itself
+// she pushes a little deeper before she rises; after a yawn and as the
+// screen unlocks (UNLOCKS) she's down and up.
 const STROKE = [["scratchingA", 140], ["scratchingB", 140]];
 const BOWS = [["halfTurned", 125], ["standing", 125], ["stretchingA", 125], ["stretchingB", 125]];
 const RISES = BOWS.slice().reverse();

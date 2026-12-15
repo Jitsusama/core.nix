@@ -317,6 +317,15 @@ QtObject {
         expect("running in a gallop's drawings, never sliding",
             [Array.from(new Set(of("runs").map(frame => frame.pose))).sort(), neverSlides(all)],
             [gallop, true]);
+        // She bolts straight from watching it, sat, with no stand between, so
+        // her watch's last frames are the half turn (Joel, 2026-12-14: "ensure
+        // every frame transition looks beautiful").
+        const flits = played.beats.find(each => each.name === "follows");
+        const drawnAt = t => Games.frame(played, t).drawing;
+        expect("from watching it flit she turns half round for four frames, then bolts",
+            [drawnAt(flits.ends - 67), drawnAt(flits.ends - 66), drawnAt(flits.ends - 1),
+                drawnAt(flits.ends)],
+            ["earFlick", "halfTurned", "halfTurned", "runningA"]);
         expect("then it flies off behind the edge as the cat sits",
             [of("sends")[of("sends").length - 1].yarn.x > 990, of("sends")[0].pose,
                 Games.frame(played, played.ends).yarn], [true, "sitting", null]);

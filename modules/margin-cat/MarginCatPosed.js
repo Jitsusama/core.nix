@@ -44,21 +44,34 @@ const FACING = ["sitting", "earFlick", "tailSwish", "batting", "battingLeft", "g
 // drawing, and crouched.
 const PROFILE = ["walkingB", "pouncing"];
 
-// Whether `beat` of `route`, a hold in one of the poses in PROFILE, is drawn half turned
-// `t` ms in: for its first HALF_TURNS where she came to it facing Joel, sat before the route
-// began or in the beat before, and for its last where she goes on from it facing him, in the
-// beat after or sat at the route's end. Only in a hold long enough to show its own pose
-// `shown` ms besides; too short for both, it's the first alone.
+// Whether she goes along in `one`, a beat, the way `facing`: walked, climbed or run, so in
+// profile from its first frame to its last.
+function goesAlong(one, facing) {
+    const walks = one?.kind === "goes" || one?.kind === "climbs";
+    return Boolean(walks || one?.pose?.startsWith("running")) && one.facing === facing;
+}
+
+// Whether `beat` of `route`, a hold, is drawn half turned `t` ms in. One in a pose in PROFILE
+// is for its first HALF_TURNS where she came to it facing Joel, sat before the route began
+// or in the beat before, and for its last where she goes on from it facing him, in the beat
+// after or sat at the route's end. One in a pose in FACING is at the end she sets off
+// walking or running from, or stops at, with no stand between, the way she's turned to;
+// beside a hold in profile, that hold turns for both. Only in a hold long enough to show its
+// own pose `shown` ms besides; too short for both ends, it's the first alone.
 function halfTurned(route, beat, t, shown) {
-    if (beat.kind !== "holds" || !PROFILE.includes(beat.pose)) {
+    const profile = PROFILE.includes(beat.pose);
+    if (beat.kind !== "holds" || !(profile || FACING.includes(beat.pose))) {
         return false;
     }
     const i = route.beats.indexOf(beat);
-    const before = i === 0 ? route.drawnIn ?? FACING[0] : route.beats[i - 1].pose;
-    const after = i === route.beats.length - 1 ? FACING[0] : route.beats[i + 1].pose;
+    const [was, next] = [route.beats[i - 1], route.beats[i + 1]];
+    const [from, to] = profile
+        ? [FACING.includes(was ? was.pose : route.drawnIn ?? FACING[0]),
+            FACING.includes(next ? next.pose : FACING[0])]
+        : [goesAlong(was, beat.facing), goesAlong(next, beat.facing)];
     const lasts = beat.ends - beat.begins;
-    const leads = FACING.includes(before) && lasts >= HALF_TURNS + shown;
-    const trails = FACING.includes(after) && lasts >= HALF_TURNS * (leads ? 2 : 1) + shown;
+    const leads = from && lasts >= HALF_TURNS + shown;
+    const trails = to && lasts >= HALF_TURNS * (leads ? 2 : 1) + shown;
     return (leads && t - beat.begins < HALF_TURNS) || (trails && beat.ends - t <= HALF_TURNS);
 }
 

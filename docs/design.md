@@ -1263,7 +1263,8 @@ looks very unnatural"): she turns half round and stands, her fore paws step out,
 as her arms reach, and she's down in a bow, chin on her fore legs, rump
 high, tail curled forward; she rises the way she came, each drawing
 between held an eighth of a second, a second and a third in all.
-Between her sit, where she faces him, and any stand or crouch in profile,
+Between her sit or any sat pose, where she faces him, and anything in
+profile, a stand, a crouch, or a walk or run set off straight from it,
 she's drawn half turned for four frames, still sat with her head half
 round, her chest up and her tail half lifted, so she never snaps from one
 to the other (Joel, 2026-12-14: "ensure every frame transition looks
