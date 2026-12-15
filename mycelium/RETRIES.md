@@ -1369,11 +1369,14 @@ what one ask may hold, and for how long.
    (`TOLD_AGAIN` in `src/node/worker/reads.rs`) and none of one
    refused. An ask made as a session over a link that the book of
    starts refuses as another's has the node's record of carries
-   read once, whole, to judge whether the node carried the asker
-   to the machine that asks (`carried_to` in
-   `src/node/entries/as_session.rs`): one read of a file that
-   holds a line of each carry the node kept, on that ask alone,
-   and nothing is asked again. `mycelium entries` asks there for
+   read once, whole, on the node's thread, to judge whether the
+   node carried the asker to the machine that asks (`carried_to`
+   in `src/node/entries/as_session.rs`): as often as such an ask
+   comes, from its maker or not, which nothing bounds but the
+   asker, since the start is judged before the ask is held to
+   its maker. What one read costs is measured in the row of a
+   node's look reading that record, where its trim is owed, and
+   nothing is asked again. `mycelium entries` asks there for
    a session that has no node socket, once, and with `--follow`
    again as item 7 says and nowhere else. ITS COST: four asks by
    sessions that a machine's reader took and never answered refuse every
