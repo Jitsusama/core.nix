@@ -436,10 +436,10 @@ stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
 or standby, as it says it while answering, its apps, and its volume,
-remote and input keys, each a word `press` takes. Its apps are those its
-screen's look found it owning to, named from `src/television/apps.txt`,
-with the one on its screen; none before it owned to one, since until
-then what the look holds is a cut-short sweep's asks. A set point's bounds are what
+remote and input keys, each a word `press` takes. Its apps are those it
+answered as an app at a look, named from `src/television/apps.txt`,
+with the one on its screen; never an ask a slow or refusing TV left to
+make again, which a sweep cut short holds. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
