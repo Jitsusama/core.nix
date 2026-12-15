@@ -6,7 +6,7 @@
 #
 # Usage: a-machine.sh --from MACHINE --to MACHINE (--only ADDRESS... | --all)
 #          [--dry] [--realm REALM] [--why WORDS] [--within SECONDS]
-#          [--arrivals FOLDER] [--with-waits] [--state FOLDER]
+#          [--arrivals FOLDER] [--with-waits] [--state FOLDER] [--typed-to FILE]
 #
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
@@ -52,6 +52,11 @@
 # drive are asked first. A later run asks a session passed over; no
 # run asks one twice.
 #
+# Named a file (`--typed-to`), it reads whom the person spoke to
+# inside the day from that alone: its first line the second it was
+# read from their keys, then an address a line. A file read over six
+# hours ago, or that doesn't read so, is asked wrongly.
+#
 # Neither machine is taken on trust. The one left and the landing one
 # must both be ready and say `arrives_fenced`, and the landing one must
 # carry no taint whose effect is `never`, say that a carry onto it
@@ -90,7 +95,7 @@ USAGE
   mycelium-empties-a-machine --from MACHINE --to MACHINE \
     (--only ADDRESS... | --all) [--dry] [--realm REALM] \
     [--why WORDS] [--within SECONDS] [--arrivals FOLDER] \
-    [--with-waits] [--state FOLDER]
+    [--with-waits] [--state FOLDER] [--typed-to FILE]
 
 OPTIONS
   --from MACHINE     the machine whose sessions are moved
@@ -111,6 +116,9 @@ OPTIONS
   --with-waits       ask a session though a command it has
                      out isn't laid again where it arrives
   --state FOLDER     where the sessions asked are kept
+  --typed-to FILE    whom the person typed to in a day: the
+                     time it was read, then an address a
+                     line; no session's own word is read
 
 EXAMPLES
   mycelium-empties-a-machine --dry --from kestrel \
@@ -134,7 +142,7 @@ EOF
 }
 
 from="" to="" realm="" why="emptying a machine" within=600 arrivals=""
-dry=0 all=0 with_waits=0
+dry=0 all=0 with_waits=0 typed_to=""
 state="${XDG_STATE_HOME:-$HOME/.local/state}/mycelium-empties"
 only=()
 wrong() {
@@ -186,6 +194,11 @@ while (($# > 0)); do
 		state=$2
 		shift 2
 		;;
+	--typed-to)
+		valued "$1" $#
+		typed_to=$2
+		shift 2
+		;;
 	--all)
 		all=1
 		shift
@@ -220,6 +233,30 @@ if ((all == 1 && ${#only[@]} > 0)); then
 	wrong "say --only or --all, not both"
 fi
 [[ "$within" =~ ^[0-9]+$ ]] || wrong "--within wants whole seconds, and $within is none"
+# Whom the person typed to inside the day, where a file says it: one
+# that may be broken or old is refused whole, so none reads as nobody.
+typed=null typed_at="" typed_names=""
+if [[ -n "$typed_to" ]]; then
+	typed_wrong() {
+		wrong "--typed-to wants the time it was read, then an address a line; $typed_to $*"
+	}
+	[[ -f "$typed_to" && -r "$typed_to" ]] || typed_wrong "is no file that can be read"
+	mapfile -t typed_lines <"$typed_to"
+	typed_at=${typed_lines[0]-} typed_age=""
+	time='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$'
+	if [[ "$typed_at" =~ $time ]]; then
+		typed_age=$(date -u -d "$typed_at" +%s 2>/dev/null) || typed_age=""
+	fi
+	[[ -n "$typed_age" ]] || typed_wrong "opens with no time in UTC, as 2026-01-02T03:04:05Z"
+	typed_age=$(($(date -u +%s) - typed_age))
+	((typed_age >= 0)) || typed_wrong "says it was read at $typed_at, which is yet to come"
+	((typed_age <= 21600)) || typed_wrong "was read at $typed_at, over six hours ago; read it again"
+	for one in "${typed_lines[@]:1}"; do
+		[[ "$one" =~ ^[A-Za-z0-9]{1,32}$ ]] || typed_wrong "holds a line that is no address"
+	done
+	typed=$(printf '%s\n' "${typed_lines[@]:1}" | jq -R 'select(. != "") | ascii_upcase' | jq -sc .)
+	typed_names=$(jq -r 'if length == 0 then "nobody" else join(" ") end' <<<"$typed")
+fi
 
 asks=(mycelium)
 if [[ -n "$realm" ]]; then
@@ -335,7 +372,7 @@ judged() {
 	chosen=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
 	day=$(($(date -u +%s) - 86400))
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$chosen" \
-		--argjson waits "$with_waits" --argjson day "$day" '
+		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" '
 		# The commands a session has out that its harness does not say
 		# it lays again where the session arrives: only `true` says so,
 		# and what is no list is one command not laid again.
@@ -348,7 +385,9 @@ judged() {
 		| $every[] | select(.machine == $from) | . as $one
 		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
 		| (.presence.spoken_at // null) as $said
-		| (if $said == null then null
+		| (if $typed != null
+			then (if $typed | index($one.address // "" | tostring | ascii_upcase) then $day + 1 else 0 end)
+			elif $said == null then null
 			else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
 			end) as $spoke
 		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
@@ -480,6 +519,7 @@ if ((dry == 1)); then
 else
 	say "empties $from onto $to"
 fi
+[[ -z "$typed_to" ]] || say "by $typed_to of $typed_at the person typed in a day to: $typed_names"
 moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
 # How long the node keeps the turn of two machines for a carry it
 # never sees end: its own `TURN_HELD` (src/node/asks_carry.rs), which
