@@ -60,8 +60,6 @@ pub(super) struct Beat {
     /// from: the end of its clearing for a pass before this one, the
     /// write for this pass's own.
     pub(super) worked: Instant,
-    /// Whether the journal has been told this pass's beats have ended.
-    told: bool,
 }
 
 impl Beat {
@@ -73,7 +71,6 @@ impl Beat {
             status: status.clone(),
             at,
             worked: at,
-            told: false,
         }
     }
 
@@ -107,7 +104,6 @@ impl Beat {
             status: status.clone(),
             at: now,
             worked: *worked,
-            told: false,
         };
         beat.say(now);
         Some(beat)
@@ -122,37 +118,70 @@ impl Beat {
         until_beat(said, worked).is_zero()
     }
 
-    /// The step `name` of the pass ended at `at`: says the status again
-    /// where that is owed, and tells the journal where it no longer is.
-    pub(super) fn step(&mut self, name: &str, at: Instant) {
-        if self.owed(at) {
-            self.say(at);
-        } else if let Some(line) = self.lapsed(name, at) {
-            eprintln!("{line}");
-        }
-    }
-
-    /// The journal's line, once a pass, as its first step ends past
-    /// `FAILING` from the pass that worked: from there the pass says
-    /// no status, so a reader takes a pass at work for a watch that
-    /// stopped, and the unit it points at had nothing saying why.
-    pub(super) fn lapsed(&mut self, name: &str, at: Instant) -> Option<String> {
-        let since = at.saturating_duration_since(self.worked);
-        if self.told || since < FAILING {
-            return None;
-        }
-        self.told = true;
-        Some(format!(
-            "a pass is at work, its {name} step just ended, but no pass has worked for {} \
-             minutes, so the status isn't said again until one writes it and the watch \
-             reads as stopped meanwhile",
-            since.as_secs() / 60
-        ))
-    }
-
     /// Says the status again, stamped by the wall's clock, as of `at`.
     pub(super) fn say(&mut self, at: Instant) {
         said_again(&self.path, &mut self.status, time::now());
         self.at = at;
+    }
+}
+
+/// What a pass's silence is counted from, and whether the journal has
+/// been told of it. A pass at work past `FAILING` says no status, so
+/// a reader takes it for a watch that stopped, and the unit it points
+/// at had nothing saying why until the pass ended. The pass keeps
+/// this and no beat does: a pass that begins past `FAILING` holds no
+/// beat, and the one a pass lays as it writes is new, so kept on the
+/// beat the first never told and the second could tell twice (round
+/// 000500).
+#[derive(Default)]
+pub(super) struct Lapse {
+    /// When a pass last worked: the one before, as this pass began,
+    /// or this pass's own write. None where none has, as at a start.
+    worked: Option<Instant>,
+    /// Whether this pass has written its own status.
+    wrote: bool,
+    /// Whether this pass has told the journal.
+    told: bool,
+}
+
+impl Lapse {
+    /// A pass beginning after `last`, the status the loop last wrote.
+    pub(super) fn after<T>(last: Option<&(T, Instant, Instant)>) -> Self {
+        Self {
+            worked: last.map(|(_, _, worked)| *worked),
+            ..Self::default()
+        }
+    }
+
+    /// The pass wrote its own status at `at`.
+    pub(super) fn wrote(&mut self, at: Instant) {
+        (self.worked, self.wrote) = (Some(at), true);
+    }
+
+    /// The journal's line as the step `name` ends at `at`, once a
+    /// pass: at the first step to end `FAILING` or more after a pass
+    /// last worked, from where no status is said again. It says which
+    /// of the two it is, a pass yet to write or one slow after its
+    /// write.
+    pub(super) fn line(&mut self, name: &str, at: Instant) -> Option<String> {
+        let since = at.saturating_duration_since(self.worked?);
+        if self.told || since < FAILING {
+            return None;
+        }
+        self.told = true;
+        let minutes = since.as_secs() / 60;
+        Some(if self.wrote {
+            format!(
+                "a pass is at work, its {name} step just ended, {minutes} minutes after \
+                 it wrote its status, so the status isn't said again until the pass \
+                 ends and the watch reads as stopped meanwhile"
+            )
+        } else {
+            format!(
+                "a pass is at work, its {name} step just ended, but no pass has worked \
+                 for {minutes} minutes, so the status isn't said again until one writes \
+                 it and the watch reads as stopped meanwhile"
+            )
+        })
     }
 }
