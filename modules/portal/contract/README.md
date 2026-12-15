@@ -214,6 +214,13 @@ is answered one:
 An address is 64 letters at the most; a longer one is refused as a line
 that asks nothing the door takes, and no window hears of it.
 
+An ostiole started before its cell is there waits for it with this door
+and its socket open, and keeps each show asked at either. Its window
+hears them as it opens, the first asked first, and answers each then; a
+caller that has waited its five seconds by then was told the window said
+nothing, and nothing is shown for it. A wait that ends with nothing to
+open lets them go, and each caller is told so at once.
+
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
 that door or the one there didn't say, and 64 where the line names no one
