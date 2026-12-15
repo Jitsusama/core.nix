@@ -38,8 +38,9 @@ export function layBeside(
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
- * nothing is told as none to lay; one that says nothing of a scratch
- * is told nothing of, since an older harness wrote it. The
+ * nothing is told as none to lay; one that says nothing of a
+ * scratch, as an older harness's and a resting session's do, or
+ * says one in another shape, is told nothing of. The
  * arrival waited for the archive as for any file its done file names
  * and came on without it once that wait passed (crossing.ts), so one
  * that isn't beside it by now is told as not laid.

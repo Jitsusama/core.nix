@@ -268,7 +268,15 @@ describe("the archive a carry packs of its quest's scratch", () => {
 					stayed: [{ path: "locked/", why: "it couldn't be read (EACCES)" }],
 				});
 				expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "x\n" });
+				chmodSync(at.scratch, 0o300);
+				const apart = { ...at, into: places().into };
+				expect(await packed(apart), "of a scratch not read").toMatchObject({
+					files: 0,
+					stayed: [{ path: "./", why: "it couldn't be read (EACCES)" }],
+					stayedNeeded: 1,
+				});
 			} finally {
+				chmodSync(at.scratch, 0o755);
 				chmodSync(join(at.scratch, "locked"), 0o755);
 			}
 		},
@@ -364,7 +372,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 
 		const ofLink = await packed({ ...at, scratch: link });
 		const ofFile = await packed({
-			...at,
+			into: places().into,
 			scratch: join(at.scratch, "notes.md"),
 		});
 
@@ -382,12 +390,12 @@ describe("the archive a carry packs of its quest's scratch", () => {
 
 	it("says nothing of a scratch that holds only a tree the carry took, and that one held nothing beside a tree outside it", async () => {
 		const at = places();
-		const tree = join(at.scratch, "trees", "mine");
+		const tree = join(at.scratch, "mine");
 		const beside = (taken: string) =>
 			packedBeside(at.scratch, at.into, SESSION, [taken]);
 
 		const outside = await beside(join(at.into, "elsewhere"));
-		wrote(at.scratch, "trees/mine/.git/HEAD", "ref: refs/heads/topic\n");
+		wrote(at.scratch, "mine/.git/HEAD", "ref: refs/heads/topic\n");
 		const within = await beside(tree);
 
 		expect(outside?.said).toEqual({

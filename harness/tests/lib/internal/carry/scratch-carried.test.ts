@@ -101,11 +101,14 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(existsSync(join(from, ARCHIVE)), "an archive").toBe(false);
 	});
 
-	it("is said to have held nothing, and no archive written, where the carry names one that is empty or isn't there", async () => {
+	it("is said to have held nothing, and no archive written, where the carry names one that is empty, isn't there or holds only its handover", async () => {
 		const empty = folder(made, "left");
+		const own = folder(made, "left");
+		wrote(own, "handover/skiff/one.done.json");
 		const carries = [
 			await carried(undefined, { scratch: empty }),
 			await carried(undefined, { scratch: join(empty, "none") }),
+			await carried(undefined, { scratch: own }),
 		];
 
 		for (const { from } of carries) {
@@ -215,7 +218,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		]);
 	});
 
-	it("is told nothing of where its done file names no archive, or one under another name", async () => {
+	it("is told nothing of where its done file says nothing of a scratch, or names an archive under another name", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		const done = doneIn(from);
 		const { scratch, ...older } = done;

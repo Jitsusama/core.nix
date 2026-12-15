@@ -129,6 +129,7 @@ export const WHY = {
 	hidden: "a hidden name",
 	checkout: "a git checkout",
 	link: "a link",
+	noFolder: "not a folder",
 	other: "neither a plain file nor a folder",
 	large: (bounds: Bounds) => `larger than ${sizeSaid(bounds.fileBytes)}`,
 	pastBytes: (bounds: Bounds) => `past ${sizeSaid(bounds.archiveBytes)} in all`,

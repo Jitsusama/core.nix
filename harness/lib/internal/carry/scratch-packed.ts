@@ -36,7 +36,7 @@ import {
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -94,11 +94,13 @@ export function scratchArchiveOf(session: string): string {
  * Packs the scratch at `scratch` for `session`'s carry into the
  * staging folder `into`, less the trees at `taken`: what its done
  * file says of it, and the archive's name where one was written, for
- * the carry to place. A scratch that isn't there, or holds nothing
- * that goes or stays, is said to have held nothing: an arrival that
- * is told nothing of a scratch can't tell that from a done file an
- * older harness wrote, and its machine is then never let go. Nothing
- * where no scratch was named.
+ * the carry to place. A scratch that isn't there, or is a folder
+ * holding nothing that goes or stays, is said to have held nothing:
+ * an arrival that is told nothing of a scratch can't tell that from
+ * a done file an older harness wrote, and so says no count where the
+ * count is none. Nothing where no scratch was named, and nothing of
+ * one that holds no more than a tree at `taken`: the walk passes such
+ * a tree over, and whether its work went is the carry's to say.
  */
 export async function packedBeside(
 	scratch: string | undefined,
@@ -113,6 +115,8 @@ export async function packedBeside(
 	const name = scratchArchiveOf(session);
 	const said = await packScratch({ scratch, into, name, taken });
 	if (said === undefined) {
+		const within = join(scratch, sep);
+		if (taken.some((tree) => tree.startsWith(within))) return undefined;
 		return { said: { files: 0, bytes: 0, ...saidOf([]) }, placed: [] };
 	}
 	const wrote = await lstat(join(into, name)).catch(() => undefined);
@@ -138,8 +142,8 @@ const READ_AS_FILE =
 
 /**
  * Packs the scratch into its archive and answers what a done file
- * says of it; nothing where the scratch isn't a folder there, or
- * holds nothing that goes or stays. Where the archive can't be
+ * says of it; nothing where the scratch isn't there, or is a folder
+ * holding nothing that goes or stays. Where the archive can't be
  * written it is taken away and the answer names it with nothing in
  * it and why, so the machine it lands on says it wasn't laid.
  */
@@ -172,7 +176,7 @@ export async function packScratch(
  * What of the scratch at `scratch` stays when a carry packs it, less
  * the trees at `taken`, as far as a walk tells: a file that can't be
  * read as it is packed is named only then. Nothing where the scratch
- * is no folder there. A session is told of these before it goes
+ * isn't there. A session is told of these before it goes
  * (stays-scratch.ts).
  */
 export async function staysOf(
@@ -185,7 +189,8 @@ export async function staysOf(
 
 /**
  * Walks the scratch: what goes within the bounds, and what stays;
- * nothing where the scratch is no folder there.
+ * nothing where the scratch isn't there. One that is there and is no
+ * folder stays whole.
  */
 async function planned(
 	packing: Packing,
@@ -193,7 +198,9 @@ async function planned(
 ): Promise<
 	{ readonly within: readonly Going[]; readonly stayed: Stayed[] } | undefined
 > {
-	const top = await entriesOf(packing.scratch).catch(unread);
+	const top =
+		(await entriesOf(packing.scratch).catch(unread)) ??
+		(await whyNoFolder(packing.scratch));
 	if (top === undefined) return undefined;
 	if (typeof top === "string") {
 		return { within: [], stayed: [{ path: "./", why: top }] };
@@ -247,6 +254,22 @@ async function entriesOf(folder: string): Promise<Dirent[] | undefined> {
 	} catch (error) {
 		if (errnoOf(error) === "ENOENT") return undefined;
 		throw error;
+	}
+}
+
+/**
+ * Why a scratch that is there and is no folder stays whole, a link
+ * to one too, since no link is followed. Nothing where it isn't
+ * there. Asked once its entries were asked for and none answered, so
+ * a folder met here came since.
+ */
+async function whyNoFolder(scratch: string): Promise<string | undefined> {
+	try {
+		const at = await lstat(scratch);
+		if (at.isSymbolicLink()) return WHY.link;
+		return at.isDirectory() ? WHY.moved : WHY.noFolder;
+	} catch (error) {
+		return errnoOf(error) === "ENOENT" ? undefined : unread(error);
 	}
 }
 
