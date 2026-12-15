@@ -37,7 +37,8 @@ of a memory of its own, 64 inside a minute and that more were left
 unsaid once, so a hold that asks of many machines has no other
 hold's said again. That last test is run again, by holds of its own,
 where a run took most of the minute a line is remembered for. Every
-test that asks through `worker_machine` asks as the one hold it
+test that asks through `../reads.rs`'s own `worker_machine`, and
+no other file's helper of that name, asks as the one hold it
 makes, `5e551011`, and two in `refused.rs` as the fenced lane's,
 `b0b0d1ce`, so the tests of one hold have its 64 lines a minute
 together: a test that holds a line is said makes sure no other test

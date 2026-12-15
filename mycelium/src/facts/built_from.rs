@@ -267,11 +267,31 @@ fn says_fault(line: &str) -> bool {
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BuiltFrom>, D::Error> {
-    let said = crate::heard::word(said)?;
+    heard_under("built_from", said)
+}
+
+/// [`heard`], of the commit the harness a machine's next session
+/// starts under was built from.
+pub(super) fn starts_under<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<BuiltFrom>, D::Error> {
+    heard_under("starts_under", said)
+}
+
+/// [`heard`], of the word said under `key`, noted where it names no
+/// commit whole.
+fn heard_under<'de, D: serde::Deserializer<'de>>(
+    key: &'static str,
+    said: D,
+) -> Result<Option<BuiltFrom>, D::Error> {
+    let said = crate::heard::misread::word(key, said)?;
     let commit = said
         .get("commit")
         .and_then(serde_json::Value::as_str)
         .filter(|commit| is_commit(commit));
+    if commit.is_none() {
+        crate::heard::misread::lost(key, &said);
+    }
     let since = said
         .get("since")
         .and_then(serde_json::Value::as_u64)

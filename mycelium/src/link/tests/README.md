@@ -20,7 +20,9 @@ module:
   And a line of a session left untold alone, which goes once, but
   for one said while the other end has yet to say its machine: that
   word may have the session told, and its line goes again behind
-  its presence then.
+  its presence then. And an answer a session gave before it came to
+  live on a worker this machine reached: it goes to that worker once
+  a session there says the name that signed it, noted as held there.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
@@ -127,6 +129,8 @@ module:
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
   did not answer takes none back, and one said again moves only that.
+  A mark this build doesn't read is none kept, and the log is told
+  once, by the machine's name, which key its record was read without.
 - `holds_before.rs`: the holds a far session stood in before, and how
   bringing it back stands, as its end says them beside its presence.
   They are kept as the frame says them and never as the body does:

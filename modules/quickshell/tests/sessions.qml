@@ -137,7 +137,22 @@ ShellRoot {
         }
     }
 
-    Component.onCompleted: Qt.callLater(check)
+    // The calls program, stood in (Sessions.asksCalls): it says no call is
+    // on, at once, but while a case keeps its asks here to answer each as
+    // it chooses (bellIsHeldOnACall).
+    property var callAsks: null
+    function callsStoodIn(command, then) {
+        if (root.callAsks === null)
+            then(1);
+        else
+            root.callAsks.push({ command: command.join(" "), then: then });
+        return null;
+    }
+
+    Component.onCompleted: {
+        Sessions.asksCalls = root.callsStoodIn;
+        Qt.callLater(check);
+    }
 
     // A window as the windows daemon serves it (modules/windows), with only
     // what Sessions reads of it, and the title a row would say.
@@ -539,6 +554,7 @@ ShellRoot {
         Sessions.lockLetGo = true;
         expect("the want bell is held while his screen is locked", lockedHeard === 6,
             `${lockedHeard} rung`);
+        bellIsHeldOnACall(bells, heardAnew);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
         bellRingsForEachThing(live, bells);
@@ -1484,6 +1500,60 @@ ShellRoot {
                     { first: 3, newest: 3, belled: 3 }, [8, 2], 0, [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
+    }
+
+    // Marked here, his keys in use and his screen unlocked, a bell free to
+    // ring is held while a call is on (Joel, 2026-12-15: "silence the bell
+    // in calls for sure"). The calls program is asked once as the bell
+    // comes due and nothing sounds until it ends: 0 holds the bell, and 1,
+    // an end that couldn't tell and a program that couldn't be run each
+    // ring it. One that never ends is ended at the second look of its
+    // patience and rings, and its answer come after rings no second time.
+    // A screen locked while the program is asked holds the bell as the
+    // lock does. What is said of each is read from the journal
+    // (sessions-heard.sh).
+    function bellIsHeldOnACall(bells, heardAnew) {
+        root.callAsks = [];
+        const answered = ended => root.callAsks.splice(0).map(ask => {
+            ask.then(ended);
+            return ask.command;
+        }).join(" | ");
+        const rows = [
+            ["a call is on", 0, 0],
+            ["no call is on", 1, 1],
+            ["the calls program couldn't tell", 69, 1],
+            ["the calls program couldn't be run", null, 1]
+        ];
+        const got = rows.map(([, ended]) => {
+            const before = bells();
+            const unanswered = heardAnew() - before;
+            return [unanswered, answered(ended), bells() - before];
+        });
+        rows.forEach(([what, , wanted], at) => expect(`the want bell, where ${what}`,
+            JSON.stringify(got[at]) === JSON.stringify([0, "on-a-call", wanted]),
+            `${JSON.stringify(got[at])}, wanted ${wanted} more once on-a-call ended`));
+        const before = bells();
+        heardAnew();
+        Sessions.callTimer.triggered();
+        const oneLook = [bells() - before, Sessions.callAsking.length];
+        Sessions.callTimer.triggered();
+        const twoLooks = [bells() - before, Sessions.callAsking.length,
+            Sessions.callTimer.running];
+        answered(0);
+        expect("a calls program that never ends is ended at its second look, and the bell "
+            + "rings once, its answer come after ringing no more",
+            JSON.stringify([oneLook, twoLooks, bells() - before])
+                === "[[0,1],[1,0,false],1]",
+            JSON.stringify([oneLook, twoLooks, bells() - before]));
+        const unlocked = bells();
+        heardAnew();
+        Sessions.behindTheLock = true;
+        answered(1);
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        expect("a screen locked while the calls program is asked holds the bell",
+            bells() === unlocked, `${bells() - unlocked} rung`);
+        root.callAsks = null;
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {

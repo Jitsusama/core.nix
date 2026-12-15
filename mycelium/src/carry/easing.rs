@@ -1159,8 +1159,8 @@ impl Easing {
             cell.asleep |= self.asleep.contains(&cell.session.id);
         }
         // Said of each session still here, one this look passes over too.
-        let here_still = (&*cells, &*rest);
-        let (mut line, emptying) = empties::begun(here, here_still, &reading, &self.history, now);
+        let still = (&*cells, &*rest);
+        let (mut line, emptying) = empties::begun(here, still, &reading, &mut self.history, now);
         // Where its node makes carries, one chosen has a carry on its
         // way or is gone, and is handed to no look. Where it makes none
         // the session never left: it is handed on as chosen, to be put

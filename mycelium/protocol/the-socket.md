@@ -1912,7 +1912,9 @@ isn't told: a machine whose sessions work on a third disk says
 nothing of that one. A reader takes a `work_disk` in another shape,
 of no size, or with more free than its size, as none said, and its
 log is told,
-`stops_and_starts`, said only by a node that holds its provider's
+`stops_and_starts`, said only by a node that looks at what it would
+stop or start, which today is one a hand gave the word `dry` and
+which acts on nothing, and is to be one that holds its provider's
 sign-in and has the stopping and starting of machines on: `looked`,
 when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s
@@ -1929,7 +1931,8 @@ with no link between them both act. One that names no instant is
 read as none said, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
-out of what it reads, and a list in any other shape is read as
+out of what it reads, and a word that is no list, or a list holding
+one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
@@ -2707,7 +2710,11 @@ to a share of its host does, which its `cpu`'s `cores` then says;
 `sessions_at_most`, how many sessions it holds at most, live (busy or
 idle) and placed there unshown counted alike, where its room would run
 short before its pressure showed it, as a small virtual machine with one
-worker home does; and
+worker home does;
+`lends_with_sessions`, the share of its cores it lends to runs while
+it holds sessions, a number from 0, none of them, to 1, all of them,
+read as no share in any other shape, which spoils nothing else
+declared, and a machine that says none lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -3134,13 +3141,19 @@ A record says what its machine declares again, each name and each
 probe of a kind the node doesn't know as it was said, so such a word
 said again fails a reader that takes an answer with the library's own
 reader of a value, or lies too deep for any reader of the answer,
-and costs that reader every machine the answer holds. What it loses
-a machine that says such a word: it reads as a silence does, so what
-it last declared stands for 10 minutes; past them no carry lands on
-it, since its `carry_takes` is gone, what it refuses or would rather
-not take lapses, so work may be placed on one that said never, and
-it reads as no worker. Nothing tells any log of it yet: such a
-machine is seen only as one that declares nothing. A `declared` in
+and costs that reader every machine the answer holds. What it costs
+a machine that says such a word, where a node hears it over a link:
+it reads as a silence does, so what it last declared stands for 10
+minutes; past them no carry lands on it, since its `carry_takes` is
+gone, what it refuses or would rather not take lapses, so work may
+be placed on one that said never, one that said it is kept may be
+named to go, what it said it costs and how many sessions it takes
+at the most are unknown, and it reads as no worker. Where the end of
+the machine's own link reads the word off its node's answer, that
+end says `declares_nothing: true`, so nothing stands for 10 minutes
+and all of that holds at once, and that end tells no log of it.
+The log of a node that hears the word itself over a link is told,
+as of any key read so (below). A `declared` in
 any other shape the node doesn't read costs its record where it is
 first heard, so no node says it again.
 
@@ -3159,7 +3172,41 @@ library's own reader of a value fails on an object that opens with
 that name. A network left out is unknown, never one that didn't
 answer. A word that is no object, or that holds a word past reading,
 is none said. Neither costs the record anything else, and the node's
-log is told, of a word that is no object by its shape alone.
+log is told, of a word that is no object by its shape alone and of
+what is left out by which of these it was: a network under that
+name, one named in more than 64 bytes, one with no `true` or
+`false`, or more than 64.
+
+Where a node hears a machine's record over a link and reads a key of
+it as none said, or without a part of it, the end of that link tells
+its log: one line of a machine in 10 minutes, naming the machine as
+its link knows it, the machine that reads, and each such key since
+its last line, and never a word the machine said. The keys are
+`accelerators`, `attended`,
+`beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
+`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `reached`,
+`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`updated` and `work_disk`: each where its word says something and
+is in a shape the node doesn't read or is past reading;
+`accelerators` and `reached` where a part is left out too,
+`declared` where a rule of its `needs_in` or `prefers_in` is, and
+`talked` where it names some talk and no count of it is read. A key
+said as `null` says nothing and is named in no machine's line;
+`reached`, `stops_and_starts` and `work_disk` said so are still told
+of by their shape. The line ends on what to do: update whichever of
+the two machines holds the older build. 64 machines are told of at
+once, and one more is told nothing of until one of those has had no
+line for 10 minutes. The end of a link the node dialled tells the
+node's own log, by one list for the whole node. The end of a link
+that came in is a process of its own: its line goes to the log of
+the machine that dialled it, behind `link to` and the name of the
+machine that reads, and its list is that link's alone, so a machine
+is told of
+once as each link is made and once in 10 minutes after. The keys
+ride a record in memory alone: no record says them, and a record
+read anywhere else, as by a program that asks its node or by the
+end of a machine's own link as it reads its node's answer, tells no
+log.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
@@ -3428,7 +3475,14 @@ placing, as a start placed is counted; or after five minutes at most.
 Counted are the most cores the run needs, else the most it prefers
 that its machine was read to have free, so a run sent where the cores
 it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends. The GiB of memory a
+instant are forgotten together, as either ends. Where a machine
+declares the share of its cores it lends to runs while it holds
+sessions (`lends_with_sessions`), the rest of its cores, the share
+rounded down, are read as taken too while a session runs there, where
+a run that names cores is sent first and counted. That only ranks the
+machine: a run that needs cores is never refused for them. A session
+parked there is not counted, so a machine whose sessions are all
+parked is ranked as lending all. The GiB of memory a
 run names are counted against its machine the same way and for as
 long (the `memory` of its `loads`), by the same rule: the most it
 needs, else the most it prefers that its machine was read to have
@@ -5215,9 +5269,12 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended", "session"}`:
+"sprouted_from", "made_by", "asked", "unattended", "session",
+"ended"}`:
 `at` in milliseconds, `session` the ids of the sessions that named
 the hold it landed as, as the paragraph after this one says,
+`ended` how the hold it began ended where no session named it, as
+the paragraph after that one says,
 `unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
@@ -5410,6 +5467,58 @@ that session's presence and a day after, among the 40,960 at most
 that are held so, and goes with them where those are over. By these
 the ask of a hold that reads as here finds a session ([A Hold That
 Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
+
+A start is answered the moment its holder holds, so a program that
+leaves a moment later ends a hold no session ever named, and
+nothing else this node keeps says that it began or that it went.
+So the node tells its book each hold it began on its own machine
+whose holder ended, and the book keeps how on the newest start of
+that machine and hold, as that start's `ended`, where that start
+wasn't refused, keeps no session and says no end yet: `{"after_ms",
+"exit", "signal"}`, `after_ms` how long after its holder held it
+the holder ended, in milliseconds, `exit` the code its program left
+with, and `signal` the signal that ended it, said where no code is.
+Both are read of the outcome the holder kept of the hold, and where
+it kept none, of how the holder itself ended; one that wasn't read
+is left out. A start whose hold a session named keeps no `ended`,
+since that session's own end tells of it, and the first end kept of
+a start stands. The file says each end once, on a line of its own
+appended as a start's is, `{"ended": {"machine", "held",
+"after_ms", "exit", "signal"}}`, so no line kept is written again
+for one. Read back, such a line says the end of the newest start of
+that machine and hold above it in the file, by the same rule, and
+one with no such start above it is passed over. A file written
+again says each start's end as its `ended` and holds no such line.
+A node from before this line passes it over as a line it can't
+read, saying nothing of it in its log, and a file that node writes
+again says none of them. Where the line can't be appended the log
+says `how a hold a start began ended isn't kept in FILE: ERROR. The
+start keeps it while this node runs, and the file says it when it
+is next written whole. This is said once until the file is told one
+again, and the log then counts those it didn't say`, once for each
+time the file turns so and never once an end, since holds may end
+as fast as a session begins them; the first such line the file then
+takes has the log say, where any went unsaid, COUNT being how many,
+`FILE is told how a hold a start began ended again. Not kept in it,
+and not said in the log, since the one that was said: COUNT. Each
+start keeps its own while this node runs, and the file says them
+when it is next written whole`. A holder
+may end before the node has kept the line of the start that began
+it, so an end told of a hold the book holds no start of is held
+while a start is still landing, sixty-four at the most, the oldest
+going first, and is said on the line of the start that lands as
+that hold, as that line is first written; once no start is landing
+each is let go. One that goes first is said nowhere, and its start
+reads as if its hold still stood. Known wrong: a start this node
+relayed to another machine's node ends there, and this book is told
+nothing of it; a hold that ends after the node that began it was
+started again is told to no book; a session that named the hold and
+is gone again between two of the node's judgements is read as none;
+a hold begun again under an id the book holds a start of, and ended
+before its new line is kept, is read as the older start's; and
+where the file took a hold's end and not the line of the start that
+began it, that end read back is said of an older start of that
+machine and hold where the file holds one, and of none otherwise.
 
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts

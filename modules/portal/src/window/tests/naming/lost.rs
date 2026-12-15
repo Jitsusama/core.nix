@@ -212,6 +212,12 @@ fn a_join_being_made_again_is_left_for_another_buffer_as_any_is() {
     its_join_is_lost(&mut opened, "Rooms Link to Rooms");
     runs(&mut opened, "b 1");
     asked_for_and_shown(&mut opened, "GATE01");
+    // What he types there at once is the gate's: the wait he left
+    // is none of its, though the window has yet to look at it.
+    opened.type_in("ix");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let unsent = said.first().is_some_and(|first| first == "nothing sent");
+    assert!(!unsent, "a key to the cell he went to went nowhere");
     let later = Instant::now() + Duration::from_secs(60);
     let ended = woken_at(&mut opened, later);
     assert_eq!(ended, None, "a wait he left ended the window");
@@ -455,6 +461,30 @@ fn a_lone_wait_under_keys_that_are_the_cell_s_names_the_key_that_takes_them_firs
     opened.type_in(":q");
     let ended = opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(ended, Some(Ended::Left), "the keys it names closed nothing");
+}
+
+// What he types while a session's end or a join lost is waited out
+// went to a join that was gone with nothing said: the line says
+// that nothing was sent, and then what it says of the wait.
+#[test]
+fn a_key_typed_while_an_end_is_waited_out_is_said_to_go_nowhere() {
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    opened.window.leaves = crate::chords::leaving(true);
+    opened.type_in("i");
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    opened.type_in("x");
+    let ended = "Gate on a Room ended";
+    let closes = "Esc, then :q closes";
+    notes(&opened, &["nothing sent", ended, WAITING, closes]);
+    assert!(!in_normal(&opened), "a key sent nowhere took the keys");
+    // And so over a join lost, which no session's end explains.
+    let mut opened = alone_on_a_gate_that_ends_with(1);
+    opened.type_in("i");
+    its_join_is_lost(&mut opened, "Gate on a Room");
+    opened.type_in("x");
+    let lost = "the join to Gate on a Room ended";
+    notes(&opened, &["nothing sent", lost, AGAIN]);
 }
 
 #[test]

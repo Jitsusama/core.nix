@@ -222,16 +222,24 @@ holding a space, as one broken across two lines does, is counted too.
   answered with no time of his opening it, as a pick sent from away is and a pick made on
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal and `cadence landed` say how many
-  were passed over that would else have been one he opened, the opener the most of their
-  files give, said as what the files give and not as who opened them, the first of
-  those by its id and its session, and what to do, which no count of files settles: an
-  opener the harness's source writes is cadence's to learn, and a file that gives any
-  other names the session to ask whether it wrote it. Where no one opener is given by the
-  most of them the line says so, names none as if it were and no look as the first of
-  them all, and gives the first few of the openers tied, each with the first look that
-  gives it. It is a warning and no count rests on it: a look's id, its opener and its
-  session are its file's words, and whoever writes the folder can write as many files as
-  it likes, outvote the rest, or fill the few openers a tie names. Nor are the openers
+  were passed over that would else have been one he opened, and each opener their files
+  give, said as what the files give and not as who opened them, with how many give it
+  and the first of those by its id and its session, and what to do, which no count of
+  files settles: an opener the harness's source writes is cadence's to learn, and a file
+  that gives any other names the session to ask whether it wrote it. The openers are said
+  the most given first, among those as many give a name ahead of what is none and then by
+  their words, the first three of them and then how many more there are and how many
+  looks give those: one form whether an opener leads or several are given by as many.
+  Where the looks give three openers or fewer each is said with its count, so none is
+  said one hour and gone the next as a count moves. Where they give more, which three are
+  named moves as a count moves by one, the third named among them, and one that gives way
+  is counted with its looks. It is a warning and no count rests on it: a look's
+  id, its opener and its session are its file's words, and whoever writes the folder can
+  write as many files as it likes. It can outvote the rest, give a harness's own opener
+  with an id that sorts first and be the look said beside it, so one file has a session
+  of its choosing named as one to ask, or, among openers as many give, give any name
+  where a harness's opener is no name, or a name that sorts ahead of a harness's, so a
+  harness's is only counted. Nor are the openers
   known a guard against a written file, since one that names no opener is read as his
   opening it: they tell a word from away from his screen. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
@@ -244,7 +252,10 @@ holding a space, as one broken across two lines does, is counted too.
   said. A look that
   only shows is read by the launcher's time
   too, until a session's clock resolves it and writes its own time over it, so its
-  time can move later between two hours. Any other look's time is a session's clock's and
+  time can move later between two hours; it is then said as resolved as seen by a
+  session, at its clock's tick or as an answer of his reaches it, since its file holds no
+  stamp of its opening that reads, which that time follows.
+  Any other look's time is a session's clock's and
   not the launcher's: a minute late
   at most while a session of his runs, and as late as the next one's start where none does,
   so such a look opened just before a change reached him can read as opened after it and
@@ -257,8 +268,10 @@ holding a space, as one broken across two lines does, is counted too.
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
-  towards counting. The landing that ends a run by his having seen it is said in the hour's
-  journal, with when it reached his machine and which look saw it. The
+  towards counting. The landing a session's run is counted from after, by his having seen
+  it, is said in the hour's journal in the words `cadence landed` says it, with when it
+  reached his machine and which look saw it: the session can have landed since and have a
+  row still, so it isn't said to end a run. The
   card names the runs past the rule, and `cadence landed` lists every run, saying above
   them which of the machine's own records it couldn't read and the looks it passed over,
   and under them each landing a
@@ -468,6 +481,17 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: he said it hurt, and nobody is fixing it.
+
+## Pains Said Again
+
+- Measures: `pains-said-again`
+- Target: 0 pains in the last day that he had to say again: one saying the same as a pain told
+  closed before he said it, or one whose own words say he has said it before. A floor, since
+  the hearer knows two pains as one by their words and hears one machine's logs.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: he says a thing twice. A fix told closed didn't hold, or a rule he gave
+  wasn't kept, and he is the one who caught it.
 
 ## Work-System Findings
 

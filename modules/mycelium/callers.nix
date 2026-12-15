@@ -93,9 +93,10 @@ in
       "--follow"
     ]
   ))
-  # The program that empties a machine: the two lists it reads, the quest
-  # it gives the landing machine and the carry it asks.
-  (holds ./empties/a-machine.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
+  # The program that empties a machine: the two lists it reads, in the
+  # part that judges and the part that reads a carry back, the quest it
+  # gives the landing machine and the carry it asks.
+  (holds ./empties/judges.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
     realm
     ++ [
       "machines"
@@ -103,7 +104,15 @@ in
       "json"
     ]
   ))
-  (holds ./empties/a-machine.sh [ "listed sessions" "sessions -o json </dev/null" ] "sessions" (
+  (holds ./empties/judges.sh [ "listed sessions" "\"$1\" -o json </dev/null" ] "sessions" (
+    realm
+    ++ [
+      "sessions"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/reads-back.sh [ "sessions -o json </dev/null" ] "sessions" (
     realm
     ++ [
       "sessions"

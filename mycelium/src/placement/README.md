@@ -4,6 +4,10 @@ What `../placement.rs` keeps apart from itself for its length:
 
 - `fill.rs`: which machines work fills, and the tightest of them fit
   to fill.
+- `lends.rs`: the cores a machine lends to work, those it declares
+  else those it shows, and those counted as taken there where a run
+  that names cores is ranked: the cores of runs placed and not yet
+  shown, and those it keeps for its sessions.
 - `said.rs`: why work went to no machine, in the words whoever asked
   reads.
 - `saturation.rs`: whether a machine's processors are saturated, as

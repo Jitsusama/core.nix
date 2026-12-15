@@ -11,15 +11,13 @@
 }:
 let
   command = pkgs.callPackage ./package.nix { };
-  # What each file of cases is handed: the program, the stand-in mycelium
-  # and the kit.
-  held = builtins.concatStringsSep " " (
-    map (file: "${file}") [
-      ./a-machine.sh
-      ../tests/a-node-an-emptying-asks.sh
-      ../tests/empties-a-machine-kit.sh
-    ]
-  );
+  # What each file of cases is handed: the program, in the folder the
+  # command keeps it in with its parts, the stand-in mycelium and the kit.
+  held = builtins.concatStringsSep " " [
+    "${command.kept}/a-machine.sh"
+    "${../tests/a-node-an-emptying-asks.sh}"
+    "${../tests/empties-a-machine-kit.sh}"
+  ];
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
@@ -28,8 +26,12 @@ onLinux {
   # person is at is passed over and never asked, and a machine that isn't
   # fit is refused before anything is asked (a-machine.sh). The script is
   # held to each case in ../tests/empties-a-machine.sh (how a session is
-  # moved) and ../tests/empties-a-machine-asks.sh (whom it asks and where
-  # it lands them), whose stand-in mycelium
+  # moved), ../tests/empties-a-machine-asks.sh (whom it asks and where
+  # it lands them), ../tests/empties-a-machine-arrives.sh (what it makes
+  # of an arrival under way), ../tests/empties-a-machine-brings.sh (what
+  # it says a carry brought of a session's scratch) and
+  # ../tests/empties-a-machine-keeps.sh (what it keeps of what stayed
+  # and says of letting the machine go), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them.
@@ -39,6 +41,9 @@ onLinux {
       ''
         bash ${../tests/empties-a-machine.sh} ${held}
         bash ${../tests/empties-a-machine-asks.sh} ${held}
+        bash ${../tests/empties-a-machine-arrives.sh} ${held}
+        bash ${../tests/empties-a-machine-brings.sh} ${held}
+        bash ${../tests/empties-a-machine-keeps.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';

@@ -14,13 +14,18 @@
 # own files count, so a fault already on main refuses nothing new.
 #
 # Next it holds the counts that only fall: long files and crowded folders
-# that don't say why, and linter suppressions. Their package rules ran
+# that don't say why, linter suppressions, and tests skipped where they
+# are written. Their package rules ran
 # only under a whole pnpm test, since nothing imports them, so by
 # 23 November 35 long files and 5 crowded folders sat past an empty list
 # with no change refused. Here main's copy of each rule judges the tree
 # the merge would make, and each of its lists may only shrink against
 # main's, so a head can't loosen a rule or raise its own list to pass, and
-# a line main took off since the branch was cut stays off. Then it hands
+# a line main took off since the branch was cut stays off. After them a
+# test file the merge would take out of main is refused, unless a commit of the
+# head owns up to it: on 15 December a case turned to it.skip and a test
+# file deleted whole each passed every gate, since a run that still
+# passes says nothing of a check that stopped running. Then it hands
 # the commit to lent-check-gate.sh beside it, which runs the type check,
 # knip, changed tests and load check at that commit, and that to
 # host-gate.sh, which runs the whole of test:host for anything pi hosts
@@ -87,6 +92,7 @@ code=tests/package/code
 rules=(
   "$code/every-long-file-says-why.test.ts $code/long-files-waiting.txt whole"
   "$code/linters-stay-on.test.ts $code/suppressions-waiting.txt counted"
+  "$code/tests-stay-on.test.ts $code/skips-waiting.txt counted"
 )
 counts=()
 for each in "${rules[@]}"; do
@@ -588,6 +594,58 @@ if [[ $counted != 0 ]]; then
   exit 1
 fi
 echo "merge-gate: no count that only falls has risen at $sha"
+
+# A test file main holds and the merge doesn't is a check that no longer
+# runs. A test goes rightly with the code it tested, so its going isn't
+# refused outright: a commit of the head owns up to each file by a line
+# of its message, `Test-Gone:` and the file's path from the package's
+# top, and the gate says them in its own lines, which whoever reads the
+# run reads. The merge is read, not the head, so a file main took out
+# since the cut is none of the head's. A test is what the lanes run,
+# tests/**/*.test.ts, and git's own reading of a rename is taken among
+# those alone: a test moved to another such path is the same test, and
+# one moved to a name or a place no lane runs is a test taken out. That
+# reading is by likeness, so a file split in three is one taken out, and
+# one rewritten by half as it moves is the same test, as a file
+# rewritten where it stands is. The messages are those of the head's own
+# commits, the ones main doesn't hold, read from the repository whole
+# where the package is a folder of it. It comes after the counts, whose
+# rules are tests themselves: a head that drops one is judged by main's
+# copy first, and told of the file here once the counts pass.
+unattributed diff -z --name-only -M --diff-filter=D "$main_id" "${merged%%$'\n'*}" -- \
+  ':(glob)tests/**/*.test.ts' > "$scratch/tests-gone"
+mapfile -d '' -t gone < "$scratch/tests-gone"
+if [[ ${#gone[@]} -gt 0 ]]; then
+  own=$(gate_own)
+  set +e
+  unattributed log --format=%B "$own" > "$scratch/said"
+  read_messages=$?
+  set -e
+  if [[ $read_messages != 0 ]]; then
+    echo "merge-gate: git can't read the messages of $sha's commits, so whether one owns up to a test file it takes out can't be told." >&2
+    exit 1
+  fi
+  # A line counts as the gate prints it below, indented, and however its
+  # end was typed.
+  sed 's/^[[:space:]]*//; s/[[:space:]]*$//' "$scratch/said" > "$scratch/messages"
+  owned=()
+  unowned=()
+  for file in "${gone[@]}"; do
+    if grep -qxF -- "Test-Gone: $file" "$scratch/messages"; then
+      owned+=("$file")
+    else
+      unowned+=("$file")
+    fi
+  done
+  if [[ ${#unowned[@]} -gt 0 ]]; then
+    printf '  Test-Gone: %s\n' "${unowned[@]}" | shown >&2
+    echo "merge-gate: $sha takes out ${#unowned[@]} test file(s) main holds, and no commit of it owns up to them." >&2
+    echo "Bring each back, or, where it goes with the code it tested, say so in a commit's message by its line above, push, and merge the new head." >&2
+    exit 1
+  fi
+  echo "merge-gate: $sha takes out ${#owned[@]} test file(s) main holds, each owned up to in a commit's message; that passes, said here:" >&2
+  printf '  %s\n' "${owned[@]}" | shown >&2
+fi
 
 # exec replaces this shell, so its EXIT trap would never run: the head's
 # copy goes first. The next gate is given the commit judged here, not the

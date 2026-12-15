@@ -223,7 +223,11 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
 /// case, or one of `NOTES` in capitals, as a repository writes its own
 /// documents. A `README.md` is set aside though code-health's own
 /// measures and an agent's digest read one: it is prose about the
-/// work far more often than what a program is run by. Nor does a lock
+/// work far more often than what a program is run by. Nor a check's
+/// note of what it proves, any file under a folder named
+/// `CHECK_NOTES`: core asks for one beside every check, in prose, and
+/// of its 621 changes of behaviour in the day to 10:40 UTC on 15
+/// December 157 brought one. Nor does a lock
 /// a tool wrote: any `.lock`, and one of `LOCKS` by its whole name.
 ///
 /// Everything else is behaviour. A name that only mentions tests is:
@@ -236,8 +240,9 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
 /// is one, and so is a name with more before its `.md`, as
 /// `TODO.prompt.md` and `security.instructions.md`. What that
 /// costs is known: core's `x_tests.rs` and `x-test.sh` are counted, as
-/// are a check's wiring in `checks.nix`, what it proves, kept in a
-/// `.nix` file, its notes under `docs`, a note about the work that a
+/// are a check's wiring in `checks.nix`, its notes under `docs`, a
+/// file named for a check's notes that is no folder of them
+/// (`check-descriptions.nix`), a note about the work that a
 /// repository names in small letters (`changelog.md`), and the tests
 /// of a repository that keeps them under a folder named `test`, with
 /// their fixtures; a file a program ships from under `tests` isn't,
@@ -264,10 +269,22 @@ pub fn behaves(path: &str) -> bool {
         || (script && matches!(marked, Some("test" | "spec")));
     // The three bytes of its `.md`, in whatever case, end its name.
     let whole = name.get(..name.len().saturating_sub(3)).unwrap_or(name);
-    let note = extension == "md" && (whole.eq_ignore_ascii_case(README) || NOTES.contains(&whole));
+    let described = path
+        .split('/')
+        .rev()
+        .skip(1)
+        .any(|folder| folder == CHECK_NOTES);
+    let note = described
+        || (extension == "md" && (whole.eq_ignore_ascii_case(README) || NOTES.contains(&whole)));
     let lock = extension == "lock" || LOCKS.contains(&name);
     !tests && !note && !lock
 }
+
+/// The folder a repository keeps each check's note in, of what the
+/// check proves, a file for each check: prose, whatever the file's
+/// kind, so a change that adds a check isn't read a file wider for
+/// saying what it proves.
+const CHECK_NOTES: &str = "check-descriptions";
 
 /// The locks a tool writes under a name that doesn't end in `.lock`,
 /// each by its whole name: a bump that moved one alone was read as a

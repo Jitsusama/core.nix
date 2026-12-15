@@ -139,7 +139,10 @@ in order and says each step:
    holds and the session's file into the quest's scratch, in that
    handover, writes `<session>.done.json` there saying what it put (at
    least `session`; the harness adds its folder and trees, within its
-   home), and ends.
+   home, and as `scratch` the archive of its quest's scratch, which
+   that key's `file` names as `<session>.scratch.tar` beside the done
+   file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
+   with the paths that stayed behind named), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
@@ -2988,8 +2991,14 @@ either names no boot. One that neither runs nor is so parked
 stays, as one that isn't running: no carry takes it, no look
 chooses it, and it is named for as long as its node lists it there,
 which no carry ends. Where its node lists it with the `state`
-`ended`, its row says `ended` too, as `true`: no holder keeps it
-parked this boot, so the machine holds it no more. No other row says
+`ended`, no holder keeping it parked this boot, and the node's looks
+have read it so for ten minutes on end, its row says `ended` too, as
+`true`: the machine holds it no more. One look's reading says too
+little, since a session may read so for a moment while its holder
+begins again. A look that reads it otherwise between begins the ten
+minutes again, and so does a node that starts again, which keeps
+none of what its looks read; a look counts toward them whether or
+not the machine is told to empty. No other row says
 `ended`, and none says it as `false`: a row without it is a session
 the machine holds, or one the node can't tell that of, as one out of
 reach, and a program that doesn't know `ended` counts each row as
@@ -2997,10 +3006,13 @@ held. A session a carry is taking from the machine is
 listed there still until the machine it goes to says it, so it is
 named until then: by its carry, where that is this node's own, and
 else as its node lists it. One this node's own carry has on its way
-says no `ended` until that lands. One another's carry is taking may
+says no `ended` until that lands, and the ten minutes begin then.
+One another's carry has been taking for ten minutes or more may
 read `ended` while it crosses, as its node lists it, so a program
 that would stop a machine by `ended` first waits out each carry from
-that machine that it knows of. So an `empties` that names none says its
+that machine that it knows of. A node built before
+17 December 2026 may say `ended` at the first look that reads a
+session so. So an `empties` that names none says its
 node lists no session there; one from a node built before
 16 December 2026 says only that none there runs or is parked this
 boot. A node looks first only once it has read the sessions it

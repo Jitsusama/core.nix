@@ -3,6 +3,10 @@
 Cases of `../../declared.rs` kept apart from its own `mod tests` for
 its length, each a module of it:
 
+- `basin.rs`: a cell names the basin it is one of, a name as a DNS
+  label is one, said again as it was declared; one in any other
+  shape, or past 63 characters, names none and spoils nothing else,
+  and a machine of no basin says nothing of one.
 - `fells.rs`: a machine declares the program that takes down a tree
   its cut made, beside the cut and the maker of a sprout's own folder;
   one that is no whole path is left out alone, and the rest stands.
@@ -10,10 +14,18 @@ its length, each a module of it:
   what it is called, for a person to read; one said in a shape that
   isn't read is left out alone, the rest stands, and the log is told
   once.
+- `lends.rs`: a machine declares the share of its cores it lends to
+  runs while it holds sessions, a number from none of them to all,
+  said again as it was declared; one said in any other shape is left
+  out alone, and the rest stands.
 - `on_no_pipe.rs`: a machine's declaring is read from a plain file
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads
   nowhere does, and one a link leads to is read.
+- `rules_heard.rs`: a rule another machine's node said in a shape
+  this build doesn't read is left out and told to the log by its
+  shape alone, once, and never in a word that node said; cores and
+  memory left out of such a rule are told of nowhere.
 - `surfaces.rs`: a machine declares what its node proves a surface
   by, the program whose word of one is taken and the unit it runs
   in; said in a shape that isn't read, with a unit that is no path

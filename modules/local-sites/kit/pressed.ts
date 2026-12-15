@@ -1,5 +1,6 @@
 // A press or the pointer on an outline row's own line, heard and handed
-// the row's name, for a page whose rows a press and the pointer act on.
+// the row's name, for a page whose rows a press and the pointer act on,
+// and the reader's own key or press anywhere, for what it spends.
 // It stands apart from outline.ts, which every page drawn as an outline
 // loads, so a page that hears neither sends none of it.
 
@@ -8,8 +9,8 @@
  * row's line is its first child, drawn as `.line` at the top level and `.kid` below it.
  */
 function rowAt(target: EventTarget | null): string | undefined {
-  const own = target instanceof Element ? target.closest(".line, .kid") : null;
-  return own?.parentElement?.dataset["id"];
+  const line = target instanceof Element ? target.closest(".line, .kid") : null;
+  return line?.parentElement?.dataset["id"];
 }
 
 /** Hears a press on a row's own line in `tree`, and hands `press` the row's name. */
@@ -47,4 +48,31 @@ function pointed(tree: HTMLElement, onto: (id: string) => void): void {
   });
 }
 
-export { pointed, pressed };
+/** The keys that are held and not pressed: alone they say nothing of the reader's. */
+const HELD: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta"]);
+
+/**
+ * Whether `event` is the reader's own act on the page: a press, or a key that isn't one held
+ * and isn't pressed with one the desktop or the browser takes, as the key that switches
+ * windows is. The kit's keys leave those alone too.
+ */
+function own(event: Event): boolean {
+  return !(
+    event instanceof KeyboardEvent &&
+    (HELD.has(event.key) || event.altKey || event.ctrlKey || event.metaKey)
+  );
+}
+
+/**
+ * Hears the reader's own key or press, before anything else does, and tells `heard`: they have
+ * moved on, so an address still waiting for what it names is theirs no more.
+ */
+function acted(heard: () => void): void {
+  for (const act of ["keydown", "pointerdown"]) {
+    document.addEventListener(act, (event) => event.isTrusted && own(event) && heard(), {
+      capture: true,
+    });
+  }
+}
+
+export { acted, pointed, pressed };

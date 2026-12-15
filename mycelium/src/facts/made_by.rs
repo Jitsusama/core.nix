@@ -27,8 +27,11 @@ pub(super) fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<
             && (name.bytes())
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
     };
-    Ok(match crate::heard::word(said)? {
+    Ok(match crate::heard::misread::word("made_by", said)? {
         serde_json::Value::String(name) if named(&name) => Some(name),
-        _ => None,
+        other => {
+            crate::heard::misread::lost("made_by", &other);
+            None
+        }
     })
 }

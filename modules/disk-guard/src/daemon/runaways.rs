@@ -4,6 +4,7 @@
 use super::outage::{Told, lasted};
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
+use super::running::Running;
 use super::steps::save_memory;
 use super::unrecorded::{has_room, holds_on, taken_as_frozen};
 use super::{Guard, WRITING_WINDOW, Watched};
@@ -13,13 +14,11 @@ use crate::clock::Tick;
 use crate::config::Source;
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
-use crate::pool::pool;
 use crate::state::{Memory, Owners};
 use crate::survey::named;
 use crate::writers;
 use crate::writers::{Frozen, Writers};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The least a writer must write, in bytes a second, to be what fills a
@@ -30,26 +29,6 @@ pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
 /// again, in seconds: a freeze that keeps failing costs a journal line and
 /// a call to systemd a minute, rather than one at every five-second look.
 pub(super) const REFREEZE_AFTER: f64 = 60.0;
-
-/// Whether process `pid` has a file open on the filesystem `device`.
-pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
-    let Ok(fds) = fs::read_dir(processes.join(pid.to_string()).join("fd")) else {
-        return false;
-    };
-    fds.filter_map(Result::ok)
-        .any(|fd| pool(&fd.path()).is_ok_and(|pool| pool == device))
-}
-
-/// The filesystems process `pid` has a file open on, by one walk of
-/// its files: asked of each disk in turn, a writer was walked whole
-/// once for every disk it has nothing open on.
-pub(super) fn open_on(processes: &Path, pid: u32) -> BTreeSet<u64> {
-    let Ok(fds) = fs::read_dir(processes.join(pid.to_string()).join("fd")) else {
-        return BTreeSet::new();
-    };
-    let on = |fd: fs::DirEntry| pool(&fd.path()).ok();
-    fds.filter_map(Result::ok).filter_map(on).collect()
-}
 
 /// Journals what a freeze or a thaw did, or tells of a line refused and
 /// goes on: a full disk refuses the journal just when a writer is frozen,
@@ -67,7 +46,7 @@ fn journaled(journal: &mut Journal, line: &Line) {
 /// somebody thawed already, journaling either; the rest stay frozen.
 pub(super) fn thaw(
     freeze: &mut dyn crate::freeze::Freeze,
-    (processes, watched): (&Path, &BTreeMap<u64, Watched>),
+    (running, watched): (&Running, &BTreeMap<u64, Watched>),
     memory: &mut Memory,
     journal: &mut Journal,
     tick: &Tick,
@@ -114,7 +93,7 @@ pub(super) fn thaw(
         // Read only for a thaw about to be made, and not at every
         // step one is put off: each look opens every file its
         // writer has open.
-        let roomy = roomy && !holds_on(&mut frozen, processes, watched);
+        let roomy = roomy && !holds_on(&mut frozen, running, watched);
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => {
@@ -236,7 +215,7 @@ const RELIST_LONGEST: f64 = 600.0;
 fn adopt_the_unrecorded(
     freeze: &mut dyn crate::freeze::Freeze,
     memory: &mut Memory,
-    processes: &Path,
+    running: &Running,
     watched: &BTreeMap<u64, Watched>,
     wall: f64,
 ) -> Result<(), String> {
@@ -256,7 +235,7 @@ fn adopt_the_unrecorded(
         let seen = if let Some(seen) = &samples {
             seen
         } else {
-            let read = writers::sample(processes);
+            let read = writers::sample(&running.processes);
             samples.insert(read.map_err(|error| format!("reading who runs: {error}"))?)
         };
         let inside = format!("/{unit}");
@@ -278,7 +257,7 @@ fn adopt_the_unrecorded(
         say!("disk-guard: {unit} is frozen and nothing remembers it, so it's taken as frozen");
         memory
             .frozen
-            .push(taken_as_frozen(processes, watched, unit, sample, wall));
+            .push(taken_as_frozen(running, watched, unit, sample, wall));
     }
     Ok(())
 }
@@ -374,11 +353,12 @@ impl Guard {
     /// changes.
     pub(super) fn adopt_own_scopes(&mut self, tick: &Tick) {
         let due = (self.own_scopes.due).is_some_and(|(at, _)| tick.monotonic >= at);
+        let running = self.running();
         let Some(freeze) = self.freeze.as_mut().filter(|_| due) else {
             return;
         };
-        let (memory, watched, processes) = (&mut self.memory, &self.watched, &self.processes);
-        let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, processes, watched, tick.wall);
+        let (memory, watched) = (&mut self.memory, &self.watched);
+        let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, &running, watched, tick.wall);
         let Err(error) = adopted else {
             self.own_scopes.due = None;
             if self.own_scopes.refused.take().is_some() {
@@ -405,10 +385,11 @@ impl Guard {
     /// before it: the step saves at once what it changes of them.
     pub(super) fn thaws(&mut self, tick: &Tick) -> (Vec<Frozen>, Vec<(u32, u64, f64)>) {
         let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
+        let running = self.running();
         if let Some(freeze) = self.freeze.as_mut() {
             thaw(
                 freeze.as_mut(),
-                (&self.processes, &self.watched),
+                (&running, &self.watched),
                 &mut self.memory,
                 &mut self.journal,
                 tick,
@@ -451,11 +432,12 @@ impl Guard {
             }
             None
         };
+        let running = self.running();
         let Some(freeze) = self.freeze.as_mut() else {
             return;
         };
         let (memory, watched) = (&mut self.memory, &self.watched);
-        let by = (self.processes.as_path(), watched);
+        let by = (&running, watched);
         (self.left_behind).look(freeze.as_mut(), memory, by, tick, samples.is_some());
         let Some(samples) = samples else {
             return;
@@ -475,19 +457,25 @@ impl Guard {
         // left out of critically full: the step's band is from before
         // that pass. A disk no step can measure is judged as it last
         // stood, so a writer filling one last known full is frozen.
-        let Some((path, band)) = self
-            .watched
-            .iter()
-            .filter(|(_, watched)| {
-                watched.band == Band::CriticallyFull
-                    && !watched.left_eased()
-                    && watched
-                        .rest
-                        .is_some_and(|rest| rest.band == Band::CriticallyFull)
-            })
-            .find(|(device, _)| writes_on(&self.processes, writer.pid, **device))
-            .map(|(_, watched)| (watched.path.clone(), watched.band))
-        else {
+        let full = |(_, watched): &(&u64, &Watched)| {
+            watched.band == Band::CriticallyFull
+                && !watched.left_eased()
+                && watched
+                    .rest
+                    .is_some_and(|rest| rest.band == Band::CriticallyFull)
+        };
+        let full: BTreeMap<_, _> = self.watched.iter().filter(full).collect();
+        if full.is_empty() {
+            return;
+        }
+        // Walked no further than its first file on the first such
+        // disk, which is the one it is frozen for where it has a file
+        // open on it: the first it met on any of them, it was frozen
+        // for whichever disk its files happened to be listed by.
+        let first = full.keys().next().copied();
+        let open = running.open_until(writer.pid, |open| first.is_some_and(|it| open.contains(it)));
+        let mut held = full.iter().filter(|(device, _)| open.contains(device));
+        let Some((path, band)) = held.next().map(|(_, on)| (on.path.clone(), on.band)) else {
             return;
         };
         let pids = writers::descendants(&samples, writer.pid);

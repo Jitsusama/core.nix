@@ -15,6 +15,9 @@
 //!
 //! And a pipe laid in a file's place with a read of it made apart,
 //! for the cases of each reader that must wait on none ([`piped`]).
+//!
+//! And what the script of a stand-in holder ends with, so it stands
+//! as a holder does while its program runs ([`HOLDS`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -108,6 +111,14 @@ impl Drop for Process {
         }
     }
 }
+
+/// What the script of a stand-in holder ends with: it says it holds,
+/// then stands for 30 seconds, well past any test, as a holder stands
+/// while its program runs. One that left as it said so has its node
+/// told its hold ended, at a moment no test chose, and a test that
+/// reads what the node keeps of its starts then reads one line more
+/// or less by how its threads ran.
+pub const HOLDS: &str = "echo held\nexec sleep 30 >/dev/null 2>&1\n";
 
 /// Puts a program saying `text` at `path`, runnable, written by a child.
 /// Its `chmod` is given no `--`, which a Mac's takes for a file's name;

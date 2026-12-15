@@ -21,23 +21,50 @@
 # each five seconds until it holds the session on the landing machine
 # and on no other. Where a folder of arrivals is named, the arrival's
 # file, QUEST/outbox.from-MACHINE/SESSION.arrival.json, must then say
-# it came whole, in a file written since the carry was asked. Only
-# then is the next session asked. A carry not read back so stops the
-# run, which says which session and ends 1, so one carry at most is
-# ever in doubt.
+# it came whole, in a file written since the carry was asked. The
+# landing machine writes that file as the arrival starts too, saying
+# it is under way: a session whose file says so is waited for an hour
+# from its asking where the bound is shorter, since it stands there
+# only once its arrival ended, and one whose file says it didn't come
+# whole is waited for no longer. What
+# that file says of the quest's scratch (`scratch`) is said under the
+# move: the files and bytes that came, and each path that stayed on
+# the machine left with its why, as one that may be needed or one
+# that stays by design; a file that says nothing of it is
+# said so. Only then is the next session asked. A carry not read back
+# so, or one whose scratch its file says wasn't laid where the session
+# landed, or says in a way that doesn't read, stops the run, which
+# says which session and ends 1, so one carry at most is ever in
+# doubt.
+#
+# Whether the machine left may be let go is said by what stayed on
+# it, never by its disk. Each path that stayed and may be needed is
+# kept as a row of `stayed-needed.tsv` under the state folder, and a
+# scratch no file says came is kept whole: one of a session not read
+# back, one its file says nothing of, or one moved with no folder of
+# arrivals named. A why it writes opens «stayed: » or «not told: »,
+# never as a row that ends one does. The run's last lines say the
+# machine is not to be released while this run kept a row, and a file
+# with no place for a session's rows, 4,096 in all, asks no session
+# more and ends 69.
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
-# its own why. The run stops short there and ends 75, since the node
-# keeps the turn of the two machines for a carry it never sees end,
-# an hour at the most, and refuses the next between them; a carry the
-# node refuses for a turn it keeps stops the run short the same way.
+# its own why, and the next is asked, since the node lets the two
+# machines go as it hears that word. A refusal stops no run at any
+# count: a session is asked once a run, and the end says how many
+# were asked, how many of them refused and how many were not asked.
+# A carry the node refuses for a turn it keeps stops the run short,
+# ending 75: it keeps that turn an hour at the most for a carry it
+# never sees end.
 # At its bound the run says what the session says of its carry.
 #
 # A session is passed over, with a line saying why, and never forced:
 # one in a turn, one that has a command out its harness doesn't say it
 # lays again where the session arrives (`laidAgain`), one a terminal is
-# joined to, one the person spoke to inside a day, one
+# joined to, one the person spoke to inside a day, one with a
+# question, an approval or a block standing to the person
+# (`wanting`), which no word here asks past, one
 # whose presence the list doesn't hold, one with no quest, one whose
 # quest has another session on the machine or on a second machine, and
 # one this program asked twice inside the hour, which it keeps in
@@ -68,7 +95,9 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. Its last lines count the sessions
+# keeps, 75. It reads two parts of itself from its own folder
+# (judges.sh, reads-back.sh), and one it can't read ends it 69 with
+# nothing asked. Its last lines count the sessions
 # moved, those read back whole by an arrival's file apart from those
 # read back by the list alone, and are said however a run that began
 # to read the node's lists ends.
@@ -108,14 +137,17 @@ OPTIONS
   --realm REALM      the realm whose node is asked
   --why WORDS        the reason each carry is asked with
   --within SECONDS   how long a session may take to stand
-                     where it went; 600 unless said
+                     where it went; 600 unless said, and
+                     an hour where its arrival's file
+                     says it is under way
   --arrivals FOLDER  where each quest's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read
   --with-waits       ask a session though a command it has
                      out isn't laid again where it arrives
-  --state FOLDER     where the sessions asked are kept
+  --state FOLDER     where the sessions asked are kept,
+                     and what stayed that may be needed
   --typed-to FILE    whom the person typed to in a day: the
                      time it was read, then an address a
                      line; no session's own word is read
@@ -127,12 +159,15 @@ EXAMPLES
 EXIT
   0     each session named was moved or passed over, and
         each is said
-  1     a carry asked wasn't read back whole; the run
+  1     a carry asked wasn't read back whole, or its
+        scratch wasn't laid where it landed; the run
         stopped there and says which
   64    asked wrongly: an unknown word, or no machines or
         sessions named
   69    the node's list of sessions or machines can't be
-        read; what moved before that is said
+        read, and what moved before that is said; or a
+        part of this program can't be, and nothing is
+        asked; or the file of what stayed is full
   75    stopped short: the node keeps the turn of the
         two machines for a carry; the end says when to
         ask again
@@ -264,255 +299,31 @@ if [[ -n "$realm" ]]; then
 fi
 tab=$'\t' nl=$'\n'
 
+# The addresses named, as a list jq reads.
+named=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
+
 say() {
 	local at
 	at=$(date -u +%H:%M:%S.%3NZ)
 	printf '%s %s\n' "$at" "$*"
 }
 
-# A list of the node's, or, where it can't be read, nothing, and a
-# line saying so. One the node answers well with no list in it is not
-# read either: every reader here would take it as a list of none.
-listed() {
-	local list key=Sessions
-	if [[ "$1" == machines ]]; then
-		key=Machines
+# Its parts, kept beside it and read from its own folder once it knows
+# what it was asked: which machine is fit and which session is asked
+# (judges.sh), and how one carry is read back (reads-back.sh). One
+# that can't be read ends the run at 69 with nothing asked.
+here=$(dirname -- "${BASH_SOURCE[0]}")
+for part in judges reads-back; do
+	if [[ ! -r "$here/$part.sh" ]]; then
+		echo "empties-a-machine: its part $here/$part.sh can't be read;" \
+			"take its folder whole" >&2
+		exit 69
 	fi
-	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
-		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
-			>/dev/null 2>&1 <<<"$list"; then
-		say "the node's list of $1 can't be read, so nothing more is asked" >&2
-		return
-	fi
-	printf '%s\n' "$list"
-}
-
-# Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One that doesn't say `arrives_fenced` runs
-# a build older than the carry asked here. `unlisted` where the list
-# of machines can't be read.
-unready() {
-	local list
-	list=$(listed machines)
-	if [[ -z "$list" ]]; then
-		echo unlisted
-		return
-	fi
-	jq -r --arg from "$from" '
-		[.Ok.Machines[] | select(.name == $from)] as $found
-		| if ($found | length) == 0
-			then "no machine of that name is listed; `mycelium machines` names each"
-			elif $found[0].state != "ready"
-			then "it is \($found[0].state), not ready; "
-				+ "ask again once `mycelium machines` says it is"
-			elif ($found[0].declared.arrives_fenced // false) != true
-			then "it doesn'"'"'t say `arrives_fenced`; lay a build that says it there first"
-			else "" end' <<<"$list"
-}
-
-# Why the landing machine takes no arrival now, or nothing; `unlisted`
-# where the list of machines can't be read. What a carry onto it takes
-# is the machine's own line, handed on as it said it, and read as a
-# session's carry reads it: it lays a session's trees only where it is
-# an object of 400 characters or fewer whose `takes` is the number 1
-# and whose `roomTrees` is `true`. The program can't tell which session
-# holds a tree, so a machine that doesn't say so is refused for each.
-unfit() {
-	local list
-	list=$(listed machines)
-	if [[ -z "$list" ]]; then
-		echo unlisted
-		return
-	fi
-	jq -r --arg to "$to" '
-		[.Ok.Machines[] | select(.name == $to)] as $found
-		| if ($found | length) == 0
-			then "no machine of that name is listed; `mycelium machines` names each"
-			else $found[0] as $m
-			| if $m.state != "ready"
-				then "it is \($m.state), not ready; ask again once it is, or name another"
-				elif ($m.declared.arrives_fenced // false) != true
-				then "it doesn'"'"'t say `arrives_fenced`; "
-					+ "lay a build that says it there first, or name another"
-				elif ($m.declared.taints // [] | map(select(.effect == "never")) | length) > 0
-				then ($m.declared.taints | map(select(.effect == "never") | .key)) as $keys
-					| "it carries a taint whose effect is never (\($keys | join(", "))); "
-					+ "name a machine that carries none"
-				elif ($m.declared.carry_takes // "") | (. == "" or . == "unsaid")
-				then "it doesn'"'"'t say what a carry onto it takes, so a session holding "
-					+ "a tree would refuse to land there; name a machine that says it"
-				elif $m.declared.carry_takes
-					| (type == "string" and length <= 400 and ((try fromjson catch null)
-						| (type == "object" and .takes == 1 and .roomTrees == true)))
-					| not
-				then "it doesn'"'"'t say a carry onto it lays a session'"'"'s trees, so a session "
-					+ "holding a tree would refuse to land there; name a machine that says it"
-				elif (($m.room.lacks // []) | length) > 0
-				then "a session there would lack \($m.room.lacks | join(", ")); "
-					+ "name a machine that lacks nothing"
-				elif (($m.room.over // []) | length) > 0 or ($m.room.saturated // false)
-				then "it is over or saturated; name another, or ask again once it isn'"'"'t"
-				else "" end
-			end' <<<"$list"
-}
-
-# Each session on the machine left, a line each: whether it is asked,
-# its id, address, quest, whether the person drives it, and why it is
-# passed over; those asked first, and of them those not driven first.
-# When the person spoke to one is its presence's own word, which only
-# a newer build says, so one they wrote in that says no time may have
-# been spoken to inside the day. What a presence says under `leases`
-# is what its harness leases, never a lease held, so it is no reason
-# here: a lease a session holds is in no list, and its carry is
-# refused by the session itself. What a session says of its own
-# command is said with no control character in it, since a session's
-# words must reach nobody's terminal as they came.
-judged() {
-	local chosen day
-	chosen=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
-	day=$(($(date -u +%s) - 86400))
-	jq -r --arg from "$from" --argjson all "$all" --argjson only "$chosen" \
-		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" '
-		# The commands a session has out that its harness does not say
-		# it lays again where the session arrives: only `true` says so,
-		# and what is no list is one command not laid again.
-		def kept: (try .presence.waits catch null)
-			| if . == null then []
-				elif type == "array"
-				then map(select((try .laidAgain catch null) != true))
-				else [.] end;
-		.Ok.Sessions as $every
-		| $every[] | select(.machine == $from) | . as $one
-		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
-		| (.presence.spoken_at // null) as $said
-		| (if $typed != null
-			then (if $typed | index($one.address // "" | tostring | ascii_upcase) then $day + 1 else 0 end)
-			elif $said == null then null
-			else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
-			end) as $spoke
-		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
-			then "not named"
-			elif .quest == null then "it has no quest, and a carry names a quest"
-			elif ([$kin[] | select(.machine == $from)] | length) > 1
-			then "its quest has another session on this machine"
-			elif ([$kin[] | .machine] | unique | length) > 1
-			then "its quest has a session on a second machine"
-			elif .presence == null
-			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
-			elif (.state == "busy") or (.presence.busy // false)
-			then "it is in a turn"
-			elif .window != null then "a terminal is joined to it"
-			elif $spoke == "unread" then "when the person spoke to it can'"'"'t be read"
-			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
-			elif $all == 1 and $spoke == null and .presence.driven != false
-			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
-			elif $waits == 0 and (kept | length) > 0
-			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
-				| gsub("\\p{Cc}"; " ") | .[0:80])
-			else "" end) as $why
-		| [(if $why == "" then "ask" else "pass" end), .id, .address, (.quest // "-"),
-			((.presence.driven // false) | tostring), $why]
-		| @tsv' | sort -t "$tab" -k1,1 -k5,5
-}
-
-# How often this program asked a session inside the hour.
-asked_lately() {
-	local since
-	since=$(($(date -u +%s) - 3600))
-	if [[ ! -f "$state/asked.tsv" ]]; then
-		echo 0
-		return
-	fi
-	awk -F '\t' -v id="$1" -v since="$since" \
-		'$2 == id && $1 >= since { n++ } END { print n + 0 }' "$state/asked.tsv"
-}
-
-# What the session of an id says of its own carry in a list, as its
-# harness lays it in its presence (`carry`): that word whole on one
-# line, `null` where it says none.
-carry_said() {
-	jq -c --arg id "$1" \
-		'[.Ok.Sessions[]? | select(.id == $id) | (try .presence.carry catch null)][0]'
-}
-
-# Where a session stands by the list: its machines, joined by a comma,
-# and none where the list can't be read this once, which the next read
-# may mend; then a tab and what it says of its own carry (`carry_said`).
-stands_on() {
-	local list on its
-	list=$("${asks[@]}" sessions -o json </dev/null) || list=""
-	on=$(jq -r --arg id "$1" \
-		'[.Ok.Sessions[]? | select(.id == $id) | .machine] | unique | join(",")' \
-		<<<"${list:-null}")
-	its=$(carry_said "$1" <<<"${list:-null}")
-	printf '%s\t%s\n' "$on" "$its"
-}
-
-# What a session says of the carry asked of it just now, read from
-# what it says of its carry: `refused`, `waiting` or `carrying`, then a
-# tab and its why or since when, with no control character in it and
-# 400 characters at the most. Nothing where it says none of those of
-# the landing machine, or says only what it said BEFORE the asking,
-# which is an earlier carry's word. No time it says is held to this
-# machine's clock.
-of_this_carry() {
-	jq -rn --arg before "$1" --arg now "$2" --arg to "$to" '
-		def plain: (. // "") | tostring | gsub("\\p{Cc}"; " ") | .[0:400];
-		(try ($before | fromjson) catch null) as $before
-		| (try ($now | fromjson) catch null) as $now
-		| if ($now | type) != "object" or $now == $before
-			or (($now.to // "" | tostring | ascii_downcase) != ($to | ascii_downcase))
-		then empty
-		elif $now.state == "refused" then "refused\t" + ($now.why | plain)
-		elif $now.state == "waiting" or $now.state == "carrying"
-		then $now.state + "\t" + ($now.since | plain)
-		else empty end'
-}
-
-# Whether a session's arrival, its carry asked at a second, came whole,
-# by its file here: `whole`, or what the file is otherwise, in words
-# that end a line of this program's. A file older than the asking is
-# an earlier carry's.
-came_whole() {
-	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
-	if [[ ! -f "$file" ]]; then
-		echo "isn't there"
-		return
-	fi
-	jq -r --argjson began "$3" '
-		if ((.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + 5) < $began
-		then "is older than the asking"
-		elif .whole == true then "whole"
-		else "says it didn'"'"'t come whole" end' "$file" 2>/dev/null ||
-		echo "holds no record that reads"
-}
-
-# The last line a command said, whole, since a refusal ends on what
-# its asker is to do, and with no control character in it.
-last_of() {
-	printf '%s\n' "$1" | tail -n 1 | jq -Rr 'gsub("\\p{Cc}"; " ")'
-}
-
-# How the session of an id reads by a list read now: «ask», «gone»
-# where it no longer stands on the machine, else what passes it over;
-# nothing where the list can't be read. Under «ask», on a line of its
-# own, what the session says of its carry in that same list.
-judged_now() {
-	local anew again
-	anew=$(listed sessions 2>/dev/null)
-	if [[ -z "$anew" ]]; then
-		return
-	fi
-	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" '$2 == id { print $1 "\t" $6 }')
-	if [[ -z "$again" ]]; then
-		echo gone
-	elif [[ "${again%%"$tab"*}" == ask ]]; then
-		echo ask
-		carry_said "$1" <<<"$anew"
-	else
-		echo "${again#*"$tab"}"
-	fi
-}
+done
+# shellcheck source=SCRIPTDIR/judges.sh
+. "$here/judges.sh"
+# shellcheck source=SCRIPTDIR/reads-back.sh
+. "$here/reads-back.sh"
 
 if ((dry == 1)); then
 	say "empties $from onto $to, dry: nothing is asked"
@@ -521,17 +332,68 @@ else
 fi
 [[ -z "$typed_to" ]] || say "by $typed_to of $typed_at the person typed in a day to: $typed_names"
 moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
-# How long the node keeps the turn of two machines for a carry it
-# never sees end: its own `TURN_HELD` (src/node/asks_carry.rs), which
-# it says in no list, so it is held here a second time (RETRIES.md)
-# and what is summed from it is said as «about».
-turn_held=3600
+# How many sessions the run was to move, once its list is read, how
+# many it asked a carry of, how many of those refused it themselves
+# and of how many the node refused it.
+total=-1 tried=0 refused=0 denied=0
+# Of those read back by a file: how many brought their scratch, of how
+# many the file said nothing of one, and the paths that stayed behind.
+came=0 unsaid=0 behind=0
+# How long a session whose arrival's file says it is under way is
+# waited for, from its asking (RETRIES.md).
+arriving_within=3600
+# What may be needed and stayed on the machine left: how many paths,
+# how many sessions' scratch whole, of which sessions, and how many
+# rows the file that keeps them may hold, a session adding 65 at the
+# most (RETRIES.md).
+needed=0 wholes=0 barred=() full=0 kept_most=4096
 # The run's last lines, and its end: what moved, what still stands on
 # the machine left where that is read, and each session left.
 closes() {
-	local remain one
+	local remain one all
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
+	# A refusal stops no run, so a look at the end reads here how far
+	# the run got: each session that refused is said left below, with
+	# its why.
+	if ((total >= 0)); then
+		say "asked a carry of $tried of $total: $refused refused it themselves, the node" \
+			"refused it of $denied; not asked $((total - tried))"
+	fi
+	# Said apart, so that a reader of the end alone doesn't take every
+	# session moved to mean that nothing of theirs is left on $from.
+	if ((by_file > 0)); then
+		one="$behind paths"
+		((behind != 1)) || one="1 path"
+		say "of their scratch: that of $came came, of $unsaid its arrival's file says nothing," \
+			"and $one stayed on $from"
+	fi
+	# Whether the machine left may be let go, by what stayed on it:
+	# each line under 240 letters, with four sessions named at the
+	# most. A whole scratch is no path, so each is counted apart and
+	# left out at none.
+	if ((needed > 0 || wholes > 0)); then
+		one=""
+		if ((needed > 0)); then
+			one="$needed paths that may be needed"
+			((needed != 1)) || one="1 path that may be needed"
+		fi
+		if ((wholes > 0)); then
+			all="all of $wholes sessions' scratch"
+			((wholes != 1)) || all="all of 1 session's scratch"
+			one="${one:+$one and }$all"
+		fi
+		remain=$(printf '%s, ' "${barred[@]:0:4}")
+		remain=${remain%, }
+		if ((${#barred[@]} > 4)); then
+			remain+=" and $((${#barred[@]} - 4)) more"
+		fi
+		say "$from is not to be released: $one stayed there, of $remain"
+		say "$from goes once a later row of stayed-needed.tsv says each was laid" \
+			"elsewhere or isn't needed"
+	elif ((moved > 0)); then
+		say "nothing that may be needed stayed on $from of the sessions this run moved"
+	fi
 	remain=$(listed sessions 2>/dev/null)
 	if [[ -n "$remain" ]]; then
 		remain=$(jq -r --arg from "$from" \
@@ -554,7 +416,7 @@ closes() {
 		say "stopped short for a turn the node keeps: ask again $short"
 		exit 75
 	fi
-	if ((unlisted == 1)); then
+	if ((unlisted == 1 || full == 1)); then
 		exit 69
 	fi
 	exit 0
@@ -588,6 +450,10 @@ if [[ -z "$list" ]]; then
 	say "no session stands on $from by the list"
 	exit 0
 fi
+# Those the run is to move: each session on the machine left but one
+# not named, and each address named that no session there has.
+total=$(awk -F '\t' '!($1 == "pass" && $6 == "not named") { n++ } END { print n + 0 }' \
+	<<<"$list")
 pass() {
 	passed=$((passed + 1))
 	left+=("$1 ($2): $3")
@@ -600,6 +466,7 @@ unread() {
 }
 for one in "${only[@]+"${only[@]}"}"; do
 	if ! cut -f3 <<<"$list" | grep -qxF -- "$one"; then
+		total=$((total + 1))
 		pass "$one" "-" "no session of that address stands on $from by the list"
 	fi
 done
@@ -657,6 +524,20 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		left+=("$address ($quest): not asked, $to took no more")
 		break
 	fi
+	# Whatever stays of its scratch must be kept before the machine
+	# left can be let go, so a file with no place for its rows asks no
+	# session more.
+	kept=0
+	if [[ -f "$state/stayed-needed.tsv" ]]; then
+		kept=$(wc -l <"$state/stayed-needed.tsv")
+	fi
+	if ((kept > kept_most - 65)); then
+		say "stops asking: $state/stayed-needed.tsv holds $kept rows, $kept_most at" \
+			"the most: cut from it the rows that ended"
+		left+=("$address ($quest): not asked, what stays of its scratch couldn't be kept")
+		full=1
+		break
+	fi
 	say "gives $quest to $to for $address"
 	# The giving's answer is what it prints, read apart from what it
 	# says beside it: after its answer it says what of the quest's
@@ -706,6 +587,7 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	mkdir -p "$state"
 	began=$(date -u +%s)
 	printf '%s\t%s\t%s\t%s\n' "$began" "$id" "$address" "$to" >>"$state/asked.tsv"
+	tried=$((tried + 1))
 	say "asks the carry of $address to $to"
 	carried=0
 	answer=$("${asks[@]}" carry "$quest" --to "$to" --why "$why" 2>&1 </dev/null) || carried=$?
@@ -727,6 +609,7 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	done
 	if ((carried != 0)); then
 		said=$(last_of "$answer")
+		denied=$((denied + 1))
 		pass "$address" "$quest" "its carry was refused, and nothing moved: $said"
 		if [[ "$said" == *" holds the turn of "* ]]; then
 			short="once the node lets it go, an hour at most after it was taken"
@@ -737,9 +620,14 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	fi
 	# What the session says of this carry is read from the same list
 	# as where it stands: one that says it refused it moved nothing
-	# and is waited for no longer.
-	stood="" its=""
-	for ((waited = 0; waited < within; waited += 5)); do
+	# and is waited for no longer. Where a folder of arrivals is
+	# named its arrival's file is read at each look too. A session
+	# stands on the landing machine only once its arrival ended, so
+	# one whose file says the arrival is under way is waited for an
+	# hour from its asking where the bound is shorter, and one whose
+	# file says it didn't come whole is waited for no longer.
+	stood="" its="" under="" bound=$within
+	for ((waited = 0; waited < bound; waited += 5)); do
 		sleep 5
 		look=$(stands_on "$id")
 		stood=${look%%"$tab"*}
@@ -747,15 +635,35 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		if [[ "$stood" == "$to" || "$its" == refused"$tab"* ]]; then
 			break
 		fi
+		if [[ -z "$arrivals" ]]; then
+			continue
+		fi
+		whole=$(came_whole "$quest" "$id" "$began")
+		case "$whole" in
+		"still says it is under way"*)
+			if [[ -z "$under" ]] && ((bound < arriving_within)); then
+				bound=$arriving_within
+				say "waits for $address an hour from its asking at the most:" \
+					"its arrival's file $whole"
+			fi
+			under=$whole
+			;;
+		says*)
+			under=$whole
+			break
+			;;
+		*) ;;
+		esac
 	done
+	# The node lets the pair of machines go as it hears a session
+	# refuse its carry, so the next is asked, however many refused
+	# before it: a session that holds work it won't leave is ordinary,
+	# and one asked once a run is bounded by those on the machine.
 	if [[ "$stood" != "$to" && "$its" == refused"$tab"* ]]; then
 		said=${its#*"$tab"}
+		refused=$((refused + 1))
 		pass "$address" "$quest" \
 			"it refused its carry to $to, and nothing moved: ${said:-it says no more}"
-		short=$(date -u -d "@$((began + turn_held))" +%H:%M:%SZ)
-		say "stops asking: the node keeps the turn of $from and $to for that carry until" \
-			"about $short, so no other is asked between them"
-		short="after about $short"
 		continue
 	fi
 	took=$(($(date -u +%s) - began))
@@ -766,14 +674,30 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		carrying"$tab"*) its="; it says its carry is under way${said:+ since $said}" ;;
 		*) its="" ;;
 		esac
-		say "STOPS: $address isn't read on $to alone after $took s:" \
-			"the list has it on ${stood:-no machine}$its"
+		its="the list has it on ${stood:-no machine}$its"
 		asked=$(date -u -d "@$began" +%H:%M:%SZ)
-		left+=("$address ($quest): asked at $asked, not read back on $to")
+		case "$under" in
+		"")
+			say "STOPS: $address isn't read on $to alone after $took s: $its"
+			said="asked at $asked, not read back on $to"
+			;;
+		says*)
+			say "STOPS: $address didn't come whole to $to after $took s:" \
+				"its arrival's file $under; $its"
+			said="asked at $asked, its arrival's file $under"
+			;;
+		*)
+			say "STOPS: $address is still arriving on $to after $took s:" \
+				"its arrival's file $under; $its"
+			said="asked at $asked, still arriving on $to"
+			;;
+		esac
+		left+=("$address ($quest): $said")
+		keeps_all "$address" "$quest" stayed "$said"
 		stopped=1
 		break
 	fi
-	whole="not read, since no folder of arrivals was named"
+	whole="not read, since no folder of arrivals was named" brought=()
 	if [[ -n "$arrivals" ]]; then
 		whole=$(came_whole "$quest" "$id" "$began")
 		# A file that says whether it came whole is the answer; any
@@ -788,12 +712,63 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		if [[ "$whole" != whole ]]; then
 			say "STOPS: $address stands on $to after $took s, and its arrival's file $whole"
 			left+=("$address ($quest): on $to, its arrival's file $whole")
+			keeps_all "$address" "$quest" stayed "on $to, its arrival's file $whole"
 			stopped=1
 			break
 		fi
+		# A file that came whole says what the carry brought of the
+		# quest's scratch too. One brought and not laid where the
+		# session landed, or said in a way that doesn't read, is a
+		# move not whole: the session stands there without its files.
+		scratch=$(scratch_came "$quest" "$id")
+		mapfile -t brought <<<"$scratch"
+		case "${brought[0]}" in
+		laid | unsaid) ;;
+		unlaid)
+			say "STOPS: $address stands on $to after $took s, and its arrival's file says" \
+				"its scratch wasn't laid there (${brought[1]})"
+			left+=("$address ($quest): on $to, its scratch not laid there")
+			kept=$needed
+			stays "$address" "$quest" "${brought[@]:2}"
+			if ((needed == kept)); then
+				keeps_all "$address" "$quest" stayed "its scratch wasn't laid on $to"
+			fi
+			stopped=1
+			break
+			;;
+		*)
+			say "STOPS: $address stands on $to after $took s, and what its arrival's file" \
+				"says of its scratch can't be read"
+			left+=("$address ($quest): on $to, what came of its scratch not read")
+			keeps_all "$address" "$quest" stayed \
+				"what its arrival's file says of its scratch can't be read"
+			stopped=1
+			break
+			;;
+		esac
 		by_file=$((by_file + 1))
 	fi
 	moved=$((moved + 1))
 	say "moved $address to $to in $took s; its arrival's file: $whole"
+	# What came of its scratch, and each path that stayed on the
+	# machine left with its why, so that whatever stops that machine
+	# reads here what it would take with it. A scratch no file says
+	# came is one that may be needed, all of it.
+	case "${brought[0]-}" in
+	laid)
+		came=$((came + 1))
+		say "of $address's scratch ${brought[1]} came to $to"
+		stays "$address" "$quest" "${brought[@]:2}"
+		;;
+	unsaid)
+		unsaid=$((unsaid + 1))
+		say "of $address's scratch its arrival's file says nothing"
+		keeps_all "$address" "$quest" "not told" "its arrival's file says nothing of it"
+		;;
+	*)
+		keeps_all "$address" "$quest" "not told" \
+			"no folder of arrivals was named, so what came of it isn't read"
+		;;
+	esac
 done 3<<<"$list"
 closes

@@ -1281,6 +1281,36 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.pouncing;
   };
+  # Head first over the end of a window's top and down its side, in three
+  # drawings, her body bent over its corner in each so no drawing of her
+  # level or upright is ever swung a quarter turn there (Joel, 2026-12-15:
+  # "i do fine her wrapping around window corners looking stupid"). Each is
+  # drawn against the corner, the window to its lower right, and
+  # modules/margin-cat/MarginCatPosed.js's ROUNDS says where in its square
+  # the corner is. A: crouched on the top's end, her head tipped a third
+  # of the way down past it and her fore paws on the side under her chin.
+  # B: her fore half down the side, her back bent over the corner, her
+  # hind paws still on the top. C: all of her down the side but the hind
+  # paw still hooked on the top. Turned over its diagonal each is the same
+  # corner come up over, her head first onto the top.
+  roundingA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingA;
+  };
+  roundingB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingB;
+  };
+  roundingC = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingC;
+  };
   # The sitting cat moving a little while Joel types, each held a few
   # hundred ms (2RCBOJ, ffa36f8a), so each changes one thing of
   # sitting's and the cat never shifts: an ear folded, the tail's tip

@@ -223,7 +223,7 @@ fn a_work_disk_said_in_another_shape_is_none_said_and_the_log_is_told_once() {
         (r#"{"size":0,"free":0}"#, "a map"),
         (r#"{"size":984,"free":985}"#, "a map"),
         ("[984,172]", "a list"),
-        (r#""full""#, "`full`"),
+        (r#""full""#, "text"),
         ("null", "null or past reading"),
         ("1e999", "null or past reading"),
     ] {
