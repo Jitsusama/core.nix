@@ -58,6 +58,10 @@ const UNANSWERED: &str = "unanswered: ";
 /// however long its caller waits.
 const LET_GO: &str = "its window let the ask go unheard; ask it again, or ask another";
 
+/// What a line that asks nothing the door takes is refused by,
+/// with the bound it holds an address to said in numbers.
+const TAKES: &str = "it takes one line, show and a cell's address of at most 64 letters";
+
 /// The most bytes of a caller's line: an address is a few letters.
 const MOST: usize = 256;
 
@@ -264,7 +268,7 @@ fn asked(line: &str) -> Result<String, String> {
         .and_then(|line| line.strip_prefix(SHOW));
     said.filter(|address| names_a_cell(address))
         .map(str::to_owned)
-        .ok_or_else(|| "it takes one line, show and a cell's address".to_owned())
+        .ok_or_else(|| TAKES.to_owned())
 }
 
 /// The process at the other end of `caller`, as the kernel says it.

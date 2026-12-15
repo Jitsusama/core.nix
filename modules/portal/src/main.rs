@@ -281,9 +281,9 @@ fn shown_there(
     }
     let named = |cell: &&str| door::names_a_cell(cell);
     let Some(address) = asked.cell.as_deref().filter(named) else {
+        let takes = "--to takes one cell's address of at most 64 letters".to_owned();
         return Err(
-            Failure::new(Exit::Usage, "--to takes one cell's address".to_owned())
-                .try_this(format!("{} --to {to} U30BT9", called())),
+            Failure::new(Exit::Usage, takes).try_this(format!("{} --to {to} U30BT9", called()))
         );
     };
     let unanswered = format!("no {} of process {to} answered", called());
