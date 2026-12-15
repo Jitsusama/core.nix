@@ -1,6 +1,8 @@
 //! What rent's figures leave out or rest on, a sentence each: the
 //! notes the collection says beside them.
 
+use std::collections::BTreeSet;
+
 use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, met_of};
 use crate::history::History;
 use crate::rent::{Renting, Sample, Short, UNSEEN};
@@ -121,17 +123,18 @@ pub(super) fn notes(
             named(short.unpriced.iter())
         ));
     }
-    let dropped = short.dropped.len();
+    let dropped = short.disks_dropped();
     if dropped > 0 {
-        // Each holder once, as the list has them, however many of its
-        // disks are dropped: the count is of disks, the names say
-        // where to look.
-        let mut holders: Vec<&String> = Vec::new();
-        for holder in &short.dropped {
-            if !holders.contains(&holder) {
-                holders.push(holder);
-            }
-        }
+        // Each holder once, as the list first has it, wherever its
+        // disks are listed: the count is of disks, the names say
+        // where to look. One already named is found by a set: a scan
+        // of those named for each made a line of many holders the
+        // square of its length to read (round 000486, F13, F17).
+        let mut seen = BTreeSet::new();
+        let holders = short.dropped.iter().map(|(holder, _)| holder);
+        let holders: Vec<&String> = holders
+            .filter(|holder| seen.insert(holder.as_str()))
+            .collect();
         notes.push(format!(
             "Disks listed at a size below nothing or over a million GB, which count as \
              nothing: {dropped} ({}).",

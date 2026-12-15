@@ -266,28 +266,39 @@ fn a_disk_out_of_bounds_is_counted_wherever_it_is_and_marks_its_own_row_alone() 
 // note names what has no rate. The count stays one of disks. The
 // table here takes every name, since a loose disk with none is no
 // thing rented for the work under a table that marks names.
+//
+// A holder is named once wherever its disks are listed: a second
+// machine of one name after others, as two zones may hold, and two
+// loose disks with no name or of one name apart from each other,
+// where only neighbours were read and a fold of neighbours alone
+// passed (round 000486, F1, F6, F16). A machine with no name has
+// words of its own, where the note read «1 ().» (F2, F19). The long
+// name is of letters of two bytes each, so a cut by bytes fails
+// (F7).
 #[test]
 fn the_note_of_disks_out_of_bounds_names_what_holds_them() {
     let disk = |name: &str, gb: f64| json!({"name": name, "kind": "fast", "gb": gb});
     let mut twice = holding("rent-twice", "fast", -1.0);
     twice["disks"] = json!([disk("", -1.0), disk("", -2.0)]);
-    let long = "rent-".to_owned() + &"x".repeat(60);
+    let long = "rent-".to_owned() + &"é".repeat(60);
     let mut machines = vec![twice, holding(&long, "fast", -1.0)];
-    machines.extend((0..4).map(|n| holding(&format!("rent-{n}"), "fast", -1.0)));
-    let loose = json!([disk("rent-w", -1.0), disk("", -1.0), disk("rent-z", -1.0)]);
+    machines.extend((0..3).map(|n| holding(&format!("rent-{n}"), "fast", -1.0)));
+    machines.extend(["rent-twice", ""].map(|name| holding(name, "fast", -1.0)));
+    let loose = ["rent-w", "", "rent-z", "", "rent-w"].map(|name| disk(name, -1.0));
     let mut table = renting_at(Path::new("/none"));
     table.named.clear();
-    let rent = said_with(table, (&machines, loose), NOW);
+    let rent = said_with(table, (&machines, json!(loose)), NOW);
     let named = format!(
-        "rent-twice, {}, rent-0, rent-1, rent-2, rent-3, loose rent-w, a loose disk and 1 more",
-        &long[..40]
+        "rent-twice, {}, rent-0, rent-1, rent-2, a machine with no name, loose rent-w, \
+         a loose disk and 1 more",
+        long.chars().take(40).collect::<String>()
     );
     assert_eq!(
         counted(&rent),
-        Some(dropped(10, &named)),
+        Some(dropped(13, &named)),
         "the note of disks out of bounds didn't count each disk and name what holds \
-         them, each once, a loose one as loose, the first eight and none past forty \
-         characters"
+         them, each once wherever its disks are listed, a loose one as loose and a \
+         machine with no name in words, the first eight and none past forty characters"
     );
 }
 

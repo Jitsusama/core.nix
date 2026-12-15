@@ -234,8 +234,8 @@ fn a_disk_of_no_gb_is_not_named_as_unpriced_and_one_out_of_bounds_is_counted() {
         }))
         .expect("the sample reads");
         let short = renting().short(&listed);
-        let named = short.unpriced.into_iter().collect::<Vec<_>>();
-        (named.join(" "), short.dropped.len())
+        let named = short.unpriced.iter().cloned().collect::<Vec<_>>();
+        (named.join(" "), short.disks_dropped())
     };
     let sized = |gb: f64| {
         of(
@@ -267,6 +267,60 @@ fn a_disk_of_no_gb_is_not_named_as_unpriced_and_one_out_of_bounds_is_counted() {
         ("tape".to_owned(), 1),
         "the size wasn't asked disk by disk: a disk of no GB was named beside one \
          that counts, or one out of bounds of a kind with a rate wasn't counted"
+    );
+}
+
+// What holds a dropped disk is kept once with how many of its disks
+// are dropped: a machine by its name however many, one with no name
+// in words of its own, and each loose disk as loose by its own. Kept
+// for every dropped disk, a machine's name was copied once a disk,
+// so one line of the samples file cost its longest name times its
+// disks in memory, twice a pass, where a count had cost nothing, and
+// a watch ended by such a line met it again as it started (round
+// 000486, F12, F3). A machine with no name was a holder of no
+// letters (F2, F19).
+#[test]
+fn a_holder_is_kept_once_however_many_of_its_disks_are_dropped() {
+    let disk = |name: &str, gb: f64| json!({"name": name, "kind": "fast", "gb": gb});
+    let machine = |name: &str, disks: serde_json::Value| {
+        json!({
+            "name": name, "state": "RUNNING", "shape": "big", "zone": "here",
+            "made": "2026-10-01T05:00:00.250-07:00", "disks": disks,
+        })
+    };
+    let out = || disk("", -1.0);
+    let listed: Sample = serde_json::from_value(json!({
+        "at": "2026-10-14T14:00:00Z",
+        "machines": [
+            machine("rent-a", json!([out(), disk("", 10.0), out(), out()])),
+            machine("rent-b", json!([disk("", 10.0)])),
+            machine("", json!([out()])),
+            machine("rent-a", json!([out()])),
+        ],
+        "unattached": [disk("rent-w", -1.0), out(), disk("rent-x", 10.0), disk("rent-w", -1.0)],
+    }))
+    .expect("the sample reads");
+    let short = renting().short(&listed);
+    let held = short
+        .dropped
+        .iter()
+        .map(|(holder, disks)| (holder.as_str(), *disks));
+    assert_eq!(
+        (held.collect::<Vec<_>>(), short.disks_dropped()),
+        (
+            vec![
+                ("rent-a", 3),
+                ("a machine with no name", 1),
+                ("rent-a", 1),
+                ("loose rent-w", 1),
+                ("a loose disk", 1),
+                ("loose rent-w", 1),
+            ],
+            8
+        ),
+        "a machine's name wasn't kept once for all its dropped disks, or one with no \
+         name had no words, or a loose disk wasn't said as loose by its own, or the \
+         disks weren't all counted"
     );
 }
 

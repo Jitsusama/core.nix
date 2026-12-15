@@ -80,8 +80,10 @@ fn is_ahead(at: f64, now: f64) -> bool {
 /// before's, and no row older.
 const KEPT: i64 = 62 * 24;
 
-/// How many names of things the table doesn't price are said, and how
-/// many characters of each: they come from the file as it was written.
+/// How many names a note says, of things the table doesn't price in
+/// the one and of what holds the disks dropped for their size in the
+/// other, and how many characters of each: they come from the file
+/// as it was written.
 const NAMED: usize = 8;
 const NAME: usize = 40;
 

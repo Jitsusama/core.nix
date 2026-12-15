@@ -71,17 +71,25 @@ pub struct Short {
     /// The shapes of running machines and the kinds of disks the
     /// table has no rate for, which count as nothing.
     pub unpriced: BTreeSet<String>,
-    /// What holds each disk of a size out of bounds
-    /// ([`Disk::out_of_bounds`]), dropped whatever its kind: its
-    /// machine's name, or a loose disk as loose by its own, one for
-    /// each such disk as the list has them.
-    pub dropped: Vec<String>,
+    /// What holds the disks of a size out of bounds
+    /// ([`Disk::out_of_bounds`]), dropped whatever their kind, and
+    /// how many of its disks are, as the list has them: a machine
+    /// once by its name however many, and each loose disk as loose
+    /// by its own. So what is kept is no more than the line read: a
+    /// name for every dropped disk was a machine's name times its
+    /// disks (round 000486, F12).
+    pub dropped: Vec<(String, usize)>,
 }
 
 impl Short {
     /// Whether the rate leaves anything out.
     pub fn any(&self) -> bool {
         !self.unpriced.is_empty() || !self.dropped.is_empty()
+    }
+
+    /// How many disks are dropped for a size out of bounds.
+    pub fn disks_dropped(&self) -> usize {
+        self.dropped.iter().map(|(_, disks)| disks).sum()
     }
 
     /// This with what `other` leaves out after it.
@@ -213,27 +221,25 @@ impl Renting {
         kinds.filter(|kind| !self.disks.contains_key(*kind))
     }
 
-    /// What a rate of `disks` leaves out: the kinds the table has no
-    /// rate for, and those dropped for a size out of bounds, of a
-    /// kind with a rate or without, each said as held by what
-    /// `holder` names for it.
-    fn short_of_disks(&self, disks: &[Disk], holder: impl Fn(&Disk) -> String) -> Short {
-        let dropped = disks.iter().filter(|disk| disk.out_of_bounds());
-        Short {
-            unpriced: self.kinds_unpriced(disks).cloned().collect(),
-            dropped: dropped.map(holder).collect(),
-        }
-    }
-
     /// What `machine`'s rate leaves out: its shape while it runs,
-    /// where the table has no rate for it, and what a rate of its
-    /// disks does, running or not.
+    /// where the table has no rate for it, the kinds of its disks the
+    /// table has no rate for, and its disks dropped for a size out of
+    /// bounds, of a kind with a rate or without, running or not.
     pub fn short_of(&self, machine: &Machine) -> Short {
-        let mut short = self.short_of_disks(&machine.disks, |_| machine.name.clone());
+        let mut unpriced: BTreeSet<_> = self.kinds_unpriced(&machine.disks).cloned().collect();
         if machine.runs() && !self.shapes.contains_key(&machine.shape) {
-            short.unpriced.insert(machine.shape.clone());
+            unpriced.insert(machine.shape.clone());
         }
-        short
+        let out = machine.disks.iter().filter(|disk| disk.out_of_bounds());
+        let holder = || match machine.name.as_str() {
+            "" => "a machine with no name".to_owned(),
+            name => name.to_owned(),
+        };
+        let dropped = Some(out.count()).filter(|disks| *disks > 0);
+        Short {
+            unpriced,
+            dropped: dropped.map(|disks| (holder(), disks)).into_iter().collect(),
+        }
     }
 
     /// What a rate of all `sample` lists leaves out: each machine's
@@ -241,13 +247,15 @@ impl Renting {
     pub fn short(&self, sample: &Sample) -> Short {
         let machines = sample.machines.iter();
         let theirs = machines.map(|machine| self.short_of(machine));
-        let loose = self.short_of_disks(&sample.unattached, |disk| {
-            if disk.name.is_empty() {
-                "a loose disk".to_owned()
-            } else {
-                format!("loose {}", disk.name)
-            }
-        });
+        let out = sample.unattached.iter().filter(|disk| disk.out_of_bounds());
+        let held = |disk: &Disk| match disk.name.as_str() {
+            "" => "a loose disk".to_owned(),
+            name => format!("loose {name}"),
+        };
+        let loose = Short {
+            unpriced: self.kinds_unpriced(&sample.unattached).cloned().collect(),
+            dropped: out.map(|disk| (held(disk), 1)).collect(),
+        };
         theirs.fold(Short::default(), Short::and).and(loose)
     }
 
