@@ -178,6 +178,14 @@ pub struct Measured {
     /// The busy share of the reached machines' processors at each of the
     /// last readings, the newest last.
     pub busy_shares: Vec<f64>,
+    /// When the node was first heard to say a machine stopped or
+    /// released, in the wall's milliseconds, by the machine's name, for
+    /// as long as it says so: its record carries no moment its state
+    /// changed, so this is the daemon's own first hearing, which rent's
+    /// last sample is weighed against (rent.rs's `node_runs`). Kept in
+    /// memory only: a daemon started since the stop knows it from its
+    /// own start.
+    pub stopped: HashMap<String, i64>,
     /// What another machine's node says its sessions hold, by pi's id
     /// for each, and what the agents' slice takes of it, by its name.
     /// No node carries either yet, so both stay empty but in the cases.
@@ -215,6 +223,21 @@ pub struct Measured {
 }
 
 impl Measured {
+    /// Keeps when each machine the node says is stopped or released was
+    /// first heard so, `now_ms` for one newly so, and forgets one it
+    /// says so of no more.
+    pub fn stops(&mut self, now_ms: i64) {
+        let stopped = |(_, machine): (_, &Value)| {
+            let name = machine["name"].as_str()?;
+            (survey::runs(machine) == Some(false)).then(|| name.to_owned())
+        };
+        let stopped: Vec<String> = self.machines.records().filter_map(stopped).collect();
+        self.stopped.retain(|name, _| stopped.contains(name));
+        for name in stopped {
+            self.stopped.entry(name).or_insert(now_ms);
+        }
+    }
+
     /// Takes what was told at `now`. Nothing the old rows read moves by
     /// it, so it says nothing of whether they are made again.
     pub fn hear(&mut self, told: Told, now: Instant) {
@@ -226,6 +249,7 @@ impl Measured {
         match told {
             Told::Machines(answer) => {
                 self.machines.took(&answer);
+                self.stops(i64::try_from(clock::now_ms()).unwrap_or(i64::MAX));
                 self.share(now);
             }
             // Said once as the watch goes, however often it is tried
@@ -616,6 +640,50 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_the_node_says_stopped_is_kept_from_when_it_was_first_heard_so() {
+        let mut measured = Measured::default();
+        let mut told = |states: [&str; 3], now_ms: Option<i64>| {
+            let [shag, tern, gull] = states;
+            let records = json!([
+                machine("shag", shag, 8, 0.0),
+                machine("tern", tern, 8, 0.0),
+                machine("gull", gull, 8, 0.0),
+            ]);
+            match now_ms {
+                Some(now_ms) => {
+                    measured.machines.took(&json!({ "records": records }));
+                    measured.stops(now_ms);
+                }
+                None => measured.hear(machines(&records), Instant::now()),
+            }
+            let said = |(name, at): (&String, &i64)| format!("{name} {at}");
+            let mut kept: Vec<String> = measured.stopped.iter().map(said).collect();
+            kept.sort();
+            kept.join(", ")
+        };
+        assert_eq!(
+            [
+                told(["stopped", "ready", "unreachable"], Some(5)),
+                told(["stopped", "released", "unreachable"], Some(9)),
+                told(["ready", "released", "stopped"], Some(12)),
+                told(["stopped", "ready", "ready"], Some(20)),
+            ],
+            ["shag 5", "shag 5, tern 9", "gull 12, tern 9", "shag 20"],
+            "one stopped or released is kept from its first hearing, through each \
+             telling that says so still; one out of reach is not stopped; and one \
+             that runs again is forgotten, a later stop counted from its own hearing"
+        );
+        let heard = told(["ready", "stopped", "ready"], None);
+        let at = heard
+            .strip_prefix("tern ")
+            .and_then(|at| at.parse::<i64>().ok());
+        assert!(
+            at.is_some_and(|at| at > 20),
+            "what the node tells is weighed as it is heard, by the wall's clock: {heard}"
+        );
+    }
+
+    #[test]
     fn the_second_a_headlines_reading_ran_out_is_kept_until_one_stands_again() {
         let mut measured = Measured::default();
         let mut hear = |place: &'static str, stands: Option<heads::Stands>| {
@@ -635,6 +703,9 @@ mod tests {
                 hear("spec", None),
                 hear("asked", Some(never)),
                 hear("spec", Some(heads::Stands::Watched)),
+                hear("spec", Some(span)),
+                hear("spec", Some(never)),
+                hear("spec", Some(span)),
             ],
             [
                 [None, None],
@@ -642,11 +713,15 @@ mod tests {
                 [Some(9), None],
                 [Some(9), None],
                 [Some(9), None],
+                [None, None],
+                [None, None],
+                [Some(9), None],
                 [None, None]
             ],
             "told again with no span, a reading's last second is kept, through one more \
              with none and the watch going, each place its own; a headline that came \
-             with no span from the first says no second; and one that stands ends it"
+             with no span from the first says no second; and one that stands ends it, \
+             by a watch's word or by a span of its own"
         );
     }
 

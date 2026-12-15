@@ -19,8 +19,12 @@ const SHOVED_AT_MOST = 54;
 // across and its heights down.
 const GRABS_ACROSS = 1;
 const GRABS_DOWN = 1.5;
-// How long it shakes itself off after a fall, in ms.
+// How long it shakes itself off after a fall, in ms, and the two drawings its shake goes
+// between, by the theme's names, each shown a sixth of that: on its feet and in profile, as
+// it landed, where it once froze, half turned to Joel, in the one drawing it washes in
+// (Joel, 2026-12-15: "the self cleaning looks bizarre").
 const SHAKES = 320;
+const SHAKEN = ["shakingA", "shakingB"];
 // How far above it, in its cells, a ledge may be that it scrambles onto
 // rather than falls past.
 const SCRAMBLES = 2;
@@ -197,6 +201,14 @@ function rides(way, cols, at) {
         away, room, frame: at.frame });
 }
 
+// It shakes a fall off where it landed: a beat of `way` held SHAKES, its drawings turning by
+// the clock at the theme's slowdown, as a run's do.
+function shakes(way) {
+    const each = (SHAKES / 6) * (way.at.slowdown ?? 1);
+    Ways.leg(way, "holds", way, { name: "shakes", pose: SHAKEN[0], ms: SHAKES, ease: null,
+        posed: into => SHAKEN[Math.floor(into / each + 1e-6) % SHAKEN.length] });
+}
+
 // The window it sat on closed (`at.closed`), and the one over it in its
 // column grown down over where it sat, as niri lays a column out again
 // as a row goes: it falls at once ahead of that window's edge, on niri's
@@ -234,7 +246,7 @@ function drops(way, cols, at) {
     Ways.rides(way, { x: way.x, y: lands.y }, { ms: lasts, frame: at.frame, edge,
         leads: true, falls: true });
     Ways.holds(way, "lands", MarginCat.LANDS);
-    Ways.holds(way, "shakes", SHAKES);
+    shakes(way);
     return true;
 }
 
@@ -322,6 +334,6 @@ function settle(way, cols, at) {
     way.turn = 0;
     Ways.falls(way, lands);
     Ways.holds(way, "lands", MarginCat.LANDS);
-    Ways.holds(way, "shakes", SHAKES);
+    shakes(way);
     return lands;
 }

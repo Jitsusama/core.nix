@@ -124,6 +124,11 @@ pub struct Survey<'a> {
     /// the last readings kept, at least five seconds apart, the newest
     /// last; none kept draws no line.
     pub busy_shares: &'a [f64],
+    /// When the node was first heard to say a machine stopped or
+    /// released, in milliseconds since 1970, by the machine's name:
+    /// what rent's last sample is weighed against (rent.rs's
+    /// `node_runs`).
+    pub stopped: &'a HashMap<String, i64>,
     /// What Health's checks read from beyond these records.
     pub signs: &'a Signs<'a>,
     /// The realm's map, where the daemon is told of one.
@@ -304,6 +309,18 @@ pub fn reached(machine: &Value) -> bool {
         machine["state"].as_str(),
         Some("unreachable" | "stopped" | "released")
     )
+}
+
+/// Whether the node says a machine runs: yes of one it reaches, no of
+/// one stopped on purpose or released, and nothing of one out of
+/// reach, which may be either.
+#[must_use]
+pub fn runs(machine: &Value) -> Option<bool> {
+    match machine["state"].as_str() {
+        Some("unreachable") => None,
+        Some("stopped" | "released") => Some(false),
+        _ => Some(true),
+    }
 }
 
 /// How many processors a machine has, 0 where its node says none.
@@ -580,6 +597,7 @@ pub(crate) mod fixture {
         pub(crate) holds: HashMap<String, Hold>,
         pub(crate) slices: HashMap<String, Hold>,
         busy_shares: Vec<f64>,
+        stopped: HashMap<String, i64>,
     }
 
     /// The holds a part of the realm's records gives, by what each is of.
@@ -607,6 +625,7 @@ pub(crate) mod fixture {
                 spoken: crate::spoken::spoken(),
                 words: Said::of_thing(crate::said::LAUNCHERS, "agents")
                     .expect("the launcher's words read"),
+                stopped: HashMap::new(),
                 records,
             }
         }
@@ -644,6 +663,7 @@ pub(crate) mod fixture {
                 acts_of: &no_acts,
                 closed: &[],
                 busy_shares: &self.busy_shares,
+                stopped: &self.stopped,
                 signs: &crate::health::UNREAD_SIGNS,
                 map: self.records["map"].as_str(),
                 now: NOW,

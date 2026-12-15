@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::super::{Machine, Sources, measure};
+use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
 /// A kernel's word of when it booted: 16:48:05 UTC on 13 December
 /// 2026.
@@ -176,5 +177,52 @@ fn a_boot_heard_is_said_again_and_one_in_no_shape_known_costs_the_record_only_it
             ("tern".to_owned(), Value::Null),
             "{unknown} is no word known here, and the machine is read all the same"
         );
+    }
+}
+
+// A record read from the text a node sends keeps the rest of a
+// machine whose word of its boot can't be read at all: a number past
+// any counted, or a word nested deeper than is read, is none said,
+// as a word in no shape known here is.
+#[test]
+fn a_boot_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
+    let kept = |word: &str| heard_from_text("booted", word);
+    let whole = json!({"at": "2026-12-13T16:48:05Z", "received": 100, "sent": 40});
+    assert_eq!(
+        kept(&whole.to_string()),
+        whole,
+        "a boot said whole is kept from text too"
+    );
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in [
+        "1e999".to_owned(),
+        "{\"at\":\"2026-12-13T16:48:05Z\",\"received\":1e999}".to_owned(),
+        format!("{{\"at\":\"2026-12-13T16:48:05Z\",\"by\":{deep}}}"),
+        deep,
+    ] {
+        assert_eq!(kept(&word), Value::Null, "{word:.60} is none said");
+    }
+}
+
+// A reader that holds a record whole before it reads it hands the
+// boot as a value and never as text: under an untagged enum, a
+// flattened field and an enum tagged from within, the boot is kept
+// as through a plain read, and one in no shape is none said there
+// too.
+#[test]
+fn a_boot_is_kept_through_each_reader_that_holds_the_record_whole_first() {
+    let whole = json!({"at": "2026-12-13T16:48:05Z", "received": 100, "sent": 40});
+    for (word, kept) in [(whole.clone(), whole), (json!(7), Value::Null)] {
+        let said = said_with("booted", &word.to_string());
+        for (reader, read) in held_first(&said) {
+            let machine =
+                read.unwrap_or_else(|why| panic!("{word} under {reader} costs the record: {why}"));
+            assert_eq!(machine.name, "tern", "the rest of it under {reader}");
+            assert_eq!(
+                serde_json::to_value(machine).expect("a record")["booted"],
+                kept,
+                "{word} under {reader}"
+            );
+        }
     }
 }

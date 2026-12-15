@@ -26,32 +26,45 @@ fn tern_opening_cloud(kinds: &[Kind]) -> Machine {
 }
 
 /// A session of osprey's, as [`cell`] makes skiff's, running in `fence`.
-fn on_osprey(fence: Kind) -> Cell {
+pub(super) fn on_osprey(fence: Kind) -> Cell {
     let mut cell = cell("s1");
     cell.session.machine = "osprey".to_owned();
     cell.fence = Some(fence);
     cell
 }
 
-/// Why osprey's look, eleven minutes over with `tern` alone beside it,
-/// carries `cell` nowhere.
-fn kept_on_osprey(tern: Machine, cell: Cell) -> String {
-    let realm = [machine("osprey", 86.0), tern];
+/// What osprey's node remembers, eleven minutes over in `realm`, its
+/// record of carries not read.
+pub(super) fn over_on_osprey(realm: &[Machine]) -> History {
     let mut history = History::default();
-    history.read("osprey", &reading(&realm, ago(11)));
-    history.read("osprey", &reading(&realm, now()));
-    history.kept_eases(Ok(0));
+    history.read("osprey", &reading(realm, ago(11)));
+    history.read("osprey", &reading(realm, now()));
+    history
+}
+
+/// Why osprey's look, in `realm` and remembering `history`, carries
+/// `cell` nowhere.
+pub(super) fn osprey_keeps(realm: &[Machine], cell: Cell, history: &History) -> String {
     let declared = declaring(&[Kind::None, Kind::Fence]);
     let here = Here {
         name: "osprey",
         declared: Some(&declared),
-        machines: &realm,
+        machines: realm,
         loads: &Loads::new(),
         workers: &["tern".to_owned()].into(),
         guarded: &Guarded::of(&["moorage"]),
     };
-    let stays = choose(&here, &[cell], &reading(&realm, now()), &history, now());
+    let stays = choose(&here, &[cell], &reading(realm, now()), history, now());
     why_not(&stays).to_owned()
+}
+
+/// Why osprey's look, eleven minutes over with `tern` alone beside it
+/// and having carried none within the day, carries `cell` nowhere.
+fn kept_on_osprey(tern: Machine, cell: Cell) -> String {
+    let realm = [machine("osprey", 86.0), tern];
+    let mut history = over_on_osprey(&realm);
+    history.kept_eases(Ok(0));
+    osprey_keeps(&realm, cell, &history)
 }
 
 #[test]

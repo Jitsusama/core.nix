@@ -125,6 +125,13 @@ ShellRoot {
             && piece.context === "/ unmeasured for 2 days"
             && piece.standing === "nearly full; / unmeasured for 2 days"
             && piece.hint === "The guard can't measure /: it had 8.59\u00a0GB free 2 days ago"
+            // The Disks place says its room as held, nothing of what the
+            // guard does there, no time it is full in, and so its headline.
+            && piece.roomOf(piece.worst) === "unmeasured, 8.59\u00a0GB free 2 days ago"
+            && piece.sideOf(piece.worst, "clearing") === piece.roomOf(piece.worst)
+            && piece.fullIn(Object.assign({ full_at: root.now + 3600 }, piece.worst)) === 0
+            && piece.headOf(piece.worst, () => "said as measured")
+                === "/ unmeasured, 8.59\u00a0GB free 2 days ago"
     }, {
         what: "a disk one guard can't measure and the other does",
         // The measure speaks for the disk over figures held two days,
@@ -189,6 +196,18 @@ ShellRoot {
             unmeasured(disk("/build", "filling", 20), 2)]),
         machine: status([disk("/", "healthy", 400)]),
         holds: piece => piece.blind?.path === "/build" && piece.blindAlone
+            // The system disk, which a guard measures, is said as it stands
+            // in the Disks place, what the guard does there beside it.
+            && piece.roomOf(piece.disks.find(one => one.path === "/")) === "429\u00a0GB free"
+            && piece.sideOf(piece.disks.find(one => one.path === "/"), "clearing")
+                === "429\u00a0GB free \u00b7 clearing"
+            && piece.headOf(piece.disks.find(one => one.path === "/"),
+                (phrase, fill) => `${phrase}: ${fill.free} ${fill.mount}`)
+                === "head: 429\u00a0GB /"
+            // When it would be full is its guard's trend, counted from now.
+            && Math.abs(piece.fullIn(Object.assign({ full_at: root.now + 3600 },
+                piece.disks.find(one => one.path === "/"))) - 3600) < 300
+            && piece.fullIn(piece.disks.find(one => one.path === "/")) === 0
             && piece.value === "filling \u00b7 21.5\u00a0GB free \u00b7 unmeasured"
             && piece.valueItems.map(item => item.keep).join("") === "213"
             && piece.context === "/build unmeasured for 2 days"
@@ -219,6 +238,8 @@ ShellRoot {
             && piece.context === "/bo ot unmeasured for 2 days"
             && piece.standing === "/bo ot unmeasured for 2 days"
             && piece.hint.startsWith("The guard can't measure /bo ot: it had ")
+            && piece.headOf(piece.disks.find(one => one.path.startsWith("/bo")), () => "")
+                .startsWith("/bo ot unmeasured, ")
     }, {
         what: "a disk filling slowly",
         // Nearly full in three days, or never: only the margin says so.
@@ -391,6 +412,43 @@ ShellRoot {
             && piece.value === "429\u00a0GB free \u00b7 unmeasured"
             && piece.hint === "The guard can't measure /: it had 429\u00a0GB free 2 days ago"
     }, {
+        what: "a quiet guard's forecast of a disk the other can't measure",
+        // The one shape where held figures still bear a time to full: a
+        // guard that says a disk unmeasured clears its own, a quiet one
+        // wrote its while it measured. The place says the row's figure,
+        // of an age nobody knows, nothing of when it fills, and the
+        // sentence of the guard whose word it is; so the row's drawer.
+        accountUnit: "ActiveState=activating\nResult=success\n",
+        account: status([Object.assign(filling(disk("/", "healthy", 400), 3600, 3),
+            { says: "/ is filling. The guard is clearing builds." })], null, root.now - 600),
+        machine: status([Object.assign(unmeasured(disk("/", "healthy", 300), 2),
+            { says: "/ can't be measured." })]),
+        holds: piece => piece.units.account?.state === "activating" && piece.blindAlone
+            && piece.value === "429\u00a0GB free \u00b7 unmeasured"
+            && piece.roomOf(piece.worst) === "unmeasured, last 429\u00a0GB free"
+            && piece.sideOf(piece.worst, "clearing") === piece.roomOf(piece.worst)
+            && piece.worst.full_at > root.now && piece.fullIn(piece.worst) === 0
+            && piece.saysOf(piece.worst) === "/ can't be measured."
+            && piece.drawer().body === "/ can't be measured."
+            && piece.drawer().facts.length > 0
+            && !piece.drawer().facts.some(fact => /full|fill/i.test(fact.label))
+    }, {
+        what: "a quiet guard's disk no word says unmeasured",
+        // No guard measures it and none says so: its room reads as the
+        // row says it, with nothing of a pass no guard makes or of a
+        // time to full no guard reckons now, and its own sentence.
+        accountUnit: "ActiveState=activating\nResult=success\n",
+        account: status([Object.assign(filling(disk("/", "filling", 20), 3600, 3),
+            { says: "/ is filling." })], null, root.now - 600),
+        machine: null,
+        holds: piece => piece.units.account?.state === "activating"
+            && piece.heldOf(piece.worst) === null && !piece.measuredAt(piece.worst)
+            && piece.roomOf(piece.worst) === "21.5\u00a0GB free"
+            && piece.sideOf(piece.worst, "clearing") === "21.5\u00a0GB free"
+            && piece.fullIn(piece.worst) === 0 && piece.saysOf(piece.worst) === "/ is filling."
+            && piece.headOf(piece.worst, (phrase, fill) => `${phrase}: ${fill.free}`)
+                === "head: 21.5\u00a0GB"
+    }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
         accountUnit: "ActiveState=activating\nResult=success\n",
@@ -433,6 +491,11 @@ ShellRoot {
         holds: piece => piece.unmeasured.length === 1 && piece.blind === null
             && piece.value === "nearly full \u00b7 8.59\u00a0GB free"
             && piece.context === ""
+            // The place waits the same minute: its room as it stood,
+            // though nothing of a pass the guard can't make there.
+            && piece.heldOf(piece.worst) === null
+            && piece.roomOf(piece.worst) === "8.59\u00a0GB free"
+            && piece.sideOf(piece.worst, "clearing") === "8.59\u00a0GB free"
     }, {
         what: "the same disk a minute on, with nothing told anew",
         // The status is the one already told: only the time moved.
@@ -442,6 +505,8 @@ ShellRoot {
         holds: piece => piece.blind?.path === "/"
             && piece.value === "nearly full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
             && piece.context === "/ unmeasured for 1 min"
+            // And turns with the row, by the piece's time and no other.
+            && piece.roomOf(piece.worst) === "unmeasured, 8.59\u00a0GB free 1 min ago"
     }]
 
     property int at: 0

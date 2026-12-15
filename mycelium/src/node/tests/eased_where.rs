@@ -61,8 +61,8 @@ async fn a_look_held_to_a_file_that_names_no_machine_chooses_no_carry() {
     );
     assert!(
         why.as_deref().is_some_and(|why| why.starts_with(
-            "no machine with room is a peer or a worker named here taking carries it may \
-             carry to"
+            "no machine with room is a peer or a worker named on skiff taking carries it \
+             may carry to"
         )),
         "and its last line says no machine may take one: {lines:?}"
     );
@@ -192,8 +192,8 @@ async fn looks_after_a_failure(
 /// failed there at `step`, kept at `said`, holds it.
 fn held(step: &str, said: jiff::Timestamp) -> String {
     format!(
-        "a carry from here to tern failed at its {step} at {said}, so none is carried there \
-         within 30 minutes of that"
+        "a carry from skiff to tern failed at its {step} at {said}, so none is carried to \
+         tern within 30 minutes of that"
     )
 }
 
@@ -403,8 +403,8 @@ async fn a_start_this_node_refused_itself_holds_every_carry_and_blames_no_machin
 /// at `said`, holds every carry.
 fn held_here(said: jiff::Timestamp) -> String {
     format!(
-        "a carry from here failed at its start on this machine at {said}, before any \
-         machine was asked, so none is carried within 30 minutes of that"
+        "a carry from skiff failed at its start at {said}, before any machine was asked, \
+         so none is carried within 30 minutes of that"
     )
 }
 

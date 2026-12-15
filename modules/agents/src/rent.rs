@@ -23,6 +23,7 @@ use serde_json::Value;
 
 use crate::clock;
 use crate::spoken::Spoken;
+use crate::survey::{self, Survey};
 
 /// How old the last sample may be for rent to be a reading of now: the
 /// longest spend-watch lets two samples lie apart and still say a rate.
@@ -186,10 +187,12 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 /// Idle's eyes while its figures can't be read. None where it says
 /// nothing of which machines are rented, so that none is ruled out:
 /// rent written unread or with no hour that lists no machine, as a
-/// watch on hold writes it and one yet to sample, and a hold that
-/// leaves rent out without saying it rents nothing (`lapsed`). Rent
-/// that summed its hours and lists no machine is a list of none,
-/// however old.
+/// watch on hold writes it; rent that says no moment it was sampled
+/// (`sampled`), as a watch yet to sample writes it over twenty hours
+/// of nothing, and one whose last sample is ahead of the clock or
+/// doesn't read; and a hold that leaves rent out without saying it
+/// rents nothing (`lapsed`). Rent that summed its hours at a moment
+/// it says and lists no machine is a list of none, however old.
 #[must_use]
 pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
     let Some(rent) = held(spend) else {
@@ -197,8 +200,17 @@ pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
     };
     let machines = rent["machines"].as_object().into_iter().flatten();
     let names: Vec<&str> = machines.map(|(name, _)| name.as_str()).collect();
-    let unsaid = names.is_empty() && !summed(rent);
+    let unsaid = names.is_empty() && !(summed(rent) && sampled(rent).is_some());
     (!unsaid).then_some(names)
+}
+
+/// The moment `rent` says its machines were last sampled, in the
+/// wall's milliseconds, or none where it says none that reads: an
+/// empty one is no sample at all (modules/spend-watch/AGENTS.md, Rent).
+fn sampled(rent: &Value) -> Option<i64> {
+    rent["seen"]
+        .as_str()
+        .and_then(|_| clock::ms_of(&rent["seen"]))
 }
 
 /// Whether `rent` holds hours it summed and doesn't say itself unread:
@@ -231,10 +243,7 @@ fn of_now(rent: &Value, now_ms: i64) -> bool {
     if !summed(rent) {
         return false;
     }
-    let seen = rent["seen"]
-        .as_str()
-        .and_then(|_| clock::ms_of(&rent["seen"]));
-    let old = seen.and_then(|seen| now_ms.checked_sub(seen));
+    let old = sampled(rent).and_then(|seen| now_ms.checked_sub(seen));
     old.is_some_and(|old| (-AHEAD_MS..=FRESH_MS).contains(&old))
 }
 
@@ -254,6 +263,27 @@ fn note(said: &str) -> String {
     }
 }
 
+/// What the node says of whether `machine` runs, as rent's last sample
+/// is weighed against it (`Rented::withheld`): yes of one it reaches,
+/// and nothing of one out of reach. Of one it says is stopped or
+/// released it is no only while rent's last sample is older than the
+/// daemon's first hearing of the stop (`survey.stopped`): the two then
+/// can't yet agree. Once rent has sampled since, the node's word says
+/// nothing against it, and a machine rent still sees running goes on
+/// costing what rent says, which Machines is there to show (B3QV1X's
+/// ruling, 2026-12-15). Where no hearing is known, none has been
+/// sampled since.
+#[must_use]
+pub fn node_runs(survey: &Survey, machine: &Value) -> Option<bool> {
+    if survey::runs(machine)? {
+        return Some(true);
+    }
+    let heard = survey.stopped.get(survey::name_of(machine));
+    let seen = survey.rent.and_then(|rent| sampled(rent.0));
+    let since = heard.zip(seen).is_some_and(|(heard, seen)| seen > *heard);
+    (!since).then_some(false)
+}
+
 /// An amount of rent as it is said, "about $41": none under half a
 /// cent, or where it is no amount at all.
 #[must_use]
@@ -262,16 +292,27 @@ pub fn about(amount: f64) -> Option<String> {
 }
 
 impl Rented<'_> {
-    /// Its rate as it is said of a machine the node says is `reached`
-    /// or not: as a floor where spend-watch says it leaves something
-    /// out, and the unread mark where rent last saw it stopped and the
-    /// node reaches it. It has started since, and the rate listed is
-    /// its disks' alone: a rate is said only of a machine the node and
-    /// rent agree on, as Idle's sum is withheld over this one
-    /// (B3QV1X's ruling, 2026-12-15).
+    /// Whether its rate is withheld of a machine the node says `runs`
+    /// or not (`node_runs`): where the node and rent's last sample
+    /// say otherwise of whether it runs. One rent saw stopped that the
+    /// node reaches has started since, and the rate listed is its
+    /// disks' alone, for as long as rent says stopped; one the node
+    /// says is stopped that rent saw running before the stop is listed
+    /// at the rate of a machine that runs. A rate is said only of a
+    /// machine the node and rent agree on, as Idle's sum is withheld
+    /// over the first (B3QV1X's ruling, 2026-12-15). Where the node
+    /// says neither, rent's word stands.
     #[must_use]
-    pub fn an_hour(&self, spoken: &Spoken, reached: bool) -> Option<String> {
-        if reached && !self.running {
+    pub fn withheld(&self, runs: Option<bool>) -> bool {
+        runs.is_some_and(|runs| runs != self.running)
+    }
+
+    /// Its rate as it is said of a machine the node says `runs` or
+    /// not: the unread mark where it is `withheld`, and a floor where
+    /// spend-watch says it leaves something out.
+    #[must_use]
+    pub fn an_hour(&self, spoken: &Spoken, runs: Option<bool>) -> Option<String> {
+        if self.withheld(runs) {
             Some(spoken.unread())
         } else if self.unpriced {
             at_least(spoken, self.rate)
