@@ -140,6 +140,7 @@
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       ${copied [
         "Daemon.qml"
+        "KeyActs.js"
         "Options.qml"
         "Words.qml"
         "launcher/Catalogue.js"
