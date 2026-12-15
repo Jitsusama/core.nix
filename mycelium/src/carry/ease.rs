@@ -409,7 +409,9 @@ pub struct History {
     /// Each session whose carry, chosen to ease this machine, its node
     /// last refused before keeping it, with when.
     unkept: std::collections::BTreeMap<String, Timestamp>,
-    kept_eases: Result<usize, String>,
+    /// How many carries the record says its node made to ease it within
+    /// the day, or why that can't be told; none until the node read it.
+    kept_eases: Option<Result<usize, String>>,
     /// The carries this machine's node made to ease it that haven't
     /// landed yet, as it last judged them.
     on_way: Vec<Moved>,
@@ -453,11 +455,7 @@ impl Default for History {
             sleeps_none: None,
             passed_over: 0,
             chosen: BTreeSet::new(),
-            kept_eases: Err(
-                "the carries kept here haven't been read, so how many this machine \
-                             carried within the day can't be told"
-                    .to_owned(),
-            ),
+            kept_eases: None,
         }
     }
 }
@@ -654,8 +652,14 @@ impl History {
     /// time and [`REASK`]. None of them, with the one why, where
     /// this node refused a carry's start itself within
     /// [`REASK_HERE`] before `now` ([`Failed::holds_every`]), by the
-    /// latest such start, held alike where dated ahead.
-    fn not_failed_lately(&self, peers: &[Machine], now: Timestamp) -> (Vec<Machine>, Vec<String>) {
+    /// latest such start, held alike where dated ahead. Each why
+    /// names `here`, the machine whose node made the carry.
+    fn not_failed_lately(
+        &self,
+        here: &str,
+        peers: &[Machine],
+        now: Timestamp,
+    ) -> (Vec<Machine>, Vec<String>) {
         let refused_here = self
             .failed
             .iter()
@@ -663,12 +667,10 @@ impl History {
             .filter(|one| now.duration_since(one.at) < REASK_HERE)
             .max_by_key(|one| one.at);
         if let Some(one) = refused_here {
+            let (step, at, mins) = (step_said(&one.step), one.at, REASK_HERE.as_mins());
             let why = format!(
-                "a carry from here failed at its {} on this machine at {}, before any machine \
-                 was asked, so none is carried within {} minutes of that",
-                step_said(&one.step),
-                one.at,
-                REASK_HERE.as_mins()
+                "a carry from {here} failed at its {step} at {at}, before any machine was \
+                 asked, so none is carried within {mins} minutes of that"
             );
             return (Vec::new(), vec![why]);
         }
@@ -683,13 +685,11 @@ impl History {
                     .filter(|one| now.duration_since(one.at) < REASK)
                     .max_by_key(|one| one.at);
                 left_out.extend(latest.map(|one| {
+                    let (to, at) = (&one.to, one.at);
+                    let (step, mins) = (step_said(&one.step), REASK.as_mins());
                     format!(
-                        "a carry from here to {} failed at its {} at {}, so none is carried \
-                         there within {} minutes of that",
-                        one.to,
-                        step_said(&one.step),
-                        one.at,
-                        REASK.as_mins()
+                        "a carry from {here} to {to} failed at its {step} at {at}, so none \
+                         is carried to {to} within {mins} minutes of that"
                     )
                 }));
                 latest.is_none()
@@ -757,7 +757,7 @@ impl History {
     /// Notes how many carries the record of carries says this machine's
     /// node made to ease it within the day, or why that can't be told.
     pub fn kept_eases(&mut self, count: Result<usize, String>) {
-        self.kept_eases = count;
+        self.kept_eases = Some(count);
     }
 
     /// Has the machine carry away at most `daily` sessions within a
@@ -782,11 +782,17 @@ impl History {
     }
 
     /// How many sessions `here` carried away to ease itself within the
-    /// day before `now`.
+    /// day before `now`, or why that can't be told, said of `here` by
+    /// name where its node hasn't read the record of carries.
     /// The larger of the carries this node remembers and those the record
     /// of carries holds, so a record cut short lifts nothing.
     fn eased_today(&self, here: &str, now: Timestamp) -> Result<usize, String> {
-        let kept = self.kept_eases.clone()?;
+        let kept = self.kept_eases.clone().ok_or_else(|| {
+            format!(
+                "the carries kept on {here} haven't been read, so how many it carried within \
+                 the day can't be told"
+            )
+        })??;
         let remembered = self
             .moved
             .iter()
@@ -1071,11 +1077,12 @@ fn carry(
         .filter(|machine| aside.is_none() || ground::kept_as_lent(machine, here.guarded))
         .collect();
     if peers.is_empty() && aside.is_none() {
-        return nothing(
-            "no machine with room is a peer or a worker named here taking carries it may carry \
-             to, with facts fresh enough to place by, that no session came from within the hour"
-                .to_owned(),
-        );
+        return nothing(format!(
+            "no machine with room is a peer or a worker named on {} taking carries it may \
+             carry to, with facts fresh enough to place by, that no session came from within \
+             the hour",
+            here.name
+        ));
     }
     carried(here, cells, reading, history, &peers, aside.as_deref(), now)
 }
@@ -1607,7 +1614,7 @@ fn taking_any(
     peers: &[Machine],
     now: Timestamp,
 ) -> (Vec<Machine>, Vec<String>) {
-    let (peers, mut left_out) = history.not_failed_lately(peers, now);
+    let (peers, mut left_out) = history.not_failed_lately(here.0, peers, now);
     let (peers, more) = bringing_any_back(here, &peers);
     left_out.extend(more);
     (peers, left_out)
