@@ -83,7 +83,10 @@ it("offers set points on the half degree round where one stands, inside its boun
 
 it("names the device in each line by the word that finds it again", () => {
   const read = house(renamed(HALL, "Den"));
-  assert.equal(controlOf(HALL, "Mode", read).values[0]?.line, "home devices 10.0.0.30 mode off");
+  assert.equal(
+    controlOf(HALL, "Mode", read).values[0]?.line,
+    "home devices mac:02:00:00:00:00:0d mode off",
+  );
   assert.equal(
     controlOf(LIVING, "Power").values[1]?.line,
     "home devices 'Living Room' press power",

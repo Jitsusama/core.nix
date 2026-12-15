@@ -411,12 +411,16 @@ figures with the line back to its place, so each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
-other: one two devices share, one spelling another device's id or
-address, one opening with a hyphen, one holding a character a terminal
-drops or one past 32 cells is named by its address, or its id where
-another device answers there too (`views::naming`), so a line an agent
-runs whole reaches the device it was read beside. Each act is a
-leaf under it: `mode`, `heat`,
+other and draws as written: one two devices share in any case, one
+spelling another device's id or address, one opening with a hyphen,
+one holding a control, a character of no width or a blank but the
+space, or one past 32 cells quoted, is named by its id
+(`views::naming`), never a leased address, so a line an agent keeps and
+runs whole later reaches the device it was read beside. A combining
+mark counts as a character of no width, so a name in a script written
+with them (Thai, Hindi, an accent typed apart from its letter) is named
+by its id on both the command line and the page. Each act is a leaf
+under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
