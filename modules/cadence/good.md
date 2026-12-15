@@ -223,7 +223,9 @@ holding a space, as one broken across two lines does, is counted too.
   any other way is none either, and the hour's journal says how many it passed over that
   would else have been one he opened. A
   look that waits on his answer, opened in the launcher, says when he pressed it, and is read
-  by that on the machine he pressed it on. Any other look's time is a session's clock's and
+  by that on the machine he pressed it on. A look that only shows is read by his press
+  too, until a session's clock resolves it and writes its own time over the press, so its
+  time can move later between two hours. Any other look's time is a session's clock's and
   not his press's: a minute late
   at most while a session of his runs, and as late as the next one's start where none does,
   so such a look pressed just before a change reached him can read as opened after it and

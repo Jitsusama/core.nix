@@ -572,18 +572,23 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     )
     .expect("a look written");
     let named = read(root.path(), root.path(), ten(0), &landed, never);
+    let of_looks: Vec<&String> = named
+        .unread
+        .iter()
+        .filter(|line| line.starts_with("looks at "))
+        .collect();
     assert_eq!(
-        (named.known.opened.len(), named.unread.get(1)),
+        (named.known.opened.len(), of_looks),
         (
             1,
-            Some(&format!(
+            vec![&format!(
                 "looks at {} that name an opener this cadence doesn't know, and so see \
                  no landing: 1",
                 looks.display()
-            ))
+            )]
         ),
         "a look naming an opener this cadence doesn't know saw a landing, or wasn't \
-         counted where the hour says what it didn't read"
+         counted, once, where the hour says what it didn't read"
     );
 }
 

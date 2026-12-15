@@ -108,8 +108,11 @@ struct Answer<'a> {
 const NAMED_APART: &str = "every session is read alike here; on the card one with work named \
     for it is counted apart, by its landings, whatever look you opened";
 
-/// How long so many seconds are, as a person reads it; a span that
-/// would run backwards, as between two clocks a little apart, is none.
+/// How long so many seconds are, as a person reads it. Neither span
+/// this is given runs backwards: a look sees a landing only where it
+/// was opened once the landing had reached him (`Known::seen_by`), and
+/// none dated ahead of the read is kept, so the nought is for the
+/// number's kind alone.
 fn lasting(seconds: i64) -> String {
     terminal_kit::time::span(u64::try_from(seconds).unwrap_or(0))
 }
@@ -167,14 +170,18 @@ impl<'a> Answer<'a> {
     /// each source of the machine's own knowledge didn't read, where
     /// one didn't: with core's merges unread every landing is a piece
     /// of its own, which a script couldn't else tell from real pieces.
+    /// It holds too a line of looks that read but were passed over for
+    /// naming an opener cadence doesn't know, which leaves landings
+    /// unseen as a folder unread would: an `unread` that isn't empty
+    /// says the rows may count more, not that a read failed.
     /// `seen` holds each landing a session's run is counted from by his
     /// having seen it (`pieces::ended_seen`), which is in no run: its
     /// change, whose it was, when it reached this machine, the look he
     /// opened after by its id, whole, as its file is named, the state
-    /// that file says, when he opened it and the field of the file
-    /// that says so. Only a look whose `state` is `opened` and whose
-    /// `opened_from` is `resolvedAt` is dated by his press; any other
-    /// is dated by a session's clock, which can run late. It is this
+    /// that file says, when he opened it, the field of the file that
+    /// says so, and as `pressed` whether that time is his press in the
+    /// launcher (`Opened::pressed`); any other is a session's clock's,
+    /// which can run late. It is this
     /// look's read of every session: the hour reads none of a session
     /// with work named for it, so `named_work_read` is false, always,
     /// and a run here may be of a session the card counts apart.
@@ -219,7 +226,7 @@ impl<'a> Answer<'a> {
                 json!({"change": one.change, "by": one.by,
                     "reached": stamp(one.reached * 1000), "look": one.look.look,
                     "state": one.look.state, "opened": stamp(one.look.at * 1000),
-                    "opened_from": one.look.field})
+                    "opened_from": one.look.field, "pressed": one.look.pressed()})
             })
             .collect();
         json!({
@@ -250,18 +257,26 @@ impl<'a> Answer<'a> {
     /// ago it reached this machine, and the look he opened how long
     /// after; then, where there is such a landing or a run, that the
     /// card reads a session with work named for it another way. The
-    /// session may have a row still, of what it landed after.
+    /// session may have a row still, of what it landed after. A look
+    /// whose time isn't his press is said as stamped by a clock that
+    /// can run late, so he doesn't take the span for when he pressed.
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
+            let (named, after) = (one.look.named(), lasting(one.look.at - one.reached));
+            let opened = if one.look.pressed() {
+                format!("you opened the look named {named} {after} after")
+            } else {
+                format!(
+                    "the look named {named} was stamped as opened {after} after, by a \
+                     session's clock, which can run late"
+                )
+            };
             format!(
                 "{} by {} is read as seen, so that session's run is counted from after \
-                 it: it reached this machine {} ago and you opened the look named {} {} \
-                 after",
+                 it: it reached this machine {} ago and {opened}",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),
-                one.look.named(),
-                lasting(one.look.at - one.reached),
             )
         });
         let alike = !(self.runs.is_empty() && self.seen.is_empty());

@@ -48,7 +48,10 @@
 //! landing reached him, on whatever it was, sees it if he opens it
 //! after. A look that waits on his answer, opened in the launcher, says
 //! when he pressed it, and that is the time read on the machine he
-//! pressed it on. Any other look's time is a session's clock's, a
+//! pressed it on. A look that only shows says his press too, but only
+//! until a session's clock resolves it and writes its own time over
+//! the press, so its time can move later between two hours. Any other
+//! look's time is a session's clock's, a
 //! minute late or, with no session of his running, as late as the next
 //! one's start (`known`), so such a look opened just before a change
 //! reached him can read as opened after. So can a look carried from
@@ -103,6 +106,14 @@ const CUT: &str = "...";
 const ID_SAID: usize = 64;
 
 impl Opened {
+    /// Whether its time is his press in the launcher: a look that
+    /// stands opened, read by the `resolvedAt` the launcher wrote. Any
+    /// other time is a session's clock's, which can run late (`known`).
+    #[must_use]
+    pub fn pressed(&self) -> bool {
+        self.state == "opened" && self.field == "resolvedAt"
+    }
+
     /// The look's id as a line for a person or the hour's journal may
     /// say it: its first letters, digits, dashes, dots and lines under,
     /// [`ID_SAID`] at most with [`CUT`] after where it held more, each

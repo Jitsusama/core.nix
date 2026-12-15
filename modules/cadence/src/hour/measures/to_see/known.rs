@@ -135,7 +135,9 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// session did. A look that only shows the clock resolves as seen
 /// first, writing its own time over the press, so it never gets an
 /// `openedAt` (`leaveSeenLooks`, then `stampOpenedLooks`) and is read
-/// by when it was resolved. That time, and an answered look's
+/// by when it was resolved; until the clock does, it stands opened
+/// with the press alone and is read by that, so its time moves later
+/// between two hours. That time, and an answered look's
 /// `openedAt`, are the clock's and not his press's: a minute late at
 /// most while a session of his runs to tick it, and as late as the
 /// next session's first tick where none does, as across a restart. A
@@ -282,7 +284,8 @@ fn reached(
 pub struct Read {
     pub known: Known,
     /// Why each source that didn't read didn't, with what that leaves
-    /// unknown.
+    /// unknown; and, where the looks read but some were passed over for
+    /// naming an opener unknown, how many, which leaves as much unknown.
     pub unread: Vec<String>,
     /// Each landing that ended a session's run by his having seen it
     /// ([`pieces::ended_seen`]).

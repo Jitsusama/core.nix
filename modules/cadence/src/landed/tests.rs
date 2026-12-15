@@ -309,23 +309,13 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
             true,
             &json!([{"change": "core.nix#2", "by": "GATE01",
                 "reached": "2026-12-06T11:00:00Z", "look": "a", "state": "opened",
-                "opened": "2026-12-06T11:05:00Z", "opened_from": "resolvedAt"}])
+                "opened": "2026-12-06T11:05:00Z", "opened_from": "resolvedAt",
+                "pressed": true}])
         ),
         "the JSON form gave a run to a session whose newest quiet landing he has seen, \
          or didn't give that landing as a record of facts: its change, whose it was, \
-         when it reached this machine, the look and its state, when he opened it and \
-         by which field"
-    );
-    // A look's id is any session's to write: a person is told it as
-    // one short word, and a script is given it whole.
-    let long = format!("b\n{}", "c".repeat(80));
-    let mut forged = knowing(&landed, read.known.clone());
-    forged.seen[0].look.look.clone_from(&long);
-    assert!(
-        told(&landed, &forged).contains(&format!("the look named b?{}... 5 m", "c".repeat(62)))
-            && Answer::of(&landed, &forged, NOON).json()["seen"][0]["look"] == json!(long),
-        "a look's id wasn't said to him as one short word, marked where it was cut, or \
-         a script wasn't given it whole"
+         when it reached this machine, the look and its state, when he opened it, by \
+         which field, and that the time is his press"
     );
     // The other session's reached him too, with a look opened after:
     // no run is left, and both are said.
@@ -348,6 +338,40 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
         "a day whose every run a look ended drew a table of none, didn't say each \
          landing that ended one, or didn't say after them how the card reads named \
          work: {none_left}"
+    );
+}
+
+#[test]
+fn the_look_behind_a_seen_landing_is_said_short_and_by_whose_time_it_is() {
+    let (landed, known) = seeing();
+    let seen = |read: &Read| Answer::of(&landed, read, NOON).json()["seen"][0].clone();
+    // A look whose time is a session's clock's isn't said as when he
+    // pressed it: one read by its stamp, and one resolved as seen.
+    for (state, field) in [("opened", "openedAt"), ("resolved", "resolvedAt")] {
+        let mut clocked = knowing(&landed, known.clone());
+        clocked.seen[0].look.state = state.to_owned();
+        clocked.seen[0].look.field = field;
+        let said = told(&landed, &clocked);
+        assert!(
+            said.contains(
+                "1 h ago and the look named a was stamped as opened 5 m after, by a \
+                 session's clock, which can run late\n"
+            ) && !said.contains("and you opened")
+                && seen(&clocked)["pressed"] == json!(false),
+            "a look {state} and read by its {field} was said to him, or given to a \
+             script, as opened when he pressed it: {said}"
+        );
+    }
+    // A look's id is any session's to write: a person is told it as
+    // one short word, and a script is given it whole.
+    let long = format!("b\n{}", "c".repeat(80));
+    let mut forged = knowing(&landed, known);
+    forged.seen[0].look.look.clone_from(&long);
+    assert!(
+        told(&landed, &forged).contains(&format!("the look named b?{}... 5 m", "c".repeat(62)))
+            && seen(&forged)["look"] == json!(long),
+        "a look's id wasn't said to him as one short word, marked where it was cut, or \
+         a script wasn't given it whole"
     );
 }
 
