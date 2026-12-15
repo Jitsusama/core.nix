@@ -464,9 +464,11 @@ it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
 ID press KEY` or `wake`, through Home's own commands with no terminal, so
 the row does what the command does. One device's acts are made one at a
-time, in the order they came, and another device's don't wait on them. A
-TV's power set to standby presses its power key only while it says it's
-on, since the key turns it either way. What a done act changed is served
+time, each on the house as the act before it left it, and another
+device's don't wait on them. A TV's power set to standby presses its
+power key only while it says it's on, since the key turns it either way,
+and a TV that answered a power set is said to answer. What a done act
+changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, and given up once a round
