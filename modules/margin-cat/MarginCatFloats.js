@@ -146,7 +146,7 @@ function off(way, cols, to, at) {
     way.facing = end.dir;
     Ways.goes(way, end.dir > 0 ? from.right - at.wide : from.left, way.y);
     const ground = Falls.under({ x: end.x, y: way.y }, cols, at);
-    const noRoom = cramped(way, { x: end.x, y: way.y }, RISES, at);
+    const noRoom = cramped(way, way);
     if ((noRoom || aStep(way, ground, at)) && stepsDown(way, ground, at)) {
         stepOff(way, end.x, ground.y, at);
         return done();
@@ -273,7 +273,7 @@ function lands(way, plan, strides) {
         // Stepped, up beside its edge and across onto its top, never
         // through the corner of its face, and on without landing.
         if (plan.how === "leaps"
-            && steps(way, { x: edge, y }, at, { first: { x: way.x, y: it.top - at.tall } })) {
+            && steps(way, { x: edge, y }, at, { x: way.x, y: it.top - at.tall })) {
             walks(way, way.x, y);
             Ways.goes(way, edge, y);
         } else if (plan.how === "leaps") {
@@ -349,10 +349,10 @@ function aStep(way, to, at) {
 // past a step, it drops off rather than walk down through the air
 // (VKCF3Z 13d5bf97), but a step down, or where there's no room for its
 // hop, it steps off from its edge (stepsDown()).
-function steps(way, to, at, { first = to, rises = RISES } = {}) {
+function steps(way, to, at, first = to) {
     const rise = way.y - to.y;
     return aStep(way, to, at)
-        || (rise > 0 && rise <= at.tall + 1e-6 && cramped(way, first, rises, at));
+        || (rise > 0 && rise <= at.tall + 1e-6 && cramped(way, first, to));
 }
 
 // Whether a drop off a floating window's end with no room for a hop is
@@ -410,13 +410,15 @@ function stepOff(way, x, y, at) {
     walks(way, x, y);
 }
 
-// Whether a leap's apex, `rises` cells (RISES, or a hop's half) over the
-// higher end of its first leap (to `first`, a cell under its landing
-// onto a floating window's top), is above the screen's top, where the
-// screen draws the cat no higher than its top, or in a leap than its
-// drawing is clear (MarginCatScreen.qml), so such a leap is still walked.
-function cramped(way, first, rises, at) {
-    return Math.min(way.y, first.y) - rises * at.cell < -1e-6;
+// Whether a leap from `way` has an end over the screen's top (its first leap's, to `first`,
+// a cell under its landing `to` onto a floating window's top, or that landing), where the
+// screen holds her at its top throughout and she'd glide there, so it's walked. With every
+// end on the screen a leap has room, rising over the top as far as its drawings are whole
+// (Ways.ROOM_OVER): till 2026-12-15 one within a cell of the top was walked too, straight
+// up, paws moving (Joel: "we need to make sure that jumping on to any surface makes sense
+// too").
+function cramped(way, first, to = first) {
+    return Math.min(way.y, first.y, to.y) < -1e-6;
 }
 
 // A route's move to `stop` onto, along or off a floating
@@ -435,7 +437,7 @@ function follows(way, stop, now) {
         way.facing = Math.sign(stop.x - way.x) || way.facing;
         Ways.goes(way, stop.x, stop.y);
     } else if (stop.how === "hopsOff"
-        && (cramped(way, stop.via, RISES / 2, at) || aStep(way, landing, at))
+        && (cramped(way, stop.via) || aStep(way, landing, at))
         && stepsDown(way, landing, at)) {
         // A step down, or with no room for its hop, down off its end from
         // its edge within its walk, paws moving, its front paws landing
@@ -444,8 +446,7 @@ function follows(way, stop, now) {
         Ways.goes(way, stop.via.x - way.facing * at.wide, way.y);
         stepOff(way, landing.x, landing.y, at);
     } else if ((stop.how === "leapsOn" || stop.how === "hopsOff")
-        && steps(way, landing, at,
-            { first: stop.via, rises: stop.how === "hopsOff" ? RISES / 2 : RISES })) {
+        && steps(way, landing, at, stop.via)) {
         // No arc to show: up within its walk, paws moving, beside its
         // edge and on, or clear of its end and up a step.
         // Up, it goes to its top's height beside its edge, where a leap's
@@ -456,7 +457,7 @@ function follows(way, stop, now) {
     } else if (stop.how === "leapsOn") {
         way.facing = -stop.side;
         springs(way, stop.via, landing);
-    } else if (stop.how === "hopsOff" && cramped(way, stop.via, RISES / 2, at)) {
+    } else if (stop.how === "hopsOff" && cramped(way, stop.via)) {
         // No room over it for a hop: off its end, and dropped.
         way.facing = Math.sign(stop.via.x - way.x) || way.facing;
         Ways.goes(way, stop.via.x, stop.via.y);

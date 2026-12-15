@@ -1024,14 +1024,30 @@ QtObject {
         // Its apex is its first leap's, to a cell under its landing: on
         // the screen there, it leaps, though its landing stands at its top.
         const toTheTop = float(500, 9, 250, 200);
-        // Off it, its hop's arc off the screen, it steps down off its end,
-        // its feet a pixel over its face: a fresh crossing of its corner
-        // rather than a body-length on the air (WCJQSG 1ee24751).
+        // Off it she hops clear of its end and falls, never over its face: her hop rises
+        // over the screen's top, where her leap's drawings are whole (Ways.ROOM_OVER). Till
+        // 2026-12-15 it was walked down off the end, crossing the corner of its face.
         const overTheTop = Paths.walk({ x: 100, y: 7 }, { x: 900, y: 7 },
             world({ floats: [toTheTop] }));
-        expect("onto one standing at the screen's top, its arc on it, it leaps; off, it steps",
+        expect("onto one standing at the screen's top she leaps, and off it she hops clear",
             [leapsBy(overTheTop, toTheTop), corner(overTheTop, toTheTop), breaks(overTheTop)],
-            [["crouches", "leaps", "over"], crossed(3, 300), []]);
+            [["crouches", "leaps", "over", "crouches", "hops", "falls"], crossed(0, 300), []]);
+        // Up off one within her height of a top at the screen's very top, every end of her
+        // leap on the screen: she leaps, a cell over the top, where she walked straight up.
+        const sixUnder = float(500, 15, 250, 200);
+        const upSix = Paths.walk({ x: 600, y: 6 }, { x: 100, y: 0 },
+            world({ cols: tilesAt(9), floats: [sixUnder] }));
+        expect("up off one within her height of the screen's top she leaps, never walking the air",
+            [names(upSix).slice(0, 3), ends(named(upSix, "leaps")), named(upSix, "leaps").apex,
+                named(upSix, "leaps").clears, breaks(upSix), offTop(upSix)],
+            [["crouches", "leaps", "lands"], [600, 6, 600, 0], -1, true, [], []]);
+        // Landed facing one way and walking back the other, she turns about through her
+        // front, where she was mirrored in the one frame.
+        const about = named(upSix, "turns");
+        expect("landed and turning back she faces him, then half round, then stands",
+            [named(upSix, "lands").facing, about.facing,
+                [0, 33, 99].map(ms => Paths.frame(upSix, about.begins + ms).drawing)],
+            [1, -1, ["turnedAbout", "halfTurned", "standing"]]);
         expect("onto a seat on one at the screen's top, its arc still on it, it leaps",
             leapsBy(Paths.walk({ x: 100, y: 7 }, { x: 600, y: 0 }, world({ floats: [toTheTop] })),
                 toTheTop).slice(0, 3),
