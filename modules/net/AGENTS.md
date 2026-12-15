@@ -426,12 +426,16 @@ as Home's own setting words or a read, so no line typed before stops
 working; any other word after a name is one too many. Each control is
 declared
 rather than drawn by hand, `home::Control`: a choice with its words, a
-number with its least, most, step and unit, or keys pressed rather than
-set, which stand nowhere, and where each stands now, so the launcher
+number with its least, most, step and unit, keys pressed rather than
+set, which stand nowhere, or apps opened and closed, and where each
+stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
-or standby, as it says it while answering, and its volume, remote and
-input keys, each a word `press` takes. A set point's bounds are what
+or standby, as it says it while answering, its apps, and its volume,
+remote and input keys, each a word `press` takes. Its apps are those its
+screen's look found it owning to, named from `src/television/apps.txt`,
+with the one on its screen; none before it owned to one, since until
+then what the look holds is a cut-short sweep's asks. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -443,7 +447,12 @@ inside each control a row for each value, a set point's every half
 degree three degrees either side of where it stands; and inside a TV a
 row for each key its rows press, its volume up and down, play and
 pause, the rest of its remote waiting for a surface of the launcher's
-own, since a row moves the launcher's cursor, not the TV's. A value
+own, since a row moves the launcher's cursor, not the TV's. Inside its
+Apps row, which says what's on screen, or that it isn't answering, or
+that its apps aren't known yet, is a row for each app while it answers:
+Return asks `{ "ask": "home", "do": "open", "device", "app" }` by the
+app's id, run as `home devices ID apps open APP`, and the one on screen
+is chosen and offers `close` as its second act, never Return. A value
 says whose it is, its device and control, as its note, and a key its
 device alone, since no row of its control's stands to name. Each
 value's act asks `{ "ask": "home", "do": "set", "device", "control",

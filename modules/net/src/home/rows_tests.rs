@@ -87,6 +87,8 @@ fn each_device_comes_first_then_each_control_then_its_values() {
         (power.clone(), Some(TELEVISION), 1),
         (format!("{power}:on"), Some(power.as_str()), 2),
         (format!("{power}:standby"), Some(power.as_str()), 2),
+        // Its apps, none known yet in the golden record.
+        (format!("{TELEVISION}:apps"), Some(TELEVISION), 1),
     ];
     for pressed in ["volume-down", "volume-up", "play", "pause"] {
         tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
@@ -98,7 +100,7 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     assert_eq!(
         laid[laid.len() - tail.len()..],
         tail[..],
-        "the TV's rows weren't laid last: it, its power and its two words, then each key pressed"
+        "the TV's rows weren't laid last: it, its power and its words, its apps, then each key"
     );
 }
 
@@ -331,5 +333,96 @@ fn a_word_only_a_device_says_is_said_as_it_is_never_as_another_phrase() {
         ),
         (vec!["showing"], "occupied"),
         "a device's own word picked a phrase of the launcher's"
+    );
+}
+
+/// The golden record with its TV owning to two apps, the first on its
+/// screen, and answering or not.
+fn with_apps(answering: bool) -> Network {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let mut network = network();
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.answering = answering;
+            television.app = Some(app("3201907018807", "Netflix"));
+            television.apps = vec![
+                app("3201907018807", "Netflix"),
+                app("111299001912", "YouTube"),
+            ];
+        }
+    }
+    network
+}
+
+#[test]
+fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
+    let listed = rows_of(&with_apps(true));
+    let apps = format!("{TELEVISION}:apps");
+    assert_eq!(
+        (
+            row(&listed, &apps)["name"].clone(),
+            side(&row(&listed, &apps))
+        ),
+        (json!("Apps"), vec!["Netflix"]),
+        "the Apps row didn't say what's on screen"
+    );
+    let netflix = row(&listed, &format!("{apps}:3201907018807"));
+    let youtube = row(&listed, &format!("{apps}:111299001912"));
+    let asked = |verb: &str, act: &str, app: &str| {
+        json!({"key": verb, "ask": {
+            "ask": "home", "do": act, "device": "mac:02:00:00:00:00:90", "app": app,
+        }})
+    };
+    assert_eq!(
+        (
+            &netflix["name"],
+            &netflix["kind"],
+            side(&netflix),
+            &netflix["note"],
+            &netflix["parent"]
+        ),
+        (
+            &json!("Netflix"),
+            &json!("app"),
+            vec!["chosen"],
+            &json!([{"said": "Living Room"}]),
+            &json!(apps)
+        ),
+        "the app on screen wasn't an app named, chosen and noted by its TV"
+    );
+    assert_eq!(
+        (&netflix["acts"], &youtube["acts"], side(&youtube)),
+        (
+            &json!([
+                asked("verb:home-open", "open", "3201907018807"),
+                asked("verb:home-close", "close", "3201907018807"),
+            ]),
+            &json!([asked("verb:home-open", "open", "111299001912")]),
+            Vec::<&str>::new()
+        ),
+        "Return didn't open each app, or Close was offered off the screen"
+    );
+}
+
+#[test]
+fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
+    let silent = rows_of(&with_apps(false));
+    let apps = format!("{TELEVISION}:apps");
+    assert_eq!(
+        side(&row(&silent, &apps)),
+        vec!["not answering"],
+        "a silent TV's Apps row didn't say so"
+    );
+    assert!(
+        !silent.iter().any(|one| one["parent"] == apps.as_str()),
+        "a silent TV's apps were offered"
+    );
+    assert_eq!(
+        side(&row(&made(), &apps)),
+        vec!["not known yet"],
+        "a TV owning to no app yet didn't say its apps aren't known"
     );
 }
