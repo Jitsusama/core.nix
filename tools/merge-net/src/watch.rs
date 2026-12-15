@@ -4734,6 +4734,9 @@ mod tests {
             wide,
             widens_once: true,
             built_here: true,
+            // The round's first builds end only once one more than its
+            // count has begun, which is a build of the quick look's.
+            full_at_newest: count + 1,
             ..Stand::default()
         };
         std::thread::scope(|scope| {
@@ -4755,9 +4758,14 @@ mod tests {
             "a round of {count}, {wide} wider, and a quick look of {count} beside it built \
              {most} here at once"
         );
-        // Each runs a score of builds, three at once, so they overlap
-        // for most of both: a quick look that waited at the round's
-        // gate would leave the two together at the round's own count.
+        // A quick look that waited at the round's gate would leave the
+        // round's first builds waiting out their time for it, and the
+        // two together at the round's own count.
+        assert!(
+            world.waited_out.lock().unwrap().is_empty(),
+            "a quick look beside a round of {count} began no build while the round's went: {:?}",
+            world.waited_out.lock().unwrap()
+        );
         assert!(
             most > count,
             "a quick look beside a round of {count} waited for the round's builds: {most} \
