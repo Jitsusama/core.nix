@@ -12,6 +12,7 @@
  * for.
  */
 
+import { execFile } from "node:child_process";
 import type { Page } from "puppeteer-core";
 
 /** A token, and how it is sent. */
@@ -27,24 +28,89 @@ export type TokenFor = (
 	signal?: AbortSignal,
 ) => Promise<Sent | undefined>;
 
+/** How long a command has to print its token. */
+const MINT_WALL_MS = 10_000;
+
+/** The most a command may print before it is no token. */
+const MINT_MOST_BYTES = 64 * 1024;
+
+/** A token as a header carries one: printable, with no blank. */
+const TOKEN = /^[\x21-\x7e]{1,8192}$/;
+
 /**
  * The token `command` prints, with the blanks around it off: none
  * where the command can't be run, ends other than well, runs past its
  * time, or prints what no header could carry.
  */
 export function minted(
-	_command: readonly string[],
-	_signal?: AbortSignal,
+	command: readonly string[],
+	signal?: AbortSignal,
 ): Promise<string | undefined> {
-	return Promise.resolve(undefined);
+	const [program, ...words] = command;
+	if (program === undefined) return Promise.resolve(undefined);
+	return new Promise((resolve) => {
+		execFile(
+			program,
+			words,
+			{
+				encoding: "utf8",
+				timeout: MINT_WALL_MS,
+				maxBuffer: MINT_MOST_BYTES,
+				signal,
+			},
+			(error, stdout) => {
+				const token = error ? "" : stdout.trim();
+				resolve(TOKEN.test(token) ? token : undefined);
+			},
+		);
+	});
+}
+
+/** Whether `url` is of `origin`: the same scheme, host and port. */
+function isOf(url: string, origin: string): boolean {
+	try {
+		return new URL(url).origin === origin;
+	} catch {
+		return false;
+	}
 }
 
 /**
  * Have `page` send `sent` with what it asks of the origin of `url`,
  * before it goes there.
+ *
+ * Neither a bearer header nor this cookie is a thing the browser is
+ * given to keep: each request the page makes is held and let go
+ * again, with the token where it goes to that origin and as it was
+ * where it doesn't. The hop a redirect makes is a request of its
+ * own, judged the same. A cookie set in the browser would outlast
+ * the read, in the jar the next read starts from, and go to every
+ * port of the host.
  */
 export async function sendToken(
-	_page: Page,
-	_url: string,
-	_sent: Sent,
-): Promise<void> {}
+	page: Page,
+	url: string,
+	sent: Sent,
+): Promise<void> {
+	const origin = new URL(url).origin;
+	await page.setRequestInterception(true);
+	page.on("request", (request) => {
+		if (request.isInterceptResolutionHandled()) return;
+		const headers = request.headers();
+		const going = isOf(request.url(), origin)
+			? { headers: { ...headers, ...carrying(sent, headers.cookie) } }
+			: {};
+		// A request the page gave up on can't be let go, which is no
+		// fault of the read.
+		request.continue(going).catch(() => undefined);
+	});
+}
+
+/** The header `sent` goes as, beside the cookies a request has already. */
+function carrying(sent: Sent, cookies?: string): Record<string, string> {
+	if (sent.cookie === undefined) {
+		return { authorization: `Bearer ${sent.token}` };
+	}
+	const own = `${sent.cookie}=${sent.token}`;
+	return { cookie: cookies ? `${cookies}; ${own}` : own };
+}

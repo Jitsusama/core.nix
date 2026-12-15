@@ -24,6 +24,7 @@
  */
 
 import type { SectionParse } from "../../internal/config/loader.ts";
+import { isRecord } from "../../internal/record.ts";
 
 /** The section of the package's config the rules are in. */
 export const WEB_SECTION = "web";
@@ -45,11 +46,68 @@ export interface WebSettings {
 	readonly tokens: readonly TokenRule[];
 }
 
+/** A host's name: labels of letters, digits and dashes, two or more. */
+const HOST =
+	/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+/** A cookie's name, as a header takes one unquoted. */
+const COOKIE = /^[A-Za-z0-9_.-]+$/;
+
+/** The keys of a rule that are read. */
+const RULE_KEYS = new Set(["host", "under", "command", "cookie"]);
+
+/** One rule as written, or why it isn't taken. */
+function ruleIn(value: unknown, where: string): TokenRule | string {
+	if (!isRecord(value)) return `${where} must be an object`;
+	const stray = Object.keys(value).find((key) => !RULE_KEYS.has(key));
+	if (stray !== undefined) return `${where}.${stray} is not a key of a rule`;
+	const { host, under, command, cookie } = value;
+	if (typeof host !== "string" || !HOST.test(host)) {
+		return `${where}.host must be a host's name in lower case, with no port`;
+	}
+	if (under !== undefined && typeof under !== "boolean") {
+		return `${where}.under must be true or false`;
+	}
+	if (
+		!Array.isArray(command) ||
+		command.length === 0 ||
+		!command.every((word) => typeof word === "string" && word !== "")
+	) {
+		return `${where}.command must be a list of words, the program first`;
+	}
+	if (
+		cookie !== undefined &&
+		(typeof cookie !== "string" || !COOKIE.test(cookie))
+	) {
+		return `${where}.cookie must be a cookie's name: letters, digits, dots, dashes and underscores`;
+	}
+	return {
+		host,
+		...(under === true ? { under } : {}),
+		command: command as string[],
+		...(cookie === undefined ? {} : { cookie }),
+	};
+}
+
 /** Read the section, absent or not. */
-export const parseWebSettings: SectionParse<WebSettings> = (_value) => ({
-	ok: true,
-	value: { tokens: [] },
-});
+export const parseWebSettings: SectionParse<WebSettings> = (value) => {
+	if (value === undefined) return { ok: true, value: { tokens: [] } };
+	if (!isRecord(value)) {
+		return { ok: false, error: `${WEB_SECTION} must be an object` };
+	}
+	const { tokens } = value;
+	if (tokens === undefined) return { ok: true, value: { tokens: [] } };
+	if (!Array.isArray(tokens)) {
+		return { ok: false, error: `${WEB_SECTION}.tokens must be a list` };
+	}
+	const rules: TokenRule[] = [];
+	for (const [index, written] of tokens.entries()) {
+		const rule = ruleIn(written, `${WEB_SECTION}.tokens[${index}]`);
+		if (typeof rule === "string") return { ok: false, error: rule };
+		rules.push(rule);
+	}
+	return { ok: true, value: { tokens: rules } };
+};
 
 /**
  * The rule a read of `url` goes by, the first that names its host:
@@ -57,8 +115,19 @@ export const parseWebSettings: SectionParse<WebSettings> = (_value) => ({
  * never leaves in the clear or for another program on the host.
  */
 export function ruleFor(
-	_rules: readonly TokenRule[],
-	_url: string,
+	rules: readonly TokenRule[],
+	url: string,
 ): TokenRule | undefined {
-	return undefined;
+	let read: URL;
+	try {
+		read = new URL(url);
+	} catch {
+		return undefined;
+	}
+	if (read.protocol !== "https:" || read.port !== "") return undefined;
+	const host = read.hostname.toLowerCase();
+	return rules.find(
+		(rule) =>
+			rule.host === host || (rule.under && host.endsWith(`.${rule.host}`)),
+	);
 }
