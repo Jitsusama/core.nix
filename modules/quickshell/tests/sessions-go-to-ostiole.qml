@@ -698,6 +698,7 @@ ShellRoot {
     OstiolesAt {
         id: ostioles
 
+        active: true
         windows: [GoToCases.ostiole(9001, 500, "LATELYSHOWN"), GoToCases.ostiole(9002, 600, "")]
     }
 
