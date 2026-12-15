@@ -25,6 +25,7 @@
   and its drawer in the row keeps the drawer and is a line; and a lift of his stop the daemon
   refuses is taken back on its row with the daemon's own line as why, or the launcher's where
   the daemon gives none; and a row made a line while the launcher's collection held no row
-  for it is made again, it alone, once that collection holds one; and a row gone unread long
+  for it is made again, it alone, once that collection holds one, heard a turn after that
+  collection itself says its things changed; and a row gone unread long
   after a watch's answer that changed no row says its mark at once
 ''

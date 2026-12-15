@@ -93,11 +93,15 @@ ShellRoot {
     // top is first watched, so Agents' own headline has one.
     property bool away: true
     readonly property int awayFor: 720000
+    // The instant a headline's side is served as lasting from where a case sets one, so a
+    // watch asked again is answered with the headline held; 0 for as long ago as `awayFor`,
+    // which moves it at every answer.
+    property double awayAt: 0
     function headed(one) {
         if (!away || one.kind !== "head")
             return one;
         const side = [{ said: "tide not answering", hue: "warning", keep: 2 },
-            { as: "lasted", at: Date.now() - awayFor }];
+            { as: "lasted", at: awayAt > 0 ? awayAt : Date.now() - awayFor }];
         return Object.assign({}, one, { head: Object.assign({}, one.head, { side: side }) });
     }
 
@@ -330,6 +334,13 @@ ShellRoot {
     function asked(ask, address) {
         return said.some(one => one.ask === ask && one.address === address);
     }
+    // The line each place's watch was asked on, and a change told on it as the daemon
+    // tells one: the records of `keys` as they're now said.
+    readonly property var linesBy: ({})
+    function tellTo(place, keys) {
+        linesBy[place].write(`${JSON.stringify({ changed: keys.map(key => saying(key)) })}\n`);
+        linesBy[place].flush();
+    }
 
     // A stand-in for the agents daemon, speaking the daemon interface:
     // hello, a watch of one place answered whole with the seam's records
@@ -359,6 +370,7 @@ ShellRoot {
                                 .filter(one => ask.keys.includes(one.key)) };
                     } else if (ask.ask === "watch") {
                         line.unwatched();
+                        root.linesBy[ask.place] = line;
                         line.watched = `${ask.kind.join("+")} of ${ask.place}`
                             + (ask.every ? `, every ${ask.every}` : "");
                         root.watches = root.watches.concat([line.watched]);
@@ -573,11 +585,20 @@ ShellRoot {
                 : ours.repository === "github:joel/kelp" ? root.repository
                 : ours.budget === "plan" ? root.budget : null;
         }
+        lenderOf: name => name === "spend" ? theSpend : null
         leads: row => row.held?.act === root.reopensAll
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
         worded: row => root.worded(row)
         read: address => root.reads.push(address)
+    }
+
+    // AI Spend, stood in: the collection that holds a budget's place, which says its things
+    // changed as the launcher's does.
+    QtObject {
+        id: theSpend
+
+        signal changed
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -629,6 +650,18 @@ ShellRoot {
             openedAgain();
         else if (waiting === "the shut watch")
             shut();
+        else if (waiting === "a count told to a place held")
+            counted();
+        else if (waiting === "a place left, its count kept")
+            leftCounted();
+        else if (waiting === "a watch answered as its rows were kept")
+            sameAnswered();
+        else if (waiting === "a row gone unread long after its answer")
+            unreadLate();
+        else if (waiting === "Health, its budget wanting")
+            budgetWanting();
+        else if (waiting === "a collection saying its things changed")
+            budgetCame();
         else if (waiting === "a lift refused")
             liftRefused();
     }
@@ -1442,6 +1475,104 @@ ShellRoot {
             [said.filter(one => one.ask === "pause").map(one => one.keyed),
                 said.filter(one => one.ask === "stop").map(one => "keyed" in one)],
             [[true, true], [false]]);
+        // Out of Networks and into Machines, one of whose rows says a count.
+        saidAt[root.tern] = ["4", ""];
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Machines") }];
+        root.waiting = "a count told to a place held";
+    }
+
+    // A watch's whole answer that changes no row is still its first (ReadyRows.qml's Daemon):
+    // heard only as a change, the wait for a first figure began at the first change after
+    // it, so a row gone unread long after kept its count for the wait. Machines is left
+    // with tern's count kept, so that its watch ends, and stepped into again: the answer
+    // says what is kept.
+    readonly property string tern: "row:machines:machine:tern"
+    readonly property int settled: 300
+    property real steppedAt: 0
+    property int movedAtStep: 0
+    property var heldBefore: ({})
+    function counted() {
+        if (named(places.rowsOf("machines"), "tern")?.side !== "4")
+            return;
+        // Its headline is served as it's held, and each record held is kept to compare.
+        const held = places.watched.machines.held;
+        root.awayAt = held["head:machines"].head.side[1].at;
+        root.heldBefore = Object.assign({}, held);
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        root.waiting = "a place left, its count kept";
+    }
+    function leftCounted() {
+        if (watches.some(one => one.endsWith(" of machines")))
+            return;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Machines") }];
+        root.steppedAt = Date.now();
+        root.waiting = "a watch answered as its rows were kept";
+    }
+    // Well past the wait from that answer, tern is told unread.
+    function sameAnswered() {
+        if (!watches.some(one => one.endsWith(" of machines")))
+            root.steppedAt = Date.now();
+        if (Date.now() - steppedAt < settled)
+            return;
+        const held = places.watched.machines.held;
+        Expect.same("a place stepped into again is answered with each record it held, so its"
+            + " answer changes none",
+            [Object.keys(held).length > 1, Object.keys(held)
+                .filter(key => held[key] !== root.heldBefore[key])], [true, []]);
+        root.awayAt = 0;
+        root.movedAtStep = places.moved;
+        saidAt[root.tern] = ["\u2026", ""];
+        tellTo("machines", [root.tern]);
+        root.waiting = "a row gone unread long after its answer";
+    }
+    // It says its mark as the change is told, keeping nothing of its count.
+    function unreadLate() {
+        if (places.moved === root.movedAtStep)
+            return;
+        const tern = named(places.rowsOf("machines"), "tern");
+        Expect.same("a row gone unread long after a watch's answer that changed no row says"
+            + " its mark at once",
+            [tern?.side, Showing.stillRead([], [tern]),
+                lookOf(tern?.glyph, tern?.hue, tern?.graph, tern?.note)],
+            ["\u2026", false, lookUnread]);
+        theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.healthRow }];
+        root.waiting = "Health, its budget wanting";
+    }
+
+    // The collection itself says its things changed, as Spend does when a share ends, and
+    // the places hear it (MyceliumPlaces.qml's `lenderOf`): Budgets, made a line while
+    // Spend held no budget, steps into the budget's row with nothing here asking for it.
+    // Called by hand alone, as the case in Health calls it, the hearing could be taken out
+    // and every case stay green (a council, 2026-12-15).
+    function budgetWanting() {
+        // Health's watch has answered, so no answer to come makes the row in the hearing's
+        // place.
+        const wanting = named(places.rowsOf("health"), "Budgets");
+        if (!wanting || places.watched.health?.link?.answeredThisWatch !== true)
+            return;
+        root.budget = theAgents.member({
+            key: "spend:plan",
+            name: "Your plan",
+            verbs: () => [theAgents.thing({ key: "raise", name: "Raise" })]
+        });
+        Expect.same("a row made a line stands so though its collection has come to hold one,"
+            + " until that collection says its things changed",
+            [wanting.still, named(places.rowsOf("health"), "Budgets") === wanting],
+            [true, true]);
+        theSpend.changed();
+        Expect.same("a collection saying so is heard a turn on, never inside its own change",
+            named(places.rowsOf("health"), "Budgets") === wanting, true);
+        root.waiting = "a collection saying its things changed";
+    }
+    function budgetCame() {
+        const held = named(places.rowsOf("health"), "Budgets");
+        if (held?.still === true)
+            return;
+        Expect.same("a collection saying its things changed has the row left a line for want"
+            + " of its own made again, stepping into that row's",
+            names(held?.verbs?.() ?? []), ["Raise"]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }
