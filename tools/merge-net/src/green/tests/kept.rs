@@ -140,6 +140,66 @@ fn a_run_off_the_chain_let_go_unheard_leaves_an_older_break_standing() {
 }
 
 #[test]
+fn a_failure_main_keeps_out_at_a_head_let_go_mends_no_break_under_it() {
+    // h3's run of vm-0, unheard as h3 is let go, stands over the
+    // break at h0. It then fails where main's newest list keeps the
+    // test out: no pass, so h12, whose list isn't asked here, isn't
+    // green by it.
+    let state = Scratch::named("green-kept-out-let-go");
+    round(&state, "h0", "vm-0", "vm-a");
+    broke(&state, "h0", "vm-0", Broke::Failed);
+    for at in 1..12 {
+        let behind = if at == 3 { "vm-0" } else { "" };
+        round(&state, &format!("h{at}"), behind, "vm-a");
+    }
+    heard(&state, "h3", "vm-0", Came::KeptOut);
+    round(&state, "h12", "", "vm-b");
+    let log = said(&state);
+    let line = unmoved("h12", "vm-0 (nothing was heard of it at h3)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (None, true),
+        "a failure main keeps out mended a break as a pass does: {log}"
+    );
+}
+
+#[test]
+fn a_failure_main_keeps_out_at_a_head_still_kept_mends_no_break_before_it() {
+    // h1 is green by main's list, which names the test it failed;
+    // h2 ran nothing of it and its own list isn't asked here.
+    let state = Scratch::named("green-kept-out-chain");
+    round(&state, "h0", "vm-0", "vm-a");
+    broke(&state, "h0", "vm-0", Broke::Failed);
+    round(&state, "h1", "vm-0", "vm-a");
+    heard(&state, "h1", "vm-0", Came::KeptOut);
+    round(&state, "h2", "", "vm-b");
+    let log = said(&state);
+    let line = unmoved("h2", "vm-0 (failed twice at h0)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (Some("h1"), true),
+        "a failure main keeps out mended a break as a pass does: {log}"
+    );
+}
+
+#[test]
+fn a_pass_heard_before_its_round_ends_mends_an_older_break_as_it_ends() {
+    let state = Scratch::named("green-pass-before-end");
+    round(&state, "h0", "vm-0", "vm-a");
+    broke(&state, "h0", "vm-0", Broke::Failed);
+    begins(&state, "h1", "vm-0");
+    heard(&state, "h1", "vm-0", Came::Passed);
+    assert_eq!(newest(&state).as_deref(), None, "{}", said(&state));
+    passes(&state, "h1", "vm-0", "vm-a");
+    assert_eq!(
+        newest(&state).as_deref(),
+        Some("h1"),
+        "a pass heard before its round ended mended nothing at the end: {}",
+        said(&state)
+    );
+}
+
+#[test]
 fn a_hold_that_names_no_head_it_failed_at_is_kept_at_the_merge_it_blames() {
     let state = Scratch::named("green-begun-held-bare");
     state
