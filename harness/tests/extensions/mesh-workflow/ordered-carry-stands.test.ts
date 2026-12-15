@@ -106,6 +106,44 @@ describe("how an ordered carry stands, said in the session's presence", () => {
 		expect(one.said.at(-1)).toBeUndefined();
 	});
 
+	it("keeps a refusal, or an order in hand, where a carry that isn't this order's is found never to have left", async () => {
+		const failed = standing({
+			carry: async () => {
+				throw new Error("the store is full.");
+			},
+		});
+		await failed.ordering.order(PUT_ORDER);
+		failed.ordering.neverLeft();
+		expect(failed.said.at(-1)?.state).toBe("refused");
+
+		let free = () => {};
+		const held = new Promise<undefined>((done) => {
+			free = () => done(undefined);
+		});
+		const inHand = standing({ holds: () => held });
+		const order = inHand.ordering.order(PUT_ORDER);
+		inHand.ordering.neverLeft();
+		expect(inHand.said.map((carry) => carry?.state)).toEqual(["waiting"]);
+		free();
+		await order;
+	});
+
+	it("is refused before its refusal is written, and where that can't be written", async () => {
+		const written: (string | undefined)[] = [];
+		const one = standing({
+			holds: async () => "it holds a lease on the build queue",
+			refuse: async () => {
+				written.push(one.said.at(-1)?.state);
+				throw new Error("no quest is loaded");
+			},
+		});
+
+		await one.ordering.order(PUT_ORDER);
+
+		expect(written).toEqual(["refused"]);
+		expect(one.said.at(-1)?.state).toBe("refused");
+	});
+
 	it("stops no carry where the presence can't be written", async () => {
 		const one = standing({
 			stands: () => {

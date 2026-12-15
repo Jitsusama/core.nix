@@ -34,7 +34,8 @@ describe("a carry as a session's presence says it", () => {
 		});
 		expect(said.why).not.toContain(token);
 		expect(said.why).not.toContain("\n");
-		expect([...(said.why ?? "")].length).toBeLessThanOrEqual(403);
+		expect([...(said.why ?? "")]).toHaveLength(403);
+		expect(said.why).toMatch(/^it holds a lease \(curl -H "token .*x\.\.\.$/);
 		expect(said).toMatchObject({ to: "skiff", at: AT, state: "refused" });
 	});
 
@@ -80,9 +81,12 @@ describe("a carry as a reader takes it from a presence", () => {
 			"waiting",
 			[WAITING],
 			{ ...WAITING, to: "" },
+			{ ...WAITING, to: "\n \n" },
 			{ ...WAITING, to: 7 },
 			{ ...WAITING, state: "gone" },
 			{ ...WAITING, at: "noon" },
+			{ ...WAITING, at: "any words at all 1" },
+			{ ...WAITING, since: "15 Dec 2026 12:19:30 GMT" },
 			{ ...WAITING, since: 1 },
 		])
 			expect(carrySaid(said), JSON.stringify(said)).toEqual({});
