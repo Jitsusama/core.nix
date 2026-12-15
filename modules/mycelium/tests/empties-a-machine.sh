@@ -5,9 +5,10 @@
 # landing machine alone and its arrival's file says it came whole, a
 # carry not read back so stops the run at 1 with nothing more asked, a
 # session at work or one the person is at is passed over with its
-# reason and never asked, a machine that isn't fit is refused at 77
-# before anything is asked, and no run asks a session a third time
-# inside an hour.
+# reason and never asked, each is judged again from a list read just
+# before its asking, a machine that isn't fit is refused at 77 before
+# anything is asked, and no run asks a session a third time inside an
+# hour.
 #
 # Usage: tests/empties-a-machine.sh EMPTIES
 #
@@ -15,8 +16,11 @@
 # call's words to a file the cases read and answers what the case set:
 # the lists from files, a share and a carry by marks a case lays, a
 # carry that lands moving its quest's sessions in the list and writing
-# their arrival files. So is sleep, so a wait takes no time and is
-# counted.
+# their arrival files. A case may say what the list of sessions holds
+# once it was first read (`after-first-list`) or once a quest was
+# carried (`after-carry.QUEST`), each a jq filter over the list, and
+# which read of the list fails (`no-sessions-at`). So is sleep, so a
+# wait takes no time and is counted.
 set -euo pipefail
 
 empties=$1
@@ -59,7 +63,22 @@ sessions | machines)
 		rm "$WORK/no-$verb-once"
 		exit 1
 	fi
+	if [[ "$verb" == sessions ]]; then
+		echo read >>"$WORK/reads"
+		if [[ -e "$WORK/no-sessions-at" ]]; then
+			read_now=$(wc -l <"$WORK/reads")
+			fails_at=$(cat "$WORK/no-sessions-at")
+			if ((read_now == fails_at)); then
+				exit 1
+			fi
+		fi
+	fi
 	cat "$WORK/$verb"
+	if [[ "$verb" == sessions && -e "$WORK/after-first-list" ]]; then
+		jq -c -f "$WORK/after-first-list" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		rm "$WORK/after-first-list"
+	fi
 	;;
 share)
 	# Reads what it is given to read, as a program that asked a
@@ -98,15 +117,20 @@ carry)
 	if [[ "$arrival" == stale ]]; then
 		at=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.000Z)
 	fi
-	mkdir -p "$WORK/arrivals/$quest/outbox.from-$to"
-	ids=$(jq -r --arg quest "$quest" '.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions")
+	into="$WORK/arrivals/$quest/outbox.from-$to"
+	mkdir -p "$into"
+	ids=$(jq -r --arg quest "$quest" \
+		'.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions")
 	for id in $ids; do
 		case "$arrival" in
 		whole | stale)
-			echo "{\"at\":\"$at\",\"whole\":true}" >"$WORK/arrivals/$quest/outbox.from-$to/$id.arrival.json"
+			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
 			;;
 		unwhole)
-			echo "{\"at\":\"$at\",\"whole\":false}" >"$WORK/arrivals/$quest/outbox.from-$to/$id.arrival.json"
+			echo "{\"at\":\"$at\",\"whole\":false}" >"$into/$id.arrival.json"
+			;;
+		scrawl)
+			echo "not a record" >"$into/$id.arrival.json"
 			;;
 		*) ;;
 		esac
@@ -115,6 +139,10 @@ carry)
 		'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
 		"$WORK/sessions" >"$WORK/sessions.next"
 	mv "$WORK/sessions.next" "$WORK/sessions"
+	if [[ -e "$WORK/after-carry.$quest" ]]; then
+		jq -c -f "$WORK/after-carry.$quest" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	fi
 	;;
 *)
 	echo "the stand-in knows no $verb" >&2
@@ -180,6 +208,19 @@ says() {
 	grep -qF -- "$1" "$WORK/out" || fail "$2: it never said «$1»"
 }
 
+# A line it said ends with these words, so nothing follows them.
+closes() {
+	awk -v words="$1" '
+		length($0) >= length(words) &&
+			substr($0, length($0) - length(words) + 1) == words { found = 1 }
+		END { exit !found }' "$WORK/out" || fail "$2: no line it said ends «$1»"
+}
+
+# What LAYS over the session of an address in the list, as a filter.
+later() {
+	printf '.Ok.Sessions |= map(if .address == "%s" then . * %s else . end)\n' "$1" "$2"
+}
+
 asked() {
 	grep -qxF -- "$1" "$WORK/calls" || fail "$2: it never asked «$1»"
 }
@@ -218,7 +259,7 @@ grep -qF -- "--quickly is no word of this program" "$WORK/err" ||
 run --all --within soon
 ends 64 "with a wait that is no number"
 [[ ! -e "$WORK/calls" ]] || fail "asked wrongly: the node was asked"
-bash "$empties" --help >"$WORK/out"
+bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "USAGE" "its help"
 
 # One session is given its quest, carried, read back and said moved.
@@ -233,6 +274,8 @@ ordered "share Q-ONE carry Q-ONE" "one session"
 says "moved skiff to osprey" "one session"
 says "its arrival's file: whole" "one session"
 says "still on kestrel by the list: none" "one session"
+closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"one session"
 says "no machine was stopped" "one session"
 kept=$(cut -f2-4 "$WORK/state/asked.tsv")
 [[ "$kept" == "id-skiff	skiff	osprey" ]] || fail "one session: what it asked isn't kept"
@@ -251,14 +294,38 @@ asked "--realm work carry Q-ONE --to osprey --why the machine is spare" "a realm
 # Two sessions: the second is asked only after the first is read back,
 # the one nobody drives first though the other's id sorts ahead of it,
 # and neither call reads the list still to come as its input.
+long_ago=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%S.123Z)
 fresh
 driven=$(session gull kestrel Q-DRIVEN '{"presence":{"driven":true}}')
-listing "$driven" "$one"
+once=$(session gull kestrel Q-DRIVEN \
+	"{\"presence\":{\"driven\":true,\"spoken_at\":\"$long_ago\"}}")
+listing "$once" "$one"
 run --all
 ends 0 "two sessions"
 ordered "share Q-ONE carry Q-ONE share Q-DRIVEN carry Q-DRIVEN" "two sessions"
-says "moved 2; passed over 0" "two sessions"
+closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"two sessions"
 [[ ! -s "$WORK/read" ]] || fail "two sessions: a call read the sessions to come as its input"
+
+# Asked for every session, one the person wrote in that can't say when
+# is passed over, since it may have been inside the day; named, it is
+# asked, as the case after this holds.
+fresh
+listing "$driven"
+run --all
+ends 0 "one that can't say when the person wrote"
+closes "passes over gull: it can't say when the person last wrote in it, so only --only moves it" \
+	"one that can't say when the person wrote"
+asked_nothing "one that can't say when the person wrote"
+
+# A session named that isn't on the machine is said, and nothing asked.
+fresh
+listing "$one"
+run --only wren
+ends 0 "one named that isn't there"
+closes "passes over wren: no session of that address stands on kestrel by the list" \
+	"one named that isn't there"
+asked_nothing "one named that isn't there"
 
 # A session named is the only one asked, and the others aren't said.
 fresh
@@ -306,6 +373,16 @@ passed_over "spoken to lately" "the person spoke to it inside a day" \
 passed_over "a lease held" "it holds a lease" '{"presence":{"leases":{"heavy":"a build"}}}'
 passed_over "a command out" "it has a command out: a long build" \
 	'{"presence":{"waits":[{"label":"a long build"}]}}'
+passed_over "no presence listed" \
+	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
+passed_over "spoken to at no time that reads" \
+	"when the person spoke to it can't be read" '{"presence":{"spoken_at":"lately"}}'
+# What a session says of its own command reaches no terminal as it is.
+passed_over "a command out whose words hold an escape" "it has a command out: a [31mbuild" \
+	'{"presence":{"waits":[{"label":"a\u001b[31mbuild\u0007"}]}}'
+if grep -q $'[\x1b\x07]' "$WORK/out"; then
+	fail "a command out whose words hold an escape: the escape is said as it came"
+fi
 passed_over "no quest" "it has no quest" '{}' -
 passed_over "a second of its quest beside it" \
 	"its quest has another session on this machine" '{}' Q-ONE "$beside"
@@ -314,7 +391,6 @@ passed_over "a second of its quest elsewhere" \
 
 # One spoken to more than a day ago, one whose leases are all let go
 # and, with --with-waits, one with a command out are asked.
-long_ago=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%S.123Z)
 fresh
 free=$(session skiff kestrel Q-ONE \
 	"{\"presence\":{\"spoken_at\":\"$long_ago\",\"leases\":{\"heavy\":null}}}")
@@ -345,28 +421,92 @@ waits=$(wc -l <"$WORK/sleeps")
 ((waits == 4)) || fail "a carry not read back: it waited $waits times five seconds, not four"
 says "left: skiff (Q-ONE): asked at" "a carry not read back"
 
-# One read back whose arrival's file says it didn't come whole, or
-# whose file is older than the asking, stops the run at 1 too.
-for arrival in unwhole stale none; do
+# One read back whose arrival's file says it didn't come whole, is
+# older than the asking, isn't there or holds no record stops the run
+# at 1 too, and says which.
+# How the arrival is laid, then what the run says its file is.
+unwhole() {
 	fresh
 	listing "$one" "$other"
-	echo "$arrival" >"$WORK/arrival.Q-ONE"
+	echo "$1" >"$WORK/arrival.Q-ONE"
 	run --all
-	ends 1 "an arrival $arrival"
-	says "STOPS: skiff stands on osprey" "an arrival $arrival"
-	ordered "share Q-ONE carry Q-ONE" "an arrival $arrival"
-done
-says "its arrival's file reads unread" "an arrival with no file"
+	ends 1 "an arrival $1"
+	says "STOPS: skiff stands on osprey" "an arrival $1"
+	closes "and its arrival's file $2" "an arrival $1"
+	closes "left: skiff (Q-ONE): on osprey, its arrival's file $2" "an arrival $1"
+	ordered "share Q-ONE carry Q-ONE" "an arrival $1"
+}
+unwhole unwhole "says it didn't come whole"
+unwhole stale "is older than the asking"
+unwhole none "isn't there"
+unwhole scrawl "holds no record that reads"
+
+# Each session is judged again from a list read just before its
+# asking: one that took a lease, a terminal or a turn while the one
+# before it was carried, or that left the machine, is passed over and
+# never asked, and so is the first where it changed since the run's
+# first read.
+# CASE and what it says of tern, then what the list lays over tern
+# once skiff's quest was carried.
+judged_again() {
+	fresh
+	listing "$one" "$other"
+	later tern "$3" >"$WORK/after-carry.Q-ONE"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-ONE carry Q-ONE" "$1"
+	says "passes over tern: $2" "$1"
+	says "left: tern (Q-TWO): $2" "$1"
+	closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
+		"$1"
+}
+judged_again "a lease taken since the run began" \
+	"it holds a lease: {\"heavy\":\"a build\"}, read again before its asking" \
+	'{"presence":{"leases":{"heavy":"a build"}}}'
+judged_again "a terminal joined since the run began" \
+	"a terminal is joined to it, read again before its asking" '{"window":"w1"}'
+judged_again "a turn begun since the run began" \
+	"it is in a turn, read again before its asking" '{"state":"busy"}'
+judged_again "gone from the machine since the run began" \
+	"it no longer stands on kestrel by the list" '{"machine":"heron"}'
+fresh
+listing "$one"
+later skiff '{"window":"w1"}' >"$WORK/after-first-list"
+run --all
+ends 0 "the first changed since the first read"
+says "passes over skiff: a terminal is joined to it, read again before its asking" \
+	"the first changed since the first read"
+asked_nothing "the first changed since the first read"
+
+# A list that can't be read before a session's asking stops the asking
+# at 69: the one before it stays moved and said, and nothing more is
+# asked. The fourth read is the second session's: the run's first, the
+# first session's own, and one that found it on the landing machine.
+fresh
+listing "$one" "$other"
+echo 4 >"$WORK/no-sessions-at"
+run --all
+ends 69 "a list unread before the second's asking"
+ordered "share Q-ONE carry Q-ONE" "a list unread before the second's asking"
+says "moved skiff to osprey" "a list unread before the second's asking"
+closes "stops asking: the node's list of sessions can't be read" \
+	"a list unread before the second's asking"
+says "left: tern (Q-TWO): not asked, the list of sessions wasn't read" \
+	"a list unread before the second's asking"
+says "still on kestrel by the list: tern" "a list unread before the second's asking"
 
 # With no folder of arrivals named the list alone is read, and said so.
 fresh
 listing "$one"
 echo none >"$WORK/arrival.Q-ONE"
 ended=0
-bash "$empties" --from kestrel --to osprey --state "$WORK/state" --all >"$WORK/out" 2>"$WORK/err" ||
-	ended=$?
+bash "$empties" --from kestrel --to osprey --state "$WORK/state" --all \
+	>"$WORK/out" 2>"$WORK/err" || ended=$?
 ends 0 "no folder of arrivals"
-says "its arrival's file: not read, since no folder of arrivals was named" "no folder of arrivals"
+closes "its arrival's file: not read, since no folder of arrivals was named" \
+	"no folder of arrivals"
+closes "moved 1, 0 read back whole by an arrival's file and 1 by the list alone; passed over 0" \
+	"no folder of arrivals"
 
 # A list that can't be read once while a carry is awaited is read again.
 fresh
@@ -399,9 +539,11 @@ listing "$one" "$other"
 touch "$WORK/carry-refused.Q-ONE"
 run --all
 ends 0 "a carry refused"
-says "passes over skiff: its carry was refused, and nothing moved: its session holds a lease" "a carry refused"
+says "passes over skiff: its carry was refused, and nothing moved: its session holds a lease" \
+	"a carry refused"
 ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "a carry refused"
-says "moved 1; passed over 1" "a carry refused"
+says "moved 1, 1 read back whole" "a carry refused"
+closes "passed over 1" "a carry refused"
 
 # A session this program asked twice inside the hour isn't asked a
 # third time; one asked twice before that is.
@@ -412,7 +554,8 @@ recent=$(($(date -u +%s) - 600))
 printf '%s\tid-skiff\tskiff\tosprey\n' "$recent" "$recent" >"$WORK/state/asked.tsv"
 run --all
 ends 0 "asked twice inside the hour"
-says "passes over skiff: this program asked it 2 times inside the hour" "asked twice inside the hour"
+says "passes over skiff: this program asked it 2 times inside the hour" \
+	"asked twice inside the hour"
 asked_nothing "asked twice inside the hour"
 fresh
 listing "$one"
@@ -445,26 +588,36 @@ unfit() {
 	listing "$one"
 	run --all
 	ends 77 "$1"
-	says "$2" "$1"
+	closes "$2" "$1"
 	asked_nothing "$1"
 }
-unfit "the machine left stopping" "kestrel is left as it is: it is stopping, not ready" \
+left_be="nothing is moved, and kestrel is left as it is:"
+takes_none="nothing is moved: osprey takes no arrival now:"
+older="it doesn't say \`arrives_fenced\`; lay a build that says it there first"
+unfit "the machine left stopping" \
+	"$left_be it is stopping, not ready; ask again once \`mycelium machines\` says it is" \
 	kestrel '{"state":"stopping"}'
-unfit "the machine left older" "kestrel is left as it is: it doesn't say \`arrives_fenced\`" \
+unfit "the machine left older" "$left_be $older" \
 	kestrel '{"declared":{"arrives_fenced":false}}'
-unfit "the machine left not listed" "kestrel is left as it is: no machine of that name is listed" \
+unfit "the machine left not listed" \
+	"$left_be no machine of that name is listed; \`mycelium machines\` names each" \
 	kestrel gone
-unfit "the landing machine not listed" "osprey takes no arrival now: no machine of that name is listed" \
+unfit "the landing machine not listed" \
+	"$takes_none no machine of that name is listed; \`mycelium machines\` names each" \
 	osprey gone
-unfit "the landing machine starting" "osprey takes no arrival now: it is starting, not ready" \
+unfit "the landing machine starting" \
+	"$takes_none it is starting, not ready; ask again once it is, or name another" \
 	osprey '{"state":"starting"}'
-unfit "the landing machine older" "osprey takes no arrival now: it doesn't say \`arrives_fenced\`" \
+unfit "the landing machine older" "$takes_none $older, or name another" \
 	osprey '{"declared":{"arrives_fenced":null}}'
-unfit "the landing machine lacking" "osprey takes no arrival now: a session there would lack a fence" \
+unfit "the landing machine lacking" \
+	"$takes_none a session there would lack a fence; name a machine that lacks nothing" \
 	osprey '{"room":{"lacks":["a fence"]}}'
-unfit "the landing machine over" "osprey takes no arrival now: it is over or saturated" \
+unfit "the landing machine over" \
+	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"over":["memory"]}}'
-unfit "the landing machine saturated" "osprey takes no arrival now: it is over or saturated" \
+unfit "the landing machine saturated" \
+	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"saturated":true}}'
 
 # A list the node doesn't give ends the run at 69 with nothing asked.
