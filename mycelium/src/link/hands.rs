@@ -362,7 +362,7 @@ impl Drop for Handing {
 /// Handing what `from`, the machine at the other end, last handed this
 /// one on to this machine's node at `node`, from the node's own process,
 /// for as long as it is held: dropping it stops it, as the link ends.
-pub(super) struct ToNode(tokio::task::JoinHandle<()>);
+pub(super) struct ToNode(pub(super) tokio::task::JoinHandle<()>);
 
 impl Drop for ToNode {
     fn drop(&mut self) {

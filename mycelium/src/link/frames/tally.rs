@@ -530,6 +530,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Ended { .. } => "Ended",
         Frame::Away { .. } => "Away",
         Frame::Back { .. } => "Back",
+        Frame::Bidding { .. } => "Bidding",
         Frame::Share(_) => "Share",
         Frame::Machine(_) => "Machine",
         Frame::Start { .. } => "Start",
