@@ -2623,11 +2623,16 @@ or launchd, and [`home.nix`][2] the account's.
   another beat measuring, gives way and writes nothing, the next
   coming ten or thirty seconds on; a pass's measure gives way the
   same, and is then told by the pass's end as its room alone.
-  A step gives way to none: behind a heartbeat held by a disk that
-  won't answer, a pass clears on, its own beats giving way and
-  stamping nothing, and its step waits for the status as the pass
-  ends, before the journal has its line, until that measure
-  returns.
+  A step gives way to none, and waits for the status at every write
+  of it: before its passes, as each pass is told and as it ends,
+  and as the step ends. A beat measures every disk the status says
+  while it holds the status, a pass's own beat on the step's thread
+  as the heartbeat's on its own, so behind one held by a disk that
+  won't answer the guard clears nothing more from its next write
+  until that measure returns: a pass already told clears on, its
+  own beats giving way and stamping nothing, only where the
+  heartbeat's thread is the one held. That thread, having given
+  way, waits the same for the status before it keeps its days.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The
@@ -2642,14 +2647,21 @@ or launchd, and [`home.nix`][2] the account's.
   with how many beats failed, or join the one a step found, as old
   as the first failure of either; an outage that came and went
   between two writes, every step's measure reading, is said whole
-  in one line, with when a beat first read after it; and what they
-  missed of a disk watched no longer is said as it goes. The
+  in one line, with when a beat first read after it, or when the
+  measure of a pass or a step that read its room did where no beat
+  read; and what they missed of a disk watched no longer is said as
+  it goes, counted in the line of its going where its outage is
+  open and in a line of its own where none is. What the beats
+  missed is kept in memory alone until that write: a guard that
+  ends unheard in the midst of a pass, killed or out of power,
+  tells none of it, and the guard after it dates the outage from
+  its own first step. The
   desktop is told from the step's own word, before the beats' is
   heeded, so a notice the status file holds for a band a beat read
   reaches no desktop while the step can't measure. The guard
   says the failure as a warning as it begins and a day on, and
-  plainly once the disk has measured on for a minute, with how many
-  steps and how many beats failed; a disk no step
+  plainly once the disk has measured on for a minute, each of the
+  last two with how many steps and how many beats failed; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that

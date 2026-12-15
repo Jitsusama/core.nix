@@ -5,7 +5,8 @@
 # every agent runs as Joel's. A system service of its own, under a user
 # made for it alone, holds the password as an encrypted credential, signs
 # in, and writes /run/net-switch/report.json, which any account may read
-# and which holds only what the switch's status pages show.
+# and which holds only what the switch's status pages show and, while they
+# don't answer, the hardware address kept and the address read.
 #
 # The credential is written by hand, never as a Nix value:
 #   systemd-creds encrypt --name=switch-password - /etc/credstore.encrypted/switch-password

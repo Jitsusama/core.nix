@@ -48,8 +48,9 @@ export function hostPiMissing(env: NodeJS.ProcessEnv = process.env): string {
 		`No pi built with the host's patches: ${looked}. ` +
 		"Run pnpm test:host, which finds the link H2 keeps, " +
 		`or set ${HOST_PI_VARIABLE} to a build's pi-monorepo folder; ` +
-		"to make one, tec build //home/joel-gerber/dotfiles:piHostRuntime " +
-		"and link it at ~/.local/state/pi-host/runtime."
+		"to make one, build a pi with the host's patches as this machine's " +
+		"own configuration names it, and link it at " +
+		"~/.local/state/pi-host/runtime."
 	);
 }
 

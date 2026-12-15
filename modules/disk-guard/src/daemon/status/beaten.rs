@@ -15,7 +15,7 @@ use std::sync::{Mutex, TryLockError};
 #[derive(Default)]
 pub(in crate::daemon) struct Beaten {
     pub(in crate::daemon) status: Option<Status>,
-    pub(super) missed: Missing,
+    pub(in crate::daemon) missed: Missing,
 }
 
 /// What a beat needs beside the status to take a measure: the

@@ -3624,7 +3624,12 @@ Scope {
                 continue;
             const asked = Date.now();
             const madeBefore = Fuzzy.keptSoFar();
-            const said = part ?? source.gather(letters);
+            // At home one of its rows is listed, so it's told what was picked before for
+            // these letters, by which a place may make that one row alone (Provider.qml's
+            // gather): it then says how many `more` it found, the `keys` of them all, which
+            // the picks are counted among (orderedOf), and lists them all as they're
+            // stepped into (`whole`).
+            const said = part ?? source.gather(letters, among ? null : picks.weights(letters));
             took[source.settings.name] = Date.now() - asked;
             if (Fuzzy.keptSoFar() > madeBefore)
                 made[source.settings.name] = Fuzzy.keptSoFar() - madeBefore;
@@ -3644,8 +3649,8 @@ Scope {
             // now, and nothing else the row held then (Held.js's own).
             // Never `given`, which says a row asks for words.
             const foundAs = {
-                side: Rank.gatheredSide(best.belongs ?? "", found.length, noun,
-                    kindOf(best) !== ""),
+                side: Rank.gatheredSide(best.belongs ?? "", found.length + (said.more ?? 0),
+                    noun, kindOf(best) !== ""),
                 chip: noun,
                 title: source.collection.title,
                 ask: source.collection.ask,
@@ -3657,7 +3662,9 @@ Scope {
                 // the same tier (Rank.js's placed).
                 tier: Rank.gatheredTier(best, letters, Fuzzy.match(best.prepared
                     ?? Fuzzy.prepare(best.name ?? ""), Fuzzy.words(letters), false).score >= 0),
-                verbs: () => found
+                verbs: () => typeof said.whole === "function"
+                    ? learnedFirst(said.whole(), letters) : found,
+                foundKeys: typeof said.keys === "function" ? said.keys : null
             };
             const gathered = Object.assign({}, best, foundAs);
             // Listed while its source's answer is asked, it only stands for that answer,
@@ -8687,9 +8694,17 @@ Scope {
         const here = {};
         for (const f of found)
             here[f.choice.key] = Rank.leastOf(f.choice);
-        for (const row of gathered)
-            for (const member of row.verbs())
-                here[member.key] = Rank.leastOf(member);
+        // One whose source made its best alone says the keys of all it found, so they're
+        // counted with none of them made, each as a row Return takes back: listing them
+        // here made a dozen cells found at every letter typed at home (2026-12-14).
+        for (const row of gathered) {
+            if (row.foundKeys)
+                for (const key of row.foundKeys())
+                    here[key] = Rank.leastOf({});
+            else
+                for (const member of row.verbs())
+                    here[member.key] = Rank.leastOf(member);
+        }
         const latched = picks.latched(letters, Rank.foundNow(here),
             Joined.rowsNamed(namedAs, Rank.plainly(letters)));
         const ordered = Rank.order(found, {
@@ -9097,17 +9112,13 @@ Scope {
     // sent from the render thread and heard queued, so Joel's "meet" said
     // 77 ms drawing with 3 rows new, and "me" 51 with 11 (2026-11-11). A
     // frame rendered on this thread, as in a sandbox, may be heard swapped
-    // before its swap is kept, and was heard as it swapped. None where the
-    // frame had no sync or wasn't the one it was numbered.
-    function frameSplit(key, shown) {
-        const times = surface.FramePresentation.timesOf(key.frame ?? 0);
-        if (!times.rendered || !times.synchronized)
-            return null;
-        const swapped = times.swapped || shown;
-        const split = { syncing: Math.round(times.synchronized - key.begun),
-            rendering: Math.round(swapped - times.synchronized),
-            heard: Math.round(shown - swapped) };
-        return split.syncing >= 0 && split.heard >= 0 ? split : null;
+    // before its swap is kept, and was heard as it swapped; so was one
+    // read a turn after its swap was heard (`carried`), whose time was
+    // kept since. None where the frame had no sync or wasn't the one it
+    // was numbered. The rule is Thread.frameSplit's.
+    function frameSplit(key, shown, carried) {
+        return Thread.frameSplit(surface.FramePresentation.timesOf(key.frame ?? 0),
+            key.begun, shown, carried === true);
     }
 
     // What each key held past its bound waited behind, kept until its
@@ -11115,10 +11126,32 @@ Scope {
         // the road "swap" they wait on the launcher's next frame; by any
         // other they're handed over as a swap's handler hands what it
         // heard, so the two after the first run with no frame at all.
-        // Only a shell that reports takes it.
+        // By the road "opening" one waits ahead of whatever the next
+        // opening has wait on its first frame, each given a turn of its
+        // own until that one has run, so the opening's own wait is told
+        // of its frame a turn later, as a turn with no room has it, and a
+        // check reads what its line says then. That one holds its turn
+        // two milliseconds by the shell's clock first, as a loaded turn
+        // holds what it runs: where the shell's own thread draws, the
+        // swap's time is kept once this turn's handlers are done, and a
+        // time kept under half a millisecond after the hearing rounds to
+        // none, which hid the fault from the case (2026-12-15). Only a
+        // shell that reports takes it.
         function frameWorkTried(road: string): void {
             if (!Options.reports) {
                 console.info("launcher: frameWorkTried refused, as this shell doesn't report");
+                return;
+            }
+            if (road === "opening") {
+                root.afterFramesAlone = true;
+                root.afterFrames = root.afterFrames.concat([() => {
+                    const from = KeyTimes.now();
+                    let spun = 0;
+                    while (KeyTimes.now() - from < 2)
+                        spun += 1;
+                    root.afterFramesAlone = false;
+                    Report.say("one waited ahead of an opening's frame");
+                }]);
                 return;
             }
             const from = root.afterFramesTurns;
@@ -12020,7 +12053,7 @@ Scope {
             // Only a slow drawer has the rest worked out, and first, so
             // nothing done here after is counted as its thread's.
             const slow = DrawerSaid.past(took, () => root.drawerSlow(
-                { frame, begun, heard, made, now }, ran, framing.clocks));
+                { frame, begun, heard, made, now, carried }, ran, framing.clocks));
             const waiting = Math.round(begun - made);
             const drawing = Math.round(now - begun);
             root.drawerTimedLast = {
@@ -12069,7 +12102,7 @@ Scope {
     // which "drawing it" has always held.
     function drawerSlow(at, ran, clocks) {
         const thread = Thread.spent(clocks, threadNow());
-        return DrawerSaid.slow(at, ran, frameSplit(at, at.now), thread);
+        return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried), thread);
     }
     property bool drawerOut: false
     // A drawer put away ends the time it was read for (Trials.qml).
@@ -14519,11 +14552,17 @@ Scope {
 
     // An opening while priming ends it, since the card is then drawn
     // anyway, and its closing must fall all the way to clear.
+    // The sessions are told first, as the card takes the keys and as
+    // it gives them back, for a guard on where his keys are
+    // (Sessions.keysWent).
     onCardUpChanged: {
-        if (cardUp)
+        if (cardUp) {
+            Sessions.layerTook("the launcher");
             primeEnd("cut short by an opening");
-        else
+        } else {
+            Sessions.layerLeft("the launcher");
             feltHeard(KeyTimes.now());
+        }
     }
 
     // Priming ends after three seconds even with no frame swapped, as when
@@ -15099,7 +15138,7 @@ Scope {
 
     // Its first frame drawn, the opening is timed to it; drawn at its size,
     // it's filled in.
-    function openShown(begun, frame, swappedAt) {
+    function openShown(begun, frame, swappedAt, carried) {
         if (!opening)
             return;
         const sized = drawnAsAsked();
@@ -15115,7 +15154,7 @@ Scope {
         if (openFirstDrawn < 0) {
             openFirstDrawn = swappedAt ?? KeyTimes.now();
             shownFirst = openFirstDrawn;
-            openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn);
+            openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn, carried);
             openFirstMade = tallies();
             openFirstWeighings = keysWeighings;
             openFirstRedone = redone();
@@ -16334,7 +16373,7 @@ Scope {
     }
     // Told when its frame was heard swapped (`swappedAt`), or timed as
     // it's called where it wasn't waiting on a frame.
-    function openDrawn(beganAt, frame, swappedAt) {
+    function openDrawn(beganAt, frame, swappedAt, carried) {
         const asked = openAsked;
         openAsked = -1;
         // Let go as the ask is, so an opening shut before its frame holds
@@ -16376,7 +16415,7 @@ Scope {
         // only where its drawing is that frame (Thread.drawingIsFrame).
         const split = openFirstSplit
             ?? (frame === undefined || !Thread.drawingIsFrame(openFirstDrawn, openBegun, beganAt)
-                ? null : frameSplit({ frame, begun: beganAt }, sized));
+                ? null : frameSplit({ frame, begun: beganAt }, sized, carried));
         const after = Object.assign({ settling: Math.round(settled - asked - openWorked),
             waiting: Math.round(begun - settled), drawing: Math.round(drawn - begun),
             sizing: Math.round(sized - drawn) }, split ?? {});
@@ -19498,6 +19537,9 @@ Scope {
                                     heading: entry.modelData.heading === true
                                     sort: entry.sort
                                     idle: entry.modelData.idle === true
+                                    // A cell's row, whose Return is its own act
+                                    // (MyceliumPlaces.qml's made).
+                                    actsToo: entry.modelData.returnsFirst === true
                                     graph: entry.modelData.graph ?? null
                                     warns: !!entry.modelData.warns
                                     marked: entry.modelData.marked === true

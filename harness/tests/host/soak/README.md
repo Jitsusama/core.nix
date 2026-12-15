@@ -43,8 +43,9 @@ host adds, and records that drift from plain pi's.
   127.0.0.1 that answers without end, so both sides run pi's real
   provider code, at once or at a pace.
 - `soak-real.ts`: the real-model slice, under `--real MODEL`: the
-  provider passes each request on to MODEL at the AI proxy, the soak's
-  rules added to the system prompt, and counts every refusal.
+  provider passes each request on to MODEL at the base the machine
+  names, the soak's rules added to the system prompt, and counts every
+  refusal.
 - `pace.ts`: how long each answer and each bash command takes and how
   many rounds a turn has under a pace, drawn through a median and a
   90th percentile, the same for the same turn on either side and on
@@ -115,15 +116,33 @@ nix-offload there --never-ask --run --copy "$runtime" --longest 14400 -- \
 The script's model takes any conversation; a real API refuses one whose
 tool results don't follow their calls or whose signed thinking changed,
 which is how a host that carried, parked or restored a conversation
-wrongly shows. `--real MODEL` passes every request on to MODEL at the AI
-proxy (`SHOPIFY_PI_PROXY_ORIGIN`, or `https://proxy.shopify.ai`), with
-the soak's rules after pi's system prompt telling the model what each
-kind of turn asks of it, and thinking on at `low`. Each refusal is a
-fault. It takes the key from `SHOPIFY_PROXY_KEY` in its own environment
-and sends it only in each request's header to the proxy: neither side's
-sealed home has it. A lender has no key, so run it on this machine, in
-sealed hosts of its own, under `systemd-run --user --scope`, and keep it
-small: claude-haiku-5-5 takes about a dime a million tokens read.
+wrongly shows. `--real MODEL` passes every request on to MODEL at the
+Anthropic-messages base this machine's own config names,
+`sections.workplace.modelProxy` in
+`~/.config/pi/agentic-harness.pi/config.json`, written as
+`https://HOST` or `https://HOST/PATH`, with the soak's rules after pi's
+system prompt telling the model what each kind of turn asks of it, and
+thinking on at `low`. Each refusal is a fault. The package names no
+base of its own: a machine that names none, or one that can't be read,
+runs no slice and is told the setting and the file
+(`upstream/soak-upstream.ts`). It takes the key from its own
+environment as the machine's host reads its own: `PI_PROXY_API_KEY`, then a bearer in
+`PI_PROXY_AUTH_HEADER`, then the variables that config's host section
+names (`keyVariables`), never a value that is a command for a key. It
+sends it only in each request's header to that base, refusing a
+request the base answers by pointing elsewhere: neither side's sealed
+home has it. The soak's first line and its
+report's `real` block name the base. A test stands the script's own
+model in by naming a port on this machine in `PI_SOAK_STAND_IN`, which
+is sent a made-up key; the slice's script refuses to run with one
+named. A lender has no key, so run it on this machine, in sealed hosts
+of its own, as a transient service (`systemd-run --user --unit=NAME
+--collect`, which outlives a restart of the host where a `--scope`
+doesn't). The service takes the key by its variable's name
+(`--setenv=PI_PROXY_API_KEY`) from the environment it is started
+from, and systemd holds it in the unit's record for as long as the
+unit stands, which `--collect` ends with the run. Keep it small:
+claude-haiku-5-5 takes about a dime a million tokens read.
 
 `scripts/soak-real.sh MODEL OUT` runs the day's slice so: 4
 conversations of 10 turns through a restart mid-run and one at the end,

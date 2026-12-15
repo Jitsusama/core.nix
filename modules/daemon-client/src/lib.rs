@@ -3,7 +3,9 @@
 //! daemon's tests, which name this crate in their Cargo.toml as a
 //! dev-dependency. The helpers were copied from one daemon's tests into
 //! the next; kept here, a fix to one reaches every test that asks a
-//! daemon.
+//! daemon. An ask that is answered by who asked it is asked by a
+//! process of its own, standing in for the person's press or a pi
+//! session's command ([`asker`]).
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -12,6 +14,8 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+
+pub mod asker;
 
 /// How long a test waits for the daemon's socket, or for an answer.
 const PATIENCE: Duration = Duration::from_secs(10);

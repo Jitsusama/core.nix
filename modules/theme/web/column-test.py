@@ -196,10 +196,11 @@ def test_a_rule_across_the_whole_window_passes(desk: Page) -> None:
 
 
 @pytest.mark.parametrize(
-    "wrapper", ["background: #fff; padding: 24px", "overflow: hidden", "display: contents"]
+    "wrapper",
+    ["background: #fff; padding: 24px", "overflow: hidden", "overflow: auto", "display: contents"],
 )
 def test_a_wrapper_round_the_whole_page_is_looked_into(desk: Page, wrapper: str) -> None:
-    """A sheet, a box that clips and one with no box of its own hide no block of the page."""
+    """A sheet, a box that clips or scrolls and one with no box of its own hide no block."""
     inside = f'<p class="on">{WORDS}</p><p class="on">{WORDS}</p>'
     astray = f'<p style="max-inline-size: 500px">{CARD}</p>'
     found = read(desk, f'<div style="max-inline-size: 900px; {wrapper}">{inside}{astray}</div>')
@@ -308,6 +309,81 @@ def test_a_row_set_inline_is_still_a_block_of_the_page(desk: Page) -> None:
     found = read(desk, f"<p>{WORDS}</p>{row}")
     assert len(found) == 1, found
     assert found[0].startswith('things side by side ("The reviewer asks'), found
+
+
+def test_a_band_painted_a_little_in_from_the_windows_edges_is_looked_into(desk: Page) -> None:
+    """A band left inside the page's padding hides its words no more than one edge to edge."""
+    band = "max-inline-size: none; background: #eee"
+    on = f'<section style="{band}"><p class="on">{WORDS}</p></section>'
+    assert read(desk, f"<p>{WORDS}</p>{on}") == []
+    off = f'<section style="{band}"><p style="max-inline-size: 500px">{CARD}</p></section>'
+    found = read(desk, f"<p>{WORDS}</p>{off}")
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+
+
+def test_a_frame_on_the_column_holding_most_of_a_short_page_is_a_frame_still(desk: Page) -> None:
+    """Four letters in five in one frame make it no sheet: its inset words name nothing."""
+    frame = "border: 1px solid; padding: 24px"
+    assert read(desk, f'<p>{CARD}</p><div style="{frame}"><p>{WORDS}</p></div>') == []
+
+
+def test_a_sheet_is_weighed_by_the_letters_the_page_shows(desk: Page) -> None:
+    """Data a page carries unseen in its main makes its sheet no smaller a share of it."""
+    inside = f'<p class="on">{WORDS}</p><p style="max-inline-size: 500px">{CARD}</p>'
+    sheet = f'<div style="max-inline-size: 900px; background: #fff; padding: 24px">{inside}</div>'
+    unseen = f'<script type="application/json">"{WORDS * 4}"</script>'
+    found = read(desk, f"{sheet}{unseen}")
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+
+
+def test_a_box_that_clips_what_sticks_out_of_it_is_looked_into(desk: Page) -> None:
+    """A wrapper that cuts a drawing off at its edge can't be scrolled, so it hides no block."""
+    wide = "inline-size: 100vw; max-inline-size: none; margin-inline-start: -16px"
+    inside = f'<p class="on">{WORDS}</p><p style="max-inline-size: 500px">{CARD}</p>'
+    wrapper = "max-inline-size: none; overflow-x: hidden"
+    poking = f'<svg style="{wide}; block-size: 200px"><rect width="9" height="9"/></svg>'
+    found = read(desk, f'<div style="{wrapper}">{inside}{poking}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+
+
+def test_a_button_or_a_chip_set_in_a_line_is_no_block_of_the_page(desk: Page) -> None:
+    """A link drawn as a button lays out its own insides and is still a run of words."""
+    button = "display: inline-flex; gap: 8px; padding: 8px 16px; border: 1px solid"
+    plain = f'<div><a href="/next" style="{button}">Read on</a></div>'
+    assert read(desk, f"<p>{WORDS}</p>{plain}") == []
+    mark = '<svg width="16" height="16"><rect width="9" height="9"/></svg>'
+    marked = f'<div><a href="/next" style="{button}">{mark}<span>Read on</span></a></div>'
+    assert read(desk, f"<p>{WORDS}</p>{marked}") == []
+
+
+def test_a_row_whose_cards_each_sit_in_a_box_with_no_box_is_still_a_row(desk: Page) -> None:
+    """Cards each wrapped in display: contents share their rows, and the lone last is named."""
+    wrapped = "".join(f'<div style="display: contents"><p>{CARD}</p></div>' for _ in range(3))
+    found = read(desk, f'<p>{WORDS}</p><p>{WORDS}</p><div class="cards">{wrapped}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('things side by side ("The reviewer asks'), found
+    assert "leave 1 in a row of 2" in found[0], found
+
+
+def test_words_set_straight_in_a_plain_box_are_words(desk: Page) -> None:
+    """A box holding its words with no paragraph round them is measured as a paragraph is."""
+    found = read(desk, f'<p>{WORDS}</p><div style="max-inline-size: 400px">{CARD}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+    assert read(desk, f"<p>{WORDS}</p><div>{CARD}</div>") == []
+
+
+def test_on_a_phone_only_edge_to_edge_is_the_windows_line(phone: Page) -> None:
+    """Where the column is nearly the window, a drawing 8 px wider each side is a second width."""
+    bled = "inline-size: 100vw; max-inline-size: none; margin-inline: -16px"
+    assert read(phone, f"<p>{WORDS}</p>{drawing('1px').replace('inline-size: 1px', bled)}") == []
+    wider = "inline-size: calc(100% + 16px); max-inline-size: none; margin-inline: -8px"
+    found = read(phone, f"<p>{WORDS}</p>{drawing('1px').replace('inline-size: 1px', wider)}")
+    assert len(found) == 1, found
+    assert found[0].startswith("a drawing ("), found
 
 
 def test_an_interface_answers_nothing(desk: Page) -> None:

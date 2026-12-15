@@ -620,7 +620,7 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
          as long as its name that lends it none"
     );
     // What it is handed says its name as a prefix, as every hand does,
-    // so a room on an older build, which knows no `name`, takes it.
+    // so a machine on an older build, which knows no `name`, takes it.
     let handing = budget_of(&lending.lender, "agents-b1").await;
     assert_eq!(
         handing.lend["vms"],
@@ -1811,7 +1811,7 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
 
 // A lender that hands a machine nothing takes back what it handed, and
 // said nothing of why where its file reads and names no budget to hand:
-// two rooms were read as handed a lend the file never named.
+// two machines were read as handed a lend the file never named.
 #[tokio::test]
 async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     let lend = json!({
@@ -1883,7 +1883,7 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
 
 // The node said what a hand changed from its own looks before and after
 // it, and wrote that it had said so while asking: two hands together
-// could say a state the room was never in. The lender answers it from
+// could say a state the machine was never in. The lender answers it from
 // one look, a hand at a time.
 #[test]
 fn a_hand_answers_what_it_changed_of_what_stood() {
