@@ -16392,7 +16392,7 @@ mod tests {
     const KEPT_FIRST: &str = "QEST-20261206-KEPTQS";
     const KEPT_SECOND: &str = "QEST-20261206-KEPTQT";
 
-    /// Tern, a room whose node reads its sessions' quests, and skiff, its
+    /// Tern, a worker whose node reads its sessions' quests, and skiff, its
     /// home, with what skiff holds of a quest's file read by `home`.
     fn kept_from(tern: &Machine, path: &str) -> PathBuf {
         tern.places.quests.join(KEPT_FIRST).join(path)
@@ -16415,10 +16415,10 @@ mod tests {
             .collect()
     }
 
-    // 6 Dec: a room's node reads its sessions' quests as another user, and
-    // one file a session had made for itself alone failed every look there,
-    // each second, for as long as the file stood: no quest of that room's
-    // reached home, and the journal said so 60 times a minute.
+    // 6 Dec: a worker's node reads its sessions' quests as another user,
+    // and one file a session had made for itself alone failed every look
+    // there, each second, for as long as the file stood: no quest of that
+    // worker's reached home, and the journal said so 60 times a minute.
     #[test]
     fn a_folder_a_session_keeps_to_itself_costs_sharing_only_itself() {
         use super::super::tree::shut::Shut;
@@ -16583,8 +16583,8 @@ mod tests {
     }
 
     // A file the ledger never held, made by a session for itself alone, as
-    // the room's was: it is not shared until it can be read, and home is
-    // not told the room has said all it holds while it stands so.
+    // the worker's was: it is not shared until it can be read, and home is
+    // not told the worker has said all it holds while it stands so.
     #[test]
     fn a_file_never_held_that_cant_be_read_waits_named_once_and_looked_at_less_often() {
         use super::super::tree::shut::Shut;
@@ -16622,7 +16622,7 @@ mod tests {
             "and is nothing to the ledger, so it is never said deleted either"
         );
         // By hand: answered as an end that passed over nothing, home is
-        // told the room handed over and lets it go with the file.
+        // told the worker handed over and lets it go with the file.
         assert!(
             near.keeps_unsaid() && near.keeps_unsaid(),
             "home isn't told this end has said all it holds"
@@ -16993,7 +16993,7 @@ mod tests {
             carry(says, far, near);
         };
 
-        // Home says it holds the file anew before the room's node has met
+        // Home says it holds the file anew before the worker's node has met
         // the folder. By hand: with nothing kept of a file passed over
         // as it is heard, no look is due, and this leg fails.
         home_says(&mut far, &mut near, &[out], "two, at home\n");
@@ -19567,7 +19567,7 @@ mod tests {
         assert_eq!(says.expect("looks"), 0, "and says nothing anew");
     }
 
-    // 7 December 2026: a room given quests to read ran its node at
+    // 7 December 2026: a worker given quests to read ran its node at
     // five cores. Each quest's ledger names the scratch folders the
     // quest shares, and a reader is sent none of their files, so no
     // such folder is on its disk: every look walked each all the
@@ -20784,7 +20784,7 @@ mod tests {
 
         // The settler's copy only goes on from the other's, which is
         // then behind it and not apart from it: a day's journal one end
-        // keeps adding to, shared to a room that held what it was, had
+        // keeps adding to, shared to a worker that held what it was, had
         // a copy put beside and the quest's sessions told for every
         // share. The settler's stands, said newer, and the other takes it.
         let longer = "there\nmore\nyet\n";
@@ -21419,7 +21419,7 @@ mod tests {
         );
     }
 
-    // 6 December 2026, home's journal: one room's end said 1,824 lines
+    // 6 December 2026, home's journal: one worker's end said 1,824 lines
     // in fifteen seconds at each of its 19 relinks that day, a line a
     // file, each "doesn't hold what its hash says", of one quest's
     // handover folder, which home had taken away whole. Home's ledger
@@ -22723,7 +22723,7 @@ mod tests {
         );
     }
 
-    // 7 December 2026: a session carried to a room waited ten
+    // 7 December 2026: a session carried to a worker waited ten
     // minutes on its own log, 31 MB in one file, and gave up. A
     // bundle beside it had taken the quest's free turns as its
     // first piece came, so the log kept one piece asked, and kept
@@ -22875,7 +22875,7 @@ mod tests {
         );
     }
 
-    // The same night: the room asked by name, so a quest's record
+    // The same night: the worker asked by name, so a quest's record
     // and every scratch folder named before its handover went ahead
     // of the files the carried session waited on, and the first of
     // those landed three minutes after its start. The README stays
@@ -25822,7 +25822,7 @@ mod tests {
         );
     }
 
-    // On 4 December a room given a quest only to read took 343 MB of its
+    // On 4 December a worker given a quest only to read took 343 MB of its
     // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
     // tar under two names that no carry had put there. A worker is sent
     // no scratch file past the largest it may send home but one a carry's
@@ -25912,7 +25912,7 @@ mod tests {
         );
     }
 
-    // On 5 December QEST-20261023-Y2YBTS, shared to a room only so a
+    // On 5 December QEST-20261023-Y2YBTS, shared to a worker only so a
     // session on a quest under it could read its README, sent 94.6 MB of
     // a gallery's images up the home line, and handovers of 466 MB sit
     // in quests shared so. A worker given a quest only to read is sent
@@ -26012,7 +26012,7 @@ mod tests {
     }
 
     // On 5 December a held start gave QEST-20261115-FZ9MFJ a session on a
-    // room given it only to read, so nothing its session wrote of the
+    // worker given it only to read, so nothing its session wrote of the
     // record came home; the one gift that takes a worker's writing home was
     // the carry's, which sent the handover whole with it then, 133
     // MB of one that day up the home line. A session's gift takes home what
@@ -26084,7 +26084,7 @@ mod tests {
         );
     }
 
-    // On 5 December each of five rooms that only read
+    // On 5 December each of five workers that only read
     // QEST-20261120-M6HZ8T was sent its two named scratch folders whole,
     // 52 MB over the home line (K205V7's finding 93b5a03a): only the
     // handover of a quest's scratch stayed home from a reader. Nothing of
@@ -26218,7 +26218,7 @@ mod tests {
         (skiff, near)
     }
 
-    // K205V7 3de4ce32: a room given some 180 quests to read named them
+    // K205V7 3de4ce32: a worker given some 180 quests to read named them
     // all again as each gift reached it, and the node that made it said
     // of each, at every naming, that it isn't taken: 15,162 lines in
     // 33 minutes on 7 December.
@@ -26273,10 +26273,10 @@ mod tests {
             .collect()
     }
 
-    // On 7 December 2026 the mark that gave a room its session's quest
+    // On 7 December 2026 the mark that gave a worker its session's quest
     // to write was written again empty, and for three days the session
     // there journalled into a record that never came home: the log
-    // said of it only what it says of every room that reads a quest,
+    // said of it only what it says of every worker that reads a quest,
     // so nobody was told, and the cell moved on 10 December landed
     // with the record as it stood on the 7th.
     #[test]
@@ -26517,7 +26517,7 @@ mod tests {
         );
     }
 
-    // What the telling above must not widen to: a room that reads a
+    // What the telling above must not widen to: a worker that reads a
     // quest says every file it holds at each link, and its harness
     // writes a log and a handover there whether or not a session writes
     // the record.
@@ -26557,7 +26557,7 @@ mod tests {
     }
 
     // Our council on the telling (000011): a session that edits a
-    // file and puts it back leaves its room holding this machine's
+    // file and puts it back leaves its worker holding this machine's
     // earlier bytes under counts of its own.
     #[test]
     fn a_reader_is_told_of_for_no_copy_of_this_machines_it_changed_and_put_back() {
@@ -26689,8 +26689,8 @@ mod tests {
     }
 
     // A copy by hand on 10 December 2026 brought 1,025 journey
-    // files, under 419 quests, from 31 rooms to the machine that
-    // made them: a room given a quest only to read had nothing of
+    // files, under 419 quests, from 31 workers to the machine that
+    // made them: a worker given a quest only to read had nothing of
     // its record taken.
     #[test]
     fn a_readers_own_journal_of_a_day_is_taken_and_no_file_named_nearly_so() {
@@ -26799,7 +26799,7 @@ mod tests {
         );
     }
 
-    // A room that journalled for days into two quests it only read
+    // A worker that journalled for days into two quests it only read
     // was given sessions on them on 10 December 2026, and four minutes
     // on the machine that gave them had taken nothing: a worker says
     // a file only as it changes, so what it said before the gift
@@ -26869,7 +26869,7 @@ mod tests {
             "saying it changed twice as many, it is told of anew: {told:?}"
         );
 
-        // One more a link is how a room that forges would be heard.
+        // One more a link is how a worker that forges would be heard.
         let mut fourth = skiff.exchange(&Machine::new("tern")).for_worker();
         let three = holds_of_it(BTreeMap::from([
             (notes, made.clone()),
@@ -26916,10 +26916,10 @@ mod tests {
     }
 
     // At a node's start on 10 December 2026 the sessions of twelve
-    // quests were told 24 times over of rooms that only read them,
+    // quests were told 24 times over of workers that only read them,
     // each a finding they had been told before: what was told was
     // kept only while the node ran. Kept on disk, a node started
-    // again tells them only where the room says twice as much.
+    // again tells them only where the worker says twice as much.
     #[test]
     fn a_reader_told_of_is_told_of_by_a_node_started_again_only_where_it_says_more() {
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
@@ -26952,7 +26952,7 @@ mod tests {
     }
 
     // A hand that says the same gift again, as at each carry to a
-    // room, changes nothing of what the worker holds: the mark stands
+    // worker, changes nothing of what the worker holds: the mark stands
     // as it was written, and nobody is told again for it.
     #[test]
     fn a_reader_given_the_quest_again_as_it_stands_has_nobody_told_again() {
@@ -27436,10 +27436,10 @@ mod tests {
         (skiff, tern, near, far)
     }
 
-    // On 10 December 2026 a session moved to a room read its
+    // On 10 December 2026 a session moved to a worker read its
     // orchestrator's standing rules from a copy as old as its move:
     // no gift of a quest brought a worker anything above it, and the
-    // room had been started with no quest of that line shared by name.
+    // worker had been started with no quest of that line shared by name.
     #[test]
     fn a_sessions_gift_serves_the_readme_alone_of_each_quest_above_it() {
         let (skiff, tern, mut near, mut far) = given_a_session_under_two();
@@ -27549,7 +27549,7 @@ mod tests {
         );
     }
 
-    // The room a session is moved to is given the quest while the room
+    // The worker a session is moved to is given the quest while the worker
     // it leaves still writes it, README and all.
     #[test]
     fn a_second_worker_given_a_quest_another_writes_is_served_what_that_one_is() {
@@ -27856,7 +27856,7 @@ mod tests {
     }
 
     // A mark made before this rule kept nothing, and stands beside
-    // one made since on a quest two rooms write.
+    // one made since on a quest two workers write.
     #[test]
     fn a_gift_beside_a_writer_that_kept_nothing_is_served_what_another_kept() {
         let (skiff, _tern, _near, _far) = given_a_session_under_two();
@@ -28063,7 +28063,7 @@ mod tests {
         );
     }
 
-    // What a room does for a room beside goes by which machines its
+    // What a worker does for a worker beside goes by which machines its
     // maker says were given a quest: none is said of a quest above.
     #[test]
     fn a_session_is_named_no_machine_given_a_quest_above_its_own() {
@@ -28380,7 +28380,7 @@ mod tests {
     }
 
     // Council 000098: every test spoke of one quest, so forgetting
-    // each quest when any is taken would pass them all, and a room
+    // each quest when any is taken would pass them all, and a worker
     // given one quest to write and many to read would say the many
     // again at every naming.
     #[test]
@@ -29095,9 +29095,9 @@ mod tests {
         );
     }
 
-    // HBZALA's row 512150c5, left by the change that gives a room a session
-    // for a carry: such a machine may ask by name any file of a scratch
-    // folder the quest shares, and the look for one naming a secret
+    // HBZALA's row 512150c5, left by the change that gives a worker a
+    // session for a carry: such a machine may ask by name any file of a
+    // scratch folder the quest shares, and the look for one naming a secret
     // was made once, as the session was given, and of the handover alone.
     #[test]
     fn a_machine_given_a_session_for_a_carry_is_sent_no_file_naming_a_secret_it_asks_by_name() {
@@ -29668,7 +29668,7 @@ mod tests {
     }
 
     // A handover keeps every carry ever made through it, and on 4 December
-    // the whole of one crossed to a room given its quest to read, where
+    // the whole of one crossed to a worker given its quest to read, where
     // only the carry then being made was wanted. A worker is sent the
     // large files of a carry until its session starts on another
     // machine. The mark a start leaves is made as the start is answered,
@@ -29768,9 +29768,9 @@ mod tests {
 
     // A handover keeps every carry made through it, and only the files
     // past 16 MiB of those that had started elsewhere stayed home, so
-    // on 7 December a room given a quest was sent each earlier carry's
+    // on 7 December a worker given a quest was sent each earlier carry's
     // log, bundles, done file and cell before its own carry's, and the
-    // machine keeping the handover served them to every room. No worker
+    // machine keeping the handover served them to every worker. No worker
     // is sent what only carries started on other machines name; what a
     // carry started there names, and a file of at most 256 KiB that
     // no done file names, goes as it did. Since 10 December 2026 a
@@ -29900,11 +29900,11 @@ mod tests {
             .collect()
     }
 
-    // 10 December 2026: a share of one quest to a room waited on
+    // 10 December 2026: a share of one quest to a worker waited on
     // eleven files of the handover of the machine that kept it, ten
     // tars and a session's log from carries two weeks old, 133 MB up
     // that machine's own line. A carry whose start no mark placed
-    // read as yet to start for ever, so each room given the quest
+    // read as yet to start for ever, so each worker given the quest
     // was sent it; and a file no done file names went as any. A
     // worker is sent a carry's files only where the carry goes to
     // it or started on it, and no file of over 256 KiB straight
@@ -30015,8 +30015,8 @@ mod tests {
     }
 
     // The crossing cell's term (bbc24ee3): a carry that failed and is
-    // made again to another room marks its done file as going there,
-    // so the room it goes to now is sent its files from the look
+    // made again to another worker marks its done file as going there,
+    // so the worker it goes to now is sent its files from the look
     // that finds the mark, and the first, though it was said them,
     // is sent them no longer.
     #[test]
@@ -30065,7 +30065,7 @@ mod tests {
             "and sent when asked"
         );
 
-        // The link to the room it first went to, which was said its
+        // The link to the worker it first went to, which was said its
         // files, finds the mark moved at its next look.
         holds_said(&mut first);
         let asked = first.hear(Say::Want {
@@ -30129,7 +30129,7 @@ mod tests {
 
     // A carry's bundle past 16 MiB goes only to the machine its carry
     // goes to: one whose carry was never taken anywhere stayed
-    // sendable to every room for as long as its handover was kept.
+    // sendable to every worker for as long as its handover was kept.
     #[test]
     fn a_worker_is_sent_a_large_file_only_of_a_carry_going_to_it() {
         let skiff = Machine::new("skiff");
@@ -30356,7 +30356,7 @@ mod tests {
     }
 
     // The same council: a spent file taken away here was kept from a
-    // worker deleted as it was kept from it whole, so a room that
+    // worker deleted as it was kept from it whole, so a worker that
     // held one from before kept it for good.
     #[test]
     fn a_spent_file_taken_away_is_said_so_to_a_worker() {
@@ -30973,8 +30973,8 @@ mod tests {
     }
 
     // K205V7's 1b6ef55d, 7 December 2026: home's node wrote a quest's
-    // ledger whole once for each file a room asked for, and once more
-    // as the room said it held it: 4.9 MB, 16 times a second.
+    // ledger whole once for each file a worker asked for, and once more
+    // as the worker said it held it: 4.9 MB, 16 times a second.
     #[test]
     fn what_a_worker_is_sent_and_says_it_holds_writes_the_ledger_once_and_not_once_a_file() {
         let (skiff, tern) = given_to_tern();
@@ -31013,7 +31013,7 @@ mod tests {
                 })
                 .expect("asked");
             assert!(!sent.is_empty(), "{key} is sent tern");
-            // Tern says it holds each as it takes it, as a room does.
+            // Tern says it holds each as it takes it, as a worker does.
             near.hear(Say::Holds {
                 quest: QUEST.to_owned(),
                 files: BTreeMap::from([(key.clone(), holds.clone())]),
@@ -31051,7 +31051,7 @@ mod tests {
     // only by whoever next held that ledger, and a link's look holds
     // none where nothing changed, so the last marks of a walk stayed
     // in the node's memory, where no other process reads: a share
-    // waiting in its own process for a room's word waited on.
+    // waiting in its own process for a worker's word waited on.
     #[test]
     fn the_last_of_what_a_worker_holds_reaches_the_ledgers_file_at_a_links_next_look() {
         let (skiff, tern) = given_to_tern();
@@ -31118,9 +31118,9 @@ mod tests {
 
     // 7 December 2026, a node's first six minutes on the build that
     // held these back: 54 times a share command run beside the node
-    // wrote a ledger while what a room was sent and said it held of
+    // wrote a ledger while what a worker was sent and said it held of
     // it stood unwritten, and each time that was dropped, so the
-    // room read as lacking files it held until its link was made
+    // worker read as lacking files it held until its link was made
     // again.
     #[test]
     fn what_a_worker_was_sent_and_holds_is_kept_through_another_processes_write() {
@@ -31747,9 +31747,9 @@ mod tests {
         );
     }
 
-    // 259FDF08's d2b0ef8a: a room given a quest to write could end it,
+    // 259FDF08's d2b0ef8a: a worker given a quest to write could end it,
     // its README taken whole, and this machine then swept its own
-    // scratch of the quest at the room's word, as it does for an end a
+    // scratch of the quest at the worker's word, as it does for an end a
     // person's machine says. An end that came by a worker's writing
     // stops the share here and takes no scratch away, the log saying
     // where it is kept.
@@ -31904,7 +31904,7 @@ mod tests {
 
     /// A quest the person ended, its scratch in use so the share went
     /// on, isn't the worker's end for the worker writing its README
-    /// again: a room dropping its session from it does.
+    /// again: a worker dropping its session from it does.
     fn a_persons_end_a_worker_wrote_over_takes_the_scratch_away() {
         let (skiff, tern, notes) = written_by_tern();
         let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
@@ -35469,10 +35469,10 @@ mod tests {
         );
     }
 
-    // 259FDF08 43601885: a quest made on a room stayed there, refused at
+    // 259FDF08 43601885: a quest made on a worker stayed there, refused at
     // home as one the worker began, so no other machine could see what a
-    // lane on a room made (QEST-20261204-5S1KK8 and QEST-20261204-VJMOEM
-    // sat on one room). A quest a worker speaks of that this machine has
+    // lane on a worker made (QEST-20261204-5S1KK8 and QEST-20261204-VJMOEM
+    // sat on one worker). A quest a worker speaks of that this machine has
     // no record and no ledger of is taken up as one given it to write,
     // and is from then on a quest of this machine's as any.
     #[test]
@@ -35905,8 +35905,8 @@ mod tests {
         );
     }
 
-    // Council 000022 on the room-made quest: a worker says `Shares` again
-    // whenever what it shares changes, as when a second lane on a room
+    // Council 000022 on the worker-made quest: a worker says `Shares` again
+    // whenever what it shares changes, as when a second lane on it
     // makes a quest, and this end then let go every ask it had made of
     // that worker and every file still in its turn, so a quest of more
     // than eight files stayed here in part until the link was made again.
@@ -36118,7 +36118,7 @@ mod tests {
         );
     }
 
-    // A room is a machine others may administer, so what it may begin
+    // A worker is a machine others may administer, so what it may begin
     // here has a bound: the sixty-fifth of its own standing is refused
     // and said. One stands while it is shared here and for a day after
     // it was begun, since a quest whose README says it ended is shared
@@ -36317,7 +36317,7 @@ mod tests {
     fn a_worker_given_a_quest_to_write_writes_its_record_home_and_nothing_else() {
         const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
         // kestrel sorts before skiff, so its own end settles what is
-        // written apart too, as a room whose name sorts first would.
+        // written apart too, as a worker whose name sorts first would.
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         shared(&skiff, QUEST, "# Given\n");
@@ -36402,11 +36402,11 @@ mod tests {
         );
     }
 
-    // 5 December: a room's start shared a quest above its lanes' to the
-    // room to read, as `mycelium share --to` does without `--write`, and
-    // a session on that room already wrote the quest. The share emptied the
-    // write mark, so what the session wrote of it after stayed on the room
-    // with nobody told.
+    // 5 December: a worker's start shared a quest above its lanes' to the
+    // worker to read, as `mycelium share --to` does without `--write`, and
+    // a session on that worker already wrote the quest. The share emptied
+    // the write mark, so what the session wrote of it after stayed on the
+    // worker with nobody told.
     #[test]
     fn a_share_without_write_leaves_a_write_mark_as_it_stands() {
         let (skiff, tern, mut near, mut far) = lent("tern", "# Given\n", &journey_of(&[]));
@@ -36612,7 +36612,7 @@ mod tests {
     }
 
     // KP0L6A's e736e820, 5 December 2026: within a told carry's hour a
-    // room's ask put back the mark a person had taken away, since
+    // worker's ask put back the mark a person had taken away, since
     // nothing kept when the quest was taken back to weigh against when
     // the carry was ordered.
     #[test]
@@ -36652,7 +36652,7 @@ mod tests {
 
     // HBZALA's 2873ae4c and the council on the first mend (000043),
     // 7 December 2026: the time was kept only where a carry's mark
-    // stood, so a quest taken back before the room's first ask kept
+    // stood, so a quest taken back before the worker's first ask kept
     // none; a time once written moved only with a mark; and one cut
     // short refused for good, with no word that wrote it anew.
     #[test]
@@ -36837,7 +36837,7 @@ mod tests {
     }
 
     // Council 000086, 7 December 2026, on a taking back held against
-    // a room's own sessions until a person gives the quest by hand
+    // a worker's own sessions until a person gives the quest by hand
     // again: that it was so given is kept beside the time, and a carry
     // out of this machine makes the mark a person's `--write` does. So
     // each word that takes the gift away takes that with it, or a
@@ -37074,7 +37074,7 @@ mod tests {
     }
 
     // The council on that mend (000046), 7 December 2026: one try at
-    // the gifts refused an arrival, which its room asks only once, so
+    // the gifts refused an arrival, which its worker asks only once, so
     // a person's word holding them for a few writes failed a carried
     // session's start.
     #[test]
@@ -38398,7 +38398,7 @@ mod tests {
 
     // Round council-20261202T022538112-000004: nothing showed that a node
     // taking no outbox neither asks for one nor says so of each file.
-    // ISXEG8's must 2 (ACZWX5 0aa19e14): a room's carried-back record is
+    // ISXEG8's must 2 (ACZWX5 0aa19e14): a worker's carried-back record is
     // only its own notes, so a worker naming a file as another machine's
     // notes must never reach the record kept of that machine.
     #[test]
@@ -39378,7 +39378,7 @@ mod tests {
     // #729 round 9 F: only as many of a worker's files as left eight
     // asked at once were asked for, and the rest waited for the worker to
     // say them again, as it does only of a file it writes again: of twenty
-    // plans a room wrote, twelve never came home on that link, nor were
+    // plans a worker wrote, twelve never came home on that link, nor were
     // they waited on. The rest are asked in their turn, as a node's are.
     // And G's, which drove only an honest worker: nothing comes of a
     // second quest it was given only to read, nor of a file sent unasked.
@@ -39512,7 +39512,7 @@ mod tests {
     // 259FDF08 4775517a, on council 000013's F14 and F16: a worker asked
     // for one file could send first pieces of it under any number of
     // hashes, each staged as a file of its own until the link was made
-    // again, so a room could fill this machine's disk. A first piece
+    // again, so a worker could fill this machine's disk. A first piece
     // under another hash takes the place of what was staged of its file.
     // And what a crossing that ended unfinished left stayed too, so with
     // sixteen files staged, each that no ask awaits goes as the next
@@ -40158,12 +40158,12 @@ mod tests {
         );
     }
 
-    // WCJQSG 6de3ba73 (2), 17:24Z Fri: a room's Journey line, written while
-    // this machine wrote the journey too, landed as JOURNEY.md.from-ROOM
-    // in about ten quests, since a worker's copy not built on this end's
-    // latest went beside, though both ends only added entries. A worker's
-    // journey folds in by entry, its entries added and none of this end's
-    // taken out, and a file it only appended to is taken, with no copy.
+    // WCJQSG 6de3ba73 (2), 17:24Z Fri: a worker's Journey line, written
+    // when this machine wrote the journey, landed as JOURNEY.md.from-WORKER
+    // in about ten quests, since its copy not built on this end's latest
+    // went beside, though both ends only added entries. A worker's journey
+    // folds in by entry, its entries added and none of this end's taken
+    // out, and a file it only appended to is taken, with no copy.
     #[test]
     fn a_workers_journey_and_appends_fold_in_with_no_copy() {
         const NOTES: &str = "attachments/notes.md";
@@ -40257,7 +40257,7 @@ mod tests {
     // quest's documents home is a line of that README, so a worker
     // that wrote on without it took the mark off here, and every
     // answer that reads the mark then told the quest's name and its
-    // documents to each room that asked. Its README is laid beside
+    // documents to each worker that asked. Its README is laid beside
     // this end's, which stands and which the worker takes, so both
     // ends hold the mark again and nothing either wrote is lost.
     #[test]
@@ -40376,14 +40376,14 @@ mod tests {
     }
 
     // On 10 December 2026 a quest's journey, unchanged where it was
-    // written for five days, read behind without end on two rooms
+    // written for five days, read behind without end on two workers
     // that held it. A record's text crosses with its sender's home
     // folder marked and lands with the mark written as the taker's;
     // the taker's next look marked its own home folder again, and
     // with it a path the sender had written under the taker's home
-    // folder by name. So the room held, by its own ledger, a text
+    // folder by name. So the worker held, by its own ledger, a text
     // of its own writing: the machine that wrote it never read it
-    // held, and told the quest's sessions the room had changed it.
+    // held, and told the quest's sessions the worker had changed it.
     #[test]
     fn a_reader_whose_copy_names_its_own_home_holds_it_and_has_nobody_told() {
         let (skiff, tern, text) = names_terns_home();
@@ -40411,7 +40411,7 @@ mod tests {
         );
     }
 
-    // And such a copy, held by its room as the room's own writing,
+    // And such a copy, held by its worker as the worker's own writing,
     // was never written over again: what was written next where the
     // text was first written stayed there, with no word in any log.
     #[test]
@@ -40688,10 +40688,10 @@ mod tests {
         assert_eq!(said.len(), 2, "said at each of the two: {said:?}");
     }
 
-    // The same of a room that writes the quest: what its look read
+    // The same of a worker that writes the quest: what its look read
     // as its own change it sent back, and each such path was written
     // there under that machine's own home folder, so the record was
-    // altered where it was written with nothing written on the room.
+    // altered where it was written with nothing written on the worker.
     #[test]
     fn a_writer_whose_copy_names_its_own_home_leaves_the_text_as_it_was_written() {
         let (skiff, tern, text) = names_terns_home();
@@ -40717,10 +40717,10 @@ mod tests {
     }
 
     // What holding such a copy as it crossed must not keep back: a
-    // change truly made on the room is its change, and is taken. It
-    // crosses with every place under the room's home folder marked,
+    // change truly made on the worker is its change, and is taken. It
+    // crosses with every place under the worker's home folder marked,
     // the one skiff wrote by name among them, which no end can tell
-    // from the room's own: that one is written under skiff's home
+    // from the worker's own: that one is written under skiff's home
     // folder there, as it was before, and the page says so.
     #[test]
     fn a_writer_that_changes_a_copy_naming_its_own_home_has_the_change_taken() {
@@ -40870,10 +40870,10 @@ mod tests {
         held.keep().expect("kept");
     }
 
-    // A room that took a text naming its own home folder on a build
+    // A worker that took a text naming its own home folder on a build
     // that kept nothing of what it landed as holds it as changed
     // there, for good: it never asks, and the machine that wrote it
-    // never reads it held. On the build that keeps it, the room hears
+    // never reads it held. On the build that keeps it, the worker hears
     // the hash the writer holds the text under, finds its own bytes
     // are that text, and holds it so with no byte written.
     #[test]
@@ -40981,8 +40981,8 @@ mod tests {
     }
 
     // So does a lead page, over a link begun anew since: what the
-    // writer keeps of the version the room said is kept for a link,
-    // so the room must itself hold the page at the version it landed
+    // writer keeps of the version the worker said is kept for a link,
+    // so the worker must itself hold the page at the version it landed
     // at to take a newer text.
     #[test]
     fn a_lead_page_held_as_the_text_it_is_takes_what_is_written_next() {
@@ -41056,7 +41056,7 @@ mod tests {
         assert!(healed.is_empty(), "and held as nothing new: {healed:?}");
     }
 
-    // The same of a room that writes the quest: its copy, held as the
+    // The same of a worker that writes the quest: its copy, held as the
     // text it is, sends nothing back, and the text stays as written.
     #[test]
     fn a_writers_copy_held_as_changed_since_it_landed_leaves_the_text_as_written() {
@@ -41088,12 +41088,12 @@ mod tests {
         );
     }
 
-    // The known form: the room took a journey naming its home on a
+    // The known form: the worker took a journey naming its home on a
     // build that kept nothing of what it landed as, held it as
     // changed, and the machine that wrote it has written it again
-    // since. The room's bytes match no reading of what that machine
+    // since. The worker's bytes match no reading of what that machine
     // holds now, but they are the journey both last held as it
-    // landed: held as that, the room takes what was written since.
+    // landed: held as that, the worker takes what was written since.
     #[test]
     fn a_journey_held_as_changed_and_written_again_since_is_taken_anew() {
         let (skiff, tern, text) = names_terns_home();
@@ -41127,7 +41127,7 @@ mod tests {
         );
     }
 
-    // A file truly changed on a room that kept nothing of what it
+    // A file truly changed on a worker that kept nothing of what it
     // landed as matches no way of reading it: it is weighed once,
     // which the log says, and never again, over links begun anew and
     // whatever skiff writes of it since; tern's change stands.
@@ -41462,7 +41462,7 @@ mod tests {
         assert!(said.is_empty(), "with nothing weighed: {said:?}");
     }
 
-    // A room's own harness log is a file home never takes, which
+    // A worker's own harness log is a file home never takes, which
     // home holds another text of for good: however often either end
     // writes its own, the log says one line of it at most and what
     // is heard of it leaves the entry as the look left it.
@@ -41597,7 +41597,7 @@ mod tests {
     }
 
     // The same put-back where the other end has seen neither half,
-    // as a room given only to read stands with the machine that gave
+    // as a worker given only to read stands with the machine that gave
     // it the quest: the copy is two changes of its own past that
     // end's word, not one, so it is not weighed, though its bytes
     // are that end's text again.
@@ -42974,9 +42974,9 @@ mod tests {
         assert!(!taken, "the quest isn't taken up on a worker's word");
     }
 
-    // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
-    // their quests on this machine, a worker's README written apart going
-    // beside though only each machine's sessions differed. A worker's
+    // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from workers
+    // beside their quests on this machine, a worker's README written apart
+    // going beside though only each machine's sessions differed. A worker's
     // README differing from this end's only in sessions is merged as a
     // node's is, each machine's sessions standing, with no copy.
     #[test]
@@ -43023,14 +43023,14 @@ mod tests {
         );
     }
 
-    // PUR3W9's rooms, 5 December (90eb4f41, 259FDF08's row): a room kept
-    // offering its copy of a file home had laid beside its own, and never
-    // took home's. Home says its copy newer by its own count and the
-    // worker's, taking nothing the worker says of any other machine, so
-    // a worker whose copy holds a count home's lacks, as one that took
-    // the file from another of the person's machines does, read home's
-    // word as written apart and waited for a settling that had been
-    // made. It takes home's, then and as home writes on.
+    // PUR3W9's workers, 5 December (90eb4f41, 259FDF08's row): a worker
+    // kept offering its copy of a file home had laid beside its own, and
+    // never took home's. Home says its copy newer by its own count and the
+    // worker's, taking nothing the worker says of any other machine, so a
+    // worker whose copy holds a count home's lacks, as one that took the
+    // file from another of the person's machines does, read home's word as
+    // written apart and waited for a settling that had been made. It takes
+    // home's, then and as home writes on.
     #[test]
     fn a_worker_holding_another_machines_count_takes_this_ends_copy() {
         const NOTES: &str = "attachments/notes.md";
@@ -43153,9 +43153,9 @@ mod tests {
 
     // Our council on the fold, 4 December (F2, F10, F17, F24): a worker's
     // journey that added nothing to this end's was dropped in silence, so
-    // a room kept its own entries in its own order for good and a wait for
-    // the quest to reach it read it behind; a worker that settles its own
-    // end too, its name sorting first, kept another order than this end
+    // a worker kept its own entries in its own order for good and a wait
+    // for the quest to reach it read it behind; a worker that settles its
+    // own end too, its name sorting first, kept another order than this end
     // did. This end's copy is said newer, so either worker takes it whole.
     #[test]
     fn a_workers_journey_ends_as_this_ends_whatever_it_adds() {
@@ -43242,7 +43242,7 @@ mod tests {
         }
     }
 
-    // 10 December 2026: a room held files of a quest at no bytes,
+    // 10 December 2026: a worker held files of a quest at no bytes,
     // cut to nothing there after it had said it held home's copies of
     // them. Given the quest to write, so that what it said it changed
     // would come home, 58 of its empties were taken over home's own,
@@ -43463,10 +43463,10 @@ mod tests {
 
     // KP0L6A's finding 51a51497, 6 December, read on home by K205V7
     // (d731c557): home wrote a day's journal, which grows at its top,
-    // twice before a room's word that it held the first write came back.
+    // twice before a worker's word that it held the first write came back.
     // Home knew a worker to be only behind by one hash, the copy the
     // worker last said it held while home still held it, so its own
-    // earlier copy was asked for as the room's writing and put beside,
+    // earlier copy was asked for as the worker's writing and put beside,
     // and said taken: eleven such copies stood on home that day, none
     // holding an entry the file lacked.
     #[test]
@@ -45450,7 +45450,7 @@ mod tests {
     /// Leaves in `skiff`'s own folder of quest `id`'s handover the
     /// done file of its session's carry, which names the session's
     /// file ([`LEFT`]), and the mark that the carry goes to tern, as
-    /// a carry leaves them before it shares the quest: a room beside
+    /// a carry leaves them before it shares the quest: a worker beside
     /// is sent a file of over 256 KiB there only as such a carry
     /// names it.
     fn going_to_tern(skiff: &Machine, id: &str) {
@@ -45580,8 +45580,8 @@ mod tests {
             .collect()
     }
 
-    // Two rooms shared no quest with each other, so a carry from one
-    // room to another sent its handover home and out again, and stood
+    // Two workers shared no quest with each other, so a carry from one
+    // worker to another sent its handover home and out again, and stood
     // still while home's link was down. Between two workers a carry's
     // handover crosses now, and nothing else of that quest or of any
     // other is said either way.
@@ -45675,12 +45675,12 @@ mod tests {
             .expect("marked, as a carry asked back of the room");
     }
 
-    /// Skiff and tern, a room skiff made and gave [`QUEST`] to write,
+    /// Skiff and tern, a worker skiff made and gave [`QUEST`] to write,
     /// with each end of their link once the two have talked: skiff's
     /// as with a worker, tern's as with the machine that made it.
     /// Where skiff `carried` a session there first, its own folder of
     /// the quest's handover stands and is shared; where it did not,
-    /// as with a quest a lane on the room took up, skiff holds none.
+    /// as with a quest a lane on the worker took up, skiff holds none.
     fn given_to_a_worker(carried: bool) -> (Machine, Machine, Exchange, Exchange) {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
@@ -45718,7 +45718,7 @@ mod tests {
 
     /// Leaves on `tern` what a session it carries back does, its talk
     /// as `talk` and a done file, and shares the quest's handover as
-    /// the room's carry does.
+    /// the worker's carry does.
     fn handed_back(tern: &Machine, talk: &[u8]) {
         left_in_scratch(tern, QUEST, "handover/tern/s-harbour.jsonl", talk);
         left_in_scratch(tern, QUEST, "handover/tern/s-harbour.done.json", b"{}\n");
@@ -45728,10 +45728,10 @@ mod tests {
     }
 
     // 8 December 2026, by reading and then by this test: the end that
-    // made a room asked that room only for a quest's record, so the
+    // made a worker asked that worker only for a quest's record, so the
     // handover of a carry the person asked back never reached the
     // machine it was carried to. The session's arrival there waited
-    // for a done file that never came, its pi ended on the room.
+    // for a done file that never came, its pi ended on the worker.
     #[test]
     fn a_worker_machines_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
         for carried in [true, false] {
@@ -45758,7 +45758,7 @@ mod tests {
                 Some(0),
                 "the room hears that skiff holds each, which a carry there may wait on"
             );
-            // Written again on the room, as a talk still growing is.
+            // Written again on the worker, as a talk still growing is.
             let longer = [&long[..], b"and more\n"].concat();
             left_in_scratch(&tern, QUEST, "handover/tern/s-harbour.jsonl", &longer);
             talk(&mut near, &mut far);
@@ -45786,7 +45786,7 @@ mod tests {
         }
     }
 
-    // What the mark of a carry asked back opens is the room's own
+    // What the mark of a carry asked back opens is the worker's own
     // folder of that quest's handover, of a quest it writes, to what
     // this end asks for, and nothing beside it.
     #[test]
@@ -45869,8 +45869,8 @@ mod tests {
         );
     }
 
-    // The deletion a room can reach: a file this end asked for, which
-    // the room then answers as gone.
+    // The deletion a worker can reach: a file this end asked for, which
+    // the worker then answers as gone.
     #[test]
     fn a_file_asked_of_a_worker_machine_and_answered_as_gone_takes_nothing_away_here() {
         let (skiff, tern, mut near, mut far) = given_to_a_worker(true);
@@ -45910,7 +45910,7 @@ mod tests {
 
     // A session's talk is longer than the 16 MiB a worker may write of
     // a record's file, so one handed back is held to what a file of a
-    // handover is between two rooms.
+    // handover is between two workers.
     #[test]
     fn a_file_handed_back_is_held_to_what_a_handover_takes_not_what_a_record_does() {
         const BULK: &str = "scratch/handover/tern/bulk.bin";
@@ -45961,7 +45961,7 @@ mod tests {
     }
 
     // The security register's door on a handover taken home: a
-    // session here could lay the handover, or the room's folder of
+    // session here could lay the handover, or the worker's folder of
     // it, as a link to a folder outside the quest.
     #[test]
     fn a_file_handed_back_is_never_written_through_a_link_laid_in_the_handover() {
@@ -46000,7 +46000,7 @@ mod tests {
         }
     }
 
-    // A handover is never swept, so what a room hands back is counted
+    // A handover is never swept, so what a worker hands back is counted
     // with all that stands in the quest's handover here.
     #[test]
     fn a_file_handed_back_is_taken_only_while_the_handover_here_has_room() {
@@ -46042,8 +46042,8 @@ mod tests {
         );
     }
 
-    // Council 000113: what the room hands back was settled by the
-    // version the room says, so a room whose ledger of the quest
+    // Council 000113: what the worker hands back was settled by the
+    // version the worker says, so a worker whose ledger of the quest
     // began anew, as one given the quest again is, was answered
     // that this end's older copy stands, and the done file of the
     // session's next carry back never landed.
@@ -46145,7 +46145,7 @@ mod tests {
     // KP0L6A's e6b27d05, 8 December 2026: a link made again between a
     // carry asked back and an arrival has a new end, which holds
     // nothing of the ask, so the arrival was refused and its session,
-    // ended on the room, started nowhere. What the ask listed is
+    // ended on the worker, started nowhere. What the ask listed is
     // kept beside the mark, and lets each arrival it listed under
     // one name.
     #[test]
@@ -46266,7 +46266,7 @@ mod tests {
     // the name it let, and a later ask took that name over. A
     // session that arrived, was carried out again and asked back
     // within the hour arrives under a new name, which was refused:
-    // it had ended on the room and started nowhere. Council 000118:
+    // it had ended on the worker and started nowhere. Council 000118:
     // nor does the later ask take anything out of the dropped one,
     // so a retry no link takes leaves what the first carry listed.
     #[test]
@@ -46373,7 +46373,7 @@ mod tests {
 
     // Council 000119: neither way the listing goes with its mark was
     // held: as the carry is answered as carried, and as the quest is
-    // taken back from the room by hand.
+    // taken back from the worker by hand.
     #[test]
     fn what_a_carry_asked_back_listed_goes_with_its_mark() {
         let skiff = skiff_asked_back();
@@ -46586,7 +46586,7 @@ mod tests {
 
     // The security register's rider on #1834, 8 December 2026: a file
     // that is no listing was refused in the reader's own words, which
-    // can quote what the file holds to the room and the log. It is
+    // can quote what the file holds to the worker and the log. It is
     // refused by where it stops reading as one, and no word of it.
     #[test]
     fn a_file_that_is_no_listing_is_refused_in_no_word_it_holds() {
@@ -46914,9 +46914,9 @@ mod tests {
         );
     }
 
-    // The end that made a room marks the quest as that room admits the
-    // carry, which may come after the leaving room spoke of it, and
-    // that room says nothing twice: the mark is found at the next look.
+    // The end that made a worker marks the quest as that worker admits the
+    // carry, which may come after the leaving worker spoke of it, and
+    // that worker says nothing twice: the mark is found at the next look.
     // Taken back, the quest is heard of no longer.
     #[test]
     fn a_mark_made_after_a_worker_beside_spoke_is_found_at_the_next_look() {
@@ -46959,7 +46959,7 @@ mod tests {
     }
 
     // A second of looks lies between a mark made and the look that
-    // finds it, and a leaving room goes on writing its handover: what
+    // finds it, and a leaving worker goes on writing its handover: what
     // it said it holds in that second was heard as of a quest marked,
     // while its shares weren't yet, so the files it named were let go
     // and never asked for. It is kept for that look as what it said
@@ -46990,7 +46990,7 @@ mod tests {
         );
     }
 
-    // A room says its shares again whenever they change, as when a
+    // A worker says its shares again whenever they change, as when a
     // second quest is given in the same carry, and that may fall in
     // the second between a mark made and the look that finds it: its
     // shares heard then took the quest as marked, so the look found
@@ -47024,7 +47024,7 @@ mod tests {
     }
 
     // What was kept of a quest waits for a look, a second at most,
-    // and a leaving room goes on writing: its next word of the quest
+    // and a leaving worker goes on writing: its next word of the quest
     // was heard at once and the kept, older word of the same file at
     // that look after it, which threw away what had crossed of the
     // file and asked for it anew. What was kept is heard with that
@@ -47171,11 +47171,11 @@ mod tests {
         );
     }
 
-    // The quests a room beside names are its own to choose, 1,024 of
+    // The quests a worker beside names are its own to choose, 1,024 of
     // them, and what it said it holds of each unmarked one was kept to
     // 10,000 files a quest: ten million a link, in this end's memory,
-    // for a room that agreed to nothing. It is kept to what one
-    // handover may hold, over all the quests that room names.
+    // for a worker that agreed to nothing. It is kept to what one
+    // handover may hold, over all the quests that worker names.
     #[test]
     fn a_worker_keeps_no_more_of_what_a_worker_beside_it_holds_than_one_handover_may() {
         let (skiff, tern) = skiff_handing_over();
@@ -47217,9 +47217,9 @@ mod tests {
         }
     }
 
-    // A room is a machine others may administer, so what its end says
+    // A worker is a machine others may administer, so what its end says
     // is held to a carry's handover by the end that hears it too,
-    // whatever a room beside it says: nothing outside that room's own
+    // whatever a worker beside it says: nothing outside that worker's own
     // folder of a marked quest's handover is asked or written, no
     // deletion is taken, so a handover swept away where it was left
     // stays where it was taken, and no word that the quest ended.
@@ -47313,9 +47313,9 @@ mod tests {
         );
     }
 
-    // What a room is asked by a room beside it is held to the same: a
+    // What a worker is asked by a worker beside it is held to the same: a
     // file under its own folder of the handover of a quest it gave
-    // that room, and no other, whatever the asking room names. The
+    // that worker, and no other, whatever the asking worker names. The
     // log says the first refused of a quest, once a link.
     #[test]
     fn a_worker_sends_a_worker_beside_it_only_its_handover_of_a_quest_given_to_it() {
@@ -47420,7 +47420,7 @@ mod tests {
             .collect()
     }
 
-    // A link between two rooms drops as any does, and a session's file
+    // A link between two workers drops as any does, and a session's file
     // is the largest a carry leaves: half crossed, it is asked on from
     // where it stopped when the link is made again, as a file crossing
     // in pieces between any two machines is.
@@ -47540,10 +47540,10 @@ mod tests {
         }
     }
 
-    // A room holds sessions, and its disk is theirs. What it took of a
-    // carry's handover from a room beside it was bounded only by that
-    // disk, so a room could fill another's a file at a time. It is held
-    // to what a scratch folder named for sharing may hold, as the room
+    // A worker holds sessions, and its disk is theirs. What it took of a
+    // carry's handover from a worker beside it was bounded only by that
+    // disk, so a worker could fill another's a file at a time. It is held
+    // to what a scratch folder named for sharing may hold, as the worker
     // that named it was: past that the quest is refused whole, said
     // once, and nothing more of it is asked on that link.
     #[test]
@@ -47594,7 +47594,7 @@ mod tests {
 
     // A file is counted toward what a handover may hold from its first
     // piece, by the length it is to hold: counted only once written, a
-    // room beside could begin any number of files that each fit and
+    // worker beside could begin any number of files that each fit and
     // together don't.
     #[test]
     fn a_worker_counts_what_a_worker_beside_it_began_toward_what_a_handover_may_hold() {
@@ -47623,7 +47623,7 @@ mod tests {
     }
 
     // Each piece says how long its file is to be, and is staged as it
-    // comes: a room beside could say any length, or another with each
+    // comes: a worker beside could say any length, or another with each
     // piece, and so stage a file without end. No piece of a file
     // longer than one may be is staged, nor one that says another
     // length than the file's first did; that one is only dropped,
@@ -47647,8 +47647,8 @@ mod tests {
 
         let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
         let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
-        // What earlier links left staged of files no ask awaits goes
-        // as another begins, as a worker's does, so a room's pieces
+        // What earlier links left staged of files no ask awaits goes as
+        // another begins, as any worker's does, so the pieces of one beside
         // fill no more of this disk than sixteen files.
         for nth in 0..WORKER_CROSSINGS {
             let key = format!("scratch/handover/skiff/left-{nth}.jsonl");
@@ -47741,11 +47741,11 @@ mod tests {
         );
     }
 
-    // A room beside is the one writer of its folder of a handover.
-    // A file of it that room wrote again apart from the copy here was
+    // A worker beside is the one writer of its folder of a handover.
+    // A file of it that worker wrote again apart from the copy here was
     // put beside that copy on the end whose name sorts first, where no
     // bound on the handover counts it, and that end's sessions were
-    // told of it by the name the room chose; on the other end it was
+    // told of it by the name the worker chose; on the other end it was
     // never asked for. It is taken over the copy here on either.
     #[test]
     fn a_worker_takes_what_a_worker_beside_it_wrote_again_over_its_own_and_puts_none_beside() {
@@ -47792,8 +47792,8 @@ mod tests {
         }
     }
 
-    // A room asks for each file it takes, so one sent unasked is no
-    // answer to it: taken, a room beside could write what this one
+    // A worker asks for each file it takes, so one sent unasked is no
+    // answer to it: taken, a worker beside could write what this one
     // never weighed.
     #[test]
     fn a_worker_takes_no_file_of_a_handover_it_didnt_ask_a_worker_beside_it_for() {
@@ -47815,7 +47815,7 @@ mod tests {
     }
 
     // Each file named is one this end would ask for and keeps in mind
-    // until it does, so a room beside that names files without end
+    // until it does, so a worker beside that names files without end
     // would fill this one's memory. A handover may hold only so many
     // where it is shared, and one named as more is refused whole.
     #[test]
@@ -47882,8 +47882,8 @@ mod tests {
         );
     }
 
-    // A room is a machine others may administer, so a file of its
-    // handover lands as a worker's does: as one nobody may run,
+    // A worker is a machine others may administer, so a file of a handover
+    // from one beside lands as any worker's does: as one nobody may run,
     // whatever mode it says.
     #[test]
     fn a_file_from_a_worker_beside_it_lands_as_one_nobody_may_run() {
@@ -47905,7 +47905,7 @@ mod tests {
         );
     }
 
-    // What a room beside sends is its own folder of a handover, so
+    // What a worker beside sends is its own folder of a handover, so
     // nothing else this machine holds of that handover moves for it:
     // moved aside whole, as a folder taken up from a home is, this
     // machine's own handover and its home's left where a carry reads
@@ -47934,7 +47934,7 @@ mod tests {
         );
     }
 
-    // A room beside names its files, so what it names never reaches
+    // A worker beside names its files, so what it names never reaches
     // this machine's sessions as mycelium's word: a file of its that
     // twice doesn't hold what its hash says is only logged, though
     // this machine holds the quest's record and so could name the
@@ -47965,7 +47965,7 @@ mod tests {
     }
 
     // A path a worker may not write for its length is one this end
-    // would fail to stage or write, so a room beside that names one
+    // would fail to stage or write, so a worker beside that names one
     // isn't asked for it, and the rest of its handover is.
     #[test]
     fn a_worker_asks_a_worker_beside_it_for_no_file_at_a_path_longer_than_it_may_write() {
@@ -48026,7 +48026,7 @@ mod tests {
     // this one was written with no sync, so a power loss could leave
     // it there with nothing in it. An empty name is another machine
     // than every end's, so no end was taken for the maker again and
-    // nothing wrote the record anew: the room kept nothing more its
+    // nothing wrote the record anew: the worker kept nothing more its
     // maker told it of the machines beside it.
     #[test]
     fn a_makers_record_a_power_loss_left_empty_names_none_and_is_written_again() {
@@ -48278,10 +48278,10 @@ mod tests {
     }
 
     // KP0L6A, 6 December 2026 (0bbe6c93), on the council's F20 of the
-    // change that has a room take its maker's relay as the person's:
+    // change that has a worker take its maker's relay as the person's:
     // a record kept on an end's first word read as one laid as the
-    // machine was made, so on a room keeping none the first end a key
-    // proved to say the word, a room beside it as readily, was kept
+    // machine was made, so on a worker keeping none the first end a key
+    // proved to say the word, a worker beside it as readily, was kept
     // as the maker whose starts and runs are the person's. One kept so
     // is marked as said, beside the record, before the record stands.
     #[test]
@@ -48340,7 +48340,7 @@ mod tests {
         );
     }
 
-    // KP0L6A, 6 December 2026 (41e4c7f8): a room's node tells a room
+    // KP0L6A, 6 December 2026 (41e4c7f8): a worker's node tells a worker
     // beside it from a machine lent where a person works by its
     // maker's word that it was given a quest or reaches one, whichever
     // quest that is. Only a mark of those two words, in a folder named
@@ -48413,8 +48413,8 @@ mod tests {
     // machine's word into the ledger itself, so nothing said that a
     // machine which took a done file over a link leaves its carry
     // able to tell. Held here for the two machines a carry waits
-    // for: a room this machine made, given the quest to write, and
-    // the machine that made a room, asked to carry back.
+    // for: a worker this machine made, given the quest to write, and
+    // the machine that made a worker, asked to carry back.
     #[test]
     fn a_done_file_another_machine_took_over_its_link_is_told_as_held_there() {
         let (skiff, tern, mut near, mut far) = given_to_a_worker(true);

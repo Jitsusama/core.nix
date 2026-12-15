@@ -1638,10 +1638,10 @@ mod tests {
     /// A worker given a quest only to read needs its README, its journey,
     /// its documents and the briefs they cite, so a wait for it counts
     /// nothing of the quest's handover and no attachment past 256 KiB:
-    /// QEST-20261023-Y2YBTS, shared to a room so a session on a quest under
-    /// it could read its README, had the room's start wait on 115 MB of
-    /// a gallery's images (5 December). One given the quest to write is
-    /// waited for whole, as a machine of the person's is.
+    /// QEST-20261023-Y2YBTS, shared to a worker so a session on a quest
+    /// under it could read its README, had the worker's start wait on
+    /// 115 MB of a gallery's images (5 December). One given the quest to
+    /// write is waited for whole, as a machine of the person's is.
     #[test]
     fn a_wait_for_a_reader_counts_no_handover_and_no_large_attachment() {
         const GALLERY: &str = "record/attachments/gallery.png";
@@ -1810,7 +1810,7 @@ mod tests {
     }
 
     // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions on a new
-    // room read "not-shared within 30 s" while its node was only slow to
+    // worker read "not-shared within 30 s" while its node was only slow to
     // say, whatever `--within` their waits were told. A wait told longer
     // than the usual gives a linked node the whole of it.
     #[test]
