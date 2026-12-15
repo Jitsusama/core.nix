@@ -450,7 +450,7 @@
         "heldAlready": "not started again \u00b7 the one started a moment ago isn't shown yet",
         "heldUnseen": "not shown yet \u00b7 it hasn't said it's up",
         "heldCame": "up after all \u00b7 it was slow to say so",
-        "heldBehind": "up \u00b7 not raised over what you're in",
+        "heldBehind": "up \u00b7 not raised over what you're in \u00b7 go to it",
         "heldLost": "not shown \u00b7 nothing runs for it \u00b7 start it again",
         "heldLate": "not shown \u00b7 it never said it's up \u00b7 go to it if it's listed",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
