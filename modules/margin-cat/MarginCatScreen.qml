@@ -2278,12 +2278,17 @@ PanelWindow {
         x: window.place ? Math.round((window.place.x + window.lag.x) * window.ratio)
             / window.ratio : 0
         // Held inside the margin, but on a move down, carried up off it
-        // and climbing back.
+        // and climbing back: its ink inside, so in a leap its square
+        // goes over the screen's top by the rows its drawing leaves clear
+        // there, and a leap in a gap no deeper than it is tall still
+        // rises (Joel, 2026-12-14: "the cat's jump looks very low").
         y: !window.place ? 0
             : window.moving !== null
             ? Math.round(window.place.y * window.ratio) / window.ratio
-            : Math.max(0, Math.round(Math.min(window.place.y + window.lag.y,
-                window.height - window.size) * window.ratio) / window.ratio)
+            : Math.max(-MarginCat.over(window.handed ? "" : window.pose || window.scene.posed,
+                    window.drawn) * window.pixel,
+                Math.round(Math.min(window.place.y + window.lag.y,
+                    window.height - window.size) * window.ratio) / window.ratio)
         width: window.size
         height: window.size
 
@@ -2363,6 +2368,11 @@ PanelWindow {
         required property var at
         required property real remains
         required property var drawn
+        // Where its thread is held, the yarn's alone: an edge of its room.
+        readonly property bool threaded: at !== null && at.thread !== undefined
+        readonly property real heldAt: threaded ? window.snapped(at.thread) - x : 0
+        // Under the ball's middle, where it leaves the ground.
+        readonly property real paysOut: threaded ? window.snapped(at.x) + window.size / 2 - x : 0
 
         x: at ? window.snapped(at.within.left) : 0
         width: at ? window.snapped(at.within.right) - window.snapped(at.within.left) : 0
@@ -2370,6 +2380,45 @@ PanelWindow {
         clip: true
         opacity: remains
         visible: at !== null
+
+        // The yarn's thread, lying from the edge the ball came out from to
+        // the ball, so it's as long as the ball has rolled and winds back
+        // up as it rolls back (Joel, 2026-12-14: "having a trailing string
+        // that stsays the same length makes no sense"). Squares of the
+        // theme's thread are laid once along its whole room from that edge,
+        // where they stay, and only what's seen of them changes as the
+        // ball rolls, so a roll builds nothing each frame.
+        Loader {
+            active: companion.threaded
+            x: Math.min(companion.heldAt, companion.paysOut)
+            y: companion.at ? window.snapped(companion.at.y) : 0
+            width: Math.abs(companion.heldAt - companion.paysOut)
+            height: window.size
+            clip: true
+
+            sourceComponent: Item {
+                id: laid
+
+                readonly property bool fromRight: companion.heldAt > companion.paysOut
+
+                Repeater {
+                    model: Math.ceil(companion.width / window.size)
+
+                    Item {
+                        required property int index
+
+                        x: laid.fromRight ? laid.width - (index + 1) * window.size
+                            : index * window.size
+                        width: window.size
+                        height: window.size
+
+                        Shades {
+                            model: window.threadShades
+                        }
+                    }
+                }
+            }
+        }
 
         Item {
             x: companion.at ? window.snapped(companion.at.x) - companion.x : 0
@@ -2404,6 +2453,8 @@ PanelWindow {
     // (the GPU rig, 2026-11-14).
     readonly property string yarnLooks: MarginCat.companionLooks(yarnAt)
     readonly property var yarnDrawn: MarginCat.companionDrawn(yarnLooks, Theme.pixels)
+    // A square of the yarn's thread, in runs of its shade, made once.
+    readonly property var threadShades: Pixels.toned(Theme.pixels.yarnThread ?? [])
     readonly property string puppyLooks: MarginCat.companionLooks(puppyAt)
     readonly property var puppyDrawn: MarginCat.companionDrawn(puppyLooks, Theme.pixels)
 

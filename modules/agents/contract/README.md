@@ -83,8 +83,9 @@ a `side`, as a row's is: `[{"said": "<realm> not answering", "hue":
 launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
-changes hue for it and no count is zeroed; only Health's Machines and
-Queue read "…", since they judge now. Every place's headline says it,
+changes hue for it and no count is zeroed; only Health's checks of what
+the node says, Cells, Machines, Queue, Receptors and Carried, read "…",
+since they judge now. Every place's headline says it,
 a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
 leads its `side` with the same two items, its line as it last stood.
 
@@ -203,8 +204,14 @@ step in to those places.
 Every row has `key`, `place`, `kind`, `name`, `order`, `depth`, and where
 it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
 `acts`, `parent` and `held`. `side` and `note` are lists of
-`{said, hue?, keep?}`, or a time as `{as, at}` for the shell to word. The
-first act is Return's.
+`{said, hue?, keep?, path?}`, or a time as `{as, at}` for the shell to
+word. An item whose words hold a folder may name it as `path`, letter
+for letter as `said` holds it: a shell that reads the key folds that
+folder from its middle on a row short of room and keeps the words
+around it, where an item with none, or a shell that drops the key, is
+cut from its right. The first act is Return's. A row with no act serves
+`acts` as an empty list, never a row without the key: one shape for the
+shell to read.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -274,8 +281,8 @@ and its folder's name), the door finds no row of Code's.
   the first to give way): none where spend-watch says none of it or
   a day under a cent, none on an ended cell, and none while the
   screen is shared. A watch that says no spans says each session's
-  day alone, which is read in their stead, as the cell's page reads
-  it. In the costliest lens that figure is the lens's
+  day alone, which the row reads in their stead, where the cell's
+  page takes such a file as a day not read. In the costliest lens that figure is the lens's
   own, said once at `keep` 3. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the
@@ -665,8 +672,18 @@ On a cell's page as the daemon makes it today:
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
-  words alone, so Its Own says "…" until it serves the figure. Nothing
-  is said while the screen is shared.
+  words alone, so Its Own says "…" until it serves the figure. Its
+  amounts stand as a network's and a machine's do: while the screen is
+  shared nothing is said, the row and each amount under it (Today, This
+  Hour, This Week, This Month, Its Runs) keeping its place with an empty
+  side; of a day spend-watch didn't read, or one a watch on hold wrote,
+  each says "…"; and of a day it read, a span it says in no words,
+  under a cent, is "none". A cell it says nothing of at all stays "…",
+  where a network's sum over such cells is none: its spans name only
+  sessions that spent in the last seven days, on the machines whose
+  logs it is brought, so they can't tell a cell that spent none from
+  one it never read. The row says what its Today does, and Its Runs
+  says "none" only beside a Today that was read.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -701,9 +718,10 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all, is the one a spend-watch on hold
-writes, or holds no `sessionsOver`, the cut by session a cell's figure
-is read from, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all or is the one a spend-watch on hold
+writes, as the top's AI Spend says it, or holds no `sessionsOver` that
+is an object, the cut by session a cell's figure is read from,
+whatever total such a file holds for the top, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -716,7 +734,7 @@ spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
-no `sessionsOver`: none is
+no `sessionsOver` that is an object: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
@@ -797,12 +815,12 @@ is gone too. Those words wear `hue` `text`, plain ink, so they read on
 a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
-(`keep` 2). One with nowhere to start, which the shell gives no act of
-its own, carries its own `drawer`, titled by its name, its one fact
-Folder saying the same words: why it can be neither reopened nor
-started afresh. The shell still lists what he said to it a step in, as
-it does for any closed one. The row a search finds by name is the same
-row.
+(`keep` 2). The item names the folder the session ran in as its `path`,
+for a shell that reads it to fold on a row short of room. One
+with nowhere to start, which the shell gives no act of its own, has no
+drawer: its row says why, and a drawer would say the row over again.
+The shell still lists what he said to it a step in, as it does for any
+closed one. The row a search finds by name is the same row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
@@ -898,7 +916,10 @@ way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
 list, or any machine there is one rent lists as stopped, the sum would
-be short of it and is not said: no machine in the fold is one the node
+be short of it and is not said, and "…" stands in the amount's place,
+so a sum withheld is not taken for none to say; where rent is no
+reading at all, or the sum comes to nothing, nothing stands there. No
+machine in the fold is one the node
 says is out of reach, stopped or released, so of one the last sample
 found stopped the two disagree, and which is the older word is not
 known. A rate gives way
@@ -1012,10 +1033,12 @@ and that is the place the top's Start opens, Carried the
 agents' own, since what is carried is a cell, and Budgets, Spec and
 Asked For their places' (`agents:budgets`, `agents:spec`,
 `agents:asked-for`). Machines is judged by `system status`'s own
-code over the node's machines. It and Queue are unread while the node's
-watch of its machines is away, or has said no machine yet, and Queue
-while no machine's queue is read: what a node last said is no reading
-of now. Cells is worth a look while a cell is
+code over the node's machines. It, Queue, Cells and Carried are unread
+while the node's watch of its machines is away, or has said no machine
+yet, and Queue while no machine's queue is read: what a node last said
+is no reading of now, and neither is the empty list of one that has
+yet to answer, which would say none stuck and none today. Cells is
+worth a look while a cell is
 stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry
@@ -1095,9 +1118,18 @@ watch opens as either place is made, and is let go some seconds after
 neither is; the whole's summary, made while the launcher is shut,
 never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
-machine, and where the daemon follows no node. While the launcher is
-shut the summary's Health counts neither of cadence's, so it may say
-less than the top does once Agents opens.
+machine, and where the daemon follows no node.
+
+While cadence is followed here and neither headline is in hand for no
+fault of cadence's, the two are awaited: nothing watches them, the
+launcher shut, or their watch was asked under ten seconds ago and has
+said nothing since. An ill of theirs is then not ruled out, so Health
+with no ill read says "…", never "all well": on its own head, on the
+top's row, which wears Health's own mark in `muted`, and in the fact
+the summary gives Home's drawer. An ill that is read is said and leads
+all the same. Once cadence has answered, or those ten seconds have
+passed, a headline not in hand is unread for a cause of cadence's and
+holds nothing back, as any check whose source is silent.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1106,8 +1138,7 @@ cadence itself lets that reading stand. A headline is a reading of now
 only where it says `unread` is false, its `read:<place>` came with it
 and the daemon's own clock is at or after that record's `made` and at
 or before its `until`, judged each time a place is made; otherwise it
-is no reading, so Spec says "…" and Asked For says what open work
-alone counts, or "…" where that is unread or says none. So one a hung
+is no reading, so Spec says "…" and Asked For does too. So one a hung
 cadence-spec stopped renewing, its socket still open, or one from
 before the machine slept, turns unread once its `until` has passed:
 minutes, the span cadence gives a reading with its deadlines and a
@@ -1126,7 +1157,9 @@ watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
 count back; one served ahead that the clock then passes whole ran out
-too, though no pace fell inside its span. A reading that ran out while no
+too, though no pace fell inside its span, once a pace finds the clock
+past it, which the journal is told with its two seconds. A reading that
+ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1150,17 +1183,21 @@ all that is open. It is heard as the file lands, and is unread where
 the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
-one count, "{count} with no one on it". It says an ill of either
-though the other is unread, and all with someone on them only where
-both are read and both say none.
+one count, "{count} with no one on it", and all with someone on them
+where both say none. It is read only where both are: one count alone
+would be said as the sum, short of the other, so with either unread it
+says "…". Open work's own count is still said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, and no check
-is ill, it says "…": nothing ill is then not all well. Another check
-unread holds nothing back, since its source may not be on this machine
-at all.
+Machines is unread, the node away or yet to say a machine, or cadence's
+headlines are awaited, and no check is ill, it says "…": nothing ill
+is then not all well, and the top's row wears Health's mark in
+`muted`. Another check unread holds nothing back, since its source may
+not be on this machine at all. The top's row, this head and the
+summary's fact are made by the one rule from the one reading, and say
+the same.
 
 ## Carried
 

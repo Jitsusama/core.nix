@@ -190,6 +190,17 @@ Scope {
                 provider.launcher.feltSpan(`${provider.settings.name} ${what}`, from);
         }
     }
+    // A row's `acts` with Its Cell second in its step, for a row that is
+    // one cell's: the door to the page in Agents of the cell at `address`,
+    // called `name` until its page says (Doors.qml). `verb` is the verb
+    // the row says, given where its first act may not be what Return does,
+    // which the launcher then leads the step with itself. As they are
+    // where no address is known, and in a launcher that holds no doors.
+    function withItsCell(acts, address, name, verb) {
+        const doors = (provider.launcher?.sources ?? [])
+            .find(one => one.settings?.name === "doors");
+        return doors ? doors.withCell(acts, address, name, verb) : acts;
+    }
     // Whether what it shows is still being read for the first time, as
     // Machine's daemon's first answer is, so a terminal's `launcher show`
     // asks again for its figures rather than saying the placeholder

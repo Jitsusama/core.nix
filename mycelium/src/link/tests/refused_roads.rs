@@ -443,12 +443,12 @@ async fn a_persons_run_over_a_link_nothing_proved_reads_the_persons_road_first()
 
     let both = format!(
         "{UNPROVED}ask it from the machine that made skiff, if one did, whose runs it takes; no \
-         ask of a room's lifts that nothing proved tern, and that isn't the person's to do by \
-         hand: {tells}, that skiff holds nothing that proves tern"
+         ask of a made machine's lifts that nothing proved tern, and that isn't the person's \
+         to do by hand: {tells}, that skiff holds nothing that proves tern"
     );
     let a_sessions = format!(
-        "{UNPROVED}no ask of a room's lifts that, and that isn't the person's to do by hand: \
-         {tells}, that skiff holds nothing that proves tern"
+        "{UNPROVED}no ask of a made machine's lifts that, and that isn't the person's to do \
+         by hand: {tells}, that skiff holds nothing that proves tern"
     );
     assert_eq!(
         failed,
@@ -472,8 +472,8 @@ async fn a_persons_run_over_a_link_nothing_proved_reads_the_persons_road_first()
         unmade,
         [format!(
             "{UNPROVED}ask it from the machine that made skiff, if one did, whose runs it \
-             takes; no ask of a room's lifts that nothing proved tern, and that isn't the \
-             person's to do by hand: {tells}, that skiff holds nothing that proves tern"
+             takes; no ask of a made machine's lifts that nothing proved tern, and that \
+             isn't the person's to do by hand: {tells}, that skiff holds nothing that proves tern"
         )],
         "the person's run where skiff keeps no machine that made it, which reads as where \
          it keeps one, word for word"

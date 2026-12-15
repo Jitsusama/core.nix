@@ -116,7 +116,9 @@ def test_the_launcher_finds_pis_runs_going_to_the_session_that_started_one_and_r
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Go To")
     # What a fleet says changes as its files do, not every frame.
     draws_nothing_held_still(desktop, "a fleet", "its member at work")
-    desktop.next_row()
+    # Its Cell stands between Go To and the members (modules/quickshell/tests/runs.qml),
+    # so the first member is found by name, not by one step.
+    desktop.down_to("brush")
     desktop.launcher_until(
         lambda shown: (
             (shown["selected"] or {}).get("name") == "brush"

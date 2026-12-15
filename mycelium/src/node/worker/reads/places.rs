@@ -28,10 +28,10 @@ use super::told_of;
 /// these.
 const STOOD_IN_HAND: usize = 4;
 
-/// How many of a room's [`STOOD_IN_HAND`] one hold has at once: half
+/// How many of a machine's [`STOOD_IN_HAND`] one hold has at once: half
 /// of them, so a hold that asks and asks again leaves the other two
 /// to the other holds together, and it takes two holds to keep a
-/// third from a room's word.
+/// third from a machine's word.
 const STOOD_OF_A_HOLD: usize = 2;
 
 /// The asks in hand of how one room beside's take went.
@@ -123,8 +123,8 @@ fn place(machine: &str, held: &str) -> Result<Place, Full> {
 
 /// A place for the ask the seat in `held` makes of how `machine`'s
 /// take went ([`place`]), or what that seat hears where it has none,
-/// having said so on the log: by the hold and the room, and of a
-/// room's four by the holds they are in hand for. The seat is told
+/// having said so on the log: by the hold and the machine, and of a
+/// machine's four by the holds they are in hand for. The seat is told
 /// how many and never whose.
 pub(super) fn taken(machine: &str, held: &str) -> Result<Place, String> {
     let full = match place(machine, held) {
@@ -141,7 +141,7 @@ pub(super) fn taken(machine: &str, held: &str) -> Result<Place, String> {
             format!(
                 "{STOOD_OF_A_HOLD} asks of how {machine}'s take went are with this node or \
                  wait on it already for this session's hold, as many as one hold has of a \
-                 room's {STOOD_IN_HAND}, through its worker socket: ask again once one is \
+                 machine's {STOOD_IN_HAND}, through its worker socket: ask again once one is \
                  answered"
             )
         }

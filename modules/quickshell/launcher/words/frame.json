@@ -64,6 +64,7 @@
         "cameras",
         "light",
         "firmware",
+        "cells:here",
         "machines",
         "receptors"
       ],

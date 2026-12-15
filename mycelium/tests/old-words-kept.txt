@@ -2,10 +2,10 @@
 # word as it is written there and why it stays, in the order of file
 # and word: tests/sources/old.rs counts no such word of that file.
 # «Room» stays where it is what is left under a bound: how much more
-# a machine, a disk, a line, a list, a buffer or a budget can take,
-# the width a row has left, or when a start has space. It takes no
-# plural, no article that names a machine, and «capacity» or «space»
-# could stand in its place. A reader of source can't tell
+# a machine, a disk, a handover, a line, a list, a buffer or a budget
+# can take, the width a row has left, or when a start has space. It
+# takes no plural, no article that names a machine, and «capacity» or
+# «space» could stand in its place. A reader of source can't tell
 # that sense from a machine's name, so a file is listed only once every
 # such word in it has that sense. A new line here waits on the lead's
 # yes by sha: so does the line of a head that must write an old word

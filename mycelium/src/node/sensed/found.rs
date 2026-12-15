@@ -59,13 +59,13 @@ impl Found {
 }
 
 /// Whether some sense of `records` is of `unit` or of one above it,
-/// or some ask of `rooms` or of `asking` is.
+/// or some ask of `workers` or of `asking` is.
 fn sensed(
     records: &BTreeMap<(String, String), Record>,
-    (rooms, asking): (&machines::Machines, &Asking),
+    (workers, asking): (&machines::Machines, &Asking),
     unit: &Unit,
 ) -> bool {
-    records.values().any(|record| record.senses(unit)) || rooms.sense(unit) || asking.senses(unit)
+    records.values().any(|record| record.senses(unit)) || workers.sense(unit) || asking.senses(unit)
 }
 
 /// Why a unit of the source `reads` reads isn't kept where the tray

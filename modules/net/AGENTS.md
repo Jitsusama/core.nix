@@ -145,12 +145,25 @@ the service to look at, and eero's devices stay as last read.
 Every box net and the switch's reader ask is on the home network, so
 none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
 each ureq agent begins at `sources::unproxied`, and a test fails on a
-line elsewhere in net, comments aside, that begins an agent, called or
-handed on, names a proxy, or names ureq otherwise than by a path to a type
-at its root, an error or `http`, one a line; another test holds net's
-manifest to naming ureq by its own name. A line scan can't see ureq's
-default settings reached by inference alone, as `Default::default()`
-typed by the line before. A proxy would answer in the box's place,
+line elsewhere in net, comments on a line of their own aside, that
+begins an agent, called or handed on, names a proxy, or names ureq
+otherwise than each by its own path to a type at its root, an error or
+`http`, never in a group at ureq's root, or that reads Rust but from a
+`.rs` file beside it. A second test holds net's manifest to taking ureq
+by its own name, on `LINE` with only its version free, so with
+`default-features = false` and no features, as ureq's `socks-proxy`
+brings no dependency the lock would show, and with no escape or
+multi-line string anywhere in it, comments included. A third
+holds its lock to net alone taking ureq, from crates.io, as the release,
+checksum and dependencies `READ` and its neighbours name, the ones the
+scan's lists were read against, and to none of the HTTP clients it
+lists. The scan can't see ureq's default settings reached by
+inference alone, as `Default::default()` typed by the line before, nor
+a macro a crate beside net exports; the lock test can't see a client
+its list doesn't name; and none sees a feature turned on from outside
+the manifest, as by `buildFeatures` in `package.nix`, a target the
+manifest builds from a file outside `src`, or a line led by `//` that
+a string or block comment opened before makes code. A proxy would answer in the box's place,
 while the checks judged the box at the address: the switch's status
 pages, and the TV's proof, its apps and an act sent to one. The
 switch's password, the TV's remote and HomeKit go over sockets net
@@ -385,8 +398,8 @@ They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
-`running` and `on_screen`, and `unsaid`, how many of the ids it knows
-net didn't learn either way of), `net.opened/1` and
+`running` and `on_screen`, and `unsaid`, how many of the ids in
+`apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
 act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
@@ -450,15 +463,15 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
   each id. A close of an app named by its name and found idle exits
-  `TryAgain` while the TV didn't say of another of its ids, for any
-  reason, as that one may be the app running; an open goes by the id
+  `TryAgain` while net didn't learn either way of another of its ids,
+  for any reason, as that one may be the app running; an open goes by the id
   found, and an app named by its id is that id alone. A TV refusing at
   each ask to say of one of an app's ids leaves a close of it by name
   at `TryAgain` while it's idle by another, since net can't tell whether
   it runs by the one refused. A word not found exits `TryAgain` only
   while an id it may be went unsaid, as on a TV just woken. An id net
   knows, or a name `apps.txt` lists, may be only its own ids, and waits
-  on any the TV didn't say of, for any reason, as a TV just woken may
+  on any net didn't learn either way of, for any reason, as a TV just woken may
   refuse one; a TV without the app that refuses one of its ids at each
   ask leaves it at `TryAgain` at each try, with no end, as does a TV
   slow on that id at each ask. Nothing names the id or why, so a caller

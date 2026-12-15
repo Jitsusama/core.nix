@@ -299,20 +299,23 @@ QtObject {
                 .map(stood => Reached.stoodOnAsked(stood)),
             [true, true, false, false, false, false, false, false, false]);
         // Ask's reply is the row under his Return where the answer that
-        // stands is Ask's own and the row selected is its first, which
-        // is Ask's while it asks, or one Ask answered. Each term was
+        // stands is Ask's own and the row selected is one Ask itself
+        // answered, by the asker the row names: a row another source
+        // answered, listed beside it, passed as Ask's on the mark every
+        // answered row bears (a council, 2026-12-14). The line's head is
+        // no row of Ask's, whose reply always has parts. Each term was
         // written into the launcher with no case of its own, where a
         // fault of it stayed green (a hand fault, 2026-12-14).
         const asks = { name: "ask" };
-        const first = { name: "first" };
         const reply = { asker: asks };
-        expect("Ask's reply is under his Return only as its first row or one Ask answered",
-            [[reply, first, first], [reply, { answered: true }, first],
-                [reply, { name: "beside" }, first], [reply, { answered: false }, first],
-                [{ asker: { name: "meaning" } }, first, first], [null, first, first],
-                [reply, null, first], [reply, null, null]]
-                .map(one => Reached.onAsksReply(one[0], asks, one[1], one[2])),
-            [true, true, false, false, false, false, false, false]);
+        const row = { answered: true, asker: asks };
+        expect("Ask's reply is under his Return only as a row Ask itself answered",
+            [[reply, row], [reply, { answered: true, asker: { name: "battery" } }],
+                [reply, { answered: true }], [reply, { asker: asks }],
+                [reply, { name: "head" }], [{ asker: { name: "meaning" } }, row],
+                [null, row], [reply, null]]
+                .map(one => Reached.onAsksReply(one[0], asks, one[1])),
+            [true, false, false, false, false, false, false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him
