@@ -311,10 +311,12 @@ fn two_asks_from_outside_as_the_window_turns_from_a_session_that_ended_leave_it_
     let mut opened = on_rooms_that_end_with(0);
     super::super::naming::falls_a_fourth_time(&mut opened);
     // A program asks for the gate, the very buffer it turns to: the
-    // open is that ask's now, and still all that keeps the window.
+    // open stays the turn's, asked of the node once, and is still
+    // all that keeps the window.
     let answered = asks_outside(&mut opened, "GATE01");
     let opening = Ok(Ok(Came::Opening));
     assert_eq!(answered.try_recv(), opening, "the buffer it turns to");
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn's one ask");
     // Asked next for the rooms, shown until the gate comes, it calls
     // nothing off: with no open left the window would end.
     let answered = asks_outside(&mut opened, "ROOMS1");
@@ -322,10 +324,73 @@ fn two_asks_from_outside_as_the_window_turns_from_a_session_that_ended_leave_it_
     assert_eq!(answered.try_recv(), shown, "the cell shown still");
     let turning = Some("GATE01".to_owned());
     assert_eq!(opened.window.opening, turning, "the open that keeps it");
+    // Read by the terminal before the gate came.
+    let before = Instant::now();
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
     let on = &opened.window.cell.address;
     assert_eq!(on, "GATE01", "the buffer it came to");
+    // It came by the window's own turn, which no ask took over:
+    // what he typed as it came isn't kept from it.
+    opened.pressed_at(KeyCode::Char('i'), before);
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Cell, "an i typed as it came");
+}
+
+// An ask for a cell that was opening already asked the node for it
+// again and made the open its own, so a cell his own command was
+// opening came as one no key of his had asked for.
+#[test]
+fn an_ask_from_outside_for_a_cell_his_own_key_is_opening_asks_nothing_and_leaves_it_his() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    runs(&mut opened, "e MIRROR");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what his command asked");
+    let his = ["opening The Mirror Builds", "Esc leaves it"];
+    notes(&opened, &his);
+    // His launcher asks for the same cell, by its address as a
+    // shell types one.
+    let answered = asks_outside(&mut opened, "mirror");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the cell he is opening");
+    assert_eq!(opened.asked(), [""; 0], "the node was asked for it again");
+    notes(&opened, &his);
+    // Read by the terminal before the cell came.
+    let before = Instant::now();
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    shows_the_cell(&opened, "MIRROR");
+    // His own command went there, so it comes as any cell he
+    // opens: the line says nothing of an ask, and what he typed
+    // as it came is his.
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let said = said.join(" ");
+    assert!(!said.contains("from outside"), "of his own open: {said}");
+    opened.pressed_at(KeyCode::Char('i'), before);
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Cell, "an i typed as it came");
+}
+
+#[test]
+fn a_second_ask_from_outside_for_the_cell_one_is_opening_asks_its_node_nothing_anew() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    let opening = Ok(Ok(Came::Opening));
+    let answered = asks_outside(&mut opened, "MIRROR");
+    assert_eq!(answered.try_recv(), opening, "a cell it doesn't show");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what the first asked");
+    let asked = "asked from outside";
+    let line = ["opening The Mirror Builds", asked, "Esc leaves it"];
+    notes(&opened, &line);
+    let answered = asks_outside(&mut opened, "MIRROR");
+    assert_eq!(answered.try_recv(), opening, "the cell it is opening");
+    assert_eq!(opened.asked(), [""; 0], "the node was asked for it again");
+    notes(&opened, &line);
+    // It is an ask's open still, and comes as one.
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    shows_the_cell(&opened, "MIRROR");
+    notes(&opened, &["shown from outside"]);
 }
 
 // An ask's own open goes on in that turn too, to a cell that is

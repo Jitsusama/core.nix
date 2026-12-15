@@ -117,7 +117,10 @@ isn't made. Its record says so before the ask is answered, so a caller
 that lists it next reads what it was just told. A window that still waits
 for that very cell to come to its node says `opening` too, and opens it
 then; its record says that address as `opening` for as long as it waits.
-A window asked for the
+A window asked for a cell it is opening already says `opening` and asks
+its node nothing anew, whoever began that open, and the open stays whose
+it was: a cell his own key began to open comes as his, with no word of an
+ask on its line. A window asked for the
 cell it shows while it opens another that an ask began leaves that one
 unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session

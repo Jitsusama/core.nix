@@ -223,9 +223,10 @@ fn a_turn_held_that_another_cell_takes_asks_for_its_buffer_no_more() {
     assert_eq!(opened.asked(), [""; 0], "the gate, asked for still");
 }
 
-// An ask from outside for the very buffer held asked the node for
-// it at once, and the hold asked again over that ask a second on:
-// one ask is out at a time, whoever sent it.
+// An ask from outside for the very buffer held asks the node
+// nothing, as for any cell that is opening already: the hold is
+// the turn's still and asks at its own second, so one ask is out
+// at a time and the buffer comes as the turn's.
 #[test]
 fn a_turn_held_whose_buffer_is_asked_for_from_outside_asks_for_it_once() {
     let mut opened = turning_to_the_gate();
@@ -233,10 +234,13 @@ fn a_turn_held_whose_buffer_is_asked_for_from_outside_asks_for_it_once() {
     let ended = opened.window.hear(silent).expect("it hears");
     assert_eq!(ended, None, "a silent node ended the window");
     asks_outside(&mut opened, "GATE01");
-    assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked for");
+    assert_eq!(opened.asked(), [""; 0], "asked by the ask from outside");
     let later = Instant::now() + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
-    assert_eq!(opened.asked(), [""; 0], "asked over the ask from outside");
+    assert_eq!(opened.asked(), ["join GATE01"], "the hold's own ask");
+    let later = later + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked over an ask that is out");
 }
 
 // An answer for the buffer held that comes while the hold waits
