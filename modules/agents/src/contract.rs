@@ -84,11 +84,13 @@ fn inputs_of(realm: &Value) -> Inputs {
     };
     inputs.landings.took(&records(realm, "landing"));
     inputs.sessions.took(&records(realm, "session"));
+    inputs.answered.sessions = true;
     inputs.jobs.took(&records(realm, "job"));
     inputs.networks.took(&records(realm, "network"));
     inputs.networks_read = true;
     inputs.talks.took(&records(realm, "talk"));
     inputs.carries.took(&records(realm, "carry"));
+    inputs.answered.carries = true;
     inputs.stood = realm.get("starts").map(|starts| Stood {
         stopped: starts["stopped"] == true,
         newest: Vec::new(),

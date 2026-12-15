@@ -57,6 +57,9 @@ pub enum Heard {
     Networks(Value),
     /// An answer to the node's watch of the carries it ordered.
     Carries(Value),
+    /// How the node's watch of its carries stands, as `SessionsStand`
+    /// says of its sessions'.
+    CarriesStand(Stands),
     /// Something of the node's machines or of the agents' holds, which
     /// only the mycelium's places read (measured.rs).
     Measured(crate::measured::Told),
@@ -191,6 +194,7 @@ impl Heard {
             | Self::Teams(_)
             | Self::Networks(_)
             | Self::Carries(_)
+            | Self::CarriesStand(_)
             | Self::Measured(_) => Whose::Fleets,
             Self::ToDos(_)
             | Self::Windows(_)
@@ -400,18 +404,23 @@ impl Inputs {
     /// are taken first, so the words that join each and until when each was
     /// in reach (ride.rs's `reached_still`) are kept of what it says now:
     /// one it marks out of reach is stamped no later than it was last
-    /// heard in reach.
+    /// heard in reach. An answer that says its records makes the list a
+    /// reading of now, which Health's Cells waits for (health.rs).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
+        let read = says_records(answer) && took(&mut self.answered.sessions, true);
         let moved = self.sessions.took_moving(answer);
         let heard = || self.sessions.records().map(|(_, one)| Session(one));
         self.joined = crate::joels::joined_still(&self.joined, heard());
         self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
         let placed = self.shut_placed(paths);
-        self.saw_landings(answer, paths) || moved || placed
+        self.saw_landings(answer, paths) || moved || placed || read
     }
 
     /// Takes how the node's watch of its sessions stands at `ms`, the
-    /// wall's milliseconds, moving no row. As it goes away, each session
+    /// wall's milliseconds, moving no session's row: as it goes away the
+    /// list held is its last and no reading of now, which Health's Cells
+    /// says, so the rows are made again for that alone, once. As it goes
+    /// away, each session
     /// elsewhere the node last said in reach is stamped in reach until
     /// now (ride.rs's `reached_still`), as the shell stamps as its node
     /// falls silent (Sessions.qml's `reachedUntilNow`): the node's last
@@ -424,8 +433,25 @@ impl Inputs {
         if matches!(stood, Stands::Away(_)) {
             let heard = self.sessions.records().map(|(_, one)| Session(one));
             self.reached = crate::ride::reached_still(&self.reached, heard, ms);
+            return took(&mut self.answered.sessions, false);
         }
         false
+    }
+
+    /// Takes the node's answer of its carries, saying whether a row may
+    /// have moved by it. The list is read once its records are said and
+    /// until its watch goes away, as the sessions' is, for Health's
+    /// Carried: an answer of none moves no record and is a reading all
+    /// the same.
+    fn hear_carries(&mut self, answer: &Value) -> bool {
+        let read = says_records(answer) && took(&mut self.answered.carries, true);
+        !self.carries.took(answer).is_empty() || read
+    }
+
+    /// Takes how the node's watch of its carries stands: as it goes away
+    /// the list held is its last and no reading of now, said once.
+    fn carries_stand(&mut self, stood: &Stands) -> bool {
+        matches!(stood, Stands::Away(_)) && took(&mut self.answered.carries, false)
     }
 
     /// Takes what a source said into the part of the inputs it changes,
@@ -449,13 +475,13 @@ impl Inputs {
             Heard::Talks(answer) => return watched(&mut self.talks, &answer),
             Heard::Teams(answer) => return watched(&mut self.teams, &answer),
             Heard::Networks(answer) => {
-                // Only an answer that says its records, as a watch's
-                // first does: one that says none of them tells nothing
-                // of whether there are any.
-                self.networks_read |= answer.get("records").is_some_and(Value::is_array);
+                // One that says no records tells nothing of whether
+                // there are any.
+                self.networks_read |= says_records(&answer);
                 return watched(&mut self.networks, &answer);
             }
-            Heard::Carries(answer) => return watched(&mut self.carries, &answer),
+            Heard::Carries(answer) => return self.hear_carries(&answer),
+            Heard::CarriesStand(stood) => return self.carries_stand(&stood),
             Heard::Measured(told) => {
                 self.measured.hear(told, Instant::now());
                 return false;
@@ -729,6 +755,13 @@ impl Inputs {
     }
 }
 
+/// Whether a watch's `answer` says its records, as its first does and
+/// one of what moved since doesn't: only such a one says what the list
+/// holds, an empty one too.
+fn says_records(answer: &Value) -> bool {
+    answer.get("records").is_some_and(Value::is_array)
+}
+
 /// Holds `now` in place of what `held` was, saying whether it reads
 /// otherwise.
 fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
@@ -841,8 +874,13 @@ pub(crate) mod tests {
         inputs.hear_sessions(&far("running", json!({"addresses": ["FAR"]})), &paths, noon);
         let away = || Stands::Away("ended: the daemon hung up".to_owned());
         assert!(
-            !inputs.sessions_stand(&away(), noon + 20_000),
-            "no row moves as the node goes away"
+            inputs.answered.sessions && inputs.sessions_stand(&away(), noon + 20_000),
+            "read once its records were said, the list is no reading of now as the node \
+             goes away, so the rows are made again for Health's Cells"
+        );
+        assert!(
+            !inputs.answered.sessions && !inputs.sessions_stand(&away(), noon + 20_000),
+            "once: still away, nothing moves"
         );
         // Heard as the loop hears it, so the clock it weighs by is the stamp's.
         let at = (Instant::now(), noon + 40_000);
@@ -1295,6 +1333,61 @@ pub(crate) mod tests {
         );
         inputs.hear(Heard::Networks(json!({"changed": []})), &paths);
         assert!(inputs.networks_read, "and once read they stay read");
+    }
+
+    // Health says none stuck and none today only of a list its own
+    // watch has answered (health.rs): an empty list held is as much a
+    // watch not yet heard, or one whose node has gone.
+    #[test]
+    fn a_list_is_read_once_its_watch_says_its_records_and_until_that_watch_goes_away() {
+        let paths = paths_in(Path::new("/nonexistent/agents-lists-read"));
+        let mut inputs = Inputs::default();
+        let away = || Stands::Away("ended: the daemon hung up".to_owned());
+        let none = || json!({"records": []});
+        let moved = Heard::Carries(json!({"changed": []}));
+        assert!(
+            !inputs.hear(moved, &paths) && !inputs.answered.carries,
+            "an answer that says no records tells nothing of the list"
+        );
+        assert!(
+            inputs.hear(Heard::Carries(none()), &paths) && inputs.answered.carries,
+            "an answer of no carry is a reading, and the rows are made again for it \
+             though no record moved"
+        );
+        assert!(
+            !inputs.hear(Heard::Carries(none()), &paths)
+                && !inputs.hear(Heard::CarriesStand(Stands::Answers), &paths)
+                && inputs.answered.carries,
+            "said again, or its watch answering, nothing moves"
+        );
+        assert!(
+            inputs.hear(Heard::CarriesStand(away()), &paths) && !inputs.answered.carries,
+            "its watch away, the list held is its last and no reading of now"
+        );
+        assert!(
+            !inputs.hear(Heard::CarriesStand(away()), &paths),
+            "told once"
+        );
+        assert!(
+            inputs.hear(Heard::Carries(none()), &paths) && inputs.answered.carries,
+            "and its next records are a reading again"
+        );
+        assert!(!inputs.answered.sessions, "each list by its own watch");
+        inputs.hear(Heard::Sessions(json!({"changed": []})), &paths);
+        assert!(
+            !inputs.answered.sessions,
+            "the sessions' the same: no records, no reading"
+        );
+        assert!(
+            inputs.hear(Heard::Sessions(none()), &paths) && inputs.answered.sessions,
+            "read once its records are said, an empty list too"
+        );
+        assert!(
+            inputs.hear(Heard::SessionsStand(away()), &paths)
+                && !inputs.answered.sessions
+                && inputs.answered.carries,
+            "and unread as its own watch goes away, whatever the carries' does"
+        );
     }
 
     // The floor between makings holds what the fleet says of itself
