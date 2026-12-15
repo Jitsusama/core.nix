@@ -17,14 +17,17 @@ use super::*;
 enum Does {
     /// Answers this, under the ask's id.
     Says(Value),
-    /// Hangs up with no answer.
+    /// Hangs up with no answer, and listens on.
     HangsUp,
+    /// Ends as it takes the ask: no answer, and its socket listens
+    /// no more.
+    Ends,
     /// Keeps the connection and says nothing.
     SaysNothing,
     /// Says these bytes, whatever they are, and keeps the connection.
     SaysRaw(Vec<u8>),
-    /// Waits this long and hangs up with no answer.
-    HangsUpAfter(Duration),
+    /// Waits this long and ends with no answer.
+    EndsAfter(Duration),
 }
 
 /// A folder of windows' sockets, a case's own: the name is this
@@ -65,6 +68,9 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                     writeln!(stream, "{said}").expect("its answer is written");
                 }
                 Does::HangsUp => {}
+                // Its listener goes with the thread, the name it was
+                // bound at left behind, as a window's that ended is.
+                Does::Ends => return,
                 Does::SaysNothing => kept.push(stream),
                 Does::SaysRaw(said) => {
                     // A show that gave it up is written no more.
@@ -72,7 +78,10 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                     kept.push(stream);
                 }
                 // The wait is the case's own, which it names.
-                Does::HangsUpAfter(wait) => thread::sleep(*wait),
+                Does::EndsAfter(wait) => {
+                    thread::sleep(*wait);
+                    return;
+                }
             }
         }
     });
@@ -253,9 +262,9 @@ fn a_window_whose_socket_is_gone_is_passed_over() {
 }
 
 #[test]
-fn a_window_that_hangs_up_unanswered_is_passed_over() {
-    let sockets = sockets("hangs-up");
-    let _first = window(&sockets, 11, Does::HangsUp);
+fn a_window_that_ended_as_it_took_the_show_is_passed_over() {
+    let sockets = sockets("ends");
+    let _first = window(&sockets, 11, Does::Ends);
     let _second = window(&sockets, 12, took(12));
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
 
@@ -270,9 +279,31 @@ fn a_window_that_hangs_up_unanswered_is_passed_over() {
 }
 
 #[test]
+fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried() {
+    let sockets = sockets("hangs-up");
+    let _first = window(&sockets, 11, Does::HangsUp);
+    let second = window(&sockets, 12, took(12));
+    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
+    let asked = json!({"ask": "show", "address": "K7QF2M"});
+
+    let (said, of) = passing(&sockets, &windows, &asked, WAITS, &|_, _| true);
+
+    assert_eq!(code_of(&said), "no-answer", "{said}");
+    assert!(
+        words_of(&said).contains("window:11 took the show of K7QF2M and hung up"),
+        "{said}"
+    );
+    assert_eq!(of, Some(11), "the window asked is the one that took it");
+    assert!(
+        second.try_recv().is_err(),
+        "another window was asked, though the first runs on and may yet show the cell"
+    );
+}
+
+#[test]
 fn with_every_window_gone_a_show_is_refused() {
     let sockets = sockets("every-gone");
-    let _first = window(&sockets, 11, Does::HangsUp);
+    let _first = window(&sockets, 11, Does::Ends);
 
     let said = shown(
         &sockets,
@@ -536,7 +567,7 @@ fn every_window_tried_shares_the_one_wait() {
     // A second and a second and a half: far enough apart that a
     // busy host doesn't close the gap, and a wait for each window
     // would run a second past the bound.
-    let _first = window(&sockets, 11, Does::HangsUpAfter(Duration::from_secs(1)));
+    let _first = window(&sockets, 11, Does::EndsAfter(Duration::from_secs(1)));
     let _second = window(&sockets, 12, Does::SaysNothing);
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
