@@ -309,6 +309,9 @@ else
 fi
 [[ -z "$typed_to" ]] || say "by $typed_to of $typed_at the person typed in a day to: $typed_names"
 moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
+# Of those read back by a file: how many brought their scratch, of how
+# many the file said nothing of one, and the paths that stayed behind.
+came=0 unsaid=0 behind=0
 # How long the node keeps the turn of two machines for a carry it
 # never sees end: its own `TURN_HELD` (src/node/asks_carry.rs), which
 # it says in no list, so it is held here a second time (RETRIES.md)
@@ -320,6 +323,14 @@ closes() {
 	local remain one
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
+	# Said apart, so that a reader of the end alone doesn't take every
+	# session moved to mean that nothing of theirs is left on $from.
+	if ((by_file > 0)); then
+		one="$behind paths"
+		((behind != 1)) || one="1 path"
+		say "of their scratch: that of $came came, of $unsaid its arrival's file says nothing," \
+			"and $one stayed on $from"
+	fi
 	remain=$(listed sessions 2>/dev/null)
 	if [[ -n "$remain" ]]; then
 		remain=$(jq -r --arg from "$from" \
@@ -610,14 +621,24 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 	# machine left with its why, so that whatever stops that machine
 	# reads here what it would take with it.
 	case "${brought[0]-}" in
-	laid) say "of $address's scratch ${brought[1]} came to $to" ;;
-	unsaid) say "of $address's scratch its arrival's file says nothing" ;;
+	laid)
+		came=$((came + 1))
+		say "of $address's scratch ${brought[1]} came to $to"
+		;;
+	unsaid)
+		unsaid=$((unsaid + 1))
+		say "of $address's scratch its arrival's file says nothing"
+		;;
 	*) ;;
 	esac
 	for stayed in "${brought[@]:2}"; do
 		case "$stayed" in
-		stayed"$tab"*) say "of $address's scratch, stayed on $from: ${stayed#*"$tab"}" ;;
+		stayed"$tab"*)
+			behind=$((behind + 1))
+			say "of $address's scratch, stayed on $from: ${stayed#*"$tab"}"
+			;;
 		more"$tab"*)
+			behind=$((behind + ${stayed#*"$tab"}))
 			say "of $address's scratch, stayed on $from and not named:" \
 				"${stayed#*"$tab"} more"
 			;;

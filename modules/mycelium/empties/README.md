@@ -44,9 +44,12 @@ the session landed, or says in a way that doesn't read, stops the run at 1
 as a carry not read back does; a file that says nothing of a scratch is
 said so, and the move stands. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
-file apart from those read back by the list alone. A list of the node's
-that can't be read, or that it answers with no list in it, ends the run at
-69, and the count is said there too.
+file apart from those read back by the list alone, and of those read
+back by a file how many brought their scratch, of how many the file
+says nothing of one, and how many paths stayed on the machine left, so
+that every session moved isn't read as nothing of theirs left there. A
+list of the node's that can't be read, or that it answers with no list
+in it, ends the run at 69, and the count is said there too.
 
 ## What It Never Does
 
