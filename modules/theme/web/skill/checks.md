@@ -381,7 +381,8 @@ does.
   `<details>` and each button that expands what it controls, measures every
   box in `main` before and after, and closes it again, reading each time
   only once the page lies still. Only what's below it in its own column
-  may move, and only down.
+  may move, and only down. A fold still moving a second after it opens
+  or closes is named for that: nothing it moves can be read.
 
 ## Still Water
 

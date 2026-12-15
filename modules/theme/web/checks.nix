@@ -159,7 +159,9 @@ onLinux {
   # is cut or spills from its box, with a guide's wrapping row of one-line
   # links of 1 December 2026 as its first case. Its last cases hold its
   # folds: one under a tall fold slow to close is read once the page
-  # lies still and answers nothing, and one that widens is still named.
+  # lies still and answers nothing, in a tab given no frames as well;
+  # one that widens or moves there is still named; and one still
+  # closing a second on is named for that.
   layout-probe-names-a-squeeze-that-wraps =
     probed "layout-probe-names-a-squeeze-that-wraps" ./layout-test.py
       {

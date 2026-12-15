@@ -249,36 +249,7 @@
   // button that expands what it controls, is opened in turn, every box in
   // <main> measured before and after, and closed again. Above it nothing
   // moves; beside it nothing resizes or moves; below it things only move
-  // down; what holds it may grow taller but never wider. It waits for the
-  // motion of an opening or a closing to settle, a second at most: for the
-  // animations the page lists, and then until the page's own part and every
-  // fold in it lie the same three frames running. A fold's own growing is
-  // in no list a page can read, and a fold read while a tall one before it
-  // was still closing was said to move, on 15 December 2026.
-  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
-  const lie = () =>
-    [main, ...main.querySelectorAll("details")]
-      .map((element) => laid(element))
-      .map((box) => `${box.top} ${box.height}`)
-      .join(" ");
-  const settled = async () => {
-    const ends = performance.now() + 1000;
-    await Promise.race([
-      Promise.all(page.getAnimations().map((motion) => motion.finished.catch(() => null))),
-      new Promise((done) => setTimeout(done, 1000)),
-    ]);
-    const seen = [lie()];
-    const still = async () => {
-      await frame();
-      seen.push(lie());
-      const alike = seen.slice(-4);
-      const rests = alike.length === 4 && alike.every((one) => one === alike[0]);
-      if (!rests && performance.now() < ends) {
-        await still();
-      }
-    };
-    await still();
-  };
+  // down; what holds it may grow taller but never wider.
   const boxes = [...main.querySelectorAll("*")]
     .filter(
       (element) => shown(element) && element.closest("svg, dialog") === null && !inline(element),
@@ -289,6 +260,44 @@
   ]
     .filter(shown)
     .slice(0, 24);
+  // It waits for the motion of an opening or a closing to settle: for the
+  // animations the page lists, a second at most, and then until the page's
+  // own part, every <details> in it and what each button opens lie the same
+  // four readings running, which it says it found or didn't. A fold's own
+  // growing is in no list a page can read, and a fold read while a tall one
+  // before it was still closing was said to move, on 15 December 2026. A
+  // tab that isn't drawn is given no frames, so a reading comes on a timer
+  // too and the wait always ends. Motion that begins late, as after a
+  // delay, reads as rest: the second opening of each fold is what meets it.
+  const frame = () =>
+    new Promise((done) => {
+      requestAnimationFrame(() => done());
+      setTimeout(done, 50);
+    });
+  const moving = [
+    main,
+    ...main.querySelectorAll("details"),
+    ...folds.map((fold) => page.getElementById(fold.getAttribute("aria-controls") ?? "")),
+  ].filter((element) => element !== null);
+  const lie = () =>
+    moving
+      .map((element) => laid(element))
+      .map((box) => `${box.left} ${box.top} ${box.width} ${box.height}`)
+      .join(" ");
+  const settled = async () => {
+    const ends = performance.now() + 1000;
+    await Promise.race([
+      Promise.all(page.getAnimations().map((motion) => motion.finished.catch(() => null))),
+      new Promise((done) => setTimeout(done, 1000)),
+    ]);
+    const seen = [lie()];
+    const rests = () => seen.length > 3 && seen.slice(-4).every((one) => one === seen.at(-1));
+    while (!rests() && (seen.length < 4 || performance.now() < ends)) {
+      await frame();
+      seen.push(lie());
+    }
+    return rests();
+  };
   // Three pixels of slack, since a fold closing leaves a pixel or two of its
   // motion behind, which no reader sees.
   const moved = (before, after) =>
@@ -315,7 +324,7 @@
     } else {
       fold.click();
     }
-    await settled();
+    const opens = await settled();
     const grown = opened === null || !shown(opened) ? null : laid(opened);
     const from = grown?.top;
     // Whether a box stood above the fold, or level with its top beside it.
@@ -367,7 +376,12 @@
       return sides.some((side) => side !== "top") || (sides.length > 0 && neighbour);
     });
     close(fold, dialogs);
-    await settled();
+    const closes = await settled();
+    // Read while the page still moved, a fold's boxes say nothing true, so
+    // the fold is named for that and for nothing it seemed to move.
+    if (!(opens && closes)) {
+      return { unread: opens ? "closes" : "opens" };
+    }
     return culprit === undefined ? null : { culprit, opened };
   };
   // A box that settles late (a part kept unrendered off screen, a font)
@@ -377,8 +391,13 @@
   await folds.reduce(async (before, fold) => {
     await before;
     const seen = (await trial(fold)) && (await trial(fold));
-    if (seen !== null) {
-      const asks = fold.querySelector(":scope > summary") ?? fold;
+    const asks = fold.querySelector(":scope > summary") ?? fold;
+    if (seen?.unread !== undefined) {
+      reflows.push(
+        `the page still moves a second after "${quoted(asks)}" ${seen.unread}, ` +
+          "so what opening it moves went unread: let it settle within a second",
+      );
+    } else if (seen !== null) {
       const what =
         seen.culprit === seen.opened ? "widens or moves it" : `moves "${quoted(seen.culprit)}"`;
       reflows.push(
