@@ -11,8 +11,9 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   them, as its maker's own ask is read. Every other ask is
   refused, naming the session that asked, the session asked for
   and this machine, and saying whether the node saw that session
-  begin in no hold, the book says another asked that start, or it
-  keeps no word of who did; no reader runs.
+  begin in no hold, reads it as a host's conversation, keeps more
+  than one session in its hold, the book says another asked that
+  start, or it keeps no word of who did; no reader runs.
 - `carried.rs`: a follow that stands, held to its session's own
   machine. Once the node has said `Quiet` such a follow asks the
   record whether its session runs on another machine now, by the

@@ -83,23 +83,33 @@ impl<S: Store> Shared<S> {
     /// ([`crate::node::starts::Starts::began_as_by`]), held as a
     /// pair: an id alone is another machine's word, and the book
     /// keeps the machine that relayed a start beside the session
-    /// that machine's node proved asked it. That record is kept only
-    /// where sessions run as another account than this node, so
-    /// on any other machine no session is read to a far one.
+    /// that machine's node proved asked it. The book says who
+    /// started a hold, never which session in it that start began,
+    /// so a hold the record gives more than one session, and a
+    /// conversation a host runs, which no start began, are read to
+    /// no session. That record is kept only where sessions run as
+    /// another account than this node, so on any other machine no
+    /// session is read to another.
     ///
     /// # Errors
     ///
-    /// That this node saw `session` begin in no hold; that its
-    /// book of starts says another asked the start of that hold
-    /// ([`Began::ByAnother`]); or that the book keeps no word of
-    /// who did ([`Began::NotKnown`]). Each names the session that
-    /// asks, the session asked for and this machine, and ends on
-    /// whose quest to ask.
+    /// That this node saw `session` begin in no hold; that it
+    /// reads it as a host's conversation; that it keeps more than
+    /// one session in that hold; that its book of starts says
+    /// another asked the start of that hold ([`Began::ByAnother`]);
+    /// or that the book keeps no word of who did
+    /// ([`Began::NotKnown`]). Each names the session that asks,
+    /// the session asked for and this machine, and ends on whose
+    /// quest to ask.
     fn asked_the_start_of(&self, asking: (&str, &str), session: &str) -> Result<(), String> {
         let (from, asker) = asking;
         let here = self.machine.as_str();
         let why = match self.in_holds.hold_of(session) {
             None => "node saw it begin in no hold",
+            Some((_, true)) => "node reads it as a host's conversation, which no start began",
+            Some((held, _)) if !self.in_holds.sits_alone(session, &held) => {
+                "node keeps more than one session in its hold, begun by one start"
+            }
             Some((held, _)) => match self.starts.began_as_by((Some(from), asker), (here, &held)) {
                 Began::ByIt => return Ok(()),
                 Began::ByAnother => "book of starts says another asked its start",
