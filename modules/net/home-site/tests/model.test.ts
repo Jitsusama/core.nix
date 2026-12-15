@@ -137,6 +137,21 @@ it("lists the consoles away the one last on first, and any never seen on after",
     read.places.map((each) => each.id),
     [HALL, LIVING, DECK, "old", "never"],
   );
+  // Two last on at once, or never, stood in the order the watch heard them, so a reload
+  // turned them about: they go by name, then by id where the name is one.
+  const tied = [
+    { ...away("b", null), name: "Alpha" },
+    { ...away("a", null), name: "Beta" },
+    away("d", 9),
+    away("c", 9),
+  ];
+  for (const heard of [tied, [...tied].reverse()]) {
+    assert.deepEqual(
+      house([], heard).places.map((each) => each.id),
+      ["c", "d", "b", "a"],
+      `ties stood as heard: ${heard.map((each) => each["id"]).join()}`,
+    );
+  }
 });
 
 it("keeps a console the devices hold on, and drops one away it can't name", () => {
