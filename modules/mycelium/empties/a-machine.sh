@@ -423,6 +423,15 @@ unread() {
 	left+=("$1 ($2): not asked, the list of $3 wasn't read")
 	unlisted=1
 }
+# One judged again a moment before its giving or its asking and fit
+# no longer: gone from the machine left, or as its judging says.
+fit_no_more() {
+	if [[ "$3" == gone ]]; then
+		pass "$1" "$2" "it no longer stands on $from by the list"
+	else
+		judged_out "$1" "$2" "${3%%"$tab"*}" "${3#*"$tab"}, $4"
+	fi
+}
 # How many times it goes round at the most, a minute apart, and the
 # second after which it begins no more (RETRIES.md); how many sessions
 # a time round left that a minute may free, whether the landing
@@ -483,13 +492,8 @@ while :; do
 			unread "$address" "$quest" sessions
 			break
 			;;
-		gone)
-			pass "$address" "$quest" "it no longer stands on $from by the list"
-			continue
-			;;
 		*)
-			judged_out "$address" "$quest" "${again%%"$tab"*}" \
-				"${again#*"$tab"}, read again before its asking"
+			fit_no_more "$address" "$quest" "$again" "read again before its asking"
 			continue
 			;;
 		esac
@@ -555,13 +559,8 @@ while :; do
 			unread "$address" "$quest" sessions
 			break
 			;;
-		gone)
-			pass "$address" "$quest" "it no longer stands on $from by the list"
-			continue
-			;;
 		*)
-			judged_out "$address" "$quest" "${again%%"$tab"*}" \
-				"${again#*"$tab"}, read again once its quest was given"
+			fit_no_more "$address" "$quest" "$again" "read again once its quest was given"
 			continue
 			;;
 		esac
