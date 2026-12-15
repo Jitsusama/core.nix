@@ -87,9 +87,13 @@ function valueNode(value: Value, shown: Shown): string {
   );
 }
 
-/** A control: its mark, its name, where it stands and what it takes, opened to its values. */
+/**
+ * A control: its mark, its name, where it stands and what it takes, opened to its values. Once
+ * open, the value marked below says where it stands, so its own line leaves that out.
+ */
 function controlNode(each: Control, shown: Shown): string {
-  const standing = each.standing === undefined ? "" : named(each.standing);
+  const open = shown.path.includes(each.id);
+  const standing = each.standing === undefined || open ? "" : named(each.standing);
   return node(
     {
       id: each.id,
@@ -135,7 +139,10 @@ function readFact(place: Place): Fact | undefined {
   return is.readAt === undefined || silent ? undefined : ["Read", `from ${by}`];
 }
 
-/** What a device says under its controls. */
+/**
+ * What a device says under its controls. How many apps a TV has, its Apps control says, and a
+ * TV not answering offers none to count, so no fact says it again.
+ */
 function placeFacts(place: Place): string {
   const { is } = place;
   const address = place.addresses[0];
@@ -145,9 +152,7 @@ function placeFacts(place: Place): string {
       is.humidity === undefined ? undefined : ["Humidity", `${Math.round(is.humidity)}\u00a0%`];
     return facts([humidity, ...is.sensors.map(sensorFact), at, readFact(place)]);
   }
-  const apps: Fact | undefined =
-    is.apps.length === 0 ? undefined : ["Apps", `${is.apps.length} it has`];
-  return facts([apps, at, readFact(place)]);
+  return facts([at, readFact(place)]);
 }
 
 /** The way from a device to its entry on the network page, wearing its key. */
