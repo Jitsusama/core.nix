@@ -1,4 +1,5 @@
 .pragma library
+.import "SessionStarts.js" as SessionStarts
 
 // How a listing of what is held on this machine ended, as Sessions.qml
 // reads one before it begins a session beside what may be held already
@@ -19,4 +20,14 @@ function unlisted(listed, ended) {
     }
     return typeof ended === "number" && ended !== 0
         ? `the listing of what is held here failed, ending ${ended}` : "";
+}
+
+// Whether the listing that printed `listed` names the hold `hold`, by
+// the id the node answered a start with: a session begun in it whose
+// pi hasn't said it runs has ended once a listing that told names it
+// no more (Sessions.qml's endsLooked). Read by the hold's own id, since
+// what its command names moves on as its pi does.
+function names(listed, hold) {
+    return String(listed ?? "").split("\n")
+        .some(line => SessionStarts.recordOf(line)?.id === hold);
 }
