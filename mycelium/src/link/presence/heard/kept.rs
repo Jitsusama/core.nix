@@ -11,8 +11,8 @@ use crate::link::presence::heard::names;
 use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
 use crate::share::exchange::Exchange;
-use crate::store::Store;
-use crate::{listed, store};
+use crate::store::{Reading, Store};
+use crate::{listed, mesh, store};
 use serde_json::Value;
 use std::io;
 
@@ -32,7 +32,7 @@ impl<S: Store> End<S> {
             return;
         }
         self.unproven.remove(session);
-        let started_by = self.starter_kept(held.as_deref(), started_by);
+        let started_by = self.starter_kept(session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         let put = self.keep_presence(session, body, leases);
         (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
@@ -128,28 +128,33 @@ impl<S: Store> End<S> {
         frame
     }
 
-    /// The starter `by` the other end said of its hold `held`, where
-    /// this end keeps it: none where it said none, of a session in no
-    /// hold, or by a word that is no address, since a starter means
-    /// something only for a hold and only an address is a cell's. A
-    /// worker's node is whoever runs on the
-    /// machine lent, so its word is no book's: it is kept only of an
-    /// address this machine's rows show on no machine but that one
-    /// ([`usable::Known::shown_off`]). So a worker speaks for its own
-    /// sessions, and for a cell nothing here has heard of yet, and
-    /// never names a session of this machine's or of another's, which
-    /// would be told of a lane it never started. Until 11 December
-    /// 2026 none of a worker's word was kept, and a lane one of its
-    /// sessions sprouted read here as started by nobody. One not kept
-    /// is said once while the link stands, with the address. It is
-    /// judged as the presence is heard and not again until the other
-    /// end says that presence anew, so a starter kept while no row
-    /// showed its address stays after another machine comes to show
-    /// it. The rows are read only for a worker's word of a hold that
-    /// is an address, since each presence kept moves them and the
-    /// next ask reads them anew.
+    /// The starter `by` the other end said of `session` in its hold
+    /// `held`, where this end keeps it: none where it said none, of a
+    /// session in no hold, or by a word that is no address, since a
+    /// starter means something only for a hold and only an address is
+    /// a cell's. A worker's node is whoever runs on the machine lent,
+    /// so its word is no book's: it is kept only of an address this
+    /// machine's rows show on no machine but that one
+    /// ([`usable::Known::shown_off`]), or of the one the row kept
+    /// here of that session through that machine names already
+    /// ([`names_already`]). So a worker speaks for its own sessions,
+    /// and for a cell nothing here has heard of yet, and never names
+    /// a session of this machine's or of another's, which would be
+    /// told of a lane it never started; and a cell carried to another
+    /// machine stays the starter of each lane it left, since keeping
+    /// again a word kept already gives the worker none it lacked. One
+    /// not kept is said once while the link stands, with the address.
+    /// It is judged as the presence is heard and not again until the
+    /// other end says that presence anew. A lane first said after its
+    /// starter came to show elsewhere reads as started by nobody, and
+    /// so does one whose row went in between: its end carried out, or
+    /// its worker's node gone longer than a session it leaves unnamed
+    /// is held. The rows are read only for a worker's word of a hold
+    /// that is an address, since each presence kept moves them and
+    /// the next ask reads them anew.
     pub(in crate::link) fn starter_kept(
         &mut self,
+        session: &str,
         held: Option<&str>,
         by: Option<String>,
     ) -> Option<String> {
@@ -157,8 +162,10 @@ impl<S: Store> End<S> {
         if !self.hears_a_worker() {
             return Some(by);
         }
-        let known = usable::known(&self.store.reading(), now());
-        if !known.shown_off(&by, &self.other) {
+        let reading = self.store.reading();
+        let known = usable::known(&reading, now());
+        if !known.shown_off(&by, &self.other) || names_already(&reading, session, &self.other, &by)
+        {
             return Some(by);
         }
         let before = self.starters_unkept;
@@ -468,6 +475,26 @@ fn gone_for<'held>(
         return None;
     }
     Some((whose, easing::seen_out_of_reach(&held.body, now)?))
+}
+
+/// Whether the presence `reading` holds of `session`, kept through
+/// `machine`, names `by` as the session's starter, in whatever case,
+/// as every address is compared. A row speaks for the one session it
+/// is of and the one machine that carries it: another machine's is
+/// that machine's word, and another session's names its own starter.
+/// A row is marked as a machine's by a link with that machine alone
+/// ([`End::keep_presence`]), a stub it tells of another's session
+/// too, and the starter in it is one this judge kept; so the row
+/// says nothing a third machine said, and what else writes one runs
+/// as this store's account on this machine. The hold is not asked
+/// after, since a worker says that id as it likes and the row is
+/// one whichever it says.
+fn names_already(reading: &Reading, session: &str, machine: &str, by: &str) -> bool {
+    (reading.presences.iter())
+        .filter(|presence| presence.session == session)
+        .filter(|presence| presence.elsewhere.as_deref() == Some(machine))
+        .filter_map(|presence| presence.body.get(mesh::STARTED_BY_AS)?.as_str())
+        .any(|kept| kept.eq_ignore_ascii_case(by))
 }
 
 /// Whether `refused`, a refusal of [`Store::put_presence`], says the

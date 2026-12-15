@@ -89,7 +89,7 @@ impl<S: Store> End<S> {
             held_before,
             returning,
         };
-        let started_by = self.starter_kept(held.as_deref(), started_by);
+        let started_by = self.starter_kept(&session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         // One held back for another reason owes no proof an earlier
         // word of its session did.
