@@ -232,7 +232,8 @@ fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
 // went silent with no line of which disk. The step says the
 // heartbeat's measure as it goes, at its own measure and at a
 // pacer's beat alike: of the disk beside it, again as it comes to
-// ask that very disk, and not of one a pacer's beats have named.
+// ask that very disk, and of one a pacer's beats have named too,
+// whose line says nothing of a step held beside the disk.
 #[test]
 fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() {
     let (_home, guard) = of_two_disks();
@@ -273,14 +274,14 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
             Some(unanswered("4 s", "it too: until it answers")),
             [(false, None), (true, Some(unanswered("4 s", beside)))],
             [0, 1],
-            None
+            Some(unanswered("30 s", beside))
         ),
         "a step that went out with nobody else out said a line; or one that went out \
          behind the heartbeat's thread, at its own measure or a pacer's beat, didn't \
          say which disk that thread waits on and which it asks, and again as it came \
          to ask that very disk; or a pacer's beat measured a disk the heartbeat's \
-         thread is out on; or the step warned of a measure a pacer's second beat had \
-         named"
+         thread is out on; or the step said nothing of a measure a pacer's second \
+         beat had named"
     );
 }
 
@@ -292,21 +293,31 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
 #[test]
 fn the_heartbeats_thread_keeps_nothing_while_the_step_is_out() {
     let (home, mut guard) = of_two_disks();
-    let (processes, kept) = (
-        home.path().join("proc"),
-        home.path().join("state/swap.json"),
-    );
+    let (processes, state) = (home.path().join("proc"), home.path().join("state"));
     std::fs::create_dir_all(&processes).unwrap();
     let swapped = "SwapTotal: 2048 kB\nSwapFree: 1024 kB\n";
     std::fs::write(processes.join("meminfo"), swapped).unwrap();
+    // Every file the guard's state holds, whichever keeper's: swap's
+    // is the one with something to keep at any beat, a day's least
+    // having no reading of a beat that asked no disk.
+    let kept = || -> Vec<_> {
+        let files = std::fs::read_dir(&state).into_iter().flatten();
+        let mut files: Vec<_> = files
+            .filter_map(|file| Some(file.ok()?.file_name()))
+            .collect();
+        files.sort();
+        files
+    };
+    let before = kept();
     stepped_through_a_beat(home.path(), &mut guard, measures_one);
-    let within = kept.exists();
+    let within = kept();
     guard.beats()();
     assert_eq!(
-        (within, kept.exists()),
-        (false, true),
-        "the heartbeat's thread kept swap's most at a beat made while the step was \
-         out on a measure, or kept none at a beat made once it had answered"
+        (within == before, kept().contains(&crate::swap::FILE.into())),
+        (true, true),
+        "the heartbeat's thread wrote into the guard's state at a beat made while \
+         the step was out on a measure, which left {within:?} there; or kept no \
+         swap's most at a beat made once it had answered"
     );
 }
 

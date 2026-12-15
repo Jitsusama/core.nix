@@ -24,12 +24,14 @@ pub(in crate::daemon) enum By {
 const MET: f64 = 1.0;
 
 /// How far the step has said that it went out behind a measure of
-/// the heartbeat's thread: nothing yet, that the two met, that the
-/// disk hasn't answered, or that the step now asks that very disk.
+/// the heartbeat's thread: nothing yet, that the two met, that they
+/// met on that very disk, that the disk hasn't answered, or that
+/// the step now asks the disk that hasn't.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Followed {
     Unsaid,
     Met,
+    Joined,
     Behind,
     Onto,
 }
@@ -103,31 +105,38 @@ impl Out {
     /// said after: of the disk that hasn't answered, and again
     /// where the step comes to ask that very disk, since it is
     /// held there from then, perhaps hours after it said the first
-    /// of a disk beside it. Sooner it is said plainly and once
-    /// that the two met, which they do on disks that answer:
-    /// warned of there, a slow disk was said silent at every beat.
-    /// Not of a measure a pacer's second beat has named.
+    /// of a disk beside it. Sooner it is said plainly that the two
+    /// met, which they do on disks that answer, and once more as
+    /// the step comes to ask that very disk: warned of there, a
+    /// slow disk was said silent at every beat, and said of the
+    /// disk beside it alone, a step held on the silent one a
+    /// moment later left a last word that named the wrong disk.
+    /// Said of a measure a pacer's second beat has named too: that
+    /// line says no beat measures the disk, and nothing of a step
+    /// held beside it.
     pub(super) fn followed(&mut self, path: &Path, now: f64) -> Option<String> {
-        let reached = match (now - self.since >= MET, self.path == path) {
-            (false, _) => Followed::Met,
+        let onto = self.path == path;
+        let reached = match (now - self.since >= MET, onto) {
+            (false, false) => Followed::Met,
+            (false, true) => Followed::Joined,
             (true, false) => Followed::Behind,
             (true, true) => Followed::Onto,
         };
-        let named = if self.found >= 2 {
-            Followed::Behind
-        } else {
-            Followed::Unsaid
-        };
-        if reached <= self.followed.max(named) {
+        if reached <= self.followed {
             return None;
         }
         self.followed = reached;
         let (silent, asked) = (self.path.display(), path.display());
         let idle = "the guard does nothing, and its status goes unstamped";
-        if reached == Followed::Met {
+        if reached < Followed::Behind {
+            let asks = if onto {
+                "it too: should it not answer".to_owned()
+            } else {
+                format!("{asked}: should neither answer")
+            };
             return Some(format!(
                 "disk-guard: the heartbeat's measure of {silent} is out as the step \
-                 measures {asked}: should neither answer, {idle}"
+                 measures {asks}, {idle}"
             ));
         }
         self.found = self.found.max(2);
@@ -136,7 +145,7 @@ impl Out {
              for {}",
             span(now - self.since)
         );
-        Some(if reached == Followed::Onto {
+        Some(if onto {
             format!("{unanswered}, and the step now measures it too: until it answers {idle}")
         } else {
             format!(
@@ -211,8 +220,8 @@ mod tests {
     // last word where neither disk answers. A warning of a disk
     // that only met the step's measure was said of a slow disk at
     // every beat; said once as the step went out on a disk beside
-    // it, the line stood hours old as the step was held on the
-    // silent disk itself.
+    // it, the line stood hours old, or named that disk alone, as
+    // the step was held on the silent disk itself.
     #[test]
     fn a_step_that_goes_out_behind_a_measure_says_how_far_it_followed_it() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
@@ -232,6 +241,10 @@ mod tests {
             "disk-guard: the heartbeat's measure of /data is out as the step measures \
              /home: should neither answer, {idle}"
         );
+        let joined = format!(
+            "disk-guard: the heartbeat's measure of /data is out as the step measures \
+             it too: should it not answer, {idle}"
+        );
         let behind = format!(
             "{warns}disk-guard: /data hasn't answered the heartbeat's measure for 3 s, \
              and the step now measures /home: while neither answers {idle}"
@@ -245,7 +258,7 @@ mod tests {
             said,
             [
                 Some(met),
-                None,
+                Some(joined),
                 Some(behind),
                 None,
                 Some(onto),
@@ -253,13 +266,13 @@ mod tests {
                 Some(answered)
             ],
             "a step that went out behind the heartbeat's measure didn't say once and \
-             plainly that the two met, then once as a warning that the disk hadn't \
-             answered, then once more as it came to ask that very disk, with the \
-             measure's answer said after"
+             plainly that the two met, and again as it came to ask that very disk; \
+             then once as a warning that the disk hadn't answered, and once more as \
+             it came to ask that very disk, with the measure's answer said after"
         );
-        // Two that only met say no answer, and a measure a pacer's
-        // second beat named is warned of no more by the step, until
-        // it asks that very disk.
+        // Two that only met say no answer. A measure a pacer's second
+        // beat named is warned of by the step all the same: that
+        // beat's line says nothing of a step held beside the disk.
         let mut met = Out::asked(silent, 100.0, By::Heartbeat);
         let only_met = [met.followed(beside, 100.0), met.answered(100.5, None)];
         let mut named = Out::asked(silent, 100.0, By::Heartbeat);
@@ -271,10 +284,10 @@ mod tests {
                 beats.map(|said| said.is_some()),
                 after.map(|said| said.is_some())
             ),
-            ([true, false], [false, true], [false, true]),
-            "a measure the step only met was said to have answered; or one a pacer's \
-             second beat named was warned of again as the step went out on a disk \
-             beside it, or not as the step came to ask that very disk"
+            ([true, false], [false, true], [true, true]),
+            "a measure the step only met was said to have answered; or the step said \
+             nothing of one a pacer's second beat had named, as it went out on a disk \
+             beside it or as it came to ask that very disk"
         );
     }
 }

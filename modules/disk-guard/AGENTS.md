@@ -2694,10 +2694,19 @@ or launchd, and [`home.nix`][2] the account's.
   no beat to say so. It says so as a warning once the
   heartbeat's measure is a second out, and once more as it
   comes to ask that very disk; sooner, the two have only met,
-  as they do on disks that answer, which is said once and
-  plainly, with no answer after. While the step is out the
-  heartbeat's thread keeps nothing either: no day's least, no
-  swap's most, none of what the disks have written. A step
+  as they do on disks that answer, which is said plainly, with
+  no answer after, and again as the step comes to ask that very
+  disk. A disk both threads reach within that second, and that
+  never answers, is so left on a plain line: no thread is left
+  to warn of it, and the desktop's two minutes are what tells.
+  A measure a pacer's second beat has named is said by the step
+  all the same. While the step is out the heartbeat's thread
+  keeps nothing either: no day's least, no swap's most, none of
+  what the disks have written. What those keepers write, and
+  what a resting pass syncs, is held as out by nothing: a state
+  folder that stops taking writes once its disk's measure has
+  answered holds the thread that writes there, and one that
+  then goes out behind it says no line. A step
   looks for the disk each folder lies on before it measures
   any, held as out by nothing: a folder that won't be looked up
   holds the step there with no line naming it, and where the
