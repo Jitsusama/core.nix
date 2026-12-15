@@ -90,7 +90,7 @@ fn television(device: &Device, allowed: impl Fn(&str) -> bool) -> Result<&str, F
             "net knows a TV once it answers as one on its own page or allows this machine, \
              and one in standby since net's daemon started says nothing",
         )
-        .try_this("net devices"));
+        .try_this("home devices"));
     }
     mac.ok_or_else(|| {
         Failure::new(
@@ -202,7 +202,7 @@ fn asker() -> String {
     }
 }
 
-/// `net devices <name> press <key>`: presses the key on the TV, asking it
+/// `home devices <name> press <key>`: presses the key on the TV, asking it
 /// to allow this machine the first time. `network` is the record the TV
 /// was found in, which says whether this machine is home.
 pub fn press(
@@ -214,7 +214,7 @@ pub fn press(
     let code = code(word).ok_or_else(|| {
         Failure::new(Exit::Usage, format!("a TV has no key net calls {word}"))
             .because(format!("the keys are {}", words()))
-            .try_this(format!("net devices {} press volume-up", word_for(device)))
+            .try_this(format!("home devices {} press volume-up", word_for(device)))
     })?;
     let mac = television(device, allowed_before)?;
     let address = reached(device)?;
@@ -450,7 +450,7 @@ fn kept_file(device: &Device) -> Option<String> {
 
 /// Pressing the same key again, as a try line.
 fn again(device: &Device, word: &str) -> String {
-    format!("net devices {} press {}", word_for(device), key_word(word))
+    format!("home devices {} press {}", word_for(device), key_word(word))
 }
 
 /// Why a key wasn't pressed, in the three parts every failure has.
@@ -461,7 +461,7 @@ fn refused(device: &Device, word: &str, why: remote::Why) -> Failure {
         remote::Why::Unreachable(error) => {
             Failure::new(Exit::Unavailable, format!("{name} didn't answer"))
                 .because(format!("it's asleep or off ({error})"))
-                .try_this(format!("net devices {} wake", word_for(device)))
+                .try_this(format!("home devices {} wake", word_for(device)))
         }
         // No command is offered: forgetting the pin trusts whatever answers
         // next, which is right only once the TV itself was reset.
@@ -510,7 +510,7 @@ fn refused(device: &Device, word: &str, why: remote::Why) -> Failure {
     }
 }
 
-/// `net devices <name> wake`: wakes the TV from standby, waiting until it
+/// `home devices <name> wake`: wakes the TV from standby, waiting until it
 /// answers as awake or `WOKEN` passes. A TV eero gives no address is sent
 /// its wake all the same, by its hardware address alone, but can't be
 /// heard waking. `network` is the record the TV was found in, which says
@@ -559,7 +559,7 @@ pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(),
                  Power On with Mobile on, in its network settings",
                     WOKEN.as_secs()
                 ))
-                .try_this(format!("net devices {} wake", word_for(device))),
+                .try_this(format!("home devices {} wake", word_for(device))),
         );
     }
     if let Some(waiting) = waiting {
@@ -628,7 +628,7 @@ fn awake(address: IpAddr, longest: Duration) -> bool {
 fn unanswered(device: &Device, why: &str) -> Failure {
     Failure::new(Exit::Unavailable, format!("{} didn't answer", device.name))
         .because(format!("{why}; a TV in standby answers nothing"))
-        .try_this(format!("net devices {} wake", word_for(device)))
+        .try_this(format!("home devices {} wake", word_for(device)))
 }
 
 /// The answer as JSON when asked for, and otherwise the line.

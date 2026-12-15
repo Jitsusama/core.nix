@@ -16,7 +16,7 @@ use super::*;
 use crate::door::{self, Came, Code, Refusal};
 
 /// How long a step that should come at once is waited for.
-const SOON: Duration = Duration::from_secs(20);
+pub(super) const SOON: Duration = Duration::from_secs(20);
 
 /// A show of the cell at `address`, asked under `id`.
 fn show(id: usize, address: &str) -> Value {
@@ -25,7 +25,7 @@ fn show(id: usize, address: &str) -> Value {
 
 /// A wait far shorter than any step is allowed, for a window
 /// whose silence a case sits out.
-const SHORT: Duration = Duration::from_millis(50);
+pub(super) const SHORT: Duration = Duration::from_millis(50);
 
 /// A window served under `state` and asked as by his own press,
 /// which is told each show through `tell`, is given `patience` to
@@ -35,7 +35,7 @@ fn window(
     tell: impl Fn(Asked) + Send + Sync + 'static,
     patience: Duration,
 ) -> Served {
-    quiet(Some(&state.0), None).taking_by(tell, whose::his, patience)
+    silent(Some(&state.0), None).taking_by(tell, whose::his, patience)
 }
 
 /// A window served under `state` that keeps each show it is told
@@ -43,9 +43,20 @@ fn window(
 /// that has asked as many as it holds at once: the window, what
 /// it is told, the caller and the shows it holds.
 fn full(state: &State, whose: whose::Whose) -> (Served, mpsc::Receiver<Asked>, Client, Vec<Asked>) {
+    full_saying(state, whose, Journal::default())
+}
+
+/// A window as [`full`] gives one, that says what it says of
+/// itself to `journal`.
+pub(super) fn full_saying(
+    state: &State,
+    whose: whose::Whose,
+    journal: Journal,
+) -> (Served, mpsc::Receiver<Asked>, Client, Vec<Asked>) {
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
-    let served = quiet(Some(&state.0), None).taking_by(tell, whose, HELD);
+    let served = Served::journalled(Some(&state.0), None, journal);
+    let served = served.taking_by(tell, whose, HELD);
     let mut caller = caller(state);
     let mut held = Vec::new();
     for id in 1..=MOST {
@@ -191,11 +202,14 @@ fn a_show_gives_its_place_back_however_it_ends() {
     let let_go = vec!["no-answer"; MOST - 2];
     let wanted = [let_go, vec!["no-cell"], vec!["shown"]].concat();
     assert_eq!(ends, wanted, "how the shows it held ended");
-    // As many again are each taken: every place came back.
+    // As many again are each taken and held together: every
+    // place came back, and not one of them over and over.
+    let mut again = Vec::new();
     for id in 1..=MOST {
         caller.send(&show(100 + id, "GATE01"));
         let taken = kept.recv_timeout(SOON);
         assert!(taken.is_ok(), "show {id} after them found no room");
+        again.push(taken);
     }
 }
 

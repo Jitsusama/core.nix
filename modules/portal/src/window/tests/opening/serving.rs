@@ -13,7 +13,9 @@ use crate::served::Served;
 /// one who asks it and that folder.
 fn served(test: &str) -> (Opened, Client, State) {
     let (mut opens, state) = showing(test, "echo ready; sleep 30", Came::Named);
-    opens.shows.serves(Served::open(Some(&state.0), Some(4242)));
+    // Said to no journal: a session runs this as a builder does.
+    let served = Served::silent(Some(&state.0), Some(4242));
+    opens.shows.serves(served.taking(drop));
     let named = std::process::id().to_string();
     let socket = state.0.join("portal/windows").join(named);
     let at = socket.display();

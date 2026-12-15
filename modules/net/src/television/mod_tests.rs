@@ -138,7 +138,7 @@ fn a_try_line_names_the_tv_by_its_id_whatever_it_is_called() {
     let tv = device("Living Room", &["television"], &["10.0.0.90"]);
     let failure = refused(&tv, "mute", remote::Why::Refused).json(false);
     assert_eq!(
-        failure["try"], "net devices mac:02:00:00:00:00:90 press mute",
+        failure["try"], "home devices mac:02:00:00:00:00:90 press mute",
         "the try line doesn't reach this TV alone"
     );
 }
@@ -279,7 +279,7 @@ fn a_refused_token_that_couldnt_be_forgotten_is_said_so_and_keeps_the_certificat
         "the failure doesn't say why the token couldn't be forgotten: {because}"
     );
     assert_eq!(
-        failure["try"], "net devices mac:02:00:00:00:00:90 press mute",
+        failure["try"], "home devices mac:02:00:00:00:00:90 press mute",
         "the try line doesn't press again, keeping the certificate"
     );
 }

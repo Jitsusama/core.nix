@@ -1809,9 +1809,10 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
     );
 }
 
-// A lender that hands a machine nothing takes back what it handed, and
-// said nothing of why where its file reads and names no budget to hand:
-// two machines were read as handed a lend the file never named.
+// A lender that hands a machine nothing says why: a lend naming no budget
+// to hand, no lend for the machine, a cut whatever the file hands, cuts
+// that can't be read though the file can't be either. Short of those, a
+// file unread or naming the machine twice can't say, and no file, no why.
 #[tokio::test]
 async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     let lend = json!({
@@ -1881,10 +1882,9 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     );
 }
 
-// The node said what a hand changed from its own looks before and after
-// it, and wrote that it had said so while asking: two hands together
-// could say a state the machine was never in. The lender answers it from
-// one look, a hand at a time.
+// The lender answers what a hand changed of what stood: none said anew
+// then not again, a lend then the same again, one taken back, no lend
+// where none stood or in one's place; and says each in the hand's turn.
 #[test]
 fn a_hand_answers_what_it_changed_of_what_stood() {
     let folder = tempfile::tempdir().expect("a folder");
