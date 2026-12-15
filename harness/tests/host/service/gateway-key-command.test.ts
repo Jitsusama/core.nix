@@ -9,7 +9,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { gatewayKey } from "../../../host/service/gateway-key.ts";
+import {
+	gatewayKey,
+	type ToldCommand,
+} from "../../../host/service/gateway-key.ts";
 
 describe("the host's key, resolved by the launcher's command", () => {
 	let dir: string;
@@ -22,13 +25,31 @@ describe("the host's key, resolved by the launcher's command", () => {
 
 	/** A key resolved by node running `script` with `words` after it. */
 	async function keyBy(script: string, ...words: string[]) {
+		return keyWithin(undefined, script, ...words);
+	}
+
+	/** The same, the command given `withinMs` to end where one is told. */
+	async function keyWithin(
+		withinMs: number | undefined,
+		script: string,
+		...words: string[]
+	) {
 		const program = join(dir, "print-key.mjs");
 		await writeFile(program, script);
 		return gatewayKey({
 			env: {},
 			tokenCommand: [process.execPath, program, ...words],
 			stampFile: join(dir, "expires_at"),
+			...(withinMs === undefined ? {} : { resolveWithinMs: withinMs }),
 		});
+	}
+
+	/** What a failed resolve of `key` says. */
+	function failureOf(key: { current(): Promise<string> }): Promise<string> {
+		return key.current().then(
+			() => "resolved",
+			(error: Error) => error.message,
+		);
 	}
 
 	it("runs the command it is told as it is written, by no shell", async () => {
@@ -40,12 +61,14 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(await key.current()).toBe("--cached|as=$HOME");
 	});
 
-	it("says the command's own last line where it fails saying one", async () => {
+	// Said as the command's, so a line it prints doesn't stand as the
+	// host's own words where a model reads the failure.
+	it("says the command's own last line, as the command's, where it fails saying one", async () => {
 		const key = await keyBy(
 			'console.error("first");\nconsole.error("sign in to skiff again");\nprocess.exit(3);\n',
 		);
-		await expect(key.current()).rejects.toThrow(
-			"Gateway key could not be resolved: sign in to skiff again",
+		expect(await failureOf(key)).toBe(
+			"Gateway key could not be resolved: the launcher's command said: sign in to skiff again",
 		);
 	});
 
@@ -59,6 +82,168 @@ describe("the host's key, resolved by the launcher's command", () => {
 		);
 		expect(failed).toBe(
 			`Gateway key could not be resolved: the launcher's command (${process.execPath}), which tokenCommand in the workplace section of this machine's package config names, ended 3 and said nothing of why; run it by hand as the host's user to see`,
+		);
+	});
+
+	// A usage line says the command back whole, its program by its own
+	// name, which the fixed words keep from a request's failure.
+	it("keeps back a last line that says the command back whole", async () => {
+		const key = await keyBy(
+			'import { basename } from "node:path";\nconsole.error("usage: " + [basename(process.execPath), ...process.argv.slice(1)].join(" "));\nprocess.exit(2);\n',
+			"--as=osprey@shoal",
+		);
+		const failed = await failureOf(key);
+		expect(failed).not.toContain("osprey@shoal");
+		expect(failed).toContain(
+			"names, ended 2 and its last line is kept from here, since it runs long, isn't plain or says the command back whole; run it by hand as the host's user to see",
+		);
+	});
+
+	// A cure that names the command's words in another order, or with
+	// its own between them, is no usage line: kept back, a command of
+	// few words would lose the one line that mends it.
+	it("carries a last line that holds every word of the command out of their row", async () => {
+		const key = await keyBy(
+			'console.error("sign in: " + process.argv[1] + " --login, then " + process.argv[2]);\nprocess.exit(3);\n',
+			"--cached",
+		);
+		expect(await failureOf(key)).toBe(
+			`Gateway key could not be resolved: the launcher's command said: sign in: ${join(dir, "print-key.mjs")} --login, then --cached`,
+		);
+	});
+
+	// A line that moves the cursor, rings, turns the text's direction
+	// or opens a line of its own would be written into a journal and a
+	// model's turn as the command sent it.
+	it.each([
+		["an escape", "\\u001b[2J"],
+		["a delete", "\\u007f"],
+		["a control past the first set", "\\u0085"],
+		["a turn of the text's direction", "\\u202e"],
+		["a line separator", "\\u2028"],
+		["a character of no script", "\\ue000"],
+	])(
+		"keeps back a last line that holds %s, which no plain line has",
+		async (_what, character) => {
+			const key = await keyBy(
+				`console.error("sign in ${character}again");\nprocess.exit(3);\n`,
+			);
+			const failed = await failureOf(key);
+			expect(failed).not.toContain("again");
+			expect(failed).toContain("ended 3 and its last line is kept from here");
+		},
+	);
+
+	it("carries a last line that holds a tab, read as a blank", async () => {
+		const key = await keyBy(
+			'console.error("skiff:\\tsign in again");\nprocess.exit(3);\n',
+		);
+		expect(await failureOf(key)).toBe(
+			"Gateway key could not be resolved: the launcher's command said: skiff: sign in again",
+		);
+	});
+
+	it("carries a last line that names only some of the command's words", async () => {
+		const key = await keyBy(
+			'console.error("sign in with skiff --login");\nprocess.exit(3);\n',
+			"--login",
+			"--cached",
+		);
+		expect(await failureOf(key)).toBe(
+			"Gateway key could not be resolved: the launcher's command said: sign in with skiff --login",
+		);
+	});
+
+	it("keeps back a last line that runs past two hundred characters", async () => {
+		const key = await keyBy(
+			'console.error("x".repeat(201));\nprocess.exit(3);\n',
+		);
+		const failed = await failureOf(key);
+		expect(failed).not.toContain("xxx");
+		expect(failed).toContain("ended 3 and its last line is kept from here");
+	});
+
+	it("carries a last line of two hundred characters whole", async () => {
+		const key = await keyBy(
+			'console.error("x".repeat(200));\nprocess.exit(3);\n',
+		);
+		expect(await failureOf(key)).toBe(
+			`Gateway key could not be resolved: the launcher's command said: ${"x".repeat(200)}`,
+		);
+	});
+
+	// A line said before the wait would otherwise stand for the whole
+	// failure, and nothing would say the command ran out of time. The
+	// limit is three seconds, not a fraction of one, since the node it
+	// stops must have started and said its line first, on a machine
+	// that may be busy.
+	it("says a command was stopped for running long, with the last line it had said", async () => {
+		const key = await keyWithin(
+			3000,
+			'console.error("waiting on the daemon");\nsetInterval(() => {}, 1000);\n',
+		);
+		expect(await failureOf(key)).toContain(
+			"names, was stopped after 3 seconds saying last: waiting on the daemon; run it by hand as the host's user to see",
+		);
+	});
+
+	// Node stops a command that prints past what it reads, and marks
+	// it killed as it does one that ran long.
+	it("says a command stopped for printing too much ended so, never that it ran long", async () => {
+		const key = await keyBy(
+			'process.stdout.write("x".repeat(4 * 1024 * 1024));\nsetInterval(() => {}, 1000);\n',
+		);
+		const failed = await failureOf(key);
+		expect(failed).not.toContain("was stopped after");
+		expect(failed).toContain(
+			"names, ended ERR_CHILD_PROCESS_STDIO_MAXBUFFER and said nothing of why",
+		);
+	});
+
+	// A command told after the start is read again until it prints a
+	// key, so one named wrongly is mended in the config alone; once it
+	// has, it is the host's until it restarts.
+	it("asks for a command told late at each resolve until one prints a key, and keeps that one", async () => {
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, 'console.log("the-key");\n');
+		const tellings: ToldCommand[] = [
+			{},
+			{ command: [join(dir, "never-there")] },
+			{ command: [process.execPath, program] },
+		];
+		let asked = 0;
+		const key = gatewayKey({
+			env: {},
+			stampFile: join(dir, "expires_at"),
+			toldNow: () => tellings[asked++] ?? { command: [join(dir, "osprey")] },
+		});
+
+		expect(await failureOf(key)).toContain(
+			"the host reads it at its next request",
+		);
+		expect(await failureOf(key)).toContain(
+			"wasn't found by the host; mend the program's name there, which the host reads at its next request, or the host's PATH, and restart the host",
+		);
+		expect(await key.current()).toBe("the-key");
+		key.refused();
+		expect(await key.current(), "the command that printed a key is kept").toBe(
+			"the-key",
+		);
+		expect(asked).toBe(3);
+	});
+
+	it("says a command told as the host started and not found waits for a restart", async () => {
+		const key = gatewayKey({
+			env: {},
+			tokenCommand: [join(dir, "never-there")],
+			stampFile: join(dir, "expires_at"),
+			toldNow: () => {
+				throw new Error("a host told a command as it starts asks for no other");
+			},
+		});
+
+		expect(await failureOf(key)).toContain(
+			"wasn't found by the host; mend the program's name there or the host's PATH, and restart the host",
 		);
 	});
 

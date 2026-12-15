@@ -1239,9 +1239,11 @@ areas sharing one would hide one from a reader:
   saying a link's words, and any asker on a machine that keeps no
   maker, as the person's own keeps none. Four are read at once and
   a fifth is refused at once.
-- `entries_said.rs`: a session's entries said as data. Only the
-  person's own login is answered, and an agent's process refused
-  as a recall's is; an ask naming what is no id is refused before
+- `entries_said.rs`: a session's entries said as data. The
+  person's own login is answered, and an agent's process the node
+  proves no session for is refused, saying who is read what
+  (`entries_said/as_session.rs` holds a session's own ask); an ask
+  naming what is no id is refused before
   a reader hears it, as is a session the record shows on a machine
   no link reaches and any ask of a node given no reader; what the reader
   says comes whole and unchanged in pieces of a bounded size, then
