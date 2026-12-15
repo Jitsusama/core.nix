@@ -97,12 +97,12 @@ helpers:
   last said anything on this machine, so one carried away whose
   hold ended hours after is kept as having left: one that hung up
   in a living hold, one that left its hold parked, one a program
-  of another hold says, and by a node started since. What a session last said is
-  written once its presence is gone, and an end keeps the rules it
-  was judged by. One that spoke on past its carry's hour, or with
-  no word of leaving, is ended by its hold's end, a session is
-  taken to have spoken no later than its hold ended, and a claimed
-  session is read one way in one look.
+  of another hold says, and by a node started since. What a
+  session last said is written once its presence is gone, and an
+  end keeps the rules it was judged by. One that spoke on past its
+  carry's hour, or with no word of leaving, is ended by its hold's
+  end, a session is taken to have spoken no later than its hold
+  ended, and a claimed session is read one way in one look.
 - `rouse.rs`: a worker machine's parked session woken by its node for
   a line that lands. Only a line that gives it a turn as its sender
   would judge at home, only through the wake of the hold the node's
