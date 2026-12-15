@@ -1,0 +1,16 @@
+''
+  the home page typechecks on the kit at its strictest and builds, its tests passing: a place
+  made of each thermostat and TV alone, in the order net tells them, a record it can't read
+  counted rather than drawn, a thermostat's figures and sensors in degrees Celsius, a TV's power,
+  app on screen and apps read when its device was, one that told no apps holding none, a device
+  that stopped answering said so first and drawn silent, what each is doing and where it's set
+  with its dial's points, a range by both ends, each mode but the one it's in and set points on
+  the half degree inside their bounds offered by the line that sets each, a TV's power by its
+  key only while on and by its wake otherwise, each app opened and the one on screen closed, an
+  app two share named by its id, its remote keys only while it answers, each line naming the
+  device by the word net's finder takes back to it (its name, else its address, else its id)
+  and quoted as terminal-kit quotes, the dial's arc lit only while it runs, a standby light only
+  in standby, a device opened in place to its controls, facts and its entry on the network, a
+  control to its values with each line shown and carried whole, an address landing on a device
+  as the network page names it, and every word a device chose drawn as words, never markup
+''

@@ -19,6 +19,7 @@ a site's compiled imports land.
 | `keylist.ts`  | what every list of keys ends with and how its groups stand    |
 | `placed.ts`   | a placed document's own list of keys, given the kit's card    |
 | `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
+| `pressed.ts`  | a press and the pointer on a row heard, for the pages they act on |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
 | `steps.ts`    | stepping a cursor, gg's two presses and an older line's keys pressed by tap |
@@ -34,9 +35,11 @@ a site's compiled imports land.
 | `tests/`      | each of them tried against a stand-in socket and clock        |
 
 The `tests/` folder holds a test for each script but `theme.ts` and
-`home.ts`, which have none yet, and `known.ts`, which keyed's focus cases
+`home.ts`, which have none yet; `known.ts`, which keyed's focus cases
 (`keyed-focus.test.ts`, and `keyed-form.test.ts` for forms) try through the
-list, drawn by `focused.ts` in `rows.ts`'s list; and the stand-ins they share,
+list, drawn by `focused.ts` in `rows.ts`'s list; `pressed.ts`, which the
+network and home pages' browser cases try with a real pointer; and the
+stand-ins they share,
 `stand-in.ts` for a feed's socket and `hands.ts` for a clock moved by hand.
 `outline.test.ts` and the walk's two, `walk.test.ts` for the steps a reader
 takes and `walk-drawing.test.ts` for what a drawing does, share `outlined.ts`,
