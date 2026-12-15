@@ -84,6 +84,7 @@ import {
 	wentUnreloaded,
 } from "../../lib/internal/reload/start-again.ts";
 import { allOf } from "../../lib/internal/session/free.ts";
+import type { LeftEnd } from "../../lib/jobs/leaving.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	machineRecordUnread,
@@ -174,6 +175,8 @@ function opening(words: string): string {
 
 /** A background job running as a carried session closes. */
 export interface StoppingJob {
+	/** The job's id as the job list names it, where its end can be left. */
+	readonly id?: string;
 	/** As the job list names it, cut short where its command is long. */
 	readonly label: string;
 	/**
@@ -279,6 +282,13 @@ export interface OrderedCarryHost {
 	 * are named as stopped.
 	 */
 	readonly stopping?: () => readonly StoppingJob[];
+	/**
+	 * Leave in the conversation, before it is carried, the end of each
+	 * wait the close stops, for the session's start where it lands to
+	 * say in a turn of its own (lib/jobs/leaving.ts). Returns how to
+	 * take that back, or nothing where nothing was written.
+	 */
+	readonly leave?: (ends: readonly LeftEnd[]) => (() => void) | undefined;
 	/** Write words into the conversation, carried with it, starting no turn. */
 	readonly note?: (text: string) => void | Promise<void>;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */

@@ -44,6 +44,22 @@ describe("what a session waits on, over the bus", () => {
 		]);
 	});
 
+	it("is heard with `laidAgain` only where that is said as true", () => {
+		const bus = createEventBus();
+		const heard: SessionWaits[] = [];
+		disposers.push(onWaits(bus, (said) => heard.push(said)));
+		const laid = { ...COMMAND, laidAgain: true as const };
+
+		sayWaits(bus, { session: "s1", waits: [laid] });
+		for (const laidAgain of [false, "true", 1, null])
+			bus.emit("jobs:waits:v1", {
+				session: "s1",
+				waits: [{ ...COMMAND, laidAgain }],
+			});
+
+		expect(heard).toEqual([{ session: "s1", waits: [laid] }]);
+	});
+
 	it("is answered to a start only by the host holding that session", () => {
 		const bus = createEventBus();
 		expect(waitsOf(bus, "s1"), "no host is listening").toBeUndefined();

@@ -21,6 +21,13 @@ export interface JobWait {
 	readonly since?: string;
 	/** When its time limit ends it, as an ISO string, where it has one. */
 	readonly until?: string;
+	/**
+	 * Said, and only as `true`, of a wait a carry to another machine
+	 * loses nothing of: the carry stops it, and the session's start
+	 * where it lands says its end, which begins the turn that lays it
+	 * again (leaving.ts). Left out of any other, which reads as not.
+	 */
+	readonly laidAgain?: true;
 }
 
 /** What a session waits on, as one saying of it. */

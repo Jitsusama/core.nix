@@ -48,4 +48,15 @@ describe("the jobs a session's presence says it waits on", () => {
 		emit("jobs:waits:v1", { session, waits: [] });
 		expect(presence()).not.toHaveProperty("waits");
 	});
+
+	it("say which of them a carry to another machine loses nothing of", async () => {
+		const { emit } = await startSession(noNode());
+		const laid = { ...COMMAND, job: "j4", laidAgain: true };
+
+		emit("jobs:waits:v1", { session, waits: [COMMAND, laid] });
+		expect(presence()?.waits, "said of that one alone").toEqual([
+			COMMAND,
+			laid,
+		]);
+	});
 });
