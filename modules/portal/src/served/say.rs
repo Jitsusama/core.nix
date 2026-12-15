@@ -20,12 +20,15 @@
 //! A line is held to whom a show is held: who asked is read
 //! before the words are, a pi session's is refused as its show
 //! is, and the journal says who asked and why and never the
-//! words, which a refused session chose. The window is told a
+//! words, which a refused session chose; his own program's line
+//! refused for its words is said there the same way, so a caller
+//! that says nothing of a refusal still leaves a trace. The window is told a
 //! line it may say and says what came of it as it does of a
 //! show: one it lets go unheard is `no-answer` at once, and its
 //! silence is `too-slow`, after which the line may yet be said.
 
 use std::collections::VecDeque;
+use std::ops::RangeInclusive;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -53,6 +56,10 @@ const NO_LINE: &str = "say takes one line of 1 to 80 characters: letters, figure
     \u{2014} \u{2026} \u{b7}, with no space first or last; nothing was said, so say it again \
     within that";
 
+/// Why a line of words no row takes was refused, as the journal
+/// says it beside the process that asked, and never the words.
+const UNSAYABLE: &str = "its words are no one line a row takes";
+
 /// Why a line past the most a window takes was refused, as the
 /// journal says it beside the process that asked.
 const OFTEN: &str = "this window took six lines in the last minute";
@@ -73,8 +80,9 @@ const SILENT: &str = "this window said nothing in five seconds, so the line may 
 /// socket's own words, whatever the window's were.
 const HEARD: &str = "this window heard the line and did not say it; say it again";
 
-/// The most characters of a line: a row's worth, so the window
-/// has it whole to draw beside the mark that says whose it is.
+/// The most characters of a line: a wide row's worth beside the
+/// mark that says whose it is. A narrower row sheds the words and
+/// keeps the mark, and `:messages` reads them back.
 const LONGEST: usize = 80;
 
 /// The marks a line may hold beside a keyboard's: those a sentence
@@ -84,6 +92,15 @@ const MARKS: &str = "\u{ab}\u{bb}\u{2018}\u{2019}\u{201c}\u{201d}\u{2013}\u{2014
 /// Letters by their class that draw as nothing: fillers of one
 /// script, which would pass for space a line may not begin with.
 const FILLERS: &str = "\u{115f}\u{1160}\u{3164}\u{ffa0}";
+
+/// Letters and figures by their class that are drawn in a ring or
+/// a square, some of them as pictures: the two blocks of enclosed
+/// letters and figures.
+const ENCLOSED: [RangeInclusive<char>; 2] = ['\u{2460}'..='\u{24ff}', '\u{1f100}'..='\u{1f2ff}'];
+
+/// One more letter by its class that a terminal may draw as a
+/// picture: the sign for information.
+const SIGN: char = '\u{2139}';
 
 /// The most lines a window takes in any [`SPAN`].
 const LINES: usize = 6;
@@ -99,10 +116,14 @@ const SPAN: Duration = Duration::from_secs(60);
 /// mark apart is refused, since a mark alone is no letter. Some
 /// marks are listed as letters all the same, so a letter must
 /// draw in a cell of its own as well: one the row's measure gives
-/// no width stacks on the letter before it, and is refused.
+/// no width stacks on the letter before it, and is refused. So is
+/// one of [`ENCLOSED`] and [`SIGN`], which are pictures to the eye
+/// whatever their class.
 pub(super) fn sayable(words: &str) -> bool {
     let drawn = |c: char| c.width().is_some_and(|cells| cells > 0);
-    let letter = |c: char| c.is_alphanumeric() && drawn(c) && !FILLERS.contains(c);
+    let pictured = |c: char| c == SIGN || ENCLOSED.iter().any(|block| block.contains(&c));
+    let plain = |c: char| drawn(c) && !pictured(c) && !FILLERS.contains(c);
+    let letter = |c: char| c.is_alphanumeric() && plain(c);
     let taken = |c: char| letter(c) || c == ' ' || c.is_ascii_punctuation() || MARKS.contains(c);
     let spaced = words.starts_with(' ') || words.ends_with(' ');
     let long = words.chars().count();
@@ -152,12 +173,32 @@ pub(super) fn refused(
     who_asked::line::refusal(why)
 }
 
+/// Why a line was turned away with the window told nothing of it,
+/// where who asked it was the person's own.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Turned {
+    /// Its words are no one line a row takes.
+    Words,
+    /// The window took all the lines it takes in a minute.
+    Often,
+}
+
 /// Says in the journal that a line the process `by` asked for was
-/// turned away by a window that took all it takes in a minute;
-/// once a minute at most, by `pace` as it stands at `now`.
-pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: Instant) {
-    if let Some(unsaid) = pace.due(Kind::Often, now) {
-        journal.say_refused(by, &counted(OFTEN, unsaid));
+/// turned away, and `why`; once a minute at most for each reason,
+/// by `pace` as it stands at `now`, and never the line's words.
+pub(super) fn turned_away(
+    journal: &Journal,
+    pace: &Pace,
+    by: Option<u32>,
+    why: Turned,
+    now: Instant,
+) {
+    let (kind, why) = match why {
+        Turned::Words => (Kind::Words, UNSAYABLE),
+        Turned::Often => (Kind::Often, OFTEN),
+    };
+    if let Some(unsaid) = pace.due(kind, now) {
+        journal.say_refused(by, &counted(why, unsaid));
     }
 }
 
@@ -165,7 +206,7 @@ pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: 
 /// answered, without its id: the window is told of it through
 /// `tell` where its words are a line and the window, by `rate`,
 /// takes one more, and is given `patience` to say what came of
-/// it. Where it takes no more, `often` is told.
+/// it. Where it is turned away first, `turned` is told why.
 pub(super) fn answer(
     said: &Value,
     by: Option<u32>,
@@ -173,15 +214,16 @@ pub(super) fn answer(
     patience: Duration,
     rate: &Rate,
     tell: &dyn Fn(Outside),
-    often: &dyn Fn(),
+    turned: &dyn Fn(Turned),
 ) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
     let words = said["words"].as_str();
     let Some(words) = words.filter(|words| sayable(words)) else {
+        turned(Turned::Words);
         return refused(BAD_WORDS, NO_LINE);
     };
     if !rate.room(now) {
-        often();
+        turned(Turned::Often);
         return refused(BUSY, TOO_OFTEN);
     }
     let (answer, answered) = mpsc::channel();
@@ -251,8 +293,16 @@ mod tests {
             ("\u{5d1}\u{5b0}", "a point under a Hebrew letter"),
             ("\u{628}\u{64b}", "a mark over an Arabic letter"),
             ("\u{627}\u{653}", "a mark that stacks on an Arabic letter"),
+            ("a\u{115f}b", "a filler that begins a Hangul syllable"),
+            ("a\u{1160}b", "a filler in the middle of one"),
             ("a\u{3164}b", "a filler that draws as nothing"),
+            ("a\u{ffa0}b", "a filler of half width"),
             ("a\u{1f44d}b", "a picture"),
+            ("a\u{1f170}b", "a squared letter that draws as a picture"),
+            ("a\u{1f150}b", "a letter in a black circle"),
+            ("a\u{24c2}b", "a circled letter that draws as a picture"),
+            ("a\u{2460}b", "a circled figure"),
+            ("a\u{2139}b", "a letter that draws as a sign"),
         ];
         for (words, what) in refused {
             assert!(!sayable(words), "{what} was taken");

@@ -323,9 +323,9 @@ impl Bound {
                 }
                 let by = by.caller.map(|caller| caller.process);
                 if line {
-                    let often = || say::turned_away(&journal, &pace, by, now);
+                    let turned = |why| say::turned_away(&journal, &pace, by, why, now);
                     let patience = window.patience;
-                    return Some(say::answer(said, by, now, patience, &rate, &tell, &often));
+                    return Some(say::answer(said, by, now, patience, &rate, &tell, &turned));
                 }
                 // A window with no room says so in its journal too.
                 let full = |cell: &str| {

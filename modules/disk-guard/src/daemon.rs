@@ -249,6 +249,9 @@ pub struct Guard {
     /// other disks. A cargo source's budget reads the machine's own
     /// count beside it.
     measure: crate::filesystem::Measure,
+    /// What looks up the pool a folder lies on, for the disks the
+    /// guard watches.
+    lookup: crate::pool::Lookup,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere
     /// or ones that free nothing, until a pass on its disk frees some or
