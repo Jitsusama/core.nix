@@ -59,10 +59,12 @@ use crate::room::{Limit, Room};
 
 mod fill;
 mod lends;
+mod newest;
 mod said;
 mod saturation;
 use fill::{fills, tightest};
 use lends::cores_of;
+use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1671,54 +1673,6 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
-}
-
-/// How new the kit of each of `machines` is as `work` weighs it, in
-/// their order. Work needing a cloud machine weighs every machine's
-/// own. Other work weighs a kit only where its placing fills machines
-/// (`filling`, as a start's does and a run's never, which goes where
-/// the most room is whatever kit is there), and only among the machines to
-/// fill ([`fills`]): a machine's kit says which image it was made from, so
-/// a start that says nothing goes to the newest kit's machines before an
-/// older one's, as cloud work does, and lands on no image left behind
-/// while a newer has room. A machine that is none to fill was made
-/// from no such image. It is weighed as the newest of the machines to
-/// fill that qualify and are ranked alike with it, meeting the same
-/// preferences, so it stands among those machines as it stood among all,
-/// and each machine keeps one place in the order.
-fn kits_weighed(
-    work: &Work,
-    machines: &[Machine],
-    judged: &[Judged],
-    (kits, now): (&Kits, jiff::Timestamp),
-    filling: bool,
-) -> Vec<Newness> {
-    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one, now)).collect();
-    if work.needs.contains(&Need::Cloud) {
-        return own;
-    }
-    if !filling {
-        return vec![Newness::Unheard; machines.len()];
-    }
-    let alike =
-        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
-    let newest_beside = |at: usize| {
-        (0..machines.len())
-            .filter(|&machine| fills(&machines[machine]) && judged[machine].hard.is_empty())
-            .filter(|&machine| alike(&judged[machine], &judged[at]))
-            .map(|machine| own[machine])
-            .max()
-            .unwrap_or(Newness::Unheard)
-    };
-    (0..machines.len())
-        .map(|at| {
-            if fills(&machines[at]) {
-                own[at]
-            } else {
-                newest_beside(at)
-            }
-        })
-        .collect()
 }
 
 /// Which tier `one` ranks in, first first: heard and neither over nor
