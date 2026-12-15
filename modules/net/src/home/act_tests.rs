@@ -344,7 +344,19 @@ fn set_power(to: &str) -> Value {
 
 #[test]
 fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
-    let rows = crate::home::rows::rows(&golden(), &Words::launchers());
+    // The TV holds apps.txt's browser, the id with dots in it that an app
+    // row's ask must carry, and has it on screen, so it closes too.
+    let mut house = golden();
+    for device in &mut house.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.apps = vec![ScreenApp {
+                id: "org.tizen.browser".to_owned(),
+                name: "Internet".to_owned(),
+            }];
+            television.app = television.apps.first().cloned();
+        }
+    }
+    let rows = crate::home::rows::rows(&house, &Words::launchers());
     let asks: Vec<&Value> = rows
         .iter()
         .flat_map(|row| row["acts"].as_array().into_iter().flatten())
@@ -355,10 +367,51 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         asks.len() > 20,
         "too few of Home's asks were found to hold: {asks:#?}"
     );
+    for act in ["open", "close"] {
+        assert!(
+            asks.iter().any(|ask| ask["do"] == act),
+            "no row offers an app's {act}: {asks:#?}"
+        );
+    }
     for ask in asks {
         assert!(
             parsed(ask).is_some(),
             "a row offers {ask}, which isn't read"
+        );
+    }
+}
+
+#[test]
+fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let (netflix, youtube) = (
+        app("3201907018807", "Netflix"),
+        app("111299001912", "YouTube"),
+    );
+    let mut television = golden()
+        .devices
+        .into_iter()
+        .find_map(|device| device.television)
+        .expect("the record has a TV");
+    television.apps = vec![netflix.clone(), youtube.clone()];
+    // Each from the TV showing Netflix: an app it has is named as its
+    // apps name it, one it doesn't by its id, and a close of an app
+    // that isn't on screen leaves the one that is.
+    for (asked, open, now) in [
+        ("111299001912", true, Some(youtube)),
+        ("99", true, Some(app("99", "99"))),
+        ("3201907018807", false, None),
+        ("111299001912", false, Some(netflix.clone())),
+    ] {
+        let mut said = television.clone();
+        said.app = Some(netflix.clone());
+        shown(&mut said, asked, open);
+        assert_eq!(
+            said.app, now,
+            "opening ({open}) {asked} left the wrong app on screen"
         );
     }
 }
