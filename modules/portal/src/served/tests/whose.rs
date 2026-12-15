@@ -214,9 +214,18 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
         // One that names no cell as a cell is named is said so, in
         // the journal's own words and none of the ask's: what it
         // said is a refused session's to choose, and would read as
-        // the window's.
+        // the window's. Nor is one longer than a cell's said, of
+        // whatever letters: the journal holds no address of a
+        // length a refused session chose.
         let prose = json!("GATE01: shown, then asked");
-        for none in [json!(["GATE01"]), json!(""), json!("../GATE01"), prose] {
+        let long = json!("K".repeat(door::LETTERS + 1));
+        for none in [
+            json!(["GATE01"]),
+            json!(""),
+            json!("../GATE01"),
+            prose,
+            long,
+        ] {
             let _ = caller.ask(&json!({"id": 4, "ask": "show", "address": none}));
             let entry = next(&heard).unwrap_or_default();
             let said = format!("{by} no cell: refused, {why}\n");
