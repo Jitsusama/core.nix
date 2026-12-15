@@ -1530,9 +1530,13 @@ of both, only while Health or Agents' top is on screen, since a watch
 there has cadence read each place again as its rows go stale. The
 watch opens as either place is made, and is let go some seconds after
 neither is; the whole's summary, made while the launcher is shut,
-never opens it. So both checks say "…" for a moment as Agents opens,
-for as long as cadence's own read takes, while cadence isn't on this
-machine, and where the daemon follows no node.
+never opens it. A headline that came with the second its reading
+stands until is kept through that second though the watch is let go,
+so Agents opened again inside it says what was last read. Past it both
+checks say "…" as Agents opens, until cadence answers the new watch,
+and the journal says how long that took, once a watch ("cadence
+answered its watch in 3 ms"). They say it too while cadence isn't on
+this machine, and where the daemon follows no node.
 
 Cadence is on this machine where its socket's file was there as the
 daemon started, or it has ever served a headline; elsewhere Health
