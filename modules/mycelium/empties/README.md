@@ -64,7 +64,19 @@ that can't be read, or that it answers with no list in it, ends the run at
   sixteen at the most, as one asking of the session; any other ends that
   session's asking at once, said whole.
 - **It leaves at most one carry in doubt.** A carry not read back whole
-  stops the run, which says which session and ends 1.
+  stops the run, which says which session and ends 1. At that bound it says
+  what the session says of its carry (`presence.carry`), where it says it
+  waits to begin or is under way.
+- **It waits for no session that says it refused.** A session that says in
+  its presence that it refused the carry asked of it (`carry.state` is
+  `refused`, of the landing machine, in words it didn't say before the
+  asking) is passed over at the look that reads it, with its own why. The
+  node keeps the turn of the two machines for a carry it never sees end, an
+  hour at the most, and refuses the next between them, so the run stops
+  short there: it gives and asks nothing more, says each session not asked
+  and when to ask again, and ends 75. A carry the node refuses for a turn
+  it keeps stops the run short the same way. A dry run reads no turn, so
+  it may say it would ask a carry the node would refuse.
 - **It takes neither machine on trust.** Both must be ready and say
   `arrives_fenced`, and the landing one must carry no taint whose effect is
   `never`, say that a carry onto it lays a session's trees and lack nothing
