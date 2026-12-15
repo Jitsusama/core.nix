@@ -43,6 +43,18 @@ those unsaid are counted once it is told one again; and an end is
 read of the outcome its holder kept, or of how the holder itself
 ended where it kept none.
 
+`listed.rs` holds the tests of the starts that began a hold as the
+daemon interface's `start` kind lists them: one is a record keyed
+by its machine and its hold's id, saying the session it reopens
+and no folder, program or title, nor the name it was asked under;
+one that failed or was refused is not listed; of a hold started
+twice the newest start is; a hold that ended says how in its
+record; two machines' holds of one id are two records, each by
+its machine; a start held past the bound is
+listed as one within it; and the kind's watchers are told as a
+start lands, as its hold ends and as the book lets a hold's newest
+start go, and of nothing else.
+
 `names.rs` holds the tests of the sessions that name a hold: a
 naming read back from the file is kept on the newest start of its
 hold above it, a file written whole says each on its start and on
