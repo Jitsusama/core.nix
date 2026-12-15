@@ -22,6 +22,13 @@ const NAMED: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n
 /// since 1970 began.
 const SINCE: &str = "0123456789abcdef0123456789abcdef01234567 1797180485\n";
 
+/// What a system built from [`COMMIT`] lays to name it, spaced out
+/// to `bytes` bytes.
+fn named_in(bytes: usize) -> String {
+    let spaces = " ".repeat(bytes - NAMED.len());
+    format!("{{\"commit\":\"{COMMIT}\"{spaces}}}\n")
+}
+
 /// The file under `home` that names a system's commit.
 fn names(home: &Path) -> std::path::PathBuf {
     home.join("system.json")
@@ -104,6 +111,10 @@ fn a_machine_says_the_commit_its_system_was_built_from_and_since_when() {
         "other keys are read past, and a line's end is not needed"
     );
 
+    let (says, told, _home) = laying(Some(&named_in(4096)), Some(SINCE));
+    assert_eq!(says, whole, "a file of 4096 bytes is read");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
     let home = tempfile::tempdir().expect("a folder");
     let store = home.path().join("store");
     std::fs::create_dir(&store).expect("the folder a link leads into");
@@ -154,6 +165,10 @@ fn a_moment_of_another_commit_or_in_no_shape_is_left_out_and_the_log_is_told_why
         ("0123456789abcdef0123456789abcdef01234567 \n", SHAPE),
         ("0123456789abcdef0123456789abcdef01234567 0\n", SHAPE),
         ("0123456789abcdef0123456789abcdef01234567 -5\n", SHAPE),
+        (
+            "0123456789abcdef0123456789abcdef01234567 +1797180485\n",
+            SHAPE,
+        ),
         (
             "0123456789abcdef0123456789abcdef01234567  1797180485\n",
             SHAPE,
@@ -206,6 +221,7 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
         named(&format!(" {}", &COMMIT[..39])),
         format!("{}{NAMED}", " ".repeat(4096)),
     );
+    let a_byte_past = named_in(4097);
     let rows = [
         ("", "is no JSON"),
         (COMMIT, "is no JSON"),
@@ -226,6 +242,7 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
         (other_letters.as_str(), NOT_WHOLE),
         (spaced.as_str(), NOT_WHOLE),
         (padded.as_str(), "holds more than 4096 bytes"),
+        (a_byte_past.as_str(), "holds more than 4096 bytes"),
     ];
     let told_of = |home: &Path, why: &str| {
         format!(
