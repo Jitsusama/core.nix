@@ -32,7 +32,7 @@ const FEW: usize = 20;
 /// whose words are the notice's `words`, the text after its sender's name.
 #[must_use]
 pub fn posted(history: &Value, words: &str, at: f64) -> bool {
-    let told = letters(&unmarked_notice(words));
+    let told = letters(&unnamed(&unmarked_notice(words)));
     let Some(messages) = history
         .get("messages")
         .and_then(Value::as_array)
@@ -44,7 +44,7 @@ pub fn posted(history: &Value, words: &str, at: f64) -> bool {
         let when = field(message, "ts").parse::<f64>();
         let near = when.is_ok_and(|when| (when - at).abs() <= NEAR);
         let reply = field(message, "subtype") == "thread_broadcast";
-        let text = letters(&unmarked_post(field(message, "text")));
+        let text = letters(&unnamed(&unmarked_post(field(message, "text"))));
         near && !reply && same(&text, &told)
     })
 }
@@ -76,7 +76,7 @@ fn same(post: &str, told: &str) -> bool {
 /// everyone, `<!here>`, goes, as the notice names them otherwise, and a
 /// link, `<url|label>`, is its label, or its address with none. What
 /// Slack escapes in a post's text, `&amp;`, `&lt;` and `&gt;`, is read
-/// back, as the notice holds the signs themselves.
+/// back, as the notices daemon asks with the signs themselves.
 fn unmarked_post(text: &str) -> String {
     let mut plain = String::new();
     let mut rest = text;
@@ -107,6 +107,35 @@ fn unmarked_notice(words: &str) -> String {
         .filter(|word| !word.starts_with('@'))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Words without the emoji held by name, `:tada:`: a post holds each
+/// so, and its notice shows one of Slack's own as a picture, which has
+/// no letters, and one a workspace made by its name. Taken from both,
+/// the two agree whichever it was.
+fn unnamed(text: &str) -> String {
+    let named = |name: &str| {
+        let part = |one: char| one.is_ascii_lowercase() || one.is_ascii_digit();
+        name.chars().any(|one| one.is_ascii_lowercase())
+            && name.chars().all(|one| part(one) || "_+-'".contains(one))
+    };
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find(':') {
+        let after = &rest[open + 1..];
+        match after.split_once(':') {
+            Some((name, beyond)) if named(name) => {
+                plain.push_str(&rest[..open]);
+                rest = beyond;
+            }
+            _ => {
+                plain.push_str(&rest[..=open]);
+                rest = after;
+            }
+        }
+    }
+    plain.push_str(rest);
+    plain
 }
 
 /// Only the letters and digits, lowered, so spacing, punctuation and an
@@ -155,6 +184,22 @@ mod tests {
         }
         // The whole of a short post is still that post.
         assert!(posted(&said, "Thanks all, closing this out!", AT), "missed");
+    }
+
+    #[test]
+    fn an_emoji_the_post_holds_by_name_keeps_no_short_post_from_matching() {
+        let said = history(&json!([
+            {"ts": "1794149998.000100", "text": "ok :thumbsup:"},
+            {"ts": "1794149997.000100", "text": "shipped :ship-it: at 10:30"},
+        ]));
+        // One of Slack's own comes as a picture, a workspace's by name.
+        for notice in ["ok 👍", "shipped :ship-it: at 10:30"] {
+            assert!(posted(&said, notice, AT), "{notice:?} missed its post");
+        }
+        assert!(
+            !posted(&said, "shipped at 11:30", AT),
+            "a time read as an emoji"
+        );
     }
 
     #[test]

@@ -264,7 +264,9 @@ impl State {
     /// and sounds. One a newer from its conversation took the place of
     /// before the answer came isn't lost: where it would sound, the one
     /// that took its place is judged so and raised, and where it would
-    /// lie for him, that one stands for it. An answer never takes the
+    /// lie for him, that one stands for it; one he'd read before its
+    /// place was taken asks nothing of what took it. An answer never
+    /// takes the
     /// letter one had: where notices have come to be held since, it
     /// would sound nothing, so it's left as it was. Answers whether it
     /// changed.
@@ -285,6 +287,9 @@ impl State {
                 && self
                     .holding
                     .judged_again(id, now, |notice| judge.again(notice, quiet, to));
+        }
+        if asked.read_how.as_deref() != Some(Closed::Folded.said()) {
+            return false;
         }
         let took = self.holding.notices().iter().find(|open| {
             open.live && !open.transient && open.app == judged.app && open.summary == judged.summary
@@ -623,6 +628,13 @@ mod tests {
             (true, false, Some(12)),
             "the knock was taken"
         );
+        // One he'd read before its place was taken knocks for nothing.
+        let read = state.notify(quiet("Grace: the freeze is on"), 20);
+        state.holding.mark(&[read], true, None, 21);
+        let next = state.notify(quiet("Alan: noted"), 22);
+        assert!(!state.told(read, Some(true), 23), "one he'd read knocked");
+        let took = state.holding.get(next).expect("held");
+        assert!(!took.chimes, "one he'd read knocked");
     }
 
     #[test]

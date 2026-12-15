@@ -38,10 +38,10 @@
 //! where Slack cut a long notice's words short, inside a thread's reply
 //! or in a channel he reads every message of; a post that names him so
 //! with no other word, which isn't asked of, or whose notice words a
-//! name or an emoji otherwise than the channel's history holds it; and
-//! a direct message in a group that has a title, which can't be told
-//! from a private channel's notice, and which the sender's daemon knows
-//! by its people. And one that sounds wrongly: the ask names a channel
+//! name otherwise than the channel's history holds it, as one of two
+//! words; and a direct message in a group that has a title, which
+//! can't be told from a private channel's notice, and which the
+//! sender's daemon knows by its people. And one that sounds wrongly: the ask names a channel
 //! with no workspace, so where two workspaces hold a channel of one
 //! name, the daemon's one may answer for the other's.
 
@@ -178,16 +178,18 @@ impl Addressed {
     /// notice says. None either for one read as a reply whose words,
     /// the names in them aside, hold no letter or digit: the daemon
     /// could tell it from a post by its time alone, which is too little
-    /// to sound on.
+    /// to sound on. The words asked with are the plain ones its markup
+    /// reads as, `&` for `&amp;`, as the channel's history holds them.
     pub fn asks(&self, summary: &str, body: &str) -> Option<Asked> {
         let socket = self.posted.clone()?;
         let (_, said) = summary.strip_prefix('[')?.split_once("] ")?;
         let place = said.strip_prefix("in ")?;
         let channel = place.trim_start_matches('#');
         let words = body.split_once(": ").map_or(body, |(_, words)| words);
+        let words = crate::body::read(words).plain;
         let unsure = match self.to(summary, body) {
             To::Batched => true,
-            To::Followed => worded(words),
+            To::Followed => worded(&words),
             To::Him => false,
         };
         if people(place) || !unsure {
@@ -196,7 +198,7 @@ impl Addressed {
         Some(Asked {
             socket,
             channel: channel.to_owned(),
-            words: words.to_owned(),
+            words,
         })
     }
 
@@ -231,11 +233,13 @@ fn people(place: &str) -> bool {
 }
 
 /// Whether a notice's words hold a letter or a digit outside the names
-/// in them, as the sender's daemon matches a post by those alone.
+/// in them and the emoji said by name, `:tada:`, as the sender's daemon
+/// matches a post by those alone.
 fn worded(words: &str) -> bool {
+    let emoji = |word: &str| word.len() > 2 && word.starts_with(':') && word.ends_with(':');
     words
         .split_whitespace()
-        .filter(|word| !word.starts_with('@'))
+        .filter(|word| !word.starts_with('@') && !emoji(word))
         .any(|word| word.chars().any(char::is_alphanumeric))
 }
 
@@ -403,10 +407,26 @@ mod tests {
         assert_eq!(asked_of("[work] in #quiet"), quiet, "a quiet channel's");
         let private = Some(("proj-delta".to_owned(), "lunch?".to_owned()));
         assert_eq!(asked_of("[work] in proj-delta"), private, "a private one's");
+        // Asked in plain words, as the channel's history holds them.
+        let marked = ada.asks(
+            "[work] in #quiet",
+            "Grace: ci &amp; deploy are &lt;green&gt;",
+        );
+        let words = marked.map(|asked| asked.words);
+        assert_eq!(
+            words.as_deref(),
+            Some("ci & deploy are <green>"),
+            "its markup"
+        );
         // One with no words is told from a post by its time alone, which
         // is too little to sound on, so it's asked of only where a post
         // is the quieter answer.
-        for wordless in ["Grace: 👍", "Grace: ??", "Grace: @alan"] {
+        for wordless in [
+            "Grace: 👍",
+            "Grace: ??",
+            "Grace: @alan",
+            "Grace: :shipit: :+1:",
+        ] {
             assert_eq!(ada.asks("[work] in #quiet", wordless), None, "{wordless}");
             let busy = ada.asks("[work] in #busy", wordless);
             assert!(busy.is_some(), "{wordless} in a busy channel");

@@ -485,8 +485,9 @@ static SILENCES: posted::Silences = posted::Silences::new();
 /// notice was a post, and judges it again where the answer, or none in
 /// time, makes it stand otherwise to Joel, telling the loop it changed.
 /// A daemon that doesn't know the channel yet is asked once more, a
-/// round of its naming later, and the notice judged by that answer. The
-/// journal says when a daemon stops saying and when it says again.
+/// round of its naming later, where a post's answer is all that would
+/// move the notice (posted.rs's `settled`). The journal says when a
+/// daemon stops saying and when it says again.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
@@ -500,16 +501,13 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
             }
             answer
         };
-        let mut answer = say();
-        if answer == posted::Answer::Unknown {
-            std::thread::sleep(posted::AGAIN);
-            answer = say();
-        }
+        let told = |post| {
+            let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+            state.told(id, post, now_ms())
+        };
+        let wait = || std::thread::sleep(posted::AGAIN);
+        let (answer, moved) = posted::settled(say, told, wait);
         let post = answer.post();
-        let moved = state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .told(id, post, now_ms());
         if moved {
             // A post's answer moves only one from a channel he doesn't
             // read every message of, to him. It's said by its id, as the

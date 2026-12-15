@@ -362,3 +362,31 @@ fn a_messages_row_and_its_drawer_are_said_while_slack_is_out_of_reach() {
         "the drawer says the message"
     );
 }
+
+#[test]
+fn a_channel_is_found_by_its_name_and_never_a_person_of_that_name() {
+    let held = |key: &str, id: &str, name: &str| {
+        let record = json!({"kind": "slack-recent", "slack-recent": {"id": id, "name": name}});
+        (key.to_owned(), record)
+    };
+    // The person's sorts first, as it would be found first.
+    let records = BTreeMap::from([
+        held("slack-recent:D1", "D1", "deploys"),
+        held("slack-seen:C1", "C1", "#deploys"),
+    ]);
+    let found = channel_named(&records, "deploys");
+    assert_eq!(found.as_deref(), Some("C1"), "a person answered for it");
+    assert_eq!(channel_named(&records, "other"), None, "one not held");
+}
+
+#[test]
+fn whether_a_notice_was_a_post_says_nobody_signed_in_before_a_channel_unknown() {
+    let asking = Asking {
+        credentials: std::env::temp_dir().join("slack-posted-no-such-credentials"),
+        origin: String::new(),
+        people: People::default(),
+        held: Arc::new(Mutex::new(Held::default())),
+    };
+    let said = asking.posted(&json!({"ask": "posted", "channel": "quiet", "words": "hi"}));
+    assert_eq!(said["error"]["code"], "signed-out", "{said}");
+}

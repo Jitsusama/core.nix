@@ -1,14 +1,14 @@
 //! Asking a sender's daemon whether a channel's notice that names no one
 //! was one of the channel's posts, as slack-unreads answers `posted`
 //! (modules/slack's posted.rs). It's asked on a thread of its own, and
-//! once more where the daemon doesn't know the channel yet. From a
-//! channel Joel reads every message of, an answer that doesn't come in
-//! time, or isn't a post's, leaves the notice a reply in a thread he
-//! follows, kept for him with no sound: losing a reply he'd want among
-//! the many costs more than a post lying for him as one (Joel,
-//! 2026-11-12: "i get major FOMO if I don't know"). From any other
-//! channel only a post's answer moves it, to one that's to him
-//! (addressed.rs).
+//! once more where the daemon doesn't know the channel yet and a post's
+//! answer is all that would move the notice. From a channel Joel reads
+//! every message of, an answer that doesn't come in time, or isn't a
+//! post's, leaves the notice a reply in a thread he follows, kept for
+//! him with no sound: losing a reply he'd want among the many costs
+//! more than a post lying for him as one (Joel, 2026-11-12: "i get
+//! major FOMO if I don't know"). From any other channel only a post's
+//! answer moves it, to one that's to him (addressed.rs).
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
@@ -27,10 +27,12 @@ use crate::addressed::Asked;
 pub const PATIENCE: Duration = Duration::from_secs(3);
 
 /// How long after a daemon said it doesn't know a channel yet it's asked
-/// once more: slack-unreads names its channels a few each 30-second
-/// round, so one a round on may know it, and the notice is still near
-/// enough its post for the daemon to match them. A knock this late is
-/// worth more than none for a post that names him.
+/// once more: slack-unreads names its channels a few each round, half a
+/// minute apart, so the next round may have named it, and the notice is
+/// still near enough its post for the daemon to match them. A knock
+/// this late is worth more than none for a post that names him; one
+/// later still is worth little, so a channel many rounds from its name
+/// is let lie.
 pub const AGAIN: Duration = Duration::from_secs(35);
 
 /// The socket `posted` names, under the runtime folder where it isn't
@@ -129,6 +131,28 @@ pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer
     }
 }
 
+/// Asks with `say`, tells the notice the answer with `told`, which says
+/// whether that moved it, and gives the last answer and whether the
+/// notice moved. A daemon that doesn't know the channel yet is no
+/// answer: told at once, that raises a reply in a channel Joel reads
+/// every message of with no wait. Where it moved nothing, as in any
+/// other channel, where only a post's answer does, the daemon is asked
+/// once more after `wait`, and never again, whatever it says.
+pub fn settled(
+    mut say: impl FnMut() -> Answer,
+    mut told: impl FnMut(Option<bool>) -> bool,
+    wait: impl FnOnce(),
+) -> (Answer, bool) {
+    let first = say();
+    let moved = told(first.post());
+    if first != Answer::Unknown || moved {
+        return (first, moved);
+    }
+    wait();
+    let again = say();
+    (again, told(again.post()))
+}
+
 /// The daemon's answer to the ask, or none where no line of JSON came.
 fn answered(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Option<Value> {
     let mut stream = UnixStream::connect(socket).ok()?;
@@ -218,6 +242,51 @@ mod tests {
         assert_eq!(said, Answer::Silent, "no daemon");
         let none = [Answer::Unknown, Answer::Refused, Answer::Silent].map(Answer::post);
         assert_eq!(none, [None, None, None], "none says which");
+    }
+
+    /// What `settled` came to where the daemon says each of `answers` in
+    /// turn and an answer moves the notice where `taken` says so: the
+    /// last answer, whether it moved, what the notice was told and how
+    /// often it waited.
+    fn settling(
+        answers: &[Answer],
+        taken: impl Fn(Option<bool>) -> bool,
+    ) -> (Answer, bool, Vec<Option<bool>>, u32) {
+        let mut answers = answers.iter().copied();
+        let (mut heard, mut waits) = (Vec::new(), 0);
+        let (last, moved) = settled(
+            || answers.next().expect("asked more often than it should be"),
+            |post| {
+                heard.push(post);
+                taken(post)
+            },
+            || waits += 1,
+        );
+        (last, moved, heard, waits)
+    }
+
+    #[test]
+    fn a_channel_not_yet_named_is_asked_of_once_more_only_where_a_post_alone_moves_it() {
+        use Answer::{Post, Refused, Silent, Unknown};
+        let a_post = |post: Option<bool>| post == Some(true);
+        // A quiet channel's: nothing moves it but a post, a round on.
+        let late = settling(&[Unknown, Post(true)], a_post);
+        assert_eq!(late, (Post(true), true, vec![None, Some(true)], 1), "late");
+        // Still unknown then, it's let lie: a third ask would panic.
+        let never = settling(&[Unknown, Unknown], a_post);
+        assert_eq!(never, (Unknown, false, vec![None, None], 1), "never named");
+        // A busy channel's is raised as a reply at once, with no wait.
+        let busy = settling(&[Unknown], |post| post != Some(true));
+        assert_eq!(busy, (Unknown, true, vec![None], 0), "a busy channel's");
+        // And any other answer is the answer.
+        for said in [Post(true), Post(false), Refused, Silent] {
+            let (last, _, heard, waits) = settling(&[said], a_post);
+            assert_eq!(
+                (last, heard, waits),
+                (said, vec![said.post()], 0),
+                "{said:?}"
+            );
+        }
     }
 
     #[test]
