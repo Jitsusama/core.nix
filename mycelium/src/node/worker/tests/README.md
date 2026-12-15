@@ -127,10 +127,10 @@ area, each a module of `tests.rs` that shares its helpers:
   build's take in `reads/stood.rs`, what a session is refused of one
   in `reads/refused.rs`, how a worker machine's places are shared
   among the holds that ask in `reads/shares.rs`, the pin of a place
-  given up in
-  `reads/given_up.rs`, the words its node holds, read by the same
-  holds, in `reads/words.rs`, and what a need reads of it, by the
-  same holds, in `reads/needs.rs` ([their README](reads/README.md)).
+  given up in `reads/given_up.rs`, the words its node holds, read by
+  the same holds, in `reads/words.rs`, and what a need reads of it,
+  by the same holds, in `reads/needs.rs`
+  ([their README](reads/README.md)).
 - `said.rs`: what bounds the log's word of the groups a session lists
   that don't count. No more than 64 sessions are said of in a minute,
   and one past them a minute on, to the second; a session said of
