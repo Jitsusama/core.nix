@@ -13,7 +13,7 @@
 //! of records says nothing of what is wanted, and is never read as
 //! none wanted.
 //!
-//! A receptor with no node socket, as a room's reader is, asks the worker
+//! A receptor with no node socket, as a worker's reader is, asks the worker
 //! socket its machine's node serves instead ([`wanted_on_worker`]):
 //! one line asked, `{"Wanted": {}}`, and one answered, the units
 //! alone, checked as the node's own socket's answer is. A refusal
