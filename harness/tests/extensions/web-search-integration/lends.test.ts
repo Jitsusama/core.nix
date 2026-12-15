@@ -21,10 +21,6 @@ vi.mock("../../../lib/core/web/reader.ts", () => ({
 	reapAbandonedBundles: vi.fn(),
 }));
 vi.mock("../../../lib/core/web/search.ts", () => ({ webSearch: vi.fn() }));
-vi.mock("../../../lib/core/web/browser.ts", () => ({
-	closeBrowser: vi.fn(),
-	killBrowserSync: vi.fn(),
-}));
 vi.mock("../../../lib/core/web/cookies/index.ts", () => ({
 	hasCachedKey: () => false,
 	KeyringSetupNeeded: class KeyringSetupNeeded extends Error {},
