@@ -65,6 +65,20 @@ it("opens a control to its values, each with the line that sets it shown and car
   holds(html, 'role="img" aria-label="where it stands"');
 });
 
+it("says where a control stands once: on its own line shut, by the value marked open", () => {
+  const standing = '<span class="says"><span translate="no">22.0\u00a0\u00b0C</span></span>';
+  holds(drawn([HALL]), standing);
+  const html = drawn([HALL, `${HALL} heat`]);
+  assert.ok(!html.includes(standing), "the open set point said where it stands twice");
+  holds(html, '<span class="what"><span translate="no">22.0\u00a0\u00b0C</span></span>');
+});
+
+it("counts a TV's apps once, on its Apps control", () => {
+  const html = drawn([LIVING]);
+  assert.equal(count(html, "3 it has"), 1);
+  assert.ok(!html.includes("<dt>Apps</dt>"));
+});
+
 it("carries a line with quotes in it whole, made safe in its attribute", () => {
   const read = house(renamed(LIVING, "Joel's TV"));
   const html = drawn([LIVING, `${LIVING} remote`], read);
