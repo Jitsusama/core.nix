@@ -30,7 +30,7 @@ const FIELDS: [&str; 11] = [
 /// by its code, and at the line door by the word its answer begins
 /// with, which holds no session out and so has none for one.
 const WHEN: [(&str, &str, Option<&str>); 4] = [
-    ("no-such-cell", "no-cell", Some("refused:")),
+    ("no-cell", "no-cell", Some("refused:")),
     ("node-silent", "node-silent", Some("refused:")),
     ("window-slow", "too-slow", Some("unanswered:")),
     ("asker-a-session", "not-the-persons", None),
@@ -38,6 +38,15 @@ const WHEN: [(&str, &str, Option<&str>); 4] = [
 
 /// The most a refusal's words run to.
 const SAID: usize = 240;
+
+/// What the page says under one of its headings, to the next.
+fn under(heading: &str) -> &'static str {
+    let from = PAGE.split_once(&format!("\n## {heading}\n"));
+    let (_, after) = from.unwrap_or_else(|| panic!("the page has no {heading}"));
+    after
+        .split_once("\n## ")
+        .map_or(after, |(section, _)| section)
+}
 
 /// Each line of the file as what it parses to, by its number.
 fn exchanges() -> Vec<(usize, Value)> {
@@ -158,7 +167,7 @@ fn a_window_s_record_holds_the_page_s_fields_and_each_key_reads_one_way() {
     }
     for field in FIELDS {
         assert!(
-            PAGE.contains(&format!("| `{field}`")),
+            under("A Window's Socket").contains(&format!("| `{field}`")),
             "the page lists no {field}"
         );
     }
@@ -241,7 +250,7 @@ fn what_else_is_so_is_said_by_a_word_the_page_lists_and_brings_its_refusal() {
     }
     for (when, _, _) in WHEN {
         assert!(
-            PAGE.contains(&format!("| `{when}`")),
+            under("The Examples").contains(&format!("| `{when}`")),
             "the page lists no {when}"
         );
         assert!(met.contains(when), "no line of the file says {when}");
@@ -259,7 +268,7 @@ fn every_refusal_has_a_code_the_page_lists_and_words_short_enough_to_say() {
         refused += 1;
         let code = error["code"].as_str().unwrap_or_default();
         // The interface's own refusal of an ask it doesn't know.
-        let listed = code == "unknown-ask" || PAGE.contains(&format!("| `{code}`"));
+        let listed = code == "unknown-ask" || under("Show").contains(&format!("| `{code}`"));
         assert!(listed, "line {at}: the page lists no {code:?}");
         let words = error["message"].as_str().unwrap_or_default();
         let long = words.chars().count();

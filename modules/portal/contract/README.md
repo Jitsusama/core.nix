@@ -243,15 +243,15 @@ each `of`), the `ask` and the `answer`, and under `then` what a watch is
 told after. Two more keys say what decides an answer where the ask
 doesn't:
 
-- `given`: the windows open, by key; empty is none open. Each stands as
-  the file's answers read its record, which they do one way throughout.
+- `given`: the windows open, by key; empty is none open. Each is as the
+  file's answers show its record, and they show it one way throughout.
   What a watch is told under `then` is how it moved after, and no part
   of that.
 - `when`: what else is so.
 
 | `when`            | What is so                                            |
 | ----------------- | ----------------------------------------------------- |
-| `no-such-cell`    | the window's node holds no cell at the address         |
+| `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | the window's node isn't answering                      |
 | `window-slow`     | the window takes the ask and says nothing in time      |
 | `asker-a-session` | the asking process carries a pi session's mark         |
