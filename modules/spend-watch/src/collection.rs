@@ -208,6 +208,21 @@ pub struct Collection {
     /// hold's, which read nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_over_names: Option<&'static str>,
+    /// What each quest that spent this month, or in the last seven
+    /// days, spent over the same four spans, by its whole id: the sum
+    /// of what each session spent while it had that quest loaded,
+    /// whatever the sessions' ids, and none of a quest under it. A
+    /// cell outlives its sessions, so the launcher's Agents reads a
+    /// cell's spend here by its quest, where `sessions_over` gave it
+    /// its newest session's alone. Spend on no quest is no quest's,
+    /// so the quests' sum can be under the sessions'.
+    pub quests_over: BTreeMap<String, report::Spans>,
+    /// How far back `quests_over` names: `month`, read as
+    /// `sessions_over_names` is, of quests whose sessions' logs this
+    /// watch reads. A file without the key says nothing of it: an
+    /// older watch's, or a watch on hold's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quests_over_names: Option<&'static str>,
     /// The machines whose logs this watch reads, by the names its
     /// config gives them: this machine's, then each whose logs are
     /// brought here. It is the half of `sessions_over_names` a reader
@@ -1229,6 +1244,8 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         sessions_over_names: Some("month"),
+        quests_over: report::spans_by_quest(picture),
+        quests_over_names: Some("month"),
         machines_read: machines_read(config),
         logs_read_at: None,
         rent: None,
@@ -1358,6 +1375,8 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         sessions_over_names: None,
+        quests_over: BTreeMap::new(),
+        quests_over_names: None,
         machines_read: Vec::new(),
         logs_read_at: None,
         rent: crate::rent_kept::held(renting),
@@ -2285,6 +2304,10 @@ mod most_tests;
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]
 mod over_tests;
+
+#[cfg(test)]
+#[path = "collection_quests_over_tests.rs"]
+mod quests_over_tests;
 
 #[cfg(test)]
 #[path = "collection_row_of_tests.rs"]

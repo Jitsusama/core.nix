@@ -45,10 +45,12 @@ use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 mod began;
 mod ended;
 mod first;
+mod listed;
 mod names;
 
 pub use began::Began;
 pub use ended::Ended;
+pub use listed::{KIND, LIVE};
 
 /// How long the newest start of a hold is held past the bound after
 /// the hold was last started or named by a session.
@@ -106,6 +108,8 @@ pub(super) struct Past {
     /// What it holds of how holds ended beside its starts
     /// ([`ended`]).
     ends: ended::Ends,
+    /// What tells the watchers of the starts it lists ([`listed`]).
+    told: listed::Told,
 }
 
 impl Past {
@@ -361,6 +365,9 @@ impl Starts {
         });
         let thinned = past.thins(&within, now);
         past.thinned |= thinned > 0;
+        if past.kept.len() < held {
+            past.told.tell();
+        }
         if !std::mem::replace(&mut past.settled, true) && past.kept.len() < held {
             *whole = 0;
         }

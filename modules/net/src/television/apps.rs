@@ -96,8 +96,8 @@ pub struct Screen {
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
     /// The ids of `installed` the TV answered as an app, at this look or
-    /// one before: the apps it says it has, not the asks a slow TV left
-    /// to make again.
+    /// one before, as `answered` keeps them: the apps it says it has, not
+    /// the asks a slow TV left to make again.
     pub has: Vec<String>,
     /// How many looks since every app net knows was asked after, or since
     /// the TV first said it has none: failed ones too, but those at a
@@ -584,7 +584,7 @@ fn looked_by<'a>(
         && last.owned
         && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let owned = !sweep.apps.is_empty() || (last.owned && !installed.is_empty());
-    let has = answered(&installed, &sweep.apps, last);
+    let has = answered(&installed, &sweep, last, since_swept == 0);
     let mut screen = screen_of(&sweep.apps, Some(installed));
     screen.has = has;
     screen.since_swept = if swept || emptied { 0 } else { since_swept };
@@ -599,7 +599,9 @@ fn looked_by<'a>(
 /// into an app, whose first sweep was cut short, would list only the few
 /// that answered in time for as long as that app held its screen. An id
 /// asked now that the TV says it hasn't leaves its own, and with them
-/// what it answered as an app.
+/// what it answered as an app. Every `RESWEEP` looks those it answered
+/// are asked too, so one it then fails to answer as an app leaves its
+/// list, as at the hourly look an app on no screen gets.
 fn watched<'a>(
     ids: &[&'a str],
     last: &Screen,
@@ -609,10 +611,13 @@ fn watched<'a>(
     ask: &(impl Fn(&'a str) -> Result<Option<App>, String> + Sync),
 ) -> Screen {
     let own = last.installed.as_deref().unwrap_or_default();
+    let next = last.since_swept + 1;
+    let whole = next.is_multiple_of(RESWEEP);
+    let answered_before = |id: &&str| last.has.iter().any(|one| one == id);
     let held: Vec<&'a str> = ids
         .iter()
         .copied()
-        .filter(|id| own.iter().any(|one| one == id) && !last.has.iter().any(|one| one == id))
+        .filter(|id| own.iter().any(|one| one == id) && (whole || !answered_before(id)))
         .filter(|id| !likeliest.contains(id))
         .collect();
     let sweep = first.and(found(&held, by, ask));
@@ -627,18 +632,28 @@ fn watched<'a>(
     let mut screen = screen_of(&sweep.apps, installed);
     screen.has = answered(
         screen.installed.as_deref().unwrap_or_default(),
-        &sweep.apps,
+        &sweep,
         last,
+        whole,
     );
-    screen.since_swept = last.since_swept + 1;
+    screen.since_swept = next;
     screen.owned = true;
     screen
 }
 
-/// The ids of `installed` the TV answered as an app, among `apps` now or
-/// at a look before, as `last` holds them.
-fn answered(installed: &[String], apps: &[App], last: &Screen) -> Vec<String> {
-    let heard = |id: &&String| apps.iter().any(|app| app.id == **id) || last.has.contains(id);
+/// The ids of `installed` the TV answered as an app, among `sweep`'s apps
+/// now or at a look before, as `last` holds them. One answered before
+/// leaves once an ask of it now is refused for good, as a TV that no
+/// longer has an app may refuse it at each ask; and, at a `whole` look,
+/// one of each `RESWEEP` that asks all it answered, once it fails at all,
+/// so an app the TV keeps failing on is listed an hour at most. It stays among those the TV may
+/// have, so it's asked again and comes back the look it answers.
+fn answered(installed: &[String], sweep: &Sweep, last: &Screen, whole: bool) -> Vec<String> {
+    let still = |id: &String| {
+        let failed = sweep.unsure.iter().find(|(one, _)| one == id);
+        last.has.contains(id) && failed.is_none_or(|(_, why)| !whole && !open::said_for_good(why))
+    };
+    let heard = |id: &&String| sweep.apps.iter().any(|app| app.id == **id) || still(id);
     installed.iter().filter(heard).cloned().collect()
 }
 
@@ -667,13 +682,19 @@ pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Scree
     looked(&ids, last, LOOKED, |id| asked(agent, address, id))
 }
 
+/// How many failed looks in a row a TV keeps its last look's apps through:
+/// a busy few minutes, not however long its looks fail, after which its
+/// Apps row says again they're not known.
+const KEPT_THROUGH: u32 = 5;
+
 /// What each TV's screen showed at its last look, and why each whose last
-/// look failed failed, so a failing look is said once, again when its
-/// reason changes, and again once it's looked at, not each minute.
+/// look failed failed and how many looks in a row, so a failing look is
+/// said once, again when its reason changes, and again once it's looked
+/// at, not each minute.
 #[derive(Debug, Default)]
 pub struct Screens {
     shown: BTreeMap<String, Screen>,
-    failing: BTreeMap<String, String>,
+    failing: BTreeMap<String, (String, u32)>,
 }
 
 impl Screens {
@@ -685,10 +706,11 @@ impl Screens {
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
-    /// on its screen this minute, since an old look's app isn't on it now,
-    /// but still has the apps its last look found, which a busy minute
-    /// doesn't take from it, and keeps that look, so the next asks after
-    /// the same apps first.
+    /// on its screen this minute, since the look didn't find one, and keeps
+    /// that look, so the next asks after the same apps first. It still has
+    /// the apps its last look answered as apps through `KEPT_THROUGH`
+    /// failed looks in a row, which a busy few minutes don't take from it,
+    /// and none after, so a look that never comes back can't keep them.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -735,7 +757,11 @@ impl Screens {
                     }
                 }
                 Err(why) => {
-                    tv.apps = named(&last.has);
+                    let (said_why, before) = self.failing.remove(&tv.mac).unzip();
+                    let failed = before.unwrap_or_default().saturating_add(1);
+                    if failed <= KEPT_THROUGH {
+                        tv.apps = named(&last.has);
+                    }
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,
                     // so it's swept again the next minute.
@@ -746,13 +772,13 @@ impl Screens {
                     if let Some(last) = self.shown.get_mut(&tv.mac).filter(counting) {
                         last.since_swept = last.since_swept.saturating_add(1);
                     }
-                    if self.failing.get(&tv.mac) != Some(&why) {
+                    if said_why.as_ref() != Some(&why) {
                         said.push(format!(
                             "net: the TV {}'s screen couldn't be looked at: {why}",
                             tv.mac
                         ));
                     }
-                    self.failing.insert(tv.mac.clone(), why);
+                    self.failing.insert(tv.mac.clone(), (why, failed));
                 }
             }
         }

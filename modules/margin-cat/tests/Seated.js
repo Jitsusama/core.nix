@@ -15,11 +15,11 @@ function sat(more) {
     }, more ?? {});
 }
 
-// Whether `one`, a frame of a walk (Paths.frame), is her over the end of a top or up over one
-// in a drawing set against the window's corner: crouched at its edge or bent over it.
+// Whether `one`, a frame of a walk (Paths.frame), is her in a drawing set against a window's
+// corner, planted where the drawing says and not where her way has her: crouched at a top's
+// edge or bent over it, or stepping down off a side onto the ledge beside it.
 function cornered(one) {
-    return (one.beat === "over" || one.beat === "mantles")
-        && (one.pose === "pouncing" || String(one.pose).startsWith("rounding"));
+    return one.planted === true;
 }
 
 // Whether `one`, a frame of a walk, has her in the face of `box` ({ left, top, width, height }),

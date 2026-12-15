@@ -59,10 +59,12 @@ use crate::room::{Limit, Room};
 
 mod fill;
 mod lends;
+mod newest;
 mod said;
 mod saturation;
 use fill::{fills, tightest};
 use lends::cores_of;
+use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1673,54 +1675,6 @@ fn decide_at(
     }
 }
 
-/// How new the kit of each of `machines` is as `work` weighs it, in
-/// their order. Work needing a cloud machine weighs every machine's
-/// own. Other work weighs a kit only where its placing fills machines
-/// (`filling`, as a start's does and a run's never, which goes where
-/// the most room is whatever kit is there), and only among the machines to
-/// fill ([`fills`]): a machine's kit says which image it was made from, so
-/// a start that says nothing goes to the newest kit's machines before an
-/// older one's, as cloud work does, and lands on no image left behind
-/// while a newer has room. A machine that is none to fill was made
-/// from no such image. It is weighed as the newest of the machines to
-/// fill that qualify and are ranked alike with it, meeting the same
-/// preferences, so it stands among those machines as it stood among all,
-/// and each machine keeps one place in the order.
-fn kits_weighed(
-    work: &Work,
-    machines: &[Machine],
-    judged: &[Judged],
-    (kits, now): (&Kits, jiff::Timestamp),
-    filling: bool,
-) -> Vec<Newness> {
-    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one, now)).collect();
-    if work.needs.contains(&Need::Cloud) {
-        return own;
-    }
-    if !filling {
-        return vec![Newness::Unheard; machines.len()];
-    }
-    let alike =
-        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
-    let newest_beside = |at: usize| {
-        (0..machines.len())
-            .filter(|&machine| fills(&machines[machine]) && judged[machine].hard.is_empty())
-            .filter(|&machine| alike(&judged[machine], &judged[at]))
-            .map(|machine| own[machine])
-            .max()
-            .unwrap_or(Newness::Unheard)
-    };
-    (0..machines.len())
-        .map(|at| {
-            if fills(&machines[at]) {
-                own[at]
-            } else {
-                newest_beside(at)
-            }
-        })
-        .collect()
-}
-
 /// Which tier `one` ranks in, first first: heard and neither over nor
 /// saturated, heard and over, heard and saturated, then unheard. A
 /// saturated machine goes after one only over, since over here is often
@@ -2199,18 +2153,21 @@ struct Judged {
 }
 
 impl Judged {
-    /// Whether it may be the tightest machine taken: heard and neither
-    /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
-    /// memory and of its processors free, and fewer than
-    /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
-    /// is one sum, which idle processors alone lift past what a machine
-    /// is to keep, and which each taint lowers as work would, so neither
-    /// may make a machine the one to fill.
+    /// Whether it has space of every kind: heard and neither over nor
+    /// saturated, with [`KEEPS_PART`] of its memory and of its
+    /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
+    /// record doesn't yet show.
+    fn has_space(&self) -> bool {
+        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+    }
+
+    /// Whether it may be the tightest machine taken: with space of
+    /// every kind and minding nothing. Its headroom is one sum, which
+    /// idle processors alone lift past what a machine is to keep, and
+    /// which each taint lowers as work would, so neither may make a
+    /// machine the one to fill.
     fn packs(&self) -> bool {
-        tier(self) == 0
-            && self.rather_not.is_empty()
-            && self.scarcest >= KEEPS_PART
-            && self.unshown < PACKS_AT_ONCE
+        self.has_space() && self.rather_not.is_empty()
     }
 }
 
@@ -2716,6 +2673,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod kits_with_space;
     mod lends;
     use super::*;
     use std::collections::BTreeMap;
@@ -6741,7 +6699,7 @@ pub(crate) mod tests {
     fn a_cloud_need_goes_first_to_the_kit_first_heard_latest() {
         let realm = [
             carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
-            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+            carrying("osprey", 17, "/nix/store/bbbb-kit-2"),
         ];
         let cloud = needing(vec![Need::Cloud]);
         assert_eq!(

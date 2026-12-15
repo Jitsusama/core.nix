@@ -13,3 +13,7 @@ held and what fired, and the rules read from it.
 - **`rest.test.ts`**: when a session's rest comes to hold for each
   length of cache entry, whether the timer that says so ran on time,
   and which entries of a session's log are warms.
+- **`selection.test.ts`**: what a compaction comes to for the
+  classifier's count, judged on the records the selection's own
+  contributor leaves: fired, not fired with the selection's reason
+  or none, or holding nothing.

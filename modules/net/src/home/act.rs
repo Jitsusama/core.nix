@@ -193,7 +193,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             if let Some(heard) = powered(to, || (acting.power)(&network, television, to))? {
-                mended(served, television, |said| set_to(said, to, heard));
+                mended(served, &television.id, |said| set_to(said, to, heard));
             }
             Ok(())
         }
@@ -221,7 +221,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             let act = if open { "open" } else { "close" };
             ran(&["devices", &television.id, "apps", act, app])?;
-            mended(served, television, |said| shown(said, app, open));
+            mended(served, &television.id, |said| shown(said, app, open));
             Ok(())
         }
     }
@@ -239,29 +239,42 @@ fn held_house(served: &Served) -> Result<Network, Refusal> {
 /// standby it doesn't answer in, left not answering, would serve no
 /// power. One not heard, sent a wake with no address to hear it at,
 /// keeps what the round said, so its row claims no answer nobody heard.
+/// One put in standby shows no app, as no round of it says one.
 fn set_to(said: &mut Television, to: &str, heard: bool) {
-    said.power = Some(if to == "on" { "on" } else { "standby" }.to_owned());
+    let on = to == "on";
+    said.power = Some(if on { "on" } else { "standby" }.to_owned());
     said.answering |= heard;
+    if !on {
+        said.app = None;
+    }
 }
 
-/// Serves `television` as `change` leaves its figures as served when the
-/// act ends, not as the act found them: a round served while it ran
-/// keeps what it read.
-fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television)) {
-    served.mended(&television.id, Mend::Television(Box::new(change)));
+/// Serves the TV `id` as `change` leaves its figures as served when the
+/// act ends: a round served while it ran keeps what it read. It takes the
+/// id alone, so no figures the act found can be put back over that round.
+fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television)) {
+    served.mended(id, Mend::Television(Box::new(change)));
 }
 
 /// A TV's figures once `app` was opened, on its screen now, or closed,
-/// off it where it was on it.
+/// off it where it was on it. Each takes `app` as the TV's command does,
+/// by its id or else by its name in any case. An open says the TV on and
+/// answering, since it just took the app; a word it has no app for
+/// stands as both id and name.
 fn shown(said: &mut Television, app: &str, open: bool) {
+    let lower = app.to_lowercase();
+    let by_name = |one: &ScreenApp| one.name.to_lowercase() == lower;
+    let taken = |one: &ScreenApp| one.id == app || by_name(one);
     if open {
-        let known = said.apps.iter().find(|one| one.id == app);
-        let name = known.map_or_else(|| app.to_owned(), |one| one.name.clone());
-        said.app = Some(ScreenApp {
+        let known = (said.apps.iter().find(|one| one.id == app))
+            .or_else(|| said.apps.iter().find(|one| by_name(one)));
+        said.app = Some(known.cloned().unwrap_or_else(|| ScreenApp {
             id: app.to_owned(),
-            name,
-        });
-    } else if said.app.as_ref().is_some_and(|one| one.id == app) {
+            name: app.to_owned(),
+        }));
+        said.power = Some("on".to_owned());
+        said.answering = true;
+    } else if said.app.as_ref().is_some_and(taken) {
         said.app = None;
     }
 }
