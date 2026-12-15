@@ -361,6 +361,106 @@ fn an_answer_signed_past_the_longest_kept_follows_nobody() {
     assert!(!lives.use_for(&said, |_| None), "it follows nobody");
 }
 
+// A session answers a question from a peer on another machine and
+// then moves to kestrel. The question, sent to it, goes where it now
+// lives; unless its answer goes there too, kestrel's node counts the
+// question as one the session still owes an answer. The answer goes
+// by what was kept of it, and judged whole it goes ahead of any read
+// for what it answers.
+#[test]
+fn an_answer_goes_where_its_own_sender_comes_to_live() {
+    let asked = |id: &str| (id == "asked").then(|| json!({"from": "16V6F4"}));
+    let (usable, aim) = following(lives_as(true)).judged(&answer(), asked);
+    assert!(!usable, "held back while its sender lives here");
+    let mut aim = aim.expect("what it is judged by is kept");
+
+    let moved = following(lives_once_moved());
+    assert!(
+        moved.aimed(&mut aim, |_| None),
+        "sent by what was kept of it once its sender lives there"
+    );
+    let read = std::cell::Cell::new(false);
+    let (usable, _) = moved.judged(&answer(), |_| {
+        read.set(true);
+        None
+    });
+    assert!(usable, "and judged whole");
+    assert!(!read.get(), "with no read for what it answers");
+}
+
+// A worker's presence may be kept without its address, or not kept,
+// while its session hears that address on its machine. An answer
+// follows a sender no presence names once a session the far end sent
+// says it is reached by that address, as one sent to it does, and
+// never while a presence elsewhere names it.
+#[test]
+fn an_answer_follows_a_sender_a_session_there_says_it_is() {
+    let said = [Reached::said("lane-1", &json!({"addresses": ["7ARV2T"]}))];
+    let ospreys = presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]}));
+    let unnamed = Lives::of(&[ospreys], "kestrel", true, NOW);
+    assert!(
+        following(unnamed.hearing(&said)).use_for(&answer(), |_| None),
+        "one whose sender no presence names goes once a session there says the name"
+    );
+    assert!(
+        !following(lives_as(true).hearing(&said)).use_for(&answer(), |_| None),
+        "and not while a session elsewhere holds it"
+    );
+}
+
+// An answer that goes for its sender's sake alone is told apart, so
+// a link notes it as held at the far end and its sender is still
+// told where it reached nobody it was for. One a peer there is sent,
+// or that answers a peer there, goes for that and is noted as sent.
+#[test]
+fn an_answer_that_goes_for_its_sender_alone_is_told_apart() {
+    let moved = following(lives_once_moved());
+    assert!(
+        for_its_sender_alone(&moved, &answer(), Some("16V6F4")),
+        "for a peer elsewhere, answering a peer elsewhere"
+    );
+    assert!(
+        for_its_sender_alone(&moved, &answer(), None),
+        "or answering one this machine doesn't hold"
+    );
+    let theirs = json!({"from": "7ARV2T", "to": ["@20KSI7"], "re": "asked"});
+    assert!(
+        !for_its_sender_alone(&moved, &theirs, Some("16V6F4")),
+        "one sent to a peer there goes for that peer"
+    );
+    assert!(
+        !for_its_sender_alone(&moved, &answer(), Some("20KSI7")),
+        "and one that answers a peer there goes for that"
+    );
+}
+
+// What a link keeps of an answer it holds back counts its sender's
+// bytes, so the most a link keeps stays what it says. A sender past
+// the longest kept is no address a session lists, and none is kept
+// of a message that answers nothing, which its sender moves nowhere.
+#[test]
+fn an_answers_aim_weighs_the_sender_it_keeps() {
+    let weight = |body: &Value| {
+        let (_, aim) = lives().judged(body, |_| None);
+        aim.map(|aim| aim.weight())
+    };
+    let bare = weight(&json!({"to": ["@16V6F4"], "re": "asked"}));
+    assert!(bare.is_some(), "an aim is kept of one held back");
+    let sent = weight(&json!({"from": "7ARV2T", "to": ["@16V6F4"], "re": "asked"}));
+    assert_eq!(sent, bare.map(|bare| bare + 6), "six bytes of sender");
+    let longest = "A".repeat(MOST_FROM);
+    let kept = weight(&json!({"from": longest, "to": ["@16V6F4"], "re": "asked"}));
+    let most = bare.map(|bare| bare + MOST_FROM);
+    assert_eq!(kept, most, "the longest is kept");
+    let long = "A".repeat(MOST_FROM + 1);
+    let unkept = weight(&json!({"from": long, "to": ["@16V6F4"], "re": "asked"}));
+    assert_eq!(unkept, bare, "a sender too long is not kept");
+    let plain = weight(&json!({"to": ["@16V6F4"]}));
+    assert!(plain.is_some(), "an aim is kept of one that answers none");
+    let unanswering = weight(&json!({"from": "7ARV2T", "to": ["@16V6F4"]}));
+    assert_eq!(unanswering, plain, "and none of its sender");
+}
+
 #[test]
 fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
     // Proves a message for a peer on a machine out of reach still goes
