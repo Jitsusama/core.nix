@@ -62,8 +62,8 @@ fn first_built(s: &Sources, sha: &str) -> Option<i64> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use super::super::mirror::tests::look;
     use super::*;
-    use crate::records::Look;
 
     /// A sha of one hex digit forty times, so no two share a prefix.
     fn sha(n: u8) -> String {
@@ -84,14 +84,6 @@ mod tests {
             .collect();
         lines.reverse();
         lines.join("\n")
-    }
-
-    fn look(at: i64, core: &str) -> Look {
-        Look {
-            at,
-            core: core.to_owned(),
-            switched: true,
-        }
     }
 
     #[test]

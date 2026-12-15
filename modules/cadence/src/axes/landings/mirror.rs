@@ -363,7 +363,8 @@ pub(crate) mod tests {
     }
 
     /// A look, or a move of his install, at `at` that built `core`.
-    fn look(at: i64, core: &str) -> Look {
+    /// The cases of when a merge reached him are made of them too.
+    pub(crate) fn look(at: i64, core: &str) -> Look {
         Look {
             at,
             core: core.to_owned(),
