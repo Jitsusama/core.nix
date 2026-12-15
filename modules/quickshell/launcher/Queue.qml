@@ -237,6 +237,11 @@ Provider {
                 later: true,
                 run: provider.goes(session)
             }));
+        // The cell the job is for, second in the step: after whichever of
+        // these the launcher leads with as what Return does.
+        if (session)
+            out.splice(0, out.length, ...provider.withItsCell(out.slice(), session.address, "",
+                Words.verb("verb:job:go")));
         const facts = [
             ["command", job.what ?? ""],
             ["class", job.class ?? ""],

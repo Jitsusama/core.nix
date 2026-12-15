@@ -63,7 +63,7 @@ fn reading_node(
                     return;
                 };
                 let asked: Value = serde_json::from_str(&line).expect("a request is JSON");
-                if asked.get("EntriesFor").is_none() {
+                if asked.get("EntriesFor").is_none() && asked.get("EntriesAs").is_none() {
                     let refused = b"{\"Err\":\"it answers entries alone\"}\n";
                     let _ = writing.write_all(refused).await;
                     return;
@@ -570,14 +570,15 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     let (mut lines, _far_writing, asks) =
         skiff_asking_tern(dir.path(), realm("tern").hello()).await;
     {
-        let mut left = Box::pin(asks.entries("tern", a_follow_of("left-1")));
+        let mut left = Box::pin(asks.entries("tern", a_follow_of("left-1"), None));
         let mut nobody = std::task::Context::from_waker(std::task::Waker::noop());
         assert!(
             left.as_mut().poll(&mut nobody).is_pending(),
             "the ask is put to the link, whose answer it waits on"
         );
     }
-    let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1")))
+    let by = Some("stays-asker".to_owned());
+    let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1"), by))
         .await
         .expect("the link answers the asker that stays in time")
         .expect("its follow is under way");
@@ -592,17 +593,19 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     drop(stays);
     let ended = |frame: &Frame| matches!(frame, Frame::Unentries { .. });
     heard.extend(heard_until(&mut lines, ended).await);
-    let asked: Vec<(u64, &str)> = (heard.iter())
+    let asked: Vec<(u64, &str, Option<&str>)> = (heard.iter())
         .filter_map(|frame| match frame {
-            Frame::Entries { ask, asked } => Some((*ask, asked.session.as_str())),
+            Frame::Entries { ask, asked, asker } => {
+                Some((*ask, asked.session.as_str(), asker.as_deref()))
+            }
             _ => None,
         })
         .collect();
     assert_eq!(
         asked,
-        [(1, "stays-1")],
+        [(1, "stays-1", Some("stays-asker"))],
         "only the follow whose asker stayed is asked of tern, under the number after \
-         the one the link's loop took for the asker that left: {heard:?}"
+         the one the link's loop took for the asker that left, as its session: {heard:?}"
     );
     let let_go: Vec<u64> = (heard.iter())
         .filter_map(|frame| match frame {
@@ -680,6 +683,69 @@ async fn entries_another_than_its_maker_asks_are_handed_its_node_unvouched_which
             [for_machine(from, false)],
             "{carrier:?}: its node is told which machine asked, never that it made skiff"
         );
+    }
+}
+
+// Which session asks is its node's to judge, so an end hands the
+// ask on as that session's over any link a key proved, a worker's
+// too, and never as the machine's own, which the person's is. What
+// a node with no judge of sessions refuses goes back whole. The ask
+// and its refusal are the text a node's own case answers by.
+#[tokio::test]
+async fn entries_a_session_asks_are_handed_its_node_as_that_sessions() {
+    let kept = include_str!("../../wire/tests/entries_as.jsonl").trim_end();
+    let (ask, refusal) = kept.split_once('\n').expect("an ask, then its refusal");
+    let ask: Value = serde_json::from_str(ask).expect("the kept ask is JSON");
+    let unjudged: Value = serde_json::from_str(refusal).expect("the kept refusal is JSON");
+    let unjudged = unjudged["Err"].as_str().expect("a refusal's words");
+    let refused = format!("skiff refused the entries: {unjudged}");
+    let (entries, by) = (&ask["EntriesAs"]["asked"], &ask["EntriesAs"]["asker"]);
+    let said = json!({"ask": 1, "asked": entries, "asker": by});
+    for (carrier, from, made) in [
+        (Carrier::Maker, "kestrel", true),
+        (Carrier::Peer, "osprey", false),
+        (Carrier::Sibling, "tern", false),
+    ] {
+        let mut skiff = skiff_reading(carrier, vec![refusal.to_owned()], false).await;
+        skiff.hears(&json!({ "Entries": said })).await;
+        let ended = skiff.entered_to_the_end(1).await;
+        assert_eq!(ended, [json!({ "Failed": refused })], "{carrier:?}");
+        let mut handed = ask.clone();
+        handed["EntriesAs"]["from"] = json!(from);
+        if !made {
+            let said = handed["EntriesAs"].as_object_mut().expect("an ask's keys");
+            said.remove("made");
+        }
+        assert_eq!(skiff.node_asked(), [handed], "{carrier:?}: its node, once");
+    }
+}
+
+// An asker that is no id a session is said by is read as nobody
+// only by losing it, and the ask would be answered as the person's.
+#[tokio::test]
+async fn entries_asked_as_what_is_no_sessions_id_are_refused_and_no_node_is_asked() {
+    let no_id = "skiff reads no session in who asks: an id is 1 to 64 lowercase letters, \
+                 digits and `-`";
+    let unproved = "skiff says a session's entries only when asked over a link its key proved, \
+                    which this one isn't";
+    let long = "a".repeat(65);
+    for (carrier, asker, why) in [
+        (Carrier::Maker, json!(""), no_id),
+        (Carrier::Maker, Value::Null, no_id),
+        (Carrier::Maker, json!("AB12"), no_id),
+        (Carrier::Sibling, json!("ab 12"), no_id),
+        (Carrier::Maker, json!(long), no_id),
+        (Carrier::Unkeyed, json!("ab12"), unproved),
+        (Carrier::Unkeyed, json!("AB12"), unproved),
+    ] {
+        let says = vec![ENTERING.to_owned(), "\"Ended\"".to_owned()];
+        let mut skiff = skiff_reading(carrier, says, false).await;
+        let said = json!({"ask": 1, "asked": {"session": "s1"}, "asker": asker});
+        skiff.hears(&json!({ "Entries": said })).await;
+        let ended = skiff.entered().await;
+        assert_eq!(ended, (1, json!({ "Failed": why })), "{carrier:?}, {asker}");
+        let asked = skiff.node_asked();
+        assert_eq!(asked, [Value::Null; 0], "{carrier:?}, {asker}: its node");
     }
 }
 

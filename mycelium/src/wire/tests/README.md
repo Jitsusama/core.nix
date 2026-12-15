@@ -4,8 +4,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 
 - `asker.rs`: which session asked a start, by its id, as the start
   says it among who asked it, written back as it was read. And that
-  a start the person asked says none; and that one said as no id,
-  or twice, costs the start that word alone.
+  a start the person asked says none, whether its line says an id,
+  no id or one twice; and that one said as no id, or twice, costs
+  a cell's start that word alone.
 - `behind.rs`: that the person is behind the session that asks a
   start, as a start and a sprout say it and the socket reads it and
   writes it back. And that who asked a start goes unsaid without
@@ -30,12 +31,14 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   text for the cases that hold either, so a word moved on one side
   reddens the other.
 - `entries_as.rs`: a session's entries asked as a session, written
-  back as read, the kept line among them; and the word by which a
-  link says it carries such an ask, read where said and written as
-  none where left out. And that such an ask naming no session, or
-  one in no id's shape, is no request; and that the ask a link's
-  end makes for the person stands, an asking session left out of
-  what is written back.
+  back as read, the kept line among them; that the kept text is
+  two lines, each one JSON value, and no more; and the word by
+  which a link says it carries such an ask, read where said and
+  written as none where left out. And that such an ask is one where
+  it says who asks and no more, and naming no session, or one in no
+  id's shape, is no request; and that the ask a link's end makes
+  for the person stands, an asking session left out of what is
+  written back.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the

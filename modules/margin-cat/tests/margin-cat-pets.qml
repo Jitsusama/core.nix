@@ -27,6 +27,7 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         shaded(expect);
+        smiles(expect);
         strokes(expect);
         rests(expect);
         leans(expect);
@@ -50,6 +51,39 @@ QtObject {
             [square, all.filter(drawing => /[^#'+\-.=@ow]/.test(drawing.join(""))
                 || drawing.length !== square || drawing.some(row => row.length !== square))],
             [32, []]);
+    }
+
+    // Her face, wherever she faces him with her mouth shut (Joel,
+    // 2026-12-14, of the finer cat on his laptop: "the cat looks like it is
+    // frowning"). Her mouth was two lines falling from her nose and her
+    // brow's stripes met between her eyes, a frown under a scowl; it's a w
+    // under her nose now, its corners a row higher than its bowls, and the
+    // stripes stand side by side, high between her ears, the brow over her
+    // eyes plain. Licking and yawning her mouth is open, a drawing's own.
+    function smiles(expect) {
+        const facing = ["batting", "battingLeft", "blinking", "earFlick", "grooming", "leaning",
+            "leaningLeft", "lookingAbout", "lookingOver", "reading", "scratchingA",
+            "scratchingB", "scruffed", "sitting", "tailSwish", "washing"];
+        const where = (letters, letter) => Array.from(letters).map((at, x) => at === letter ? x : -1)
+            .filter(x => x >= 0);
+        const dark = (rows, y, from) => where(rows[y].slice(from, from + 6), "@");
+        const stripes = (rows, y, from) => where(rows[y].slice(from, from + 9), "=");
+        const frowns = facing.filter(name => {
+            const rows = Drawings.poses[name];
+            const y = rows.findIndex(row => row.includes("@#@@#@"));
+            if (y < 0)
+                return true;
+            const x = rows[y].indexOf("@#@@#@");
+            const up = String(dark(rows, y, x)) === "0,2,3,5"
+                && String(dark(rows, y + 1, x)) === "1,4";
+            const brow = Math.min(...where(rows[y - 8], "@").filter(at => at >= x - 2));
+            const apart = stripes(rows, y - 7, brow).length === 4
+                && String(stripes(rows, y - 7, brow)) === String(stripes(rows, y - 6, brow))
+                && /^#+$/.test(rows[y - 5].slice(x, x + 6));
+            return !up || !apart;
+        });
+        expect("her mouth turns up at its corners, her brow's stripes apart, wherever she faces him",
+            frowns, []);
     }
 
     // Petted with the mouse (VKCF3Z, b8fc852e): a pointer that moved onto

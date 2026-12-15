@@ -609,7 +609,7 @@ async fn a_holds_first_session_is_its_own_for_the_node_started_after_the_one_tha
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut session = unheld(dir.path());
-        let file = dir.path().join("seats");
+        let file = dir.path().join("sessions-held");
         session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(
             Some(file.clone()),
             false,

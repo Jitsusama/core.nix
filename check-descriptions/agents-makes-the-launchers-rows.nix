@@ -131,16 +131,16 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, one whose folder is gone saying so ahead of all else at its right and, with
-  nowhere to start, in a drawer of its own,
+  them, one whose folder is gone saying so ahead of all else at its right,
   a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
-  the idle's summed over those still running and unsaid short of a lent one rent
-  doesn't list or lists as stopped, its notes only in Machines' drawer,
+  the idle's summed over those still running and said as unread short of a lent
+  one rent doesn't list or any it lists as stopped, its notes only in Machines'
+  drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
   over those notes, and nothing of it where
@@ -152,7 +152,8 @@
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and at no other time, a look its first act, Starts stepping in to it then
   and holding no act otherwise, with open
-  work's count of what should be moving summed into Asked For, one whose source is
+  work's count of what should be moving summed into Asked For only where both are
+  read, no all well said while cadence's headlines are awaited, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines

@@ -393,7 +393,6 @@ pub fn rested(words: &Said, spoken: &Spoken, place: &str, record: &Value) -> Val
     .with("thing", format!("orchestrator:{address}"))
     .marked(spoken.glyph("agents:cells").unwrap_or_default(), "muted")
     .with_some("note", title.map(Value::from))
-    .with_some("drawer", closed_row::drawer(spoken, name, record))
     .side(closed_row::side(words, spoken, record))
     .acts(Vec::new())
     .with("held", json!({"address": address, "closed": one}))

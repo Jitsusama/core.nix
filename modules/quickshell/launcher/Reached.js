@@ -172,12 +172,16 @@ function stoodOnAsked(stood) {
 
 // Whether Ask's reply is the row under his Return: the `answer` that
 // stands is the one `ask` made and no other source's, and the row
-// `selected` is its first (`headline`), which is Ask's own while it
-// asks, or one Ask answered. Read here and not in the launcher so each
-// term has a case: there, a fault of any one left every check green.
-function onAsksReply(answer, ask, selected, headline) {
+// `selected` is one Ask itself answered, by the asker the row names
+// (Launcher.qml's answered) and not by the mark every answered row
+// bears, which a place's answer listed beside Ask's would bear too.
+// The line's head is never Ask's: its reply always has parts
+// (launcher/Ask.qml's rows), so it stands as a row. Read here and not
+// in the launcher so each term has a case: there, a fault of any one
+// left every check green.
+function onAsksReply(answer, ask, selected) {
     return answer !== null && answer.asker === ask && selected !== null
-        && (selected === headline || selected.answered === true);
+        && selected.answered === true && selected.asker === ask;
 }
 
 // Who hears that an act did nothing, as the launcher `stands`, in its

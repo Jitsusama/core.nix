@@ -60,6 +60,8 @@
   "launcher/Mycelium.js"
   # The places the agents daemon serves, each watched while it's held.
   "launcher/MyceliumPlaces.qml"
+  # Which served row a door into Agents from another place is made of.
+  "launcher/Doors.js"
   # An answer's talk is named by it, and the talks pass over what it names.
   "launcher/AnswerIds.js"
 ]

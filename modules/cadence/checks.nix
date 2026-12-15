@@ -1202,6 +1202,18 @@ onLinux {
         bash ${./reads-the-keys-catches.sh} ${./reads-the-keys.sh} ${keysRead}
         touch "$out"
       '';
+  # The two words that end what a machine is said stopped by while it
+  # runs still are copied from mycelium, which cadence doesn't build
+  # against: a machine stopped on any other word is off and unjudged, so
+  # one reworded there would read as no machine crowded.
+  cadence-knows-a-machine-that-runs-still =
+    pkgs.runCommand "cadence-knows-a-machine-that-runs-still" { }
+      ''
+        bash ${./runs-still-catches.sh} ${./runs-still.sh} ${./src/elsewhere.rs} \
+          ${../../mycelium/src/link/membership/held_off.rs} \
+          ${../../mycelium/src/link/at_rest.rs} ${../../mycelium/src/facts.rs}
+        touch "$out"
+      '';
   # cadence-spec's tests run as it builds: a watch of Spec is served the
   # rows a stand-in cadence prints, and one that fails heads Spec unread
   # with no row, is tried once more in half a minute, and leaves the

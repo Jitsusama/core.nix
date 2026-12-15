@@ -459,7 +459,8 @@ Provider {
                     Sessions.start(quest.id, quest.folder, true, quest.title);
                 }
             }) : null;
-        return [thing({
+        // A quest with a session is that cell's, found after what Return does.
+        return provider.withItsCell([thing({
             key: first,
             verb: Words.verb(first),
             name: Words.name(first),
@@ -476,7 +477,7 @@ Provider {
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
             fact("folder", homely, "where a session starts", quest.folder)
-        ].filter(row => row !== null);
+        ].filter(row => row !== null), session?.address, quest.title ?? "");
     }
 
     // Where a session on `quest` may start, as Start a Session's right

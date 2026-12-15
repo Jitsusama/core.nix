@@ -322,16 +322,19 @@ QtObject {
         const flight = seen(across).filter(at => at.beat === "leaps");
         expect("up and down again in an arc, never a glide",
             Math.min(...flight.map(at => at.y)) < 7 - 1, true);
-        expect("as high as the room above has, never off the screen",
-            flight.every(at => at.y >= 0), true);
+        expect("as high as the room above has, over the screen's top only as far as it's drawn whole",
+            flight.every(at => at.y >= -Ways.ROOM_OVER), true);
         expect("seen in at least 7 frames at 60 Hz, and quick as a leap",
             [leaps.ends - leaps.begins >= 120, leaps.ends - leaps.begins <= 160], [true, true]);
         // It rises a third of what it crosses, at least 2 cells, held to
-        // the screen; its pose and its height go by thirds: up as it
+        // three cells over the screen's top, where its leap's drawings are
+        // still whole on it (Joel, 2026-12-14: "the cat's jump looks very
+        // low"; held to the top itself, a cat as tall as its gap rose
+        // nowhere); its pose and its height go by thirds: up as it
         // stretches, held at the top tucked, down as it reaches (VKCF3Z,
         // 69bb37d0).
-        expect("a third of the 24 it crosses is 8, held to the screen's edge",
-            Math.min(...flight.map(at => at.y)), 0);
+        expect("a third of the 24 it crosses is 8, a cell over the screen's top from its seat at 7",
+            Math.min(...flight.map(at => at.y)), -1);
         const arc = (from, to, ceiling) => {
             const hop = Ways.begun({ cell: 1, wide: 8, tall: 8, height: 800 }, from);
             Ways.across(hop, to, undefined, ceiling);
@@ -355,9 +358,9 @@ QtObject {
                 coming.every((at, i) => i === 0 || at.y >= coming[i - 1].y),
                 rising[0].y, coming[coming.length - 1].y > 392], [true, true, true, 400, true]);
         const high = arc({ x: 100, y: 2 }, { x: 118, y: 2 });
-        expect("on the top row it still rises 2, to the screen's edge and no further",
-            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y === 0)],
-            [0, true]);
+        expect("on the top row it rises to three cells over the screen's top and no further",
+            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y === -3)],
+            [-3, true]);
         expect("on a ledge under a row, no higher than the row's bottom",
             Math.min(...arc({ x: 100, y: 400 }, { x: 124, y: 400 }, 397).map(at => at.y)), 397);
         expect("a short gap still rises 2",
@@ -453,8 +456,9 @@ QtObject {
             || Math.hypot(at.x - frames[i - 1].x, at.y - frames[i - 1].y) <= 4);
         for (const [way, name] of [[1, "down"], [-1, "up"]]) {
             const move = Paths.moves(seat(100), seat(900), world({ way }));
-            expect(`${name} a workspace, never off the screen, and on to its seat`,
-                [seen(move).length > 0 && seen(move).every(at => at.y >= 0 && at.y + 8 <= 800),
+            expect(`${name} a workspace, none of it cut by the screen, and on to its seat`,
+                [seen(move).length > 0
+                    && seen(move).every(at => at.y >= -Ways.ROOM_OVER && at.y + 8 <= 800),
                     Paths.frame(move, move.ends)],
                 [true, { x: 900, y: 7, pose: null, turn: 0, facing: 1, beat: "sits",
                     done: true }]);

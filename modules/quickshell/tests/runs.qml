@@ -74,10 +74,23 @@ ShellRoot {
         }
     ]
 
+    // The doors into Agents, stood in: Its Cell second among a row's acts,
+    // named here by the address it would open (launcher/Doors.qml).
+    QtObject {
+        id: theDoors
+
+        readonly property var settings: ({ name: "doors" })
+
+        function withCell(acts, address, name) {
+            return acts.slice(0, 1).concat([{ name: `Its Cell ${address}` }], acts.slice(1));
+        }
+    }
+
     QtObject {
         id: theLauncher
 
         property bool open: false
+        property var sources: []
     }
 
     Launcher.Runs {
@@ -133,6 +146,10 @@ ShellRoot {
 
             const members = led.verbs();
             expect("stepping in", names(members) === "Go To, a, b", names(members));
+            theLauncher.sources = [theDoors];
+            expect("in a launcher that holds the doors, its session's cell after Go To",
+                names(led.verbs()) === "Go To, Its Cell LEADER, a, b", names(led.verbs()));
+            theLauncher.sources = [];
             expect("one at work says so, its model and how long so far",
                 /^running · opus · 1[01] min$/.test(members[1].side), members[1].side);
             expect("one done says its model, cost and time", members[2].side === "opus · $1.25 · 10 min",
