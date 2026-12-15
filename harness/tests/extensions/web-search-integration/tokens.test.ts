@@ -72,6 +72,19 @@ describe("the token a read is lent", () => {
 		);
 	});
 
+	it("says at the read that the section can't be taken, and asks no command", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = lending(holding({ tokens: "pages.example" }), mint);
+
+		const sent = await lent.tokenFor("https://pages.example/a");
+
+		expect(sent).toBeUndefined();
+		expect(asked).toEqual([]);
+		expect(lent.said("the page")).toBe(
+			"the page\n\nNote: Web read: web.tokens must be a list; no page is sent a token.",
+		);
+	});
+
 	it("says nothing more of a read whose token was given", async () => {
 		const lent = lending(holding(RULES), minting("abc").mint);
 
@@ -106,6 +119,21 @@ describe("the rules a machine's config holds", () => {
 		expect(read.warning).toBe(
 			"Web read: web.tokens[2].host must be a host's name in lower case, with no port; no page is sent a token.",
 		);
+	});
+
+	it("are none, with the window told, where the section is written beside `sections`", async () => {
+		const read = await tokenRules(async () => ({
+			ok: true,
+			path: "/config.json",
+			config: { version: 1, sections: {} },
+			strays: ["web"],
+		}));
+
+		expect(read).toEqual({
+			rules: [],
+			warning:
+				'Web read: web is written beside "sections" in /config.json, not in it, where nothing reads it; no page is sent a token.',
+		});
 	});
 
 	it("are none, with nothing said, where the config won't load", async () => {

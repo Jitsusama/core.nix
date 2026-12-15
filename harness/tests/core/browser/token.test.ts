@@ -1,16 +1,19 @@
 /**
- * A token goes to the page's own origin and nowhere else.
+ * A token goes to the page's own origin, with what that origin's own
+ * page asks, and nowhere else.
  *
  * What a header was sent with is the server's to say, so two servers
  * keep what each request carried and a real Chrome makes them: the
- * page's own requests, what it loads from another origin, and the hop
- * a redirect makes there.
+ * page's own requests, what it loads from another origin, the hop a
+ * redirect makes there and back, and what a frame inside the page
+ * asks.
  */
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeBrowser, withTab } from "../../../lib/core/web/browser.ts";
+import { readPage } from "../../../lib/core/web/reader.ts";
 import { type Sent, sendToken } from "../../../lib/core/web/token.ts";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -18,6 +21,8 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 /** A server that keeps what each request carried, by its path. */
 interface Kept {
 	readonly port: number;
+	/** Each path asked for, in the order it was. */
+	paths(): string[];
 	/** The `authorization` header a path was asked with, if any. */
 	bearer(path: string): string | undefined;
 	/** The `cookie` header a path was asked with, if any. */
@@ -47,6 +52,7 @@ async function keeping(
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	return {
 		port: (server.address() as AddressInfo).port,
+		paths: () => [...asked.keys()],
 		bearer: (path) => asked.get(path)?.bearer,
 		cookie: (path) => asked.get(path)?.cookie,
 		close: () =>
@@ -63,6 +69,20 @@ const HTML: Record<string, string> = {
 let own: Kept;
 let other: Kept;
 
+/** A page of `body`, setting `cookie` where one is named. */
+const shown = (body: string, cookie?: string) => ({
+	status: 200,
+	headers: cookie === undefined ? HTML : { ...HTML, "set-cookie": cookie },
+	body,
+});
+
+/** A redirect to `location`. */
+const hop = (location: string) => ({
+	status: 302,
+	headers: { location },
+	body: "",
+});
+
 /** Go to `path` of the page's own server, with `sent` sent as a read sends it. */
 async function read(path: string, sent: Sent): Promise<void> {
 	const url = `http://127.0.0.1:${own.port}${path}`;
@@ -74,23 +94,38 @@ async function read(path: string, sent: Sent): Promise<void> {
 
 describe("a token a read sends, in a real browser", () => {
 	beforeAll(async () => {
-		// The other origin is another host's name for the same machine, so
-		// a cookie kept for the page's host is not kept for it.
-		other = await keeping(() => ({ status: 200, headers: HTML, body: "ok" }));
-		own = await keeping((path) =>
-			path === "/hop"
-				? {
-						status: 302,
-						headers: { location: `http://localhost:${other.port}/landed` },
-						body: "",
-					}
-				: {
-						status: 200,
-						headers:
-							path === "/keeps" ? { ...HTML, "set-cookie": "seen=1" } : HTML,
-						body: `<main><h1>Own</h1><img alt="" src="/own.png"><img alt="" src="http://localhost:${other.port}/theirs.png"></main>`,
-					},
-		);
+		// The other server is asked by two names: another host's name for
+		// the same machine, and the page's own host at another port.
+		other = await keeping((path) => {
+			if (path === "/back")
+				return hop(`http://127.0.0.1:${own.port}/came-back`);
+			if (path === "/frame") {
+				return shown(
+					`<p>Theirs</p><img alt="" src="http://127.0.0.1:${own.port}/for-frame.png">`,
+				);
+			}
+			return shown("ok");
+		});
+		own = await keeping((path) => {
+			const theirs = `http://localhost:${other.port}`;
+			if (path === "/hop") return hop(`${theirs}/landed`);
+			if (path === "/hop-back") return hop(`${theirs}/back`);
+			if (path === "/hop-own") return hop("/page");
+			if (path === "/framed") {
+				return shown(
+					`<h1>Own</h1><iframe src="${theirs}/frame"></iframe><iframe src="/inner"></iframe>`,
+				);
+			}
+			if (path === "/asks") {
+				return shown(
+					'<h1>Own</h1><script>fetch("/api", { headers: { authorization: "Bearer page-own" } });</script>',
+				);
+			}
+			const body = `<main><h1>Own</h1><img alt="" src="/own.png"><img alt="" src="${theirs}/theirs.png"><img alt="" src="http://127.0.0.1:${other.port}/same-host.png"></main>`;
+			if (path === "/keeps") return shown(body, "seen=1");
+			if (path === "/handed") return shown(body, "KEPT_IN=old");
+			return shown(body);
+		});
 	});
 
 	afterAll(async () => {
@@ -109,24 +144,91 @@ describe("a token a read sends, in a real browser", () => {
 	it("goes with nothing the page loads from another origin", async () => {
 		await read("/page", { token: "tok-2" });
 
+		expect(other.paths()).toContain("/theirs.png");
 		expect(other.cookie("/theirs.png")).toBeUndefined();
 		expect(other.bearer("/theirs.png")).toBeUndefined();
 		expect(own.bearer("/page")).toBe("Bearer tok-2");
+	});
+
+	it("goes to no other port of the page's own host, as header or cookie", async () => {
+		await read("/page", { token: "tok-2b" });
+		const header = other.bearer("/same-host.png");
+		await read("/page", { token: "tok-2c", cookie: "LET_IN" });
+
+		expect(other.paths()).toContain("/same-host.png");
+		expect(header).toBeUndefined();
+		expect(other.cookie("/same-host.png") ?? "").not.toContain("LET_IN");
 	});
 
 	it("stays behind where the page's own origin sends the read elsewhere", async () => {
 		await read("/hop", { token: "tok-3" });
 
 		expect(own.bearer("/hop")).toBe("Bearer tok-3");
+		expect(other.paths()).toContain("/landed");
 		expect(other.bearer("/landed")).toBeUndefined();
+	});
+
+	it("stays behind as a cookie too where the read is sent elsewhere", async () => {
+		await read("/hop", { token: "tok-3b", cookie: "LET_IN" });
+
+		expect(own.cookie("/hop") ?? "").toContain("LET_IN=tok-3b");
+		expect(other.paths()).toContain("/landed");
+		expect(other.cookie("/landed")).toBeUndefined();
+	});
+
+	it("goes on with a hop the origin makes to itself", async () => {
+		await read("/hop-own", { token: "tok-3c" });
+
+		expect(own.bearer("/hop-own")).toBe("Bearer tok-3c");
+		expect(own.bearer("/page")).toBe("Bearer tok-3c");
+	});
+
+	it("goes with no way back to the origin that another origin sent the read", async () => {
+		await read("/hop-back", { token: "tok-3d" });
+
+		expect(own.bearer("/hop-back")).toBe("Bearer tok-3d");
+		expect(own.paths()).toContain("/came-back");
+		expect(own.bearer("/came-back")).toBeUndefined();
+	});
+
+	it("goes with nothing a frame inside the page asks of the origin", async () => {
+		await read("/framed", { token: "tok-3e" });
+
+		expect(own.bearer("/framed")).toBe("Bearer tok-3e");
+		expect(own.paths()).toEqual(
+			expect.arrayContaining(["/for-frame.png", "/inner"]),
+		);
+		expect(own.bearer("/for-frame.png"), "another origin's frame").toBe(
+			undefined,
+		);
+		expect(own.bearer("/inner"), "the origin's own frame").toBeUndefined();
+	});
+
+	it("leaves a bearer header the page set itself as it is", async () => {
+		await read("/asks", { token: "tok-3f" });
+
+		expect(own.bearer("/asks")).toBe("Bearer tok-3f");
+		expect(own.bearer("/api")).toBe("Bearer page-own");
 	});
 
 	it("goes as the named cookie to the page's host and no other", async () => {
 		await read("/page", { token: "tok-4", cookie: "LET_IN" });
 
-		expect(own.cookie("/page")).toBe("LET_IN=tok-4");
+		expect(own.cookie("/page") ?? "").toContain("LET_IN=tok-4");
 		expect(own.bearer("/page")).toBeUndefined();
+		expect(other.paths()).toContain("/theirs.png");
 		expect(other.cookie("/theirs.png")).toBeUndefined();
+	});
+
+	it("is sent by a read that is lent one", async () => {
+		const url = `http://127.0.0.1:${own.port}/lent`;
+
+		const bundle = await readPage(url, undefined, undefined, async (asked) =>
+			asked === url ? { token: "tok-8" } : undefined,
+		);
+
+		expect(bundle.title).toBe("");
+		expect(own.bearer("/lent")).toBe("Bearer tok-8");
 	});
 
 	it("goes beside the cookies the host set itself, not in their place", async () => {
@@ -148,5 +250,16 @@ describe("a token a read sends, in a real browser", () => {
 
 		expect(own.cookie("/after") ?? "").not.toContain("LET_IN");
 		expect(own.bearer("/after")).toBeUndefined();
+	});
+
+	// Last, since the cookie the host hands back here stays in the jar.
+	it("goes in the place of a cookie of its name the host handed back", async () => {
+		await read("/handed", { token: "tok-7", cookie: "KEPT_IN" });
+
+		const named = own
+			.cookie("/own.png")
+			?.split("; ")
+			.filter((one) => one.startsWith("KEPT_IN="));
+		expect(named).toEqual(["KEPT_IN=tok-7"]);
 	});
 });

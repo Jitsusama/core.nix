@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { minted } from "../../../lib/core/web/token.ts";
 
@@ -39,6 +40,26 @@ describe("the token a command prints", () => {
 	it("is none where no such program is to be run, or none is named", async () => {
 		expect(await minted(["/nowhere/no-such-program"])).toBeUndefined();
 		expect(await minted([])).toBeUndefined();
+	});
+
+	it("is none, and no failure, for a word no command can be started with", async () => {
+		const asked = minted([...node('process.stdout.write("abc")'), "a\0b"]);
+
+		await expect(asked).resolves.toBeUndefined();
+	});
+
+	it("is none where the command printed more than a token could be", async () => {
+		const token = await minted(
+			node('process.stdout.write("a".repeat(70 * 1024))'),
+		);
+
+		expect(token).toBeUndefined();
+	});
+
+	it("is asked in the person's home folder, wherever the read runs", async () => {
+		const token = await minted(node("process.stdout.write(process.cwd())"));
+
+		expect(token).toBe(homedir());
 	});
 
 	it("is none where the read was stopped as it asked", async () => {

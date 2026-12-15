@@ -53,12 +53,40 @@ describe("the web section's token rules", () => {
 			"an under that is a word",
 			{ host: "a.example", under: "yes", command: MINT },
 		],
+		[
+			"a program found from the folder a read runs in",
+			{ host: "a.example", command: ["./mint", "token"] },
+		],
+		[
+			"a program named by a path that starts nowhere",
+			{ host: "a.example", command: ["bin/mint"] },
+		],
+		[
+			"a word no command can be started with",
+			{ host: "a.example", command: ["mint", "a\0b"] },
+		],
 	])("leaves the whole section unread for %s", (_what, bad) => {
 		const good = { host: "data.example", command: MINT };
 
 		const read = taken({ tokens: [good, bad] });
 
 		expect(read).toEqual(expect.stringContaining("web.tokens[1]"));
+	});
+
+	it("takes a program by its name or by its whole path", () => {
+		const rules = [
+			{ host: "a.example", command: ["mint"] },
+			{ host: "b.example", command: ["/opt/mint/bin/mint", "token"] },
+		];
+
+		expect(taken({ tokens: rules })).toEqual(rules);
+	});
+
+	it("leaves the section unread for a key of it that is not read", () => {
+		expect(taken({ token: [] })).toBe("web.token is not a key of the section");
+		expect(taken({ tokens: [], Tokens: [] })).toBe(
+			"web.Tokens is not a key of the section",
+		);
 	});
 
 	it("says a list that is no list", () => {
@@ -97,7 +125,7 @@ describe("the rule a read goes by", () => {
 
 	it("is the first where two name the host", () => {
 		const two: readonly TokenRule[] = [
-			{ host: "example", under: true, command: ["first"] },
+			{ host: "pages.example", command: ["first"] },
 			...rules,
 		];
 
