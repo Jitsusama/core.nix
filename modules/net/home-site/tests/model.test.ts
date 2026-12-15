@@ -4,7 +4,20 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { DEN, HALL, house, LIVING, mended, place, RECORDS } from "./house.ts";
+import {
+  AWAY,
+  CONSOLES,
+  DECK,
+  DEN,
+  HALL,
+  house,
+  LIVING,
+  mended,
+  place,
+  played,
+  RECORDS,
+  SWITCH,
+} from "./house.ts";
 
 it("makes a place of each thermostat and TV alone, in the order net tells them", () => {
   const read = house();
@@ -74,5 +87,44 @@ it("counts a record with no id or name as unread, and draws no place of it", () 
 
 it("takes a thermostat that didn't answer as not answering, whatever its block lacks", () => {
   const read = house(mended(HALL, "thermostat", { answering: "yes" }));
-  assert.equal(place(HALL, read).is.answering, false);
+  const { is } = place(HALL, read);
+  assert.ok(is.kind === "thermostat" && !is.answering);
+});
+
+it("makes a game console on the network a place by its role, after it those away", () => {
+  const read = played();
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING, SWITCH, DECK],
+  );
+  assert.deepEqual(place(SWITCH, read).is, {
+    kind: "console",
+    on: true,
+    lastOn: undefined,
+    model: "Switch OLED",
+  });
+  const away = place(DECK, read);
+  assert.deepEqual(away.is, {
+    kind: "console",
+    on: false,
+    lastOn: 1_699_989_200,
+    model: undefined,
+  });
+  assert.deepEqual(away.addresses, []);
+  assert.ok(
+    read.devices.some((each) => each.id === DECK),
+    "one away isn't told apart",
+  );
+});
+
+it("keeps a console the devices hold on, and drops one away it can't name", () => {
+  const twice = house([...RECORDS, ...CONSOLES], [...AWAY, { ...AWAY[0], id: SWITCH }]);
+  assert.equal(twice.places.filter((each) => each.id === SWITCH).length, 1);
+  const { is } = place(SWITCH, twice);
+  assert.ok(is.kind === "console" && is.on);
+  const nameless = house(RECORDS, [{ key: "away:x", kind: "away", id: "x" }]);
+  assert.deepEqual(
+    nameless.places.map((each) => each.id),
+    [HALL, LIVING],
+  );
 });

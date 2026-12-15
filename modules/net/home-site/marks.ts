@@ -3,8 +3,9 @@
 // take, a dot where the house is now and a tick at each set point, the arc
 // between the house and where it heads lit while it heats or cools. A TV is
 // a screen, aglow while it's on and dark with its standby light while it
-// waits. One that stopped answering is drawn in outline alone, dashed, so
-// it reads as last known. No word is drawn on a drawing: its words are the
+// waits. A game console is a pad, lit while it's on the network. One that
+// stopped answering, or a console away, is drawn in outline alone, dashed,
+// so it reads as last known. No word is drawn on a drawing: its words are the
 // row's. Nothing here touches the page, so each is proven in node.
 
 import type { ControlKind, Doing } from "./outline.ts";
@@ -102,6 +103,17 @@ function screen(doing: Doing): string {
   return `<svg class="drawing screen ${doing}" viewBox="0 0 52 52" aria-hidden="true"><rect class="glass" x="0" y="9" width="46" height="28" rx="2.5"/><path class="stand" d="M23 37v6M15 44h16"/>${light}</svg>`;
 }
 
+/**
+ * A game console drawn as a pad held in two hands, its cross to the left and two keys to the
+ * right, lit while it's on; one away is dashed as a silent TV is. Its body starts at the
+ * drawing's left edge, as the dial's ring does.
+ */
+function pad(doing: Doing): string {
+  const body =
+    "M12 13h22c6 0 10 4 11 10l1 8c.8 5-2.6 8-6 8-2.5 0-4-1.6-5.5-4l-2-3h-19l-2 3c-1.5 2.4-3 4-5.5 4-3.4 0-6.8-3-6-8l1-8c1-6 5-10 11-10z";
+  return `<svg class="drawing pad ${doing}" viewBox="0 0 52 52" aria-hidden="true"><path class="body" d="${body}"/><path class="keys" d="M12 18.5v7M8.5 22h7"/><circle class="keys" cx="33" cy="20" r="1.6"/><circle class="keys" cx="37" cy="24" r="1.6"/></svg>`;
+}
+
 /** The small marks of a control, one shape for what it is. */
 const CONTROLS: { readonly [kind in ControlKind]: string } = {
   mode: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11"/>',
@@ -122,4 +134,4 @@ function control(kind: ControlKind): string {
 const CHOSEN =
   '<svg class="mk chosen" viewBox="0 0 16 16" role="img" aria-label="where it stands"><title>where it stands</title><circle cx="8" cy="8" r="3.5"/></svg>';
 
-export { CHOSEN, control, dial, screen };
+export { CHOSEN, control, dial, pad, screen };

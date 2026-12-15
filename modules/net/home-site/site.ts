@@ -236,13 +236,43 @@ addEventListener("hashchange", () => {
 
 // ---- What's watched. ----
 
+// The devices as net last told them, and whether the watch of the consoles off the network
+// stands live: what that watch holds is drawn only while it does, since a console it last
+// held away may have been switched on since, and the foot counts only the devices' watch.
+let devices: Held | undefined;
+let awayLive = false;
+
+/** The house again from what both watches hold, drawn. */
+function told(): void {
+  if (devices === undefined) {
+    return;
+  }
+  house = houseOf(devices.all(), awayLive ? awayWatch.held.all() : []);
+  draw();
+}
+
+const awayWatch = follow(
+  { feed: "net", kind: "away" },
+  {
+    moved: told,
+    stands: (stood) => {
+      if ((stood.state === "live") !== awayLive) {
+        awayLive = stood.state === "live";
+        told();
+      }
+    },
+    // A console away the page couldn't read is left out; the devices' watch says what it can't.
+    problem: () => undefined,
+  },
+);
+
 follow(
   { feed: "net", kind: "device" },
   {
     moved: (held: Held, change: Moved) => {
       heard.moved(change.whole);
-      house = houseOf(held.all());
-      draw();
+      devices = held;
+      told();
     },
     stands: (now) => {
       if (now.state !== standing?.state) {
