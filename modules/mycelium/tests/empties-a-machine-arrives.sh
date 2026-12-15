@@ -171,5 +171,14 @@ says "s, and $under 2" "$case"
 if grep -qF "didn't come whole" "$WORK/out"; then
 	fail "$case: an arrival under way was said not to have come whole"
 fi
+# What came of its scratch was never said, so it is kept as one that
+# may be needed, all of it, with where the session stands as its why.
+rows=$(cut -f2-5 "$WORK/state/stayed-needed.tsv" 2>/dev/null) || rows=""
+[[ "$rows" == "kestrel${tab}skiff${tab}Q-ONE${tab}all of it" ]] ||
+	fail "$case: its file of what stayed holds «$rows»"
+rows=$(cut -f6 "$WORK/state/stayed-needed.tsv")
+[[ "$rows" == "stayed: on osprey, $under 2"* ]] ||
+	fail "$case: the why it kept is «$rows»"
+closes "kestrel is not to be released: all of 1 session's scratch stayed there, of skiff" "$case"
 
 echo "empties-a-machine-arrives: every case held"
