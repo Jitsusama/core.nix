@@ -1,8 +1,9 @@
 .pragma library
 
 // What each turn of a kept opening's waking does, whether a refresh waits
-// for one (Launcher.qml's wakeNext and refreshDue), and the mode its fill
-// takes the keys in (takenIn). A source woken
+// for one (Launcher.qml's wakeNext and refreshDue), whether its fill
+// waits a turn behind what its turn already ran (fillWaits), and the mode
+// that fill takes the keys in (takenIn). A source woken
 // says it changed, and its refresh was made in the turn its slice ran in:
 // one such turn in his opening ran 22 ms (waking 5, placing the time 4,
 // showing again 4, joining 3) and the stall it made held his keys 35 ms
@@ -40,6 +41,29 @@ function does(stands) {
     const refreshes = stands.held && (last || !stands.refreshedLast);
     const wakes = !last && (!refreshes || stands.typed);
     return { finds: false, refreshes, wakes, ends: last };
+}
+
+// How long the turn of the loop running now has held the thread, in ms,
+// from what KeyTimes says of the turns held from now on (`turns`, its
+// heldTurns asked from this moment: only the running turn ends after
+// it, and it's named only once it has held 2 ms): the last it names, and
+// 0 where it names none, as where Qt's loop isn't glib's.
+function turnHeld(turns) {
+    const last = turns.length > 0 ? turns[turns.length - 1] : null;
+    return last === null ? 0 : Math.max(0, last[1] - last[0]);
+}
+
+// Whether a kept opening's fill waits a turn of the loop before it runs
+// (Launcher.qml's fillDue): one its frame brought, as it was presented,
+// as the wait for that gave up or as it was swapped where niri can't say,
+// where the turn that brought it has already `held` the thread
+// (turnHeld), by a daemon's line heard in it or by anything else. The
+// loop let round first, the tick that says the thread is free and a key he
+// typed are heard before the fill, not after both. One he brought
+// himself, by a key, a click or a share, never waits: his key acts on what
+// the fill leaves.
+function fillWaits(by, held) {
+    return held > 0 && by !== "key" && by !== "click" && by !== "share";
 }
 
 // The mode an opening takes the keys in (Launcher.qml's open handler):
