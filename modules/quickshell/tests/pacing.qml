@@ -1484,24 +1484,44 @@ QtObject {
             "const by = fillTurning; fillTurning = \"\"; if (by !== \"\") fillDue(by); }",
             "fillPresented = false; fillUnpresented.stop(); fillTurning = \"\";"
             + " fillTurnsWaited = 0; fillTurn.stop();"];
-        // A walk's step says each part of its work to an opening's stall by
-        // a name of its own, and a step that is no walk's reads no clock.
-        const walked = ["const walkFrom = walk?.begun ? KeyTimes.now() : -1;",
-            "const into = inside(row, things, spent);"
-            + " const walkMade = walkSpan(\"a walk's rows\", walkFrom);",
-            "const pushed = Date.now();"
-            + " const walkHeld = walkSpan(\"a walk's step\", walkMade);",
-            "const walkOpened = walkSpan(\"a walk's place opening\", walkHeld);",
-            "listedAsStep(() => listStepped(row)); walkSpan(\"a walk's search\", walkOpened);",
-            "function walkSpan(name, from) { if (from < 0) return -1; feltSpan(name, from);"
-            + " return KeyTimes.now(); }"];
-        check(failures, "a walk's step is felt as its rows, its step, its place opening and"
-            + " its search, and a step that is no walk's says none",
-            walked.filter(line => !view.includes(line)).join(" | "), "");
         check(failures, "the launcher asks that rule of each fill a frame brings and again of"
             + " one that waited, only while a fill is still due, gives one that waits a turn"
             + " of the loop's own clock, and lets none over to the next opening",
             wired.filter(line => !view.includes(line)).join(" | "), "");
+        walkParts(failures, view);
+    }
+
+    // A walk's step says each part of its work by a name of its own, each
+    // cut where the step's own line cuts it and a passed step's apart from
+    // the last's, and a step that is no walk's reads no clock. Asking where
+    // a place leads, and the search that lists where a walk stopped, are
+    // said beside them.
+    function walkParts(failures, view) {
+        const walked = ["if (steppedAsLed(row)) return went();"
+            + " const walkFrom = walk?.begun ? KeyTimes.now() : -1;"
+            + " const whose = passing ? \"a passed step's\" : \"the last step's\";"
+            + " const things = asThing(row, held.length === 0 || collecting);",
+            "const into = inside(row, things, spent);"
+            + " const walkRows = walkSpan(`${whose} rows`, walkFrom);",
+            "const made = Date.now(); const walkMade = walkSpan(`${whose} places`, walkRows);"
+            + " newlyHeld = Wanted.heldAnew(row.from ?? null, held);",
+            "const pushed = Date.now(); const walkHeld = walkSpan(`${whose} holding`, walkMade);"
+            + " if (row.from) row.from.opened();",
+            "row.stepped(); const opened = Date.now();"
+            + " const walkOpened = walkSpan(`${whose} place opening`, walkHeld);"
+            + " searchParts = null; if (!passing) { listedAsStep(() => listStepped(row));"
+            + " walkSpan(\"a walk's search\", walkOpened); } searchParts = trials.stepped(",
+            "function walkSpan(name, from) { if (from < 0) return -1; feltSpan(name, from);"
+            + " return KeyTimes.now(); }",
+            "if (!enter(row, { passing: depth < rows.length - 1, stood: stood, begun })) {",
+            "const stopped = KeyTimes.now(); searchParts = null;"
+            + " listedAsStep(() => listHeld()); feltSpan(\"a walk's search\", stopped);",
+            "const leadAt = KeyTimes.now(); const { leading, rows } = leadingTo(name)"
+            + " ?? { leading: null, rows: [] }; feltSpan(\"where the place leads\", leadAt);"];
+        check(failures, "a walk's step is felt as its rows, its places, its holding, its"
+            + " place opening and its search, a passed step's apart from the last's, and a"
+            + " step that is no walk's says none",
+            walked.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // A kept opening's sources wake in the order home's rows read them,
