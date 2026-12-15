@@ -204,8 +204,8 @@ reader.
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
-  holds is there and can't be read, listing nothing, saying so and
-  ending as refused
+  holds is there and can't be read, or is a plain file, listing
+  nothing, saying so and ending as refused
 - `homes/`: a temporary home short enough for the sockets a test's
   processes bind under it, that `entered_as.rs` makes its own with
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
