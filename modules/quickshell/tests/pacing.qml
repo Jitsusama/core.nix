@@ -1457,6 +1457,34 @@ QtObject {
         check(failures, "and a fill with no landing", taken(null, "normal"), "");
         check(failures, "an opening that is no fill takes the line's own",
             WakeTurns.takenIn(false, inNormal, "normal"), "");
+        // How long the turn running now has held the thread, of what
+        // KeyTimes says of the turns held from now on: the last it names,
+        // the running one, and nothing where it names none.
+        const held = [[], [[100, 111]], [[40, 60], [100, 102.5]], [[100, 99]]]
+            .map(turns => WakeTurns.turnHeld(turns)).join(" ");
+        check(failures, "the turn running now has held the thread as long as the last turn"
+            + " said ran, and not at all where none is said", held, "0 11 2.5 0");
+        // A fill its frame brings waits a turn behind what the turn that
+        // brought it already ran, and one he brought himself never does.
+        const behind = [["presented", 11], ["unpresented", 2], ["frame", 3], ["presented", 0],
+            ["key", 11], ["click", 11], ["share", 11]]
+            .map(one => WakeTurns.fillWaits(one[0], one[1])).join(" ");
+        check(failures, "a fill its frame brings waits a turn where the turn that brought it"
+            + " has held the thread, and a key's, a click's and a share's never does", behind,
+            "true true true false false false false");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["fillPresented = false; fillUnpresented.stop(); fillDue(by); }",
+            "} else { fillDue(\"frame\"); }",
+            "const held = WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));"
+            + " if (!WakeTurns.fillWaits(by, held)) { filled(by); return; }"
+            + " fillTurning = by; fillTurn.restart();",
+            "WallTimer { id: fillTurn interval: 0 onTriggered: root.fillTurned() }",
+            "const by = fillTurning; fillTurning = \"\"; if (by !== \"\") filled(by); }",
+            "fillPresented = false; fillUnpresented.stop(); fillTurning = \"\";"
+            + " fillTurn.stop();"];
+        check(failures, "the launcher asks that rule of each fill a frame brings, gives one"
+            + " that waits a turn of the loop's own clock, and lets none over to the next"
+            + " opening", wired.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // A kept opening's sources wake in the order home's rows read them,
