@@ -530,6 +530,48 @@ fn a_test_heard_at_a_later_head_isnt_waited_on_at_an_earlier_one() {
 }
 
 #[test]
+fn a_head_let_go_keeps_no_test_a_later_head_has_judged() {
+    // The run behind g took j's head and passed there; every round
+    // since failed, so g is let go as the oldest with the test still
+    // unheard at its own head.
+    let state = Scratch::named("green-trim-judged");
+    round(&state, "g", "vm-long", "vm-a");
+    begins(&state, "j", "vm-long");
+    failed_round(&state, "j", (&[], &[]));
+    heard(&state, "j", "vm-long", Came::Passed);
+    for at in 0..KEPT {
+        begins(&state, &format!("k{at}"), "");
+        failed_round(&state, &format!("k{at}"), (&[], &[]));
+    }
+    round(&state, "m", "", "vm-b");
+    let log = said(&state);
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains("nothing was heard")),
+        (Some("m"), false),
+        "a test a later head judged was kept as unheard at a head let go: {log}"
+    );
+}
+
+#[test]
+fn a_break_takes_no_head_past_one_that_still_runs_the_test() {
+    // j runs the test behind its own round, so what it comes to
+    // there is the word for m, whatever it came to at g.
+    let state = Scratch::named("green-broke-before-a-run");
+    round(&state, "g", "vm-long", "vm-a");
+    round(&state, "j", "vm-long", "vm-b");
+    round(&state, "m", "", "vm-c");
+    broke(&state, "g", "vm-long", Broke::Failed);
+    assert_eq!(newest(&state).as_deref(), None, "{}", said(&state));
+    heard(&state, "j", "vm-long", Came::Passed);
+    let log = said(&state);
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains("m isn't green")),
+        (Some("m"), false),
+        "a break at an older head took a head past one still running the test: {log}"
+    );
+}
+
+#[test]
 fn a_break_at_an_older_head_is_outlived_by_a_later_rounds_pass() {
     let state = Scratch::named("green-broke-older");
     round(&state, "g", "vm-long", "vm-a");
