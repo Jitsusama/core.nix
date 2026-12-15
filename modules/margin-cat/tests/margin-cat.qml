@@ -314,8 +314,19 @@ QtObject {
         const across = Paths.walk(seat(300), seat(900), world({ pause: 0 }));
         const names = across.beats.map(beat => beat.name);
         const leaps = across.beats.find(beat => beat.name === "leaps");
-        expect("across a gap between columns it crouches, leaps and lands",
-            names.slice(names.indexOf("leaps") - 1, names.indexOf("leaps") + 2),
+        // Walked up to, a gap is bounded in her stride: no stop to crouch before it and none
+        // to land after, her walk at its pace into it and out of it (Joel, 2026-12-15: "her
+        // hop across window boundaries looks choppy"; "consistent animation speeds,
+        // particularly when traveling over distances"). From a stand at its edge she
+        // crouches, and stopping just past it she lands.
+        const about = names.indexOf("leaps");
+        expect("across a gap she walks up to she leaps in her stride, and walks on from it",
+            [names.slice(about - 1, about + 2), across.beats[about - 1].ramps[1],
+                across.beats[about + 1].ramps[0]], [["goes", "leaps", "goes"], 0, 0]);
+        const stood = Paths.walk(seat(606), seat(634), world({ pause: 0 })).beats
+            .map(beat => beat.name);
+        expect("from a stand at its edge it crouches, leaps and lands",
+            stood.slice(stood.indexOf("leaps") - 1, stood.indexOf("leaps") + 2),
             ["crouches", "leaps", "lands"]);
         expect("from the edge of one to the edge of the next",
             [leaps.from.x, leaps.to.x, leaps.to.y], [608, 632, 7]);
