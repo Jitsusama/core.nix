@@ -369,6 +369,34 @@ The harness mesh's messages and presence, carried between machines:
   line while it holds. What it says a machine holds is what the
   follower's node knows, never the machine's own word. One with a
   part this build doesn't know reads as none.
+  A node looks the same way itself, dry, while the folder
+  `stops-and-starts` of its state folder holds a file `word` that
+  reads `dry` and nothing more. It looks each minute, says in its
+  machine's record when it looked (`stops_and_starts`), judges
+  whether it is the node to act among those that say the same, and
+  keeps a line in that folder, a file a day, as `{"at":
+  "2026-12-15T15:00:00Z", "machine": "skiff", "word": "dry",
+  "acts": true}`, with the `would` of its own watch where it holds
+  one and, under `unknown`, the machines that kept it from being
+  the one, eight at the most and the rest counted under
+  `unknown_more`. It judges one record of each name, and of another
+  machine only one a link spoke of since the node began. It asks no
+  machine and no provider anything. No folder, no file and any
+  other word are off, and so is a file another user owns or that
+  its group or anyone may write; the word taken away ends its looks
+  at the next with no restart, and a word that can't be read at a
+  look costs that look and nothing the node held. Its log says, once
+  at each change, that it looks, that it looks no more, and why a
+  word isn't taken or wasn't read; and the looks it stood back at
+  with the machines unknown at them, once in ten minutes at the
+  most. Nothing in mycelium lays the word and nothing passes it
+  between machines: whoever can write the node's state folder can,
+  a session of the node's own user among them, which is why this
+  word acts on nothing and the word that arms a node is to lie
+  elsewhere. A node that looks dry says the `stops_and_starts` one
+  that acted would, and each waits on the other alike: a build that
+  acts is to say more than `looked` and to read one that says
+  `looked` alone as a node that acts on nothing.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.

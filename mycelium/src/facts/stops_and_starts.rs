@@ -37,10 +37,12 @@ pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
 
-/// That a machine's node stops and starts machines, as it says in
-/// its machine's record: only a node that holds its provider's
-/// sign-in and has the stopping and starting on lays it, and
-/// measuring says none.
+/// That a machine's node looks at what it would stop or start, as
+/// it says in its machine's record: today a node a hand gave the
+/// word `dry`, which acts on nothing, and to be one that holds its
+/// provider's sign-in and has the stopping and starting of machines
+/// on. The node lays it as it measures its own machine, and
+/// measuring says none otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
