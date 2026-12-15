@@ -157,9 +157,35 @@ QtObject {
         // rather than a stride of her walk frozen.
         const thinks = walked.beats.find(beat => beat.name === "thinks");
         expect("where she stops to turn or think she stands, all four paws under her",
-            [Paths.frame(walked, 1).drawing, Paths.frame(walked, thinks.begins + 1).drawing,
+            [Paths.frame(walked, 67).drawing, Paths.frame(walked, thinks.begins + 1).drawing,
                 Paths.frame(walked, thinks.begins + 1).pose, Drawings.poses.standing.length],
             ["standing", "standing", "walkingB", 32]);
+        // Between facing Joel as she sits and in profile as she stands or
+        // crouches she's drawn half turned, sat still with her chest up and
+        // her head half round, so neither is snapped to (Joel, 2026-12-14:
+        // "ensure every frame transition looks beautiful").
+        const drawings = (route, from, to) => [from, to].map(t => Paths.frame(route, t).drawing);
+        const lands = walked.beats[walked.beats.length - 1];
+        expect("getting up from her sit she's half turned for four frames, then stands",
+            [drawings(walked, 0, 65), drawings(walked, 66, 139), Paths.frame(walked, 0).pose,
+                Drawings.poses.halfTurned.length],
+            [["halfTurned", "halfTurned"], ["standing", "standing"], "walkingB", 32]);
+        expect("sitting down she's crouched, then half turned for her last four frames",
+            [drawings(walked, lands.begins, lands.ends - 67),
+                drawings(walked, lands.ends - 66, lands.ends - 1),
+                Paths.frame(walked, lands.ends - 1).pose],
+            [["pouncing", "pouncing"], ["halfTurned", "halfTurned"], "pouncing"]);
+        const between = walked.beats.find(beat => beat.name === "crouches");
+        expect("and never between two drawings in profile, as her stand and her crouch",
+            drawings(walked, between.begins, between.ends - 1), ["pouncing", "pouncing"]);
+        const again = Paths.walk(on(150), on(50), cat({ hurried: true, facing: 1,
+            drawnIn: "walkingA", drawnInto: 0.2 }));
+        expect("nor set off again mid-stride, when she wasn't sat",
+            [again.beats[0].name, Paths.frame(again, 0).drawing !== "halfTurned"],
+            ["turns", true]);
+        const quick = Paths.walk(on(100), on(700), cat({ slowdown: 0.5 }));
+        expect("nor where a hold is too short to show its own drawing besides",
+            [quick.beats[0].ends < 99, Paths.frame(quick, 0).drawing], [true, "standing"]);
         expect("it stops on its seat and crouches, never sliding in",
             [Paths.frame(walked, going.ends).pose, Paths.frame(walked, going.ends).x],
             ["pouncing", 700]);
@@ -376,9 +402,9 @@ QtObject {
                 typed[2].beats.map(beat => beat.pose).slice(0, 3)],
             [["grooming", "licking", "grooming"],
                 ["scratchingA", "scratchingB", "scratchingA"]]);
-        expect("each pose held an eighth of a second or more, and the whole under two seconds",
+        expect("each pose held an eighth of a second or more, the whole under two and a half seconds",
             typed.map(played => played.beats.every(beat => beat.ms >= 125)
-                && played.beats.reduce((all, beat) => all + beat.ms, 0) < 2000),
+                && played.beats.reduce((all, beat) => all + beat.ms, 0) < 2500),
             [true, true, true, true]);
     }
 }

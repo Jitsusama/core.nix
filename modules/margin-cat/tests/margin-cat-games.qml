@@ -517,6 +517,21 @@ QtObject {
                 hopping.every(frame => frame.x === 100), played.to], [15, true, { x: 100, y: 20 }]);
         expect("drawn as a leap is",
             hopping.every(frame => ["leaping", "tucked", "falling"].includes(frame.pose)), true);
+        // From her sit into her crouch, and from her landing back to her
+        // sit, she's half turned between (Joel, 2026-12-14: "ensure every
+        // frame transition looks beautiful").
+        const drawn = t => Games.frame(played, t).drawing;
+        expect("she goes into its crouch and comes out of its landing half turned",
+            [drawn(0), drawn(65), drawn(66), drawn(played.ends - 67), drawn(played.ends - 66),
+                drawn(played.ends - 1)],
+            ["halfTurned", "halfTurned", "pouncing", "pouncing", "halfTurned", "halfTurned"]);
+        const pounced = Games.play("pounce", Seated.sat());
+        const [crouch, land] = ["crouches", "lands"].map(name =>
+            pounced.beats.find(each => each.name === name));
+        expect("as she does from watching her yarn into a crouch, and from landing on it to pin it",
+            [Games.frame(pounced, crouch.begins).drawing, Games.frame(pounced, crouch.ends - 1).drawing,
+                Games.frame(pounced, land.begins).drawing, Games.frame(pounced, land.ends - 1).drawing],
+            ["halfTurned", "pouncing", "pouncing", "halfTurned"]);
         expect("crouched either side of it",
             [Games.frame(played, 0).pose, Games.frame(played, played.ends - 1).pose],
             ["pouncing", "pouncing"]);

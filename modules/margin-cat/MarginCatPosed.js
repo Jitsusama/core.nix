@@ -31,6 +31,37 @@ function strode(beat, spot) {
     return Math.floor(went(beat, spot) / beat.stride + 1e-6);
 }
 
+// What she's drawn as between facing Joel and in profile, by the theme's name, and for how
+// long, in ms, four frames at 60 Hz: sat still, her chest up and her head half round, so
+// getting up and sitting down are gone through and neither is snapped to (Joel, 2026-12-14:
+// "ensure every frame transition looks beautiful").
+const HALF_TURNED = "halfTurned";
+const HALF_TURNS = 66;
+// The poses she holds facing Joel, by the theme's names: her sit, and each glance, bat and
+// shake she makes from it.
+const FACING = ["sitting", "earFlick", "tailSwish", "batting", "battingLeft", "grooming"];
+// The poses she holds in profile, by the theme's names: stood, which is a stride's own
+// drawing, and crouched.
+const PROFILE = ["walkingB", "pouncing"];
+
+// Whether `beat` of `route`, a hold in one of the poses in PROFILE, is drawn half turned
+// `t` ms in: for its first HALF_TURNS where she came to it facing Joel, sat before the route
+// began or in the beat before, and for its last where she goes on from it facing him, in the
+// beat after or sat at the route's end. Only in a hold long enough to show its own pose
+// `shown` ms besides; too short for both, it's the first alone.
+function halfTurned(route, beat, t, shown) {
+    if (beat.kind !== "holds" || !PROFILE.includes(beat.pose)) {
+        return false;
+    }
+    const i = route.beats.indexOf(beat);
+    const before = i === 0 ? route.drawnIn ?? FACING[0] : route.beats[i - 1].pose;
+    const after = i === route.beats.length - 1 ? FACING[0] : route.beats[i + 1].pose;
+    const lasts = beat.ends - beat.begins;
+    const leads = FACING.includes(before) && lasts >= HALF_TURNS + shown;
+    const trails = FACING.includes(after) && lasts >= HALF_TURNS * (leads ? 2 : 1) + shown;
+    return (leads && t - beat.begins < HALF_TURNS) || (trails && beat.ends - t <= HALF_TURNS);
+}
+
 // Set off in `drawnIn`, one of `strides`, into holds on the spot, as a turn then a think, it
 // holds that stride through the first of `beats`, then steps on to each next stand a pair of
 // feet at a time, the stride between drawn `shown` ms, or all of a hold too short for both,

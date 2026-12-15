@@ -1259,10 +1259,15 @@ it at once, with no animation in the way. As the lock lets the screens go
 it stretches, then sits. A stretch, there, after a yawn or by itself while
 he reads, is gone into and come out of, never one pose snapped to (Joel,
 2026-12-14: "the current cat will sometimes go into a cat stretch and it
-looks very unnatural"): she stands, her fore paws step out, her chest sinks
+looks very unnatural"): she turns half round and stands, her fore paws step out, her chest sinks
 as her arms reach, and she's down in a bow, chin on her fore legs, rump
 high, tail curled forward; she rises the way she came, each drawing
-between held an eighth of a second, about a second in all.
+between held an eighth of a second, a second and a third in all.
+Between her sit, where she faces him, and any stand or crouch in profile,
+she's drawn half turned for four frames, still sat with her head half
+round, her chest up and her tail half lifted, so she never snaps from one
+to the other (Joel, 2026-12-14: "ensure every frame transition looks
+beautiful").
 
 **The letters and the puppy on duty** lie on the cat's ledge (Joel,
 2026-12-14: "I love the idea of integrating the kitty into this, maybe
