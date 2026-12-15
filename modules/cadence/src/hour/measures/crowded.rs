@@ -219,12 +219,16 @@ const NAMED: usize = 3;
 /// `memory`. At a name's length three of them took two thirds of
 /// what its owner's ask quotes of a line (`owing::LINE_MOST`), and
 /// what the line says of a stop was cut away (round 000502, F14).
-/// The widest line's case adds the sum up.
+/// The widest line's case adds the sum up, as far as the machines
+/// with room: their names go uncut, and an ask cuts among them.
 const WORD: usize = 12;
 
 /// What a line says a machine is over where its row's every word is
 /// one no line can say.
 const OVER_UNSAID: &str = "by no word that can be said";
+
+/// What a line says of one machine whose name it can't say.
+const UNNAMED: &str = "one whose name can't be said";
 
 impl Knows {
     fn of(row: &Crowded, now: i64) -> Self {
@@ -524,9 +528,10 @@ fn counted_as(m: &Judged) -> String {
     } else {
         ""
     };
+    let name = Some(plain(&m.row.machine)).filter(|name| lettered(name));
     format!(
         "{} is over its room ({}){last}{others} while {}",
-        plain(&m.row.machine),
+        name.as_deref().unwrap_or(UNNAMED),
         over_as(&m.row.over),
         some_of(&m.row.roomy, "has room", "have room")
     )
@@ -562,31 +567,39 @@ fn cut(word: &str) -> String {
     kept
 }
 
-/// Some machines as a line says them: the first three by name and how
-/// many more ([`sayable`]), then `one` of a single machine and `many`
-/// of several, since the line goes whole to the card and to its
-/// owner's ask. On 10 December a crowded machine's line named 54 with
-/// room. Where none has a name a line can say they are counted, being
-/// machines all the same.
+/// Some machines as a line says them: the first three whose names a
+/// line can say ([`plain`]) and how many more, then `one` of a single
+/// machine and `many` of several, since the line goes whole to the
+/// card and to its owner's ask. On 10 December a crowded machine's
+/// line named 54 with room. Each of `machines` is a machine whatever
+/// its name, so the rest are counted from how many there are: counted
+/// from the names that can be said, one with none went unnamed and
+/// uncounted beside one with a name, in the notes of the machines left
+/// out too, which this words (round 000508, F1, F2, F7, F15, F22).
+/// The walk ends at the third name that can be said, so a realm of
+/// many with room costs each counted machine's line no more (F19).
 fn some_of(machines: &[String], one: &str, many: &str) -> String {
-    let (first, more) = sayable(machines);
+    let sayable = machines.iter().map(|name| plain(name));
+    let first: Vec<String> = sayable.filter(|name| lettered(name)).take(NAMED).collect();
     let named = first.join(", ");
-    match (first.len(), more, machines.len()) {
-        (0, _, 1) => format!("one whose name can't be said {one}"),
-        (0, _, all) => format!("{all} whose names can't be said {many}"),
-        (1, 0, _) => format!("{named} {one}"),
-        (_, 0, _) => format!("{named} {many}"),
-        (_, more, _) => format!("{named} and {more} more {many}"),
+    match (first.len(), machines.len() - first.len()) {
+        (0, 1) => format!("{UNNAMED} {one}"),
+        (0, all) => format!("{all} whose names can't be said {many}"),
+        (1, 0) => format!("{named} {one}"),
+        (_, 0) => format!("{named} {many}"),
+        (_, more) => format!("{named} and {more} more {many}"),
     }
 }
 
 /// The first three of a row's `words` a line may say, and how many
 /// more it holds. A word is made sayable first, by a name's letters
-/// ([`plain`]), and one left with no letter or digit, or said
-/// already, takes no place and isn't counted: cut to three first, a
-/// row's junk hid the one word that says what the machine is over
-/// (round 000502, F2), and a word of a name's marks alone still did
-/// (round 000505, F18). The words seen are kept in a set and only
+/// ([`letters`]) and however many of them, and one left with no letter
+/// or digit, or said already, takes no place and isn't counted: cut
+/// to three first, a row's junk hid the one word that says what the
+/// machine is over (round 000502, F2), and a word of a name's marks
+/// alone still did (round 000505, F18). Judged said already after a
+/// name's cut, two words alike for 63 letters were one (round 000508,
+/// F3, F9, F24). The words seen are kept in a set and only
 /// three of them to say, so a row of many costs no more than its
 /// length: looked up in a list of every word kept, it cost that
 /// squared (round 000505, F4, F13, F17).
@@ -594,8 +607,8 @@ fn sayable(words: &[String]) -> (Vec<String>, usize) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut first: Vec<String> = Vec::new();
     for word in words {
-        let word = plain(word);
-        if !word.chars().any(|c| c.is_ascii_alphanumeric()) || seen.contains(&word) {
+        let word: String = letters(word).collect();
+        if !lettered(&word) || seen.contains(&word) {
             continue;
         }
         if first.len() < NAMED {
@@ -614,10 +627,19 @@ fn sayable(words: &[String]) -> (Vec<String>, usize) {
 /// what a row says it is over goes by the same.
 fn plain(name: &str) -> String {
     const LETTERS: usize = 63;
-    name.chars()
+    letters(name).take(LETTERS).collect()
+}
+
+/// The letters of `word` a line may hold: those a name is made of.
+fn letters(word: &str) -> impl Iterator<Item = char> {
+    word.chars()
         .filter(|c| c.is_ascii_alphanumeric() || "-_.@".contains(*c))
-        .take(LETTERS)
-        .collect()
+}
+
+/// Whether a word made sayable says anything: one of a name's marks
+/// alone, or of nothing, names no machine and nothing one is over.
+fn lettered(word: &str) -> bool {
+    word.chars().any(|c| c.is_ascii_alphanumeric())
 }
 
 #[cfg(test)]

@@ -272,14 +272,15 @@ fn a_counted_machine_whose_name_cant_be_said_says_so() {
         crowded(&[machines(&[held])], &personal(NONE), &QUIET, "OWNER").behind
     };
     assert_eq!(
-        [behind(""), behind("%"), behind("7")],
+        [behind(""), behind("%"), behind("-"), behind("7")],
         [
+            ["one whose name can't be said is over its room (cpu) while mac has room"],
             ["one whose name can't be said is over its room (cpu) while mac has room"],
             ["one whose name can't be said is over its room (cpu) while mac has room"],
             ["7 is over its room (cpu) while mac has room"],
         ],
-        "a counted machine whose name can't be said opened its line with nothing, or \
-         one named by a digit wasn't named"
+        "a counted machine whose name can't be said opened its line with nothing or a \
+         mark, or one named by a digit wasn't named"
     );
 }
 
