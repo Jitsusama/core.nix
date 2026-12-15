@@ -5953,7 +5953,9 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     drop(froze_a_writer(&home, &manager));
     // Measured first, so nothing saves the memory but the freeze. What's
     // left is older: a failed freeze of another writer with its pid.
+    let mut made = None;
     memory_rewritten(&home, |saved| {
+        made = saved["frozen"][0].get("unrecorded").cloned();
         saved["frozen"] = serde_json::json!([]);
         saved["unfrozen"] = serde_json::json!([[700, 1, 0.0]]);
     });
@@ -5980,6 +5982,14 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(pids, [700], "took one with no writer, or running: {frozen}");
     let taken = &home.memory()["frozen"];
     assert_eq!(taken[0]["pid"], 700, "taken, and unsaved: {taken}");
+    // Which disk it was frozen for is a guess, and both say so; of
+    // a freeze the guard made itself neither says anything.
+    assert_eq!(
+        (&taken[0]["unrecorded"], &frozen[0]["unrecorded"], made),
+        (&serde_json::json!(true), &serde_json::json!(true), None),
+        "a writer taken as frozen isn't saved and told as taken with no record, or one \
+         the guard froze is: {taken} {frozen}"
+    );
     drop(guard);
     thawed_with_room(&home, &manager);
 }
@@ -6783,6 +6793,33 @@ fn a_writer_held_for_a_disk_watched_no_longer_is_thawed_and_journalled_as_on_a_h
         [(Some("healthy"), true)],
         "a writer held for a disk the guard watches no longer isn't thawed once by the \
          guard, journalled as on a healthy disk: {journal:?}"
+    );
+}
+
+// A writer taken with no record waits for every disk it has a file
+// open on, so one whose record names a disk watched no longer is
+// held on for the unmeasured disk its file is on, the record read
+// back as saved. Thawed by hand meanwhile, as its owner may thaw one
+// wrongly held, it is let go once, journalled as on the disk the
+// record moved to, and spared a freeze after.
+#[test]
+fn a_writer_taken_with_no_record_and_thawed_by_hand_is_let_go_as_on_the_disk_that_held_it() {
+    let (home, journal) = let_go_unmeasured(|saved| {
+        saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
+        saved["frozen"][0]["unrecorded"] = serde_json::json!(true);
+    });
+    let memory = home.memory();
+    assert_eq!(
+        (
+            thawed_in(&journal),
+            memory["frozen"].as_array().map(Vec::len),
+            memory["spared"][0][0].as_u64()
+        ),
+        (vec![(Some("critically-full"), false)], Some(0), Some(700)),
+        "a writer taken with no record, with a file open on a disk nothing has measured, \
+         was thawed by the guard as its record's disk had room; or thawed by hand it \
+         isn't let go once, journalled as on the disk that held it, and spared: \
+         {journal:?} {memory}"
     );
 }
 

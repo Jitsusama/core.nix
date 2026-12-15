@@ -68,7 +68,9 @@ pub(super) fn taken_as_frozen(
 /// the nearly full one a remembered freeze still holds a writer for;
 /// and a writer in a scope of the guard's is never frozen again. A
 /// writer wrongly held is one its owner can thaw. One frozen with a
-/// record keeps the disk it was frozen for.
+/// record keeps the disk it was frozen for. A pid come round again
+/// to another process since has no file of the writer's to read, so
+/// it holds nothing on.
 pub(super) fn holds_on(
     frozen: &mut Frozen,
     processes: &Path,
@@ -77,12 +79,18 @@ pub(super) fn holds_on(
     if !frozen.unrecorded {
         return false;
     }
+    let its = |start: Option<u64>| start == Some(frozen.start);
+    if !crate::sys::started(processes, frozen.pid).is_ok_and(its) {
+        return false;
+    }
     let short = |disk: &&Watched| !has_room(disk.known_band());
     let Some(short) = fullest(processes, watched, frozen.pid).filter(short) else {
         return false;
     };
+    // Said before the guard asks whether it is frozen still, so of
+    // what the guard does and not of how the writer stands.
     let (unit, path) = (&frozen.unit, short.path.display());
-    say!("disk-guard: {unit}, taken as frozen with no record, stays frozen for {path}");
+    say!("disk-guard: {unit}, taken as frozen with no record, isn't thawed until {path} has room");
     frozen.path.clone_from(&short.path);
     true
 }
@@ -120,7 +128,7 @@ mod tests {
     impl Disks {
         /// With `/first` and `/second` each in the band a step
         /// measured, or measured by nothing where none. `/third`'s
-        /// number is the last, which equals fall to.
+        /// number is the last, which equals fall to, and no device's.
         fn in_bands(first: Option<Band>, second: Option<Band>) -> Disks {
             let open = (
                 tempfile::NamedTempFile::new().unwrap(),
@@ -134,10 +142,7 @@ mod tests {
             let watched = BTreeMap::from([
                 (devices.0, disk("/first", first)),
                 (devices.1, disk("/second", second)),
-                (
-                    devices.0.max(devices.1) + 1,
-                    disk("/third", Some(CriticallyFull)),
-                ),
+                (u64::MAX, disk("/third", Some(CriticallyFull))),
             ]);
             Disks {
                 _open: open,
@@ -157,9 +162,11 @@ mod tests {
 
         /// The record of this process, found frozen with none.
         fn taken(&self) -> Frozen {
+            let pid = std::process::id();
+            let start = crate::sys::started(Path::new("/proc"), pid).unwrap();
             let sample = Sample {
-                pid: std::process::id(),
-                start: 0,
+                pid,
+                start: start.unwrap(),
                 parent: 0,
                 uid: 0,
                 name: "dd".to_owned(),
@@ -230,42 +237,65 @@ mod tests {
     // a nearly full disk eased, onto an unmeasured one, or as an
     // unmeasured one read roomy, onto the nearly full one a
     // remembered freeze still holds for. One frozen with a record
-    // keeps its one disk.
+    // keeps its one disk, and so does one whose pid is another
+    // process's now, whose files say nothing of the writer. The
+    // files are read only for a thaw about to be made: at every
+    // step a thaw is put off, each look opened every file the
+    // writer has open.
     #[test]
     fn a_writer_taken_with_no_record_is_thawed_once_every_disk_it_writes_on_has_room() {
         // Where the writer frozen for `/first`, now healthy, is held
         // after a thaw with `/second` as given: nowhere once thawed.
-        let held_after = |unrecorded: bool, second: Option<Band>| {
+        let held_after = |second: Option<Band>, change: fn(&mut Memory)| {
             let disks = Disks::in_bands(Some(Healthy), second);
             let frozen = Frozen {
                 path: PathBuf::from("/first"),
-                unrecorded,
                 ..disks.taken()
             };
             let mut memory = Memory {
                 frozen: vec![frozen],
                 ..Memory::default()
             };
+            change(&mut memory);
             let mut journal = Journal::new(Path::new("/nonexistent/disk-guard/journal"), 0);
             let by = (Path::new("/proc"), &disks.watched);
             thaw(&mut HalfAway, by, &mut memory, &mut journal, &at(3600.0));
             memory.frozen.first().map(|held| held.path.clone())
         };
-        let second = Some(PathBuf::from("/second"));
+        let taken: fn(&mut Memory) = |_| {};
+        let recorded: fn(&mut Memory) = |memory| memory.frozen[0].unrecorded = false;
+        let another: fn(&mut Memory) = |memory| memory.frozen[0].start += 1;
+        // Asked half a minute before, with no answer.
+        let asked: fn(&mut Memory) = |memory| {
+            let unanswered = (at(3570.0).monotonic, String::new());
+            memory.unanswered.insert(UNIT.to_owned(), unanswered);
+        };
+        let (first, second) = (PathBuf::from("/first"), PathBuf::from("/second"));
         assert_eq!(
             [
-                held_after(true, None),
-                held_after(true, Some(NearlyFull)),
-                held_after(true, Some(CriticallyFull)),
-                held_after(true, Some(Filling)),
-                held_after(false, Some(CriticallyFull)),
+                held_after(None, taken),
+                held_after(Some(NearlyFull), taken),
+                held_after(Some(CriticallyFull), taken),
+                held_after(Some(Filling), taken),
+                held_after(Some(CriticallyFull), recorded),
+                held_after(Some(CriticallyFull), another),
+                held_after(Some(CriticallyFull), asked),
             ],
-            [second.clone(), second.clone(), second, None, None],
+            [
+                Some(second.clone()),
+                Some(second.clone()),
+                Some(second),
+                None,
+                None,
+                None,
+                Some(first),
+            ],
             "a writer taken with no record wasn't held on, with its record moved, for a \
              disk it writes on that nothing has measured or that is nearly or critically \
              full; or was held with every disk it writes on roomy, for a critically full \
-             disk it has no file open on; or one frozen with a record was held for another \
-             disk than its own"
+             disk it has no file open on; or one frozen with a record, or whose pid is \
+             another process's now, was held for another disk than its own; or the \
+             record moved at a step that put its thaw off"
         );
     }
 }
