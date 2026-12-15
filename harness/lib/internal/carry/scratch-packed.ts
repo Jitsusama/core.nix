@@ -24,6 +24,13 @@
  * a header that says other than what follows it reads as a broken
  * archive where it lands. The archive is written off the caller's
  * thread, which a host shares between its conversations.
+ *
+ * A session is told its scratch is under the cache, and on a machine
+ * whose scratches lie under another root what it wrote under the
+ * cache lies in a folder of the quest's apart from the scratch. That
+ * folder's entries go as the scratch's own do, by the same rules and
+ * within the same bounds, and are laid in the scratch where they
+ * land; what stays of it is named under the folder.
  */
 
 import { constants, type Dirent } from "node:fs";
@@ -83,8 +90,9 @@ export interface Packing {
 	/** The trees the carry takes, which go by their own road. */
 	readonly taken: readonly string[];
 	/**
-	 * The quest's folder under the cache's own workspaces; found by the
-	 * scratch's name unless a test names its own.
+	 * The quest's folder under the cache's own workspaces, whose
+	 * entries go as the scratch's own; found by the scratch's name
+	 * unless a test names its own.
 	 */
 	readonly apart?: string;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
@@ -104,8 +112,7 @@ export function scratchArchiveOf(session: string): string {
  * holding nothing that goes or stays, is said to have held nothing:
  * an arrival that is told nothing of a scratch can't tell that from
  * a done file an older harness wrote, and so says no count where the
- * count is none; a folder of the quest that lies apart is something
- * that stays. Nothing where no scratch was named, and nothing of
+ * count is none. Nothing where no scratch was named, and nothing of
  * one that holds no more than a tree at `taken`: the walk passes such
  * a tree over, and whether its work went is the carry's to say.
  */
@@ -137,6 +144,21 @@ interface Going {
 	readonly folder: boolean;
 	readonly size: number;
 	readonly modified: number;
+	/** The quest's folder apart, where it was walked there. */
+	readonly apart?: Apart;
+}
+
+/** The quest's folder apart from its scratch, with entries to walk. */
+interface Apart {
+	/** The folder, as the disk names it through no link. */
+	readonly root: string;
+	/** The folder as a record names it, which what stays is named under. */
+	readonly named: string;
+}
+
+/** `one` as a record names it where it stays. */
+function saidAt(one: Going): string {
+	return one.apart ? `${one.apart.named}/${one.path}` : one.path;
 }
 
 /** The quest's temporary folder, and the cache the harness keeps in it. */
@@ -149,11 +171,11 @@ const READ_AS_FILE =
 
 /**
  * Packs the scratch into its archive and answers what a done file
- * says of it; nothing where the scratch isn't there, or is a folder
- * holding nothing that goes or stays, and no folder of the quest
- * lies apart. Where the archive can't be
- * written it is taken away and the answer names it with nothing in
- * it and why, so the machine it lands on says it wasn't laid.
+ * says of it; nothing where neither the scratch nor the quest's
+ * folder apart holds anything that goes or stays. Where the archive
+ * can't be written it is taken away and the answer names it with
+ * nothing in it and why, so the machine it lands on says it wasn't
+ * laid.
  */
 export async function packScratch(
 	packing: Packing,
@@ -165,8 +187,8 @@ export async function packScratch(
 	if (within.length === 0 && stayed.length === 0) return undefined;
 	const file = join(packing.into, packing.name);
 	try {
-		const none = within.length === 0;
-		const root = none ? packing.scratch : await realpath(packing.scratch);
+		// A scratch that isn't there has no file to ask where it lies.
+		const root = await realpath(packing.scratch).catch(() => packing.scratch);
 		const wrote = await written(file, within, stayed, { bounds, root });
 		return { file: packing.name, ...wrote, ...saidOf(stayed) };
 	} catch (error) {
@@ -197,9 +219,10 @@ export async function staysOf(
 }
 
 /**
- * Walks the scratch: what goes within the bounds, and what stays;
- * nothing where the scratch isn't there and no folder of the quest
- * lies apart. One that is there and is no folder stays whole.
+ * Walks the scratch, then the quest's folder apart: what goes within
+ * the bounds, and what stays; nothing where the scratch isn't there
+ * and that folder holds nothing. A scratch that is there and is no
+ * folder stays whole.
  */
 async function planned(
 	packing: Packing,
@@ -210,58 +233,99 @@ async function planned(
 	const top =
 		(await entriesOf(packing.scratch).catch(unread)) ??
 		(await whyNoFolder(packing.scratch));
-	const apart = await staysApart(packing);
-	if (top === undefined) {
-		return apart.length === 0 ? undefined : { within: [], stayed: apart };
-	}
-	if (typeof top === "string") {
-		return { within: [], stayed: [{ path: "./", why: top }, ...apart] };
-	}
-	const stayed: Stayed[] = [...apart];
+	const stayed: Stayed[] =
+		typeof top === "string" ? [{ path: "./", why: top }] : [];
 	const going: Going[] = [];
-	for (const entry of top) {
-		if (isHarnessOwn(entry.name)) {
-			if (!isKeptAs(entry.name, entry.isDirectory())) {
-				stayed.push({ path: named(entry.name, entry), why: WHY.kept });
-			}
-			continue;
-		}
-		if (await isIdleTmp(packing.scratch, entry)) continue;
-		const own: Going[] = [];
-		const inside: Stayed[] = [];
-		const room = bounds.entries - going.length;
-		const walk = { own, stayed: inside, room };
-		if (await walked(packing, entry, "", walk, bounds)) {
-			going.push(...own);
-			stayed.push(...inside);
-			continue;
-		}
-		stayed.push({
-			path: named(entry.name, entry),
-			why: WHY.pastEntries(bounds),
-		});
+	const own = typeof top === "object" ? top : [];
+	const plan = { going, stayed, bounds };
+	await gathered(packing, own, plan);
+	const apart = await apartOf(packing);
+	if (Array.isArray(apart)) {
+		stayed.push(...apart);
+	} else {
+		const held = new Set(own.map((entry) => entry.name.toLowerCase()));
+		await gathered(packing, apart.entries, plan, { ...apart, held });
+	}
+	if (top === undefined && going.length === 0 && stayed.length === 0) {
+		return undefined;
 	}
 	return { within: withinBytes(going, stayed, bounds), stayed };
 }
 
+/** What a walk of top entries adds to: what goes, what stays. */
+interface Plan {
+	readonly going: Going[];
+	readonly stayed: Stayed[];
+	readonly bounds: Bounds;
+}
+
+/**
+ * Walks `entries`, those right in the scratch, or right in the
+ * quest's folder `apart` where one is named, into `plan`. What stays
+ * of that folder is named under it, and an entry of a name the
+ * scratch holds too, in whatever case, stays whole: laid where it
+ * lands it would lie over the scratch's own.
+ */
+async function gathered(
+	packing: Packing,
+	entries: readonly Dirent[],
+	plan: Plan,
+	apart?: Apart & { readonly held: ReadonlySet<string> },
+): Promise<void> {
+	const { going, stayed, bounds } = plan;
+	const from = apart ? { ...packing, scratch: apart.root } : packing;
+	const said = (path: string) => (apart ? `${apart.named}/${path}` : path);
+	for (const entry of entries) {
+		const whole = said(named(entry.name, entry));
+		if (isHarnessOwn(entry.name)) {
+			if (!isKeptAs(entry.name, entry.isDirectory())) {
+				stayed.push({ path: whole, why: WHY.kept });
+			}
+			continue;
+		}
+		if (await isIdleTmp(from.scratch, entry)) continue;
+		const twice = apart?.held.has(entry.name.toLowerCase()) === true;
+		if (twice && staysByName(entry.name, true) === undefined) {
+			stayed.push({ path: whole, why: WHY.twice });
+			continue;
+		}
+		const own: Going[] = [];
+		const inside: Stayed[] = [];
+		const room = bounds.entries - going.length;
+		if (await walked(from, entry, "", { own, stayed: inside, room }, bounds)) {
+			going.push(...own.map((one) => (apart ? { ...one, apart } : one)));
+			stayed.push(...inside.map((one) => ({ ...one, path: said(one.path) })));
+			continue;
+		}
+		stayed.push({ path: whole, why: WHY.pastEntries(bounds) });
+	}
+}
+
 /**
  * The quest's folder under the cache's own workspaces, where the
- * scratch lies under another root: a session is told its scratch is
- * under the cache, and what it wrote there no carry takes, so the
- * folder is named whole as staying. Nothing where it isn't there,
- * holds nothing, or is the scratch by another name.
+ * scratch lies under another root, and its entries by name; or what
+ * stays of it whole: the folder where it is a link to anywhere but
+ * the scratch, since no link is followed, is no folder, or can't be
+ * read. Nothing stays where it isn't there, holds nothing, or is the
+ * scratch by another name.
  */
-async function staysApart(packing: Packing): Promise<Stayed[]> {
+async function apartOf(
+	packing: Packing,
+): Promise<(Apart & { readonly entries: readonly Dirent[] }) | Stayed[]> {
 	const { scratch } = packing;
-	const apart = packing.apart ?? join(cacheWorkspacesRoot(), basename(scratch));
-	const path = `${apart}/`;
+	const named = packing.apart ?? join(cacheWorkspacesRoot(), basename(scratch));
 	try {
-		const there = await realpath(apart);
-		if (there === (await realpath(scratch).catch(() => scratch))) return [];
-		const held = await readdir(there);
-		return held.length === 0 ? [] : [{ path, why: WHY.apart }];
+		const root = await realpath(named);
+		if (root === (await realpath(scratch).catch(() => scratch))) return [];
+		if ((await lstat(named)).isSymbolicLink()) {
+			return [{ path: named, why: WHY.link }];
+		}
+		const entries = await entriesOf(root);
+		if (entries === undefined) return [{ path: named, why: WHY.noFolder }];
+		return { root, named, entries };
 	} catch (error) {
-		return errnoOf(error) === "ENOENT" ? [] : [{ path, why: unread(error) }];
+		if (errnoOf(error) === "ENOENT") return [];
+		return [{ path: `${named}/`, why: unread(error) }];
 	}
 }
 
@@ -418,7 +482,7 @@ function withinBytes(
 		if (total <= bounds.archiveBytes) break;
 		out.add(one);
 		total -= blocksOf(one);
-		stayed.push({ path: one.path, why: WHY.pastBytes(bounds) });
+		stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
 	}
 	return going.filter((one) => !out.has(one));
 }
@@ -444,13 +508,13 @@ async function written(
 		for (const one of going) {
 			const read = one.folder ? Buffer.alloc(0) : await heldIn(one, held);
 			if (typeof read === "string") {
-				stayed.push({ path: one.path, why: read });
+				stayed.push({ path: saidAt(one), why: read });
 				continue;
 			}
 			const takes = BLOCK + read.length + paddingAfter(read.length);
 			const header = headerOf({ ...one, size: read.length });
 			if (header === undefined || size + takes > bounds.archiveBytes) {
-				stayed.push({ path: one.path, why: WHY.pastBytes(bounds) });
+				stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
 				continue;
 			}
 			await archive.write(header);
@@ -480,7 +544,8 @@ interface Holding {
 
 /**
  * Whether the file opened as `handle` lies at `one`'s path in the
- * scratch at `root`: asked of the file as it is held open where a
+ * folder it was walked in, the scratch at `root` or the quest's
+ * folder apart: asked of the file as it is held open where a
  * system gives that a path, and otherwise of its path, which leaves
  * an instant.
  */
@@ -492,7 +557,7 @@ async function liesAt(
 	const lies = await readlink(`/proc/self/fd/${handle.fd}`)
 		.catch(() => realpath(one.at))
 		.catch(() => undefined);
-	return lies === join(root, ...one.path.split("/"));
+	return lies === join(one.apart?.root ?? root, ...one.path.split("/"));
 }
 
 /** The bytes of the file `one`, or why it stays. */
