@@ -5,12 +5,15 @@
  * this alone, since the old session's presence goes as the fresh
  * peer is made.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
-import { rewritePresence } from "../../../../lib/mesh/presence.ts";
+import {
+	presenceFileName,
+	rewritePresence,
+} from "../../../../lib/mesh/presence.ts";
 import { session, surroundingsAt } from "./support/presences.ts";
 
 const ROLLED = "01a19244-rolled";
@@ -85,14 +88,18 @@ describe("the session a peer's presence says it carries on from", () => {
 		).not.toHaveProperty("previous");
 	});
 
-	it("is none where a presence on disk says anything but a session's id", () => {
+	it("is none where a presence on disk says anything but another session's id", () => {
 		localPeer(surroundings());
+		const file = join(root, "presence", presenceFileName(session));
+		const said = JSON.parse(readFileSync(file, "utf8"));
 
-		rewritePresence(join(root, "presence"), session, (one) => ({
-			...one,
-			...{ previous: 7 },
-		}));
+		for (const previous of [7, "", session]) {
+			writeFileSync(file, JSON.stringify({ ...said, previous }));
 
-		expect(surroundings().presences.of(session)).not.toHaveProperty("previous");
+			expect(
+				surroundings().presences.of(session),
+				`said as ${JSON.stringify(previous)}`,
+			).not.toHaveProperty("previous");
+		}
 	});
 });
