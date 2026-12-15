@@ -63,9 +63,18 @@ function code(words: string): string {
   return `<code class="code" translate="no">${escaped(words)}</code>`;
 }
 
-/** A value a control may take: where it stands marked, and the line that sets it shown whole. */
+/** What a value with no line says instead: where the device stands, or that none reaches it. */
+const STANDS = "where it stands";
+const UNREACHED = "no line is sure to reach it now";
+
+/**
+ * A value a control may take: where it stands marked, and the line that sets it shown whole,
+ * or, where it has none, whether that is because it stands there or because no line is sure to
+ * reach it from what the device said.
+ */
 function valueNode(value: Value, shown: Shown): string {
-  const says = value.line === undefined ? "where it stands" : code(value.line);
+  const unlined = value.chosen ? STANDS : UNREACHED;
+  const says = value.line === undefined ? unlined : code(value.line);
   return node(
     {
       id: value.id,
@@ -80,11 +89,12 @@ function valueNode(value: Value, shown: Shown): string {
 
 /**
  * A control: its mark, its name, where it stands and what it takes, opened to its values. Once
- * open, the value marked below says where it stands, so its own line leaves that out.
+ * open, a value marked below says where it stands, so its own line leaves that out; where it
+ * stands on none of them, as a set point off the step does, its line still says it.
  */
 function controlNode(each: Control, shown: Shown): string {
-  const open = shown.path.includes(each.id);
-  const standing = each.standing === undefined || open ? "" : named(each.standing);
+  const told = shown.path.includes(each.id) && each.values.some((value) => value.chosen);
+  const standing = each.standing === undefined || told ? "" : named(each.standing);
   return node(
     {
       id: each.id,
@@ -119,12 +129,15 @@ function sensorFact(sensor: Sensor): Fact {
 }
 
 /**
- * Who read what a device says, the one fact every device in the house ends with; when, its
- * row says above, so a window says it once.
+ * Who read what a device says, the fact a device that answers ends with; when, its row says
+ * above, so a window says it once. A TV that isn't answering has only eero's moment, which is
+ * no reading of the TV's own, so it says none.
  */
 function readFact(place: Place): Fact | undefined {
-  const by = place.is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
-  return place.is.readAt === undefined ? undefined : ["Read", `from ${by}`];
+  const { is } = place;
+  const by = is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
+  const silent = is.kind === "television" && !is.answering;
+  return is.readAt === undefined || silent ? undefined : ["Read", `from ${by}`];
 }
 
 /**
@@ -175,6 +188,13 @@ function placeNode(place: Place, drawing: Drawing): string {
 const NONE =
   '<p class="empty">No thermostat or TV in the house has answered net yet. Each shows here once net has asked it; <code class="code">home devices</code> says the same in a terminal.</p>';
 
+/**
+ * What stands in the outline's place while net hasn't told the house and its feed isn't live,
+ * the foot saying why.
+ */
+const UNTOLD =
+  '<p class="empty">net hasn\'t told this page the house yet, so no device is drawn. <code class="code">home devices</code> asks net itself in a terminal.</p>';
+
 /** The outline as it stands: a row for each device in the house, or why there is none. */
 function outline(drawing: Drawing): string {
   const { places } = drawing.house;
@@ -182,4 +202,4 @@ function outline(drawing: Drawing): string {
 }
 
 export type { Drawing, Shown };
-export { outline };
+export { outline, UNTOLD };

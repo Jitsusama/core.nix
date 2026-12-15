@@ -67,18 +67,23 @@ interface Dialled {
   readonly points: readonly number[];
 }
 
-/** The set point the house heads for: the nearest one it's on the wrong side of. */
-function heading(now: number, points: readonly number[], doing: Doing): number | undefined {
+/**
+ * The set point the house heads for: heating, the lowest, and cooling, the highest, which in
+ * auto are the heat-below and cool-above ends. A thermostat runs on a little past its point, so
+ * where the house is now never picks the other end: a house heating already past its point
+ * draws its short arc back to that point, as it is, rather than on to the cooling end.
+ */
+function heading(points: readonly number[], doing: Doing): number | undefined {
   if (doing === "heating") {
-    return points.find((each) => each > now) ?? points[0];
+    return points[0];
   }
-  return doing === "cooling" ? (points.findLast((each) => each < now) ?? points.at(-1)) : undefined;
+  return doing === "cooling" ? points.at(-1) : undefined;
 }
 
 /** A thermostat drawn as a dial, named for a screen reader by what its row says. */
 function dial({ doing, temperatureC, points }: Dialled): string {
   const parts = [`<path class="ring" d="${arc(DIAL.coldest, DIAL.hottest)}"/>`];
-  const toward = temperatureC === undefined ? undefined : heading(temperatureC, points, doing);
+  const toward = heading(points, doing);
   if (temperatureC !== undefined && toward !== undefined) {
     parts.push(`<path class="run ${doing}" d="${arc(temperatureC, toward)}"/>`);
   }

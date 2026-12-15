@@ -10,8 +10,10 @@ the TV and none for the others; open a device in place to its controls, and a
 control to its values, each value showing the line that sets it; copy a value's
 line on a press, or say why the browser kept it from the page, and say a value
 it stands at already sets nothing; offer each device's entry on the network
-page by the network page's own name for it; open a device an address names and
-write the open one into the address; and pass the web-design skill's page
+page by the network page's own name for it, taken on n with a control open in
+it too; say in the outline's place that net hasn't told the house while it has
+been away from the first; open a device an address names and write the open
+one into the address; and pass the web-design skill's page
 checks and its pixels probes at a phone's width and a desk's in both looks, at
 rest and opened. Anything the page logs fails it. The server, the browser and
 the tab are modules/local-sites/tests/live_page.py's.
@@ -35,6 +37,8 @@ if TYPE_CHECKING:
 HERE = Path(__file__).parent
 # The page draws on the frame after a record moves, so a change must show well inside this.
 PACE_MS = 6000
+# The server watches a gone daemon again every 2 seconds, so how it stands shows inside this.
+BACK_MS = 15000
 # The classes the kit's walk marks an open row with.
 OPEN = re.compile(r"\bopen\b")
 # The house's own, by the ids net gives them in house.json.
@@ -44,6 +48,17 @@ LIVING = "mac:02:00:00:00:00:90"
 COPIED = re.compile(
     r"Copied home devices Hall mode cool\.|The browser kept the clipboard from the page"
 )
+# Holds every way out pressed on the outline, followed nowhere, for a test to read.
+WAYS_HELD = """(outline) => {
+  globalThis.taken = [];
+  outline.addEventListener("click", (event) => {
+    const way = event.target.closest("a[data-way]");
+    if (way !== null) {
+      event.preventDefault();
+      globalThis.taken.push([way.dataset.way, way.getAttribute("href")]);
+    }
+  });
+}"""
 # The probes a page opened further than its rest is held to: what it shows that it shouldn't,
 # its type's floor, its words' contrast and its controls' names.
 OPENED_PROBES = ["rest.js", "floor.js", "words.js", "names.js"]
@@ -173,6 +188,33 @@ def test_each_device_leads_to_its_entry_on_the_network_page(home_page: Page) -> 
         "href", "../network/#device=living-room"
     )
     expect(way.locator("kbd"), "the way didn't wear its key").to_have_text("n")
+
+
+def test_n_takes_the_open_devices_way_out_with_a_control_open_under_it(home_page: Page) -> None:
+    """The way is the device's, so n takes it whether the device or a control in it is deepest."""
+    opened(home_page, LIVING, f"{LIVING} power")
+    outline = home_page.locator("#outline")
+    outline.evaluate(WAYS_HELD)
+    outline.focus()
+    home_page.keyboard.press("n")
+    taken = home_page.evaluate("() => globalThis.taken")
+    assert taken == [["n", "../network/#device=living-room"]], f"n took {taken}"
+
+
+def test_a_net_that_is_away_from_the_first_is_said_in_the_outlines_place(
+    browser: Browser, tmp_path: Path, net_daemon: StandIn
+) -> None:
+    """Before net tells the house, a feed gone broken says so where the rows would be."""
+    net_daemon.leave()
+    feeds = {"net": {"socket": str(net_daemon.path), "kinds": json.loads(os.environ["NET_KINDS"])}}
+    with serving(tmp_path, {"home": os.environ["HOME_SITE"]}, feeds) as (root, _):
+        tab = Opened(browser, f"{root}home/", SIZES[-1], "dark")
+        try:
+            expect(tab.page.locator("#outline .empty"), "the blank wasn't said").to_contain_text(
+                "net hasn't told this page the house yet", timeout=BACK_MS
+            )
+        finally:
+            tab.close()
 
 
 def test_an_address_naming_a_device_opens_it_and_the_open_one_is_written_back(

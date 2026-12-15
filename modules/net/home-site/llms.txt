@@ -11,9 +11,9 @@
 - [The page as text](index.md): how to read the house, its keys, and what
   the data holds.
 - The data: net's device records, which the page watches live over the
-  sites' server at /feed/net. An agent on the machine runs
-  `home devices --json` itself, and changes a device with the lines the
-  page shows.
+  sites' server at /feed/net. An agent on the machine reads the house
+  with `home devices --json` itself, and changes a device, when its
+  person asks it to, with the lines the page shows.
 - [The network page](../network/index.html): each device's links,
   addresses and traffic.
 - [All his sites](../llms.txt): the home this page sits in.
