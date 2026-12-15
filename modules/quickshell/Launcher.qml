@@ -11110,10 +11110,23 @@ Scope {
         // the road "swap" they wait on the launcher's next frame; by any
         // other they're handed over as a swap's handler hands what it
         // heard, so the two after the first run with no frame at all.
-        // Only a shell that reports takes it.
+        // By the road "opening" one waits ahead of whatever the next
+        // opening has wait on its first frame, each given a turn of its
+        // own until that one has run, so the opening's own wait is told
+        // of its frame a turn later, as a turn with no room has it, and a
+        // check reads what its line says then. Only a shell that reports
+        // takes it.
         function frameWorkTried(road: string): void {
             if (!Options.reports) {
                 console.info("launcher: frameWorkTried refused, as this shell doesn't report");
+                return;
+            }
+            if (road === "opening") {
+                root.afterFramesAlone = true;
+                root.afterFrames = root.afterFrames.concat([() => {
+                    root.afterFramesAlone = false;
+                    Report.say("one waited ahead of an opening's frame");
+                }]);
                 return;
             }
             const from = root.afterFramesTurns;
