@@ -11,8 +11,9 @@
 //! keep no window out, however many; a name laid over and over is the
 //! journal's once; a folder that can't be watched is said so, and for
 //! each reason it can't be; its first answer waits on a window slow to
-//! answer; and, started as systemd starts it, it answers on the socket
-//! handed to it.
+//! answer; started as systemd starts it, it answers on the socket
+//! handed to it; and, started carrying a session's name, it says so to
+//! the journal as it starts.
 //!
 //! And a show of a cell asked of it: with no window open it's refused;
 //! it goes to the window touched last, which then says the cell; a
@@ -833,6 +834,25 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
         said["records"],
         json!([window.record(&says)]),
         "the window open as its first ask started it"
+    );
+}
+
+#[test]
+fn started_carrying_a_sessions_name_it_says_so_as_it_starts() {
+    // The first of a session's names, so it is the one read whatever
+    // else this test's own starters carry; `env` sets it and becomes
+    // the daemon.
+    let (running, ()) = Running::through("carries", &["env", "PI_BASH_CALL=1"], |_| ());
+
+    // Its socket is there a moment before it has said everything.
+    until(
+        "the journal was never told the daemon carries a session's name",
+        || running.told("it carries PI_BASH_CALL") > 0,
+    );
+    assert_eq!(
+        running.told("each window will refuse the shows it passes on"),
+        1,
+        "what comes of it is said, and once"
     );
 }
 
