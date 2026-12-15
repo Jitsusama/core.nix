@@ -161,7 +161,13 @@ the history: `hold-renting.json` under a config that rents machines, where
 `rents` is true and `rent` is unread with why, and
 `hold-renting-nothing.json` under one that rents none, where `rents` is
 false and `rent` is left out. Both say `hold: true`, which a pass's own
-collection leaves out. A reader of the collection holds its own cases to
+collection leaves out. `rents` is the held watch's own config speaking:
+false says that config names no rent, and the watch on hold is mostly an
+older one, whose config may be from before the account rented. A
+collection with no `hold` is no proof of a pass, since a build from before
+the key holds with the finding keyed `held` alone, which both examples
+carry: a reader tells a hold by either. A reader of the collection holds
+its own cases to
 them, and spend-watch's case fails when a hold's turn writes otherwise, so
 neither side moves alone. The three strings that name
 the history's shape, each finding's `copy` and the summary's `markdown`,

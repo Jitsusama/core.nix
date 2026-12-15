@@ -144,8 +144,9 @@
   drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
-  over those notes, and nothing of it where
-  spend-watch holds none, on hold too, or the screen is shared, nine checks
+  over those notes, or over none where a watch on hold writes no rent and doesn't
+  say whether it rents, and nothing of it where spend-watch holds none on a pass
+  or on a hold that says it rents nothing, or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

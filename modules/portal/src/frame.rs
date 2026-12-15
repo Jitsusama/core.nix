@@ -222,6 +222,17 @@ impl Frame {
         }
     }
 
+    /// How many squares `words` take as [`Frame::write`] lays them:
+    /// each letter by its own width, one that draws nothing sharing
+    /// the square before it. Letters a terminal may draw as one, as
+    /// people joined into a family are, are counted one by one here,
+    /// as they are written; counted as the one a terminal may draw,
+    /// a row that fit by the count was written past its room.
+    pub fn wide(words: &str) -> usize {
+        let squares = |character: char| character.width().map_or(0, |wide| wide.min(2));
+        words.chars().map(squares).sum()
+    }
+
     /// Writes words from a square on, in one style, within `room` squares,
     /// and says how many it took. A character that would pass the room is
     /// left out with everything after it, so the caller cuts at a word
@@ -517,6 +528,20 @@ mod tests {
         let used = frame.write(0, 0, "e\u{301}x", Style::default(), 4);
         assert_eq!(used, 2, "the mark took a square of its own");
         assert_eq!(frame.get(0, 0).held, Held::Cluster("e\u{301}".into()));
+    }
+
+    /// What a frame says words take is what writing them takes:
+    /// plain letters, wide ones, a mark that shares a square,
+    /// people a terminal may join as one, and a letter none draws.
+    #[test]
+    fn words_are_as_wide_as_writing_them_takes() {
+        let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+        for words in ["plain", "日本語", "e\u{301}cole", family, "a\u{7}b", ""] {
+            let mut frame = Frame::new(40, 1);
+            let took = frame.write(0, 0, words, Style::default(), 40);
+            assert_eq!(Frame::wide(words), usize::from(took), "{words:?}");
+        }
+        assert_eq!(Frame::wide(family), 6, "three people of two squares each");
     }
 
     #[test]

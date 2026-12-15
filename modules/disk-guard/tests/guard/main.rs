@@ -225,6 +225,26 @@ fn unpaced(mut config: disk_guard::config::Config) -> disk_guard::config::Config
     config
 }
 
+/// What a guard's process says on its standard error as the case at
+/// `case`, its module named, runs again there with `saying` set to
+/// `far`.
+fn said_in(case: &str, saying: &str, far: &str) -> String {
+    use std::process::{Command, Stdio};
+    let ran = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "--test-threads=1", case])
+        .env(saying, far)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let (told, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert!(ran.status.success(), "{told}\n{said}");
+    assert!(told.contains("1 passed"), "the case didn't run: {told}");
+    said.into_owned()
+}
+
 /// Asserts a float is exactly the one expected, as `assert_eq!` would, for
 /// a value worked out without rounding or carried through unchanged.
 #[track_caller]

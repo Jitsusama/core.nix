@@ -67,12 +67,13 @@ function ledges(column, at) {
 }
 
 // Which ledge of `cols` it stands on at `place` ({ x, y }), any of its
-// box over it: { c, row }, or null for none.
-function standing(cols, place, at) {
+// box over it: { c, row }, or null for none; `within` so many cells of
+// it, STANDS_WITHIN unless said.
+function standing(cols, place, at, within) {
     for (const [c, column] of cols.entries()) {
         if (place.x < column.right && place.x + at.wide > column.left) {
             const ledge = ledges(column, at)
-                .find(one => Math.abs(one.y - place.y) <= STANDS_WITHIN * at.cell);
+                .find(one => Math.abs(one.y - place.y) <= (within ?? STANDS_WITHIN) * at.cell);
             return ledge ? { c, row: ledge.row } : null;
         }
     }

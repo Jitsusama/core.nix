@@ -62,6 +62,7 @@
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
+//! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
@@ -106,6 +107,7 @@ pub mod carried_place;
 pub mod carries;
 pub mod cell_page;
 pub mod cell_row;
+pub mod cell_spend;
 pub mod cells;
 pub mod cells_place;
 pub mod cells_search;

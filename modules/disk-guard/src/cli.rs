@@ -349,8 +349,9 @@ impl Env {
         let config = var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
         let state = var("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state"));
         let mac = os == "macos";
-        // Only a Mac names such a folder, and an empty answer names none.
-        let temp = temp.filter(|folder| mac && !folder.as_os_str().is_empty());
+        // Only a Mac names such a folder, and only a whole path names
+        // one: a relative one is read from each process's own folder.
+        let temp = temp.filter(|folder| mac && folder.is_absolute());
         let runtime = temp.or_else(|| var("XDG_RUNTIME_DIR")).unwrap_or_else(|| {
             if mac {
                 var("TMPDIR").unwrap_or_else(|| home.join("Library/Caches"))

@@ -24,6 +24,25 @@ fn is_memory(folder: &Path) -> bool {
     kind == 0x0102_1994 || kind == 0x8584_58f6
 }
 
+/// A login's runtime folder kept on disk: within the temporary folder,
+/// or within the one kept across a restart where the first is kept in
+/// memory. None where this account can make a folder in neither that
+/// is kept on disk.
+fn on_disk() -> Option<tempfile::TempDir> {
+    [std::env::temp_dir(), PathBuf::from("/var/tmp")]
+        .into_iter()
+        .filter_map(|within| tempfile::tempdir_in(within).ok())
+        .find(|folder| !is_memory(folder.path()))
+}
+
+/// Says aloud that `case` holds nothing of a folder kept on disk here.
+fn no_disk(case: &str) {
+    eprintln!(
+        "{case} judged nothing of a folder kept on disk: this account can make none, the \
+         temporary folder and /var/tmp both being kept in memory or shut to it"
+    );
+}
+
 /// The lender a node whose login's runtime folder is `runtime` makes as
 /// it starts.
 fn started(runtime: &Path) -> Lender {
@@ -68,6 +87,30 @@ fn handed_moved(runtime: &Path, seconds: i64) {
         let handed = said["handed"].as_i64().expect("it says when it was handed");
         said["handed"] = json!(handed + seconds);
     });
+}
+
+/// Names `to` as the upstream of the budget [`hands`] hands, in what is
+/// kept within `runtime`: the upstream it names already, so a budget
+/// that isn't the one kept fails here and makes no budget of its own.
+fn upstream_moved(runtime: &Path, to: &Path) {
+    rewritten(runtime, |said| {
+        let upstream = said
+            .pointer_mut("/lend/budgets/agents/upstream")
+            .expect("what is kept names the upstream of the budget handed");
+        *upstream = json!(to);
+    });
+}
+
+/// Puts what `from` keeps where `into` would keep it, in a folder of
+/// this account alone, its upstream named within `into`: a lend there
+/// in all but the folder it is found in.
+fn put_in(from: &Path, into: &Path) {
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(into.join("mycelium"))
+        .expect("a folder of this account alone");
+    fs::copy(kept(from), kept(into)).expect("it is put there");
+    upstream_moved(into, &into.join("relay.sock"));
 }
 
 /// Whether any file below `folder` holds `words`.
@@ -141,10 +184,23 @@ fn a_lend_handed_here_is_held_again_by_a_node_started_after_until_taken_back() {
 
 #[test]
 fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
-    let (disk, memory) = (tempfile::tempdir().expect("a folder"), in_memory());
+    let (disk, memory) = (on_disk(), in_memory());
+    if disk.is_none() {
+        no_disk("a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory");
+    }
     let unkept = || said("isn't kept through its node's start").len();
-    for runtime in [disk.path(), memory.path()] {
-        let memory = is_memory(runtime);
+    let folders = [
+        (Some(memory.path()), true),
+        (disk.as_ref().map(tempfile::TempDir::path), false),
+    ];
+    for (runtime, memory) in folders {
+        let Some(runtime) = runtime else { continue };
+        assert_eq!(
+            is_memory(runtime),
+            memory,
+            "{} is the kind of folder this row is of",
+            runtime.display()
+        );
         let before = unkept();
         handed_and_gone(runtime);
         assert_eq!(
@@ -219,9 +275,7 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
             rewritten(runtime, |said| said["handed"] = json!("Bearer handed-key"));
         }),
         ("it is no lend", |runtime| {
-            rewritten(runtime, |said| {
-                said["lend"]["budgets"]["agents"]["upstream"] = json!("/elsewhere/relay.sock");
-            });
+            upstream_moved(runtime, Path::new("/elsewhere/relay.sock"));
         }),
     ];
     for (which, change) in changes {
@@ -284,29 +338,33 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
 
 #[test]
 fn a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread() {
-    let (disk, memory) = (tempfile::tempdir().expect("a folder"), in_memory());
-    handed_and_gone(memory.path());
-    let folder = disk.path().join("mycelium");
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&folder)
-        .expect("a folder of this account alone");
-    fs::copy(kept(memory.path()), kept(disk.path())).expect("it is put on disk");
-    rewritten(disk.path(), |said| {
-        said["lend"]["budgets"]["agents"]["upstream"] = json!(disk.path().join("relay.sock"));
-    });
+    let handed = in_memory();
+    handed_and_gone(handed.path());
+    let unkept = || said("its folder isn't kept in memory").len();
 
-    let again = started(disk.path());
-    // Where this test's own folder is kept in memory too, nothing tells
-    // the two apart, and what was put there is held as any kept there.
-    let memory = is_memory(disk.path());
-    assert_eq!(again.lends(), memory, "held only where kept in memory");
-    assert_eq!(is_kept(disk.path()), memory, "and removed anywhere else");
-    assert_eq!(
-        said("its folder isn't kept in memory").len(),
-        usize::from(!memory),
-        "which the log says"
+    // Put in another folder kept in memory it is held as any kept
+    // there is, so what is removed below is removed for its folder
+    // and not for having been put.
+    let memory = in_memory();
+    put_in(handed.path(), memory.path());
+    assert!(
+        started(memory.path()).lends(),
+        "what is put in a folder kept in memory is held"
     );
+    assert!(is_kept(memory.path()), "and left where it is kept");
+    assert_eq!(unkept(), 0, "with nothing said of its folder");
+
+    let Some(disk) = on_disk() else {
+        no_disk("a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread");
+        return;
+    };
+    put_in(handed.path(), disk.path());
+    assert!(
+        !started(disk.path()).lends(),
+        "what is found in a folder kept on disk is not held"
+    );
+    assert!(!is_kept(disk.path()), "and is removed");
+    assert_eq!(unkept(), 1, "which the log says, once");
 }
 
 #[test]

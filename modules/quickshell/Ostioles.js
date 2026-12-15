@@ -15,12 +15,12 @@
 // the agents daemon ties them (portals.rs): a terminal that draws several
 // windows says one process for them all.
 
-// Whether Go To has a window of `session`'s own to open where no ostiole
-// shows it, read from its record alone, so it's known as the press is
-// made: a cell pi's host runs is viewed by the words its node gives and
-// under a name its id makes (`viewer`, "" where it makes none), one this
-// desk holds is attached by its hold, and one on another machine is
-// joined, or shown in a new ostiole, by its node's words. No ostiole is
+// Whether Go To has a window to open on `session` where no ostiole
+// shows it, a new ostiole or with none installed its own, read from its
+// record alone, so it's known as the press is made: a cell pi's host runs
+// is joined by the words its node gives and under a name its id makes
+// (`viewer`, "" where it makes none), one this desk holds by its hold,
+// and one on another machine by its node's words. No ostiole is
 // asked for a cell with none of them: its answer would come after the
 // press had been told it went.
 function opensOwn(session, viewer) {

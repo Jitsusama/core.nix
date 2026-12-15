@@ -252,9 +252,13 @@ reader.
   and a refusal that only quotes one said as the node's own, no node
   reached and one that never answers each ending as not now with the
   call that says the word once more, a word that is none of the
-  three refused before any ask, a place that opens with a dash said
-  after `--` and named so by that call, and a bare place that is a
-  flag of the command's own read as that flag
+  three refused before any ask, the call it names for each place
+  split by a shell and run, a bare place that is a flag of the
+  command's own read as that flag and refused, a help flag beside
+  another word refused in one line that ends on that call, help
+  printed where a help flag is its one word, a flag after `--by`
+  refused naming the call that joins them, and its help leading with
+  the call that is taught
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
