@@ -384,6 +384,13 @@ mod tests {
             Ok(now),
             "one that follows none is stamped by this node's clock, whatever it says"
         );
+        let later = at("2026-12-14T15:30:00Z");
+        let after = kept.arranged_here(arranged(OARS, State::Ended, ahead), later);
+        assert_eq!(
+            after.map(|one| one.at),
+            Ok(later),
+            "one that follows an older one isn't stamped by this node's clock"
+        );
     }
 
     #[test]
@@ -441,12 +448,12 @@ mod tests {
         let long_ended = arranged(
             "harbour/long-ended",
             State::Ended,
-            at("2026-11-01T00:00:00Z"),
+            at("2026-12-05T00:00:00Z"),
         );
         let late_ended = arranged(
             "harbour/late-ended",
             State::Ended,
-            at("2026-11-02T00:00:00Z"),
+            at("2026-12-06T00:00:00Z"),
         );
         let kept = full(dir.path(), first, &[long_ended, late_ended.clone()]);
         let new = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
@@ -613,9 +620,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("a folder");
         let good = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
         let whole = serde_json::to_string(&good).expect("it writes");
-        let more = whole.replacen('{', "{\"posts\":true,", 1);
-        // Said twice, the second the one a reader of values would keep.
-        let twice = whole.replacen('{', "{\"repository\":\"harbour/oars\",", 1);
+        // Each names another repository to a reader that lets it through: one
+        // that takes a field unknown, one that keeps the second of a field said twice.
+        let oars = arranged(OARS, State::Stands, at("2026-12-14T15:00:00Z"));
+        let more = serde_json::to_string(&oars).expect("it writes");
+        let more = more.replacen('{', "{\"posts\":true,", 1);
+        let open = whole.strip_suffix('}').expect("an object");
+        let twice = format!("{open},\"repository\":\"harbour/sail\"}}");
         let text = format!("[7,{more},{twice},{whole}]");
         fs::write(dir.path().join("arrangements.json"), text).expect("a file");
         let kept = arrangements(dir.path());
@@ -628,6 +639,50 @@ mod tests {
                 .is_some_and(|line| line.contains("holds 3 entries")),
             "the log doesn't count the three left out: {logged:?}"
         );
+    }
+
+    #[test]
+    fn an_arrangements_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_kept() {
+        let dir = tempfile::tempdir().expect("a folder");
+        // A folder where the file belongs: the read fails, and not as a file missing.
+        fs::create_dir(dir.path().join("arrangements.json")).expect("a folder in its place");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = arrangements(dir.path());
+        let refused = kept
+            .arranged_here(arranged(TIDE, State::Stands, now), now)
+            .expect_err("one made beside a file that can't be read was answered as kept");
+        assert!(
+            refused.contains("couldn't read its file of arrangements when it started"),
+            "the refusal doesn't say the file wasn't read: {refused}"
+        );
+        assert!(
+            all(&kept).is_empty(),
+            "the node holds an arrangement no start of it would read"
+        );
+        assert!(
+            dir.path().join("arrangements.json").is_dir(),
+            "what stood there was moved"
+        );
+        assert!(
+            !dir.path().join("arrangements.json.new").exists(),
+            "something was written"
+        );
+    }
+
+    #[test]
+    fn of_two_entries_a_file_holds_by_one_key_the_one_that_replaces_stands() {
+        let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
+        let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
+        for listed in [[&earlier, &later], [&later, &earlier]] {
+            let dir = tempfile::tempdir().expect("a folder");
+            let bytes = serde_json::to_vec(&listed).expect("it writes");
+            fs::write(dir.path().join("arrangements.json"), bytes).expect("a file");
+            assert_eq!(
+                all(&arrangements(dir.path())),
+                std::slice::from_ref(&later),
+                "the later made isn't the one kept, wherever the file lists it"
+            );
+        }
     }
 
     #[test]
