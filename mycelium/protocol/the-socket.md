@@ -1920,7 +1920,9 @@ when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s
 as the judging node saw it, and of those it heard change, the first
 by name acts, names held byte against byte, itself among them; while
-it has met one it has not yet seen change, it acts on nothing. A
+it has met one it has not yet seen change, it acts on nothing, as
+it does for 180 s from its own first look, when a link may not yet
+have spoken of a machine that looks. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
 stood since it was first met, and said again changed it is heard. A
