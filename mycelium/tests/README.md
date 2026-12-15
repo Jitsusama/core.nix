@@ -252,13 +252,18 @@ reader.
   and a refusal that only quotes one said as the node's own, no node
   reached and one that never answers each ending as not now with the
   call that says the word once more, a word that is none of the
-  three refused before any ask, the call it names for each place
-  split by a shell and run, a bare place that is a flag of the
-  command's own read as that flag and refused, a help flag beside
-  another word refused in one line that ends on that call, help
-  printed where a help flag is its one word, a flag after `--by`
-  refused naming the call that joins them, and its help leading with
-  the call that is taught
+  three refused before any ask, the call it names for each place,
+  what a shell would act on among them, split by a shell into the
+  taught shape's words and run, a bare place that is a flag of the
+  command's own read as that flag and refused, one that is no flag
+  of its own asked of the node as a place, a help flag beside
+  another word refused in one line that ends on that call, behind a
+  flag of mycelium's as well, both of its own refusals one line at a
+  terminal, help printed where a help flag is its one word, another
+  command's help and its `--by` given no words left as its own, a
+  flag after `--by`, two dashes or nothing refused naming the call
+  that joins them, which is run, and its help leading with the call
+  that is taught
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
@@ -754,5 +759,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
+- `idle_written.rs`: six of the numbers the page of ending an idle
+  cell says a node holds, laid there by hand, each read against the
+  constant the crate names it by (`idle_bounds`): how long a session
+  sits idle before its cells are told, how long from a store's
+  opening another account's lease no copy is kept of reads as work,
+  how long a message is kept, how often the messages are tidied, how
+  many a node holds in memory and how long a tie of talk lives. It is
+  apart from `written.rs`, which is full, and runs where that file
+  does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

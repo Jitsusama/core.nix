@@ -1087,6 +1087,16 @@ areas sharing one would hide one from a reader:
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same.
+- `arrange_asked.rs`: what a node keeps of an arrangement a surface
+  asks at its socket. One asked at a surface the node proves is kept
+  and answered as kept, the node writing who arranges and when, and
+  a list of the kind says it; an ending takes the place of the one
+  held, its names in any case, and is stamped later; one from a
+  surface that isn't proved, one that names its surface in no word,
+  an agent's, and one whose name, word or path an arrangement can't
+  hold are each refused saying why, a path by its place, and nothing
+  is kept; and one the node's file can't take is refused, the
+  arrangement it held standing.
 - `bid_asked.rs`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
@@ -1243,7 +1253,8 @@ areas sharing one would hide one from a reader:
   refused in words of its own; an ask is held to
   ids and to this machine's sessions, no machine asked on.
   `entries_afar/as_session.rs` holds such an ask made as a session,
-  refused whole by a node that judges none.
+  read for the session the book of starts says asked the start of
+  the hold the one asked for began in, and refused every other.
 - `entries_asked.rs`: a session's entries asked of the machine
   that runs it. Three cases join two real nodes by a link the
   asking one dialled: that machine's reader answers, named in the

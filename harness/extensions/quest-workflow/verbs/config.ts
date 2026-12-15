@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
 import {
+	type ConfigLoadResult,
 	getSection,
 	loadPackageConfig,
 } from "../../../lib/internal/config/loader.ts";
@@ -34,6 +35,20 @@ import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/fro
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { stewards } from "../../../lib/internal/quest/fields/orchestration.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
+import {
+	settledChangeHost,
+	whyNoChangeHost,
+} from "../../../lib/internal/workplace/change-host.ts";
+import {
+	ownConfig,
+	STRAYED,
+	strayed,
+} from "../../../lib/internal/workplace/own-config.ts";
+import {
+	commandNamed,
+	settledTokenCommand,
+	whyNoTokenCommand,
+} from "../../../lib/internal/workplace/token-command.ts";
 import {
 	isOwnMachine,
 	type SettledWorkplace,
@@ -504,6 +519,50 @@ function hiddenSaid(
 	return `Places this machine hides of its own: ${rows}, read from ${machine.from}${found}`;
 }
 
+/**
+ * The host this machine's changes live on and the command its launcher
+ * resolves a gateway key by, as the config tells them, so the person
+ * who set them can see they took. One told nothing says what the
+ * machine then does without; a config that tried to tell one and
+ * can't be read says so, in the reader's fixed words, rather than pass
+ * for one that never named any. Both are read from the home folder's
+ * own config (`own`), as the fence and a host read them, whatever
+ * config home pi was started with, so the lines say what those two go
+ * by; a host reads the command once, as it starts. The command is
+ * said by its program and how many words follow, never the words.
+ */
+function launcherFactsSaid(own: ConfigLoadResult): string[] {
+	const host = settledChangeHost(own);
+	const command = settledTokenCommand(own);
+	const why = (unread: string | false | undefined) =>
+		strayed(own) ? STRAYED : unread || undefined;
+	const said = (
+		label: string,
+		told: string | undefined,
+		without: string,
+		why: string | undefined,
+	) => {
+		if (told !== undefined) return `${label}: ${told}`;
+		return why === undefined
+			? `${label}: none told, so ${without}`
+			: `${label}: none read, since ${why}, so ${without}`;
+	};
+	return [
+		said(
+			"The change host",
+			host.value,
+			"a fenced command is handed no token for one",
+			why(host.unread && whyNoChangeHost(host.unread)),
+		),
+		said(
+			"The launcher's key command",
+			command.value && commandNamed(command.value),
+			"a host with no key in its environment resolves none",
+			why(command.unread && whyNoTokenCommand(command.unread)),
+		),
+	];
+}
+
 /** Report the resolved config path and effective values. */
 async function configReport(): Promise<QuestResult> {
 	const configPath = packageConfigPath();
@@ -534,6 +593,7 @@ async function configReport(): Promise<QuestResult> {
 			home,
 			askedSandbox(process.env, SANDBOX_NAMES).name !== undefined,
 		),
+		...launcherFactsSaid(ownConfig()),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
 	lines.push(`A quest's own: ${USAGE}`);

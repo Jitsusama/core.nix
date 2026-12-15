@@ -34,7 +34,9 @@
 //! Every doubt between the two goes to the stop, the node's own word,
 //! or a far machine's stamp alone could count a machine that is off,
 //! each hour (round 000451, F12, F17): a stop that says no time that
-//! reads stands too (round 000453, F2). What a machine holds is
+//! reads stands too (round 000453, F2). A machine counted on such a
+//! link says the stop it passed over, so its owner knows why one
+//! another realm calls off is asked of (F22). What a machine holds is
 //! another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
 //! that is judged holds nothing only where every row of it says so
@@ -74,6 +76,11 @@ pub struct Hosts<'a> {
 }
 
 const SAYS: &str = "machines over their room while another has room";
+
+/// What a counted machine's line says where a link last carried it
+/// after a stop another realm's row of it says still.
+const PAST_A_STOP: &str =
+    " as a link last carried it, after a stop another realm's row still says,";
 
 /// Why this machine is kept from empty, where it is: a pi host here
 /// resumes, or its hosts couldn't be listed, which may be the same
@@ -184,7 +191,7 @@ impl Knows {
             }
             Self::Off => {
                 let bound = row
-                    .stopped
+                    .stop_said
                     .map_or(i64::MAX, |said| said.saturating_add(AFTER));
                 (1, bound, true)
             }
@@ -202,6 +209,9 @@ struct Judged {
     bare: bool,
     /// How much the rows that know most know.
     knows: Knows,
+    /// Whether a row of it says its machine is off: a stop passed
+    /// over, where the rows that know most know other than that.
+    stop: bool,
 }
 
 /// Each machine over its room once, whichever realm's row of it comes
@@ -214,13 +224,21 @@ fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
         let knows = Knows::of(&row, now);
-        let bare = row.bare() || knows == Knows::Off;
+        let stop = knows == Knows::Off;
+        let bare = row.bare() || stop;
         let held = over.iter_mut().find(|held| held.row.machine == row.machine);
         let Some(held) = held else {
-            over.push(Judged { row, bare, knows });
+            let first = Judged {
+                row,
+                bare,
+                knows,
+                stop,
+            };
+            over.push(first);
             continue;
         };
         held.bare &= bare;
+        held.stop |= stop;
         if knows.beside(&row, now) > held.knows.beside(&held.row, now) {
             (held.row, held.knows) = (row, knows);
         }
@@ -339,15 +357,17 @@ pub fn crowded(
 }
 
 /// A counted machine's own line: what it is over, that a link last
-/// carried it where one did, and that another realm's row of it
-/// counted it where the row that words it says it holds nothing.
+/// carried it where one did, after a stop another realm's row says
+/// still where it passed one over, and that another realm's row of
+/// it counted it where the row that words it says it holds nothing.
 /// Without that last, its owner was sent to a machine whose own node
-/// holds nothing, with no word why (round 000443, F10).
+/// holds nothing, with no word why (round 000443, F10). A row of now
+/// over a stop says nothing of it: its own node answers for it.
 fn counted_as(m: &Judged) -> String {
-    let last = if m.knows == Knows::Last {
-        " as a link last carried it,"
-    } else {
-        ""
+    let last = match (m.knows == Knows::Last, m.stop) {
+        (true, true) => PAST_A_STOP,
+        (true, false) => " as a link last carried it,",
+        (false, _) => "",
     };
     let others = if m.row.bare() && !m.bare {
         " counted by another realm's row of it,"
@@ -397,3 +417,6 @@ fn plain(name: &str) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod stop_tests;

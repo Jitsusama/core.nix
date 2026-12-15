@@ -133,8 +133,9 @@ How this repository keeps Joel's repository standard:
   `tests/sources/`, which read the source alone, and no other test,
   so a red there is clippy's
   or those tests', and its last lines say which. Another,
-  `mycelium-says-its-pages`, runs `tests/written.rs` and
-  `tests/mission_written.rs`, which read the protocol's pages against
+  `mycelium-says-its-pages`, runs `tests/written.rs`,
+  `tests/mission_written.rs` and `tests/idle_written.rs`, which read
+  the protocol's pages against
   what the crate makes public, from the one source that holds the
   pages, so a head of pages alone builds it and no other check that
   runs a test. Another,
@@ -320,10 +321,11 @@ How this repository keeps Joel's repository standard:
   revert inside ten minutes. Any one unmet, the run is asked again as
   above.
   Where the only files of the head main moved are `PROTOCOL.md`, a
-  page under `protocol/` or `RETRIES.md`, that run is the two
+  page under `protocol/` or `RETRIES.md`, that run is the three
   programs that read the pages,
-  `cargo test --test written --test mission_written`, the pages' own
-  cases, `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`
+  `cargo test --test written --test mission_written --test idle_written`,
+  the pages' own cases,
+  `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`
   from this folder in the crate's shell, and rumdl, on the newest
   merge's tree; the landing line then says both
   trees' ids, both mains and that the library's tests ran on the
@@ -431,8 +433,9 @@ How this repository keeps Joel's repository standard:
   Of the tests, in `src/` or of the command as its own process, a
   merge waits for those in `src/main.rs` and under `src/main/`,
   `tests/sources/`,
-  `tests/written.rs` and `tests/mission_written.rs` alone, which
-  clippy's check runs, and on 7
+  `tests/written.rs`, `tests/mission_written.rs` and
+  `tests/idle_written.rs` alone, which
+  clippy's check and the pages' check run, and on 7
   December 2026 eight
   mains stood red on two that held a refusal's old words. Main is
   grepped since a test it gained after the head was cut is the join
@@ -447,9 +450,10 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
-  the crate in `tests/written.rs`, or in `tests/mission_written.rs`
-  where it is of a mission, the first being full: every merge's
-  checks run all three.
+  the crate in `tests/written.rs`, or, the first being full, in
+  `tests/mission_written.rs` where it is of a mission and in
+  `tests/idle_written.rs` where it is of the page of ending an idle
+  cell: every merge's checks run all four.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or

@@ -29,4 +29,4 @@
 {"of": "door", "case": "a show the window takes", "ask": "show TIDE01\n", "answer": "shown\n"}
 {"of": "door", "case": "a show of a cell the node holds none of", "when": "no-cell", "ask": "show GONE03\n", "answer": "refused: it holds no cell at GONE03\n"}
 {"of": "door", "case": "a show the window says nothing to in five seconds", "when": "window-slow", "ask": "show REEF02\n", "answer": "unanswered: its window didn't answer in time\n"}
-{"of": "door", "case": "a line that asks nothing the door takes", "ask": "open TIDE01\n", "answer": "refused: it takes one line, show and a cell's address\n"}
+{"of": "door", "case": "a line that asks nothing the door takes", "ask": "open TIDE01\n", "answer": "refused: it takes one line, show and a cell's address of at most 64 letters\n"}

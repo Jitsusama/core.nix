@@ -408,9 +408,12 @@ function frame(route, t) {
     const drawn = strides && !beat.held ? drawnFor(route, beat, t, { walk, pose, spot }) : null;
     const kept = beat.kept === pose ? Number(t - beat.begins >= SHOWN) : null;
     // Its drawing: a stride walked is the stride's or the one a step on from it; the stride
-    // it stands in, held as it turns, thinks or settles, is its stand; any other pose its own.
+    // it stands in, held as it turns, thinks or settles, is its stand, and half turned as it
+    // comes to a stand or a crouch from facing Joel or goes from one to; any other pose its own.
     const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
-    const drawing = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
+    const stood = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
+    const drawing = Posed.halfTurned(route, beat, t, SHOWN)
+        ? Posed.HALF_TURNED : stood;
     return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
         clears: beat.clears === true,

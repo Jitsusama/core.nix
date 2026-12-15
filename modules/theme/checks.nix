@@ -150,6 +150,7 @@ let
     "earFlick"
     "falling"
     "grooming"
+    "halfTurned"
     "leaning"
     "leaningLeft"
     "leaping"

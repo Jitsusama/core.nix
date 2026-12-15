@@ -37,6 +37,7 @@ async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed()
         body,
         leases: Some(Vec::new()),
         held: None,
+        stuck: None,
         started_by: None,
         held_before: Vec::new(),
         returning: None,
@@ -48,6 +49,40 @@ async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed()
         (&listed.machine[..], &listed.address[..]),
         ("wren", "WRENAA"),
         "it is listed as living on wren: {listed:?}"
+    );
+}
+
+// What a node says a session is stuck on is kept by no end, so a
+// worker's word of a session elsewhere that bears it says no more
+// that is taken than one without, and is listed as that one is.
+#[tokio::test]
+async fn one_that_says_its_session_stuck_is_listed_as_one_that_says_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
+    tern.opens(&["wren"]).await;
+    let stuck = json!({"Presence": {
+        "session": "s-stuck",
+        "body": {"session": "s-stuck", "addresses": ["s-stuck"], "groups": [],
+                 "relayedFrom": "wren"},
+        "stuck": {"why": "its turn ended on a question", "since": 1_000, "by": "node"},
+    }});
+    let stuck: link::Frame = serde_json::from_value(stuck).expect("a presence reads");
+    tern.says(&[stuck, tells("s-wren", "WRENAA", "wren")]).await;
+
+    skiff.lists_one("s-wren").await;
+    let all = skiff.lists().await;
+    let mut listed: Vec<_> = (all.iter())
+        .filter(|one| one.machine == "wren")
+        .map(|one| &one.id[..])
+        .collect();
+    listed.sort_unstable();
+    assert_eq!(
+        listed,
+        ["s-stuck", "s-wren"],
+        "a worker's word of a session on wren that says it stuck besides, listed beside \
+         one that says no such word"
     );
 }
 
@@ -79,6 +114,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             body,
             leases,
             held: held.then(|| "e0d4".to_owned()),
+            stuck: None,
             started_by: started_by.then(|| "OAR001".to_owned()),
             held_before: Vec::new(),
             returning: None,
@@ -97,6 +133,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             body,
             leases: None,
             held: None,
+            stuck: None,
             started_by: None,
             held_before: before.iter().map(|id| (*id).to_owned()).collect(),
             returning,

@@ -1,13 +1,13 @@
 /**
  * Delta's token for the fence comes from mint at most once a quarter
  * hour, is minted fresh when it has under two hours left, and is never
- * handed on spent, malformed or missing.
+ * handed on spent, malformed or missing. It is asked for the change
+ * host the machine's config names, and of nobody where it names none.
  */
 
 import { describe, expect, it } from "vitest";
 import {
 	ASK_EVERY_MS,
-	DELTA_HOST,
 	deltaTokens,
 	deltaVariables,
 	expiresAt,
@@ -17,6 +17,22 @@ import {
 } from "../../../../lib/internal/sandbox/delta-token.ts";
 
 const HOUR = 60 * 60_000;
+
+/** The change host every source here is told, unless a case says. */
+const HOST = "changes.tideline.example";
+
+/**
+ * The token a source told {@link HOST} hands on, each time it is asked:
+ * what most cases judge, the host it goes beside judged by its own.
+ */
+function tokensFrom(
+	ask: MintAsk,
+	now: () => number,
+	unowned: () => "namespace" | "unread" | undefined = () => undefined,
+): () => string | undefined {
+	const source = deltaTokens(ask, now, unowned, () => HOST);
+	return () => source()?.token;
+}
 
 /** A JWT whose claims are `claims`, its signature made up. */
 function jwt(claims: unknown): string {
@@ -33,13 +49,15 @@ function expiring(at: number): string {
 /** A mint answering `answers` in turn, saying whether each ask was fresh. */
 function mint(...answers: Array<string | Error>) {
 	const asked: boolean[] = [];
-	const ask: MintAsk = (fresh) => {
+	const hosts: string[] = [];
+	const ask: MintAsk = (fresh, host) => {
 		const answer = answers[Math.min(asked.length, answers.length - 1)];
 		asked.push(fresh);
+		hosts.push(host);
 		if (answer instanceof Error) throw answer;
 		return answer ?? "";
 	};
-	return { ask, asked };
+	return { ask, asked, hosts };
 }
 
 describe("Delta's tokens from mint", () => {
@@ -47,7 +65,7 @@ describe("Delta's tokens from mint", () => {
 		const token = expiring(24 * HOUR);
 		const { ask, asked } = mint(`${token}\n`);
 		let now = 0;
-		const tokens = deltaTokens(ask, () => now);
+		const tokens = tokensFrom(ask, () => now);
 		expect(tokens()).toBe(token);
 		now = ASK_EVERY_MS - 1;
 		expect(tokens()).toBe(token);
@@ -61,7 +79,7 @@ describe("Delta's tokens from mint", () => {
 		const nearlySpent = expiring(FRESH_BELOW_MS - 1);
 		const fresh = expiring(24 * HOUR);
 		const { ask, asked } = mint(nearlySpent, fresh);
-		expect(deltaTokens(ask, () => 0)()).toBe(fresh);
+		expect(tokensFrom(ask, () => 0)()).toBe(fresh);
 		expect(asked).toEqual([false, true]);
 	});
 
@@ -71,7 +89,7 @@ describe("Delta's tokens from mint", () => {
 			expiring(24 * HOUR),
 		);
 		let now = 0;
-		const tokens = deltaTokens(ask, () => now);
+		const tokens = tokensFrom(ask, () => now);
 		tokens();
 		now = 2 * 60_000;
 		tokens();
@@ -80,18 +98,16 @@ describe("Delta's tokens from mint", () => {
 
 	it("still hand on a short-lived one when no fresh one comes, but never a spent one", () => {
 		const short = expiring(HOUR);
-		expect(deltaTokens(mint(short, new Error("no")).ask, () => 0)()).toBe(
-			short,
-		);
+		expect(tokensFrom(mint(short, new Error("no")).ask, () => 0)()).toBe(short);
 		const spent = expiring(HOUR);
-		expect(deltaTokens(mint(spent, spent).ask, () => HOUR)()).toBeUndefined();
+		expect(tokensFrom(mint(spent, spent).ask, () => HOUR)()).toBeUndefined();
 	});
 
 	it("keep a short-lived one until the quarter hour when no fresh one comes, not asking on every command", () => {
 		const short = expiring(HOUR);
 		const { ask, asked } = mint(short, new Error("no"));
 		let now = 0;
-		const tokens = deltaTokens(ask, () => now);
+		const tokens = tokensFrom(ask, () => now);
 		expect(tokens()).toBe(short);
 		now = ASK_EVERY_MS - 1;
 		expect(tokens()).toBe(short);
@@ -105,7 +121,7 @@ describe("Delta's tokens from mint", () => {
 		const soon = expiring(60_000);
 		const { ask, asked } = mint(soon, new Error("no"));
 		let now = 0;
-		const tokens = deltaTokens(ask, () => now);
+		const tokens = tokensFrom(ask, () => now);
 		expect(tokens()).toBe(soon);
 		now = 60_000;
 		expect(tokens()).toBeUndefined();
@@ -114,7 +130,7 @@ describe("Delta's tokens from mint", () => {
 
 	it("are none where mint gives none, and it isn't asked again at once", () => {
 		const { ask, asked } = mint(new Error("spawnSync mint ENOENT"));
-		const tokens = deltaTokens(ask, () => 0);
+		const tokens = tokensFrom(ask, () => 0);
 		expect(tokens()).toBeUndefined();
 		expect(tokens()).toBeUndefined();
 		expect(asked).toEqual([false, true]);
@@ -125,7 +141,7 @@ describe("Delta's tokens from mint", () => {
 			const { ask, asked } = mint(expiring(24 * HOUR));
 			let now = 0;
 			let unowned: typeof why | undefined = why;
-			const tokens = deltaTokens(
+			const tokens = tokensFrom(
 				ask,
 				() => now,
 				() => unowned,
@@ -156,8 +172,72 @@ describe("Delta's tokens from mint", () => {
 			"bm90IGpzb24.bm90IGpzb24.bm90IGpzb24",
 			jwt({ exp: 24 * 3600, pad: "x".repeat(9000) }),
 		]) {
-			expect(deltaTokens(mint(answer).ask, () => 0)(), answer).toBeUndefined();
+			expect(tokensFrom(mint(answer).ask, () => 0)(), answer).toBeUndefined();
 		}
+	});
+
+	// The package holds no host's name: the machine's config tells it.
+	it("are asked for the change host the machine is told, and handed on beside it", () => {
+		const token = expiring(24 * HOUR);
+		const { ask, hosts } = mint(token);
+		const source = deltaTokens(
+			ask,
+			() => 0,
+			() => undefined,
+			() => "changes.shoal.example",
+		);
+		expect(source()).toEqual({ token, host: "changes.shoal.example" });
+		expect(hosts).toEqual(["changes.shoal.example"]);
+	});
+
+	it("aren't asked of mint on a machine told no change host, until it is told one", () => {
+		const { ask, asked } = mint(expiring(24 * HOUR));
+		let now = 0;
+		let told: string | undefined;
+		const source = deltaTokens(
+			ask,
+			() => now,
+			() => undefined,
+			() => told,
+		);
+		expect(source(), "told no host").toBeUndefined();
+		expect(asked, "mint asked, told no host").toEqual([]);
+		told = HOST;
+		now = ASK_EVERY_MS - 1;
+		expect(source(), "before the quarter hour").toBeUndefined();
+		now = ASK_EVERY_MS;
+		expect(source()?.host, "once told").toBe(HOST);
+		expect(asked, "mint asked once told").toEqual([false]);
+	});
+
+	it("are never handed on beside a host they weren't minted for", () => {
+		const first = expiring(24 * HOUR);
+		const second = expiring(25 * HOUR);
+		const { ask, hosts } = mint(first, second);
+		let now = 0;
+		let told = "changes.tideline.example";
+		const source = deltaTokens(
+			ask,
+			() => now,
+			() => undefined,
+			() => told,
+		);
+		source();
+		told = "changes.shoal.example";
+		now = ASK_EVERY_MS - 1;
+		expect(source(), "within the quarter hour").toEqual({
+			token: first,
+			host: "changes.tideline.example",
+		});
+		now = ASK_EVERY_MS;
+		expect(source(), "at the quarter hour").toEqual({
+			token: second,
+			host: "changes.shoal.example",
+		});
+		expect(hosts).toEqual([
+			"changes.tideline.example",
+			"changes.shoal.example",
+		]);
 	});
 });
 
@@ -192,10 +272,10 @@ describe("a token's expiry", () => {
 });
 
 describe("what a fenced command is handed for Delta", () => {
-	it("is the token and Delta's host, or nothing", () => {
-		expect(deltaVariables("t.o.k")).toEqual({
+	it("is the token and the host it was minted for, or nothing", () => {
+		expect(deltaVariables({ token: "t.o.k", host: HOST })).toEqual({
 			WGH_TOKEN: "t.o.k",
-			WGH_HOST: DELTA_HOST,
+			WGH_HOST: HOST,
 		});
 		expect(deltaVariables(undefined)).toEqual({});
 	});

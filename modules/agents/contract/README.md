@@ -1241,7 +1241,8 @@ The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
 Machines is unread, the node away or yet to say a machine, or Cells or
-Carried is, its own watch yet to answer, or a
+Carried is, its own watch yet to answer, or Starts is, the node not
+saying how they stand, or a
 cadence on this machine hasn't said both its headlines, or a source of
 Asked For is here and unread, and no check is ill, it says "…":
 nothing ill is then not all well, and the top's row wears Health's

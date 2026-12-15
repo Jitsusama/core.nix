@@ -365,7 +365,12 @@ label put all three on most of them.
   Site Mono, since Monaspace's licence reserves its name for the faces as
   released; `--mono` names it, so a site never spells either. A site that
   recopies a kit from before the rename searches its own sheets for
-  `Monaspace` first: a face it names there no longer loads. Its publish
+  `Monaspace` first: a face it names there no longer loads. A kit from
+  before 15 December 2026 set its measure at 30em and its parts at one
+  and a half times that: a site that recopies over one runs `column.js`
+  on each page and searches its own sheets for a multiple of `--measure`,
+  since its words widen, its parts narrow and a drawing in two forms may
+  turn. Its publish
   names in `looksMeant` (checks.md's "A deploy keeps its looks") each look
   that spelled the old name, with the licence's rename as the reason: the
   faces, the stand-in, and the body's or title's `type` where the mono sets

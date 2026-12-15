@@ -31,6 +31,50 @@ function strode(beat, spot) {
     return Math.floor(went(beat, spot) / beat.stride + 1e-6);
 }
 
+// What she's drawn as between facing Joel and in profile, by the theme's name, and for how
+// long, in ms, four frames at 60 Hz: sat still, her chest up and her head half round, so
+// getting up and sitting down are gone through and neither is snapped to (Joel, 2026-12-14:
+// "ensure every frame transition looks beautiful").
+const HALF_TURNED = "halfTurned";
+const HALF_TURNS = 66;
+// The poses she holds facing Joel, by the theme's names: her sit, and each glance, bat and
+// shake she makes from it.
+const FACING = ["sitting", "earFlick", "tailSwish", "batting", "battingLeft", "grooming"];
+// The poses she holds in profile, by the theme's names: stood, which is a stride's own
+// drawing, and crouched.
+const PROFILE = ["walkingB", "pouncing"];
+
+// Whether she goes along in `one`, a beat, the way `facing`: walked, climbed or run, so in
+// profile from its first frame to its last.
+function goesAlong(one, facing) {
+    const walks = one?.kind === "goes" || one?.kind === "climbs";
+    return Boolean(walks || one?.pose?.startsWith("running")) && one.facing === facing;
+}
+
+// Whether `beat` of `route`, a hold, is drawn half turned `t` ms in. One in a pose in PROFILE
+// is for its first HALF_TURNS where she came to it facing Joel, sat before the route began
+// or in the beat before, and for its last where she goes on from it facing him, in the beat
+// after or sat at the route's end. One in a pose in FACING is at the end she sets off
+// walking or running from, or stops at, with no stand between, the way she's turned to;
+// beside a hold in profile, that hold turns for both. Only in a hold long enough to show its
+// own pose `shown` ms besides; too short for both ends, it's the first alone.
+function halfTurned(route, beat, t, shown) {
+    const profile = PROFILE.includes(beat.pose);
+    if (beat.kind !== "holds" || !(profile || FACING.includes(beat.pose))) {
+        return false;
+    }
+    const i = route.beats.indexOf(beat);
+    const [was, next] = [route.beats[i - 1], route.beats[i + 1]];
+    const [from, to] = profile
+        ? [FACING.includes(was ? was.pose : route.drawnIn ?? FACING[0]),
+            FACING.includes(next ? next.pose : FACING[0])]
+        : [goesAlong(was, beat.facing), goesAlong(next, beat.facing)];
+    const lasts = beat.ends - beat.begins;
+    const leads = from && lasts >= HALF_TURNS + shown;
+    const trails = to && lasts >= HALF_TURNS * (leads ? 2 : 1) + shown;
+    return (leads && t - beat.begins < HALF_TURNS) || (trails && beat.ends - t <= HALF_TURNS);
+}
+
 // Set off in `drawnIn`, one of `strides`, into holds on the spot, as a turn then a think, it
 // holds that stride through the first of `beats`, then steps on to each next stand a pair of
 // feet at a time, the stride between drawn `shown` ms, or all of a hold too short for both,

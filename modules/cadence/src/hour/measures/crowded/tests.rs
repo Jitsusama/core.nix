@@ -1,16 +1,16 @@
 use super::*;
 
-const NOW: i64 = 1_794_700_000;
+pub(super) const NOW: i64 = 1_794_700_000;
 
 /// No pi host here resumed near the hour, on a machine no answer
 /// names.
-const QUIET: Hosts<'static> = Hosts {
+pub(super) const QUIET: Hosts<'static> = Hosts {
     here: "here",
     started: Some(&[]),
     now: NOW,
 };
 
-fn personal(sessions: &str) -> Vec<(String, String)> {
+pub(super) fn personal(sessions: &str) -> Vec<(String, String)> {
     vec![("personal".to_owned(), sessions.to_owned())]
 }
 
@@ -57,7 +57,7 @@ fn a_crowded_machine_names_three_with_room_and_counts_the_rest() {
 }
 
 /// A row over its room on cpu, saying it holds none, in `state`.
-fn over(name: &str, state: &str) -> String {
+pub(super) fn over(name: &str, state: &str) -> String {
     format!(
         r#"{{"name":"{name}","holds":0,"state":"{state}",
             "room":{{"over":["cpu"],"takes":{{"builds":0}}}}}}"#
@@ -66,27 +66,27 @@ fn over(name: &str, state: &str) -> String {
 
 /// A row over its room on cpu, saying it holds none, its machine
 /// stopped on its provider's word, last said at the hour.
-fn off(name: &str) -> String {
+pub(super) fn off(name: &str) -> String {
     off_said(name, &NOW.to_string())
 }
 
 /// A row as [`off`] says one, its stop last said at `said`, as its
 /// record words it.
-fn off_said(name: &str, said: &str) -> String {
+pub(super) fn off_said(name: &str, said: &str) -> String {
     let by = format!(r#"{{"stopped":{{"since":1,"said":{said},"by":"TERMINATED"}},"#);
     over(name, "stopped").replacen('{', &by, 1)
 }
 
 /// A row out of reach, over its room on cpu, that a link last carried
 /// `ago` seconds before the hour holding `holds`.
-fn carried(name: &str, ago: i64, holds: u8) -> String {
+pub(super) fn carried(name: &str, ago: i64, holds: u8) -> String {
     let at = jiff::Timestamp::from_second(NOW - ago).expect("it is a time");
     let held = format!(r#""measured_at":"{at}","holds":{holds},"#);
     over(name, "unreachable").replace(r#""holds":0,"#, &held)
 }
 
 /// A realm's machines: `rows`, and a mac with room.
-fn machines(rows: &[String]) -> String {
+pub(super) fn machines(rows: &[String]) -> String {
     let mac = r#"{"name":"mac","holds":0,"state":"ready",
         "room":{"over":[],"takes":{"builds":10}}}"#;
     format!(r#"{{"Ok":{{"Machines":[{},{mac}]}}}}"#, rows.join(","))
@@ -359,7 +359,7 @@ fn what_a_row_past_the_hour_held_still_counts_beside_a_row_that_judges() {
 
 /// What a counted machine's line says where the row that words it
 /// says it holds nothing and another realm's row of it counted it.
-const OTHERS: &str = "counted by another realm's row of it";
+pub(super) const OTHERS: &str = "counted by another realm's row of it";
 
 /// A machine counted though the row that words it says it holds
 /// nothing, with no session listed on it, says another realm's row
@@ -396,114 +396,6 @@ fn a_machine_another_realms_row_counted_says_so() {
         ],
         "a machine counted by another realm's row of it didn't say so, or one counted \
          by the row that words it did"
-    );
-}
-
-/// A machine one realm says is off and another's link last carried is
-/// off, as its node's own word says, unless the link is known to have
-/// carried it after that word: at a time that reads, not ahead of the
-/// hour, and over ten minutes after the stop was last said, since the
-/// two are stamped by two clocks. Ranked above every last-carried
-/// row, a stop record left standing in one realm silenced another
-/// realm's fresh count of a machine that runs, each hour, for as long
-/// as the record stood (round 000446, F11; round 000439, F4, F12).
-/// Every doubt goes to the stop, as before: a carry inside the ten
-/// minutes, one that says no time or a time ahead (round 000451,
-/// F12, F17), a row past the hour, and a stop that says no time that
-/// reads, which a node of another build may have said a moment ago
-/// (round 000453, F2), or says the epoch, as `mycelium machines`
-/// prints such a stop (round 000455, F11). The counted line is the
-/// carried row's, told apart by what it is over (F7).
-#[test]
-fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
-    let none = r#"{"Ok":{"Sessions":[]}}"#;
-    let read = |rows: [&String; 2]| {
-        let both = |rows: [&String; 2]| {
-            let answers = rows.map(|row| machines(std::slice::from_ref(row)));
-            let m = crowded(&answers, &personal(none), &QUIET, "OWNER");
-            (m.now, m.behind, m.says)
-        };
-        let (one, other) = (both(rows), both([rows[1], rows[0]]));
-        assert_eq!(one, other, "the order the rows came in changed the answer");
-        one
-    };
-    let stopped = |ago: i64| off_said("shared", &(NOW - ago).to_string());
-    let on_io = |row: String| row.replace("cpu", "io");
-    let held = on_io(carried("shared", 60, 2));
-    let untimed = on_io(over("shared", "unreachable")).replace(r#""holds":0,"#, r#""holds":2,"#);
-    let (ahead, old) = (on_io(carried("shared", -60, 2)), carried("shared", 7200, 2));
-    let unsaid = stopped(7200).replace(&format!(r#""said":{},"#, NOW - 7200), "");
-    let in_words = off_said("shared", r#""now""#);
-    let line = "shared is over its room (io) as a link last carried it, while mac has room";
-    let counted = (1.0, vec![line.to_owned()], SAYS.to_owned());
-    let at_hour = on_io(carried("shared", 0, 2));
-    assert_eq!(
-        [(661, &held), (7200, &held), (7200, &at_hour)]
-            .map(|(ago, row)| read([&stopped(ago), row])),
-        [(); 3].map(|()| counted.clone()),
-        "a stop last said over ten minutes before a link carried its machine, at the \
-         hour itself too, left the machine unjudged, or the stop's row worded the line"
-    );
-    let off_note = format!("{SAYS} (shared is off, not judged)");
-    let unjudged = (0.0, Vec::new(), off_note);
-    assert_eq!(
-        [
-            read([&stopped(660), &held]),
-            read([&stopped(30), &held]),
-            read([&off("shared"), &untimed]),
-            read([&stopped(7200), &untimed]),
-            read([&off("shared"), &ahead]),
-            read([&stopped(7200), &ahead]),
-            read([&stopped(10_800), &old]),
-            read([&unsaid, &held]),
-            read([&in_words, &held]),
-            read([&off_said("shared", &i64::MAX.to_string()), &held]),
-            read([&off_said("shared", "0"), &held]),
-        ],
-        [(); 11].map(|()| unjudged.clone()),
-        "a machine its node says is off was judged on a link not known to have carried \
-         it after: one inside ten minutes of the stop, one that says no time or a time \
-         ahead, one past the hour, or one beside a stop that says no time that reads"
-    );
-}
-
-/// What follows a stop left from before, where a link carried the
-/// machine after: the carried row is judged as it is alone, so one
-/// that holds nothing with no session listed is set aside, and one
-/// counted by a third realm's older row says both clauses. Of two
-/// rows a link last carried, the later words the line, whichever
-/// comes first (round 000451, F7, F3).
-#[test]
-fn a_machine_carried_after_a_stop_is_judged_by_what_its_rows_hold() {
-    let none = r#"{"Ok":{"Sessions":[]}}"#;
-    let read = |rows: &[&String]| {
-        let each = |row: &&String| machines(std::slice::from_ref(*row));
-        let answers: Vec<_> = rows.iter().map(each).collect();
-        let m = crowded(&answers, &personal(none), &QUIET, "OWNER");
-        (m.now, m.behind, m.says)
-    };
-    let stale = off_said("shared", &(NOW - 7200).to_string());
-    let (bare, old) = (carried("shared", 60, 0), carried("shared", 7200, 2));
-    let later = carried("shared", 30, 2).replace("cpu", "io");
-    let aside = "shared is over with no session on it as a link last carried it, not counted";
-    let last = "as a link last carried it,";
-    let both = format!("shared is over its room (cpu) {last} {OTHERS}, while mac has room");
-    let on_io = format!("shared is over its room (io) {last} while mac has room");
-    assert_eq!(
-        [
-            read(&[&stale, &bare]),
-            read(&[&stale, &bare, &old]),
-            read(&[&bare, &later]),
-            read(&[&later, &bare]),
-        ],
-        [
-            (0.0, Vec::new(), format!("{SAYS} ({aside})")),
-            (1.0, vec![both], SAYS.to_owned()),
-            (1.0, vec![on_io.clone()], SAYS.to_owned()),
-            (1.0, vec![on_io], SAYS.to_owned()),
-        ],
-        "a machine a link carried after a stale stop wasn't judged by what its rows \
-         hold, or the earlier of two rows a link last carried worded the line"
     );
 }
 

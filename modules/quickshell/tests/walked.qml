@@ -316,6 +316,15 @@ QtObject {
                 [null, row], [reply, null]]
                 .map(one => Reached.onAsksReply(one[0], asks, one[1])),
             [true, false, false, false, false, false, false, false]);
+        // A caller with no Ask to name, as a launcher with Ask off has,
+        // stands on no reply of Ask's: an asker nobody names read equal
+        // to an Ask that wasn't there, so the mark alone passed, held
+        // only by a guard a line above the call (a council, 2026-12-14).
+        expect("with no Ask, no row is Ask's reply, whatever names no asker",
+            [[{}, undefined, { answered: true }],
+                [{ asker: null }, null, { answered: true, asker: null }]]
+                .map(one => Reached.onAsksReply(one[0], one[1], one[2])),
+            [false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him

@@ -269,9 +269,10 @@ pub struct Carried {
     /// none otherwise. It is kept apart from why the give failed,
     /// which a journal line cuts where it is long.
     pub by_hand: Option<String>,
-    /// Whether what failed is the carrier's note of what was given
-    /// or tried, and no machine, so none is named (`unnoted` in
-    /// `note.rs`). A machine that took Joel's stop on everything by
+    /// Whether this is of the carrier's note of what was given or
+    /// tried, and of no machine, so none is named: the note took no
+    /// write (`unnoted` in `note.rs`), or, where nothing failed, took
+    /// one at last (`noted_since` there). A machine that took Joel's stop on everything by
     /// the press's road, which couldn't note how it took it for want
     /// of a lock or a write (`UNNOTED` in `later.rs`), is no such
     /// one: it is said as a machine that failed, and asked again.
@@ -338,6 +339,10 @@ pub struct Carrier {
     /// machine let go unasked, and of one asked a stop whose records
     /// left it unsure, once it answered, that a resume undoes it.
     aside: Vec<String>,
+    /// Each machine let go unasked since the journal's ration was
+    /// last told of it, beside the name its stop is kept under
+    /// ([`Carrier::take_let_go`]).
+    let_go: Vec<(Reached, String)>,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -464,7 +469,8 @@ impl Carrier {
 
     /// Keeps `noted`, what writing `held` for the stop kept under `name`
     /// came to: forgotten in memory once it was written, and kept in its
-    /// place while it can't be; answers the line saying it couldn't.
+    /// place while it can't be; answers the line saying it couldn't,
+    /// or, once it could where it couldn't before, the line saying so.
     fn noted(
         &mut self,
         name: &str,
@@ -474,8 +480,8 @@ impl Carrier {
     ) -> Option<Carried> {
         match noted {
             Ok(()) => {
-                self.unwritten.remove(name);
-                None
+                let minded = self.unwritten.remove(name);
+                minded.map(|_| note::noted_since(name, gift))
             }
             Err(error) => {
                 self.unwritten.insert(name.to_owned(), held);

@@ -3,6 +3,10 @@
 What one end of a link keeps of the sessions the other end says live
 on its machine, a file for each part of it.
 
+- `away.rs`: the other end's word that its node is away, or answers
+  again. An end is owed neither where its hello says no `away`, as
+  every end's does, so one that comes is let go and the log says so
+  once a link.
 - `elsewhere.rs`: a worker's word of a session living on another
   machine, one it links itself. It is kept for the node's list alone
   where this end's node keeps such words, and let go where not. The

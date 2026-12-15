@@ -8,7 +8,8 @@ use crate::surveying::after;
 use crate::unmeasured::{held, watching};
 use disk_guard::daemon::Guard;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
 
 /// A beat for a measure to run, as one comes in the midst of a pass,
 /// and whether the disk fails its measures, as it does while that
@@ -78,7 +79,11 @@ pub(crate) fn stepped_as_its_pass_closes(early: bool, closing: Option<u64>) -> (
         if out.exists() {
             let nth = made.fetch_add(1, Ordering::Relaxed);
             if early && nth == 1 {
-                beats.beats();
+                assert!(
+                    beats.beats(),
+                    "the beat before the pass's first measure asked no measure of the \
+                     disk, so the outage holds one failure and not the two of the case"
+                );
             }
             return Ok(room(if nth == 0 { 10 } else { 12 }));
         }
@@ -249,31 +254,35 @@ fn a_pass_that_read_between_two_beats_that_couldnt_dates_the_outage_from_the_sec
     );
 }
 
-// A beat that finds the status in other hands leaves it to them. One
-// made within another's measure, as a pass's own pacer beats while
-// the heartbeat's thread is held by a disk that won't answer, waited
-// for a lock that never came free.
+// A beat that finds the status in other hands leaves it to them:
+// the heartbeat's thread is held by a disk that won't answer, and
+// the pass's own pacer beats on the step's. Waiting for the status,
+// that beat never returns, and neither does this case.
 #[test]
 fn a_beat_made_while_another_holds_the_status_gives_way() {
     let home = Home::new();
     let (mut guard, _) = watching(&home);
     guard.step(&tick(), &CALM).unwrap();
-    let (within, measures) = (Arc::new(Within::default()), Arc::new(AtomicU64::new(0)));
-    let (beats, made) = (Arc::clone(&within), Arc::clone(&measures));
+    let measures = Arc::new(AtomicU64::new(0));
+    let (held, holds) = mpsc::channel();
+    let (answer, answers) = mpsc::channel();
+    let (made, answers) = (Arc::clone(&measures), Mutex::new(answers));
     guard.measure_with(Arc::new(move |_| {
         made.fetch_add(1, Ordering::Relaxed);
-        let inner = beats.beat.lock().unwrap().take();
-        if let Some(mut inner) = inner {
-            inner();
-        }
+        held.send(()).unwrap();
+        answers.lock().unwrap().recv().unwrap();
         Ok(room(10))
     }));
-    *within.beat.lock().unwrap() = Some(guard.beating());
-    guard.beating()();
+    let (heartbeat, mut pacers) = (guard.beating(), guard.beating());
+    let heartbeat = thread::spawn(heartbeat);
+    holds.recv().unwrap();
+    pacers();
+    let within = measures.load(Ordering::Relaxed);
+    answer.send(()).unwrap();
+    heartbeat.join().unwrap();
     assert_eq!(
-        measures.load(Ordering::Relaxed),
-        1,
-        "a beat made within another's measure measured the disk too, or the outer one \
-         measured it more than once"
+        (within, measures.load(Ordering::Relaxed)),
+        (1, 1),
+        "a beat made while another's measure held the status measured the disk too"
     );
 }

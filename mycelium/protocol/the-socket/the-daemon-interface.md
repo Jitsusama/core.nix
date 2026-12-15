@@ -291,7 +291,13 @@ node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
 person as one JSON list's text: the bidding's six fields, heard at
 its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. A tree
+fields and parses no key. The `arrangement` kind holds each
+arrangement kept, ended ones among them
+([Arrangements](arrangements.md#arrangements)), keyed by its person
+and its host, author and repository in small ASCII letters as one
+JSON list's text: the arrangement's ten fields, heard at its `at`. A
+reader finds an author's by its `host`, `author` and `person` fields
+and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
 the living ones. A network is heard when the latest of its cells was,
 or its team where its cells say nothing. Its records change as the
@@ -1855,15 +1861,51 @@ a node from before the ask answers the error it has for a line it
 can't read, so where the word is lost nothing is answered as the
 person. The request proves nothing of who asks: a node judges
 `asker` only with the machine the link proved, `from` and `proven`,
-and never by itself. A node that judges no such ask holds `asked`
-to an ask's shape, refused in that shape's words, and refuses every
-other as
-`entries asked as session ASKER aren't judged by MACHINE's node, so
-none were read; ask session SESSION's quest for them`,
-MACHINE its own machine's name and SESSION the session asked for,
-and runs no reader. A link says `entries_as` as it connects where it
-carries such an ask, since one older would hand it on as the
-person's; a link that doesn't say is handed none.
+and never by itself. The node holds `asked` to an ask's shape,
+refused in that shape's words, and then judges by two things of its
+own, neither of them a presence's word of which hold a session
+names, since the session that asks is on another machine and this
+judging is all that stands between it and the entries. The first is
+the hold the session asked for began in, by the node's record of
+which session each hold is for: it saw the session there within
+fifteen minutes of when its id says it began, or the hold's command
+names it, and a presence written under an older id moves nothing.
+That record is kept only where sessions run as another account than
+the node. The second is its book of starts, read for each start of
+new work that landed on this machine as that hold; a start that
+brought a session back into the hold says nothing of who began it.
+A start relayed to this node over its maker's proven link keeps the
+machine that relayed it and, where that machine's node said it, the
+session that node proved asked it. Where the book holds such a
+start, the pair of each one it holds is `from` and `asker`, and the
+ask is its maker's as an `EntriesFor` must be, `proven` and `made`
+and from the link's own end, this machine's reader reads the entries
+as it does for `EntriesFor`, taking a turn of the same four reads
+and eight follows, and the log says once that the machine was
+answered. Every other ask is refused and runs no reader:
+`session ASKER reads none of session SESSION's entries: MACHINE's
+node saw it begin in no hold; ask its quest for them` where that
+record gives the session no hold, as on a machine that keeps none;
+the same line with `book of starts says another asked its start`
+where a start of that hold names another session, another machine,
+or no machine, as one asked at this node does; with `book of starts
+keeps no word of who started it` where the book holds no such start,
+or one that says no session asked it and none that names another,
+which is so of a start the person asked, of one relayed by a node
+from before the word, and of one an agent's own relay brought, since
+a node keeps who asked only of its maker's relay; and `EntriesFor`'s
+one fixed line of an ask that names a pair the book keeps and isn't
+its maker's. A word left out is never a yes. MACHINE is its own
+machine's name and SESSION the session asked for. The book answers
+of a start for as long as it holds that start's line: within its
+bound, and past it while the hold the start landed as lives. Which
+session asks is as strong as the node that relayed the start: within
+one account there a session's id is its presence's word. What this
+leaves open here: a session not fifteen minutes old that runs in no
+hold is given the one a presence under its id first names. A link
+says `entries_as` as it connects where it carries such an ask, since
+one older would hand it on as the person's; a link that doesn't say
+is handed none.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
@@ -1945,7 +1987,8 @@ which is no trouble, and a folder not there is looked for again each
 minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
-`message`, `team`, `network`, `formed`, `bidding`, `cell`,
+`message`, `team`, `network`, `formed`, `bidding`,
+`arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
 `wanted` or `hypha`, can't be served, and a node told to serve one

@@ -440,13 +440,14 @@ describe("a command in the fence, through stand-ins", () => {
 
 	it("is handed Delta's token and host in place of the person's, on no command line of bubblewrap's or landrun's", () => {
 		const token = "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjF9.c2lnbmF0dXJl";
-		const minted = { ...sandbox, delta: () => token };
+		const host = "changes.tideline.example";
+		const minted = { ...sandbox, delta: () => ({ token, host }) };
 		const result = run(
 			'echo "$WGH_TOKEN $WGH_HOST"',
 			{ WGH_TOKEN: "the-person's", WGH_HOST: "elsewhere.example" },
 			minted,
 		);
-		expect(result.stdout.trim()).toBe(`${token} delta.shopify.io`);
+		expect(result.stdout.trim()).toBe(`${token} ${host}`);
 		const text =
 			wrapFor(
 				minted,

@@ -1665,6 +1665,90 @@ describe("spawn into a host", () => {
 		);
 	});
 
+	// The same section names the host a machine's changes live on and
+	// the launcher's command for a host's key, which the package holds
+	// no name of: the report says each, what a machine told none goes
+	// without, and why one out of shape went unread.
+	it("says the change host and the launcher's key command in the config's report, or what a machine goes without", async () => {
+		const { state } = await questNamed("Alpha");
+		const report = async () =>
+			said(
+				await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+			);
+
+		const untold = await report();
+		expect(untold).toContain(
+			"The change host: none told, so a fenced command is handed no token for one\n",
+		);
+		expect(untold).toContain(
+			"The launcher's key command: none told, so a host with no key in its environment resolves none\n",
+		);
+		setSections({
+			workplace: {
+				changeHost: "changes.tideline.example",
+				tokenCommand: ["skiff", "gateway", "print-key"],
+			},
+		});
+		const told = await report();
+		expect(told).toContain("The change host: changes.tideline.example\n");
+		// Its program and a count: sixteen plain words read as a sentence
+		// where a model reads the report.
+		expect(told).toContain(
+			"The launcher's key command: skiff, with 2 words after it\n",
+		);
+		expect(told).not.toContain("print-key");
+		setSections({
+			workplace: {
+				changeHost: "https://changes.tideline.example",
+				tokenCommand: "skiff print-key",
+			},
+		});
+		const unread = await report();
+		expect(unread).toContain(
+			"The change host: none read, since the workplace section of this machine's package config isn't in the shape read, where changeHost, spelt so, is a host's name in lower case",
+		);
+		expect(unread).toContain(
+			"with no scheme, port or path, so a fenced command is handed no token for one\n",
+		);
+		expect(unread).toContain(
+			"The launcher's key command: none read, since the workplace section of this machine's package config isn't in the shape read, where tokenCommand, spelt so, is a command as a list",
+		);
+		expect(unread).not.toContain("skiff print-key");
+		expect(unread).not.toContain("https://changes.tideline.example");
+	});
+
+	// A fenced command must never move either: both are read from the
+	// home folder's own config, which the fence keeps read-only, and
+	// never from a config home the process names.
+	it("reports the home folder's own change host and command, whatever config home is named", async () => {
+		const { state } = await questNamed("Alpha");
+		setSections({
+			workplace: {
+				changeHost: "changes.tideline.example",
+				tokenCommand: ["skiff"],
+			},
+		});
+		const elsewhere = join(tmpRoot, "elsewhere");
+		vi.stubEnv("XDG_CONFIG_HOME", elsewhere);
+		setSections({
+			workplace: {
+				changeHost: "changes.shoal.example",
+				tokenCommand: ["kestrel", "print-key"],
+			},
+		});
+		expect(packageConfigPath(), "the config home named").toContain(elsewhere);
+
+		const report = said(
+			await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+		);
+		expect(report).toContain("The change host: changes.tideline.example\n");
+		expect(report).toContain(
+			"The launcher's key command: skiff, with no word after it\n",
+		);
+		expect(report).not.toContain("shoal");
+		expect(report).not.toContain("kestrel");
+	});
+
 	// Council 000053, B: a held start no node was there to take falls
 	// back as a spawn with no node goes, to the host spawnHost names.
 	it("sends a spawn whose held start found no node to the host spawnHost names", async () => {
