@@ -274,6 +274,10 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
+/// The checks that judge what the node itself lists, which is on this
+/// machine wherever Health is: all well is said only of all three.
+const NODES: [&str; 3] = ["machines", "cells", "carries"];
+
 /// `unsure` says a well can't be said though no ill is read
 /// (`Signs::unsure`). An ill that is read leads all the same.
 fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
@@ -286,13 +290,18 @@ fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
         // nothing ill is then not well. So it is while a cadence on
         // this machine hasn't said both its headlines, which may say
         // an ill yet, and while a half of Asked For is here and
-        // unread. Another check unread holds nothing back: its source may not
+        // unread. Its cells and its carries are the node's lists as
+        // its machines are, each by a watch of its own: one of them
+        // unread beside machines read is a list the node has yet to
+        // answer, which may hold a stuck cell or a carry refused.
+        // Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.
-        let machines_read = checks
-            .iter()
-            .any(|check| check.id == "machines" && check.health() != Health::Unread);
-        if machines_read && !unsure {
+        let read = |id: &str| {
+            let read = |check: &Check| check.id == id && check.health() != Health::Unread;
+            checks.iter().any(read)
+        };
+        if NODES.into_iter().all(read) && !unsure {
             return Glance {
                 side: vec![said(spoken.word("agents:health/allWell"))],
                 ..Glance::default()
@@ -1084,17 +1093,46 @@ mod tests {
         let read = Read::new();
         let survey = read.survey();
         let machines: Vec<&Value> = vec![survey.machine("lighthouse").expect("it is listed")];
+        // The node has answered its three lists, and no other source has.
+        let answered = Signs {
+            cells_read: true,
+            carries: Some(&[]),
+            ..UNREAD_SIGNS.clone()
+        };
         let survey = Survey {
-            machines,
+            machines: machines.clone(),
             cells: &[],
+            signs: &answered,
             ..read.survey()
         };
         let glance = glance(&survey);
         assert_eq!(
             glance.head(),
             json!({"said": "all well"}),
-            "with its machines read and well, the checks whose sources are silent here hold \
-             nothing back, and there is no strip to draw"
+            "with the node's machines, cells and carries read and well, the checks whose \
+             sources are silent here hold nothing back, and there is no strip to draw"
+        );
+        let short = [(false, Some(&[][..])), (true, None)].map(|(cells_read, carries)| {
+            let signs = Signs {
+                cells_read,
+                carries,
+                ..UNREAD_SIGNS.clone()
+            };
+            let survey = Survey {
+                machines: machines.clone(),
+                cells: &[],
+                signs: &signs,
+                ..read.survey()
+            };
+            let glance = super::glance(&survey);
+            (glance.head(), glance.hue)
+        });
+        let unread = (json!({"said": "\u{2026}"}), Some("muted"));
+        assert_eq!(
+            short,
+            [unread.clone(), unread],
+            "its machines read and its cells or its carries yet to answer, a stuck cell or \
+             a carry refused is not ruled out, and nothing ill is not all well"
         );
         assert_eq!(
             glance_of(survey.spoken, &[], false).head(),
@@ -1105,7 +1143,7 @@ mod tests {
         // Cadence's headlines asked and not yet in hand, or not watched.
         let unsure = Signs {
             unsure: true,
-            ..UNREAD_SIGNS.clone()
+            ..answered.clone()
         };
         let waiting = Survey {
             signs: &unsure,

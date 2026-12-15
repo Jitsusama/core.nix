@@ -757,9 +757,13 @@ impl Inputs {
 
 /// Whether a watch's `answer` says its records, as its first does and
 /// one of what moved since doesn't: only such a one says what the list
-/// holds, an empty one too.
+/// holds, an empty one too. One whose records don't each say a key is
+/// outside the interface, and what it leaves of the list is no reading:
+/// a record with no key is held under none, and a list emptied so would
+/// read as none stuck.
 fn says_records(answer: &Value) -> bool {
-    answer.get("records").is_some_and(Value::is_array)
+    let records = answer.get("records").and_then(Value::as_array);
+    records.is_some_and(|records| records.iter().all(|record| record["key"].is_string()))
 }
 
 /// Holds `now` in place of what `held` was, saying whether it reads
