@@ -68,24 +68,22 @@ pub(super) fn sent_on<S: Store>(
     if asked.on.is_some() {
         return Err(format!(
             "{this} is being emptied, so {hold} sprouts nothing on it by name: name no \
-             machine and no repository (--in none) and the lane begins on a machine beside \
-             {this}, or name one beside it with a zone (--on MACHINE --zone ZONE)"
+             machine and no repository (--in none), or a machine beside it with a zone \
+             (--on MACHINE --zone ZONE)"
         ));
     }
     if let Some(folder) = folder {
         return Err(format!(
-            "{this} is being emptied and {hold}'s tree is here alone, so it sprouts nothing \
-             in {}: sprout it with no repository (--in none), which begins on a machine \
-             beside {this}, or on one by name with a zone (--on MACHINE --zone ZONE), or \
-             ask again once its own session has moved",
+            "{this} is being emptied and {hold}'s tree is on it alone, so nothing sprouts in \
+             {}: sprout with no repository (--in none), or ask again once its session has \
+             moved",
             folder.display()
         ));
     }
     said_looser(shared, hold).map_err(|why| {
         format!(
             "{why}, so its lane would be strict, which no machine beside {this} begins, \
-             and {this} is being emptied: {hold} sprouts nothing until its own session \
-             has moved"
+             and that one is being emptied: ask again once {hold}'s session has moved"
         )
     })?;
     let may_name = Known::of(shared, Asks::Sprout)?.worker_machines(shared);
@@ -102,9 +100,9 @@ pub(super) fn sent_on<S: Store>(
     match record.decision.placement {
         Placement::Placed { machine, .. } => Ok((Begins::OwnBeside(machine), true)),
         Placement::Pending { .. } | Placement::Refused { .. } => Err(format!(
-            "{this} is being emptied and no machine beside it that a sprout here may \
+            "{this} is being emptied and no machine beside it that a sprout on it may \
                  name takes a lane now, so {hold} sprouts nothing: ask again once one does, \
-                 or once its own session has moved"
+                 or once its session has moved"
         )),
     }
 }
