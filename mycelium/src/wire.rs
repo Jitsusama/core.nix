@@ -2127,9 +2127,8 @@ pub enum Response {
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
-    /// The quest's record asked for, with the document asked for of it
-    /// if one was, boxed since a document is larger than any other
-    /// answer.
+    /// The quest's record asked for, with the document asked for of it if
+    /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
@@ -2142,9 +2141,9 @@ pub enum Response {
         /// The machine it runs on.
         machine: String,
     },
-    /// The steer asked for, in its session's inbox on `machine`. A talk's
-    /// replies follow in its replies file on this machine, as they would
-    /// for a session here.
+    /// The steer asked for, in its session's inbox on `machine`; a wake, and
+    /// a park that asks what is already so, leave no line. A talk's replies
+    /// follow in its replies file on this machine, as for a session here.
     Steered {
         /// The machine the session runs on.
         machine: String,
@@ -2165,8 +2164,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line,
-        /// where it did. A node too old to say lays none.
+        /// The surface the node proved asks it and laid on its line, where
+        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
+        /// text reads here. A node too old to say lays none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
