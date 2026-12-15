@@ -113,7 +113,18 @@ ShellRoot {
                 Sessions.layerTook("the launcher");
                 Sessions.layerLeft("the launcher");
             },
-            clears: () => Sessions.layerLeft("the talk line") }
+            clears: () => Sessions.layerLeft("the talk line") },
+        { address: "BOTH", window: 74, forward: false,
+            path: "a window after the launcher took the keys, the talk line come and gone "
+                + "over it",
+            said: "Go To's window 74 left where it opened: the focus moved",
+            sets: () => root.keys(90, 90),
+            before: () => {
+                Sessions.layerTook("the launcher");
+                Sessions.layerTook("the talk line");
+                Sessions.layerLeft("the talk line");
+            },
+            clears: () => Sessions.layerLeft("the launcher") }
     ]
     property int step: 0
     property bool listed: false
@@ -158,7 +169,8 @@ ShellRoot {
             GoToCases.hosted(here, "s-counted", "COUNTED"),
             GoToCases.away(here, "s-kept", "KEPT"),
             GoToCases.hosted(here, "s-line", "LINE"),
-            GoToCases.away(here, "s-stayed", "STAYED")];
+            GoToCases.away(here, "s-stayed", "STAYED"),
+            GoToCases.hosted(here, "s-both", "BOTH")];
     }
 
     // The window niri was last told to open for a spawn, by app id.
