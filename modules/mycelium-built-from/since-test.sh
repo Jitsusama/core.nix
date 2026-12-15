@@ -165,7 +165,7 @@ grep -q "is a link" "$here/said" || fail "a folder that is a link wasn't said so
 grep -q ": mount what it leads to there in its place, $mend\$" "$here/said" ||
   fail "a folder that is a link didn't end on the mend"
 holds "$one 1700000000" "a folder that is a link had its line written"
-for mode in 1777 777 775 757; do
+for mode in 1777 777 775 757 720 730 760 702 703 706; do
   mkdir "$here/shared"
   chmod "$mode" "$here/shared"
   : > "$here/shared/.since.theirs"
