@@ -1585,9 +1585,20 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, and a file that parses and holds no
-        // cut by session.
-        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
+        // and no machine rented, each cell named at nought; one that
+        // names none of them, with nothing to vouch that it left them
+        // out for having spent nothing; and a file that parses and
+        // holds no cut by session.
+        let nought = json!({"dollars": 0.0, "said": "$0.00", "estimated": false});
+        let spans = json!({"hour": nought, "today": nought, "week": nought, "month": nought});
+        let sessions = contract::realm()["session"].as_object().cloned();
+        let named: serde_json::Map<String, Value> = sessions
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| (id, spans.clone()))
+            .collect();
+        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": named});
+        let unnamed = json!({"today": "$0", "findings": [], "sessionsOver": {}});
         // One on hold: as spend-watch's own examples write it whole, as
         // a build from before the key wrote it, and by the key alone.
         let older = json!({
@@ -1616,6 +1627,11 @@ mod tests {
             "read and saying no figure of them, they spent none"
         );
         let unseen = [
+            (
+                Some(unnamed),
+                "nor is none said of cells the cut doesn't name, with nothing to vouch \
+                 that it left them out",
+            ),
             (
                 Some(shapeless),
                 "nor did a file with no cut by session, where a figure is read",

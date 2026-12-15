@@ -15,15 +15,20 @@ use crate::declared::Declared;
 /// reader of an answer, and so costs it every machine the answer
 /// holds. The record is kept, and its machine reads as one that
 /// declares nothing for now, which one that leaves the word out
-/// reads as already. Nothing tells the log yet. A word in another
+/// reads as already, and the key is noted for the end of the
+/// machine's link to tell ([`super::misread`]). A word in another
 /// shape this build doesn't read costs its record, as it did: the
 /// node that hears it first drops the record, so none says it
 /// again.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<Declared>, D::Error> {
-    let said = crate::heard::word(said)?;
-    if said.is_null() || !crate::heard::passed_on(&said) {
+    let said = crate::heard::misread::word("declared", said)?;
+    if said.is_null() {
+        return Ok(None);
+    }
+    if !crate::heard::passed_on(&said) {
+        crate::heard::misread::note("declared");
         return Ok(None);
     }
     (Declared::deserialize(said).map(Some)).map_err(serde::de::Error::custom)

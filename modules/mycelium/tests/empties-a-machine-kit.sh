@@ -100,6 +100,13 @@ says() {
 	grep -qF -- "$1" "$WORK/out" || fail "$2: it never said «$1»"
 }
 
+# No line it said holds these words.
+never_says() {
+	if grep -qF -- "$1" "$WORK/out"; then
+		fail "$2: it said «$1»"
+	fi
+}
+
 # A line it said ends with these words, so nothing follows them.
 closes() {
 	awk -v words="$1" '

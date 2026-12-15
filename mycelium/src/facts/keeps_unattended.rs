@@ -37,10 +37,16 @@ impl KeepsUnattended {
     /// Fails only where the reader that hands the word does, as on
     /// text that is no JSON.
     pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Ok(match crate::heard::word(said)? {
-            serde_json::Value::Bool(true) => Self::Kept,
-            _ => Self::Untold,
-        })
+        Ok(
+            match crate::heard::misread::word("keeps_unattended", said)? {
+                serde_json::Value::Bool(true) => Self::Kept,
+                serde_json::Value::Bool(false) => Self::Untold,
+                other => {
+                    crate::heard::misread::lost("keeps_unattended", &other);
+                    Self::Untold
+                }
+            },
+        )
     }
 }
 

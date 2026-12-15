@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::super::{carriable, looks_in};
 use super::ended::stays_ended;
 use super::{
-    carry_of, emptying_beside, first_look, look, short_realm_emptying, stays, worker, would_go,
+    carry_of, emptying_beside, look, settled_look, short_realm_emptying, stays, worker, would_go,
 };
 use crate::carry::ease::Cell;
 use crate::carry::ease::tests::{a_made, now};
@@ -68,10 +68,8 @@ fn a_session_that_neither_runs_nor_is_parked_this_boot_is_named_as_one_that_stay
         parked_before(),
         ended("s1"),
     ];
-    let line = first_look(
-        &emptying_beside(worker("tern", 4.6)),
-        &node_hands(&sessions),
-    );
+    let realm = emptying_beside(worker("tern", 4.6));
+    let line = settled_look(&mut Easing::default(), &realm, &node_hands(&sessions));
     assert_eq!(
         line["empties"],
         json!([
@@ -99,16 +97,20 @@ fn a_look_chooses_among_none_that_neither_run_nor_are_parked_this_boot() {
         looks_in(&realm, &mut easing, &node_hands(sessions), &Ok(0))
     };
     let said = looks(&[parked_before(), ended("s3"), out_of_reach()]);
-    let named = json!([
-        stays_ended("s2", "S2 isn't running"),
-        stays_ended("s3", "S3 isn't running"),
-        stays("s4", "S4 isn't running"),
-    ]);
+    let three = |two: fn(&str, &str) -> Value| {
+        json!([
+            two("s2", "S2 isn't running"),
+            two("s3", "S3 isn't running"),
+            stays("s4", "S4 isn't running"),
+        ])
+    };
+    let (unsettled, named) = (three(stays), three(stays_ended));
     assert_eq!(
         said.iter().map(|line| &line["empties"]).collect::<Vec<_>>(),
-        vec![&named; 21],
-        "each of the twenty-one looks names the three, and says ended the two \
-         whose state it can tell"
+        [vec![&unsettled; 10], vec![&named; 11]].concat(),
+        "each of the twenty-one looks, a minute apart, names the three, and from \
+         the eleventh, ten minutes after the first, says ended the two whose \
+         state it can tell"
     );
     assert_eq!(
         said.iter().filter_map(|line| line.get("why")).next_back(),
@@ -150,9 +152,9 @@ fn a_session_the_look_would_have_put_to_sleep_whose_process_went_since_stays() {
     let mut easing = Easing::default();
     easing.asleep.insert("s3".to_owned());
     let realm = emptying_beside(worker("tern", 4.6));
-    let line = look(&mut easing, &realm, &node_hands(&[ended("s3")]));
+    let line = settled_look(&mut easing, &realm, &node_hands(&[ended("s3")]));
     assert_eq!(
-        line.expect("a look of a machine told to empty gives a line")["empties"],
+        line["empties"],
         json!([stays_ended("s3", "S3 isn't running")]),
         "one a look would have put to sleep counts as asleep only while it waits: \
          no holder starts again one whose process went with no park, so it has ended"

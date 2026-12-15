@@ -11,6 +11,7 @@ import "MarginCat.js" as MarginCat
 import "MarginCatCarried.js" as Carried
 import "MarginCatPaths.js" as Paths
 import "MarginCatStacked.js" as Stacked
+import "Seated.js" as Seated
 import "MarginCatTiles.js" as Tiles
 
 QtObject {
@@ -184,9 +185,8 @@ QtObject {
             // Its ground is laid over the new workspace's, the old one's
             // `lift` above it.
             const inFace = (one, tiles, dy) => tiles.some(tile =>
-                one.x < tile.left + tile.width - 0.5 && one.x + 8 > tile.left + 0.5
-                && one.ground < tile.top - dy + tile.height - 0.5
-                && one.ground + 8 > tile.top - dy + 0.5);
+                Seated.faced(Object.assign({}, one, { y: one.ground }), { left: tile.left,
+                    top: tile.top - dy, width: tile.width, height: tile.height }, 8));
             expect(`${name}, in no window's face, old or new`,
                 shown.filter(one => inFace(one, at.was, lift) || inFace(one, at.now, 0))
                     .map(one => [Math.round(one.t), one.beat]), []);

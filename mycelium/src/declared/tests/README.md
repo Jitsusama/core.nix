@@ -22,6 +22,10 @@ its length, each a module of it:
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads
   nowhere does, and one a link leads to is read.
+- `rules_heard.rs`: a rule another machine's node said in a shape
+  this build doesn't read is left out and told to the log by its
+  shape alone, once, and never in a word that node said; cores and
+  memory left out of such a rule are told of nowhere.
 - `surfaces.rs`: a machine declares what its node proves a surface
   by, the program whose word of one is taken and the unit it runs
   in; said in a shape that isn't read, with a unit that is no path

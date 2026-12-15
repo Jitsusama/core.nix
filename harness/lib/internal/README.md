@@ -51,6 +51,10 @@ no caller reads by.
   one exemption, a `nix-offload there` call.
 - **`files/`**: reading files once and keeping their parse until
   they change.
+- **`firings/`**: how often a mechanism fired beside how often its
+  condition held: the machine's one file of them, a mechanism gone
+  silent and the mark that has it said once, and the cache warmer's
+  rest, for `firings-workflow`.
 - **`github/`**: splice-based attribution for `gh pr` and
   `gh issue` commands, re-exported from core.
 - **`guardian/`**: what the public `guardian/` contract leaves out:

@@ -2,8 +2,12 @@
 //! as the text it was written in where the reader hands that, and as
 //! the value it is where the reader held its record whole first.
 
+use std::cell::Cell;
+
 use serde::Deserialize;
 use serde_json::Value;
+
+pub(crate) mod misread;
 
 /// The name `serde_json`'s own readers hand a word's text under, as
 /// its raw value asks for it: a reader that knows the name hands the
@@ -24,15 +28,15 @@ struct Plain(Value);
 
 impl<'de> Deserialize<'de> for Plain {
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        said.deserialize_any(Word { outermost: false }).map(Self)
+        said.deserialize_any(Word { outermost: None }).map(Self)
     }
 }
 
-/// The word `written` is the text of: null where it can't be read.
-fn read(written: &str) -> Value {
+/// The word `written` is the text of: none where it can't be read.
+fn read(written: &str) -> Option<Value> {
     let mut text = serde_json::Deserializer::from_str(written);
     let word = Plain::deserialize(&mut text).and_then(|word| text.end().map(|()| word));
-    word.map_or(Value::Null, |Plain(word)| word)
+    word.ok().map(|Plain(word)| word)
 }
 
 /// A word as a record's reader hands it: read from its text where
@@ -40,14 +44,14 @@ fn read(written: &str) -> Value {
 /// reader hands no text, as one that held the record whole first
 /// doesn't. A reader that hands the word in pieces, as one that
 /// knows no name for a word's text may, is taken a piece at a time.
-struct Word {
-    /// Whether this is the word as its reader hands it, which alone
+struct Word<'a> {
+    /// Where this is the word as its reader hands it, which alone
     /// may come as its text under [`WRITTEN`], and no value within
-    /// it.
-    outermost: bool,
+    /// it: what is told that its text couldn't be read.
+    outermost: Option<&'a Cell<bool>>,
 }
 
-impl<'de> serde::de::Visitor<'de> for Word {
+impl<'de> serde::de::Visitor<'de> for Word<'_> {
     type Value = Value;
 
     fn expecting(&self, says: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -56,9 +60,10 @@ impl<'de> serde::de::Visitor<'de> for Word {
 
     /// The word's text, which a reader that knows [`WRITTEN`] hands
     /// as the one value of a map under that name alone: null where
-    /// it can't be read. Any other map is the word itself, an
-    /// object, as is a map of that name within a word, one over a
-    /// value that is no text, and one with a key more.
+    /// it can't be read, and that is told. Any other map is the
+    /// word itself, an object, as is a map of that name within a
+    /// word, one over a value that is no text, and one with a key
+    /// more.
     fn visit_map<A: serde::de::MapAccess<'de>>(
         self,
         mut handed: A,
@@ -68,12 +73,14 @@ impl<'de> serde::de::Visitor<'de> for Word {
             return Ok(Value::Object(object));
         };
         let mut next = handed.next_entry::<String, Plain>()?;
-        if self.outermost
+        if let Some(past) = self.outermost
             && first == WRITTEN
             && next.is_none()
             && let Value::String(written) = &under
         {
-            return Ok(read(written));
+            let word = read(written);
+            past.set(word.is_none());
+            return Ok(word.unwrap_or_default());
         }
         object.insert(first, under);
         while let Some((key, Plain(word))) = next {
@@ -149,7 +156,16 @@ impl<'de> serde::de::Visitor<'de> for Word {
 /// neither kind of reader its record here, one shaped as a map of
 /// the name `serde_json` keeps to itself among them.
 pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
-    said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
+    word_or_past(said).map(|(word, _)| word)
+}
+
+/// [`word`], and whether the word was written and couldn't be read
+/// at all, which reads as null as a word that says nothing does.
+fn word_or_past<'de, D: serde::Deserializer<'de>>(said: D) -> Result<(Value, bool), D::Error> {
+    let past = Cell::new(false);
+    let outermost = Some(&past);
+    let word = said.deserialize_newtype_struct(WRITTEN, Word { outermost })?;
+    Ok((word, past.get()))
 }
 
 /// How deep the lists and objects of a word a record says again as
@@ -159,23 +175,36 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
 /// lies 63 deep in what a node answers.
 const DEEPEST: usize = 64;
 
-/// The word `said` hands, as [`word`] reads it, for a record that
-/// keeps the word as it was said: none where it says nothing or
-/// can't be read at all. None too where it is or holds a map keyed
-/// by [`WRITTEN`]: a record says a kept word again, and a reader
+/// The word `said` hands under `key`, as [`word`] reads it, for a
+/// record that keeps the word as it was said: none where it says
+/// nothing or can't be read at all. None too where it is or holds
+/// a map keyed by [`WRITTEN`]: a record says a kept word again, and a reader
 /// that takes what it hears with `serde_json`'s own reader of a
 /// value reads the text under that name as the word, or fails where
 /// no text is there, so such a word is passed on to no reader. And
 /// none where it nests deeper than [`DEEPEST`]: this reader gives
 /// each word a depth of its own, so one it reads may be too deep
-/// for the reader of an answer that holds its record.
+/// for the reader of an answer that holds its record. A word that
+/// was said and is kept as none is noted under `key`
+/// ([`misread::note`]).
 ///
 /// The promise is to a reader built as this crate builds
 /// `serde_json`, with raw values and without numbers of any
 /// precision: built with those, the library keeps a second such
 /// name, for a number's text, which nothing here looks for.
-pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Value>, D::Error> {
-    Ok(Some(word(said)?).filter(|word| !word.is_null() && passed_on(word)))
+pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(
+    key: &'static str,
+    said: D,
+) -> Result<Option<Value>, D::Error> {
+    let word = misread::word(key, said)?;
+    if word.is_null() {
+        return Ok(None);
+    }
+    if !passed_on(&word) {
+        misread::note(key);
+        return Ok(None);
+    }
+    Ok(Some(word))
 }
 
 /// Whether a record may say `word` again as it was said, as
