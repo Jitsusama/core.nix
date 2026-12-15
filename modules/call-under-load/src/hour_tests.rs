@@ -413,6 +413,8 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
             "3 openings in the last hour, chord or ask to on screen",
             "1 of them said a time on screen past 60 s, a hang's or a stepped clock's, \
              each read as that",
+            "the slowest, 60000 ms, was on screen at 00:16:40 UTC: no frame's line of its \
+             own was read before it",
         ],
         "a time on screen read as the bound wasn't said"
     );

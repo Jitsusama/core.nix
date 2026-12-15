@@ -436,10 +436,10 @@ stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
 or standby, as it says it while answering, its apps, and its volume,
-remote and input keys, each a word `press` takes. Its apps are those its
-screen's look found it owning to, named from `src/television/apps.txt`,
-with the one on its screen; none before it owned to one, since until
-then what the look holds is a cut-short sweep's asks. A set point's bounds are what
+remote and input keys, each a word `press` takes. Its apps are those it
+answered as an app at a look, named from `src/television/apps.txt`,
+with the one on its screen; never an ask a slow or refusing TV left to
+make again, which a sweep cut short holds. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
@@ -473,12 +473,14 @@ the change at once and puts it back if refused; a key's asks `{ "ask":
 thread of its own (`src/home/act.rs`), finding the device in the house
 it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
-ID press KEY` or `wake`, through Home's own commands with no terminal, so
-the row does what the command does. One device's acts are made one at a
-time, each on the house as the act before it left it, and another
-device's don't wait on them. A TV's power set to standby presses its
-power key only while it says it's on, since the key turns it either way,
-and a TV that answered a power set is said to answer. What a done act
+ID press KEY` or `power on`, through Home's own commands with no
+terminal, so the row does what the command does. One device's acts are
+made one at a time, each on the house as the act before it left it, and
+another device's don't wait on them. A TV's power set runs `home devices
+ID power`, which asks the TV now and presses its power key only while it
+says it's on, since the key turns it either way; a standby the act before
+left runs nothing, since a TV going dark can still say it's on for a
+moment. A TV that a power set sent anything to is said to answer. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
@@ -542,7 +544,8 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal. A key goes to the TV's first IPv4
+in the daemon's journal rather than at a terminal, as is a failed act's
+whole text, its try line with it. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in

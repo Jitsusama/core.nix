@@ -18,7 +18,8 @@ pub(in crate::daemon) enum By {
 }
 
 /// What a disk is asked: its room; which disk a folder lies on,
-/// which a step looks up of each folder before it measures any; or
+/// which a step looks up of each folder before it measures any
+/// and of others as it goes; or
 /// to take a write into the guard's state, a keeper's of the
 /// heartbeat's thread or a resting pass's probe. A line names
 /// which, so that a folder that won't be looked up, or a state

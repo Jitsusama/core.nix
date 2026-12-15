@@ -50,8 +50,13 @@
   return; and he's marked away since the time this machine's own mark of away bears, since
   nothing where it bears none or another machine's says so; and a listing of what is held
   that had no answer, or whose program ended as other than done, tells nothing of what is
-  held, said with how it ended, where one that ended as done or says no end tells; a hold
-  named no more is believed held no more only of a listing that answered and said it ended
-  as done; and an ask's program is told once what it printed and how it ended are both
-  known, in either order, nothing printed and an end as done among them
+  held, said with how it ended, where one that ended as done or says no end tells; a
+  listing ran and ended as done only where it printed words and said the end 0; its holds
+  are read by each one's own id; the node is asked of one hold by its id, and says it ended
+  only by its word of how that hold ended, never by its word that nothing is held as it;
+  one begun with no window is looked for only while the mark it was begun under stands;
+  and a joiner fed the halves of an ask's program by name tells them once, when the last
+  of what it printed, how it ended and what it wrote of its failing is in, fed in each
+  order, nothing printed and an end as done among them, a half said twice or of no name
+  changing nothing
 ''

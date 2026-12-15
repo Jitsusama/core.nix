@@ -2730,7 +2730,9 @@ or launchd, and [`home.nix`][2] the account's.
   held at only where that is the first it asked of its kind,
   beside the silent disk or of it: a step held at a later
   folder or disk, or at one it asked again, leaves a last line
-  that names one that answered. A disk both threads reach
+  that names one that answered; the store's folder, whose disk
+  a step asks several times, is often that first one. A disk
+  both threads reach
   within that second,
   and that never answers, is so left on a plain line: no thread
   is left to warn of it, and the desktop's two minutes are what
@@ -2843,18 +2845,31 @@ or launchd, and [`home.nix`][2] the account's.
   whether the disk of a folder that failed its lookup is
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
-  an asking of its own, the last of them on another disk; and
-  which image backs it and where its links lead, one asking
-  of the folder, which no case sees made. A look above that
-  fails is said as failed. Other looks the step's thread
-  makes are held by nothing: the store's disk asked again for
-  its garbage, the disk of each path the machine's guard says
-  it collects on, the disk of a path a user's guard asks a
-  pass on, the disk of each path asked before its survey, the
-  disk of each root the hourly marks walk, a survey's own
-  looks of the folders it sizes, the disks of a pass's own
-  folder and of the guard's state as its pacer is made, and
-  the disk of each file a writer has open.
+  an asking of its own, up to the first on another disk, the
+  first that fails, or the root; and which image backs it and
+  where its links lead, one asking of the folder, which no
+  case sees made. A look above that fails ends the walk there,
+  and is said as failed where it had been said out. Held as
+  out the same way are the looks it makes beside its watch,
+  each through the one door (`Guard::lies`): the
+  store's disk as its generations, its garbage, its floor and
+  its dedupe are judged, the disk an account's collecting pass
+  is asked for, the disk of each folder a pass is told at work
+  on before its survey until one lies on a watched disk, on
+  Linux the disk of the guard's state and then of a resting
+  pass's folder as its probe is made, and the disk of each
+  path the machine's guard says it collects on. Each is named
+  in the guard's lines as it is, so the machine's guard
+  refuses a collect for a path a line can't say so, one that
+  isn't UTF-8 or holds a control character. That path is first
+  looked up on the thread that answers the socket, held as out
+  by nothing: one that never answers there holds every asker's
+  answer and no step. Held
+  by nothing still, among them: the disk of each file a
+  writer has open, the disk of each root the hourly marks
+  walk, the disks a survey looks up as it walks, and those a
+  walk of builds asks of a gone checkout's surviving folder
+  and of the home.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

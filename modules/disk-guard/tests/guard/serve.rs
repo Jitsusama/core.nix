@@ -226,6 +226,20 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
     };
     let refused = ask(&socket, &elsewhere, Duration::from_secs(5)).unwrap_err();
     assert!(refused.to_string().contains("no garbage"), "{refused}");
+    // A folder no line can say as it is, on the store's disk: the
+    // guard's step would name it in its own lines as it looked it up.
+    let broken = root.join("one\ntwo");
+    fs::create_dir(&broken).unwrap();
+    let broken = Request::Collect {
+        path: broken,
+        band: Band::NearlyFull,
+    };
+    let refused = ask(&socket, &broken, Duration::from_secs(5)).unwrap_err();
+    assert!(
+        refused.to_string().contains("one\\ntwo") && hearing.collects.try_recv().is_err(),
+        "a collect for a folder whose name holds a line break was passed to the \
+         guard, or refused with the break written as it is: {refused:?}"
+    );
 }
 
 fn guard(root: &Path) -> Guard {
