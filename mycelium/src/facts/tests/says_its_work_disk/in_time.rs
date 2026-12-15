@@ -1,6 +1,8 @@
 //! The tests of how long a machine's measure waits for its work
 //! disk: a second, for a read on a thread of its own, and for no
-//! second read while one is out.
+//! second read while one is out. Only a read that is held is waited
+//! for the measure's own second; one that is to answer is waited
+//! for half a minute, so a busy machine reds no case.
 
 use std::fs::File;
 use std::path::Path;
@@ -20,6 +22,10 @@ const DISK: &str = "this machine's work disk";
 /// How long a disk that doesn't answer holds a read of it here: far
 /// past the second a measure waits, and no longer than a case may.
 const HELD: Duration = Duration::from_secs(5);
+
+/// How long a read that is to answer is waited for here: far past
+/// what a busy machine takes to give one.
+const ANSWERS: Duration = Duration::from_secs(30);
 
 /// A way to open a data home that answers only once what it gives
 /// beside is dropped, [`HELD`] at most, and then opens it as a
@@ -76,17 +82,24 @@ fn ended(data_home: &Path) -> String {
 }
 
 /// The size of the work disk a machine reads whose home is `home`
-/// and whose node looks for the record at `record`, asked again for
-/// as long as [`HELD`] until a read says one: a read that was out
-/// ends on a thread of its own, a moment after its disk answers.
-/// Each read begun in the asking is counted in `begun`.
+/// and whose node looks for the record at `record`, by a read that
+/// is to answer: each read it begins is counted in `begun`.
+fn size_read(home: &Path, record: &Path, begun: &Arc<AtomicUsize>) -> Option<u64> {
+    WorkDisk::read_within(home, Some(record), at_once(begun), ANSWERS).map(|disk| disk.size)
+}
+
+/// [`size_read`], asked again for as long as [`ANSWERS`] until a
+/// read says a size, this thread yielding between: a read that was
+/// out ends on a thread of its own, a moment after its disk answers.
 fn size_once_read(home: &Path, record: &Path, begun: &Arc<AtomicUsize>) -> Option<u64> {
-    let until = Instant::now() + HELD;
-    std::iter::repeat_with(|| WorkDisk::read_by(home, Some(record), at_once(begun)))
-        .take_while(|_| Instant::now() < until)
-        .flatten()
-        .map(|disk| disk.size)
-        .next()
+    let until = Instant::now() + ANSWERS;
+    std::iter::repeat_with(|| {
+        std::thread::yield_now();
+        size_read(home, record, begun)
+    })
+    .take_while(|_| Instant::now() < until)
+    .flatten()
+    .next()
 }
 
 // A work disk whose read isn't done within a second says nothing
@@ -169,7 +182,7 @@ fn a_work_disk_is_read_anew_once_the_read_that_was_out_ends() {
         "by one read more, begun once the late one ended"
     );
     assert_eq!(
-        WorkDisk::read(apart, Some(&record)).map(|disk| disk.size),
+        size_read(apart, &record, &begun),
         size,
         "and by the measure after"
     );
@@ -195,7 +208,7 @@ fn a_read_that_is_out_holds_no_other_data_homes_disk() {
         "the measure whose read isn't done in time"
     );
     assert_eq!(
-        WorkDisk::read(apart, Some(&record_in(quick.path()))).map(|disk| disk.size),
+        size_read(apart, &record_in(quick.path()), &Arc::default()),
         Some(disk_of(quick.path()).0),
         "a data home elsewhere is read while that read is out"
     );
@@ -211,12 +224,12 @@ fn a_read_that_ends_with_no_answer_is_none_said_and_nothing_out() {
     let (record, apart) = (record_in(shared.path()), apart_from(shared.path()));
 
     assert_eq!(
-        WorkDisk::read_by(apart, Some(&record), ends_unanswered),
+        WorkDisk::read_within(apart, Some(&record), ends_unanswered, ANSWERS),
         None,
         "a read that ends with no answer says no disk"
     );
     assert_eq!(
-        WorkDisk::read(apart, Some(&record)).map(|disk| disk.size),
+        size_read(apart, &record, &Arc::default()),
         Some(disk_of(shared.path()).0),
         "the measure after it reads the disk"
     );

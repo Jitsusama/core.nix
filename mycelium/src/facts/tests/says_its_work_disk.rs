@@ -72,8 +72,8 @@ fn disk_of(folder: &Path) -> (u64, u64) {
 fn pipe_laid(name: &Path) -> bool {
     match std::process::Command::new("mkfifo").arg(name).status() {
         Err(none) if none.kind() == ErrorKind::NotFound => {
-            let aloud = "says_its_work_disk.rs: a pipe at a data home's name: judged nothing, \
-                         no `mkfifo` on the path\n";
+            let aloud = "a_data_home_is_read_where_a_link_leads_and_nothing_above_it_is judged \
+                         nothing: of a pipe at its name, no `mkfifo` on the path\n";
             stderr().write_all(aloud.as_bytes()).expect("said aloud");
             false
         }

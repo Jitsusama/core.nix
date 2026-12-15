@@ -1,5 +1,5 @@
 //! A read of one of this machine's disks held to a bound, so a disk
-//! that doesn't answer costs a measure a second and no more: the
+//! that doesn't answer costs a measure that bound and no more: the
 //! read is made on a thread of its own, one at a time for each
 //! folder read.
 
@@ -9,13 +9,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-/// How long a measure waits for a read of a disk: a second, where a
-/// disk that answers does so in far less.
-const WITHIN: Duration = Duration::from_secs(1);
-
 /// The reads of disks that weren't done in time and are out still:
-/// where the answer of each comes, by the folder it reads.
-pub(super) struct Reads<Read>(Mutex<BTreeMap<PathBuf, Receiver<Read>>>);
+/// where the answer of each comes and how long it was waited for,
+/// by the folder it reads.
+pub(super) struct Reads<Read>(Mutex<BTreeMap<PathBuf, (Receiver<Read>, Duration)>>);
 
 impl<Read: Send + 'static> Reads<Read> {
     /// None out.
@@ -25,7 +22,7 @@ impl<Read: Send + 'static> Reads<Read> {
 
     /// What `read` makes of the disk at `folder`, which the log
     /// knows as `what`, or none where it isn't done within
-    /// [`WITHIN`]. The read is made on a thread of its own, which a
+    /// `within`. The read is made on a thread of its own, which a
     /// disk that never answers holds for as long. So while a read of
     /// `folder` is out none is said and no other is begun, the
     /// measure not held at all. The log is told as a read isn't done
@@ -37,31 +34,34 @@ impl<Read: Send + 'static> Reads<Read> {
         &self,
         what: &str,
         folder: &Path,
+        within: Duration,
         read: impl FnOnce() -> Read + Send + 'static,
     ) -> Option<Read> {
         let mut out = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let (at, bound) = (folder.display(), WITHIN.as_secs());
-        if let Some(late) = out.get(folder) {
+        let at = folder.display();
+        if let Some((late, waited)) = out.get(folder) {
             if matches!(late.try_recv(), Err(TryRecvError::Empty)) {
                 return None;
             }
+            let waited = waited.as_secs();
             out.remove(folder);
             said!(
-                "the read of {what} at {at} that wasn't done within {bound} s has ended, so it \
-                 is read anew"
+                "the read of {what} at {at} that wasn't done within {waited} s has ended, so \
+                 it is read anew"
             );
         }
         let (answers, answer) = mpsc::channel();
         drop(std::thread::Builder::new().spawn(move || drop(answers.send(read()))));
-        match answer.recv_timeout(WITHIN) {
+        match answer.recv_timeout(within) {
             Ok(read) => Some(read),
             Err(RecvTimeoutError::Disconnected) => None,
             Err(RecvTimeoutError::Timeout) => {
+                let waited = within.as_secs();
                 said!(
-                    "{what} at {at} wasn't read within {bound} s, so its measure says none of \
-                     it and begins no other read until that one ends"
+                    "{what} at {at} wasn't read within {waited} s, so its measure says none \
+                     of it and begins no other read until that one ends"
                 );
-                out.insert(folder.to_owned(), answer);
+                out.insert(folder.to_owned(), (answer, within));
                 None
             }
         }
