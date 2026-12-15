@@ -1352,22 +1352,25 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-/// And whether the list of rented machines it prices rent from is over an hour old.
-fn spend_watch_measures() -> [Measure; 3] {
+/// And, where it holds rent, whether the list of rented machines it prices rent from is over an
+/// hour old.
+fn spend_watch_measures() -> Vec<Measure> {
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
     spend_watch_judged(collection.as_deref(), status.as_deref(), now_ms() / 1000)
 }
 
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
-/// in seconds, each the orchestrator's until an owner line lays it elsewhere.
-fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> [Measure; 3] {
+/// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
+/// budgets, and the one of the machines' list where the collection holds rent.
+fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
-    [
+    let mut judged = vec![
         measures::unbilled::unbilled(collection, status, now, owner),
         measures::unresolved::unresolved(collection, status, now, owner),
-        measures::listed::listed(collection, status, now, owner),
-    ]
+    ];
+    judged.extend(measures::listed::listed(collection, status, now, owner));
+    judged
 }
 
 /// One of the files spend-watch's daemon keeps in its runtime folder.
@@ -1728,16 +1731,38 @@ mod tests {
     fn the_hour_judges_the_list_of_rented_machines_beside_the_budgets() {
         let now = 1_795_089_600;
         let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
-        let collection = r#"{"findings": [], "rent": {"rate": null, "seen": ""}}"#;
-        let judged = spend_watch_judged(Some(collection), Some(&status), now);
+        let rent = serde_json::json!({"rate": null, "hours": vec![0.0; 20], "seen": ""});
+        let collection = serde_json::json!({"findings": [], "rent": rent}).to_string();
+        let judged = spend_watch_judged(Some(&collection), Some(&status), now);
+        let read: Vec<_> = judged
+            .iter()
+            .map(|m| (m.key.as_str(), m.now, m.target, m.owner.as_str()))
+            .collect();
+        let owner = measures::ORCHESTRATOR;
         assert_eq!(
-            judged.each_ref().map(|m| (m.key.as_str(), m.now)),
+            read,
             [
-                (measures::unbilled::KEY, 0.0),
-                (measures::unresolved::KEY, 0.0),
-                (measures::listed::KEY, 1.0),
+                (measures::unbilled::KEY, 0.0, Some(0.0), owner),
+                (measures::unresolved::KEY, 0.0, Some(0.0), owner),
+                (measures::listed::KEY, 1.0, Some(0.0), owner),
             ],
-            "the hour didn't judge the budgets and the machines' list from one read"
+            "the hour didn't judge the budgets and the machines' list from one read, each \
+             held to none and the orchestrator's"
+        );
+    }
+
+    // A machine whose spend-watch rents nothing has no list to go stale:
+    // a line unjudged there each hour would leave the hour's fall
+    // measure unjudged for the week after it first showed.
+    #[test]
+    fn the_hour_makes_no_measure_of_a_list_where_nothing_is_rented() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let judged = spend_watch_judged(Some(r#"{"findings": []}"#), Some(&status), now);
+        assert_eq!(
+            judged.iter().map(|m| m.key.as_str()).collect::<Vec<_>>(),
+            [measures::unbilled::KEY, measures::unresolved::KEY],
+            "a collection with no rent made a measure of the machines' list"
         );
     }
 
