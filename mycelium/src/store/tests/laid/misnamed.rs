@@ -408,7 +408,7 @@ fn a_presence_that_names_no_machine_is_read_whatever_its_name() {
         lay_as(&presence, "copy.json", &own, 0o644);
 
         let held = store.presences();
-        assert_eq!(held.len(), 1, "read as it was, {machine:?}: {held:?}");
+        assert_eq!(held.len(), 1, "read as one presence, {machine:?}: {held:?}");
         assert_eq!(held[0].session, "stray");
         assert_eq!(held[0].elsewhere, None, "as this machine's own");
     }
