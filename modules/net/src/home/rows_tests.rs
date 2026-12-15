@@ -498,7 +498,8 @@ fn an_app_the_act_would_refuse_gets_no_row() {
             }
         }
     }
-    let named: Vec<&str> = rows_of(&network)
+    let rows = rows_of(&network);
+    let named: Vec<&str> = rows
         .iter()
         .filter(|one| one["kind"] == "app")
         .filter_map(|one| one["name"].as_str())
