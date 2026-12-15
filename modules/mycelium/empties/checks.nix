@@ -27,8 +27,11 @@ onLinux {
   # fit is refused before anything is asked (a-machine.sh). The script is
   # held to each case in ../tests/empties-a-machine.sh (how a session is
   # moved), ../tests/empties-a-machine-asks.sh (whom it asks and where
-  # it lands them) and ../tests/empties-a-machine-brings.sh (what it says
-  # a carry brought of a session's scratch), whose stand-in mycelium
+  # it lands them), ../tests/empties-a-machine-arrives.sh (what it makes
+  # of an arrival under way), ../tests/empties-a-machine-brings.sh (what
+  # it says a carry brought of a session's scratch) and
+  # ../tests/empties-a-machine-keeps.sh (what it keeps of what stayed
+  # and says of letting the machine go), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them.
@@ -38,7 +41,9 @@ onLinux {
       ''
         bash ${../tests/empties-a-machine.sh} ${held}
         bash ${../tests/empties-a-machine-asks.sh} ${held}
+        bash ${../tests/empties-a-machine-arrives.sh} ${held}
         bash ${../tests/empties-a-machine-brings.sh} ${held}
+        bash ${../tests/empties-a-machine-keeps.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';
