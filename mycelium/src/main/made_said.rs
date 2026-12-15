@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use mycelium::wire::{MadeSaid, MadeWord, Request, Response};
 
-use super::{Client, Exit, Lines};
+use super::{Client, Environment, Exit, Failure, Lines};
 
 /// How long the connect to the node is given. What is left of it
 /// once connected is what the word is written in and, again, what
@@ -78,6 +78,81 @@ pub(super) const USAGE: &str = "mycelium made [OPTIONS] --by <BY> -- <PLACE> <SA
 /// The example its help ends on, in that shape.
 pub(super) const EXAMPLE: &str = "Example:\n  mycelium made --by its-provider -- wren-7 stopped";
 
+/// What a help flag beside another word of the command's ends on:
+/// the call that says a word of any place.
+const HELP_BESIDE_A_WORD: &str = "a help flag beside another word of made's is no call, so no node \
+                                  is asked: after two dashes a place is a place whatever it is, \
+                                  `mycelium made --by WORDS -- PLACE SAID`";
+
+/// What `--by` given no words it could take ends on: the call that
+/// says words of any kind.
+const BY_TOOK_NO_WORDS: &str = "--by was given no words it could take, so no node is asked: \
+                                words that open with a dash are joined to it by an equals sign, \
+                                `mycelium made --by=WORDS -- PLACE SAID`";
+
+/// The flags of mycelium's that take the word after them, which is
+/// then no command's name.
+const TAKE_THE_NEXT_WORD: [&str; 2] = ["--realm", "--socket"];
+
+/// Whether `words`, a command line that asked this command's help,
+/// holds a word of the command's beside the flag that asked it: any
+/// word after the command's name but one help flag alone.
+fn helped_beside_a_word(words: &[String]) -> bool {
+    let mut before = "";
+    let mut words = words.iter().skip(1);
+    for word in words.by_ref() {
+        if word == "made" && !TAKE_THE_NEXT_WORD.contains(&before) {
+            break;
+        }
+        before = word;
+    }
+    match (words.next(), words.next()) {
+        (None, _) => false,
+        (Some(only), None) => only != "-h" && only != "--help",
+        (Some(_), Some(_)) => true,
+    }
+}
+
+/// What clap's `error` ends as where this command says it in its own
+/// words, and nothing where clap's own stand: its help asked beside
+/// another word of its own, which printed and ended 0 a maker's
+/// program reads as its word said, and `--by` given no words it could
+/// take. Each ends as a call asked wrongly, in one line that ends on
+/// the call that works. Help is printed as ever where a help flag is
+/// the command's one word, or where it has none, as in `mycelium help
+/// made`.
+pub(super) fn no_call(error: &clap::Error) -> Option<ExitCode> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    let words = || -> Vec<String> {
+        std::env::args_os()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect()
+    };
+    let why = match error.kind() {
+        ErrorKind::DisplayHelp if error.render().to_string().contains(USAGE) => {
+            helped_beside_a_word(&words()).then_some(HELP_BESIDE_A_WORD)?
+        }
+        // clap says no usage with a value it wants, so the command
+        // is the one the line's words walk to.
+        ErrorKind::InvalidValue => {
+            let of_by = matches!(
+                error.get(ContextKind::InvalidArg),
+                Some(ContextValue::String(arg)) if arg == "--by <BY>"
+            );
+            let of_made = || {
+                super::reached(&words())
+                    .0
+                    .last()
+                    .is_some_and(|name| name == "made")
+            };
+            (of_by && of_made()).then_some(BY_TOOK_NO_WORDS)?
+        }
+        _ => return None,
+    };
+    let failure = Failure::new(Exit::Usage, why);
+    Some(super::ended(&failure, &Environment::here()))
+}
+
 /// What `mycelium made` is asked to say.
 #[derive(clap::Args)]
 pub(super) struct MadeAsked {
@@ -85,14 +160,16 @@ pub(super) struct MadeAsked {
     /// written after `--` with `--by` before it, as `mycelium made
     /// --by WORDS -- PLACE SAID`. Written bare, a place that is a
     /// flag of this command's or of mycelium's, a cluster of its
-    /// short letters or `--` is read as that flag, and one that
-    /// asks for help prints it and ends 0 with no node asked.
+    /// short letters or `--` is read as that flag and ends 64 with
+    /// no node asked.
     #[arg(allow_hyphen_values = true)]
     place: String,
     /// What it did to the machine there.
     #[arg(value_enum)]
     said: MadeWordAsked,
     /// Who or what did it: one line of at most 200 characters.
+    /// Words that open with a dash are joined to it by an equals
+    /// sign, as `--by=WORDS`.
     #[arg(long)]
     by: String,
     #[command(flatten)]
