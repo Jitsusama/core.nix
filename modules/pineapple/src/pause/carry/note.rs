@@ -148,16 +148,15 @@ impl Note {
     /// Lets go each machine noted as [`lacking`] the stop, to which
     /// no resume or end of it is owed, and answers each by name,
     /// with the realm it was found in where it was found in one, as
-    /// a give's line that names no words to type says the two
-    /// (`Reached::said`): the stop was asked of it there, or never
-    /// asked of it at all.
-    fn let_go_lacking(&mut self) -> Vec<String> {
+    /// a give is told of it: the stop was asked of it there, or
+    /// never asked of it at all.
+    fn let_go_lacking(&mut self) -> Vec<Reached> {
         let lacks = lacking();
         let noted = std::mem::take(&mut self.machines);
         let (gone, kept) = noted.into_iter().partition(|(_, holds)| *holds == lacks);
         self.machines = kept;
         let gone: Vec<(Reached, Value)> = gone;
-        gone.into_iter().map(|(one, _)| one.said()).collect()
+        gone.into_iter().map(|(one, _)| one).collect()
     }
 
     /// Reads each machine noted as [`lacking`] the stop that isn't
@@ -335,8 +334,11 @@ impl Carrier {
     /// lacks the stop is one that may hold it unless this daemon
     /// knows nothing was put there ([`Begun`]), and one that does
     /// lack it is owed no resume and no end, so where `gift` is one
-    /// it is let go unasked, with a line for the journal. Answers
-    /// whether the note changed.
+    /// it is let go unasked, with a line for the journal that says
+    /// it as a give's line that names no words to type says a
+    /// machine (`Reached::said`), and what the journal was told of
+    /// it failing to take the stop is forgotten
+    /// ([`Carrier::take_let_go`]). Answers whether the note changed.
     pub(super) fn vouched(&mut self, note: &mut Note, name: &str, gift: Gift) -> bool {
         let doubted = note.doubt(|machine| self.begun.unput(name, machine));
         if gift == Gift::Stop {
@@ -344,14 +346,18 @@ impl Carrier {
         }
         let gone = note.let_go_lacking();
         let what = gift.said();
-        self.aside.extend(gone.iter().map(|machine| {
-            format!(
-                "let {machine} go without {what} {}: nothing of the stop was ever put \
-                 there, by what this daemon saw since the stop began",
-                one_line(name, " ")
-            )
-        }));
-        doubted || !gone.is_empty()
+        let let_go = !gone.is_empty();
+        for machine in gone {
+            self.aside.push(let_go_line(&machine, what, name));
+            self.let_go.push((machine, name.to_owned()));
+        }
+        doubted || let_go
+    }
+
+    /// Each machine let go unasked since this was last asked, beside
+    /// the name its stop is kept under.
+    pub fn take_let_go(&mut self) -> Vec<(Reached, String)> {
+        std::mem::take(&mut self.let_go)
     }
 
     /// Each line told once aside from what a look gave, since this
@@ -361,6 +367,17 @@ impl Carrier {
     pub fn take_aside(&mut self) -> Vec<String> {
         std::mem::take(&mut self.aside)
     }
+}
+
+/// The journal's line of `machine` let go without `what`, a resume
+/// or an end, of the stop kept under `name`.
+fn let_go_line(machine: &Reached, what: &str, name: &str) -> String {
+    format!(
+        "let {} go without {what} {}: nothing of the stop was ever put there, by what \
+         this daemon saw since the stop began",
+        machine.said(),
+        one_line(name, " ")
+    )
 }
 
 /// What a machine is noted as holding where it is known to hold a
@@ -448,17 +465,34 @@ pub fn unreached(state: &Path, name: &str) -> Vec<String> {
 /// a machine given the stop since isn't named in it, and the next copy
 /// may say it was sent before the last.
 pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
+    let failed = format!(
+        "the state folder's {CARRIED}/ took no write, so it is kept in mind until that \
+         takes one, and a restart before then may leave a stop, a resume or an end \
+         ungiven, or a copy refused as sent before the last: {error}"
+    );
+    of_note(name, gift, Some(failed))
+}
+
+/// What a give answers once what was kept in mind of the stop kept
+/// under `name`, its note having taken no write, is noted as it
+/// stands: written, or forgotten with no machine left to name. It
+/// ends what [`unnoted`] began: the journal is told, and should the
+/// note take no write again within the hour, in the same words, that
+/// is told afresh.
+pub(super) fn noted_since(name: &str, gift: Gift) -> Carried {
+    of_note(name, gift, None)
+}
+
+/// What a give answers of the carrier's own note of the stop kept
+/// under `name`, which names no machine: why it took no write, or
+/// that it took one at last.
+fn of_note(name: &str, gift: Gift, failed: Option<String>) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: String::new(),
         realm: None,
         gift,
-        failed: Some(format!(
-            "couldn't note what was given under the state folder's {CARRIED}/, so it is \
-             kept in mind until that takes a write, and a restart before then may leave a \
-             stop, a resume or an end ungiven, or a copy refused as sent before the last: \
-             {error}"
-        )),
+        failed,
         by_hand: None,
         unnoted: true,
     }
@@ -473,8 +507,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, some_copy, unreached,
-        unread,
+        Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, let_go_line,
+        some_copy, unreached, unread,
     };
     use crate::pause::reach::Reached;
 
@@ -635,17 +669,24 @@ mod tests {
         };
 
         let gone = note.let_go_lacking();
+        let line = |one: &Reached| let_go_line(one, "the end of", "n");
+        let gone: Vec<String> = gone.iter().map(line).collect();
 
         let kept: Vec<&str> = note.machines.iter().map(|(one, _)| &*one.machine).collect();
         assert_eq!(
             (gone, kept),
             (
-                vec![
-                    "'my room' (in work)".to_owned(),
-                    "(not to the letter) 'room (in work)'".to_owned(),
-                    "'room (in work)'".to_owned(),
-                    "a machine with no usable name".to_owned()
-                ],
+                [
+                    "'my room' (in work)",
+                    "(not to the letter) 'room (in work)'",
+                    "'room (in work)'",
+                    "a machine with no usable name"
+                ]
+                .map(|said| format!(
+                    "let {said} go without the end of n: nothing of the stop was ever \
+                     put there, by what this daemon saw since the stop began"
+                ))
+                .to_vec(),
                 vec!["holds"]
             ),
             "each machine lacking the stop is let go and named in quotes where its \
