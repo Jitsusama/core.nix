@@ -39,6 +39,10 @@ if TYPE_CHECKING:
     from typing import Any
 
 USAGE = 64
+# How the watch ends where it ended itself, and the bytes of one machine's answers in a
+# pass past which it does.
+OVER = 70
+STOPS_PAST = 1 << 20
 # How a pass that lets a machine go ends where it would take a line with it.
 OWED = 75
 # How wide a help's lines may run, in cells, for a program that isn't on the terminal kit.
@@ -249,9 +253,10 @@ class Answered:
     reached: bool
     why: str | None
     logs: list[dict[str, str]]
-    # How many asks the pass made of it, and how many bytes they answered.
+    # How many asks the pass made of it, how many bytes they answered, and their seconds.
     asks: int = 0
     took: int = 0
+    seconds: float = 0.0
 
 
 @dataclass
@@ -370,7 +375,7 @@ class Realm:
         assert answer["schema"] == "necromass.gathered/1", answer
         return {
             one["machine"]: Answered(
-                one["reached"], one["why"], one["logs"], one["asks"], one["bytes"]
+                one["reached"], one["why"], one["logs"], one["asks"], one["bytes"], one["seconds"]
             )
             for one in answer["machines"]
         }
@@ -469,7 +474,10 @@ def no_log_crosses_and_what_a_pass_took_is_said(realm: Realm) -> None:
     start, _, took = count.partition(" written, ")
     assert start == "far-one  1 logs, 0 lines", count
     bytes_taken, _, asks = took.partition(" bytes taken in ")
+    asks, _, seconds = asks.partition(" and ")
     assert (asks, 0 < int(bytes_taken) < LISTING) == ("1 asks", True), count
+    assert re.fullmatch(r"\d+\.\d seconds", seconds), count
+    assert 0 < one.seconds < LONG, one
     # The script is a word of every run, and holds nothing that packs or sends a log.
     sent = (realm.root / "sent").read_text()
     carriers = [word for word in ("zstd", "cat ", "bytes", "lay") if word in sent]
@@ -897,7 +905,7 @@ def a_machine_with_no_necromass_is_asked_nothing_more(realm: Realm) -> None:
             # the other machine is that pass's alone.
             daily = watching.answered.line_with("far-one", "0 lines written")
             assert daily.startswith("far-two  1 logs, 0 lines written, "), daily
-            assert daily.endswith(" bytes taken in 1 asks"), daily
+            assert " bytes taken in 1 asks and " in daily, daily
             (far.home / "lists.says").unlink()
             wrote = watching.answered.line_with("far-one")
         assert wrote.startswith(f"wrote  {session(1)}  far-one  "), wrote
@@ -990,8 +998,15 @@ class Watched:
 
 @contextlib.contextmanager
 def watched(realm: Realm, *words: str) -> Iterator[Watched]:
-    """Run the gatherer's watch against a node's socket the test listens on, then end it."""
+    """Run the gatherer's watch against a node's socket the test listens on, then end it.
+
+    Held to no fewer seconds of a machine than a step here may take, unless these words
+    say how many, so a busy builder ends no watch that isn't meant to end.
+    """
     path = realm.root / "node.sock"
+    path.unlink(missing_ok=True)
+    if not any(word.startswith("--stops-after") for word in words):
+        words = (*words, f"--stops-after={LONG}")
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(path))
         listener.listen()
@@ -1040,7 +1055,7 @@ def ends_told() -> list[dict[str, object]]:
     return [*heard, {"changed": [ended], "gone": [died]}]
 
 
-def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Realm) -> None:
+def the_watch_goes_on_past_a_pass_that_fails(realm: Realm) -> None:
     realm.machine("far-one").log(1, written=LONG_QUIET)
     # Where the machine's lines go there is a file, so none can be taken.
     (realm.root / "humus").mkdir()
@@ -1050,11 +1065,9 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
         # A pass that fails is said, and made again, by its own pace and not the dial's.
         for _ in ("as it starts", "again"):
             watching.said.line_with("x the humus couldn't be written")
-        # It watches the node all the same, and a node that refuses the watch is said.
-        refusal = {"code": "unknown-ask", "message": "no such ask"}
-        with watching.hears({"error": refusal}):
-            refused = watching.said.line_with("the node isn't watched")
-        assert refused == "the node isn't watched: the node refused the watch: unknown-ask"
+        # It watches the node all the same.
+        with watching.hears({"records": []}):
+            watching.said.line_with("the node is watched")
         assert watching.process.poll() is None, "the watch ended on a pass that failed"
         # Once what failed it is mended the pass is made whole.
         (realm.root / "humus/far-one").unlink()
@@ -1063,13 +1076,62 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
         assert watching.began == "a pass of every machine, again after one that failed"
 
 
+def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    ended = "x the watch ends itself, and gathers no more until it is started again"
+
+    def ends(watching: Watched, why: str) -> re.Match[str]:
+        """Hold a watch to having ended itself as its unit reads it, and give why it said."""
+        assert watching.said.line_with("x the watch") == ended
+        said = watching.said.line_with("")
+        found = re.fullmatch(why, said)
+        assert found, said
+        assert watching.process.wait(LONG) == OVER, watching.process.returncode
+        return found
+
+    # A machine whose asks took longer than a machine's may in one pass is asked no more,
+    # though it had a log to read: what it listed and what it kept were the two asks.
+    with watched(realm, "--stops-after=0") as watching:
+        seconds = r"took \d+\.\d seconds in 2 asks, past the 0 it may"
+        ends(watching, rf"  far-one's part of a pass {seconds}")
+    assert realm.asked_of("far-one") == ["lists", "about"], realm.asked_of("far-one")
+    assert realm.humus("far-one") == []
+    # One whose answers came to more than a machine's may has its part said, and then why.
+    junk = ["x" * 400] * (STOPS_PAST // 400 + 8)
+    far.says("lists", *junk, *far.lists(), "end")
+    with watched(realm) as watching:
+        part = watching.answered.line_with("far-one")
+        assert part.startswith("far-one  0 logs, 0 lines written, "), part
+        answered = rf"answered (\d+) bytes in 1 asks, past the {STOPS_PAST} it may"
+        took = ends(watching, rf"  far-one's part of a pass {answered}")
+        assert f" {took.group(1)} bytes taken in 1 asks and " in part, part
+        assert int(took.group(1)) > STOPS_PAST, took.group(1)
+    (far.home / "lists.says").unlink()
+    # A run a machine's node refused ends it too, in the node's words; a pass asked for
+    # says that machine out of reach for it, and is done.
+    refused = "mycelium: far-one refused the run: its disk is full"
+    (far.home / "complaint").write_text(f"{refused}\n")
+    once = realm.gather()["far-one"]
+    assert (once.reached, once.why) == (False, refused), once
+    with watched(realm) as watching:
+        ends(watching, re.escape(f"  a run asked of far-one was refused: {refused}"))
+    (far.home / "complaint").unlink()
+    # And so does a node that refuses the watch, after the pass it began with.
+    with watched(realm, "--json") as watching:
+        [whole] = watching.passed()
+        assert fates(whole) == {session(1): "wrote"}, whole
+        refusal = {"code": "unknown-ask", "message": "no such ask"}
+        with watching.hears({"error": refusal}):
+            ends(watching, re.escape("  the node refused the watch: unknown-ask"))
+
+
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
     # One machine out of reach is said as itself, and is no pass that reached none.
     realm.machine("far-one", reached=False)
     with watched(realm, "--json", f"--daily-after={SOON}") as watching:
         assert [one["reached"] for one in watching.passed()] == [False]
     assert "x none of the" not in watching.said.rest(), "one machine was said as a pass of none"
-    (realm.root / "node.sock").unlink()
     realm.machine("far-two", reached=False)
     none = "x none of the 2 machines this one made was reached"
     with watched(realm, "--json", f"--daily-after={SOON}") as watching:
@@ -1191,9 +1253,10 @@ def machines_are_asked_one_at_a_time_a_pause_apart(realm: Realm) -> None:
     for name, number in (("far-one", 1), ("far-two", 2), ("far-three", 3)):
         realm.machine(name).log(number, written=LONG_QUIET)
     began = time.monotonic()
-    became = realm.became(f"--pause={PAUSE}")
+    passed = realm.gather(f"--pause={PAUSE}")
     took = time.monotonic() - began
-    assert set(became.values()) == {"wrote"}, became
+    became = {log["did"] for one in passed.values() for log in one.logs}
+    assert became == {"wrote"}, passed
     # Each is asked what it holds, and then each has its logs read: never two together,
     # and a pause between one machine and the next, five in all.
     ran = (realm.root / "ran").read_text().splitlines()
@@ -1202,6 +1265,9 @@ def machines_are_asked_one_at_a_time_a_pause_apart(realm: Realm) -> None:
     machines = ["far-one", "far-three", "far-two"]
     assert turns == [*machines, *machines], ran
     assert took >= 5 * PAUSE, f"three machines were asked twice each in {took} seconds"
+    # What each machine's asks took is counted, and no pause among it.
+    asking = sum(one.seconds for one in passed.values())
+    assert 0 < asking <= took - 5 * PAUSE, f"{asking} seconds of asks in a pass of {took}"
     # One machine alone waits on nothing: a pause twice as long as a run here may take
     # would end this one unanswered. And a pause is never less than none.
     alone = realm.gather(f"--pause={2 * LONG}", "far-one")
@@ -1232,7 +1298,7 @@ def the_watch_says_each_machine_as_it_is_done(realm: Realm) -> None:
         counted = watching.answered.line_with("far-one")
         start, _, took = counted.partition(" written, ")
         assert start == "far-one  1 logs, 1 lines", counted
-        assert took.endswith(" bytes taken in 3 asks"), counted
+        assert " bytes taken in 3 asks and " in took, counted
         second = watching.answered.line_with("far-two")
     assert second.startswith("far-two  0 logs, 0 lines"), second
 
@@ -1557,7 +1623,8 @@ def main() -> None:
         a_line_is_taken_only_as_the_line_it_was_asked_for,
         a_machine_with_no_necromass_is_asked_nothing_more,
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
-        the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses,
+        the_watch_goes_on_past_a_pass_that_fails,
+        the_watch_ends_itself_at_what_it_is_held_to,
         a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,
