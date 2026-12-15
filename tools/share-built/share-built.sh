@@ -23,8 +23,11 @@
 # lacks, as a keeper does for the newest main, whose builds make what
 # lies beneath them. It then runs PUSH with, as its last words, each of
 # their outputs this store built itself and hasn't handed on before, a
-# few at once, leaving out one past 256 MiB, which a system's image or
-# closure is and a package isn't.
+# few at once. Two kinds are left out: a download, which a derivation
+# naming the hash of what it makes is, since it lies where it was fetched
+# from and one fetched with a credential stays with the machine that
+# holds the credential; and an output of more than 256 MiB of its own,
+# which a disk image or a folder of dependencies is and a package isn't.
 #
 # It ends 0 whatever PUSH or the store does, and says one line of what
 # was handed on or why nothing was, and how many it left out for their
@@ -83,6 +86,10 @@ for bound in "$within" "$builds_within" "$at_once" "$largest"; do
   [[ $bound =~ ^[1-9][0-9]*$ ]] ||
     usage "takes whole numbers above 0 as its SHARE_BUILT_ bounds, not $bound"
 done
+# Nine digits of MiB are what the shell's sums hold as bytes many times
+# over, and more than any store.
+[ "${#largest}" -le 9 ] ||
+  usage "takes a largest size of nine digits of MiB at most, not $largest"
 
 # One line, and the end: nothing here fails its caller, a step of its
 # own that fails among it.
@@ -94,10 +101,11 @@ trap 'said "handed on nothing: a step of its own ended $? at line $LINENO"' ERR
 
 # Asks the store of the paths on its standard input, a line each, with
 # the words given. A store that never answers is left after a minute,
-# where the longest ask, of what some 1200 derivations build on, took
-# 3.2 s on 13 December.
+# however many times xargs runs the words for a list too long for one,
+# where the longest ask, of all that lies beneath some 1600 checks, took
+# under 11 s with every other on 15 December.
 asked() {
-  sed '/^$/d' | xargs -r -d '\n' timeout --kill-after=10 60 "$@"
+  sed '/^$/d' | timeout --kill-after=10 60 xargs -r -d '\n' "$@"
 }
 
 home=${HOME:-}
@@ -134,13 +142,15 @@ named=$(
 # for them all, where asking each who refers to it took 90 ms apiece.
 referred=$(asked nix-store --query --references <<< "$named")
 inputs=$(grep '\.drv$' <<< "$referred" | sort -u || true)
-beneath=$(asked nix-store --query --requisites <<< "$inputs" | grep '\.drv$' | sort -u || true)
+rested_on=$(asked nix-store --query --requisites <<< "$inputs")
+beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
 [ -n "$beneath" ] ||
   said "handed on nothing: none of the derivations $short's record names builds on another"
 
-# A keeper builds those of them the record names, whose builds make
-# what lies beneath them as they go: one beneath that no named one
-# reaches is a named one's own, which is no input of a later gate.
+# A keeper builds those of them the record names, as it did before
+# this took what lies beneath: their builds make what they rest on.
+# What only a check nothing builds on rests on, no keeper builds, and
+# the gate that builds it hands it on.
 built_on=$(grep -xFf <(printf '%s\n' "$named") <<< "$beneath" || true)
 if [ -n "$build" ] && [ -n "$built_on" ]; then
   # A keeper builds the newest main alone, so a build is given half an
@@ -153,17 +163,34 @@ if [ -n "$build" ] && [ -n "$built_on" ]; then
       "$short" "$?" >&2
 fi
 
+# A download is left out: its derivation opens with the one output it
+# makes and, third of that output's words, the kind of hash it names,
+# which is empty for all a build makes. Nix marks a download this store
+# made as built here like any build, so that mark can't tell them. One
+# that can't be read is left out with them.
+download='^Derive\(\[\("[^"]*","[^"]*","[^"]+"'
+made=$(
+  while IFS= read -r derivation; do
+    opening=''
+    if [ ! -r "$derivation" ]; then continue; fi
+    IFS= read -r -n 600 opening < "$derivation" || true
+    if [[ ! $opening =~ $download ]]; then printf '%s\n' "$derivation"; fi
+  done <<< "$beneath"
+)
+
 # Their outputs the store holds, and of those the ones it built itself:
 # what it fetched lies where it was fetched from already. Nix says each
 # path, its bytes, and then how it is signed.
-outputs=$(asked nix-store --query --outputs <<< "$beneath" | sort -u)
+outputs=$(asked nix-store --query --outputs <<< "$made" | sort -u)
 lacked=$(asked nix-store --check-validity --print-invalid -- <<< "$outputs")
 held=$(grep -vxFf <(printf '%s\n' "$lacked") <<< "$outputs" || true)
 sized=$(asked nix path-info --size --sigs <<< "$held" |
   awk '{ for (word = 3; word <= NF; word++) if ($word == "ultimate") print $2, $1 }')
-# One past the largest size is left out and counted: the checks build on
-# a whole system's closure and on disk images too, which no gate fetches
-# and which would fill the place other machines fetch from.
+# One past the largest size, by its own bytes, is left out and counted:
+# the checks build on disk images and whole folders of dependencies,
+# which no gate fetches and which would fill the place other machines
+# fetch from. A PUSH that carries what an output refers to carries such
+# a one all the same where one handed on refers to it.
 most=$((largest * 1024 * 1024))
 built=$(awk -v most="$most" '$1 <= most { print $2 }' <<< "$sized")
 over=$(awk -v most="$most" '$1 > most' <<< "$sized" | wc -l)
