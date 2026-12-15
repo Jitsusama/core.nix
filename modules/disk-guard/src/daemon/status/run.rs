@@ -313,11 +313,21 @@ mod tests {
     // A plain line of a run under eight beats old puts its next
     // warning off two beats that find the step out, and no
     // further: put off longer, a step that then stayed out was
-    // first warned of minutes on. A plain line of a run eight
-    // beats old or more puts none off: the beat after it that
-    // makes five of eight is warned of at once.
+    // first warned of minutes on. One at a run's sixth beat
+    // does as one at its fourth: left to the warning before it,
+    // the beat after was warned of, half a minute behind a plain
+    // line. A plain line of a run nine beats old puts none off,
+    // the beat after it that makes five of eight warned of at
+    // once; one at its eighth can't show either way, since the
+    // ninth beat drops the run's first, which found the step out.
     #[test]
     fn a_young_runs_plain_line_puts_its_next_warning_off_two_beats_and_no_more() {
+        assert_eq!(
+            lines("OOIIIOOO"),
+            vec![(2, (2, 2)), (6, (3, 6)), (8, (5, 8))],
+            "a step out again behind a plain line at its run's sixth beat was \
+             warned of at the seventh, or not at the eighth as five of eight"
+        );
         assert_eq!(
             (lines("OIIOOO"), lines("OIIoIIooOO")),
             (
@@ -346,12 +356,16 @@ mod tests {
     fn a_runs_plain_gap_outlasts_a_quiet_stretch() {
         let pairs = format!("OO{}", "I".repeat(8)).repeat(9);
         let found = format!("{pairs}{}", "OI".repeat(40));
+        let behind: Vec<_> = lines(&found)
+            .into_iter()
+            .filter(|(beat, _)| *beat > 90)
+            .collect();
         assert_eq!(
-            lines(&found).last(),
-            Some(&(121, (4, 8))),
+            behind,
+            vec![(121, (4, 8))],
             "a step out at every other beat, behind pairs of beats whose plain \
-             lines had grown their gap to thirty-two, wasn't next said plainly \
-             at the sixteenth such beat, as four of the last eight"
+             lines had grown their gap to sixteen, wasn't said plainly at the \
+             sixteenth such beat alone, as four of the last eight"
         );
     }
 
