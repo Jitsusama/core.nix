@@ -15,6 +15,7 @@ mod beside;
 mod cells;
 mod elsewhere;
 mod far;
+mod glimpse;
 mod groups;
 mod hold;
 mod hyphae;
