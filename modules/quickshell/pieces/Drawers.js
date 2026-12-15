@@ -80,8 +80,10 @@ function disk(state, told) {
     if (!worst) {
         return null;
     }
-    // A disk no guard measures (`unmeasured`) is held as last measured, so
-    // when it is full and how fast it fills are said of no one's figures.
+    // A disk no guard measures (`unmeasured`) is held as last measured, or
+    // was left by a guard gone quiet, so when it is full and how fast it
+    // fills are said of no one's figures; its sentence is the piece's to
+    // choose (`says`), a quiet guard's being from while it measured.
     const known = state.unmeasured !== true;
     const left = known && typeof worst.full_at === "number" ? worst.full_at - told.now : 0;
     const filling = known ? Number(worst.fill_per_hour) || 0 : 0;
@@ -113,7 +115,7 @@ function disk(state, told) {
                 time: told.time(cleared.at)
             }) : "")
         ]),
-        body: String(worst.says ?? "")
+        body: String(state.says ?? worst.says ?? "")
     };
 }
 

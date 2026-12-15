@@ -211,9 +211,11 @@ function unmeasuredUnseen(dark, words, now, leads) {
 }
 
 // What the Disks place holds of `disk` where no guard measures it, or
-// null of one some guard does: the room it last had (`free`) and how
-// long ago in seconds (`lasted`), null where no status says since
-// when. `told` is how the piece reads the guards: `dark`, the disks
+// null of one some guard does: how long ago, in seconds, it had the
+// room its entry says (`lasted`), null where nobody knows: no status
+// says since when, or the entry is a quiet guard's and the word
+// another's, whose figures and time are not this entry's. `told` is
+// how the piece reads the guards: `dark`, the disks
 // none measures, `words`, each guard's own word of a disk it can't
 // measure, and `now`. A disk is held so only once one word of it has
 // gone its minute, as the row says it (unmeasuredUnseen), so the place
@@ -221,7 +223,10 @@ function unmeasuredUnseen(dark, words, now, leads) {
 function heldOf(disk, told) {
     const held = unmeasuredUnseen(told.dark.filter(one => one.path === disk.path), told.words,
         told.now, () => false);
-    return held === null ? null : { free: held.free, lasted: unmeasuredFor(held, told.now) };
+    if (held === null) {
+        return null;
+    }
+    return { lasted: unmeasured(disk) ? unmeasuredFor(held, told.now) : null };
 }
 
 // A disk's room as the Disks place says it beside the disk: `room`

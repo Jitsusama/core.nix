@@ -336,14 +336,14 @@ Provider {
         return fact && fact.piece && fact.piece.present ? fact.piece : null;
     }
 
-    // A guard's new word, its stopping as its heartbeat's deadline passes
-    // and what an act on a holder told are said at once while shown, as
-    // nothing the daemon serves moves with them.
+    // A guard's new word or the minute's turn (both move the piece's `wall`),
+    // its stopping as its heartbeat's deadline passes and what an act on a
+    // holder told are said at once while shown: no served row moves then.
     Connections {
         target: provider.guard
         ignoreUnknownSignals: true
 
-        function onSaidChanged() {
+        function onWallChanged() {
             if (provider.shown)
                 provider.answered();
         }
@@ -594,7 +594,7 @@ Provider {
             key: `machine:disk:${disk.path}`,
             side: guard.sideOf(disk, doing),
             drawer: { title: fields.name, facts: facts.filter(fact => fact !== null),
-                body: disk.says ?? "" }
+                body: guard.saysOf(disk) }
         }, fields));
     }
 
