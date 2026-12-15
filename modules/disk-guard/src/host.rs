@@ -631,7 +631,9 @@ impl Reclaimer for Reclaim<'_> {
         }
         // A pass can come hours after its survey, and a carry meanwhile.
         if matches!(action, Action::Scratch { .. }) && crate::carried::holds(action.root()) {
-            return Outcome::Kept("a carry took a session of its quest elsewhere".to_owned());
+            let why =
+                "a carry took a session of its quest elsewhere, or its handover can't be read";
+            return Outcome::Kept(why.to_owned());
         }
         let root_path = action.root();
         let root = match Dir::open(root_path) {

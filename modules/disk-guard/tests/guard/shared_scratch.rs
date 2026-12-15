@@ -550,32 +550,23 @@ fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
     home.further_ledger(ended, r#"{"files":{},"scratch":["staging"]}"#);
     home.ledger(torn, "{");
     home.further_ledger(torn_over, "{");
-    let [
-        lab_kept,
-        over_kept,
-        torn_lab_kept,
-        torn_whole_kept,
-        runs_gone,
-        own_gone,
-    ] = crate::host::outcomes(&offers, [&lab, &over, &torn_lab, &torn_whole, &runs, &own]);
+    let [of_lab, of_over, of_torn_lab, of_torn_whole, of_runs, of_own] =
+        crate::host::outcomes(&offers, [&lab, &over, &torn_lab, &torn_whole, &runs, &own]);
     let shared = Outcome::Kept("its ledgers share it now or can't be read".to_owned());
-    assert_eq!(lab_kept, shared, "a folder shared since was taken");
-    assert_eq!(over_kept, shared, "a workspace sharing since was taken");
+    assert_eq!(of_lab, shared, "a folder shared since was taken");
+    assert_eq!(of_over, shared, "a workspace sharing since was taken");
+    assert_eq!(of_torn_lab, shared, "a folder whose ledger tore was taken");
     assert_eq!(
-        torn_lab_kept, shared,
-        "a folder whose ledger tore was taken"
-    );
-    assert_eq!(
-        torn_whole_kept, shared,
+        of_torn_whole, shared,
         "a workspace whose ledger tore was taken"
     );
     assert_eq!(
-        runs_gone,
+        of_runs,
         Outcome::Reclaimed,
         "a folder its ledger doesn't name stayed"
     );
     assert_eq!(
-        own_gone,
+        of_own,
         Outcome::Reclaimed,
         "a workspace sharing nothing stayed"
     );

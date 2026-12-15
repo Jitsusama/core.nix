@@ -21,13 +21,7 @@ pub(crate) fn outcomes<const N: usize>(offers: &[Offer], paths: [&Path; N]) -> [
     let proc = tempfile::tempdir().unwrap();
     let mut scan = empty_scan(proc.path());
     let mut reclaim = Reclaim::new(offers, &mut scan);
-    paths.map(|path| {
-        let offer = offers
-            .iter()
-            .find(|offer| offer.candidate.path == path)
-            .unwrap_or_else(|| panic!("{} wasn't offered", path.display()));
-        reclaim.reclaim(&offer.candidate)
-    })
+    paths.map(|path| reclaim.reclaim(&crate::survey::find(offers, path).candidate))
 }
 
 /// A readable process sitting in `cwd`, in a fake `/proc`.
