@@ -14888,6 +14888,9 @@ Scope {
             priming = true;
             primedWhole = !screenShared();
             primeOver.restart();
+            // Asked for, since a card the places left drawn changes
+            // nothing by priming that would bring a frame by itself.
+            card.Window.window?.update();
         } else {
             primeEnd("with the pass, home not drawn");
         }
@@ -17853,6 +17856,10 @@ Scope {
             enabled: root.priming
 
             function onFrameSwapped() {
+                // A frame between two places' drawings is neither's: the
+                // card stays drawn there, and each turn counts its own.
+                if (!root.warmDrawing && !root.warmingDone)
+                    return;
                 root.primedFrames += 1;
                 if (root.primedFrames < 2) {
                     card.Window.window.update();
