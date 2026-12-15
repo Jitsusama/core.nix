@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use mycelium::wire::{MadeSaid, MadeWord, Request, Response};
 
-use super::{Client, Environment, Exit, Failure, Lines};
+use super::{Client, Exit, Lines};
 
 /// How long the connect to the node is given. What is left of it
 /// once connected is what the word is written in and, again, what
@@ -118,9 +118,10 @@ fn helped_beside_a_word(words: &[String]) -> bool {
 /// another word of its own, which printed and ended 0 a maker's
 /// program reads as its word said, and `--by` given no words it could
 /// take. Each ends as a call asked wrongly, in one line that ends on
-/// the call that works. Help is printed as ever where a help flag is
-/// the command's one word, or where it has none, as in `mycelium help
-/// made`.
+/// the call that works, written whole however narrow the terminal:
+/// a call broken over two lines copies as none. Help is printed as
+/// ever where a help flag is the command's one word, or where it has
+/// none, as in `mycelium help made`.
 pub(super) fn no_call(error: &clap::Error) -> Option<ExitCode> {
     use clap::error::{ContextKind, ContextValue, ErrorKind};
     let words = || -> Vec<String> {
@@ -149,8 +150,8 @@ pub(super) fn no_call(error: &clap::Error) -> Option<ExitCode> {
         }
         _ => return None,
     };
-    let failure = Failure::new(Exit::Usage, why);
-    Some(super::ended(&failure, &Environment::here()))
+    tell!("mycelium: {why}");
+    Some(ExitCode::from(Exit::Usage.code()))
 }
 
 /// What `mycelium made` is asked to say.
