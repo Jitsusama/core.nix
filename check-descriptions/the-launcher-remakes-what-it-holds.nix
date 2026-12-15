@@ -5,5 +5,9 @@
   never past a dialog's own collection, which is kept with its rows gone; and, as Held.js
   answers over histories given it, every place through the spent step goes from the way back,
   Ctrl+I, Ctrl+T and Tab, which forget where it landed, and an answer saying a new figure is
-  still the same place
+  still the same place; and a row handed over made anew, its source's thing saying something
+  new beside it, takes the place of the one each step lists by its key, the rows beside it
+  and the steps that list none staying the ones they were; and a row whose Return does an
+  act its step lacks is named for it, but for a door, whose Return is the door going through
+  and says so
 ''

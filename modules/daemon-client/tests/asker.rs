@@ -115,6 +115,22 @@ fn runs(process: u32) -> bool {
 }
 
 #[test]
+fn a_session_s_names_are_read_by_entries_and_never_out_of_a_value() {
+    let set = "HOME=/home/joel\0SUBAGENT_RUN_ID=7\0PI_BASH_CALL=1\0";
+    let read = marks(set);
+    assert_eq!(
+        read,
+        ["PI_BASH_CALL", "SUBAGENT_RUN_ID"],
+        "what {set:?} sets"
+    );
+    // A value that holds a line break sets no name of its own, and
+    // a name that only ends as one of theirs is none of them.
+    let within = "NOTE=first\nPI_BASH_CALL=1\0MY_PI_BASH_CALL=1\0";
+    let read = marks(within);
+    assert!(read.is_empty(), "{within:?} was read as setting {read:?}");
+}
+
+#[test]
 fn an_asker_asks_what_its_case_hands_it_and_says_the_answer_back() {
     let socket = Asked::new("says");
     let mut asker = socket.by(&Whose::His);

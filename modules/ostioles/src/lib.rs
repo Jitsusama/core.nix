@@ -1,5 +1,6 @@
 //! The ostioles daemon's own logic, apart from its socket so its tests
-//! reach it: what a client asks ([`interface`]), the folder the windows'
+//! reach it: what its unit hands it ([`handed`]), what a client asks
+//! ([`interface`]), the folder the windows'
 //! sockets are in, heard as one is made or goes ([`folder`]), each
 //! window's own socket followed ([`follows`]) and tried again where its
 //! watch ended ([`tries`]), reached as a window's only where its own
@@ -24,6 +25,7 @@ pub use who_asked as caller;
 
 pub mod folder;
 pub mod follows;
+pub mod handed;
 pub mod held;
 pub mod interface;
 pub mod journal;

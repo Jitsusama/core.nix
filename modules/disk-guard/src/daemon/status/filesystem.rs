@@ -81,11 +81,13 @@ impl FilesystemStatus {
         // and what a beat set aside of its fill is said again: left
         // out, one failed beat took a filling disk's forecasts for
         // the rest of a pass. Not of a disk of another size, which is
-        // another disk answering there, nor after longer than the
-        // fill is taken over, of which it then says nothing.
+        // another disk answering there, nor longer after it was
+        // worked out than the fill is taken over, of which it then
+        // says nothing: counted from the failure, a step's, as old
+        // as its last read, was said after a pass of any length.
         let (size, said) = (self.total, self.unmeasured.take());
-        let holds = |said: &Unmeasured| space.total == size && now - said.since <= Fill::TREND;
-        if let Some(aside) = said.filter(holds).and_then(|said| said.aside) {
+        let holds = |aside: &Aside| space.total == size && now - aside.made <= Fill::TREND;
+        if let Some(aside) = said.and_then(|said| said.aside).filter(holds) {
             self.forecast = aside.next_at.map(|at| at - now).filter(|left| *left > 0.0);
             self.fill_per_hour = aside.fill_per_hour;
             (self.full_at, self.floor_at) = (aside.full_at, aside.floor_at);
@@ -146,6 +148,7 @@ impl FilesystemStatus {
             next_at: self.forecast.map(|left| now + left),
             full_at: self.full_at,
             floor_at: self.floor_at,
+            made: now,
         }
     }
 
@@ -180,8 +183,9 @@ impl FilesystemStatus {
                 } else if self.read.after(beat.began) {
                     // This one's read ended the outage the beats found
                     // first, and of the next they hold the last failure.
+                    // Its forecast is counted from its own read.
                     (beat.since, beat.began) = (beat.last.wall, beat.last);
-                    beat.aside = Some(self.ahead_at(now));
+                    beat.aside = Some(self.ahead_at(self.read.wall));
                 }
                 self.last_seen(beat);
             }
@@ -195,6 +199,15 @@ impl FilesystemStatus {
             }
             (Some(mut mine), beat) => {
                 if newer {
+                    // What this step set aside is of the room it
+                    // read: nothing of a disk of another size, and
+                    // its next band nothing of a row a beat has
+                    // since read into another.
+                    let (same, stays) = (beaten.total == self.total, beaten.band == self.band);
+                    mine.aside = mine.aside.take().filter(|_| same);
+                    if let Some(aside) = mine.aside.as_mut().filter(|_| !stays) {
+                        aside.next_at = None;
+                    }
                     self.takes_room(beaten);
                 }
                 // A read between two failures ends the first's outage.
@@ -227,7 +240,7 @@ impl FilesystemStatus {
             (None, _) => {}
         }
         self.waiting = held_off(self.held, self.band);
-        self.says = crate::words::filesystem(&self.told(now), home);
+        self.says = crate::words::filesystem(&self.written(now), home);
         self.unmeasured.is_some() != beaten.unmeasured.is_some()
     }
 
@@ -261,6 +274,15 @@ impl FilesystemStatus {
         self.unmeasured = Some(unmeasured);
         (self.forecast, self.fill_per_hour) = (None, None);
         (self.full_at, self.floor_at) = (None, None);
+    }
+
+    /// The room it's told from as a step that began at `now` writes
+    /// it: at the later of then and the measure that read its room,
+    /// which its times are counted from. Told from `now` alone, a
+    /// disk its pass just left was said to fill a pass's length
+    /// later than its own `full_at`.
+    pub(in crate::daemon) fn written(&self, now: f64) -> crate::words::Room<'_> {
+        self.told(now.max(self.read.wall))
     }
 
     /// The room it's told from at `now`: until Nix's floor while it's

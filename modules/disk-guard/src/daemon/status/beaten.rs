@@ -1,5 +1,5 @@
 //! The status the beats keep between a step's writes, what their
-//! measures and a pass's own are told to it, and the disk a beat is
+//! measures and a pass's own are told to it, and the disks a beat is
 //! out measuring.
 
 use super::super::unmeasured::{Missing, Moment, Unmeasured};
@@ -14,12 +14,12 @@ use std::sync::{Mutex, PoisonError};
 /// The status a step last wrote, none until this guard has written
 /// one, which each beat writes again fresh; what those beats
 /// couldn't measure since, for the next step's write to tell; and
-/// the disk one of them is out measuring.
+/// each disk one of them is out measuring.
 #[derive(Default)]
 pub(in crate::daemon) struct Beaten {
     pub(in crate::daemon) status: Option<Status>,
     pub(in crate::daemon) missed: Missing,
-    out: Option<Out>,
+    out: Vec<Out>,
 }
 
 /// What a beat needs beside the status to take a measure: the
@@ -30,11 +30,11 @@ type Judged<'a> = (&'a crate::config::Bands, Option<&'a Path>);
 type Found<'a> = (&'a io::Result<Space>, Moment);
 
 /// The disk at `path` a beat asked at `since` and hasn't heard of,
-/// and whether a beat made since has said so.
-struct Out {
+/// and how many beats made since have found it so.
+pub(super) struct Out {
     path: PathBuf,
     since: f64,
-    said: bool,
+    found: u32,
 }
 
 impl Out {
@@ -42,29 +42,31 @@ impl Out {
         Out {
             path: path.to_owned(),
             since,
-            said: false,
+            found: 0,
         }
     }
 
-    /// What the first beat to find it out at `now` says of it: said
-    /// by none, a guard whose beats measure nothing for as long as
-    /// one disk doesn't answer had no line naming the disk.
+    /// What a beat that finds it out at `now` says of it: the second
+    /// to, and no other. Said by none, a guard whose beats don't
+    /// measure a disk for as long as it doesn't answer had no line
+    /// naming it; said by the first, two beats that met for an
+    /// instant warned of a disk that answers. By how many found it
+    /// and not by how long it is out, so a beat apart at the least.
     fn unanswered(&mut self, now: f64) -> Option<String> {
-        if std::mem::replace(&mut self.said, true) {
-            return None;
-        }
+        self.found = self.found.saturating_add(1);
         let (path, lasted) = (self.path.display(), span(now - self.since));
-        Some(format!(
-            "{WARNING_LEVEL}disk-guard: measuring {path}: unanswered for {lasted}; until \
-             it answers no beat measures a disk"
-        ))
+        (self.found == 2).then(|| {
+            format!(
+                "{WARNING_LEVEL}disk-guard: {path} hasn't answered a measure for \
+                 {lasted}; until it does no beat measures it"
+            )
+        })
     }
 
     /// What is said as it answers at `now`, where it was said out.
     fn answered(self, now: f64) -> Option<String> {
         let (path, lasted) = (self.path.display(), span(now - self.since));
-        self.said
-            .then(|| format!("disk-guard: measuring {path}: answered after {lasted}"))
+        (self.found >= 2).then(|| format!("disk-guard: {path} answered its measure after {lasted}"))
     }
 }
 
@@ -83,39 +85,48 @@ impl Status {
 }
 
 impl Beaten {
-    /// Begins a beat at `now`: stamps the status, and answers each
-    /// disk it says for the beat to measure with the status let go,
-    /// the first held as out. Where another beat's measure is out
-    /// still it answers none, since a second asked of a disk that
-    /// won't answer holds its thread as well, a pass's own among
-    /// them; and with none, the line to say of it, once.
-    pub(super) fn asks(&mut self, now: f64) -> (Vec<PathBuf>, Option<String>) {
-        let mut asked = Vec::new();
-        if let Some(status) = self.status.as_mut() {
-            status.beats(now);
-            let disks = status.filesystems.iter();
-            asked.extend(disks.map(|disk| disk.path.clone()));
+    /// The disks the status says for a beat at `now` to measure,
+    /// each with the status let go, and what is to be said of those
+    /// it leaves: one another beat's measure is out on still isn't
+    /// asked again, since a second asked of a disk that won't
+    /// answer holds its thread as well, a pass's own among them.
+    /// The others are measured all the same, or one disk that won't
+    /// answer left every disk's room as old as its going out.
+    pub(super) fn asks(&mut self, now: f64) -> (Vec<PathBuf>, Vec<String>) {
+        let Beaten { status, out, .. } = self;
+        let (mut asked, mut said) = (Vec::new(), Vec::new());
+        for disk in status.iter().flat_map(|status| &status.filesystems) {
+            match out.iter_mut().find(|out| out.path == disk.path) {
+                Some(out) => said.extend(out.unanswered(now)),
+                None => asked.push(disk.path.clone()),
+            }
         }
-        if let Some(out) = self.out.as_mut() {
-            return (Vec::new(), out.unanswered(now));
+        (asked, said)
+    }
+
+    /// Holds the disk at `path` as out from `now`, and answers
+    /// whether the beat is to measure it: not where another's
+    /// measure of it went out since this one asked.
+    pub(super) fn begins(&mut self, path: &Path, now: f64) -> bool {
+        let out = self.out.iter().any(|out| out.path == path);
+        if !out {
+            self.out.push(Out::asked(path, now));
         }
-        self.out = asked.first().map(|path| Out::asked(path, now));
-        (asked, None)
+        !out
+    }
+
+    /// Holds the disk at `path` as out no longer, its measure having
+    /// answered or unwound.
+    pub(super) fn returned(&mut self, path: &Path) -> Option<Out> {
+        let nth = self.out.iter().position(|out| out.path == path)?;
+        Some(self.out.swap_remove(nth))
     }
 
     /// Takes what the beat's measure of the disk at `path` found,
-    /// holds `next` as the one out after it, and answers what is
-    /// said of a measure that was said out.
-    pub(super) fn answered(
-        &mut self,
-        path: &Path,
-        found: Found,
-        next: Option<&PathBuf>,
-        judged: Judged,
-    ) -> Option<String> {
+    /// and answers what is said of a measure that was said out.
+    pub(super) fn answered(&mut self, path: &Path, found: Found, judged: Judged) -> Option<String> {
         let (_, at) = found;
-        let said = self.out.take().and_then(|out| out.answered(at.wall));
-        self.out = next.map(|path| Out::asked(path, at.wall));
+        let said = self.returned(path).and_then(|out| out.answered(at.wall));
         self.told(path, found, judged);
         said
     }
@@ -151,9 +162,10 @@ impl Beaten {
 /// Takes a measure of the disk `filesystem` says, as every beat's
 /// is taken: it is said measured or unmeasured from then, and a
 /// failure is kept for the next step's write to tell. One that finds
-/// a newer word of the disk says nothing: asked with the status let
-/// go, its answer can come after a pass's own measure was told or a
-/// step wrote.
+/// a newer word of the disk says nothing: a measure is numbered as
+/// it returns and taken with the status had again, and a pass's own
+/// measure or a step's write may be told between the two. However
+/// long it was out, its answer is the newest word as it returns.
 fn takes(
     missed: &mut Missing,
     filesystem: &mut FilesystemStatus,
@@ -175,38 +187,140 @@ fn takes(
 mod tests {
     use super::super::weighed::row;
     use super::{Out, takes};
-    use crate::band::Space;
+    use crate::band::{Band, Space};
     use crate::config::Bands;
-    use crate::daemon::tests::at;
+    use crate::daemon::Guard;
+    use crate::daemon::tests::{at, watched_at};
     use crate::daemon::unmeasured::Missing;
     use crate::units::Size;
     use std::io;
-    use std::path::Path;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex};
 
-    // A guard whose beats measure nothing while one disk doesn't
-    // answer says which disk and for how long, at the first beat to
-    // find it so and not at each; and that it answered, only where
-    // it was said not to.
+    // A guard whose beats don't measure a disk while it doesn't
+    // answer says which disk and for how long, at the second beat to
+    // find it so and at no other; and that it answered, only where
+    // it was said not to: one beat that met another's measure for an
+    // instant says nothing, of the measure or of its answer.
     #[test]
-    fn a_measure_found_out_is_said_once_and_its_answer_after() {
+    fn a_measure_found_out_twice_is_said_once_and_its_answer_after() {
         let mut out = Out::asked(Path::new("/data"), 100.0);
         let said = [
+            out.unanswered(100.0),
             out.unanswered(112.0),
             out.unanswered(124.0),
             out.answered(130.0),
         ];
-        let unsaid = Out::asked(Path::new("/data"), 100.0).answered(130.0);
+        let mut met = Out::asked(Path::new("/data"), 100.0);
+        let unsaid = [met.unanswered(110.0), met.answered(130.0)];
         let warns = crate::WARNING_LEVEL;
         let unanswered = format!(
-            "{warns}disk-guard: measuring /data: unanswered for 12 s; until it answers no \
-             beat measures a disk"
+            "{warns}disk-guard: /data hasn't answered a measure for 12 s; until it does \
+             no beat measures it"
         );
-        let answered = "disk-guard: measuring /data: answered after 30 s".to_owned();
+        let answered = "disk-guard: /data answered its measure after 30 s".to_owned();
         assert_eq!(
             (said, unsaid),
-            ([Some(unanswered), None, Some(answered)], None),
-            "a measure found out isn't said once, as a warning with its disk and for how \
-             long, with its answer said after; or an answer is said of one never said out"
+            ([None, Some(unanswered), None, Some(answered)], [None, None]),
+            "a measure found out isn't said at the second beat to find it so and no \
+             other, as a warning with its disk and for how long, with its answer said \
+             after; or one beat that met it said it, or its answer"
+        );
+    }
+
+    /// A guard whose status says two disks, each with 50 of 100
+    /// bytes free, and the folder it keeps its files in.
+    fn of_two_disks() -> (tempfile::TempDir, Guard) {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = crate::daemon::tests::watching(home.path());
+        for (disk, path) in [(1, "/one"), (2, "/two")] {
+            let watched = watched_at(path, Band::Healthy, Some(room(50)));
+            guard.watched.insert(disk, watched);
+        }
+        let status = guard.status(0.0);
+        guard.beaten.lock().unwrap().status = Some(status);
+        (home, guard)
+    }
+
+    fn room(free: u64) -> Space {
+        let total = 100;
+        Space {
+            total,
+            free,
+            btrfs: None,
+        }
+    }
+
+    // One disk that won't answer keeps no beat from the others, nor
+    // the status from a step: a beat measures every disk the status
+    // says but one a measure is out on, each with the status let
+    // go, goes out on no disk another went out on, and measures
+    // that disk again once its measure has returned. Held through a
+    // measure, the status is found held here, where a step would
+    // wait behind it for as long as the disk doesn't answer.
+    #[test]
+    fn a_beat_measures_each_disk_no_measure_is_out_on_with_the_status_let_go() {
+        let (_home, mut guard) = of_two_disks();
+        let beaten = Arc::clone(&guard.beaten);
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let (held, asks) = (Arc::clone(&beaten), Arc::clone(&asked));
+        guard.measure_with(Arc::new(move |path| {
+            let let_go = held.try_lock().is_ok();
+            asks.lock().unwrap().push((path.to_owned(), let_go));
+            Ok(room(60))
+        }));
+        let read = || {
+            let status = beaten.lock().unwrap().status.clone().unwrap();
+            let rooms: Vec<_> = status.filesystems.iter().map(|row| row.free).collect();
+            (std::mem::take(&mut *asked.lock().unwrap()), rooms)
+        };
+        let out = Path::new("/one");
+        let began = [0.0, 1.0].map(|now| beaten.lock().unwrap().begins(out, now));
+        let mut beat = guard.beating();
+        beat();
+        let within = read();
+        beaten.lock().unwrap().returned(out);
+        beat();
+        let (one, two) = (PathBuf::from("/one"), PathBuf::from("/two"));
+        assert_eq!(
+            (began, within, read()),
+            (
+                [true, false],
+                (vec![(two.clone(), true)], vec![50, 60]),
+                (vec![(one, true), (two, true)], vec![60, 60]),
+            ),
+            "a beat went out on a disk another is out on, or didn't measure the other \
+             disk the status says, or held the status through a measure, or didn't \
+             measure the disk again once its measure had returned"
+        );
+    }
+
+    // A measure that unwinds returns no answer to take: left held
+    // as out, its disk was measured by no beat after it for as long
+    // as the guard ran.
+    #[test]
+    fn a_disk_whose_measure_unwound_is_measured_by_the_beat_after() {
+        let (_home, mut guard) = of_two_disks();
+        let asked = Arc::new(AtomicU32::new(0));
+        let asks = Arc::clone(&asked);
+        guard.measure_with(Arc::new(move |_| {
+            let nth = asks.fetch_add(1, Ordering::Relaxed);
+            assert!(
+                nth > 0,
+                "the first measure unwinds, as the case means it to"
+            );
+            Ok(room(60))
+        }));
+        let mut beat = guard.beating();
+        let unwound = catch_unwind(AssertUnwindSafe(&mut beat)).is_err();
+        beat();
+        assert_eq!(
+            (unwound, asked.load(Ordering::Relaxed)),
+            (true, 3),
+            "the first measure didn't unwind, or the beat after it didn't measure both \
+             disks, the one whose measure unwound among them"
         );
     }
 

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// The commit of the repository a machine's system was built from.
+/// The commit of core a machine's system was built from.
 /// It is the system's and not its node's: a machine's `revision` is
 /// the build of mycelium its node runs, which may be of another
 /// commit.
@@ -187,15 +187,62 @@ fn says_fault(line: &str) -> bool {
     super::says_by(&SAID, line)
 }
 
+/// The name `serde_json`'s own readers hand a word's text under, as
+/// its raw value asks for it: a reader that knows the name hands the
+/// text as it was written, and any other hands the word itself.
+const WRITTEN: &str = "$serde_json::private::RawValue";
+
+/// A word as a record's reader hands it: read from its text where
+/// the reader hands that, and taken as the value it is where the
+/// reader hands no text, as one that held the record whole first
+/// doesn't.
+struct Word;
+
+impl<'de> serde::de::Visitor<'de> for Word {
+    type Value = Option<serde_json::Value>;
+
+    fn expecting(&self, says: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        says.write_str("any word")
+    }
+
+    /// The word's text, which a reader that knows [`WRITTEN`] hands
+    /// as the one value of a map: none where it can't be read.
+    fn visit_map<A: serde::de::MapAccess<'de>>(
+        self,
+        mut handed: A,
+    ) -> Result<Self::Value, A::Error> {
+        let _: Option<serde::de::IgnoredAny> = handed.next_key()?;
+        let written: String = handed.next_value()?;
+        Ok(serde_json::from_str(&written).ok())
+    }
+
+    /// The word itself, from a reader that knows no such name.
+    fn visit_newtype_struct<D: serde::Deserializer<'de>>(
+        self,
+        said: D,
+    ) -> Result<Self::Value, D::Error> {
+        use serde::Deserialize as _;
+        serde_json::Value::deserialize(said).map(Some)
+    }
+}
+
 /// What another node said a machine's system was built from, or none
 /// where it names no commit whole: so a newer node's word costs its
-/// record only this, never the whole machine. A moment that counts no
-/// seconds is left out alone.
+/// record only this, never the whole machine. Where the record is
+/// read from text the word is taken as it was written and read
+/// apart, so one that can't be read at all, a number past any
+/// counted or a word nested deeper than is read, is none said too,
+/// its commit with it. Where a reader holds the record whole before
+/// it reads it, as an untagged enum's does, the word comes as the
+/// value that reader made of it: such a reader fails on a word that
+/// can't be read before this is asked, which nothing here mends. A
+/// moment that counts no seconds is left out alone.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BuiltFrom>, D::Error> {
-    use serde::Deserialize as _;
-    let said = serde_json::Value::deserialize(said)?;
+    let Some(said) = said.deserialize_newtype_struct(WRITTEN, Word)? else {
+        return Ok(None);
+    };
     let commit = said
         .get("commit")
         .and_then(serde_json::Value::as_str)

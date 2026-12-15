@@ -14,13 +14,16 @@
   answers the examples the page of what an ostiole answers keeps of it as they read; and a show
   of a cell asked of it goes to a window already on the cell, else to the one touched last, or to
   the one named, is said back as that window answered or refused it, is refused at once where its
-  address reads as none or no window is open, passes over a window that ended and a socket
-  another process listens on, tries no second window where the first took it and said nothing,
-  and waits one wait however many it tries; and a show asked by a process that carries what a
+  address reads as none or runs past sixty-four letters or no window is open, passes over a
+  window that ended, one that says it let the show go and a socket another process listens on,
+  tries no second window where the first took it and said nothing or hung up and listens on,
+  waits one wait however many it tries, and past sixteen passed on at once is refused at once
+  with no window asked; and a show asked by a process that carries what a
   pi session's command carries, or that such a command started, is refused with no window asked,
   in the words a window refuses it in and naming the process that carries it where that isn't
   the asker, while that process reads the windows as any program does, and the journal is told
   who asked each show that was passed on and which process was asked, and, once a minute for
-  each kind, each that was refused; and the page's examples of a show are answered as they read,
+  each kind, each that was refused, and once as it starts where the daemon itself carries a
+  session's name; and the page's examples of a show are answered as they read,
   each with the windows it says are open and at the time it says
 ''

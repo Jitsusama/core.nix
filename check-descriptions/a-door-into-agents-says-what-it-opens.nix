@@ -3,18 +3,26 @@
   (launcher/Doors.qml), run in Quickshell over a stand-in daemon serving the seam's own rows
   and one serving two repositories to Code itself: nothing is watched until a host is held;
   in Machine only Machines is watched, and Cells says this machine's row as Machines says it
-  and opens its page by the name the node calls it, a machine the node says holds no cell
-  having none; in Code only Networks and its fold of repositories at rest are watched, and a
+  and opens its page by the name the node calls it, among Machine's rows with no gap, a
+  machine the node says holds no cell having none; it is one row for as long as its name
+  stands, its list never made anew as its side moves, each new side written into it and
+  handed to the launcher as a row made anew to draw in its place; with nobody answering it
+  stands unread; in Code only Networks and its fold of repositories at rest are watched, and a
   repository's Cells says its network's row, one whose cells all rest how many they are and
   when it was last heard from, and a repository no cell works in has none; either door's
   side is its row's own items, what needs him in the ink that row says it in; Code lists the
-  door last inside its repository, after the repository's own rows; Return through one keeps
-  where it was pressed; Its Cell is second among a row's acts, opens that cell's page, and is
-  absent where no address is known; Code lists the repository he is in again only where its
-  door says something else than it was listed saying; a shut launcher watches nothing and
-  no door says a row it held; opened again, a repository's door an earlier answer found
+  door last inside its repository, after the repository's own rows, the one door however
+  often its rows are asked for; a network rests where its row says no tally of its cells,
+  whichever place served it; Return through one keeps where it was pressed, as a row of its
+  own that says it is the door going through; Its Cell is second among a row's acts, opens
+  that cell's page, and is absent where no address is known or one is out of an address's
+  shape; a press that reaches no row of Agents goes nowhere, keeps no way back and says
+  Agents is unread; Code lists the repository he is in again by Agents' answer alone, and
+  only where its door says something else than it was listed saying; a shut launcher
+  watches nothing and no door says a row it held; opened again, a repository's door an earlier answer found
   stands unread until this opening's answer, one no answer found isn't drawn, and one kept
-  is forgotten once an answer names no network of it; and Machine's Cells, once an opening
+  whose network is in neither place stands unread for a moment and is forgotten once it is
+  still in neither a while after, Code told so by the doors; and Machine's Cells, once an opening
   found cells here, stands unread wherever the launcher is, marked as found by its place
   alone, and says its row again only in Machine by that opening's own answer
 ''

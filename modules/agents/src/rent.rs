@@ -55,6 +55,11 @@ pub struct Rented<'a> {
     pub month: f64,
     /// Whether the cloud says it runs.
     pub running: bool,
+    /// Whether spend-watch says the rate leaves out something its
+    /// table has no rate for, the shape it runs on or a disk it holds:
+    /// the rate is then a floor. A key left out proves nothing, since
+    /// a build from before the key writes none.
+    pub unpriced: bool,
     /// The word its name says it was made for, where it says one: a
     /// cell's address where a cell made it, and none otherwise.
     pub made_for: &'a str,
@@ -76,16 +81,18 @@ impl<'a> Rent<'a> {
     /// rent that is no reading of now: the notes alone, which say why
     /// while spend-watch still runs, and none where it holds no rent
     /// at all. A pass that writes no rent rents nothing, and so does a
-    /// watch on hold that says so (`rents` false). A hold that says no
-    /// `rents` and writes no rent is an older build's, which wrote
-    /// none on hold whatever its config rented: whether there is rent
-    /// to read isn't known there, so it is rent unread with no note,
-    /// never an account that rents nothing
-    /// (modules/spend-watch/AGENTS.md, Rent).
+    /// watch on hold that says so (`rents` false). Any other hold that
+    /// writes no rent doesn't say whether there is rent to read: a
+    /// build from before unread rent was written wrote none on hold
+    /// whatever its config rented, and one from before the key wrote
+    /// none where it rented nothing, the two alike to a reader; and
+    /// one that says `rents` true owes rent it left out. So it is
+    /// rent unread with no note, the side chosen over an account that
+    /// rents nothing (modules/spend-watch/AGENTS.md, Rent).
     #[must_use]
     pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
         let Some(rent) = held(spend) else {
-            let unsaid = spend.is_some_and(|spend| on_hold(spend) && !spend["rents"].is_boolean());
+            let unsaid = spend.is_some_and(|spend| on_hold(spend) && spend["rents"] != false);
             return unsaid.then(Vec::new);
         };
         (!of_now(rent, now_ms)).then(|| notes(rent))
@@ -121,11 +128,31 @@ impl<'a> Rent<'a> {
             today: amount("today")?,
             month: amount("month").unwrap_or(0.0),
             running: listed["running"] == true,
+            unpriced: listed["unpriced"] == true,
             made_for: listed["askedBy"].as_str().unwrap_or_default(),
             since: listed["since"]
                 .as_str()
                 .and_then(|_| clock::ms_of(&listed["since"])),
         })
+    }
+
+    /// Whether spend-watch says the whole's rate leaves out something
+    /// its table has no rate for, a loose disk's kind too: every rate
+    /// summed from it is then a floor.
+    #[must_use]
+    pub fn unpriced(&self) -> bool {
+        self.0["unpriced"] == true
+    }
+
+    /// The whole's rate as the headline says it: spend-watch's own
+    /// words, or the figure as a floor where it is short, never the
+    /// bare words of a rate that leaves something out.
+    #[must_use]
+    pub fn rate_said(&self, spoken: &Spoken) -> Option<String> {
+        if self.unpriced() {
+            return at_least(spoken, self.0["rate"].as_f64()?);
+        }
+        self.said("rate")
     }
 
     /// Whether the cloud lists a machine as `name` at all, its figures
@@ -156,12 +183,32 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 
 /// The machines the rent `spend` holds lists, whether or not it is a
 /// reading of now: one it last listed was rented, and stays so in
-/// Idle's eyes while its figures can't be read.
+/// Idle's eyes while its figures can't be read. None where it says
+/// nothing of which machines are rented, so that none is ruled out:
+/// rent written unread or with no hour that lists no machine, as a
+/// watch on hold writes it and one yet to sample, and a hold that
+/// leaves rent out without saying it rents nothing (`lapsed`). Rent
+/// that summed its hours and lists no machine is a list of none,
+/// however old.
 #[must_use]
-pub fn listed(spend: Option<&Value>) -> Vec<&str> {
-    let machines = held(spend).and_then(|rent| rent["machines"].as_object());
-    let names = machines.into_iter().flatten();
-    names.map(|(name, _)| name.as_str()).collect()
+pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
+    let Some(rent) = held(spend) else {
+        return Rent::lapsed(spend, 0).is_none().then(Vec::new);
+    };
+    let machines = rent["machines"].as_object().into_iter().flatten();
+    let names: Vec<&str> = machines.map(|(name, _)| name.as_str()).collect();
+    let unsaid = names.is_empty() && !summed(rent);
+    (!unsaid).then_some(names)
+}
+
+/// Whether `rent` holds hours it summed and doesn't say itself unread:
+/// on hold, or with hours it couldn't sum, spend-watch writes `unread`
+/// over figures that say nothing, and a build from before the mark
+/// wrote such rent with no hours and no mark
+/// (modules/spend-watch/AGENTS.md, Rent).
+fn summed(rent: &Value) -> bool {
+    let hours = rent["hours"].as_array();
+    rent["unread"] != true && hours.is_some_and(|hours| !hours.is_empty())
 }
 
 /// Whether `spend` is the collection a spend-watch on hold writes: it
@@ -179,16 +226,9 @@ pub fn on_hold(spend: &Value) -> bool {
 }
 
 /// Whether `rent`'s last sample is within the hour of `now_ms`, and
-/// spend-watch doesn't say it unread: on hold, or with hours it
-/// couldn't sum, it writes `unread` over figures that say nothing. A
-/// build from before the mark wrote such rent with no hours and no
-/// mark, so rent that holds no hour is unread whatever the mark says
-/// (modules/spend-watch/AGENTS.md, Rent).
+/// it is rent spend-watch summed and doesn't say unread (`summed`).
 fn of_now(rent: &Value, now_ms: i64) -> bool {
-    let summed = rent["hours"]
-        .as_array()
-        .is_some_and(|hours| !hours.is_empty());
-    if rent["unread"] == true || !summed {
+    if !summed(rent) {
         return false;
     }
     let seen = rent["seen"]
@@ -221,6 +261,28 @@ pub fn about(amount: f64) -> Option<String> {
     (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
 }
 
+impl Rented<'_> {
+    /// Its rate as it is said: as a floor where spend-watch says it
+    /// leaves something out.
+    #[must_use]
+    pub fn an_hour(&self, spoken: &Spoken) -> Option<String> {
+        if self.unpriced {
+            at_least(spoken, self.rate)
+        } else {
+            an_hour(spoken, self.rate)
+        }
+    }
+}
+
+/// A rate that leaves out what the table can't price, said as a floor,
+/// "about $2.05+ an hour": the plus is this daemon's sign, as the one
+/// Asked For's floor wears.
+#[must_use]
+pub fn at_least(spoken: &Spoken, rate: f64) -> Option<String> {
+    let rate = format!("{}+", about(rate)?);
+    Some(spoken.say("agents:spend/anHour", &[("rate", &rate)]))
+}
+
 /// A rate of rent as it is said, "about $2.05 an hour".
 #[must_use]
 pub fn an_hour(spoken: &Spoken, rate: f64) -> Option<String> {
@@ -246,7 +308,7 @@ mod tests {
                 "heron": {"rate": 2.05, "today": 41.0, "month": 310.5, "running": true,
                     "askedBy": "TIDE01", "since": "2026-12-11T08:30:00Z"},
                 "skiff": {"rate": 0.04, "today": 0.96, "running": false, "askedBy": "",
-                    "since": "three days ago"},
+                    "since": "three days ago", "unpriced": true},
                 "wreck": {"rate": "dear", "today": 3.0},
                 "hulk": {"rate": 1.0},
                 "shoal": {"rate": -2.05, "today": 3.0},
@@ -296,11 +358,14 @@ mod tests {
             [
                 lapsed(&held_none),
                 lapsed(&renting_none),
-                lapsed(&json!({"today": "$612"}))
+                lapsed(&json!({"today": "$612"})),
+                lapsed(&json!({"hold": false})),
+                lapsed(&json!({"hold": "true"}))
             ],
-            [None, None, None],
+            [None, None, None, None, None],
             "a watch that writes no rent and says it rents nothing, or passes, rents \
-             nothing: no rent is said unread for an account with none to read"
+             nothing: no rent is said unread for an account with none to read, and \
+             only the key as spend-watch writes it, a true, says a hold"
         );
         // An older build's hold wrote no rent whatever it rented, and
         // says no `rents`: by its one finding, or by the key alone.
@@ -309,12 +374,13 @@ mod tests {
             older,
             json!({"hold": true}),
             json!({"hold": true, "rents": "no"}),
+            json!({"hold": true, "rents": true}),
         ] {
             assert_eq!(
                 lapsed(&unknown),
                 Some(Vec::new()),
-                "a hold that doesn't say whether it rents leaves rent unread, never \
-                 none: {unknown}"
+                "a hold that doesn't say it rents nothing and writes no rent leaves \
+                 rent unread, never none: {unknown}"
             );
         }
     }
@@ -407,11 +473,20 @@ mod tests {
             [
                 Rent::left(Some(&noted)),
                 Rent::left(Some(&json!({"today": "$612"}))),
-                Rent::left(None)
+                Rent::left(None),
+                Rent::left(Some(&json!({"hold": true}))),
+                Rent::left(Some(&json!({"hold": true, "rents": false})))
             ],
-            [Some(vec!["a note".to_owned()]), None, None],
+            [
+                Some(vec!["a note".to_owned()]),
+                None,
+                None,
+                Some(Vec::new()),
+                None
+            ],
             "what a stopped watch left is rent lapsed with its notes, though its sample \
-             is of now; and with no rent in it, nothing to say of"
+             is of now; with no rent in it, nothing to say of; and a hold's with no rent \
+             is what a hold of now says: unread, but where it says it rents nothing"
         );
     }
 
@@ -461,6 +536,7 @@ mod tests {
                 today: 41.0,
                 month: 310.5,
                 running: true,
+                unpriced: false,
                 made_for: "TIDE01",
                 since: Some(1_796_977_800_000),
             }),
@@ -473,10 +549,12 @@ mod tests {
                 today: 0.96,
                 month: 0.0,
                 running: false,
+                unpriced: true,
                 made_for: "",
                 since: None,
             }),
-            "one stopped still pays for its disks; a making time that doesn't read is none"
+            "one stopped still pays for its disks, here with one the table has no rate \
+             for; a making time that doesn't read is none"
         );
         assert_eq!(
             ["wreck", "hulk", "shoal", "Heron", "harbour"].map(|name| rent.machine(name)),
@@ -508,6 +586,11 @@ mod tests {
             [an_hour(&spoken, 2.05), an_hour(&spoken, 0.0)],
             [Some("about $2.05 an hour".to_owned()), None],
             "a rate in the launcher's own words for one"
+        );
+        assert_eq!(
+            [at_least(&spoken, 2.05), at_least(&spoken, 0.0)],
+            [Some("about $2.05+ an hour".to_owned()), None],
+            "and one that leaves something out as a floor, none where it comes to nothing"
         );
     }
 

@@ -2,13 +2,14 @@
 //! first on its path: git names a repository and a merge base, and nix
 //! names each side's checks and their derivations from files the test
 //! writes, and records what it's asked to build. The stand-ins and what
-//! the tests share are here, but nix-store's, which is in `nix_store.rs`;
-//! the tests are beside this, a file to each of building, evaluating, a
+//! the tests share are here, but nix-store's and strace's, each in a file
+//! of its own; the tests are beside this, a file to each of building, evaluating, a
 //! base got beside its tree, keeping a base, carrying one past a record,
 //! what each check read alone, and the command.
 
 mod aging;
 mod alone;
+mod beneath;
 mod beside;
 mod building;
 mod carrying;
@@ -24,6 +25,7 @@ mod obtaining;
 mod pinning;
 mod probing;
 mod rooting;
+mod strace;
 mod turning_away;
 
 use std::fs;
@@ -33,6 +35,7 @@ use std::process::{Command, Output};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use nix_store::NIX_STORE;
+use strace::STRACE;
 
 /// Held while a stand-in is written and while a program is started. The
 /// tests run on threads of one process, and a program started while another
@@ -155,7 +158,8 @@ esac
 /// a clean tree is, which is the working side's; each flake it was
 /// asked to evaluate is kept in `evaluated`; and a build,
 /// which it records, and which fails when it names a check `failing` lists,
-/// saying `failing.said` as its log. It refuses an evaluation through its evaluation
+/// saying `failing.said` as its log, and only the first time once a test
+/// writes `fails-once`. It refuses an evaluation through its evaluation
 /// cache, which two at once would find busy. Once a test writes `meet`, an
 /// evaluation of
 /// derivations waits for another to be under way beside it before
@@ -308,7 +312,7 @@ case "$1" in
             echo "error: Cannot build '/nix/store/$check.drv'." >&3
             echo "       Reason: builder failed with exit code 1." >&3
             [ -n "$lost" ] && summed $lost "/nix/store/$check.drv" >&3
-            exit 1 ;;
+            [ -e "$STAND_IN/fails-once" ] && rm "$STAND_IN/failing"; exit 1 ;;
         esac
       done < "$STAND_IN/failing"
     done 2>/dev/null
@@ -486,31 +490,6 @@ if [ -f "$STAND_IN/dirty-once-sent" ]; then rm -f "$STAND_IN/clean"; fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"
-"#;
-
-/// strace as changed-checks asks it: the trace it writes is `trace`, each
-/// SOURCE in it the flake's source, and it runs what it traces, leaving
-/// `traced` to say it began. A check evaluated alone, NAME, is traced as
-/// `trace.NAME` says, once a test writes it, and waits first until a test
-/// has opened and closed `holds.NAME`, a pipe, once it makes one. It
-/// refuses to trace with `NIX_CACHE_HOME` set, which Nix reads before
-/// `XDG_CACHE_HOME`, so a trace would miss the fresh cache it's given.
-const STRACE: &str = r#"#!/bin/sh
-if [ -n "${NIX_CACHE_HOME+set}" ]; then echo "traced with NIX_CACHE_HOME set" >&2; exit 1; fi
-touch "$STAND_IN/traced"
-trace="$STAND_IN/trace"
-for word in "$@"; do
-  case "$word" in
-    *'checks: builtins.mapAttrs'*)
-      name=$(printf '%s' "$word" | sed -n 's/.*\["\([^" ]*\)"\].*/\1/p')
-      [ -n "$name" ] && [ -e "$STAND_IN/trace.$name" ] && trace="$STAND_IN/trace.$name"
-      [ -n "$name" ] && [ -p "$STAND_IN/holds.$name" ] && read -r _ < "$STAND_IN/holds.$name" ;;
-  esac
-done
-while [ "$1" != -o ]; do shift; done
-sed "s|SOURCE|$STAND_IN/source|g" "$trace" > "$2" 2>/dev/null || : > "$2"
-shift 2
-exec "$@"
 "#;
 
 /// A folder holding the stand-ins and what they read, emptied first and

@@ -39,7 +39,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
@@ -50,9 +50,11 @@ use crate::door::{self, Asked};
 use crate::journal::{self, Journal};
 
 mod hung_up;
+mod pace;
 mod show;
 
 use hung_up::HungUp;
+use pace::Pace;
 
 /// Where the windows' sockets are, under the login's runtime folder.
 const FOLDER: &str = "portal/windows";
@@ -141,6 +143,9 @@ pub struct Served {
     /// Where the socket says what the window draws no line for: a
     /// caller hung up on, and a show refused for who asked it.
     journal: Arc<Journal>,
+    /// How often it says each of those, which a program can cause
+    /// as fast as it asks.
+    pace: Arc<Pace>,
 }
 
 impl fmt::Debug for Served {
@@ -156,10 +161,21 @@ impl Served {
     /// `folder`, as one on no cell yet in the `terminal` of that
     /// process. Nothing is served where the login names no runtime
     /// folder, or the sockets' folder isn't the account's own.
+    ///
+    /// Where it is served and this process carries a name of a pi
+    /// session's, the journal is told so once, here: a login whose
+    /// environment took those names has every show refused, and
+    /// this is the one sign of it a window can read.
     #[must_use]
     pub fn open(folder: Option<&Path>, terminal: Option<u32>) -> Self {
         let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
-        Self::journalled(folder, terminal, journal)
+        let served = Self::journalled(folder, terminal, journal);
+        let carried = |mark: &&str| std::env::var_os(mark).is_some();
+        let mark = who_asked::A_SESSION_S.into_iter().find(carried);
+        if let (Some(_), Some(mark)) = (&served.shared, mark) {
+            served.journal.carries(mark);
+        }
+        served
     }
 
     /// Serves it as [`Served::open`] does, a caller it hangs up on
@@ -172,8 +188,9 @@ impl Served {
         // No ask is a window's own yet: each is the interface's.
         let shared = Shared::new(DOMAIN, Box::new(|_| None));
         let journal = Arc::new(journal);
+        let pace = Arc::new(Pace::default());
         // Its standard error is the terminal the window draws on.
-        shared.hear_hang_ups(HungUp::to(Arc::clone(&journal)));
+        shared.hear_hang_ups(HungUp::to(Arc::clone(&journal), Arc::clone(&pace)));
         let since = milliseconds(SystemTime::now());
         let mut served = Self {
             socket: Some(socket),
@@ -183,6 +200,7 @@ impl Served {
             touched: second_of(since),
             told: None,
             journal,
+            pace,
         };
         // Its record stands before any caller is heard, so none
         // lists a window and is answered no record.
@@ -225,6 +243,7 @@ impl Served {
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);
             let journal = Arc::clone(&self.journal);
+            let pace = Arc::clone(&self.pace);
             // Those it holds unanswered, whichever caller asked each.
             let held = show::Held::default();
             let answer = move |said: &Value, caller: &UnixStream| {
@@ -232,7 +251,8 @@ impl Served {
                 // Before anything it asked for is read: a session's
                 // ask learns nothing of what the window holds.
                 if let Some(why) = &by.refused {
-                    return Some(show::refused(&journal, said, &by, why));
+                    let now = Instant::now();
+                    return Some(show::refused(&journal, &pace, said, &by, why, now));
                 }
                 let by = by.caller.map(|caller| caller.process);
                 Some(show::answer(said, by, window, &held, &tell))

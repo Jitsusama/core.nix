@@ -22,9 +22,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   The one session the node lists in the asking hold, at a worker
   socket, on its own line and in the start a machine beside is
   asked, though the hold counts no terminals; and the session the
-  kernel and its presence prove asks, at the node's own socket. A
-  session that answers to another cell than the start counts toward
-  is left out of its line.
+  kernel and its presence prove asks, at the node's own socket, kept
+  with no key beside who asked where that hold counts no terminals.
+  A session that answers to another cell than the start counts
+  toward is left out of its line.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking
@@ -40,7 +41,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asking hold's terminals, at a worker socket and at the node's own,
   only from a process the asking session's pi started itself; and
   dropped, the log told which words went, of a fenced command and
-  of a hold that counts no terminals.
+  of a hold that counts no terminals, whose line keeps which session
+  asked and no key beside who asked.
 - `below.rs`: the fence a lane below its own hold declares where
   the node was started as any machine's is. The agent fence where
   the node reads for itself the machine that made it, or the machine

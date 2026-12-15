@@ -4,7 +4,10 @@
 // another machine, and one here the realm's holder keeps, none with a window
 // on this desk. Each is laid on `machine`, the name the shell knows its own
 // machine by, and the node's stand-in beside them
-// (stand-ins/go-to-node.qml) answers with them.
+// (stand-ins/go-to-node.qml) answers with them. The desk and the ostioles
+// the one address lists are laid here too, for the cases of a Reopen that
+// ends in an ostiole (sessions-reopen-asks-ostioles.qml,
+// sessions-row-reopen-shows.qml).
 .pragma library
 
 // Where niri's stand-in `niri` says his keys are: the window focused, none
@@ -47,6 +50,33 @@ function held(machine, id, address) {
 function napping(machine, id, address) {
     return record(machine, id, { held: id, state: "ended", standing: "parked",
         presence: { session: id, addresses: [address], state: "parked" } });
+}
+
+// The desk as niri and the windows daemon tell of it, laid on the shell's
+// `sessions` and on niri's stand-in `niri`: each window a terminal's one,
+// given as [id, pid, order], `order` greater the later he used it.
+function desk(sessions, niri, given) {
+    const kept = Object.create(null);
+    const listed = Object.create(null);
+    for (const [id, pid, order] of given) {
+        kept[`window:${id}`] = { key: `window:${id}`, id, pid, opened: "kitty",
+            workspace: 40, column: id, down: 1, order };
+        listed[id] = { id, pid, workspace_id: 40, opened: "kitty",
+            layout: { pos_in_scrolling_layout: [id, 1] } };
+    }
+    sessions.windowsKept = kept;
+    niri.windows = listed;
+    niri.revision += 1;
+}
+
+// An ostiole's window as the one address lists it (modules/portal/contract),
+// on the cell at `address`, or on none for "".
+function ostiole(process, terminal, address) {
+    return { key: `window:${process}`, kind: "window", process, terminal,
+        shows: address === "" ? null : { address, session: "s", name: address,
+            machine: null },
+        opening: null, typing: "window", focused: false, touched: 1796680000000 + process,
+        buffers: [], since: 1796680000000 };
 }
 
 // What the node answers an ask over the daemon interface: the sessions to a

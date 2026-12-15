@@ -2591,11 +2591,16 @@ or launchd, and [`home.nix`][2] the account's.
   status. A beat or a step whose measure reads says it measured at
   once, a beat with the fill and forecasts the first failed measure
   set aside, a beat's or a step's, unless the disk answers with
-  another size or the failure is older than the two hours a fill is
-  taken over. A step sets them aside as of the measure that read
-  the room it holds, so a pass on another disk, which keeps the
-  next step hours away, leaves the beats that measure this one a
-  fill to say. A step's write and the
+  another size or they were worked out longer ago than the two
+  hours a fill is taken over. A step sets them aside as of the
+  measure that read the room it holds, so a pass on another disk,
+  which keeps the next step hours away, leaves the beats that
+  measure this one a fill to say; where a beat read the disk since
+  with another size the step keeps nothing aside, and in another
+  band no time to the next. A row's times are counted from the
+  measure that read its room and its sentence says them from
+  then, a pass's own last read coming long after its step began.
+  A step's write and the
   beats' are weighed by the order of the guard's measures, each
   numbered as it ends, whether a step, a beat or a pass made it,
   and the newer word stands: a beat's failure after the measure
@@ -2608,8 +2613,10 @@ or launchd, and [`home.nix`][2] the account's.
   one read last, whoever read it. A row that takes a beat's read
   over its own failure takes how the beat said the disk fills, and
   one that measured keeps its own. A measure a pass makes of its
-  own disk is told to the beats' status as it ends, as a beat's is,
-  in memory alone until the beat after writes it: one that reads
+  own disk as it clears is told to the beats' status as it ends,
+  as a beat's is, in memory alone until the beat after writes it,
+  though not the looks a resting pass takes of the disk each
+  second, which are told to nothing: one that reads
   says the disk measured, whatever outage the beats or a step held,
   so the next begins at the first failure after it; one that fails
   says it unmeasured from then, and is counted with the beats the
@@ -2629,14 +2636,23 @@ or launchd, and [`home.nix`][2] the account's.
   disks that went and at every write of it, waits behind no
   measure, and a pass at work as another disk stops answering is
   journalled as it ends. While one beat's
-  measure is out no other beat measures: each stamps and writes
-  the status as it stands, the first says once which disk hasn't
-  answered and for how long, and the beat that asked says once it
-  answers; a pass's own measures are told all the same. The disk
-  out is said with the room last read of it until it answers. An
-  answer that finds a newer word of its disk in the status, a
-  pass's or a step's, says nothing. A step measures each disk
-  itself as it begins, and waits there for one that won't answer.
+  measure of a disk is out no other beat measures that disk: each
+  measures the others and writes that one with the room last read
+  of it, the second beat to find the same measure out says once,
+  as a warning, which disk hasn't answered and for how long, and
+  the beat that asked says once it answers, where that was said;
+  a pass's own measures are told all the same. A measure that
+  unwinds is held as out no longer. A beat stamps the status as
+  it writes it, once its measures have answered. The heartbeat's
+  thread keeps each disk's day from the one measure its beat
+  makes, and asks no disk twice. An answer is the newest word of
+  its disk as it returns, however long it was out; one that finds
+  a newer word in the status, a pass's or a step's told in the
+  instant before the answer is taken, says nothing. A step
+  measures each disk itself as it begins, and waits there for one
+  that won't answer: outside a pass nothing names that disk, and
+  the status goes unstamped until the desktop calls the guard
+  silent.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The

@@ -13,6 +13,10 @@
 //! it is seldom there to read its answer. A session's command that
 //! asks and ends is unread too, so that kind is within its reach: what
 //! is kept apart is the session that asks and waits, as most do.
+//!
+//! And of its own start, once, where the daemon itself reads as a
+//! session's: every show it passes on is then refused by its window,
+//! and nothing else would say why.
 
 use serde_json::Value;
 // What was said written so it breaks no line, as a program's path is.
@@ -46,8 +50,8 @@ const WORD: usize = 64;
 /// process of the window it was asked of, where one was.
 #[must_use]
 pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<&'static str> {
-    // A window that was asked and didn't answer in time may yet show
-    // the cell, so its line is said as one that did.
+    // A window that was asked and didn't answer, in time or at all,
+    // may yet show the cell, so its line is said as one that did.
     let may_yet_show = of.is_some() && said["error"]["code"] == "too-slow";
     if said.get("shown").is_some() || may_yet_show {
         return None;
@@ -65,6 +69,8 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
         Some("no-cell") => "a show refused as no-cell",
         Some("node-silent") => "a show refused as node-silent",
         Some("too-slow") => "a show refused as too-slow",
+        Some("no-answer") => "a show refused as no-answer",
+        Some("busy") => "a show refused as busy",
         _ => "a show refused otherwise",
     })
 }
@@ -106,20 +112,28 @@ pub fn journalled(
     } else {
         "answered neither shown nor refused".to_owned()
     };
+    // Who asked is said already where the kernel named nobody.
     let since = match why {
         None | Some(Refused::Unnamed) => String::new(),
-        Some(Refused::Unread(_)) => ": it ended or can't be read".to_owned(),
-        Some(Refused::ASessionS {
-            asked,
-            mark,
-            carrier,
-        }) if carrier == asked => format!(": it carries {mark}"),
-        Some(Refused::ASessionS { mark, carrier, .. }) => {
-            format!(": process {carrier}, which started it, carries {mark}")
-        }
+        Some(why) => format!(": {}", why.journalled()),
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
     format!("a show of {cell} asked by {by} was {how}{of}{since}")
+}
+
+/// What the journal is told as the daemon starts, where `own` says
+/// its own process reads as a pi session's: a window reads who
+/// passed it a show, which is the daemon, and refuses each one. None
+/// where it reads as the person's, or can't be read at all.
+#[must_use]
+pub fn started(own: Option<&Refused>) -> Option<String> {
+    let why = own.filter(|why| matches!(why, Refused::ASessionS { .. }))?;
+    Some(format!(
+        "this daemon was started as a pi session's command is, so each window will refuse \
+         the shows it passes on as not the person's: {}; start it by its unit, as \
+         `systemctl --user restart ostioles` does",
+        why.journalled()
+    ))
 }
 
 /// What was `written` between quotes: a quote in it is written as its
@@ -136,6 +150,33 @@ mod tests {
     use crate::caller::refusal;
 
     #[test]
+    fn a_start_is_said_only_where_the_daemon_reads_as_a_sessions() {
+        let (mark, own) = ("SUBAGENT_RUN_ID", 4312);
+        let its_starters = Refused::ASessionS {
+            asked: own,
+            mark,
+            carrier: 900,
+        };
+
+        let said = started(Some(&its_starters)).unwrap_or_default();
+
+        assert!(
+            said.contains("process 900, which started it, carries SUBAGENT_RUN_ID"),
+            "what carries the name is said: {said}"
+        );
+        assert!(
+            said.ends_with("`systemctl --user restart ostioles` does"),
+            "and it ends on the way to take: {said}"
+        );
+        assert_eq!(started(None), None, "one that reads as the person's");
+        assert_eq!(
+            started(Some(&Refused::Unread(own))),
+            None,
+            "one that can't be read isn't said to be a session's"
+        );
+    }
+
+    #[test]
     fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {
         let refused_as = |code: &str| json!({"error": {"code": code, "message": "words"}});
 
@@ -150,6 +191,8 @@ mod tests {
             "no-cell",
             "node-silent",
             "too-slow",
+            "no-answer",
+            "busy",
         ] {
             assert_eq!(
                 paced_as(&refused_as(code), None, None),

@@ -6,7 +6,7 @@ use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
 use super::status::{Beaten, Passing};
-use super::{Aim, Guard, Moment, Rest, Watched, aim};
+use super::{Aim, Guard, Moment, Rest, Watched, aim, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::decide::Decision;
@@ -703,7 +703,13 @@ impl Guard {
             if found.is_ok() {
                 *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
             }
-            Beaten::told_by_pass(&beaten, path, (&found, at), (&bands, home.as_deref()));
+            // The status is told by the wall, as a beat tells it:
+            // the step's clock stands still while the machine sleeps.
+            let told = Moment {
+                wall: wall_now(),
+                ..at
+            };
+            Beaten::told_by_pass(&beaten, path, (&found, told), (&bands, home.as_deref()));
             found
         };
         let disk = Filesystem::new(path).measured_by(Arc::new(measure));

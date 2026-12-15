@@ -242,6 +242,13 @@ pub fn with_sessions(sessions: &[(String, String)]) -> Result<BTreeSet<String>, 
 /// its realm had no machine with room, the stop was never weighed
 /// and the machine was counted on the other realm's row (round
 /// 000461, F6, F12). Such a row doesn't crowd ([`Crowded::crowds`]).
+/// One whose stop says no time that reads is named only where it
+/// crowds, as every stop was before: the caller lets such a stop
+/// stand over every carry, so named whatever it held it read its
+/// machine off for as long as the record stood (round 000475, F22).
+///
+/// A machine that is off is no room for another, whatever room its
+/// record kept from when it was last heard (round 000475, F21).
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -263,7 +270,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let roomy: Vec<String> = machines
         .iter()
         .filter(|m| m["room"]["over"].is_array() && words(&m["room"]["over"]).is_empty())
-        .filter(|m| takes(&m["room"]))
+        .filter(|m| takes(&m["room"]) && !not_of_now(m).0)
         .filter_map(|m| m["name"].as_str().map(str::to_owned))
         .collect();
     Some(
@@ -273,7 +280,8 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                 let over = words(&m["room"]["over"]);
                 let (away, lost) = not_of_now(m);
                 let crowds = !over.is_empty() && !roomy.is_empty();
-                (crowds || away).then(|| Crowded {
+                let stop_said = m["stopped"]["said"].as_i64().filter(|said| *said > 0);
+                (crowds || (away && stop_said.is_some())).then(|| Crowded {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
@@ -285,7 +293,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                         .as_str()
                         .and_then(|at| at.parse::<jiff::Timestamp>().ok())
                         .map(jiff::Timestamp::as_second),
-                    stop_said: m["stopped"]["said"].as_i64().filter(|said| *said > 0),
+                    stop_said,
                 })
             })
             .collect(),
@@ -307,7 +315,7 @@ pub(crate) fn machines(answer: &str) -> Option<Vec<serde_json::Value>> {
 mod tests {
     use super::*;
 
-    fn machine(name: &str, over: &str, builds: u32) -> String {
+    pub(super) fn machine(name: &str, over: &str, builds: u32) -> String {
         format!(
             r#"{{"name":"{name}","room":{{"over":[{over}],
                "takes":{{"builds":{builds},"vm_tests":0}}}}}}"#
@@ -375,7 +383,7 @@ mod tests {
 
     /// A machine's own record with `holds` put first in it, as its node
     /// says it, or with nothing more where `holds` is empty.
-    fn holding(record: &str, holds: &str) -> String {
+    pub(super) fn holding(record: &str, holds: &str) -> String {
         record.replacen('{', &format!("{{{holds}"), 1)
     }
 
@@ -754,3 +762,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod stop_tests;

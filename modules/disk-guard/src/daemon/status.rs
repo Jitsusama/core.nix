@@ -18,7 +18,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
@@ -251,6 +251,20 @@ pub fn news(written: &Status, status: &Status, now: f64) -> bool {
     steady != *written
 }
 
+/// A disk a beat is out measuring, which is held as out no longer
+/// where its measure unwinds: left so, no beat after measured it.
+/// An answer is taken by the beat itself, with the status held.
+struct Asked<'a>(&'a Mutex<Beaten>, &'a Path);
+
+impl Drop for Asked<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            beaten.returned(self.1);
+        }
+    }
+}
+
 /// Writes the status file a guard left again with a fresh heartbeat and
 /// all else as it said, or nothing when there's none or none that reads.
 pub(super) fn restamp(path: &Path, now: f64) -> io::Result<()> {
@@ -472,9 +486,10 @@ impl Guard {
                 // above it: a straight line to empty told a Mac's builds
                 // filled it in a day while Nix collected at 50 GiB.
                 // Each is counted from the measure that read the room
-                // said, and not from this write: a step writes as its
-                // pass ends, hours after it began, and of a disk it
-                // can't measure the room is as old as its last measure.
+                // said, and not from `now`, when the step began: a
+                // pass's own last read of its disk comes hours after
+                // that, and of a disk the step can't measure the room
+                // is as old as its last measure.
                 let at = watched.read.wall;
                 let ahead = watched.fill.forecast(space.free, device, nix_floor, at);
                 let mut status = FilesystemStatus {
@@ -520,13 +535,13 @@ impl Guard {
                     status.last_seen(unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
-                status.says = crate::words::filesystem(&status.told(now), home);
+                status.says = crate::words::filesystem(&status.written(now), home);
                 Some(status)
             })
             .collect::<Vec<_>>();
         // The machine's sentence is its worst filesystem's, so the store's
         // counts to Nix's floor there too.
-        let rooms: Vec<_> = filesystems.iter().map(|status| status.told(now)).collect();
+        let rooms: Vec<_> = (filesystems.iter().map(|status| status.written(now))).collect();
         let says = crate::words::machine(&rooms, home);
         let cleared = self
             .journal
@@ -587,6 +602,16 @@ impl Guard {
     /// own it stamps the one the last guard left, so a restart, whose
     /// first step can take minutes, never reads as a guard that stopped.
     pub fn beating(&self) -> Box<dyn FnMut() + Send> {
+        self.beating_by(Arc::clone(&self.measure))
+    }
+
+    /// The beat of `beating`, whose measures are made by `measure`:
+    /// the heartbeat's thread keeps each disk's day from the same
+    /// measure its beat makes, and asks none a second time.
+    pub(super) fn beating_by(
+        &self,
+        measure: crate::filesystem::Measure,
+    ) -> Box<dyn FnMut() + Send> {
         let Some(path) = self.status_path.clone() else {
             return Box::new(|| {});
         };
@@ -595,22 +620,31 @@ impl Guard {
         let home = self.home.clone();
         let state = self.state().to_owned();
         let stayed = Arc::clone(&self.remeasure.stayed);
-        let measure = Arc::clone(&self.measure);
         Box::new(move || {
             let held = || beaten.lock().unwrap_or_else(PoisonError::into_inner);
             // A disk is asked with the status let go: held through
             // its measure, one that won't answer kept the step from
             // every write of the status, a pass at work unjournalled.
-            let (asked, unanswered) = held().asks(wall_now());
-            if let Some(unanswered) = unanswered {
-                say!("{unanswered}");
-            }
-            for (nth, disk) in asked.iter().enumerate() {
+            // Each line is said with the status held, so that a disk
+            // hasn't answered is never said after its answer is.
+            let asked = {
+                let mut beaten = held();
+                let (asked, unanswered) = beaten.asks(wall_now());
+                for unanswered in unanswered {
+                    say!("{unanswered}");
+                }
+                asked
+            };
+            for disk in &asked {
+                if !held().begins(disk, wall_now()) {
+                    continue;
+                }
+                let _unwound = Asked(&beaten, disk);
                 let found = measure(disk);
-                let (at, next) = (Moment::now(wall_now()), asked.get(nth + 1));
+                let at = Moment::now(wall_now());
+                let mut beaten = held();
                 let judged = (&bands, home.as_deref());
-                let answered = held().answered(disk, (&found, at), next, judged);
-                if let Some(answered) = answered {
+                if let Some(answered) = beaten.answered(disk, (&found, at), judged) {
                     say!("{answered}");
                 }
             }
@@ -618,6 +652,10 @@ impl Guard {
             let saved = match beaten.status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {
+                    // Stamped as it is written, once its measures
+                    // have answered: stamped before them, a disk slow
+                    // to answer aged the heartbeat by as long.
+                    status.beats(now);
                     let rooms: Vec<_> = status
                         .filesystems
                         .iter()

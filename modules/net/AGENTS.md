@@ -750,14 +750,27 @@ pauses it, so its hour is of rounds the reader made, not time it slept
 through, and a laptop that sleeps between sittings goes on with it. A
 round is at home where the narrowest of the kernel's routes holding the
 address (`/proc/self/net/route`) reaches it directly over a wired or
-Wi-Fi link (the link's `type` in `/sys/class/net`), read before and
-after the round, not through a gateway, a tunnel, a modem, a default, a
-refusal or a route to nowhere; one away, where pages go unanswered as surely, pauses the
-count too, and its report gives none, so net says nothing of a round
-made before the network is up. Where rounds are made goes to the journal
-as the reader starts and at each change. Routes or a link kind it can't
-read, or an address that isn't IPv4, count as home, as every round did
-before, and the journal says so. A round
+Wi-Fi card (the link's `type` in `/sys/class/net`, and a `device` beside
+it) or a link standing on one (a bridge, bond, VLAN, macvlan, MACsec or
+any other whose `lower_` entries lead down to a card; a lower gone since
+the listing is none), read before and after the round, not through a
+gateway, a tunnel (a VXLAN, over a card or not, as its `uevent`'s
+`DEVTYPE` names it, or a link over VXLANs alone; every kind not named a
+VXLAN is looked under, since the kernel names only some kinds), a modem,
+a link on no card (a container's bridge, a veth or a tap), a default, a
+refusal or a route on no link, as a blackhole's.
+A link whose card the kernel doesn't list beneath it, as a macvlan whose
+card is in another namespace or an Open vSwitch bridge's own port, reads
+as one on no card. One away, where pages go unanswered
+as surely, pauses the count too, and its report gives none, so net says
+nothing of a round made before the network is up. Only the main table
+is read, so a throw, which hands the address to a later rule's table,
+is taken as away too, and a phone's USB tether, which has a device of
+its own, as home. Where rounds are made goes to the journal as the
+reader starts and at each change. Routes or a link it can't read,
+what it names first being the one to look at, or an address that isn't
+IPv4, count as home, as every round did before, and the journal says
+so. A round
 at home with a stranger at the address more than five minutes after
 the last whose pages didn't answer ends the count; sooner, it neither
 adds nor ends it. The file is written as a silence begins, changes kind
@@ -767,8 +780,10 @@ a restart within two and a half minutes of the last heard round goes on
 with all of the count, a later one loses at most two and a half minutes
 of it, and a restart says its last answer within the hour. Each write
 goes onto the disk before it's taken as made, since a power cut just
-after one that didn't could leave the one file empty. A file from a
-reader before the count begins it anew once.
+after one that didn't could leave the one file empty. One there but
+unreadable or not a spell, as such a cut leaves it, is said once, at the
+first round, by what's wrong and where rather than by its words, and
+counted anew from it. A file from a reader before the count begins it anew once.
 A change is journalled once, so a silence that stays goes unsaid after
 its first round, as it did from 9 to 15 Dec while the switch's pages
 were stopped and it went on switching. So once it has heard its pages
@@ -789,8 +804,8 @@ the hardware address kept and the address read, `hardware` and
 concern says where rather than the plug, and that any box may claim it:
 setting the machine's `jitsusama.net.switch.address` to it, once the box
 there is seen to be the switch, is what reaches it. Home is judged by
-the route alone, so another network on the same addresses counts as
-home.
+the route and its link alone, so another network on the same addresses,
+over a wired or Wi-Fi card, counts as home.
 
 ## The Views
 

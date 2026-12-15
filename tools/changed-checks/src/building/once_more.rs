@@ -22,12 +22,16 @@
 //! once more that failed is told by how it ended alone, and where it
 //! read the tree as it stands, no test its log names is excused. One
 //! that never began (`nix.rs`) leaves a run that had failed failed.
+//!
+//! A build that lost no file and whose builders ended red is built
+//! once more too where the base's checks rest on every derivation
+//! that did (`beneath`): `ended` here makes whichever is due.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::compared::{self, Compared, ONCE_MORE, Outcome, again_said};
-use super::nix::Unbuilt;
-use super::{NO_FILE, from_the_flake, is_a_file, named};
+use super::nix::{self, Said, Unbuilt};
+use super::{Kept, NO_FILE, beneath, from_the_flake, is_a_file, named};
 
 /// What Nix said it couldn't obtain of the derivations a build handed
 /// it by their files (`lost`).
@@ -219,6 +223,68 @@ impl<'a> Failed<'a> {
             beside: lost.beside,
             compared,
         })
+    }
+}
+
+impl Failed<'_> {
+    /// How the run ended on this build, which said `errors`, its lines
+    /// that begin `error:`, and `said` of its derivations: by a build
+    /// once more where one is due, of what Nix couldn't obtain from a
+    /// file (`again`) or of what ended red where the base's checks
+    /// rest on it (`beneath`), the subtests that build's log says
+    /// failed added to `failed`; and failed where none is. A build
+    /// once more of what ended red is handed the first one's words:
+    /// what passed is built already, and so no work.
+    pub fn ended(
+        &self,
+        errors: &[String],
+        said: &Said,
+        kept: &Kept,
+        failed: &mut BTreeSet<String>,
+    ) -> Result<Outcome, Unbuilt> {
+        if let Some(again) = self.again(errors) {
+            return match nix::build(&again.words, true) {
+                Ok(second) => {
+                    failed.extend(second.failed);
+                    Ok(again.ended(second.passed, &second.errors, &second.named))
+                }
+                Err(unbuilt) => again.unbegun(unbuilt),
+            };
+        }
+        let Some(red) = beneath::again(said, kept) else {
+            return Ok(compared::failed(self.read));
+        };
+        let ended = |how| beneath::ended(&red, self.commit, &how);
+        let second = match nix::build(self.words, true) {
+            Ok(second) => second,
+            Err(Unbuilt::Unbegun { .. }) => {
+                ended(beneath::Ended::Unbegun);
+                return Ok(compared::failed(self.read));
+            }
+            Err(broke @ Unbuilt::Broke(_)) => {
+                ended(beneath::Ended::Broke);
+                return Err(broke);
+            }
+        };
+        failed.extend(second.failed);
+        if !second.passed {
+            ended(beneath::Ended::Red(second.said.red()));
+            return Ok(compared::failed(self.read));
+        }
+        // Held to what the run compared, as the build above is: a pass
+        // by fewer or other derivations than the first build was
+        // handed says nothing of the checks the run compared.
+        let held = Compared {
+            how: ONCE_MORE,
+            checks: self.compared.clone(),
+        };
+        if held.met(&second.named) {
+            ended(beneath::Ended::Green);
+            Ok(Outcome::Passed)
+        } else {
+            ended(beneath::Ended::Unheld);
+            Ok(Outcome::Unknown)
+        }
     }
 }
 

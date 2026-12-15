@@ -762,3 +762,34 @@ fn a_page_keeps_its_rows_whatever_its_cell_has_to_say() {
         );
     });
 }
+
+// A door from a landing opens `cell/<ADDRESS>` by the address alone (the
+// shell's Doors.qml), and sessions of one quest go by one address, so the
+// session that landed may have ended with another now at it. The page is
+// then the living one's, and its head and its drawer's eyebrow, where he
+// reads first, say whose it is, so it can't be taken for the one that
+// landed (B3QV1X, 2026-12-15).
+#[test]
+fn a_page_an_ended_session_also_went_by_is_the_living_ones_and_says_so_first() {
+    const DRAWN: &str = "drawer:cell:TIDE01";
+    const HEAD: &str = "head:cell/TIDE01";
+    let shared = contract::inputs_but(|realm| {
+        realm["session"]["s-oldc01"]["presence"]["addresses"] = json!(["TIDE01"]);
+    });
+    let page = contract::made_of(&shared, "cell/TIDE01", &[DRAWN]);
+    assert_eq!(
+        page[HEAD]["head"],
+        json!({"name": "Tide Tables", "said": "moving \u{b7} $7.88"}),
+        "the head names the living session and says how it stands, never the ended one's"
+    );
+    assert_eq!(
+        page[DRAWN]["drawer"]["eyebrow"],
+        json!("TIDE01 \u{b7} heron"),
+        "and its eyebrow says where the living one runs, not the ended one's machine"
+    );
+    assert_eq!(
+        page.len(),
+        contract::made("cell/TIDE01", &[DRAWN]).len(),
+        "and it holds as many rows as the living one's page with nobody else at its address"
+    );
+}

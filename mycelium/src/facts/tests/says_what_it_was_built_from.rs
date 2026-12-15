@@ -22,6 +22,68 @@ const NAMED: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n
 /// since 1970 began.
 const SINCE: &str = "0123456789abcdef0123456789abcdef01234567 1797180485\n";
 
+/// What a system built from [`COMMIT`] lays to name it, spaced out
+/// to `bytes` bytes.
+fn named_in(bytes: usize) -> String {
+    let spaces = " ".repeat(bytes - NAMED.len());
+    format!("{{\"commit\":\"{COMMIT}\"{spaces}}}\n")
+}
+
+/// A link's line as its reader reads one: an untagged enum, which
+/// holds the line whole before it reads it.
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Line {
+    Answered {
+        ask: u64,
+        reply: Result<crate::wire::Response, String>,
+    },
+    Count(u64),
+}
+
+/// A record with a number beside it, its fields flattened in.
+#[derive(Debug, serde::Deserialize)]
+struct Numbered {
+    ask: u64,
+    #[serde(flatten)]
+    machine: Machine,
+}
+
+/// A record in an enum tagged from within.
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "is")]
+enum Within {
+    Machine(Box<Machine>),
+}
+
+/// The machine `record`, a record's text, reads as under each reader
+/// that holds it whole before it reads it, each with what it is.
+fn held_first(record: &str) -> [(&'static str, Result<Machine, String>); 3] {
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let line = format!("{{\"ask\":3,\"reply\":{{\"Ok\":{{\"Machine\":{record}}}}}}}");
+    let untagged = match serde_json::from_str(&line) {
+        Ok(Line::Answered {
+            ask: 3,
+            reply: Ok(crate::wire::Response::Machine(machine)),
+        }) => Ok(*machine),
+        other => Err(format!("{other:?}")),
+    };
+    let flattened = serde_json::from_str::<Numbered>(&format!("{{\"ask\":3,{rest}"))
+        .map(|numbered| {
+            assert_eq!(numbered.ask, 3, "the number beside the record");
+            numbered.machine
+        })
+        .map_err(|error| error.to_string());
+    let within = serde_json::from_str(&format!("{{\"is\":\"Machine\",{rest}"))
+        .map(|Within::Machine(machine)| *machine)
+        .map_err(|error| error.to_string());
+    [
+        ("an untagged enum", untagged),
+        ("a flattened field", flattened),
+        ("an enum tagged from within", within),
+    ]
+}
+
 /// The file under `home` that names a system's commit.
 fn names(home: &Path) -> std::path::PathBuf {
     home.join("system.json")
@@ -104,6 +166,10 @@ fn a_machine_says_the_commit_its_system_was_built_from_and_since_when() {
         "other keys are read past, and a line's end is not needed"
     );
 
+    let (says, told, _home) = laying(Some(&named_in(4096)), Some(SINCE));
+    assert_eq!(says, whole, "a file of 4096 bytes is read");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
     let home = tempfile::tempdir().expect("a folder");
     let store = home.path().join("store");
     std::fs::create_dir(&store).expect("the folder a link leads into");
@@ -154,6 +220,10 @@ fn a_moment_of_another_commit_or_in_no_shape_is_left_out_and_the_log_is_told_why
         ("0123456789abcdef0123456789abcdef01234567 \n", SHAPE),
         ("0123456789abcdef0123456789abcdef01234567 0\n", SHAPE),
         ("0123456789abcdef0123456789abcdef01234567 -5\n", SHAPE),
+        (
+            "0123456789abcdef0123456789abcdef01234567 +1797180485\n",
+            SHAPE,
+        ),
         (
             "0123456789abcdef0123456789abcdef01234567  1797180485\n",
             SHAPE,
@@ -206,6 +276,7 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
         named(&format!(" {}", &COMMIT[..39])),
         format!("{}{NAMED}", " ".repeat(4096)),
     );
+    let a_byte_past = named_in(4097);
     let rows = [
         ("", "is no JSON"),
         (COMMIT, "is no JSON"),
@@ -226,6 +297,7 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
         (other_letters.as_str(), NOT_WHOLE),
         (spaced.as_str(), NOT_WHOLE),
         (padded.as_str(), "holds more than 4096 bytes"),
+        (a_byte_past.as_str(), "holds more than 4096 bytes"),
     ];
     let told_of = |home: &Path, why: &str| {
         format!(
@@ -314,6 +386,67 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
         );
     }
     assert_eq!(told_of(&homes[8]), 0, "the ninth is not told: {told:?}");
+}
+
+// A record read from the text a node sends keeps the rest of a
+// machine whose word of what built it can't be read at all: a number
+// past any counted, or a word nested deeper than is read, is none
+// said, as a word in no shape is.
+#[test]
+fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let kept = |word: &str| {
+        let text = format!("{{\"built_from\":{word},{rest}");
+        let machine: Machine = serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("{word:.60} costs the whole record: {error}"));
+        assert_eq!(machine.name, "tern", "and the rest of its record with it");
+        serde_json::to_value(machine).expect("a record")["built_from"].clone()
+    };
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    assert_eq!(
+        kept(&whole.to_string()),
+        whole,
+        "a word said whole is kept from text too"
+    );
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in [
+        "1e999".to_owned(),
+        format!("{{\"commit\":\"{COMMIT}\",\"since\":1e999}}"),
+        format!("{{\"commit\":\"{COMMIT}\",\"by\":{deep}}}"),
+        deep,
+    ] {
+        assert_eq!(kept(&word), Value::Null, "{word:.60} is none said");
+    }
+}
+
+// A reader that holds a record whole before it reads it hands the
+// word as a value and never as text: under an untagged enum, as a
+// link's lines are read, a flattened field and an enum tagged from
+// within, the word is kept as through a plain read, and one in no
+// shape is none said there too.
+#[test]
+fn a_word_is_kept_through_each_reader_that_holds_the_record_whole_first() {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    for (word, kept) in [(whole.clone(), whole), (json!(7), Value::Null)] {
+        let said = format!("{{\"built_from\":{word},{rest}");
+        for (reader, read) in held_first(&said) {
+            let machine =
+                read.unwrap_or_else(|why| panic!("{word} under {reader} costs the record: {why}"));
+            assert_eq!(machine.name, "tern", "the rest of it under {reader}");
+            assert_eq!(
+                serde_json::to_value(machine).expect("a record")["built_from"],
+                kept,
+                "{word} under {reader}"
+            );
+        }
+    }
+    assert!(
+        matches!(serde_json::from_str("7"), Ok(Line::Count(7))),
+        "and a line that is no answer is read as what it is"
+    );
 }
 
 // A record keeps what another node said a machine's system was built

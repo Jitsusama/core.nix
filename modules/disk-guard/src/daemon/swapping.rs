@@ -35,19 +35,40 @@ fn disks(beaten: &Mutex<Beaten>) -> Vec<crate::disks::DiskStatus> {
     status.map_or_else(Vec::new, |status| status.disks.clone())
 }
 
-/// The disk the place `path` is on and what it has in use, read of one
-/// disk (`least::of_one_disk`). None where either won't say.
-fn read(measure: &crate::filesystem::Measure, path: &Path) -> Option<(u64, u64)> {
-    let disk = || crate::pool::pool(path).ok();
-    let space = || measure(path).ok();
-    crate::least::of_one_disk(disk, || space().map(|space| (space.total, space.free)))
+/// What a beat's measures read of each place it measured: the disk
+/// it is on and what it has in use, or none where either won't say.
+type Read = Arc<Mutex<Vec<crate::least::Watched>>>;
+
+/// A measure that keeps in `read`, beside what `measure` answers of
+/// a place, the disk it is on and what it has in use, read of one
+/// disk (`least::of_one_disk`). The heartbeat's thread keeps each
+/// disk's day from the measure its beat makes: asked again for the
+/// day, a disk that a beat is out on held this thread too, and no
+/// beat was left to stamp the status.
+fn reading(measure: crate::filesystem::Measure, read: Read) -> crate::filesystem::Measure {
+    Arc::new(move |path: &Path| {
+        let disk = || crate::pool::pool(path).ok();
+        let mut found = None;
+        let space = || {
+            let space = measure(path);
+            let said = space.as_ref().ok().map(|space| (space.total, space.free));
+            found = Some(space);
+            said
+        };
+        let day = crate::least::of_one_disk(disk, space);
+        let mut read = read.lock().unwrap_or_else(PoisonError::into_inner);
+        read.push((path.to_owned(), day));
+        drop(read);
+        // Unasked where the place wouldn't say which disk it is on.
+        found.unwrap_or_else(|| measure(path))
+    })
 }
 
 impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
-        let mut beat = self.beating();
-        let (beaten, measure) = (Arc::clone(&self.beaten), Arc::clone(&self.measure));
+        let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
+        let mut beat = self.beating_by(reading(Arc::clone(&self.measure), Arc::clone(&read)));
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;
@@ -64,15 +85,19 @@ impl Guard {
         });
         Box::new(move || {
             beat();
-            // The lock is let go before a disk is asked which it is. One
-            // that won't say has no day to keep, and is watched all the
-            // same. A place whose disk was unmounted since the status
-            // named it is a folder on the disk beneath, which says that
-            // disk's number: its reading is kept as that disk's, beside
-            // the days of its own.
+            // A place is asked which disk it is on with the status let
+            // go, about the beat's own measure of it. One that won't
+            // say, or that the beat left to another's measure, has no
+            // day to keep at this beat, and is watched all the same. A
+            // place whose disk was unmounted since the status named it
+            // is a folder on the disk beneath, which says that disk's
+            // number: its reading is kept as that disk's, beside the
+            // days of its own.
+            let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
             let places = watched(&beaten).into_iter().map(|path| {
-                let read = read(&measure, &path);
-                (path, read)
+                let day = read.iter().find(|(place, _)| *place == path);
+                let day = day.and_then(|(_, day)| *day);
+                (path, day)
             });
             // Read once the status is had, which a write can hold.
             let now = wall_now();
