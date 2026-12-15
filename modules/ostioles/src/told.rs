@@ -201,7 +201,10 @@ pub fn journalled(
 /// the one command that takes out each name of a session's its own
 /// environment holds, `carried`, since a manager that took one in took
 /// the others a session's command carries too, and a name left would
-/// be the next start's refusal. And a window reads the daemon's starters
+/// be the next start's refusal. One its unit started whose starter
+/// carries the name is started by that same process again, so it is
+/// told no restart: what ends the refusals is that process ending. And
+/// a window reads the daemon's starters
 /// as they are at each show, so where one of those carries the name
 /// the refusals last only as long as it runs.
 #[must_use]
@@ -241,8 +244,9 @@ pub fn started(own: Option<&Refused>, by_its_unit: bool, carried: &[&str]) -> Op
         format!(
             "this daemon was started as a pi session's command is, so each window will \
              refuse the shows it passes on as not the person's: {why}, and they are \
-             refused for as long as that process runs; start it by its unit, as \
-             `systemctl --user restart ostioles` does"
+             refused for as long as that process runs: this daemon started anew is started \
+             by it again, so they end once process {carrier} has ended and what starts \
+             this daemon next carries no such name"
         )
     };
     Some(said)
@@ -297,9 +301,14 @@ mod tests {
             said.contains("for as long as that process runs"),
             "a starter's name is said to last no longer than it does: {said}"
         );
+        // Its unit started it, so its unit started again changes
+        // nothing: the same process starts it and carries the name.
         assert!(
-            said.ends_with("`systemctl --user restart ostioles` does"),
-            "and it ends on the way to take: {said}"
+            said.ends_with(
+                "they end once process 900 has ended and what starts this daemon next \
+                 carries no such name"
+            ) && !said.contains("restart ostioles"),
+            "and it ends on what ends them, which no restart of its own is: {said}"
         );
         // Started by its unit it carries what its service manager
         // does, so the unit started again carries the same.
