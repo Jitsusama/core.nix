@@ -34,6 +34,12 @@ export function isKept(kind: string): kind is KeptKind {
 	return KEPT.has(kind);
 }
 
+/** The look a kept question is asked by: what it opens. */
+export interface KeptLook {
+	readonly kind: string;
+	readonly target: string;
+}
+
 /** A want as its file holds it while it stands. */
 export interface KeptWant {
 	readonly kind: KeptKind;
@@ -48,6 +54,12 @@ export interface KeptWant {
 	 * looking at it settles it.
 	 */
 	readonly answered?: true;
+	/**
+	 * The look of the session's own that asks it, where one does: the
+	 * look's want is the ask, and nothing says the question beside it
+	 * while that look stands to be answered.
+	 */
+	readonly look?: KeptLook;
 }
 
 /**
@@ -89,7 +101,7 @@ function fileOf(dir: string, session: string): string {
 /** A kept want read from a file's entry, or nothing when it isn't one. */
 function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isRecord(data) || typeof data.kind !== "string") return undefined;
-	const { kind, said, asked, since, answered } = data;
+	const { kind, said, asked, since, answered, look } = data;
 	if (!isKept(kind)) return undefined;
 	if (typeof said !== "string" || typeof since !== "string") return undefined;
 	if (Number.isNaN(Date.parse(since))) return undefined;
@@ -100,7 +112,16 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		since,
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
+		...(kind === "question" ? lookFrom(look) : {}),
 	};
+}
+
+/** The look a kept question's entry names, where it names one whole. */
+function lookFrom(data: unknown): { look?: KeptLook } {
+	if (!isRecord(data)) return {};
+	const { kind, target } = data;
+	if (typeof kind !== "string" || typeof target !== "string") return {};
+	return { look: { kind, target } };
 }
 
 /** The kept wants in a list as a file or a roll's record holds it, one a kind. */
@@ -220,7 +241,9 @@ export function writeKept(
  * that redraws a screen and no credential, and a want whose line says
  * nothing is none. When it first stood is spelled afresh as a time,
  * no later than `now` and no earlier than a kept file lies, since a
- * launcher orders what waits by how long it has.
+ * launcher orders what waits by how long it has. The look a question
+ * was asked by is left out: whether that look stands where the
+ * session lands is not known here, so the question is said there.
  */
 export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 	const carried: KeptWant[] = [];

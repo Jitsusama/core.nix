@@ -19,6 +19,8 @@ import qs
 import Quickshell
 import QtQuick
 import "launcher" as Launcher
+import "launcher/Catalogue.js" as Catalogue
+import "launcher/Doors.js" as Doors
 
 ShellRoot {
     id: root
@@ -74,15 +76,16 @@ ShellRoot {
         }
     ]
 
-    // The doors into Agents, stood in: Its Cell second among a row's acts,
-    // named here by the address it would open (launcher/Doors.qml).
+    // The doors into Agents, stood in: Its Cell, named here by the address
+    // it would open (launcher/Doors.qml), placed among a row's acts by the
+    // doors' own rule, so a rule that moves is seen here.
     QtObject {
         id: theDoors
 
         readonly property var settings: ({ name: "doors" })
 
-        function withCell(acts, address, name) {
-            return acts.slice(0, 1).concat([{ name: `Its Cell ${address}` }], acts.slice(1));
+        function withCell(acts, address, _name, verb) {
+            return Doors.withAct(acts, { name: `Its Cell ${address}` }, verb);
         }
     }
 
@@ -149,6 +152,9 @@ ShellRoot {
             theLauncher.sources = [theDoors];
             expect("in a launcher that holds the doors, its session's cell after Go To",
                 names(led.verbs()) === "Go To, Its Cell LEADER, a, b", names(led.verbs()));
+            const stepped = Catalogue.leading(led, led.verbs(), "");
+            expect("and second in the step as the launcher leads it, Return's own act first",
+                names(stepped) === "Go To, Its Cell LEADER, a, b", names(stepped));
             theLauncher.sources = [];
             expect("one at work says so, its model and how long so far",
                 /^running · opus · 1[01] min$/.test(members[1].side), members[1].side);

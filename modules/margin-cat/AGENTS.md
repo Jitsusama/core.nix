@@ -787,10 +787,16 @@ Her jump was low because it didn't rise: on his laptop she's as tall as her gap,
 screen held her square to its top, and a hop was a change of drawing, to long flat ones,
 which is the squish. Her leap's three drawings keep her whole trunk, tipped nose up as she
 rises, level at the top with her eyes open, nose down as she comes in; they stand low in
-their square, seven rows or more clear over her ears; and in a leap the screen puts her
+their square, eleven rows clear over her ears; and in a leap the screen puts her
 square over its top as far as her drawing is clear in it, so none of her is cut. In any
-other drawing it's held to the top as it was. A hop, alone or along
-her window's top, is three cells high, six rows of her, where it was one or two. Her
+other drawing it's held to the top as it was, and so is a leap that begins or ends over
+the screen's top, which is drawn at the top throughout, so she never snaps up and back as
+its drawings change. A key that ends a play mid-leap finds her in the air over her
+window: she comes down onto it and lands, as the leap would have, and neither grabs at a
+corner nor shakes a fall off. A hop where she sits is five cells high, ten rows
+of her and all the gap's height she doesn't fill, and a hop along her window's top
+four, where they were one or two, then three while her rising and falling drawings
+stood taller. Her
 crouch is three rows down from standing, where it was five, and her gallop's drawings keep
 her whole trunk too.
 
@@ -798,27 +804,45 @@ The yarn's thread was a few pixels drawn on the ball, the same wherever it rolle
 is drawn on the ball now: the shell lays its thread from the edge the ball came out from to
 the ball, so it's as long as the ball has rolled, and winds back up as the ball rolls back.
 The ball turns as a wheel does, an eighth of a turn a drawing, forward as it rolls one way
-and back the other, and lies as it stopped. It still rolls in by itself; if that is what
-read as weird, rather than the thread, his eye says.
+and back the other, and lies as it stopped: a belt of strands through its middle turns with
+it, level, rising, upright, falling, with its other windings lying across the belt, so each
+of its four drawings is plainly another. The shell lays the thread to under the ball's
+middle from either edge, and none of it shows while the ball is still behind the edge. It
+still rolls in by itself; if that is what read as weird, rather than the thread, his eye
+says.
+
+A play that brings its own thing where her yarn lies shows that thing from its first
+frame, coming in from the edge, while the lying yarn fades beside it: nothing waits behind
+the fade and then appears (his word of ~18:27Z, "I want to make sure that things don't ever
+just pop into view, I want them to be brought in").
 
 The snake was her string, a line lying in waves and drawn thicker that afternoon, which
 made it worse. A string couldn't be drawn to read as one at her size, so what she chases is
 a butterfly: it flies in six cells off the ground, comes down by her paws with its wings
 spread, and each time she runs after it and leaps at it, it's off again from under her
-nose, then away behind the edge. She never pins it; what she catches is her yarn. His
-"chasing string" is kept as the play it named.
+nose, then away behind the edge. It's up already as it comes over the edge and still up as
+it goes off over it, never along the ground there, and its wings beat about 90 ms a
+drawing however slowly it's going, so it never glides on still wings. She never pins it;
+what she catches is her yarn. His "chasing string" is kept as the play it named.
 
 The stretch he saw was still the one drawing snapped to; the bow she goes into (A Stretch
 She Goes Into and Comes Out Of) reached his laptop after he said this.
 
-- Held by `margin-cat-games.qml`: "three cells up and back where it sat, never along"
-- Held by `margin-cat-games.qml`: "with no room above its square, it still hops three cells"
+- Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
+- Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
 - Held by `margin-cat-games.qml`: "and its leap's drawings are clear that far over its ears,
   and more"
 - Held by `margin-cat-games.qml`: "in no other drawing is its square put over the screen's
   top"
-- Held by `margin-cat-chases.qml`: "each rising three cells and landing on the top again"
-- Held by `margin-cat.qml`: "on the top row it rises to three cells over the screen's top and
+- Held by `margin-cat-games.qml`: "so the screen draws that hop whole, five cells over its
+  top"
+- Held by `margin-cat-games.qml`: "and a leap from a top over the screen's is drawn at the
+  screen's top throughout"
+- Held by `margin-cat-rides.qml`: "cut at the top of a hop, it comes down onto its window
+  and lands, then walks"
+- Held by `margin-cat-rides.qml`: "by its window's end too, where a corner is in reach"
+- Held by `margin-cat-chases.qml`: "each rising four cells and landing on the top again"
+- Held by `margin-cat.qml`: "on the top row it rises to five cells over the screen's top and
   no further"
 - Held by `margin-cat-games.qml`: "its thread is held at the edge it came out from, whichever
   side that is"
@@ -828,27 +852,34 @@ She Goes Into and Comes Out Of) reached his laptop after he said this.
   never mirrored"
 - Held by `margin-cat-games.qml`: "batted on, it turns back the other way, and lies as it
   stopped again"
+- Held by `margin-cat-games.qml`: "rolling the other way it turns back through them, from
+  the first to the last"
+- Held by `margin-cat-games.qml`: "each drawing of its turn differs from every other in
+  forty pixels or more"
+- Held by `margin-cat-games.qml`: "the screen lays it from that edge to under the ball's
+  middle, from either side"
+- Held by `margin-cat-games.qml`: "and none of it in its room while the ball is still
+  behind the edge"
 - Held by `margin-cat-games.qml`: "a click's play takes it up as it lay, its thread held
   where it was"
 - Held by `margin-cat-chases.qml`: "drawn as a butterfly, its wings beating as it flies and
   spread as it rests"
 - Held by `margin-cat-chases.qml`: "it flies six cells off the ground, up from where it rested
   and down to rest"
+- Held by `margin-cat-chases.qml`: "it flies in over the edge six cells up and off over it
+  as high"
+- Held by `margin-cat-chases.qml`: "off the ground its wings never hold still longer than a
+  beat and a half"
 - Held by `margin-cat-pets.qml`: "her mouth turns up at its corners, her brow's stripes
   apart, wherever she faces him"
 - Owed since 2026-12-14: on nested niri, a hop's rise seen on the screen's top row, the
   thread's length seen to follow the ball, and the butterfly seen off the ground; the Qt
   cases hold where the scripts put each, not what the screen draws.
+- Owed since 2026-12-15: a case of the view's wiring, that a play bringing its own thing
+  over a lying yarn shows it from its first frame while the yarn fades; it's
+  `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
   drawings this pass didn't redraw: sitting to standing, a walk's stop, a groom's strokes.
-
-Joel, 2026-12-14 ~23:15Z: "i'm noticing something else, when i use my touchpad to move my
-window over and haven't committed to it yet, the cat stays fixed on the screen instead of
-staying in the window position it was in."
-
-- Owed since 2026-12-14: she rides her window while a touchpad swipe slides it, before the
-  swipe is let go; today she's told where windows are only once niri says where they'll
-  rest.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 
@@ -1005,5 +1036,64 @@ Whether the trot looks right now, his eye says on his own screen.
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the row comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
+
+### She Stays on Her Window Under His Fingers
+
+Joel, 2026-12-14 23:15Z: "i'm noticing something else, when i use my touchpad to
+move my window over and haven't committed to it yet, the cat stays fixed on
+the screen instead of staying in the window position it was in."
+
+niri's layouts say where each tile rests, and a view his fingers hold
+rests nowhere, so niri said nothing until he let go and she waited where
+her window had been. niri now says the drag in a word of its own
+(`modules/niri/says-a-dragged-view.patch`): how far it has dragged a
+workspace's tiles from where their layouts last said, how fast, and that
+it was let go, before the layouts that say where the view slides to rest.
+The windows daemon keeps it as a record of its own kind, and the shell
+passes it on (`Niri.viewDragged`). She, her yarn, the puppy and what
+lies on her ledge are drawn that far aside of her place, a little ahead
+of niri's word by the speed it says while that speed is fresh, since her
+frames show niri's a moment late. Let go, she goes on from where the
+view was and as fast as it was let go, on niri's own spring, and with
+the ride niri's layouts then set off that is one slide to her window's
+rest. Her place stays her window's rest throughout, so her walks and
+plays reckon as they did. Only a tiled window of the workspace dragged
+carries her: on a floating window, or another workspace's, she stays as
+the view goes by. Under the launcher's card she's put where niri says as
+each word comes and draws no frame of her own.
+
+A niri begun before it knew the word never says it, so she follows a
+swipe only from his next sign-in after the update that carries this; until
+then she waits as she did. niri's own saying is held by its check,
+`niri-tells-a-dragged-view`, on a nested niri with a pointer dragging the
+view in the overview, which moves the view as his touchpad does.
+
+- Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far aside as niri
+  drags its window"
+- Held by `margin-cat-one-screen.qml`: "ahead of niri's word by its speed, for as long as
+  that speed is fresh"
+- Held by `margin-cat-one-screen.qml`: "and drawn each frame only while it is"
+- Held by `margin-cat-one-screen.qml`: "let go, it sets off from where the view was, as fast
+  as it was let go"
+- Held by `margin-cat-one-screen.qml`: "goes on the way it was thrown before niri's spring
+  brings it back"
+- Held by `margin-cat-one-screen.qml`: "on niri's own spring, damped just enough, less or
+  more, and slowed"
+- Held by `margin-cat-one-screen.qml`: "with the ride niri's layouts set off, one slide from
+  where he let go"
+- Held by `margin-cat-one-screen.qml`: "a view let go that it never saw held moves it nowhere"
+- Held by `margin-cat-one-screen.qml`: "a clock stepped back draws it aside no longer"
+- Held by `margin-cat-one-screen.qml`: "only a tiled window of the workspace dragged carries
+  it with the view"
+- Held by `niri-records.qml`: "a dragged view is read from the daemon's record and from
+  niri's event"
+- Owed since 2026-12-15: a case on a nested niri that the cat's own report says it drawn
+  aside as a pointer drags the view and at its window's rest once let go, which is
+  `MarginCatScreen.qml`'s wiring and needs Quickshell and niri; whether she keeps to her
+  window to his eye under a real touchpad, which no nested niri has, he says on his
+  laptop.
+- Owed since 2026-12-15: a swipe between workspaces, up or down, is another gesture of
+  niri's that it still says nothing of while held; she holds her ground through it as
+  before.
 
 [design]: ../../docs/design.md

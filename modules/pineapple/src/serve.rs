@@ -198,11 +198,10 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
         );
     }
     shared.change(Vec::new(), json!({"stops": "answering"}));
-    if let Some(plan) = pause
-        .as_ref()
-        .clone()
-        .filter(|plan| plan.mycelium.is_some())
-    {
+    // Under a plan that names no mycelium too: its looks give nothing,
+    // and tell what is noted of other machines that then goes ungiven
+    // (src/pause/carry/unseen.rs).
+    if let Some(plan) = pause.as_ref().clone() {
         let (state, host) = (state.clone(), host.clone());
         std::thread::spawn(move || carry_each(&plan, &state, &host));
     }

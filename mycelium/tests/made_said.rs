@@ -4,7 +4,7 @@
 //! the node answers is printed whether it kept the word or not, and
 //! a refusal fails in the node's words.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
@@ -48,6 +48,9 @@ fn node_answering(home: &Path, answers: fn(&str) -> String) -> mpsc::Receiver<St
     made(&home.join("r"), &socket, PATIENCE);
     asked
 }
+
+/// The call a refusal of the command's own ends on, as it is taught.
+const TAUGHT: &str = "`mycelium made --by WORDS -- PLACE SAID`";
 
 /// What `mycelium made` with `words` after it printed, what it said
 /// on its error output, and the code it ended with.
@@ -365,47 +368,47 @@ fn made_says_a_word_of_a_place_that_opens_with_a_dash_where_it_follows_two_dashe
 }
 
 // Written bare, a place that is a flag of the command's own, a
-// cluster of its short letters or two dashes is read as that flag
-// and no node is asked: the ones that ask for help print it and
-// end well, which a maker's program would read as its word said,
-// and any other is refused as no call.
+// cluster of its short letters or two dashes is read as that flag,
+// no node is asked and it is refused as no call. One that asks for
+// help prints none, which with an end of 0 a maker's program would
+// read as its word said, and is told the call that says a word of
+// any place.
 #[test]
 fn made_reads_a_bare_place_that_is_a_flag_of_its_own_as_that_flag() {
     let home = tempfile::tempdir().expect("a home");
     let asked = node_answering(home.path(), keeps_a_stop_alone);
-    for (place, ends) in [
-        ("-h", 0),
-        ("--help", 0),
-        ("-hh", 0),
-        ("-ho", 0),
-        ("-o", 64),
-        ("-oh", 64),
-        ("--output", 64),
-        ("--json", 64),
-        ("--by", 64),
-        ("--realm", 64),
-        ("--socket", 64),
-        ("--socket=/tmp/x", 64),
-        ("--realm=x", 64),
-        ("--output=json", 64),
-        ("--by=x", 64),
-        ("--", 64),
+    for (place, helps) in [
+        ("-h", true),
+        ("--help", true),
+        ("-hh", true),
+        ("-ho", true),
+        ("-o", false),
+        ("-oh", false),
+        ("--output", false),
+        ("--json", false),
+        ("--by", false),
+        ("--realm", false),
+        ("--socket", false),
+        ("--socket=/tmp/x", false),
+        ("--realm=x", false),
+        ("--output=json", false),
+        ("--by=x", false),
+        ("--", false),
     ] {
         let (printed, failed, code) = made_run(home.path(), &[place, "stopped", "--by", BY]);
         assert_eq!(
             code,
-            Some(ends),
-            "{place} written bare is read as a flag: {failed}"
+            Some(64),
+            "{place} written bare is read as a flag and is no call: {failed}"
         );
         assert_eq!(
-            printed.is_empty(),
-            ends != 0,
-            "{place}: its help alone is printed: {printed}"
+            printed, "",
+            "{place}: nothing is printed, help least of all"
         );
         assert_eq!(
-            printed.contains("Usage: mycelium made"),
-            ends == 0,
-            "{place}: what is printed is the command's help: {printed}"
+            failed.trim_end().ends_with(TAUGHT),
+            helps,
+            "{place}: a help flag beside a word is told the call that is taught: {failed}"
         );
         assert_eq!(
             asked.try_recv().ok(),
@@ -415,9 +418,138 @@ fn made_reads_a_bare_place_that_is_a_flag_of_its_own_as_that_flag() {
     }
 }
 
+// A help flag beside any other word of the command's is no call,
+// wherever it stands among them: nothing is printed, no node is
+// asked, and its one line ends on the call that is taught.
+#[test]
+fn made_refuses_a_help_flag_beside_a_word_naming_the_call_that_is_taught() {
+    let home = tempfile::tempdir().expect("a home");
+    let asked = node_answering(home.path(), keeps_a_stop_alone);
+    for words in [
+        &["tern-place", "-h", "--by", BY][..],
+        &["tern-place", "stopped", "--by", BY, "-h"][..],
+        &["tern-place", "stopped", "--help", "--by", BY][..],
+        &["--by", BY, "--help", "--", "tern-place", "stopped"][..],
+        &["--by", BY, "-h"][..],
+        &["-h", "--help"][..],
+        &["-h", "--output", "json"][..],
+    ] {
+        let (printed, failed, code) = made_run(home.path(), words);
+        assert_eq!(code, Some(64), "{words:?} is no call: {failed}");
+        assert_eq!(printed, "", "{words:?} prints no help");
+        assert_eq!(
+            failed.trim_end().lines().count(),
+            1,
+            "{words:?} is refused in one line: {failed}"
+        );
+        assert!(
+            failed.trim_end().ends_with(TAUGHT),
+            "{words:?}: which ends on the call that is taught: {failed}"
+        );
+        assert_eq!(
+            asked.try_recv().ok(),
+            None,
+            "{words:?}: and no node is asked a word"
+        );
+    }
+}
+
+// The command's own refusals are one line at a terminal as they are
+// into a pipe: the call each ends on is written whole, and is not
+// broken where the terminal's width falls.
+#[test]
+fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
+    let home = tempfile::tempdir().expect("a home");
+    for (words, call) in [
+        (&["made", "-h", "stopped", "--by", BY][..], TAUGHT),
+        (
+            &["made", "tern-place", "stopped", "--by"][..],
+            "`mycelium made --by=WORDS -- PLACE SAID`",
+        ),
+    ] {
+        let (mut terminal, its_end) = pty_process::blocking::open().expect("a terminal");
+        let mut command = mycelium(home.path(), words);
+        command.env("COLUMNS", "80");
+        let mut running = pty_process::blocking::Command::from(command)
+            .spawn(its_end)
+            .expect("the command runs at the terminal");
+        let deadline = Instant::now() + PATIENCE;
+        let code = loop {
+            if let Some(ended) = running.try_wait().expect("it is looked at") {
+                break ended.code();
+            }
+            assert!(Instant::now() < deadline, "{words:?} ran past {PATIENCE:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        // A terminal whose program has gone ends in an error once
+        // all it wrote is read.
+        let mut said = Vec::new();
+        let _ = terminal.read_to_end(&mut said);
+        let said = String::from_utf8_lossy(&said).replace('\r', "");
+        assert_eq!(code, Some(64), "{words:?} is no call: {said}");
+        assert_eq!(
+            said.trim_end().lines().count(),
+            1,
+            "{words:?} is refused in one line at 80 columns: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(call),
+            "{words:?}: which ends on the call, whole: {said}"
+        );
+    }
+}
+
+// Help is printed, and the command ends 0, where a help flag is the
+// command's one word and where mycelium's own help is asked of it.
+#[test]
+fn made_prints_its_help_where_a_help_flag_is_its_one_word() {
+    let home = tempfile::tempdir().expect("a home");
+    for words in [
+        &["made", "-h"][..],
+        &["made", "--help"][..],
+        &["help", "made"][..],
+        &["--socket", "made", "made", "-h"][..],
+    ] {
+        let ended = mycelium(home.path(), words)
+            .output()
+            .expect("the command runs");
+        let printed = String::from_utf8_lossy(&ended.stdout);
+        assert_eq!(
+            ended.status.code(),
+            Some(0),
+            "{words:?} prints help: {}",
+            String::from_utf8_lossy(&ended.stderr)
+        );
+        assert!(
+            printed.contains("Usage: mycelium made"),
+            "{words:?}: the command's own: {printed}"
+        );
+    }
+}
+
+// What the command says of `--by` given no words is its own: another
+// command's `--by` given none is refused in other words.
+#[test]
+fn made_says_nothing_of_another_commands_by_given_no_words() {
+    let home = tempfile::tempdir().expect("a home");
+    let ended = mycelium(
+        home.path(),
+        &["web", "QEST-20261112-HARBOR", "say", "look", "--by"],
+    )
+    .output()
+    .expect("the command runs");
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert_eq!(ended.status.code(), Some(64), "it is no call: {failed}");
+    assert!(
+        !failed.contains("mycelium made"),
+        "and is told nothing of a maker's word: {failed}"
+    );
+}
+
 // Whose words they are is one word after `--by`: a flag of the
 // command's own there is refused as no call, never read as that
-// flag, and joined to `--by` by an equals sign it is the words.
+// flag, in a line that ends on the call that joins them: joined to
+// `--by` by an equals sign it is the words.
 #[test]
 fn made_refuses_whose_words_they_are_where_a_flag_of_its_own_follows_by() {
     let home = tempfile::tempdir().expect("a home");
@@ -431,6 +563,12 @@ fn made_refuses_whose_words_they_are_where_a_flag_of_its_own_follows_by() {
         let (printed, failed, code) = made_run(home.path(), words);
         assert_eq!(code, Some(64), "{words:?} is no call: {failed}");
         assert_eq!(printed, "", "{words:?} prints no help");
+        assert!(
+            failed
+                .trim_end()
+                .ends_with("`mycelium made --by=WORDS -- PLACE SAID`"),
+            "{words:?} is told the call that says words opening with a dash: {failed}"
+        );
         assert_eq!(
             asked.try_recv().ok(),
             None,

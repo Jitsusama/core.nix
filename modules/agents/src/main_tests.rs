@@ -516,7 +516,7 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
 /// answers the watch of its sessions and hangs up on it, and holds every
 /// other watch open unanswered.
 #[test]
-fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
+fn the_nodes_watches_of_its_sessions_and_carries_each_tell_the_loop_as_they_go_away() {
     let folder = std::env::temp_dir().join(format!("agents-node-away-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
@@ -584,26 +584,34 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
         "its receptors are watched for how each stands alone, not for what each took in, \
          which moves at every reading"
     );
-    let (_, _, mut sessions) = held.remove(7);
-    let records = r#"{"id": 2, "records": [{"key": "session:a"}]}"#;
-    writeln!(sessions, "{records}").expect("its sessions answered");
-    drop(sessions);
+    let (_, _, sessions) = held.remove(7);
+    let (_, _, carries) = held.remove(0);
     // What reads the agents' slice says itself as it starts, where this
     // machine has one, which is none of the node's telling.
     let mut said = std::iter::from_fn(|| heard.recv_timeout(in_time).ok())
         .filter(|heard| !matches!(heard, Heard::Measured(_)));
-    let told: Vec<String> = (0..2)
-        .map(|_| match said.next() {
-            Some(Heard::Sessions(_)) => "its sessions".to_owned(),
-            Some(Heard::SessionsStand(stood)) => format!("{stood:?}"),
-            Some(other) => format!("another watch's: {other:?}"),
-            None => "nothing in time".to_owned(),
-        })
-        .collect();
-    assert_eq!(
-        told,
-        ["its sessions", r#"Away("ended: the daemon hung up")"#],
-        "its sessions answered, then its going away, in the watch's own words"
-    );
+    // Each list Health judges by its own watch tells its going away,
+    // or its check would hold its last list read for good.
+    for (mut watch, list) in [(sessions, "sessions"), (carries, "carries")] {
+        writeln!(watch, r#"{{"id": 2, "records": [{{"key": "{list}:a"}}]}}"#)
+            .expect("its list answered");
+        drop(watch);
+        let told: Vec<String> = (0..2)
+            .map(|_| match said.next() {
+                Some(Heard::Sessions(_)) => "its sessions".to_owned(),
+                Some(Heard::Carries(_)) => "its carries".to_owned(),
+                Some(Heard::SessionsStand(stood)) => format!("sessions {stood:?}"),
+                Some(Heard::CarriesStand(stood)) => format!("carries {stood:?}"),
+                Some(other) => format!("another watch's: {other:?}"),
+                None => "nothing in time".to_owned(),
+            })
+            .collect();
+        let away = format!(r#"{list} Away("ended: the daemon hung up")"#);
+        assert_eq!(
+            told,
+            [format!("its {list}"), away],
+            "its {list} answered, then its going away, in the watch's own words"
+        );
+    }
     let _ = std::fs::remove_dir_all(&folder);
 }

@@ -151,7 +151,9 @@ pub(super) fn named_in(
 /// that reads as no name in quotes here as there, so the words to
 /// type show each name as the eye met it, and where it is typed; or,
 /// where a name isn't [`whole`], the drop without them
-/// ([`LeftOut::line`] says why). It is the one place the drop is
+/// ([`LeftOut::line`] says why), the realm it says goes ahead of
+/// stops said by the same rule where that is whole. It is the one
+/// place the drop is
 /// worded: the line of a resume or an end a machine's node refused
 /// names it by this too (`by_hand` in `node.rs`). That line marks
 /// each name at its head as well (`carried_line` in `look.rs`), and

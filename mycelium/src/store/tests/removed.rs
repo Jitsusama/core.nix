@@ -22,7 +22,7 @@ fn taken_away(store: &impl Store, machine: &str) -> io::Result<bool> {
 }
 
 /// A store over folders of its own, and its claims folder.
-fn folders() -> (tempfile::TempDir, Folders, PathBuf) {
+pub(super) fn folders() -> (tempfile::TempDir, Folders, PathBuf) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
     let presence = mesh.join("presence");

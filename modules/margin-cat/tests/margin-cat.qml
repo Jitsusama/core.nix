@@ -327,7 +327,7 @@ QtObject {
         expect("seen in at least 7 frames at 60 Hz, and quick as a leap",
             [leaps.ends - leaps.begins >= 120, leaps.ends - leaps.begins <= 160], [true, true]);
         // It rises a third of what it crosses, at least 2 cells, held to
-        // three cells over the screen's top, where its leap's drawings are
+        // five cells over the screen's top, where its leap's drawings are
         // still whole on it (Joel, 2026-12-14: "the cat's jump looks very
         // low"; held to the top itself, a cat as tall as its gap rose
         // nowhere); its pose and its height go by thirds: up as it
@@ -357,10 +357,10 @@ QtObject {
                 topped.every(at => at.y === 392),
                 coming.every((at, i) => i === 0 || at.y >= coming[i - 1].y),
                 rising[0].y, coming[coming.length - 1].y > 392], [true, true, true, 400, true]);
-        const high = arc({ x: 100, y: 2 }, { x: 118, y: 2 });
-        expect("on the top row it rises to three cells over the screen's top and no further",
-            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y === -3)],
-            [-3, true]);
+        const high = arc({ x: 100, y: 2 }, { x: 124, y: 2 });
+        expect("on the top row it rises to five cells over the screen's top and no further",
+            [Math.min(...high.map(at => at.y)), thirds(high)[1].every(at => at.y === -5)],
+            [-5, true]);
         expect("on a ledge under a row, no higher than the row's bottom",
             Math.min(...arc({ x: 100, y: 400 }, { x: 124, y: 400 }, 397).map(at => at.y)), 397);
         expect("a short gap still rises 2",
@@ -458,7 +458,9 @@ QtObject {
             const move = Paths.moves(seat(100), seat(900), world({ way }));
             expect(`${name} a workspace, none of it cut by the screen, and on to its seat`,
                 [seen(move).length > 0
-                    && seen(move).every(at => at.y >= -Ways.ROOM_OVER && at.y + 8 <= 800),
+                    && seen(move).every(at => (at.y >= 0 || (at.y >= -Ways.ROOM_OVER
+                        && ["leaping", "tucked", "falling"].includes(at.pose)))
+                        && at.y + 8 <= 800),
                     Paths.frame(move, move.ends)],
                 [true, { x: 900, y: 7, pose: null, turn: 0, facing: 1, beat: "sits",
                     done: true }]);

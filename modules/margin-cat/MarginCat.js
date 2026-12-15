@@ -356,13 +356,21 @@ function clearOver(drawing) {
 const ALOFT = ["leaping", "tucked", "falling"];
 
 // How many rows over the screen's top the cat's square may be put, drawn as `pose` in
-// `drawing`: as many as a leap's drawing leaves clear over its ink, so the screen cuts none of
-// her and a leap in a gap no deeper than she is tall still rises (MarginCatWays.js's
-// ROOM_OVER). None in any other drawing, so one sitting on a top over the screen's is drawn
-// at the screen's top as it was, whatever it does there (MarginCatFloats.js counts on that),
-// and never moves as its drawing changes.
-function over(pose, drawing) {
-    return ALOFT.includes(pose) ? clearOver(drawing) : 0;
+// `drawing`, in a leap that `clears` it (MarginCatWays.js's leap): as many as a leap's
+// drawing leaves clear over its ink, so the screen cuts none of her and a leap in a gap no
+// deeper than she is tall still rises (ROOM_OVER there). None in any other drawing, nor in a
+// leap from or to a top over the screen's, so one on such a top is drawn at the screen's
+// top as it was, whatever it does there (MarginCatFloats.js counts on that), and never moves
+// as its drawing changes.
+function over(pose, drawing, clears) {
+    return clears && ALOFT.includes(pose) ? clearOver(drawing) : 0;
+}
+
+// How far down the screen the cat's square is drawn, in pixels, where its way has it at `y`:
+// no lower than `lowest`, and no more than `rows` of its drawing over the screen's top
+// (over), each `deep` pixels.
+function drawnDown(y, lowest, rows, deep) {
+    return Math.max(-rows * deep, Math.min(y, lowest));
 }
 
 // A drawing turned the way the cat faces: the theme draws its profiles

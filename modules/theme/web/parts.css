@@ -4,20 +4,25 @@
    decide, and one drawing in two forms. The Forest Floor drew the first
    four by hand (modules/theme/web/skill/examples/diagnosis.md), four later
    sites the fifth, and they sit apart from base.css so a page that uses
-   none sends none. A site turns each to its
+   none sends none. Each takes the whole of the line it is given, up to
+   the measure, and is centred where its line is wider: left to the width
+   of what it holds, as a grid's item with its margins on auto is, each
+   part would stand at a width of its own. A site turns each to its
    world after this sheet: its hues for how things stand and what they
    become, its scale, its ornament. */
 
 /* Two drawings of one idea side by side: how it stands today, then what it
    becomes. Each figure opens with a label saying which, over a hairline.
-   They sit level while both have room for their names, and stack, today
-   first, where they don't. base.css's label takes its tracking back with an
+   They sit level while both have room for their names, 15rem each, which
+   two have in the page's one column at a desk, and stack, today first,
+   where they don't. base.css's label takes its tracking back with an
    end margin, which on a block would run its hairline past the figure. */
 .paired {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--frames) var(--screen);
-  max-inline-size: calc(var(--measure) * 1.5);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
   margin-inline: auto;
 }
 
@@ -43,7 +48,8 @@
   grid-template-columns: minmax(min-content, 13rem) minmax(0, 1fr);
   gap: var(--mark) var(--screen);
   align-items: start;
-  max-inline-size: calc(var(--measure) * 1.6);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
   margin-inline: auto;
   padding-block-start: var(--frames);
   border-block-start: 1px solid var(--rule);
@@ -132,7 +138,8 @@
    the rows read as furniture and the sentences as words; a change to that
    label is made here too. */
 .entries {
-  max-inline-size: calc(var(--measure) * 1.5);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
   margin-inline: auto;
   border-block-start: 1px solid var(--rule);
 }

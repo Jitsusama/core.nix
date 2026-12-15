@@ -6,10 +6,14 @@
    overrides them only for a reason it can name. */
 
 :root {
-  /* Fraunces' zero is a third wider than its average letter, so a measure
-     in ch runs long: 30em holds about 66 characters, and 20em, the least a
-     column of sentences may have, about 45. */
-  --measure: 30em;
+  /* A page to read has one column, and this is its width: its words, its
+     tables, its drawings and its things side by side all run from its left
+     edge to its right (skill/column.js). Fraunces' zero is a third wider
+     than its average letter, so a measure in ch runs long: 36em holds
+     about 79 characters, the most a line of prose reads at, and at a desk,
+     where the body is 20 px, it is half a window 1440 px wide; 20em, the
+     least a column of sentences may have, holds about 45. */
+  --measure: 36em;
   --measure-least: 20em;
   /* A field's edge has to show at 3:1 against its ground, which the
      theme's edge, drawn for windows, doesn't. */
@@ -119,10 +123,7 @@ h4 {
 }
 
 @supports (text-wrap: balance) {
-  h1,
-  h2,
-  h3,
-  h4 {
+  :is(h1, h2, h3, h4) {
     text-wrap: balance;
   }
 }
@@ -300,6 +301,7 @@ hr {
 }
 
 table {
+  inline-size: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }

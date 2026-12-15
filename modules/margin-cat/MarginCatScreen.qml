@@ -499,7 +499,14 @@ PanelWindow {
                 seatsSoon.start();
             else if (back === "walks")
                 walkFrom(true, saw);
-            else if (back === "rides")
+            // Its yarn lying by it stays where its window was, its thread
+            // held at an edge that's gone from there, so it fades as
+            // the window takes the cat off, as it does for any walk.
+            if ((back === "rides" || back === "sits") && yarnLies
+                && (Math.round(there.x * ratio) !== Math.round(place.x * ratio)
+                    || Math.round(there.y * ratio) !== Math.round(place.y * ratio)))
+                goes(yarnFades);
+            if (back === "rides")
                 rideTo(there);
             else if (back === "sits")
                 place = there;
@@ -691,6 +698,85 @@ PanelWindow {
 
         function onTilesReadyChanged() {
             window.rangesOnceHeard();
+        }
+
+        function onViewDragged(drag) {
+            window.dragTold(drag);
+        }
+    }
+    // A view under his fingers (Joel, 2026-12-14: "when i use my touchpad to
+    // move my window over and haven't committed to it yet, the cat stays
+    // fixed on the screen instead of staying in the window position it was
+    // in"). niri's layouts say where a tile rests, and say nothing while a
+    // gesture holds the view, so niri says the drag apart (Niri.viewDragged),
+    // and the cat, with all that plays beside it, is drawn that far aside of
+    // its place: its place stays its window's rest, as its walks and its
+    // rides reckon it. What's kept of the drag (MarginCatCarried.js's
+    // dragHeard), how far aside it's drawn now in logical pixels, and
+    // whether it's drawn afresh each frame.
+    property var dragKept: Carried.undragged()
+    property real aside: 0
+    property bool dragRuns: false
+    // niri's word of a view dragged. Only a tiled window of the workspace
+    // this screen shows carries the cat with it (Carried.dragCarries), and
+    // only a drag it was carried by from its hold is followed as it's let
+    // go, which dragHeard sees to. Never in the overview, where it's away
+    // and niri draws the workspace small.
+    function dragTold(drag: var): void {
+        if (space === null || drag.workspace !== space.id)
+            return;
+        if (drag.held && (Niri.overview
+                || !Carried.dragCarries(Niri.windows, standsOn(), space.id)))
+            return;
+        const now = Date.now();
+        const was = dragKept;
+        // His fingers on a view niri's spring was still sliding take it
+        // from where it is, which niri's word of how far counts from the
+        // rest the cat's place is at: the ride ends without moving it.
+        if (drag.held && was.phase !== "held" && carry !== null) {
+            carry = null;
+            lag = { x: 0, y: 0 };
+        }
+        dragKept = Carried.dragHeard(was, drag, now, MarginCat.behind(frameMs, "slide"));
+        if (dragKept === was)
+            return;
+        // Under the launcher's card nothing draws a frame beside his keys
+        // (stilled): it's put where niri said as each word comes, and at
+        // its place as the view is let go, as a ride under the card is.
+        if (stilled && !byHand) {
+            dragRuns = false;
+            if (!drag.held)
+                dragKept = Carried.undragged();
+            aside = drag.held ? drag.by : 0;
+        } else {
+            aside = Carried.dragged(dragKept, now, spring);
+            dragRuns = Carried.dragMoves(dragKept, now, slideMs);
+        }
+        say();
+    }
+    // A drag over: it's drawn at its place again.
+    function undrag(): void {
+        dragRuns = false;
+        if (dragKept.phase === "rests" && aside === 0)
+            return;
+        dragKept = Carried.undragged();
+        aside = 0;
+        say();
+    }
+    FrameAnimation {
+        running: window.dragRuns
+        onTriggered: {
+            const now = Date.now();
+            if (Carried.dragMoves(window.dragKept, now, window.slideMs)) {
+                window.aside = Carried.dragged(window.dragKept, now, window.spring);
+            } else if (window.dragKept.phase === "held") {
+                // His fingers stopped: it's where niri last said until
+                // niri's next word.
+                window.dragRuns = false;
+                window.aside = window.dragKept.by;
+            } else {
+                window.undrag();
+            }
         }
     }
     readonly property var spring: Object.assign({}, Theme.motion.spring,
@@ -1079,6 +1165,8 @@ PanelWindow {
         spaceWas = space;
         if (was === null || space === null || was.id === space.id)
             return;
+        // A view dragged was the workspace's it left.
+        undrag();
         const way = Math.sign(space.idx - was.idx);
         const kept = place === null ? "nowhere" : way === 0 ? "level"
             : window.scene.asleep ? "asleep" : Niri.overview ? "overview"
@@ -1630,9 +1718,37 @@ PanelWindow {
             goes(puppyFades);
         if (yarnAt === null || yarnFades.running)
             return;
-        if (going === null ? !yarnKept : going.kind === undefined
-            || (yarnKept && going.kind !== "chase"))
+        if (going !== null && going.kind !== undefined && going.kind !== "chase" && yarnKept
+            && going.yarn !== null) {
+            // A play with a thing of its own takes the yarn's place at once,
+            // so its thing is drawn from its first frame, coming out from
+            // behind its edge, while the yarn that lay fades where it lay:
+            // neither pops (Joel, 2026-12-14: "I want to make sure that
+            // things don't ever just pop into view").
+            yarnWas = yarnAt;
+            yarnAt = null;
+            yarnKept = false;
+            yarnWasFades.restart();
+        } else if (going === null ? !yarnKept : going.kind === undefined
+            || (yarnKept && going.kind !== "chase")) {
             goes(yarnFades);
+        }
+    }
+    // The yarn that lay as a play with its own thing began, and how much
+    // of it is left as it fades.
+    property var yarnWas: null
+    property real yarnWasLeft: 1
+    NumberAnimation {
+        id: yarnWasFades
+        target: window
+        property: "yarnWasLeft"
+        from: 1
+        to: 0
+        duration: Theme.motion.short
+        onFinished: {
+            window.yarnWas = null;
+            window.yarnWasLeft = 1;
+        }
     }
     NumberAnimation {
         id: yarnFades
@@ -1739,6 +1855,16 @@ PanelWindow {
             carry = null;
             lag = { x: 0, y: 0 };
             say();
+        }
+        // A view let go slides no further under the card either, and one
+        // still held is where niri last said.
+        if (stilled && !byHand && dragRuns) {
+            if (dragKept.phase === "held") {
+                dragRuns = false;
+                aside = dragKept.by;
+            } else {
+                undrag();
+            }
         }
         if (stilled && puppyFades.running && !byHand)
             goes(puppyFades);
@@ -1924,6 +2050,11 @@ PanelWindow {
         id: ledge
 
         anchors.fill: parent
+        // What lies beside her goes aside with her as a gesture drags her
+        // window's view.
+        transform: Translate {
+            x: window.snapped(window.aside)
+        }
         pixel: window.pixel
         ratio: window.ratio
         wide: window.size
@@ -2127,7 +2258,9 @@ PanelWindow {
             x: place.x,
             y: place.y,
             // Where it's drawn, behind its place as a scroll carries it.
-            drawn: { x: place.x + lag.x, y: place.y + lag.y },
+            // and aside of it as far as a gesture drags its window's view.
+            drawn: { x: place.x + lag.x + aside, y: place.y + lag.y },
+            aside,
             size: window.size,
             air: window.air,
             // A cell of its ways, in logical pixels, which its air is only where the gap has room.
@@ -2276,19 +2409,21 @@ PanelWindow {
         // On the screen's own pixels, so every cell's edge is sharp,
         // a hop's height too.
         x: window.place ? Math.round((window.place.x + window.lag.x) * window.ratio)
-            / window.ratio : 0
+            / window.ratio + window.snapped(window.aside) : 0
         // Held inside the margin, but on a move down, carried up off it
-        // and climbing back: its ink inside, so in a leap its square
-        // goes over the screen's top by the rows its drawing leaves clear
-        // there, and a leap in a gap no deeper than it is tall still
-        // rises (Joel, 2026-12-14: "the cat's jump looks very low").
+        // and climbing back: its ink inside, so in a leap from a seat on
+        // the screen its square goes over the screen's top by the rows its
+        // drawing leaves clear there, and a leap in a gap no deeper than
+        // it is tall still rises (Joel, 2026-12-14: "the cat's jump looks
+        // very low").
         y: !window.place ? 0
             : window.moving !== null
             ? Math.round(window.place.y * window.ratio) / window.ratio
-            : Math.max(-MarginCat.over(window.handed ? "" : window.pose || window.scene.posed,
-                    window.drawn) * window.pixel,
-                Math.round(Math.min(window.place.y + window.lag.y,
-                    window.height - window.size) * window.ratio) / window.ratio)
+            : Math.round(MarginCat.drawnDown(window.place.y + window.lag.y,
+                window.height - window.size,
+                MarginCat.over(window.handed ? "" : window.pose || window.scene.posed,
+                    window.drawn, window.stepped?.clears === true),
+                window.pixel) * window.ratio) / window.ratio
         width: window.size
         height: window.size
 
@@ -2350,6 +2485,11 @@ PanelWindow {
     // drawn only within its room, so they come out from behind the room's
     // edge and go back behind it.
     Companion {
+        at: window.yarnWas
+        remains: window.yarnWasLeft
+        drawn: window.yarnWasDrawn
+    }
+    Companion {
         at: window.yarnAt
         remains: window.yarnLeft
         drawn: window.yarnDrawn
@@ -2368,16 +2508,21 @@ PanelWindow {
         required property var at
         required property real remains
         required property var drawn
-        // Where its thread is held, the yarn's alone: an edge of its room.
+        // Where its thread lies, the yarn's alone: from the edge of its
+        // room it's held at to under the ball's middle, where it leaves
+        // the ground (Games.threadLaid).
         readonly property bool threaded: at !== null && at.thread !== undefined
-        readonly property real heldAt: threaded ? window.snapped(at.thread) - x : 0
-        // Under the ball's middle, where it leaves the ground.
-        readonly property real paysOut: threaded ? window.snapped(at.x) + window.size / 2 - x : 0
+        readonly property var thread: threaded
+            ? Games.threadLaid(at, window.size, window.snapped) : { x: 0, width: 0, fromRight: false }
 
         x: at ? window.snapped(at.within.left) : 0
         width: at ? window.snapped(at.within.right) - window.snapped(at.within.left) : 0
         height: parent.height
         clip: true
+        // With its room, as far aside as a gesture drags the cat's window.
+        transform: Translate {
+            x: window.snapped(window.aside)
+        }
         opacity: remains
         visible: at !== null
 
@@ -2387,33 +2532,33 @@ PanelWindow {
         // that stsays the same length makes no sense"). Squares of the
         // theme's thread are laid once along its whole room from that edge,
         // where they stay, and only what's seen of them changes as the
-        // ball rolls, so a roll builds nothing each frame.
+        // ball rolls: one item moves a step, and a roll builds nothing.
         Loader {
             active: companion.threaded
-            x: Math.min(companion.heldAt, companion.paysOut)
+            x: companion.thread.x
             y: companion.at ? window.snapped(companion.at.y) : 0
-            width: Math.abs(companion.heldAt - companion.paysOut)
+            width: companion.thread.width
             height: window.size
             clip: true
 
             sourceComponent: Item {
-                id: laid
+                Item {
+                    // The held edge, which the squares are laid from.
+                    x: companion.thread.fromRight ? companion.thread.width : 0
 
-                readonly property bool fromRight: companion.heldAt > companion.paysOut
+                    Repeater {
+                        model: Math.ceil(companion.width / window.size)
 
-                Repeater {
-                    model: Math.ceil(companion.width / window.size)
+                        Item {
+                            required property int index
 
-                    Item {
-                        required property int index
+                            x: (companion.thread.fromRight ? -(index + 1) : index) * window.size
+                            width: window.size
+                            height: window.size
 
-                        x: laid.fromRight ? laid.width - (index + 1) * window.size
-                            : index * window.size
-                        width: window.size
-                        height: window.size
-
-                        Shades {
-                            model: window.threadShades
+                            Shades {
+                                model: window.threadShades
+                            }
                         }
                     }
                 }
@@ -2437,7 +2582,7 @@ PanelWindow {
     Item {
         id: yarnHit
 
-        x: window.yarnAt ? window.snapped(window.yarnAt.x) : 0
+        x: window.yarnAt ? window.snapped(window.yarnAt.x) + window.snapped(window.aside) : 0
         y: window.yarnAt ? window.snapped(window.yarnAt.y) : 0
         width: window.yarnKept && window.yarnAt !== null ? window.size : 0
         height: width
@@ -2453,6 +2598,8 @@ PanelWindow {
     // (the GPU rig, 2026-11-14).
     readonly property string yarnLooks: MarginCat.companionLooks(yarnAt)
     readonly property var yarnDrawn: MarginCat.companionDrawn(yarnLooks, Theme.pixels)
+    readonly property string yarnWasLooks: MarginCat.companionLooks(yarnWas)
+    readonly property var yarnWasDrawn: MarginCat.companionDrawn(yarnWasLooks, Theme.pixels)
     // A square of the yarn's thread, in runs of its shade, made once.
     readonly property var threadShades: Pixels.toned(Theme.pixels.yarnThread ?? [])
     readonly property string puppyLooks: MarginCat.companionLooks(puppyAt)

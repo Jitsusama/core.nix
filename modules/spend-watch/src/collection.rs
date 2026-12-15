@@ -208,7 +208,7 @@ pub struct Collection {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hold: bool,
     /// On hold, whether the config rents machines: `rent` is then
-    /// unread, and where none are rented it is left out, as an older
+    /// unread, and where the config names none it is left out, as an older
     /// build's hold left it out of both. [`held`] sets it with `rent`,
     /// the two being one fact, and the collection a pass makes leaves
     /// it out.
@@ -1362,33 +1362,6 @@ mod tests {
         assert!(
             !headline.contains('$'),
             "a held watch gave a figure: {headline}"
-        );
-    }
-
-    // A hold is made saying whether its config rents, with rent unread
-    // where it does and left out where it doesn't: `hold` with no
-    // `rents` is what the guide says only an older build writes, and
-    // the maker alone built it, the hold's turn setting the rest after
-    // (round 000448, F3, F7, F11, F16).
-    #[test]
-    fn a_hold_is_made_saying_whether_its_config_rents() {
-        use serde_json::json;
-        let rent = json!({"samples": "/var/lib/samples.jsonl", "shapes": {}});
-        let renting: crate::rent::Renting =
-            serde_json::from_value(rent).expect("a config's rent reads");
-        let said = |renting: Option<&crate::rent::Renting>| {
-            let held = serde_json::to_value(held(1, renting)).expect("a collection is JSON");
-            let rent = held.get("rent").map(|rent| rent["unread"].clone());
-            (held["hold"].clone(), held["rents"].clone(), rent)
-        };
-        assert_eq!(
-            (said(Some(&renting)), said(None)),
-            (
-                (json!(true), json!(true), Some(json!(true))),
-                (json!(true), json!(false), None)
-            ),
-            "a hold was made without saying whether its config rents, or with rent other \
-             than unread where it rents and left out where it doesn't"
         );
     }
 

@@ -19,13 +19,14 @@ const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
 // How far over the screen's top a leap may carry her square, in her cells: her leap's three
-// drawings stand low in theirs, seven rows or more clear over her ears (margin-cat-games.qml
+// drawings stand low in theirs, eleven rows clear over her ears (margin-cat-games.qml
 // holds them to it), and the screen puts her as far over its top as a leap's drawing is clear
 // (MarginCat.over). So in a gap no deeper than she is tall, as on his laptop, she
 // still leaves the ground: held to the screen's top she only changed drawings, flat ones
 // (Joel, 2026-12-14: "the cat's jump looks very low and also seems like the cat's geometry
-// is off, like it is getting squished down").
-const ROOM_OVER = 3;
+// is off, like it is getting squished down"). It was three while her rising and falling
+// drawings stood seven and eight rows clear; five is all the gap's height she doesn't fill.
+const ROOM_OVER = 5;
 // The least of a cell a walk set off again still has to go before its first step: a
 // thousandth, so the part of one it carries from the frame before (timed()'s lead) never
 // takes that step for it.
@@ -103,14 +104,15 @@ function goes(way, x, y) {
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
 // where both ends are on the screen never more than ROOM_OVER cells above its top, where her
-// leap's drawings are still whole, but by the cell every leap leaves the ground by.
+// leap's drawings are still whole, but by the cell every leap leaves the ground by. Only such
+// a leap `clears` the screen's top; one with an end over it is held at the top throughout.
 function leap(way, to, rises, name) {
     const highest = Math.min(way.y, to.y);
     const top = highest - rises * way.at.cell;
     const held = Math.min(highest - Math.min(rises, 1) * way.at.cell,
         Math.max(-ROOM_OVER * way.at.cell, top));
     const apex = highest >= 0 ? held : top;
-    leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping" });
+    leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping", clears: highest >= 0 });
 }
 
 // A leap across a gap to `to`, a beat named `name` or leaps: as high as a third of the ground
@@ -411,6 +413,7 @@ function frame(route, t) {
     const drawing = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
     return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
+        clears: beat.clears === true,
         past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }

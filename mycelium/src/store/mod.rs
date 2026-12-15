@@ -36,7 +36,7 @@ mod waited;
 pub use dropped::{ended_unmarked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
-pub use presences::Reading;
+pub use presences::{LetGo, Presence, Reading};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
@@ -104,26 +104,6 @@ pub fn anothers(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Anothers>)
-}
-
-/// A session's presence, as the store holds it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Presence {
-    /// The session's id.
-    pub session: String,
-    /// The presence as its machine wrote it, shared with every other
-    /// reading of it until its file changes, since each pass over the
-    /// sessions reads them all and copying each was most of its cost.
-    pub body: Arc<Value>,
-    /// The machine it runs on, when that is another; `None` is this one.
-    pub elsewhere: Option<String>,
-    /// Whether it still lives: judged from its process on this machine,
-    /// and taken as so for a session elsewhere while a link carries it.
-    pub lives: bool,
-    /// Since when, in milliseconds since the epoch, no link has reached
-    /// the machine it runs on, so whether it lives is unknown; `None` while
-    /// a link carries it, and always for this machine's own.
-    pub unreachable_since: Option<i64>,
 }
 
 /// What becomes of the presence one machine says of a session where
@@ -931,9 +911,19 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Each session another machine ran whose presence was let go here in
     /// the last week, as that machine last wrote it and living no more,
-    /// so a session that ended there is still known by who ran it. Kept
-    /// apart from the mesh's folders, so no session here reads it.
-    fn gone(&self) -> Vec<Presence>;
+    /// with when it was let go: the time kept at the let-go, the later
+    /// where a machine let a session go twice. So a session that ended
+    /// there is still known by who ran it. Kept apart from the mesh's
+    /// folders, so no session here reads it.
+    fn gone_when(&self) -> Vec<LetGo>;
+
+    /// The presences of [`Self::gone_when`], in its order, for a reader
+    /// that asks nothing of when.
+    fn gone(&self) -> Vec<Presence> {
+        (self.gone_when().into_iter())
+            .map(|one| one.presence)
+            .collect()
+    }
 
     /// Every holding of leases kept here, as the mesh writes them: one per
     /// session, this machine's and those carried from others. Where

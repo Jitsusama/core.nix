@@ -55,7 +55,18 @@ through axe-core and its own console.
    Then run `layout.js`, beside it, the same way: things side by side
    ending level with their parts in line and none squeezed under 256 px,
    and every fold opening without moving anything beside or above it. It
-   opens each fold, so run it on a page nobody is reading. Run `pixels.js`
+   opens each fold, so run it on a page nobody is reading. Run
+   `column.js` the same way on every page to read, at the desk's width
+   and the phone's: every block of the page, its words, a table, a
+   drawing, things side by side and a frame, begins on the column's left
+   edge and ends on its right, or runs across the whole window; a line of
+   words set centred, a short rule and a mark may sit narrower on the
+   column's axis; and things side by side fill their rows, with no last
+   row of fewer. It looks into whatever wraps the page (a sheet, a box
+   that clips, a band from edge to edge of the window), counts a list
+   laid out as a row as a row, and tells a main with nothing to measure
+   so. It names each block that leaves the column by its width and how
+   far in it starts beside the column's own. Run `pixels.js`
    the same way, at the phone's width and the desk's, before `layout.js`
    on a page freshly loaded, since it counts every shift since the load
    and would count the folds layout.js opens as the page's own: the page
@@ -79,9 +90,11 @@ through axe-core and its own console.
    to two lines at most wherever it sits; the "?" control is no larger
    than 48 px each way, or is its key beside the one word Keys, 48 px
    high at most; and at 1280 px and wider a page to read's widest
-   row spans half the window or more, measured as drawn: a drawing or a
-   table by its own box, the page's words by the lines they set, things
-   side by side together, and a head's lines not at all. An interface's
+   row spans half the window or more, and 720 px or more in a window
+   past 1440 px, measured as drawn: a drawing or a table by its own box,
+   the page's words by the lines they set or, where they wrap, the box
+   they fill, things side by side together, and a head's lines not at
+   all. An interface's
    runs aren't counted and its rows keep their measure. Run `walls.js`
    on every page to read, the pages behind the first among them, at any
    one width: it names each stretch of the page's sentences that runs
@@ -294,10 +307,11 @@ does.
   purpose. "text overflowing into other text" (2026-11-07). `rest.js`
   measures an interface's drawn words against each other, the ones no
   box holds apart.
-- **One set of edges.** The left and right edges of prose, figures, code and
-  tables each sit on a named line: list the distinct edges per width and
-  expect the few the grid declares. "why is the table so much wider than the
-  main text" (2026-09-22).
+- **One set of edges.** The left and right edges of prose, figures, code,
+  tables and things side by side are the column's: `column.js` lists each
+  block off them. "why is the table so much wider than the
+  main text" (2026-09-22); "text/table/image widths staggered"
+  (2026-12-15).
 - **Gaps on the ladder.** Measure ink to ink between neighbours; every gap is
   a rung, and each level's is wider than the level inside it. Equal inset on
   both sides of every frame.

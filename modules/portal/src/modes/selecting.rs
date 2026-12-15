@@ -112,6 +112,7 @@ impl Modes {
     /// does after `gv`, whether one stood or none.
     pub fn selected_again(&mut self, span: Span) {
         self.selects = Some(span);
+        self.stands_again();
     }
 
     /// Hears that the screen took an object into the selection, and

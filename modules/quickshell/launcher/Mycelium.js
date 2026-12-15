@@ -17,6 +17,16 @@ function part(name) {
     return String(name ?? "").replace(/%/gu, "%25").replace(/:/gu, "%3A").replace(/\//gu, "%2F");
 }
 
+// The Cells of the network the node calls `name`, the part of its page a
+// door from outside walks to: the page, the key the daemon keys that
+// part's row by there, and the place it steps to. The walked row gives
+// way to the served one only where the two keys are the same, so the
+// spelling is held here to the seam's own (tests/mycelium-places.qml).
+function networkCells(name) {
+    const page = `network/${part(name)}`;
+    return { page, key: `row:${page}:cells`, to: `lens/${page}` };
+}
+
 // The name one part of a place was written from. The escape of "%" is read
 // last, so a name that held "%3A" itself comes back as it was.
 function unpart(written) {
