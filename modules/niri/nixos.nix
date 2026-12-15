@@ -39,6 +39,15 @@
     # long before the report, so the margin cat can follow a moving edge
     # in step with niri rather than a frame or more behind.
     #
+    # A view held under his fingers rests nowhere, so those reports said
+    # nothing of it, and the cat stayed where the window had been while he
+    # swiped it aside (Joel, 14 December). The patch
+    # (says-a-dragged-view.patch, made on the rest) says in an event of its
+    # own how far the gesture has dragged a workspace's tiles from where
+    # their layouts last said, and how fast, and says its letting go with
+    # the speed the view's animation began at, before the layouts that say
+    # where it comes to rest. It adds no setting.
+    #
     # niri casts a screen in every pixel of its mode, so a call took the
     # 4K monitor as 3840x2160, and Tuple, which ignores the size its viewer
     # asks for, squeezed it into 10 Mbit/s. The patch
@@ -354,6 +363,7 @@
         ./renders-by-the-deadline-holds-after-misses.patch
         ./blur-kept-for-its-size.patch
         ./renders-a-first-buffer-at-once.patch
+        ./says-a-dragged-view.patch
       ];
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.

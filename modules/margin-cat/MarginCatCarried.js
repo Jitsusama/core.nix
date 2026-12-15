@@ -199,3 +199,100 @@ function standsOnTop(at, tile, size) {
 function caught(drawn, tile, at) {
     return at.scrolling && standsOnTop(drawn, tile, at) ? "holds" : "walks on";
 }
+
+// A view under his fingers (Joel, 2026-12-14: "when i use my touchpad to move my window over
+// and haven't committed to it yet, the cat stays fixed on the screen instead of staying in
+// the window position it was in"). niri's layouts say where each tile rests, and a view a
+// gesture holds rests nowhere, so niri says apart how far it has dragged a workspace's tiles
+// from there and how fast (modules/niri's says-a-dragged-view.patch, Niri.qml's viewDragged).
+// What the cat keeps of it: `phase`, "rests" with nothing dragging, "held" under his fingers
+// or "freed" as niri's spring takes the view from where he let it go.
+function undragged() {
+    return { phase: "rests", by: 0, velocity: 0, at: 0, behind: 0 };
+}
+
+// Whether a view dragged on `workspace` carries a cat that stands on the window `on`, among
+// niri's `windows`: only a tiled window of that workspace goes with its view, where a floating
+// one, another workspace's or the floor of an empty one stays as the view goes by.
+function dragCarries(windows, on, workspace) {
+    const stood = on === null || on === undefined ? undefined : windows[on];
+    return stood !== undefined && stood !== null && stood.is_floating !== true
+        && stood.workspace_id === workspace;
+}
+
+// What niri's word `drag` (NiriRecords.dragOf) makes of what was kept, `was`, heard at
+// `now` by a cat whose frames show niri's motion `behind` ms late (MarginCat.behind). A view
+// let go counts from as long before as the cat is behind, so it goes with its window rather
+// than after it; and one said let go that was never seen held is a gesture long over, which
+// the daemon keeps the last word of, so it changes nothing.
+function dragHeard(was, drag, now, behind) {
+    if (drag.held) {
+        return { phase: "held", by: drag.by, velocity: drag.velocity, at: now, behind };
+    }
+    if (was.phase !== "held") {
+        return was;
+    }
+    return { phase: "freed", by: drag.by, velocity: drag.velocity, at: now - behind, behind };
+}
+
+// How long niri's last word of a held view's speed counts whole, in ms, and by when it counts
+// for nothing: fingers that stop send no more words, so a speed heard longer ago than a
+// few frames is one they no longer have.
+const DRAG_FRESH = 16;
+const DRAG_STALE = 60;
+
+// How far a view let go at a speed of one pixel a second, from where it comes to rest, has
+// gone `t` ms on, in pixels, on niri's `spring`: its answer to a push, where slid() is its
+// answer to being let go from rest.
+function thrown(t, spring) {
+    const w = Math.sqrt(spring.stiffness);
+    const beta = spring.damping * w;
+    const slow = spring.slowdown ?? 1;
+    const s = Math.max(0, t) / 1000 / slow;
+    const envelope = Math.exp(-beta * s);
+    if (Math.abs(beta - w) < 1e-6) {
+        return slow * envelope * s;
+    }
+    if (beta < w) {
+        const w1 = Math.sqrt(w * w - beta * beta);
+        return slow * envelope * Math.sin(w1 * s) / w1;
+    }
+    const w2 = Math.sqrt(beta * beta - w * w);
+    return slow * envelope * Math.sinh(w2 * s) / w2;
+}
+
+// How far right of its place the cat is drawn at `now`, in pixels, by what's kept of a drag,
+// `kept`: held, as far as niri said, and as much further as the view has gone at its speed
+// since niri drew what it said, for as long as that speed is fresh; freed, as far as the view
+// is from its rest on niri's `spring`, let go that far off at that speed. The ride niri's
+// layouts then set off (rideTo) runs from rest on the same spring, and the two add to the
+// one motion niri draws.
+function dragged(kept, now, spring) {
+    if (kept.phase === "held") {
+        const age = Math.max(0, now - kept.at);
+        const counts = age <= DRAG_FRESH ? 1
+            : Math.max(0, (DRAG_STALE - age) / (DRAG_STALE - DRAG_FRESH));
+        return kept.by + kept.velocity * (kept.behind + Math.min(age, DRAG_FRESH)) / 1000
+            * counts;
+    }
+    if (kept.phase === "freed") {
+        const t = Math.max(0, now - kept.at);
+        return kept.by * (1 - MarginCat.slid(t, spring)) + kept.velocity * thrown(t, spring);
+    }
+    return 0;
+}
+
+// Whether what's kept of a drag still moves the cat at `now`, so the screen draws it each
+// frame: held, while niri's last word of its speed counts, and freed, until niri's spring
+// has settled, `slides` ms on (MarginCat.slides). A clock stepped back ends either, rather
+// than drawing it aside until the clock comes round again.
+function dragMoves(kept, now, slides) {
+    const age = now - kept.at;
+    if (age < 0) {
+        return false;
+    }
+    if (kept.phase === "held") {
+        return kept.velocity !== 0 && age < DRAG_STALE;
+    }
+    return kept.phase === "freed" && age < slides;
+}

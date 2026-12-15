@@ -4013,6 +4013,21 @@ What each studio round settled, newest first, with the reason.
   tall. A machine that
   wants another sets `jitsusama.theme.shape.gap`.
 
+- **The margin's cat stays on her window while his fingers hold its
+  view** (2026-12-14, at Joel's word: "when i use my touchpad to move my
+  window over and haven't committed to it yet, the cat stays fixed on the
+  screen instead of staying in the window position it was in"). niri's
+  IPC says where tiles rest, and a view under a gesture rests nowhere, so
+  nothing could follow it until he let go. Guessing it from the touchpad
+  in the shell would have drawn a second opinion of where niri's view is;
+  niri says it instead, in an event of its own that carries no layout,
+  each time the gesture moves the view and once as it's let go, with the
+  speed its spring sets off at. The windows daemon keeps the last word
+  for each workspace, and tells it only to who asks for it by kind, so a
+  swipe wakes nothing that draws no tile. The cat is drawn that far aside
+  of her place and comes to rest on niri's spring; her place, which her
+  walks and plays reckon from, is still where her window rests.
+
 - **A shutdown says what it waits on plainly, in the serif, and names the
   generation running** (2026-11-07, from Joel's photographs of a restart).
   The restart's screen read "waiting on User Manager for UID 1000" in a

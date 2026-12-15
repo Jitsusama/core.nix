@@ -1043,4 +1043,63 @@ Whether the trot looks right now, his eye says on his own screen.
   where the row comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
 
+### She Stays on Her Window Under His Fingers
+
+Joel, 2026-12-14 23:15Z: "i'm noticing something else, when i use my touchpad to
+move my window over and haven't committed to it yet, the cat stays fixed on
+the screen instead of staying in the window position it was in."
+
+niri's layouts say where each tile rests, and a view his fingers hold
+rests nowhere, so niri said nothing until he let go and she waited where
+her window had been. niri now says the drag in a word of its own
+(`modules/niri/says-a-dragged-view.patch`): how far it has dragged a
+workspace's tiles from where their layouts last said, how fast, and that
+it was let go, before the layouts that say where the view slides to rest.
+The windows daemon keeps it as a record of its own kind, and the shell
+passes it on (`Niri.viewDragged`). She, her yarn, the puppy and what
+lies on her ledge are drawn that far aside of her place, a little ahead
+of niri's word by the speed it says while that speed is fresh, since her
+frames show niri's a moment late. Let go, she goes on from where the
+view was and as fast as it was let go, on niri's own spring, and with
+the ride niri's layouts then set off that is one slide to her window's
+rest. Her place stays her window's rest throughout, so her walks and
+plays reckon as they did. Only a tiled window of the workspace dragged
+carries her: on a floating window, or another workspace's, she stays as
+the view goes by. Under the launcher's card she's put where niri says as
+each word comes and draws no frame of her own.
+
+A niri begun before it knew the word never says it, so she follows a
+swipe only from his next sign-in after the update that carries this; until
+then she waits as she did. niri's own saying is held by its check,
+`niri-tells-a-dragged-view`, on a nested niri with a pointer dragging the
+view in the overview, which moves the view as his touchpad does.
+
+- Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far aside as niri
+  drags its window"
+- Held by `margin-cat-one-screen.qml`: "ahead of niri's word by its speed, for as long as
+  that speed is fresh"
+- Held by `margin-cat-one-screen.qml`: "and drawn each frame only while it is"
+- Held by `margin-cat-one-screen.qml`: "let go, it sets off from where the view was, as fast
+  as it was let go"
+- Held by `margin-cat-one-screen.qml`: "goes on the way it was thrown before niri's spring
+  brings it back"
+- Held by `margin-cat-one-screen.qml`: "on niri's own spring, damped just enough, less or
+  more, and slowed"
+- Held by `margin-cat-one-screen.qml`: "with the ride niri's layouts set off, one slide from
+  where he let go"
+- Held by `margin-cat-one-screen.qml`: "a view let go that it never saw held moves it nowhere"
+- Held by `margin-cat-one-screen.qml`: "a clock stepped back draws it aside no longer"
+- Held by `margin-cat-one-screen.qml`: "only a tiled window of the workspace dragged carries
+  it with the view"
+- Held by `niri-records.qml`: "a dragged view is read from the daemon's record and from
+  niri's event"
+- Owed since 2026-12-15: a case on a nested niri that the cat's own report says it drawn
+  aside as a pointer drags the view and at its window's rest once let go, which is
+  `MarginCatScreen.qml`'s wiring and needs Quickshell and niri; whether she keeps to her
+  window to his eye under a real touchpad, which no nested niri has, he says on his
+  laptop.
+- Owed since 2026-12-15: a swipe between workspaces, up or down, is another gesture of
+  niri's that it still says nothing of while held; she holds her ground through it as
+  before.
+
 [design]: ../../docs/design.md

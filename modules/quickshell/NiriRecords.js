@@ -134,6 +134,20 @@ function kindOf(key) {
     return at < 0 ? [String(key), ""] : [key.slice(0, at), key.slice(at + 1)];
 }
 
+// A view a gesture drags, from the daemon's record of it (`workspace`) or niri's own
+// event (`workspace_id`): its workspace, how far its tiles are drawn right of where
+// their layouts last said (`by`), how fast, in pixels a second (`velocity`), and
+// whether his fingers still hold it; null for one that names no workspace.
+function dragOf(said) {
+    const workspace = said?.workspace ?? said?.workspace_id ?? null;
+    if (workspace === null) {
+        return null;
+    }
+    const number = value => Number.isFinite(value) ? value : 0;
+    return { workspace, by: number(said.by), velocity: number(said.velocity),
+        held: said.held === true };
+}
+
 // A new place to hold what the daemon tells, as Niri.qml holds it: its
 // windows, workspaces and casts in niri's shape, the records as told by
 // key, the window niri says has the keys, the overview, whether niri's

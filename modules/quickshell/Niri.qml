@@ -138,6 +138,20 @@ Singleton {
     signal windowOpenedOrChanged(var window)
     signal windowClosed(var id)
     signal layoutsChanged
+    // A gesture dragged a workspace's view, or let it go
+    // (NiriRecords.dragOf): a view held under his fingers rests nowhere,
+    // so no layout says where its tiles are drawn, and what sits over one
+    // would stay where the window had been. Said only while something
+    // draws tiles or sits over one, and never by a niri begun before it
+    // knew the word.
+    signal viewDragged(var drag)
+    function dragsTold(records: var): void {
+        for (const record of records) {
+            const drag = NiriRecords.dragOf(record);
+            if (drag !== null)
+                viewDragged(drag);
+        }
+    }
     // niri took a screenshot, saved here unless it was only copied.
     signal screenshotCaptured(var path)
 
@@ -335,9 +349,28 @@ Singleton {
         onHeard: (changed, gone) => root.took(tilesHeard, changed, gone)
     }
 
+    // Each view a gesture drags, at every motion of it, for as long as
+    // something draws tiles or sits over one.
+    Daemon {
+        id: dragsHeard
+
+        socket: root.daemonSocket
+        kind: "drag"
+        live: root.tilesWanted || root.tilesAhead.length > 0
+        answersWhole: true
+        onHeard: (changed, gone) => {
+            if (!root.standIn)
+                root.dragsTold(changed.map(key => dragsHeard.held[key]).filter(record => record));
+        }
+    }
+
     // niri's own events, as its stream says them, while the daemon isn't
     // answering.
     function hear(event: var): void {
+        if (event.WorkspaceViewDragged) {
+            dragsTold([event.WorkspaceViewDragged]);
+            return;
+        }
         if (event.OverviewOpenedOrClosed) {
             overview = event.OverviewOpenedOrClosed.is_open;
         } else if (event.WindowsChanged) {
@@ -532,6 +565,6 @@ Singleton {
     // nothing of a window resized.
     function linesHeard(): int {
         return windowsHeard.linesHeard + placesHeard.linesHeard + tilesHeard.linesHeard
-            + streamHeard;
+            + dragsHeard.linesHeard + streamHeard;
     }
 }
