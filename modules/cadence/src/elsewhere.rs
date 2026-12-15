@@ -102,14 +102,17 @@ pub fn failing_elsewhere(answer: &str, this: &str) -> Vec<Failing> {
         .collect()
 }
 
-/// A machine over its room while another of its realm has room to take
-/// work, as their nodes say in `mycelium machines`.
+/// A machine's row as the crowded measure weighs it, as its node says
+/// it in `mycelium machines`: one over its room, which crowds while
+/// another of its realm has room to take work ([`Crowded::crowds`]),
+/// or one of a machine that is off.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Crowded {
     pub machine: String,
     /// What it's over, as its node says: `cpu`, `memory`, `io`.
     pub over: Vec<String>,
-    /// The machines of its realm over nothing that take builds or VM tests.
+    /// The machines of its realm over nothing that take builds or VM
+    /// tests, but one that is off, which is no room.
     pub roomy: Vec<String>,
     /// How many programs its node says it holds running; none where it
     /// doesn't say so as a whole number, as a node from before `holds`
@@ -141,8 +144,10 @@ pub struct Crowded {
     /// epoch is how `mycelium machines` prints a stop said with no
     /// time, which may be a moment old. A link known to have
     /// carried the machine well after this carried one that ran after
-    /// the stop was last said (the crowded measure's bound). Of a machine
-    /// held off or whose link rests it would be when the node
+    /// the stop was last said (the crowded measure's bound). A stop that
+    /// says none is handed on as every stop is: how it stands beside
+    /// a carry is the measure's to say, which knows the hour. Of a
+    /// machine held off or whose link rests it would be when the node
     /// answered, but such a row is none that is off.
     pub stop_said: Option<i64>,
 }
@@ -158,9 +163,10 @@ impl Crowded {
     }
 
     /// Whether it is over its room while another of its realm has
-    /// room. Every row named is, but one of a machine that is off,
-    /// which is named whatever it is over so its stop is weighed
-    /// beside another realm's row of its machine ([`crowded`]).
+    /// room. A row named may not be: one of a machine that is off is
+    /// named whatever it is over, so its stop is weighed beside
+    /// another realm's row of its machine, and one over its room is
+    /// named whoever has room, for what its node holds ([`crowded`]).
     #[must_use]
     pub fn crowds(&self) -> bool {
         !self.over.is_empty() && !self.roomy.is_empty()
@@ -227,12 +233,16 @@ pub fn with_sessions(sessions: &[(String, String)]) -> Result<BTreeSet<String>, 
     Ok(on)
 }
 
-/// The machines in a `mycelium machines` answer over their room while
-/// another has room; `None` when no document in it names the machines,
-/// so an answer that went unread isn't taken for an hour none was crowded.
-/// Each is named whatever it holds, a machine with room among them: which
-/// are empty is the caller's to say, by [`Crowded::bare`] and the machines
-/// sessions sit on ([`with_sessions`]).
+/// The machines in a `mycelium machines` answer over their room, each
+/// saying whether another has room ([`Crowded::crowds`]); `None` when
+/// no document in it names the machines, so an answer that went
+/// unread isn't taken for an hour none was crowded. Each is named
+/// whatever it holds, a machine with room among them: which are empty
+/// is the caller's to say, by [`Crowded::bare`] and the machines
+/// sessions sit on ([`with_sessions`]). One over its room where no
+/// machine of its realm has room is named too: another realm may
+/// list it beside one with room, and what this realm's node holds on
+/// it counts there (round 000484, F20).
 ///
 /// A machine its row says is off is named too, whatever the row is
 /// over and whether any machine has room: its stop stands over what
@@ -242,13 +252,14 @@ pub fn with_sessions(sessions: &[(String, String)]) -> Result<BTreeSet<String>, 
 /// its realm had no machine with room, the stop was never weighed
 /// and the machine was counted on the other realm's row (round
 /// 000461, F6, F12). Such a row doesn't crowd ([`Crowded::crowds`]).
-/// One whose stop says no time that reads is named only where it
-/// crowds, as every stop was before: the caller lets such a stop
-/// stand over every carry, so named whatever it held it read its
-/// machine off for as long as the record stood (round 000475, F22).
+/// A stop that says no time that reads is named as every stop is,
+/// and nothing of it is decided here: this reads one realm and
+/// knows no hour, so which stop stands over which carry is the
+/// caller's to say (round 000484, F1, F22).
 ///
 /// A machine that is off is no room for another, whatever room its
-/// record kept from when it was last heard (round 000475, F21).
+/// record kept from when it was last heard and whatever its stop
+/// says of when (round 000475, F21).
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -279,9 +290,8 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
             .filter_map(|m| {
                 let over = words(&m["room"]["over"]);
                 let (away, lost) = not_of_now(m);
-                let crowds = !over.is_empty() && !roomy.is_empty();
                 let stop_said = m["stopped"]["said"].as_i64().filter(|said| *said > 0);
-                (crowds || (away && stop_said.is_some())).then(|| Crowded {
+                (!over.is_empty() || away).then(|| Crowded {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
@@ -362,17 +372,29 @@ mod tests {
         );
     }
 
+    /// A machine over its room in a realm where none has room doesn't
+    /// crowd, and is named all the same: another realm may list it
+    /// beside a machine with room, and what this realm's node holds
+    /// on it counts there. Left out, a laptop two sessions of this
+    /// realm sat on read as holding nothing by the other realm's row
+    /// alone, and was set aside (round 000484, F20).
     #[test]
-    fn a_machine_over_its_room_with_nowhere_else_to_go_is_not_crowded() {
+    fn a_machine_over_its_room_with_nowhere_else_to_go_is_named_and_does_not_crowd() {
         let answer = format!(
-            r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
+            r#"{{"Ok":{{"Machines":[{},{},{}]}}}}"#,
             machine("laptop", r#""cpu""#, 0),
             machine("busy", r#""memory""#, 10),
+            machine("takes-nothing", "", 0),
         );
+        let named = crowded(&answer).unwrap_or_default();
         assert_eq!(
-            crowded(&answer),
-            Some(Vec::new()),
-            "a machine was named crowded with no other machine having room"
+            named
+                .iter()
+                .map(|c| (c.machine.as_str(), c.crowds(), c.roomy.len()))
+                .collect::<Vec<_>>(),
+            [("laptop", false, 0), ("busy", false, 0)],
+            "a machine over its room with no other machine having room wasn't named \
+             for what it holds, or was said to crowd, or one over nothing was named"
         );
         assert_eq!(
             crowded("not json"),
@@ -509,7 +531,7 @@ mod tests {
 
     /// When a stop was last said is read as its record says it, a
     /// whole number of seconds: one that says none, or says it another
-    /// way, says no time, and the hour's measure lets that stop stand.
+    /// way, says no time, which the hour's measure weighs by.
     /// One at the epoch or before it says no time either: `0` is how
     /// `mycelium machines` prints a stop its node said with none,
     /// since its reader takes none as the epoch and writes that, and
@@ -561,8 +583,8 @@ mod tests {
     /// nothing, and such a row was dropped here, as was every row of a
     /// realm where none has room (round 000461, F6, F12). It says
     /// whether it crowds, so the measure names no stop that nothing
-    /// crowded is beside. A row not off is named as before: only over
-    /// its room while another has room.
+    /// crowded is beside. A row not off is named only where it is over
+    /// its room, and crowds only while another has room.
     #[test]
     fn a_machine_said_off_is_named_whatever_it_is_over_and_whoever_has_room() {
         let stop = r#""holds":0,"state":"stopped","stopped":{"since":1,"said":7,"by":"X"},"#;
@@ -594,9 +616,13 @@ mod tests {
         );
         assert_eq!(
             read(&rows("")),
-            [off("off-idle", false), off("off-over", false)],
+            [
+                off("off-idle", false),
+                off("off-over", false),
+                ("resting-over".to_owned(), false, false, Some(7)),
+            ],
             "with no machine having room, a row said off wasn't named, or one not off \
-             was, or one was said to crowd"
+             and over nothing was, or one was said to crowd"
         );
     }
 
