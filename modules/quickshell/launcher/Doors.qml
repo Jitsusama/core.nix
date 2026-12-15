@@ -286,14 +286,22 @@ Provider {
     // handed, and a side told while he was elsewhere reached no step: so
     // back in Machine the door is handed as it stands now, unread until
     // this watch answers, and no figure of the watch before stands there.
-    // Once the launcher has set its steps, which this follows.
+    // Once the launcher has set its steps, which this follows. Only where
+    // a step held lists it saying something else: a step made as he steps
+    // in lists the door itself, as it stands, and handing it then showed
+    // Machine a second time for nothing at every step into it (a council,
+    // 2026-12-15).
     onInMachineChanged: {
         if (provider.inMachine)
             Qt.callLater(provider.machineHanded);
     }
     function machineHanded() {
         const door = provider.machineDoor;
-        if (door !== null && provider.inMachine)
+        if (door === null || !provider.inMachine)
+            return;
+        const stale = one => one.key === door.key && (one.side !== door.side
+            || JSON.stringify(one.sideItems) !== JSON.stringify(door.sideItems));
+        if ((provider.launcher.held ?? []).some(step => (step.rows ?? []).some(stale)))
             provider.sided(Object.assign({}, door));
     }
 

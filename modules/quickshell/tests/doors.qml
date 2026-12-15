@@ -652,7 +652,10 @@ ShellRoot {
             ["1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving", 3]);
         root.served = busied();
         root.sidedThen = root.sided.length;
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        // A step kept for the way back: it lists the row it was last handed,
+        // which says the figure of the watch before.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [{ key: "cells:here", side: root.harbour }] }];
         Expect.same("back in Machine, Cells stands at once where it was known, unread",
             doors.things.map(door => [door.key, door.side]), [["cells:here", "\u2026"]]);
         wait("Machine's door read again");
@@ -678,8 +681,11 @@ ShellRoot {
         Expect.same("Code left with the launcher open, its watches ended and Machines' alone "
             + "is held", watching(), ["row of machines"]);
         root.answering = false;
+        root.sidedThen = root.sided.length;
         theLauncher.held = [];
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        // Stepped into afresh: the step made lists the door itself.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [doors.things[0]] }];
         wait("Machine's door with nobody answering");
     }
 
@@ -692,6 +698,10 @@ ShellRoot {
         Expect.same("with nobody answering, Cells stands unread, the one door still",
             [doors.things.map(door => [door.key, door.side]), doors.things[0] === root.firstDoor],
             [[["cells:here", "\u2026"]], true]);
+        Expect.same("left, its side went unread and was told the once; stepped into afresh, "
+            + "the step lists the door as it stands, and it is handed no second time",
+            root.sided.slice(root.sidedThen).map(told => told.slice(0, 2)),
+            [["cells:here", "\u2026"]]);
         root.served = idled();
         root.answering = true;
         wait("Machine's door gone");
