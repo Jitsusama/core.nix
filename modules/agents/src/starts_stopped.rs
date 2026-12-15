@@ -31,6 +31,7 @@ use crate::row::Words;
 use crate::said::Said;
 use crate::sources::Heard;
 use crate::sprout::{self, Unanswered};
+use crate::starts_refused::Cause;
 
 /// The launcher's ask for Let Them Start.
 pub const ASK: &str = "let-them-start";
@@ -156,8 +157,12 @@ impl Stood {
 pub enum Unasked {
     /// It answered nothing in time, so it may have done the act.
     Silent,
-    /// It couldn't be reached, refused, or answered what can't be read.
+    /// It couldn't be reached, and why.
+    Unreached(String),
+    /// It refused, in its own words.
     Refused(String),
+    /// It answered what can't be read, so it may have done the act.
+    Unread(String),
 }
 
 /// Asks the node at `node` to `act` (stop, resume or list) and reads how
@@ -169,8 +174,14 @@ pub enum Unasked {
 pub fn asked(node: &Path, act: &str) -> Result<Stood, Unasked> {
     let request = json!({"Starts": {"act": act}});
     match sprout::asked(node, &request, PATIENCE) {
-        Ok(answer) => Stood::from_answer(&answer).map_err(Unasked::Refused),
-        Err(Unanswered::Unreached(why)) => Err(Unasked::Refused(format!(
+        Ok(answer) => Stood::from_answer(&answer).map_err(|why| {
+            if answer["Err"].is_string() {
+                Unasked::Refused(why)
+            } else {
+                Unasked::Unread(why)
+            }
+        }),
+        Err(Unanswered::Unreached(why)) => Err(Unasked::Unreached(format!(
             "the node couldn't be reached: {why}"
         ))),
         Err(Unanswered::Silent) => Err(Unasked::Silent),
@@ -252,7 +263,7 @@ pub fn follow(node: PathBuf, told: Arc<Told>) {
                     }
                     None
                 }
-                Err(Unasked::Refused(why)) => {
+                Err(Unasked::Unreached(why) | Unasked::Refused(why) | Unasked::Unread(why)) => {
                     if why != failed {
                         eprintln!("agents: can't hear whether agents' starts are stopped: {why}");
                         failed = why;
@@ -272,23 +283,22 @@ pub fn follow(node: PathBuf, told: Arc<Told>) {
 /// says whether the shell asked, and `node` is the realm's, none where
 /// this machine runs no node. Only resuming is asked here; Joel stops
 /// them with `mycelium starts stop`, and `said` is Starts Stopped's words.
-/// Each refusal is journalled, since the shell says only that it couldn't.
+/// Each refusal is journalled whole and says its cause in words for the
+/// launcher's foot (`starts_refused.rs`).
 pub fn answer(
     asker: Result<(), String>,
     node: Option<&Path>,
     said: &Said,
 ) -> (Value, Option<Stood>) {
     let Some(node) = node else {
-        return (
-            refused("this machine runs no node to let agents start on"),
-            None,
-        );
+        let why = "this machine runs no node to let agents start on";
+        return (Cause::NoNode.refusal(why, said), None);
     };
     if let Err(why) = asker {
         // The asker's own words say only the launcher starts new work,
         // which isn't this act's; why it was refused is journalled.
         eprintln!("agents: agents' starts weren't let start: {why}");
-        return (refused(said.word("outside")), None);
+        return (Cause::Outside.refusal(said.word("outside"), said), None);
     }
     match asked(node, "resume") {
         Ok(stood) => (json!({"stopped": stood.stopped}), Some(stood)),
@@ -297,20 +307,18 @@ pub fn answer(
         Err(Unasked::Silent) => {
             let why = said.word("unanswered");
             eprintln!("agents: agents' starts may not have been let start: {why}");
-            (
-                json!({"error": {"code": "unanswered", "message": why}}),
-                None,
-            )
+            (Cause::Silent.refusal(why, said), None)
         }
-        Err(Unasked::Refused(why)) => {
-            eprintln!("agents: agents' starts weren't let start: {why}");
-            (refused(&why), None)
-        }
+        Err(Unasked::Unreached(why)) => (unstarted(Cause::Unreached, &why, said), None),
+        Err(Unasked::Refused(why)) => (unstarted(Cause::Node(&why), &why, said), None),
+        Err(Unasked::Unread(why)) => (unstarted(Cause::Unread, &why, said), None),
     }
 }
 
-fn refused(why: &str) -> Value {
-    json!({"error": {"code": "unstarted", "message": why}})
+/// The refusal for `cause`, its reason `why` journalled whole.
+fn unstarted(cause: Cause, why: &str, said: &Said) -> Value {
+    eprintln!("agents: agents' starts weren't let start: {why}");
+    cause.refusal(why, said)
 }
 
 /// At most [`SAID_AT_MOST`] characters of `text`, ended by an ellipsis
@@ -659,8 +667,9 @@ mod tests {
         assert_eq!(
             answer,
             json!({"error": {"code": "unanswered",
-                "message": "the node didn't answer in time, so they may start already"}}),
-            "said as unanswered, not refused"
+                "message": "the node didn't answer in time, so they may start already",
+                "said": "the node didn't answer in time, so they may start already"}}),
+            "said as unanswered, not refused, in words the foot says"
         );
         assert_eq!(now, None, "and the next poll says how they stand");
         let _ = silent.join();
@@ -710,12 +719,12 @@ mod tests {
             Some(&gone),
             &words().starts,
         );
+        let outside = "agents start again only at your own word: Return on Let Them Start in \
+            the launcher, or `mycelium starts resume` at your own prompt · no walk and no \
+            session starts them";
         assert_eq!(
             not_shell,
-            json!({"error": {"code": "unstarted",
-                "message": "agents start again only at your own word: Return on Let Them \
-                    Start in the launcher, or `mycelium starts resume` at your own prompt \
-                    · no walk and no session starts them"}}),
+            json!({"error": {"code": "unstarted", "message": outside, "said": outside}}),
             "anyone but the shell is refused before the node is asked, in this act's words"
         );
         assert_eq!(none, None, "and nothing moves");
@@ -725,6 +734,15 @@ mod tests {
                 .as_str()
                 .is_some_and(|why| why.starts_with("the node couldn't be reached")),
             "{unreached}"
+        );
+        assert_eq!(
+            unreached["error"]["said"], "the node couldn't be reached, so the stop stands",
+            "a node not there is said so in the foot, the reason whole in the journal"
+        );
+        let (no_node, _) = super::answer(Ok(()), None, &words().starts);
+        assert_eq!(
+            no_node["error"]["said"], "this machine runs no node",
+            "and a machine with no node says that"
         );
     }
 
@@ -738,10 +756,23 @@ mod tests {
         assert_eq!(
             answer,
             json!({"error": {"code": "unstarted",
-                "message": "the starts' stop couldn't be changed"}}),
-            "the node's own reason"
+                "message": "the starts' stop couldn't be changed",
+                "said": "the node couldn't lift the stop"}}),
+            "the node's own reason, and its cause in words for the foot"
         );
         assert_eq!(now, None, "and the row stands");
+        let _ = asked.join();
+        let _ = std::fs::remove_file(&socket);
+        let (socket, asked) = node("unread", r#"{"Ok": {"Other": 1}}"#);
+        let (answer, now) = super::answer(Ok(()), Some(&socket), &words().starts);
+        assert_eq!(
+            (&answer["error"]["said"], now),
+            (
+                &json!("the node's answer couldn't be read, so they may start already"),
+                None
+            ),
+            "an answer that can't be read is no refusal: the node may have let them start"
+        );
         let _ = asked.join();
         let _ = std::fs::remove_file(&socket);
     }

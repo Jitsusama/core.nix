@@ -8,8 +8,11 @@
 //! session would start, or that it is gone alone where its quest's start
 //! folder is gone too, when the shell gives it no act of its own and
 //! Return can only list what he said to it. The folders are said from
-//! home, as one to reopen says its own (`reopen.rs`). It has no drawer:
-//! one saying its folder gone would say its row over again.
+//! home, as one to reopen says its own (`reopen.rs`). Its row names
+//! only the folder it ran in, so where its quest named a start folder
+//! and that is gone too, a drawer says each of the two gone: which
+//! folder to put back is then read without reopening anything. Any
+//! other closed row has no drawer, which would say its row over again.
 
 use serde_json::{Value, json};
 
@@ -24,15 +27,19 @@ const AFRESH: &str = "verb:orchestrator:afresh";
 
 /// A closed orchestrator's `record` with the folders its row names laid
 /// beside what the shell reopens it from, under `folders`, each said
-/// from `home`: the one it ran in, and the one a new session would start
-/// in or "" with nowhere. A record whose folder is there gains nothing.
+/// from `home`: the one it ran in (`cwd`), the one a new session would
+/// start in or "" with nowhere (`start`), and the one its quest names
+/// to start in, there or not (`quest`). A record whose folder is there
+/// gains nothing.
 /// They are words for a row and no folder to start in, so they go by a
 /// name of their own: `closed.gone` keeps the folders whole, since the
 /// shell starts in them.
 pub fn homely(mut record: Value, home: &str) -> Value {
-    let gone = &record["closed"]["gone"];
-    let folder = |field: &str| from_home(gone[field].as_str().unwrap_or_default(), home);
-    let said = (gone.is_object()).then(|| json!({"cwd": folder("cwd"), "start": folder("start")}));
+    let (gone, quest) = (&record["closed"]["gone"], &record["closed"]["start"]);
+    let from = |folder: &Value| from_home(folder.as_str().unwrap_or_default(), home);
+    let said = (gone.is_object()).then(
+        || json!({"cwd": from(&gone["cwd"]), "start": from(&gone["start"]), "quest": from(quest)}),
+    );
     if let Some(said) = said {
         record["folders"] = said;
     }
@@ -53,6 +60,40 @@ fn gone(spoken: &Spoken, record: &Value) -> Option<(String, String)> {
     let parts = [("cwd", cwd), ("folder", start)];
     let said = spoken.say(&format!("{AFRESH}/{key}"), &parts);
     (!said.is_empty()).then(|| (said, cwd.to_owned()))
+}
+
+/// The drawer of a closed orchestrator with nowhere to start whose quest
+/// named a start folder: the folder it ran in and that one, each said
+/// gone under a name of its own, which its row has room for one of.
+/// None where a new session has somewhere to start, where its quest
+/// named no start folder or the one it ran in, or where the launcher's
+/// words hold no name or saying for it.
+pub fn drawer(spoken: &Spoken, record: &Value) -> Option<Value> {
+    let closed = &record["closed"];
+    let whole = closed["gone"].as_object()?;
+    let said = record["folders"].as_object();
+    let folder = |field: &str, whole: &Value| {
+        let homely = said
+            .and_then(|said| said.get(field))
+            .and_then(Value::as_str);
+        homely.or(whole.as_str()).unwrap_or("").to_owned()
+    };
+    let cwd = folder("cwd", whole.get("cwd").unwrap_or(&Value::Null));
+    let quest = folder("quest", &closed["start"]);
+    let starts = whole.get("start").and_then(Value::as_str).unwrap_or("");
+    if !starts.is_empty() || quest.is_empty() || quest == cwd {
+        return None;
+    }
+    let fact = |name: &str, folder: &str| {
+        let name = spoken.name(name);
+        let said = spoken.say(&format!("{AFRESH}/nowhere"), &[("cwd", folder)]);
+        (!name.is_empty() && !said.is_empty()).then(|| json!({"name": name, "said": said}))
+    };
+    let facts = [
+        fact("agents:folder", &cwd)?,
+        fact("agents:start-folder", &quest)?,
+    ];
+    Some(json!({"facts": facts}))
 }
 
 /// The row's side: that it's closed, then what its quests spent today.
@@ -86,11 +127,53 @@ mod tests {
     /// The row of an orchestrator closed under `/home/skiff`, its record
     /// saying `gone` of its folders and what its quests `spent`.
     fn row(gone: &Value, spent: Option<&str>) -> Value {
+        started(gone, spent, "", &spoken())
+    }
+
+    /// The same, its quest naming `start` to start in, as `spoken` has
+    /// the launcher's words.
+    fn started(gone: &Value, spent: Option<&str>, start: &str, spoken: &Spoken) -> Value {
         let closed = json!({"address": "MOORNG", "name": "Moorings", "title": "Winter Moorings",
-            "spent": spent, "cwd": "/home/skiff/trees/moorings", "gone": gone});
+            "spent": spent, "cwd": "/home/skiff/trees/moorings", "start": start, "gone": gone});
         let record = homely(json!({"closed": closed}), "/home/skiff");
         let words = Said::of_thing(crate::said::LAUNCHERS, "agents").expect("Agents' words");
-        rested(&words, &spoken(), "cells", &record)
+        rested(&words, spoken, "cells", &record)
+    }
+
+    #[test]
+    fn one_whose_start_folder_is_gone_too_says_both_gone_in_its_drawer() {
+        let ran = "/home/skiff/trees/moorings";
+        let nowhere = json!({"cwd": ran, "start": ""});
+        let made = started(&nowhere, None, "/home/skiff/moorings", &spoken());
+        assert_eq!(
+            (&made["drawer"], &made["acts"], &made["side"][0]["said"]),
+            (
+                &json!({"facts": [
+                    {"name": "Folder", "said": "~/trees/moorings is gone"},
+                    {"name": "Start Folder", "said": "~/moorings is gone"},
+                ]}),
+                &json!([]),
+                &json!("~/trees/moorings is gone")
+            ),
+            "its drawer says each folder gone, the one it ran in and the one its quest \
+             starts in, beside a row that has room for the first alone and still no act"
+        );
+        let somewhere = json!({"cwd": ran, "start": "/home/skiff/moorings"});
+        let drawers = [
+            started(&somewhere, None, "/home/skiff/moorings", &spoken()),
+            started(&nowhere, None, ran, &spoken()),
+            started(&nowhere, None, "", &spoken()),
+            started(&Value::Null, None, "/home/skiff/moorings", &spoken()),
+            started(&nowhere, None, "/home/skiff/moorings", &Spoken::default()),
+        ]
+        .map(|made| made.get("drawer").cloned());
+        assert_eq!(
+            drawers,
+            [None, None, None, None, None],
+            "no drawer where a new session has somewhere to start, where its quest starts \
+             in the folder it ran in or names none, where its folder is there, or where \
+             the launcher's words name no such fact"
+        );
     }
 
     #[test]
@@ -132,8 +215,8 @@ mod tests {
                 ]),
                 None
             ),
-            "with nowhere to start its row names no folder to start in, and has no drawer \
-             to say its row over again"
+            "with nowhere to start and no start folder its quest named, its row names no \
+             folder to start in and has no drawer to say its row over again"
         );
     }
 
@@ -162,6 +245,14 @@ mod tests {
             ),
             "the row Networks rests, of a record the daemon lists itself, says its folders \
              from the daemon's home"
+        );
+        assert_eq!(
+            made["drawer"]["facts"],
+            json!([
+                {"name": "Folder", "said": "~/trees/moorings is gone"},
+                {"name": "Start Folder", "said": "~/moorings is gone"},
+            ]),
+            "and its drawer says both gone, the start folder from its home too"
         );
     }
 

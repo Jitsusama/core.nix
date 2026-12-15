@@ -852,8 +852,14 @@ nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
 (`keep` 2). The item names the folder the session ran in as its `path`,
 for a shell that reads it to fold on a row short of room. One
-with nowhere to start, which the shell gives no act of its own, has no
-drawer: its row says why, and a drawer would say the row over again.
+with nowhere to start, which the shell gives no act of its own, names
+only the folder it ran in on its row. Where its quest named a start
+folder, another than that one, and it is gone too, the row serves a
+`drawer` of its own, in the row and with no act for it: two facts,
+Folder and Start Folder (`agents:folder`, `agents:start-folder`),
+each saying its folder gone from home ("~/x is gone"), so which to
+put back is read where the cursor rests. Any other closed row has no
+drawer, which would say the row over again.
 The shell still lists what he said to it a step in, as it does for any
 closed one. The row a search finds by name is the same row.
 
@@ -1144,6 +1150,21 @@ them start, as the row it replaces did, its drawer drawn beside it
 while the cursor rests there. The look stays served first for a shell
 that one day steps into a drawer. A start refused was refused and not
 kept, so lifting lets none through late, and stopping again undoes it.
+Let Them Start refused answers `error` with a `code`, the reason
+whole as `message`, and `said`: its cause in Starts Stopped's words
+(`agents:starts-stopped`), short enough for the launcher's foot, which
+says "couldn't" only of an answer with none. The causes are that this
+machine runs no node (`noNode`), that the ask wasn't the launcher's
+(`outside`), that the node answered nothing in time and may have let
+them start (`unanswered`, the one coded `unanswered` and not
+`unstarted`), that it couldn't be reached (`unreached`), that it
+refused, and that its answer couldn't be read, when it may have let
+them start too (`unread`). A node's refusal is its own sentence, read
+by how the node words it: one that ends as every refusal of what only
+his own login does, or that says who asks couldn't be told, is
+`notYours`; one that says the stop couldn't be changed is `unchanged`;
+any other is `refused`. A cause the launcher's words hold nothing for
+serves no `said`.
 Its drawer is `drawer:health:starts-stopped`, watched by key: how many
 were refused, who asked last and when. It is the one row that lifts a
 stop, so Starts' step lands on the thing he can do about what Starts

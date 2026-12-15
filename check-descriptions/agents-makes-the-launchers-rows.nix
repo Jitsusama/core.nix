@@ -131,7 +131,8 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, one whose folder is gone saying so ahead of all else at its right,
+  them, one whose folder is gone saying so ahead of all else at its right
+  and, where its quest's start folder is gone too, each of the two in a drawer,
   a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
@@ -162,7 +163,8 @@
   which source is short once the wait for cadence is over, Machines saying all in
   reach only where none is out of reach, the row
   that lets starts begin again standing under Starts with its drawer while they are
-  stopped and the node answers and at no other time, a look its first act, Starts
+  stopped and the node answers and at no other time, a look its first act, a
+  refusal to let them start saying its cause in words for the foot, Starts
   stepping in to it then and holding no act otherwise, Cells and Carried each read
   only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
