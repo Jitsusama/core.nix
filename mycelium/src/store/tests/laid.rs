@@ -179,7 +179,7 @@ fn a_message_the_node_put_is_read_from_its_own_copy() {
     lay(
         &messages,
         &id,
-        &says(&id, "OSPREY01", "as a seat would have it"),
+        &says(&id, "OSPREY01", "as a session would have it"),
         true,
     );
     assert_eq!(
@@ -645,7 +645,7 @@ fn the_accounts_own_file_in_its_day_stands_over_anothers_at_the_top() {
     lay(
         &messages,
         &id,
-        &says(&id, "OSPREY01", "a seat's, laid since"),
+        &says(&id, "OSPREY01", "a session's, laid since"),
         true,
     );
     assert_eq!(store.message(&id), Some(nodes), "the account's own is read");
