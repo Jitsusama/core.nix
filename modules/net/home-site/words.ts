@@ -77,13 +77,22 @@ function lasted(s: number): string {
   return minutes >= 2 ? `${minutes} minutes` : "a moment";
 }
 
-/** What an age told from `at` says at `now`: how long ago, or, as `for`, how long since. */
-function ageSaid(at: number, now: number, form: "ago" | "for"): string {
+/**
+ * How an age is said: how long ago; as `for`, how long since; as `aged`, how long ago only once
+ * that is past a moment, since a live page is fresh unless it says otherwise.
+ */
+type Form = "ago" | "for" | "aged";
+
+/** What an age told from `at` says at `now`, as `form` says it. */
+function ageSaid(at: number, now: number, form: Form): string {
   const gap = Math.max(0, now - at);
   if (form === "for") {
     return lasted(gap);
   }
-  return gap < A_MOMENT_S ? "a moment ago" : `${lasted(gap)} ago`;
+  if (gap < A_MOMENT_S) {
+    return form === "aged" ? "" : "a moment ago";
+  }
+  return `${lasted(gap)} ago`;
 }
 
 /**
@@ -91,13 +100,13 @@ function ageSaid(at: number, now: number, form: "ago" | "for"): string {
  * minute in place, drawing nothing else. Its words are the page's own, so nothing in them
  * needs making safe.
  */
-function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
-  const how = form === "for" ? " data-for" : "";
+function age(at: number, now: number, form: Form = "ago"): string {
+  const how = form === "ago" ? "" : ` data-${form}`;
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
 /** An age in a drawing: its element, the moment it holds, how it is said, what it says. */
-const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-for)?>)[^<]*/gu;
+const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-[a-z]+)?>)[^<]*/gu;
 
 /** `drawing` with each age's moment and words taken out, so a minute passing writes nothing. */
 function ageless(drawing: string): string {
@@ -222,6 +231,7 @@ function decoded(hash: string): string {
   }
 }
 
+export type { Form };
 export {
   age,
   ageless,
