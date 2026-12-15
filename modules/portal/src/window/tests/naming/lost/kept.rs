@@ -146,6 +146,20 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     crate::journal::tests::gone(&folder);
 }
 
+/// What the journal is told of the wait for the rooms once he
+/// has left it with two bytes kept.
+const LEFT: &str = "MESSAGE=over ROOMS1 (Rooms Link to Rooms) its join was sent none of 2 bytes";
+
+/// Types two bytes to the rooms as they are waited for, and goes
+/// to the gate, the other buffer, which is asked for.
+fn leaves_the_wait_with_two_kept(opened: &mut Opened) {
+    opened.type_in("i");
+    its_join_ends(opened);
+    opened.type_in("on");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(opened, "b 1");
+}
+
 // A wait he left for another buffer is over, and what it kept
 // went with it unsaid: the journal is told that none was sent.
 #[test]
@@ -153,19 +167,34 @@ fn what_a_wait_he_left_kept_is_journalled_as_unsent() {
     let (heard, journal, folder) = crate::journal::tests::listening("left");
     let mut opened = on_rooms_that_end_with(3);
     opened.window.journal = journal;
-    opened.type_in("i");
-    its_join_ends(&mut opened);
-    opened.type_in("on");
-    opened.press(KeyCode::Esc, KeyModifiers::NONE);
-    runs(&mut opened, "b 1");
+    leaves_the_wait_with_two_kept(&mut opened);
     asked_for_and_shown(&mut opened, "GATE01");
     let later = Instant::now() + Duration::from_secs(1);
     assert_eq!(woken_at(&mut opened, later), None, "it ended where he went");
     let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
-    let unsent = "over ROOMS1 (Rooms Link to Rooms) its join was sent none of 2 bytes";
     assert!(
-        said[1].starts_with(&format!("MESSAGE={unsent} typed in its wait\n")),
+        said[1].starts_with(&format!("{LEFT} typed in its wait\n")),
         "what a wait he left kept was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// So is the journal told where the cell he went to ends before
+// the window next looks at its wait, whose own wait takes its place.
+#[test]
+fn what_a_wait_that_gave_way_kept_is_journalled_as_unsent() {
+    let (heard, journal, folder) = crate::journal::tests::listening("gave");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    leaves_the_wait_with_two_kept(&mut opened);
+    assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked for");
+    opened.hears_joined("GATE01", "echo at the gate; exit 3");
+    until_its_join_ends(&mut opened);
+    let said: Vec<String> = (0..3).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].starts_with("MESSAGE=over GATE01 ")
+            && said[2].starts_with(&format!("{LEFT} typed in its wait\n")),
+        "what a wait that gave way kept was journalled as {said:?}"
     );
     crate::journal::tests::gone(&folder);
 }
