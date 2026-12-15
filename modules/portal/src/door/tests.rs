@@ -135,14 +135,16 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
 
 #[test]
 fn each_refusal_of_a_window_has_the_code_an_interface_spells_it_by() {
-    let spelt = [
-        (Code::NoCell, "no-cell"),
-        (Code::NodeSilent, "node-silent"),
+    // By a match, which stops building where a refusal is added
+    // and not spelt here.
+    let spelt = |code: Code| match code {
+        Code::NoCell => "no-cell",
+        Code::NodeSilent => "node-silent",
         // Its caller was told the window was too slow before it heard.
-        (Code::TooLate, "too-slow"),
-    ];
-    for (code, word) in spelt {
-        assert_eq!(code.word(), word, "how {code:?} is spelt");
+        Code::TooLate => "too-slow",
+    };
+    for code in [Code::NoCell, Code::NodeSilent, Code::TooLate] {
+        assert_eq!(code.word(), spelt(code), "how {code:?} is spelt");
     }
 }
 
