@@ -159,3 +159,34 @@ fn a_cell_asked_for_from_outside_over_a_list_has_the_list_left_for_it() {
     );
     assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
 }
+
+#[test]
+fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    let (heard, journal, folder) = journal::tests::listening("asked-outside");
+    opened.window.journal = journal;
+    asks_outside(&mut opened, "GATE01");
+    asks_outside(&mut opened, "NOPE01");
+    // An ask heard late was refused nothing its caller heard of:
+    // the caller was told the window didn't answer.
+    let long = door::PATIENCE + Duration::from_secs(1);
+    let late = Instant::now().checked_sub(long);
+    if let Some(since) = late {
+        asked_outside_at(&mut opened, "MIRROR", since);
+    }
+    let entries: Vec<_> = std::iter::from_fn(|| journal::tests::next(&heard)).collect();
+    let came = |address: &str| {
+        let of_it = format!("PORTAL_ASKED={address}\n");
+        let entry = entries.iter().find(|entry| entry.contains(&of_it));
+        let entry = entry.unwrap_or_else(|| panic!("no entry of {address}: {entries:?}"));
+        let came = |line| str::strip_prefix(line, "PORTAL_ASKED_CAME=");
+        entry.lines().find_map(came).unwrap_or_default().to_owned()
+    };
+    assert_eq!(came("GATE01"), "shown", "the cell shown already");
+    assert_eq!(came("NOPE01"), "refused", "a cell it holds none of");
+    if late.is_some() {
+        assert_eq!(came("MIRROR"), "unanswered", "an ask heard late");
+    }
+    journal::tests::gone(&folder);
+}
