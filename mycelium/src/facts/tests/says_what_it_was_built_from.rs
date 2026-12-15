@@ -500,6 +500,19 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
     );
 }
 
+// A reader that holds a line whole before it reads it fails on a
+// word that can't be read at all before any field of the line is
+// asked: the line is lost, and no field's reader mends that.
+#[test]
+fn a_word_past_reading_costs_a_line_held_whole_before_it_is_read() {
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in ["1e999", deep.as_str()] {
+        for (reader, read) in held_first(&said_with("built_from", word)) {
+            assert!(read.is_err(), "{word:.60} under {reader}: {read:?}");
+        }
+    }
+}
+
 // A record keeps what another node said a machine's system was built
 // from, and writes no such key where none was said. A moment that
 // counts no seconds is left out alone; a word that names no commit
