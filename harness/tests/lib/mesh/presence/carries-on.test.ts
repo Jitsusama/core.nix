@@ -91,7 +91,7 @@ describe("the session a peer's presence says it carries on from", () => {
 		).not.toHaveProperty("rolled_from");
 	});
 
-	it("is none where a presence on disk says anything but another session's id", () => {
+	it("is none where a presence on disk says an empty name, its own or no string", () => {
 		localPeer(surroundings());
 		const file = join(root, "presence", presenceFileName(session));
 		const said = JSON.parse(readFileSync(file, "utf8"));

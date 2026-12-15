@@ -11,8 +11,9 @@
  * anew. Named here, the reader can hand the one's to the other.
  *
  * One session and never a chain: a log knows the one it rolled from
- * alone. It is said at each start of the fresh session, for as long
- * as its presence stands, whether or not the old one's still does.
+ * alone. It is said at each start on the fresh log the roll wrote,
+ * whether or not the old session's presence still stands. A session
+ * forked from that log says none: it lives beside the fresh one.
  */
 
 /** What a presence says of the session it carries on from. */
@@ -22,9 +23,10 @@ export interface CarriesOn {
 }
 
 /**
- * The session `value` names as the one before `session`, held to its
- * shape: a session's id and another than its own. Asked as a peer is
- * made, of what its log says, and of a presence read from disk.
+ * The session `value` names as the one before `session`: a string,
+ * not empty, and another than its own. No more of an id's shape is
+ * held. Asked as a peer is made, of what its log says, and of a
+ * presence read from disk.
  */
 export function rolledFromSaid(value: unknown, session: unknown): CarriesOn {
 	return typeof value === "string" && value !== "" && value !== session

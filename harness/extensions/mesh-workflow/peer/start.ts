@@ -15,6 +15,7 @@ import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { tellAwaited } from "../../../lib/internal/priority/awaited.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { sessionLeft } from "../../../lib/internal/session/left.ts";
+import { forkOfRolled } from "../../../lib/internal/session/rolled-fork.ts";
 import { carriedBy } from "../../../lib/internal/session/rollover.ts";
 import {
 	awayForNow,
@@ -191,7 +192,9 @@ export function onSessionStart(
 			branch,
 			session,
 			owner,
-			previous,
+			// A fork of the fresh log lives beside it: the fresh log's
+			// session is the peer the earlier one became, and says so.
+			previous: forkOfRolled(branch, header) ? undefined : previous,
 		});
 		// A focus report that came before it was on the mesh again.
 		m.screen.onMesh(peer);
