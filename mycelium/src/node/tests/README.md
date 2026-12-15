@@ -1854,3 +1854,8 @@ areas sharing one would hide one from a reader:
   and naming no folder it begins in a folder of its own, naming one
   it begins there, and not strict it begins at home; a zone whose
   path only ends in the word is cut for.
+- `spawner_said.rs`: what the node's log says of a pi host's word
+  for its spawner that it doesn't take. One line, the session the
+  word named in its first 64 characters with its control characters
+  escaped, and the reason as the asker read it, apostrophes as they
+  are.
