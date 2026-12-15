@@ -78,9 +78,9 @@ fn made_run(home: &Path, words: &[&str]) -> (String, String, Option<i32>) {
 
 /// The words a shell makes of the call `failed` names between
 /// backticks, after `mycelium`, with `by` said for `WORDS`. The shell
-/// runs in a folder of its own that holds nothing, with no program on
-/// its path and no home: a call that quotes a place wrongly fails its
-/// case and acts on nothing of the folder the tests run in.
+/// runs in a folder of its own that holds one file, `tern`, with a
+/// home and a path that stand nowhere: a place left bare reads back
+/// as that file or that home, and acts on nothing the tests run in.
 fn call_named(failed: &str, by: &str) -> Vec<String> {
     let call = failed.split('`').nth(1).expect("a call between backticks");
     let words = call
@@ -88,15 +88,15 @@ fn call_named(failed: &str, by: &str) -> Vec<String> {
         .expect("a call of mycelium's")
         .replacen("WORDS", "\"$BY\"", 1);
     let folder = tempfile::tempdir().expect("a folder of the shell's own");
+    std::fs::write(folder.path().join("tern"), "").expect("a file a bare star names");
     let split = std::process::Command::new("/bin/sh")
         .arg("-c")
         .arg(format!("printf '%s\\0' {words}"))
         .current_dir(folder.path())
         .env_clear()
-        .env("PATH", "")
-        .env("BY", by)
+        .envs([("PATH", "/nowhere"), ("HOME", "/nowhere/home"), ("BY", by)])
         .output()
-        .expect("a shell runs");
+        .expect("/bin/sh runs");
     assert!(split.status.success(), "a shell reads the call: {call}");
     String::from_utf8(split.stdout)
         .expect("its words are text")
