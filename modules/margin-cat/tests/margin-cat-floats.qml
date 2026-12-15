@@ -758,7 +758,7 @@ QtObject {
         // second on the rig's long way, and more on a short one, ambling
         // and easing to its stop, and longer the deeper it steps, its
         // walk timed by the ground it covers along and down.
-        const shortOff = Paths.walk({ x: 700, y: -3 }, { x: 780, y: 3 }, rig(atEdge));
+        const shortOff = Paths.walk({ x: 700, y: -3 }, { x: 770, y: 3 }, rig(atEdge));
         expect("crossing the corner of its face 3 deep, for a body-length's walk",
             [rigOver, rigBack, shortOff].map(way => corner(way, atEdge)),
             [crossed(3, 300), crossed(3, 300), crossed(3, 500)]);

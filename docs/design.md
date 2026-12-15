@@ -1186,10 +1186,15 @@ all of it stretches with `motion.slowdown`. Its walk is eight drawings,
 each stride drawn as itself and then a step on, and in every one its
 feet move and so does its head, its back or its tail (Joel, 2026-12-14:
 "i don't want any part of her to look stiff when she is moving"); where
-it stops to turn or think it stands on all four paws. A short walk takes
-about two seconds, an amble beside it, a length and a half a second, and
-a trot across the screen, under four lengths a second at the most, so a
-window half his laptop's screen away is six seconds off. It goes after
+it stops to turn or think it stands on all four paws. It walks at one of
+two paces and nothing between: an amble over a way of up to five of its
+lengths, under two lengths a second, and a trot over a longer one, under
+four lengths a second, so a window half his laptop's screen away is six
+seconds off. Its place steps by its drawing's own pixels, and each pace
+puts a step on whole frames of a screen at 60 Hz or 120, where a pace
+between the two steps unevenly and shudders (Joel, 2026-12-15: "i want
+to make sure we have a good amount of frames and consistent animation
+speeds, particularly when traveling over distances"). It goes after
 the window he switches to (Joel, 2026-12-14: "definitely chasing after
 whichever window is active when switching") at that trot and never
 faster (the same day, shown it running: "i don't want her running at an
