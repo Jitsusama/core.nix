@@ -2,9 +2,16 @@
 //! caller asks of it from outside. A show is answered by [`Wait`]
 //! on the thread that heard it, and one told to the wait's own
 //! thread all the same is let go there.
+//!
+//! A line is the wait's own thread's to say. His press may have
+//! raised this ostiole for a cell that never comes, and the line
+//! his launcher asks for says why: with no row to say it on, the
+//! wait says it where it says what it waits on, after the mark a
+//! row says before one, and goes on waiting. No window is there to
+//! journal it as a note, so what it tells holds what it said.
 
 use super::{Said, Wait};
-use crate::door::Outside;
+use crate::door::{Code, MARK, Outside, PATIENCE, Refusal, TOO_LATE};
 
 impl Wait {
     /// Does with a show what [`Wait::hears`] does, and hands on
@@ -21,11 +28,30 @@ impl Wait {
 
 /// Does what a caller `asked` from outside of the wait's own
 /// thread, which says what it waits on through `says` and `tells`
-/// what came of what it did. Every ask is let go, its answer
-/// dropped unsaid: a show is none of this thread's, and the wait
-/// says no line yet.
-pub(super) fn heard(asked: Outside, _says: &mut impl FnMut(&str), _tells: &impl Fn(Said)) {
-    drop(asked);
+/// what came of what it did. A line is said through `says` and
+/// its caller told so; one heard only once its caller was told
+/// nothing answered is said nowhere and refused as a window
+/// refuses it. A show is none of this thread's and is let go, its
+/// answer dropped unsaid.
+pub(super) fn heard(asked: Outside, says: &mut impl FnMut(&str), tells: &impl Fn(Said)) {
+    let Outside::Say(line) = asked else {
+        return;
+    };
+    let late = line.at.elapsed() > PATIENCE;
+    let said = (!late).then(|| format!("{MARK} \u{b7} {}", line.words));
+    let came = match &said {
+        Some(said) => {
+            says(said);
+            Ok(())
+        }
+        None => Err(Refusal {
+            code: Code::TooLate,
+            words: TOO_LATE.to_owned(),
+        }),
+    };
+    // A caller that has given up is told nothing.
+    let _ = line.answer.send(came);
+    tells(Said::Line { by: line.by, said });
 }
 
 #[cfg(test)]

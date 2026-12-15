@@ -10,6 +10,7 @@
 
 use super::{ELSEWHERE, Journal, Weight, kept};
 use crate::coming::Said;
+use crate::door;
 
 impl Journal {
     /// Says what a wait did, where it waits for the cell `named`,
@@ -23,7 +24,13 @@ impl Journal {
                 unsaid,
             } => (address, *by, *opening, *unsaid),
             Said::Left(count) => return self.left(*count),
-            Said::Line { .. } => return,
+            Said::Line {
+                by,
+                said: Some(said),
+            } => return self.said_waiting(*by, said),
+            Said::Line { by, said: None } => {
+                return self.say_unanswered(*by, door::TOO_LATE);
+            }
         };
         let more = match unsaid {
             0 => String::new(),

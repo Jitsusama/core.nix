@@ -81,6 +81,10 @@ pub fn names_a_cell(address: &str) -> bool {
 /// what came of it, and a caller waits on a door.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
+/// What stands before a line a caller chose, wherever an ostiole
+/// says it, so no line a program wrote reads as the ostiole's own.
+pub const MARK: &str = "said from outside";
+
 /// Why an ask heard only once `PATIENCE` had passed is refused.
 pub const TOO_LATE: &str = "its window heard too late to answer";
 
