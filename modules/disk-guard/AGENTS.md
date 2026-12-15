@@ -2810,10 +2810,14 @@ or launchd, and [`home.nix`][2] the account's.
   is asked for, the disk of each folder a pass is told at work
   on before its survey, the disks of the guard's state and of
   a resting pass's folder as its probe is made, and the disk
-  of each path the machine's guard says it collects on. Held
-  by nothing still, among others: the disk of each file a
-  writer has open, the disk of each root the hourly marks
-  walk, and the disks a survey looks up as it walks.
+  of each path the machine's guard says it collects on. The
+  walk of the files a writer has open, each looked up where
+  it lies, is held once for the walk, as a lookup of the
+  folder of its files (`Running::open_on`): made as a writer
+  is frozen, taken as frozen, thawed, or waited on by a pass.
+  Held by nothing still, among others: the disk of each root
+  the hourly marks walk, and the disks a survey looks up as
+  it walks.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

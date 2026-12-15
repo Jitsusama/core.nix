@@ -16,7 +16,7 @@ use crate::decide::Fill;
 use crate::pass::End;
 use crate::units::Size;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[test]
@@ -312,6 +312,16 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
 
 /// What a guard looks up, in order: each folder it asks the disk
 /// of, and whether the step was held as out as it asked.
+/// Who runs under `processes`, their files looked up as the
+/// machine has them and held as out in a guard of their own.
+pub(super) fn running(processes: &Path) -> super::runaways::Running {
+    super::runaways::Running {
+        processes: processes.to_owned(),
+        lookup: Arc::new(crate::pool::pool),
+        beaten: Arc::default(),
+    }
+}
+
 pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
 
 /// Has `guard` note each look it makes from here on, and answers

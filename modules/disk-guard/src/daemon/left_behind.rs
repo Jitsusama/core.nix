@@ -4,14 +4,13 @@
 
 use super::Watched;
 use super::outage::{Outage, Told, lasted};
-use super::runaways::REFREEZE_AFTER;
+use super::runaways::{REFREEZE_AFTER, Running};
 use super::unrecorded::taken_as_frozen;
 use crate::WARNING_LEVEL;
 use crate::clock::Tick;
 use crate::state::Memory;
 use crate::writers;
 use std::collections::BTreeMap;
-use std::path::Path;
 
 /// Takes as frozen each writer a freeze left behind whose unit systemd
 /// calls frozen, a minute after the try: a guard stopped at a switch in
@@ -30,7 +29,7 @@ use std::path::Path;
 fn adopt_the_frozen(
     freeze: &mut dyn crate::freeze::Freeze,
     memory: &mut Memory,
-    processes: &Path,
+    running: &Running,
     watched: &BTreeMap<u64, Watched>,
     wall: f64,
 ) -> Result<bool, String> {
@@ -38,7 +37,7 @@ fn adopt_the_frozen(
     if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
         return Ok(false);
     }
-    let samples = writers::sample(processes).map_err(|error| error.to_string())?;
+    let samples = writers::sample(&running.processes).map_err(|error| error.to_string())?;
     let mut still = Vec::new();
     for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
         let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
@@ -53,7 +52,7 @@ fn adopt_the_frozen(
         say!("disk-guard: {unit} is frozen with no record of it, so it's taken as frozen");
         memory
             .frozen
-            .push(taken_as_frozen(processes, watched, unit, sample, wall));
+            .push(taken_as_frozen(running, watched, unit, sample, wall));
     }
     memory.unfrozen = still;
     Ok(true)
@@ -83,7 +82,7 @@ impl LeftBehind {
         &mut self,
         freeze: &mut dyn crate::freeze::Freeze,
         memory: &mut Memory,
-        by: (&Path, &BTreeMap<u64, Watched>),
+        by: (&Running, &BTreeMap<u64, Watched>),
         tick: &Tick,
         sampled: bool,
     ) {
