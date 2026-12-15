@@ -385,8 +385,9 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
 }
 
 /// What a TV's Apps row says: the app on its screen; that the TV isn't
-/// answering, as its apps aren't then offered; or that which it has isn't
-/// known yet, before it owned to any.
+/// answering, as its apps aren't then offered; that they're known once
+/// it's on, as a TV in standby isn't looked at; or that which it has
+/// isn't known yet, before it owned to any.
 fn apps_side(
     place: &Place,
     apps: &[ScreenApp],
@@ -396,11 +397,23 @@ fn apps_side(
     if !place.answering {
         return Some(words.said(APPS, "silent", &[]));
     }
+    if apps.is_empty() && standing_by(place) {
+        return Some(words.said(APPS, "standby", &[]));
+    }
     let shown = now.map(|id| {
         let app = apps.iter().find(|app| app.id == id);
         app.map_or_else(|| id.to_owned(), |app| app.name.clone())
     });
     shown.or_else(|| apps.is_empty().then(|| words.said(APPS, "unknown", &[])))
+}
+
+/// Whether `place` is a TV whose power stands at standby.
+fn standing_by(place: &Place) -> bool {
+    let standby = |control: &Control| match control {
+        Control::Choice { name, now, .. } => *name == "power" && now.as_deref() == Some("standby"),
+        _ => false,
+    };
+    place.controls.iter().any(standby)
 }
 
 /// A row for each app a TV owned to having, a step into its Apps row,
