@@ -19,7 +19,7 @@ fn word(said: &Value) -> String {
 }
 
 /// The machine `answer` says a quest was read from ([`super::show`]), where
-/// a room's node had it of another machine and not of its own
+/// a worker's node had it of another machine and not of its own
 /// index: that machine's name as the node knows it, which is another
 /// machine's word still and is escaped by whoever prints it.
 #[must_use]
@@ -64,7 +64,7 @@ fn columns<const N: usize>(drawn: &mut String, rows: &[[String; N]]) {
 /// person reads it: a row a quest, its id, status, priority and
 /// title, and where the node holds more, how many and how to ask on,
 /// which is said only from an id that is one. Under them come the
-/// quests a room's node read from other machines, where its page
+/// quests a worker's node read from other machines, where its page
 /// says any: a row each, opening with the machine it was last read
 /// from. Those are another machine's words, as its name is to this
 /// command, so each is escaped as a record's are, and each word of
@@ -126,7 +126,7 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 /// record names with its size; with one named, that document as it
 /// was said, whole and nothing else; and with a view's word where a
 /// document's name would stand ([`crate::wire::OPEN`]), what the
-/// quest leaves open ([`opened`]). Where a room's node had it of
+/// quest leaves open ([`opened`]). Where a worker's node had it of
 /// another machine ([`read_from`]), the first line says so, before
 /// any word of the record, which is that machine's and could say the
 /// same of another.
@@ -208,7 +208,7 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
 /// and since when, when its last turn ended, whether it still holds
 /// a process and how much memory that holds resident, and its title.
 /// What a node couldn't say is left out, never said as nought. Every
-/// word is another machine's, so each is escaped; where a room's node
+/// word is another machine's, so each is escaped; where a worker's node
 /// had it of another machine ([`read_from`]) the first line says so.
 ///
 /// # Errors
@@ -268,7 +268,7 @@ fn celled(answer: &Value) -> Result<String, String> {
 /// Summary, each document with its stage and each item it leaves
 /// unticked by its line and heading, and who works on it. Every word
 /// is another machine's or a document's, so each is escaped; where a
-/// room's node had it of another machine ([`read_from`]) the first
+/// worker's node had it of another machine ([`read_from`]) the first
 /// line says so, since what follows is that machine's word and none
 /// of this quest's own.
 ///
@@ -291,7 +291,7 @@ fn opened(answer: &Value) -> Result<String, String> {
     }
     let mut drawn = match (from, answer["asked"].as_str()) {
         // A copy, read of the one machine that keeps them where the
-        // machine the room hangs from said nothing: said first, so
+        // machine the worker hangs from said nothing: said first, so
         // nobody reads it as the quest whole and as it stands now.
         (Some(from), Some(asked)) => {
             let as_of = answer["asOf"].as_str().unwrap_or("unknown");
