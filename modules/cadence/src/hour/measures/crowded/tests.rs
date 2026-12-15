@@ -411,8 +411,9 @@ fn a_machine_another_realms_row_counted_says_so() {
 /// minutes, one that says no time or a time ahead (round 000451,
 /// F12, F17), a row past the hour, and a stop that says no time that
 /// reads, which a node of another build may have said a moment ago
-/// (round 000453, F2). The counted line is the carried row's, told
-/// apart by what it is over (F7).
+/// (round 000453, F2), or says the epoch, as `mycelium machines`
+/// prints such a stop (round 000455, F11). The counted line is the
+/// carried row's, told apart by what it is over (F7).
 #[test]
 fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
     let none = r#"{"Ok":{"Sessions":[]}}"#;
@@ -431,7 +432,7 @@ fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
     let held = on_io(carried("shared", 60, 2));
     let untimed = on_io(over("shared", "unreachable")).replace(r#""holds":0,"#, r#""holds":2,"#);
     let (ahead, old) = (on_io(carried("shared", -60, 2)), carried("shared", 7200, 2));
-    let unsaid = off("shared").replace(&format!(r#""said":{NOW},"#), "");
+    let unsaid = stopped(7200).replace(&format!(r#""said":{},"#, NOW - 7200), "");
     let in_words = off_said("shared", r#""now""#);
     let line = "shared is over its room (io) as a link last carried it, while mac has room";
     let counted = (1.0, vec![line.to_owned()], SAYS.to_owned());
@@ -457,8 +458,9 @@ fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
             read([&unsaid, &held]),
             read([&in_words, &held]),
             read([&off_said("shared", &i64::MAX.to_string()), &held]),
+            read([&off_said("shared", "0"), &held]),
         ],
-        [(); 10].map(|()| unjudged.clone()),
+        [(); 11].map(|()| unjudged.clone()),
         "a machine its node says is off was judged on a link not known to have carried \
          it after: one inside ten minutes of the stop, one that says no time or a time \
          ahead, one past the hour, or one beside a stop that says no time that reads"

@@ -137,7 +137,9 @@ pub struct Crowded {
     /// When its way in last said its machine stopped, in seconds since
     /// the epoch, as its stop's record says it (`stopped.said`,
     /// mycelium's `facts::Stopped`); none where it says none as a
-    /// whole number, and such a stop stands. A link known to have
+    /// whole number past the epoch, and such a stop stands: the
+    /// epoch is how `mycelium machines` prints a stop said with no
+    /// time, which may be a moment old. A link known to have
     /// carried the machine well after this carried one that ran after
     /// the stop was last said (the crowded measure's bound). Of a machine
     /// held off or whose link rests it would be when the node
@@ -267,7 +269,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                         .as_str()
                         .and_then(|at| at.parse::<jiff::Timestamp>().ok())
                         .map(jiff::Timestamp::as_second),
-                    stopped: m["stopped"]["said"].as_i64(),
+                    stopped: m["stopped"]["said"].as_i64().filter(|said| *said > 0),
                 })
             })
             .collect(),
@@ -484,6 +486,10 @@ mod tests {
     /// When a stop was last said is read as its record says it, a
     /// whole number of seconds: one that says none, or says it another
     /// way, says no time, and the hour's measure lets that stop stand.
+    /// One at the epoch or before it says no time either: `0` is how
+    /// `mycelium machines` prints a stop its node said with none,
+    /// since its reader takes none as the epoch and writes that, and
+    /// read as a time it lay under every carry (round 000455, F11).
     #[test]
     fn when_a_stop_was_last_said_is_read_only_as_a_whole_number() {
         let row = |name: &str, said: &str| {
@@ -492,8 +498,12 @@ mod tests {
             holding(&machine(name, r#""cpu""#, 0), &stopped)
         };
         let answer = format!(
-            r#"{{"Ok":{{"Machines":[{},{},{},{},{}]}}}}"#,
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{}]}}}}"#,
             row("said", r#""said":1794700000,"#),
+            row("at-one", r#""said":1,"#),
+            row("at-the-epoch", r#""said":0,"#),
+            row("before-it", r#""said":-1794700000,"#),
+            row("null", r#""said":null,"#),
             row("unsaid", ""),
             row("in-words", r#""said":"1794700000","#),
             row("in-a-float", r#""said":1794700000.5,"#),
@@ -506,12 +516,16 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 ("said", Some(1_794_700_000)),
+                ("at-one", Some(1)),
+                ("at-the-epoch", None),
+                ("before-it", None),
+                ("null", None),
                 ("unsaid", None),
                 ("in-words", None),
                 ("in-a-float", None),
             ],
             "when a stop was last said wasn't read as its record says it, or one that \
-             says no whole number was given a time"
+             says no whole number, or the epoch or a time before it, was given a time"
         );
     }
 
