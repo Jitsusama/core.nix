@@ -62,6 +62,39 @@ describe("the token a command prints", () => {
 		expect(token).toBe(homedir());
 	});
 
+	it("is none where the command runs past its time", async () => {
+		const token = await minted(
+			node('setTimeout(() => process.stdout.write("abc"), 30000)'),
+			undefined,
+			200,
+		);
+
+		expect(token).toBeUndefined();
+	});
+
+	it("is none in its time though the command won't be told to end", async () => {
+		const began = Date.now();
+
+		const token = await minted(
+			node('process.on("SIGTERM", () => {}); setTimeout(() => {}, 30000)'),
+			undefined,
+			200,
+		);
+
+		expect(token).toBeUndefined();
+		expect(Date.now() - began).toBeLessThan(4_500);
+	});
+
+	it("is none where the command says far more than a token beside it", async () => {
+		const token = await minted(
+			node(
+				'process.stderr.write("x".repeat(70000), () => process.stdout.write("abc"))',
+			),
+		);
+
+		expect(token).toBeUndefined();
+	});
+
 	it("is none where the read was stopped as it asked", async () => {
 		const stop = new AbortController();
 		const asked = minted(node("setTimeout(() => {}, 30000)"), stop.signal);

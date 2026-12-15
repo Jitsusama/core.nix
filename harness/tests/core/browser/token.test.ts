@@ -104,6 +104,11 @@ describe("a token a read sends, in a real browser", () => {
 					`<p>Theirs</p><img alt="" src="http://127.0.0.1:${own.port}/for-frame.png">`,
 				);
 			}
+			if (path === "/landed") {
+				return shown(
+					`<p>Theirs</p><img alt="" src="http://127.0.0.1:${own.port}/for-landed.png">`,
+				);
+			}
 			return shown("ok");
 		});
 		own = await keeping((path) => {
@@ -166,6 +171,13 @@ describe("a token a read sends, in a real browser", () => {
 		expect(own.bearer("/hop")).toBe("Bearer tok-3");
 		expect(other.paths()).toContain("/landed");
 		expect(other.bearer("/landed")).toBeUndefined();
+	});
+
+	it("goes with nothing the page it was sent to asks of the origin", async () => {
+		await read("/hop", { token: "tok-3a" });
+
+		expect(own.paths()).toContain("/for-landed.png");
+		expect(own.bearer("/for-landed.png")).toBeUndefined();
 	});
 
 	it("stays behind as a cookie too where the read is sent elsewhere", async () => {

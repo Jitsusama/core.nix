@@ -54,27 +54,37 @@ the package's config can name such hosts:
 ```
 
 `host` is a host's name in lower case with no port, and with `under`
-every host under it too. `command` is run as written, through no
-shell, at each read of such a host, and what it prints is the token:
-one word of printable characters, with ten seconds to print it.
-`cookie` names the cookie it is sent as; left out, it is sent as
-`Authorization: Bearer`.
+every host under it too. Use `under` only for a host whose every
+name is its owner's: a name under it that another party serves is
+sent the token as well. `command` is run as written, through no
+shell and with no terminal to ask on, in your home folder, at each
+read of such a host, and what it prints is the token: one word of
+printable characters, with ten seconds to print it. Its program is a
+bare name or a whole path. `cookie` names the cookie it is sent as;
+left out, it is sent as `Authorization: Bearer`.
 
-The token goes with the requests the page makes to the origin that
-was asked for, over https on its usual port, and with no other: not
-with what the page loads from elsewhere, and not with the hop a
-redirect makes to another origin. The browser is given nothing to
-keep, so the next read asks its command anew. A token is never
-written to the bundle's manifest or said in an answer.
+The token goes with what the page that was asked for asks of its own
+origin, over https on its usual port, and with no other: not with
+what the page loads from elsewhere, not with the hop a redirect
+makes to another origin or the way back from one, and not with what
+a frame inside the page or a worker asks, the origin's own frames
+among them. A bearer header the page sets itself stays. The browser
+is given no token to keep, so the next read asks its command anew;
+a cookie the host hands back for the token is kept as any cookie a
+page sets is, in the jar every read shares. A token is never written
+to the bundle's manifest or said in an answer.
 
 A command that fails, runs past its time or prints what is no token
 sends nothing, and the read goes on without one: its answer, a
 manifest or a failure, ends on a note that names the host and the
-program. A rule that can't be taken as written leaves the whole
-section unread, so a slip in one sends a token nowhere it wasn't
-meant for, and the window is told as a session starts. While a page
-is sent a token the browser's cache is off for it (`tokens.ts`,
-`lib/core/web/token.ts`, `lib/core/web/token-rules.ts`).
+program. A rule that can't be taken as written, a key of the section
+that is not read, or a section written beside `sections` sends no
+token anywhere, so a slip sends one nowhere it wasn't meant for: the
+window is told as a session starts, and each read's answer says so
+while it lasts. A token that was given and did not let the read in
+gets no note, and the page read is then most often a sign-in page.
+While a page is sent a token the browser's cache is off for it
+(`tokens.ts`, `lib/core/web/token.ts`, `lib/core/web/token-rules.ts`).
 
 ## Requirements
 

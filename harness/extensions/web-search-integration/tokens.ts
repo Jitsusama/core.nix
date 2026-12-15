@@ -9,6 +9,9 @@
  * whether it read a page or failed: the page it then shows is most
  * often a sign-in page, which reads as the page asked for, and a
  * failure that asks for a browser's cookies names the wrong cure.
+ * So does a read made while the section can't be taken, since which
+ * hosts it meant is then unknown, and a slip made while a session
+ * runs is told to no window.
  */
 
 import { minted, type TokenFor } from "../../lib/core/web/token.ts";
@@ -31,10 +34,15 @@ export interface Rules {
 	readonly warning?: string;
 }
 
+/** What a section that sends no token is said as. */
+const unsentFor = (why: string): string =>
+	`Web read: ${why}; no page is sent a token.`;
+
 /**
  * The rules the package's config names. A config that won't load
  * names none and is said by what loads it first; a section that
- * can't be taken as written names none either, and is said here.
+ * can't be taken as written names none either, and is said here,
+ * as is one written beside `sections`, where nothing reads it.
  */
 export async function tokenRules(
 	load: () => Promise<ConfigLoadResult> = loadPackageConfig,
@@ -42,12 +50,19 @@ export async function tokenRules(
 	const loaded = await load();
 	if (!loaded.ok) return { rules: [] };
 	const section = getSection(loaded.config, WEB_SECTION, parseWebSettings);
-	return section.warning === undefined
-		? { rules: section.value.tokens }
-		: {
-				rules: [],
-				warning: `Web read: ${section.warning}; no page is sent a token.`,
-			};
+	if (section.warning !== undefined) {
+		return { rules: [], warning: unsentFor(section.warning) };
+	}
+	const rules = section.value.tokens;
+	if (rules.length > 0 || !loaded.strays?.includes(WEB_SECTION)) {
+		return { rules };
+	}
+	return {
+		rules,
+		warning: unsentFor(
+			`${WEB_SECTION} is written beside "sections" in ${loaded.path}, not in it, where nothing reads it`,
+		),
+	};
 }
 
 /** One read's lending: what it asks its token of, and what went unsent. */
@@ -55,7 +70,8 @@ export interface Lending {
 	readonly tokenFor: TokenFor;
 	/**
 	 * The read's answer, whether a page or why none, with what went
-	 * unsent said under it where a rule's command gave no token.
+	 * unsent said under it: where a rule's command gave no token, and
+	 * where the section can't be taken.
 	 */
 	said(answer: string): string;
 }
@@ -73,7 +89,9 @@ export function lending(
 	let unsent: string | undefined;
 	return {
 		tokenFor: async (url, signal) => {
-			const rule = ruleFor((await tokenRules(load)).rules, url);
+			const { rules, warning } = await tokenRules(load);
+			if (warning !== undefined) unsent = `Note: ${warning}`;
+			const rule = ruleFor(rules, url);
 			if (rule === undefined) return undefined;
 			const token = await mint(rule.command, signal);
 			if (token === undefined) {

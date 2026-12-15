@@ -14,13 +14,17 @@
  *     ] } }
  *
  * `host` is the host's name, and with `under` every host under it
- * too. `command` is run as written, with no shell, and what it
- * prints is the token. `cookie` names the cookie the token is sent
- * as; left out, it is sent as `Authorization: Bearer`.
+ * too: for a host whose every name is its owner's, since a name
+ * under it that another party serves is sent the token as well.
+ * `command` is run as written, with no shell, and what it prints is
+ * the token; its program is a bare name, found as the machine finds
+ * any, or a whole path, never one that starts from the folder a read
+ * happens to run in. `cookie` names the cookie the token is sent as;
+ * left out, it is sent as `Authorization: Bearer`.
  *
- * A rule that can't be taken as written leaves the whole section
- * unread, so that a slip in one sends a token nowhere it wasn't
- * meant for.
+ * A rule that can't be taken as written, or a key of the section
+ * that is not read, leaves the whole section unread, so that a slip
+ * sends a token nowhere it wasn't meant for.
  */
 
 import type { SectionParse } from "../../internal/config/loader.ts";
@@ -56,6 +60,14 @@ const COOKIE = /^[A-Za-z0-9_.-]+$/;
 /** The keys of a rule that are read. */
 const RULE_KEYS = new Set(["host", "under", "command", "cookie"]);
 
+/** A word a command can be started with: some letters, none a NUL. */
+const isWord = (word: unknown): word is string =>
+	typeof word === "string" && word !== "" && !word.includes("\0");
+
+/** Whether `program` is a bare name or a whole path. */
+const isFound = (program: string): boolean =>
+	!program.includes("/") || program.startsWith("/");
+
 /** One rule as written, or why it isn't taken. */
 function ruleIn(value: unknown, where: string): TokenRule | string {
 	if (!isRecord(value)) return `${where} must be an object`;
@@ -71,9 +83,12 @@ function ruleIn(value: unknown, where: string): TokenRule | string {
 	if (
 		!Array.isArray(command) ||
 		command.length === 0 ||
-		!command.every((word) => typeof word === "string" && word !== "")
+		!command.every(isWord)
 	) {
 		return `${where}.command must be a list of words, the program first`;
+	}
+	if (!isFound(command[0] ?? "")) {
+		return `${where}.command must name its program bare or by its whole path`;
 	}
 	if (
 		cookie !== undefined &&
@@ -84,7 +99,7 @@ function ruleIn(value: unknown, where: string): TokenRule | string {
 	return {
 		host,
 		...(under === true ? { under } : {}),
-		command: command as string[],
+		command,
 		...(cookie === undefined ? {} : { cookie }),
 	};
 }
@@ -94,6 +109,13 @@ export const parseWebSettings: SectionParse<WebSettings> = (value) => {
 	if (value === undefined) return { ok: true, value: { tokens: [] } };
 	if (!isRecord(value)) {
 		return { ok: false, error: `${WEB_SECTION} must be an object` };
+	}
+	const stray = Object.keys(value).find((key) => key !== "tokens");
+	if (stray !== undefined) {
+		return {
+			ok: false,
+			error: `${WEB_SECTION}.${stray} is not a key of the section`,
+		};
 	}
 	const { tokens } = value;
 	if (tokens === undefined) return { ok: true, value: { tokens: [] } };
