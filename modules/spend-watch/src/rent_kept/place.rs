@@ -11,7 +11,7 @@
 //! pass says it again above the line of its own failing. That line
 //! claims no count: the pass that says it may take nothing, and the
 //! one that reads the file may have another clock. The count is said
-//! by the pass that makes it ([`recounts`]).
+//! by the pass that makes it ([`first_taken`]).
 
 use super::{LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
 use crate::history::History;
@@ -242,7 +242,7 @@ pub(super) enum Unmarked {
 
 /// Why a first sample taken may count again what was counted before
 /// with nothing let go, if it may: no last sample counted is kept that
-/// reads. The pass that takes that sample says so ([`recount`]), as it takes
+/// reads. The pass that takes that sample says so ([`first_taken`]), as it takes
 /// it, whatever place it reads from: the one that forgot a place
 /// could say only what would come. Asked as the place was looked for,
 /// or once a line of any kind was held, it spoke on passes that
@@ -265,7 +265,11 @@ pub(super) enum Lies {
     /// been counted before.
     Within(u64),
     /// Past it: what follows was gained since, and is read once. A
-    /// writer that writes again what it wrote before isn't known of.
+    /// writer that writes again what it wrote before isn't known of,
+    /// so what follows may hold what was counted all the same: a
+    /// file written anew with what it held, met whole at a line's
+    /// end, or one cut and grown again inside the reading, whose
+    /// length kept was lowered as it was met short (`took`).
     Past,
     /// The history keeps no such length, so which isn't known.
     Unknown,
@@ -293,8 +297,13 @@ impl Lies {
 /// ([`Lies`]), and claims a second count only within what the file
 /// has held since that reading began: past it, as at a clock put right
 /// over a file only added to, it says what follows was gained since
-/// (F7).
-pub(super) fn recount(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) -> String {
+/// (F7), and what the length can't tell, that a writer may have
+/// written again what was counted. Said as gained since alone, the
+/// line told its reader nothing was counted twice of a file written
+/// anew with what it held and met at a line's end, which is how a
+/// writer that ends each line as it writes is mostly met (round
+/// 000448, F5, F14, F1).
+pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) -> String {
     let why = match why {
         Unmarked::Unread => "no last sample counted is kept that reads",
         Unmarked::LetGo => "the last sample counted, stamped ahead of the clock, is let go",
@@ -305,7 +314,8 @@ pub(super) fn recount(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) ->
              start began, so any span after it that was counted before is counted again"
         ),
         Lies::Past => "it lies past all the file has held since its reading from the start \
-                       began, so what follows it was gained since"
+                       began, so what follows it was gained since, and is counted again \
+                       only if the writer wrote again what was counted before"
             .to_owned(),
         Lies::Unknown => "any span after it that was counted before is counted again".to_owned(),
     };
