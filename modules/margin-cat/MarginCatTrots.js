@@ -95,42 +95,49 @@ function far(from, to, stops) {
     const gait = Puppy.trot(trotted / MarginCat.FINE);
     const fast = gait.ms > 0 ? Math.round((trotted / gait.ms) * TICK) : 1;
     const slows = (RUNS + STEP) / 2;
-    // A frame's ground at each pace, and the ground a drawing covers at it.
+    // A frame's ground at each pace from the pile out, and the ground a drawing
+    // covers at it.
     const paces = [
-        { span: span - close - eased - trotted - slowed, frame: RUNS, drawing: RUNS * TURNS },
-        { span: slowed, frame: slows, drawing: slows * TURNS },
+        { span: eased, frame: 1, drawing: 2 * STEP },
         { span: trotted, frame: Math.max(1, fast), drawing: gait.stride * MarginCat.FINE },
-        { span: eased, frame: 1, drawing: 2 * STEP }
+        { span: slowed, frame: slows, drawing: slows * TURNS },
+        { span: span - close - eased - trotted - slowed, frame: RUNS, drawing: RUNS * TURNS }
     ];
-    // The ground covered frame by frame from the far end, each with how many
-    // drawings it has gone through, whichever way it's then walked.
+    // The ground covered frame by frame from the near end out, each with how many
+    // drawings off the near end's it is, whichever way it's then walked. A drawing's
+    // share of ground is carried from one pace into the next, so none is held longer
+    // where two paces meet, and the one cut short is the furthest off.
     const ground = [];
     let drawings = 0;
+    let share = 0;
     for (const pace of paces) {
         for (let done = 0; done < pace.span; done += pace.frame) {
-            ground.push({ size: Math.min(pace.frame, pace.span - done), drawings });
-            drawings += (done + pace.frame) % pace.drawing < pace.frame ? 1 : 0;
+            const size = Math.min(pace.frame, pace.span - done);
+            ground.push({ size, drawings });
+            share += size / pace.drawing;
+            if (share > 1 - 1e-9) {
+                drawings += 1;
+                share -= 1;
+            }
         }
     }
-    // How many drawings on from the far end's a frame's is.
-    const furthest = ground.length > 0 ? ground[ground.length - 1].drawings : 0;
     const steps = [];
     if (stops) {
         const beside = near(to - along * close, to, { stops: true });
-        const joins = (beside[0]?.stride ?? ARRIVES) - 1 - furthest;
+        const joins = (beside[0]?.stride ?? ARRIVES) - 1;
         let x = from;
-        for (const frame of ground) {
+        for (const frame of ground.reverse()) {
             x += along * frame.size;
-            steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1 });
+            steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1 });
         }
         return steps.concat(beside);
     }
     const beside = near(from, from + along * close, { starts: true });
-    const joins = (beside[beside.length - 1]?.stride ?? LEAVES) + 1 + furthest;
+    const joins = (beside[beside.length - 1]?.stride ?? LEAVES) + 1;
     let x = from + along * close;
-    for (const frame of ground.reverse()) {
+    for (const frame of ground) {
         x += along * frame.size;
-        steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1 });
+        steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1 });
     }
     return beside.concat(steps);
 }

@@ -322,7 +322,7 @@ QtObject {
             from = showing.done;
         }
         expect("every drawing holds whole frames, nothing by the pile moves over two pixels a "
-            + "drawing, and a letter moves only in his jaws, by his nose, or as it holds the flap up",
+            + "drawing, and a letter moves only in his jaws, by his nose, or as it holds the flap",
             broken, []);
         expect("he never backs more than eight pixels: any further he turns for",
             [furthest, Mail.BACKS], [8, 8]);
@@ -465,6 +465,16 @@ QtObject {
         expect("far off he goes at her chase's pace, and within 240 pixels never over two a frame",
             [Math.max(...sizes), Math.max(...sizes.filter((size, at) => far[at].x - 54 < 240)),
                 far.every(step => Mail.DRAWN.posts.includes(step.pose))], [4, 2, true]);
+        // A drawing's frames, counted as the paces change under it.
+        const each = far.reduce((runs, step, at) => {
+            const frames = Math.round(step.ms / Trots.TICK);
+            return at > 0 && far[at - 1].pose === step.pose
+                ? runs.slice(0, -1).concat([runs[runs.length - 1] + frames])
+                : runs.concat([frames]);
+        }, []).slice(1);
+        expect("his trot keeps its beat where two paces meet: three frames a drawing, then four",
+            [Math.min(...each), Math.max(...each), each.indexOf(4) === each.lastIndexOf(3) + 1],
+            [3, 4, true]);
         // She leaves as he's still about a letter: he stops at his next
         // rest, never mid-gesture.
         const coming = plan(Mail.bare(), 4, false);
@@ -512,7 +522,8 @@ QtObject {
             [Letters.holds(null, doing()), Letters.holds(null, doing({ sitting: false })),
                 Letters.holds(null, doing({ place: { x: 300, y: 0 } }))], [home, null, null]);
         expect("with no edge to stand on it's gone with her",
-            [Letters.holds(home, doing({ home: null })), Letters.holds(home, doing({ place: null }))],
+            [Letters.holds(home, doing({ home: null })),
+                Letters.holds(home, doing({ place: null }))],
             [null, null]);
         // Her workspace empty, she sits on the floor of a screen 800 high,
         // where something for him is for him still (Joel, 2026-12-14: "i need
@@ -580,7 +591,7 @@ QtObject {
         const home = { x: 388, y: 0 };
         const playing = { home, place: { x: 340, y: -2 }, sitting: false, departing: false,
             moving: false, held: false, landed: false, riding: false };
-        expect("her plays go on beside it: a hop, her yarn, a wander and back leave the ledge lying",
+        expect("her plays go on beside it: a hop, her yarn, a wander and back leave it lying",
             [Letters.holds(home, playing),
                 Letters.holds(home, Object.assign({}, playing, { sitting: true }))], [home, home]);
         expect("so the puppy sat by his bag keeps his place whatever she does",
