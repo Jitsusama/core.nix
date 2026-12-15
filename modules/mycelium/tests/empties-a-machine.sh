@@ -468,19 +468,26 @@ unwhole scrawl "holds no record that reads"
 
 # An arrival's file that isn't there when the session is first read on
 # the landing machine is waited for, five seconds at a time, and read
-# once it is.
+# once it is. The first wait is for the list, so the file comes during
+# the second.
 fresh
 listing "$one"
 echo none >"$WORK/arrival.Q-ONE"
 cat >"$WORK/on-sleep" <<'EOF'
+cat >"$WORK/on-sleep" <<'LATER'
 mkdir -p "$WORK/arrivals/Q-ONE/outbox.from-osprey"
 at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 echo "{\"at\":\"$at\",\"whole\":true}" \
 	>"$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json"
+LATER
 EOF
 run --all
 ends 0 "an arrival's file that comes late"
 closes "its arrival's file: whole" "an arrival's file that comes late"
+waits=$(wc -l <"$WORK/sleeps")
+if ((waits != 2)); then
+	fail "an arrival's file that comes late: it waited $waits times, not twice"
+fi
 
 # Each session is judged again from a list read just before its
 # asking: one that put a command out, took a terminal or began a turn
