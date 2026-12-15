@@ -133,3 +133,47 @@ function ceiling(cols, from, to, wide) {
     }
     return bottom;
 }
+
+// The ledge of `cols` straight over `x`, all of its box on it, the
+// nearest above `y` and no more than `reach` above it: { x, y }, or null.
+function over(cols, x, y, reach) {
+    let found = null;
+    for (const column of cols) {
+        if (x < column.left - 0.5 || x + reach.wide > column.right + 0.5) {
+            continue;
+        }
+        for (const ledge of ledges(column, reach.at)) {
+            if (ledge.y < y - 1e-6 && y - ledge.y <= reach.up && (!found || ledge.y > found.y)) {
+                found = { x, y: ledge.y };
+            }
+        }
+    }
+    return found;
+}
+
+// The ledge of `cols` straight under `x`, all of its box on it, the
+// nearest below `y`, or else the floor, where the screen has one: { x, y },
+// or null. Without the floor, a floating window in front of windows
+// taller than it had no side to climb, and the cat climbed the gap behind
+// it, through its face (the GPU rig, 2026-11-14).
+function below(cols, x, y, at) {
+    let under = null;
+    for (const column of cols) {
+        if (x < column.left - 0.5 || x + at.wide > column.right + 0.5) {
+            continue;
+        }
+        for (const ledge of ledges(column, at)) {
+            if (ledge.y > y + 1e-6 && (!under || ledge.y < under.y)) {
+                under = { x, y: ledge.y };
+            }
+        }
+    }
+    return under ?? (at.height === undefined ? null : { x, y: floor(at) });
+}
+
+// Where the cat stands at either end of each column's top. Qt's engine
+// has no flatMap, so they are gathered with reduce.
+function tops(cols, at) {
+    return cols.reduce((found, column) =>
+        found.concat([column.left, column.right - at.wide]), []);
+}
