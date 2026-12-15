@@ -1,8 +1,8 @@
-//! The edges the third council found no test at (6 December 2026): a
-//! copy kept where nothing renames without replacing, a copy another
-//! process kept first, each bound of a stamp to the millisecond, what a
-//! cause refused within the hour, a copy that can't be read this once,
-//! and a copy under a name no tidy reads the stamp of.
+//! Edges of the close: a copy kept where nothing renames without
+//! replacing, a copy another process kept first, each bound of a stamp
+//! to the millisecond, what a cause refused within the hour, a copy
+//! that can't be read this once, and a copy under a name no tidy reads
+//! the stamp of.
 
 use std::io;
 use std::sync::Arc;
