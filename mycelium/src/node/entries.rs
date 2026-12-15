@@ -85,10 +85,12 @@ use crate::wire::{Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Respo
 mod as_session;
 mod carried;
 mod last_word;
+mod turns;
 mod untaken;
 
 use carried::Carried;
 use last_word::LastWord;
+pub(super) use turns::Turns;
 use untaken::{holds_least, offered};
 
 /// How many asks for entries this node answers at once.
@@ -516,9 +518,9 @@ impl<S: Store> Shared<S> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked, &self.realm)?;
         let (turns, busy): (_, fn() -> String) = if asked.follow {
-            (&self.follows_here, follows_here_busy)
+            (&self.entering.follows_here, follows_here_busy)
         } else {
-            (&self.entries_here, here_busy)
+            (&self.entering.here, here_busy)
         };
         let Some(machine) = self.runs_elsewhere(&asked.session) else {
             let stands = asked.follow.then(|| asked.clone());
@@ -587,9 +589,9 @@ impl<S: Store> Shared<S> {
             ));
         }
         let heard = if asked.follow {
-            self.read_by(asked, &self.follows_afar, follows_afar_busy, false)?
+            self.read_by(asked, &self.entering.follows_afar, follows_afar_busy, false)?
         } else {
-            self.read_by(asked, &self.entries_afar, afar_busy, false)?
+            self.read_by(asked, &self.entering.afar, afar_busy, false)?
         };
         self.makers_answered("entries", &from);
         Ok(heard)

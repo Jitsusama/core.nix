@@ -7337,17 +7337,8 @@ struct Shared<S> {
     /// entries, none where it is given none (`entries`).
     entries: Arc<[String]>,
     /// The turns of the asks for entries this node answers at once,
-    /// one each ([`entries::HERE_AT_ONCE`]).
-    entries_here: Arc<tokio::sync::Semaphore>,
-    /// The turns of the asks for entries made over links that this
-    /// node answers at once, one each ([`entries::AFAR_AT_ONCE`]).
-    entries_afar: Arc<tokio::sync::Semaphore>,
-    /// The turns of the asks for entries that follow, one each
-    /// ([`entries::FOLLOWS_HERE_AT_ONCE`]), apart from the rest.
-    follows_here: Arc<tokio::sync::Semaphore>,
-    /// The turns of those made over links
-    /// ([`entries::FOLLOWS_AFAR_AT_ONCE`]).
-    follows_afar: Arc<tokio::sync::Semaphore>,
+    /// each kind's its own.
+    entering: entries::Turns,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -10780,10 +10771,7 @@ impl<S: Store> Shared<S> {
             recalls: recalls.into(),
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             entries: entries.into(),
-            entries_here: Arc::new(tokio::sync::Semaphore::new(entries::HERE_AT_ONCE)),
-            entries_afar: Arc::new(tokio::sync::Semaphore::new(entries::AFAR_AT_ONCE)),
-            follows_here: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_HERE_AT_ONCE)),
-            follows_afar: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_AFAR_AT_ONCE)),
+            entering: entries::Turns::default(),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),

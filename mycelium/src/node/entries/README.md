@@ -27,6 +27,10 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   since what the reader started may hold it open or write on it for
   good; the time is looked at before the stream, and what the stream
   holds then is still taken, a pipe's worth at the most.
+- `turns.rs`: the turns an ask takes, each kind's its own. The
+  person's asks here and those its maker's link makes for the
+  person each have four reads and eight follows at once, so
+  neither takes a turn from the other.
 - `untaken.rs`: an asker of a follow that stands, held to taking
   what it is written. Each line the node writes it has 30 seconds to
   be taken in, and the asker that leaves one longer is hung up on,

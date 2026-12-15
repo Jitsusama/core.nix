@@ -57,11 +57,12 @@ impl<S: Store> Shared<S> {
                  of its own machine's sessions alone"
             ));
         }
-        let heard = if asked.follow {
-            self.read_by(asked.clone(), &self.follows_afar, follows_afar_busy, false)?
+        let (turns, busy): (_, fn() -> String) = if asked.follow {
+            (&self.entering.follows_afar, follows_afar_busy)
         } else {
-            self.read_by(asked.clone(), &self.entries_afar, afar_busy, false)?
+            (&self.entering.afar, afar_busy)
         };
+        let heard = self.read_by(asked.clone(), turns, busy, false)?;
         self.makers_answered("entries", from);
         Ok(heard)
     }
