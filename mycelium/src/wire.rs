@@ -2739,6 +2739,7 @@ mod tests {
     mod behind;
     mod bid;
     mod entries_as;
+    mod event;
     mod folders;
     mod made_said;
     mod senses;
