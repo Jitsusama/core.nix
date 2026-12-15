@@ -1169,7 +1169,8 @@ in
           description = ''
             Who Joel is in a chat program's notices, said as Slack's are, so
             only what's to him sounds (`sounds.addressed`): a person's direct
-            message, or a channel's notice whose words hold one of his
+            message, a group's where its notice names the group by its
+            people, or a channel's notice whose words hold one of his
             names, @here, @channel or @everyone. Any other notice from a
             channel not set to tell him every message is a reply in a
             thread he follows: it reaches as far and lies for him the same

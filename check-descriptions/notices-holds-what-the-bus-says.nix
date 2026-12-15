@@ -9,5 +9,6 @@
   program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
   known, a reply in a thread he follows being kept and counted the same with no sound; and one
   from a channel he hears every message of is asked of its daemon, a reply, an error, silence
-  or no daemon judging it such a reply and raising it, unless read
+  or no daemon judging it such a reply and raising it, unless read, and the channel's next post
+  standing for that reply while it's unread
 ''

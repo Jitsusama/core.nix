@@ -478,16 +478,33 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Whether the last ask of a sender's daemon went unanswered, so the
+/// journal says so as that begins and not at each notice.
+static UNANSWERED: AtomicBool = AtomicBool::new(false);
+
 /// Asks a sender's daemon, on a thread of its own, whether a notice it
 /// batched was a post, and judges it a reply in a thread Joel follows
 /// where it wasn't or no answer came in time, telling the loop it changed.
+/// An ask that gets no answer made a knock at each of a busy channel's
+/// posts once, which was heard; it makes none now, so the journal says
+/// why each such post lies for him as a reply.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .unwrap_or_default();
         let socket = posted::socket(&asked.socket, &runtime);
-        if posted::post(&socket, &asked, at, posted::PATIENCE) == Some(true) {
+        let post = posted::post(&socket, &asked, at, posted::PATIENCE);
+        if post.is_some() {
+            UNANSWERED.store(false, Ordering::Relaxed);
+        } else if !UNANSWERED.swap(true, Ordering::Relaxed) {
+            let socket = socket.display();
+            eprintln!(
+                "notices: {socket} didn't say whether a channel's notice was a post, so until \
+                 it does each is kept as a reply in a thread Joel follows, with no sound"
+            );
+        }
+        if post == Some(true) {
             return;
         }
         let moved = state

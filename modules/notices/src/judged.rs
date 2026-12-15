@@ -155,9 +155,14 @@ impl Judge {
     }
 
     /// Judges again one batched that its sender's daemon said wasn't a
-    /// post, as a reply in a thread Joel follows.
-    pub fn followed(&self, notice: &mut Notice, quiet: bool) {
-        self.judge_as(notice, quiet, Some(To::Followed));
+    /// post, as a reply in a thread Joel follows, which its sender may
+    /// not be able to tell from a mention ([`Addressed::replied`]).
+    pub fn replied(&self, notice: &mut Notice, quiet: bool) {
+        let to = self
+            .addressed
+            .get(&notice.app.to_lowercase())
+            .map(Addressed::replied);
+        self.judge_as(notice, quiet, to);
     }
 
     /// Keeps one judged before, as those open when the daemon starts were,
@@ -346,10 +351,8 @@ mod tests {
         let mut busy = said("[work] in #busy", "Grace: lunch?");
         addressing().judge(&mut direct, false);
         addressing().judge(&mut busy, false);
-        // Level, held, missed and chimes, for each.
-        let judged = |one: &Notice| (one.level.clone(), one.held, one.missed, one.chimes);
-        assert_eq!(judged(&direct), ("card".into(), false, true, true));
-        assert_eq!(judged(&busy), ("count".into(), true, true, false));
+        assert_eq!(stands(&direct), ("card", false, true, true, false));
+        assert_eq!(stands(&busy), ("count", true, true, false, false));
     }
 
     #[test]
@@ -395,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mention_a_direct_message_and_a_shape_not_known_each_sound() {
+    fn a_mention_and_a_shape_not_known_each_sound() {
         let sounds = ("card".into(), false, true, true, false);
         let named = heard("[work] in #quiet", "Grace: @ada done?");
         assert_eq!(named, sounds, "a mention by name");
@@ -403,16 +406,10 @@ mod tests {
         assert_eq!(here, sounds, "everyone here named");
         let everyone = heard("[work] in #quiet", "Grace: @everyone done");
         assert_eq!(everyone, sounds, "everyone named");
-        let direct = heard("[work] from Grace", "lunch?");
-        assert_eq!(direct, sounds, "a direct message");
+        let group = heard("[work] in Grace Hopper, Alan Kay", "Grace: look?");
+        assert_eq!(group, sounds, "a group's direct message");
         let unknown = heard("Slack", "You have a new message");
         assert_eq!(unknown, sounds, "a shape not known");
-    }
-
-    #[test]
-    fn a_post_in_a_busy_channel_is_silent_and_no_reply() {
-        let busy = heard("[work] in #busy", "Grace: lunch?");
-        assert_eq!(busy, ("count".into(), true, true, false, false));
     }
 
     #[test]
@@ -432,12 +429,24 @@ mod tests {
         let mut busy = said("[work] in #busy", "Grace: on it");
         let judge = addressing();
         judge.judge(&mut busy, false);
-        judge.followed(&mut busy, false);
+        judge.replied(&mut busy, false);
         let judged = stands(&busy);
         assert_eq!(judged, ("card", false, true, false, true), "no reply's");
         let mut quiet = said("[work] in #busy", "Grace: on it");
-        judge.followed(&mut quiet, true);
+        judge.replied(&mut quiet, true);
         assert_eq!(stands(&quiet), ("card", true, true, false, false));
+    }
+
+    #[test]
+    fn with_no_name_given_a_busy_channels_reply_cant_be_told_a_mention_so_chimes() {
+        let nameless = judge()
+            .addressing(r#"{"slack": {"everyMessage": ["busy"]}}"#)
+            .expect("it reads");
+        let mut busy = said("[work] in #busy", "Grace: @ada on it?");
+        nameless.judge(&mut busy, false);
+        assert_eq!(stands(&busy), ("count", true, true, false, false));
+        nameless.replied(&mut busy, false);
+        assert_eq!(stands(&busy), ("card", false, true, true, false));
     }
 
     #[test]

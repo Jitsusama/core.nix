@@ -21,8 +21,16 @@
 //! from the channel's history (`posted`), it's asked, and a reply stands
 //! as any other thread's (2026-11-12: 36 such replies went silent).
 //!
-//! Known wrong: a mention by a group's handle that isn't among his names
-//! reads as a thread's reply, and makes no sound.
+//! A group's direct message comes worded as a channel's, "in" its people
+//! or its title, with no `#`, as a private channel's does. One named by
+//! its people, a list, is known for a group's, and is to him as one
+//! person's is.
+//!
+//! Known wrong, each reading as a thread's reply and making no sound: a
+//! mention by a group's handle that isn't among his names; a mention
+//! past where Slack cut a long notice's words short; and a direct
+//! message in a group that has a title, which can't be told from a
+//! private channel's notice.
 
 use serde::Deserialize;
 
@@ -76,7 +84,8 @@ impl Addressed {
     /// One in a shape this doesn't know is to him, as staying silent on
     /// one he'd want costs more than hearing one he wouldn't. So is a
     /// channel's where the machine gives none of his names, since a
-    /// mention can't then be told from a thread's reply.
+    /// mention can't then be told from a thread's reply, and so is one
+    /// from a group named by its people, which is a direct message.
     pub fn to(&self, summary: &str, body: &str) -> To {
         let Some((_, said)) = summary
             .strip_prefix('[')
@@ -91,15 +100,31 @@ impl Addressed {
                 To::Him
             };
         }
-        let Some(channel) = said.strip_prefix("in ") else {
+        let Some(place) = said.strip_prefix("in ") else {
             return To::Him;
         };
-        let channel = channel.trim_start_matches('#');
+        let channel = place.trim_start_matches('#');
+        // No channel's name holds a comma, so a list with no `#` is the
+        // people of a group's direct message.
+        let group = !place.starts_with('#') && place.contains(", ");
         if self.mentions(body) {
             To::Him
         } else if self.every_message.iter().any(|every| every == channel) {
             To::Batched
-        } else if self.names.is_empty() {
+        } else if group {
+            To::Him
+        } else {
+            self.replied()
+        }
+    }
+
+    /// How a channel's notice that is a reply in a thread he follows
+    /// stands, as one from a channel he reads every message of does once
+    /// its sender's daemon said it wasn't a post: his to read with no
+    /// sound, or to him where the machine gives none of his names, since
+    /// a mention can't then be told from such a reply.
+    pub fn replied(&self) -> To {
+        if self.names.is_empty() {
             To::Him
         } else {
             To::Followed
@@ -131,10 +156,15 @@ impl Addressed {
         let named = |name: &str| {
             let name = format!("@{}", name.to_lowercase());
             body.match_indices(&name).any(|(at, found)| {
-                body[at + found.len()..]
-                    .chars()
-                    .next()
-                    .is_none_or(|next| !(next.is_alphanumeric() || next == '.' || next == '_'))
+                let mut after = body[at + found.len()..].chars();
+                match after.next() {
+                    Some(next) if next.is_alphanumeric() => false,
+                    // A full stop or an underscore goes on a longer name
+                    // only where a letter or a digit follows it; any
+                    // other is the sentence's own, as in "thanks @ada."
+                    Some('.' | '_') => !after.next().is_some_and(char::is_alphanumeric),
+                    _ => true,
+                }
             })
         };
         self.names.iter().any(|name| named(name)) || EVERYONE.into_iter().any(named)
@@ -189,6 +219,35 @@ mod tests {
         // A longer name beginning with his names someone else.
         assert_eq!(to("[work] in #quiet", "Grace: @adam done"), Followed);
         assert_eq!(to("[work] in #quiet", "Grace: ada, here: done"), Followed);
+        // A private channel is named without its #, and so is a group by
+        // its title, which can't be told from one.
+        assert_eq!(to("[work] in proj-delta", "Grace: done"), Followed);
+        assert_eq!(to("[work] in Lunch Crew", "Grace: done"), Followed);
+    }
+
+    #[test]
+    fn a_groups_direct_message_named_by_its_people_is_to_him() {
+        let group = "[work] in Grace Hopper, Alan Kay";
+        assert_eq!(to(group, "Grace: can you look now?"), Him);
+        // One he set to every message is batched all the same.
+        let ada = Addressed {
+            names: vec!["ada".into()],
+            every_message: vec!["Grace Hopper, Alan Kay".into()],
+            ..Addressed::default()
+        };
+        assert_eq!(ada.to(group, "Grace: lunch?"), Batched);
+    }
+
+    #[test]
+    fn a_name_that_ends_a_sentence_is_still_his() {
+        assert_eq!(to("[work] in #quiet", "Grace: thanks @ada."), Him);
+        assert_eq!(to("[work] in #quiet", "Grace: @ada... are you there"), Him);
+        assert_eq!(to("[work] in #quiet", "Grace: @here. done"), Him);
+        assert_eq!(to("[work] in #busy", "Grace: heads up @channel."), Him);
+        assert_eq!(to("[work] in #quiet", "Grace: ask @ada_ instead"), Him);
+        // A full stop with a letter after it goes on a longer name.
+        assert_eq!(to("[work] in #quiet", "Grace: @ada.lovelace"), Followed);
+        assert_eq!(to("[work] in #quiet", "Grace: @ada_l done"), Followed);
     }
 
     #[test]
@@ -206,6 +265,13 @@ mod tests {
         assert_eq!(to("[work] in #quiet", "Grace: @ADA.L done?"), Him);
         assert_eq!(to("[work] in #busy", "Grace: @Here lunch"), Him);
         assert_eq!(to("[work] in #quiet", "Grace: @Adam done?"), Followed);
+        // And so is one the machine gives in another case than it's written.
+        let ada = Addressed {
+            names: vec!["Ada Lovelace".into()],
+            ..Addressed::default()
+        };
+        assert_eq!(ada.to("[work] in #quiet", "Grace: @ada lovelace?"), Him);
+        assert_eq!(ada.to("[work] in #quiet", "Grace: @Ada Lovelace?"), Him);
     }
 
     #[test]

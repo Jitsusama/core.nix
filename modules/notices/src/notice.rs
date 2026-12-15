@@ -108,7 +108,11 @@ pub struct Notice {
     /// Whether it's a reply in a thread Joel follows, from a chat program
     /// the machine says who he is in, that its card would show: his to
     /// read with no one waiting on him, so it lies for him as one to him
-    /// does and the shell makes no sound for it (judged.rs).
+    /// does and the shell makes no sound for it (judged.rs). One that
+    /// took such a reply's place while it was unread is too, since it
+    /// stands for the conversation that holds it (daemon.rs's notify).
+    /// One that came while notices were held isn't, as one to him then
+    /// doesn't chime.
     pub followed: bool,
     /// Whether the shell sounds it even while notices are held or a call
     /// is on: one Joel's safe word sends when someone stops his agents
@@ -329,9 +333,13 @@ mod tests {
             id: 12,
             urgency: Urgency::Low,
             hints,
+            followed: true,
             ..Notice::default()
         };
         let record = notice.record("here");
+        // The names the shell reads what sounds and what lies for him by.
+        assert_eq!(record["notice"]["followed"], true);
+        assert_eq!(record["notice"]["chimes"], false);
         assert_eq!(record["key"], "notice:12");
         assert_eq!(record["kind"], "notice");
         assert_eq!(record["notice"]["low"], true);
@@ -596,6 +604,8 @@ mod tests {
             }],
             reply: Some("Reply".into()),
             left: Some("expired".into()),
+            chimes: true,
+            followed: true,
             ..Notice::default()
         };
         let text = serde_json::to_string(&notice).expect("it's written");
