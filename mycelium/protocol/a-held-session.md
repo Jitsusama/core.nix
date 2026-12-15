@@ -860,7 +860,10 @@ one another account shut, `mycelium holds` lists nothing of it, says
 on stderr that what is held can't be read, naming the folder, and
 exits 77, the commands' code for a thing refused: it says nothing then
 of whether anything is held, where an exit of 0 with no line says none
-is. A session on a worker machine is answered the hold it runs in by
+is. On a worker machine, a node that never answers and one that
+answers no record of the hold a session runs in end that session's
+list alike, as said below, told apart only by the words after the
+colon on stderr. A session there is answered the hold it runs in by
 its node first, and that one line stands ahead of such a refusal,
 which then says it is all that is listed and names nobody to ask as,
 the folder refused there being its own account's. Behind that line
