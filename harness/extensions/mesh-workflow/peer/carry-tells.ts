@@ -67,7 +67,7 @@ export function carryJobs(
  * said again once its call is judged. It stays too on a job its job
  * host runs under a wait for word's kind, which claims no lease: a
  * watch's word runs under that kind too, and the job workflow never
- * says this of one.
+ * says `laidAgain` of one.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,
