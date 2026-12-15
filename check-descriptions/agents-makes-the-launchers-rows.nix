@@ -138,8 +138,9 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
-  the idle's summed over those still running and unsaid short of a lent one rent
-  doesn't list or any it lists as stopped, its notes only in Machines' drawer,
+  the idle's summed over those still running and said as unread short of a lent
+  one rent doesn't list or any it lists as stopped, its notes only in Machines'
+  drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
   over those notes, and nothing of it where
@@ -152,7 +153,11 @@
   stopped and at no other time, a look its first act, Starts stepping in to it then
   and holding no act otherwise, with open
   work's count of what should be moving summed into Asked For only where both are
-  read, no all well said while cadence's headlines are awaited, one whose source is
+  read, one count alone said as a floor with a plus once cadence's wait is over and
+  never as the sum, no all well said while a cadence on this machine hasn't said
+  both its headlines or while a source of Asked For is here and unread, a wait that
+  only both headlines read or its ten seconds end and that a machine without
+  cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines

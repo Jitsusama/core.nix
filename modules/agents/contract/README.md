@@ -83,8 +83,9 @@ a `side`, as a row's is: `[{"said": "<realm> not answering", "hue":
 launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
-changes hue for it and no count is zeroed; only Health's Machines and
-Queue read "…", since they judge now. Every place's headline says it,
+changes hue for it and no count is zeroed; only Health's checks of what
+the node says, Cells, Machines, Queue, Receptors and Carried, read "…",
+since they judge now. Every place's headline says it,
 a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
 leads its `side` with the same two items, its line as it last stood.
 
@@ -208,7 +209,9 @@ word. An item whose words hold a folder may name it as `path`, letter
 for letter as `said` holds it: a shell that reads the key folds that
 folder from its middle on a row short of room and keeps the words
 around it, where an item with none, or a shell that drops the key, is
-cut from its right. The first act is Return's.
+cut from its right. The first act is Return's. A row with no act serves
+`acts` as an empty list, never a row without the key: one shape for the
+shell to read.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -715,9 +718,10 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all, is the one a spend-watch on hold
-writes, or holds no `sessionsOver`, the cut by session a cell's figure
-is read from, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all or is the one a spend-watch on hold
+writes, as the top's AI Spend says it, or holds no `sessionsOver` that
+is an object, the cut by session a cell's figure is read from,
+whatever total such a file holds for the top, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -730,7 +734,7 @@ spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
-no `sessionsOver`: none is
+no `sessionsOver` that is an object: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
@@ -912,7 +916,10 @@ way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
 list, or any machine there is one rent lists as stopped, the sum would
-be short of it and is not said: no machine in the fold is one the node
+be short of it and is not said, and "…" stands in the amount's place,
+so a sum withheld is not taken for none to say; where rent is no
+reading at all, or the sum comes to nothing, nothing stands there. No
+machine in the fold is one the node
 says is out of reach, stopped or released, so of one the last sample
 found stopped the two disagree, and which is the older word is not
 known. A rate gives way
@@ -1026,10 +1033,12 @@ and that is the place the top's Start opens, Carried the
 agents' own, since what is carried is a cell, and Budgets, Spec and
 Asked For their places' (`agents:budgets`, `agents:spec`,
 `agents:asked-for`). Machines is judged by `system status`'s own
-code over the node's machines. It and Queue are unread while the node's
-watch of its machines is away, or has said no machine yet, and Queue
-while no machine's queue is read: what a node last said is no reading
-of now. Cells is worth a look while a cell is
+code over the node's machines. It, Queue, Cells and Carried are unread
+while the node's watch of its machines is away, or has said no machine
+yet, and Queue while no machine's queue is read: what a node last said
+is no reading of now, and neither is the empty list of one that has
+yet to answer, which would say none stuck and none today. Cells is
+worth a look while a cell is
 stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry
@@ -1111,16 +1120,23 @@ never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
 machine, and where the daemon follows no node.
 
-While cadence is followed here and neither headline is in hand for no
-fault of cadence's, the two are awaited: nothing watches them, the
-launcher shut, or their watch was asked under ten seconds ago and has
-said nothing since. An ill of theirs is then not ruled out, so Health
-with no ill read says "…", never "all well": on its own head, on the
-top's row, which wears Health's own mark in `muted`, and in the fact
-the summary gives Home's drawer. An ill that is read is said and leads
-all the same. Once cadence has answered, or those ten seconds have
-passed, a headline not in hand is unread for a cause of cadence's and
-holds nothing back, as any check whose source is silent.
+Cadence is on this machine where its socket's file was there as the
+daemon started, or it has ever served a headline; elsewhere Health
+waits for nothing of it, and the journal says so as the daemon starts.
+While it is here and its two headlines aren't both read for no fault
+of cadence's, the two are awaited: nothing watches them, the launcher
+shut, or their watch was asked under ten seconds ago. A headline
+served unread and one taken back end no wait, since cadence answers a
+new watch at once with what it holds and reads after. An ill of theirs
+is then not ruled out, so Health with no ill read says "…", never "all
+well": on its own head, on the top's row, which wears Health's own
+mark in `muted`, and in the fact the summary gives Home's drawer. An
+ill that is read is said and leads all the same. Past those ten
+seconds a headline not in hand is unread for a cause of cadence's, and
+Health still says "…" with no ill read, since a cadence on this
+machine may yet say one: a read slower than the wait would else show
+"all well" between "…" and its count. What Asked For says then is
+below.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1148,7 +1164,9 @@ watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
 count back; one served ahead that the clock then passes whole ran out
-too, though no pace fell inside its span. A reading that ran out while no
+too, though no pace fell inside its span, once a pace finds the clock
+past it, which the journal is told with its two seconds. A reading that
+ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1173,20 +1191,30 @@ the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
 one count, "{count} with no one on it", and all with someone on them
-where both say none. It is read only where both are: one count alone
-would be said as the sum, short of the other, so with either unread it
-says "…". Open work's own count is still said on its own row.
+where both say none. A source that isn't on this machine counts for
+nothing, and the other's count is the whole: cadence as above, open
+work until its count is first heard. With one here and unread, one
+count alone is never said as the sum, short of the other. While
+cadence is awaited Asked For says "…". Past that, a count over none
+is said as the floor it is, with a plus, "19+ with no one on it", in
+its hue and leading Health as any ill does, since an ill known and
+unsaid is an ill hidden; a count of none beside one unread, or no
+count at all with a source here and unread, is "…", and Health with no
+ill read then says "…" too, never "all well": knowing less never reads
+better than knowing one count is none. Open work's own count is still
+said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, or cadence's
-headlines are awaited, and no check is ill, it says "…": nothing ill
-is then not all well, and the top's row wears Health's mark in
-`muted`. Another check unread holds nothing back, since its source may
-not be on this machine at all. The top's row, this head and the
-summary's fact are made by the one rule from the one reading, and say
-the same.
+Machines is unread, the node away or yet to say a machine, or a
+cadence on this machine hasn't said both its headlines, or a source of
+Asked For is here and unread, and no check is ill, it says "…":
+nothing ill is then not all well, and the top's row wears Health's
+mark in `muted`.
+Another check unread holds nothing back, since its source may not be
+on this machine at all. The top's row, this head and the summary's
+fact are made by the one rule from the one reading, and say the same.
 
 ## Carried
 

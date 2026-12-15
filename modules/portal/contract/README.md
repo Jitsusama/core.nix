@@ -23,8 +23,11 @@ Not all of this is served yet. Each head that serves a part takes its
 line off this list.
 
 - Served today: the line door (below), and the two files beside it.
-- Not served yet: a window's own socket, its record and `show` there.
-- Not served yet: the one address, `ostioles`.
+- Served today: the one address, `ostioles`, for what is open: its
+  records, its watch and its health.
+- Served: a window's own socket and its record.
+- Not served yet: `show` there.
+- Not served yet: `show` at the one address.
 
 ## A Window's Socket
 
@@ -121,8 +124,10 @@ A client that would rather not find each window asks one daemon,
 `ostioles`, at `daemons/ostioles.sock`, which keeps the six points
 [`docs/daemons.md`][daemons] asks of a daemon. It follows every window's
 socket and serves the same `window` records under the same keys, so a
-watch there is told as windows open, move and close. Its health names one
-source, `windows`.
+watch there is told as windows open, move and close. It lists them in
+the order a show that names no window tries them: the one of greatest
+`touched` first; where two tie, the one `focused`, then the one that
+began later. Its health names one source, `windows`.
 
 It takes `show` with one field more, `window`, a key:
 
@@ -146,15 +151,23 @@ window being the caller's; `bad-address` where the ask says no address;
 and `too-slow`. It checks its own caller as a window does before it
 asks any.
 
-A window whose socket stands and hasn't answered a watch for thirty
-seconds is followed no longer, until its socket is made again or the
-daemon starts again: it is listed no more, and no show reaches it here.
+A window whose socket stands and that answers no watch through thirty
+seconds of being asked is followed no longer, until its socket is made
+again or the daemon starts again: it is listed no more, and no show
+reaches it here. One that answered and then has nothing to say is
+waited on for as long as it runs.
 
-The page says who may ask and not yet who may be a window. A socket in
-the windows' folder is taken as a window's by its name: any program of
-his account can lay one there under a living process's number, and the
-daemon then serves its record and may pass a show to it, until the
-daemon reads from the socket which process listens there.
+A socket in the windows' folder is a window's only where the process
+that listens on it is the one it is named for, which the daemon reads
+from the kernel as it connects: one another process listens on is
+followed no further. That holds a name to its maker and no more: a
+process that listens under its own number, hands the socket to another
+and ends has left a name that still passes for as long as the other
+holds it. A record is held only where its `process` is that number
+too; its `terminal` is held to nothing. Any
+program of his account can still lay a socket under its own number and
+say what it likes there, the order it is listed in included, so the
+page says who may ask and not yet who may be a window.
 
 ## The Line Door
 

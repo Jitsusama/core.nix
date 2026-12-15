@@ -1,0 +1,410 @@
+//! A selection the screen ended with no key of his: the cell drew
+//! over it or the window changed its size, and the line says so.
+//! Until his terminal has shown him that, a key he presses was
+//! pressed for the selection he still believes stands, and one
+//! that types or puts with none would reach a session, where a
+//! key meant for the window is not his to take back (his journal
+//! of 2026-12-14: `o` for a selection's other end, typed into the
+//! cell a second after the line said the text can't be changed).
+//!
+//! So what he hasn't seen go is kept by itself from the moment it
+//! went ([`Went`]), and no key of his ends that but one that
+//! begins a selection: only a frame drawn since, taken by his
+//! terminal and left to stand a moment. While it stands, each key
+//! that does one thing over a selection and with none types to
+//! the cell or puts into it is spent, named on the line beside
+//! why, as `o once more`: `o`, `O`, Return and Insert, `g` then
+//! `i` or `I`, `p`, `P` and Ctrl+V. `i` and `a` wait for the object they would
+//! have taken, and the key after either is spent with it as an
+//! object's is where nothing is selected (`object`). `I` and
+//! `A` type over a selection too, so they type. A key spent is
+//! the key that asked (`still_held`): held down, its repeats are
+//! nobody's for as long as it is held.
+
+use std::time::{Duration, Instant};
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::super::{Modes, Pressed, Span, named, parts};
+
+/// What the line says of a selection the screen ended.
+const CHANGED: &str = "the screen changed under what was selected";
+
+/// How long a frame drawn since it went has stood on his terminal
+/// before he can have seen it: chosen, not measured.
+const UNSEEN: Duration = Duration::from_millis(500);
+
+/// What a key spent for a selection he hasn't seen go says, by
+/// its name: the way is the key again. "Not here" is kept for a
+/// key that does nothing here however often it is pressed.
+fn once_more(key: &str) -> Vec<String> {
+    vec![format!("{key} once more")]
+}
+
+/// How far a selection the screen ended is from his having seen
+/// it go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::modes) enum Went {
+    /// No frame has been drawn since.
+    Undrawn,
+    /// One has, which his terminal hasn't taken yet.
+    Drawn,
+    /// His terminal took one drawn since, then.
+    Shown(Instant),
+}
+
+impl Went {
+    /// Whether he can have seen it go by `now`.
+    fn seen(self, now: Instant) -> bool {
+        matches!(self, Self::Shown(at) if now.saturating_duration_since(at) > UNSEEN)
+    }
+}
+
+/// Whether a key, after the `first` of a pair where one waits,
+/// does one thing over a selection and with none types to the
+/// cell or puts into it.
+fn is_a_selection_s(first: Option<char>, key: &KeyEvent) -> bool {
+    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+    match (first, key.code) {
+        (None, KeyCode::Char('o' | 'O' | 'i' | 'a' | 'p' | 'P') | KeyCode::Enter)
+        | (Some('g'), KeyCode::Char('i' | 'I')) => plain,
+        (None, KeyCode::Insert) => key.modifiers.is_empty(),
+        (None, KeyCode::Char('v')) => key.modifiers == KeyModifiers::CONTROL,
+        _ => false,
+    }
+}
+
+impl Modes {
+    /// Hears that the screen holds the selection no more: the cell
+    /// drew over it or the window changed size, so nothing stands
+    /// to copy, the line says why it went with no key of his, and
+    /// he hasn't seen it go.
+    pub fn unselected(&mut self) {
+        if self.selects.take().is_some() {
+            self.note = Some(parts(&[CHANGED]));
+            self.went = Some(Went::Undrawn);
+        }
+    }
+
+    /// Hears that a frame was drawn with the note as it stands now:
+    /// one the frame before didn't show is first read from `now`.
+    /// A selection that went is drawn as gone from here, in a
+    /// frame his terminal has yet to take.
+    pub fn drawn(&mut self, now: Instant) {
+        let same = |(drawn, _): &(Vec<String>, Instant)| self.note.as_ref() == Some(drawn);
+        if !self.read.as_ref().is_some_and(same) {
+            self.read = self.note.clone().map(|note| (note, now));
+        }
+        if self.went == Some(Went::Undrawn) {
+            self.went = Some(Went::Drawn);
+        }
+    }
+
+    /// Hears at `now` that his terminal took the frame last drawn:
+    /// a selection that frame drew as gone is before him from
+    /// then. One that went after the frame was drawn isn't in it.
+    pub fn took(&mut self, now: Instant) {
+        if self.went == Some(Went::Drawn) {
+            self.went = Some(Went::Shown(now));
+        }
+    }
+
+    /// Spends a key of Normal's pressed for a selection he hasn't
+    /// seen go by `now`, and says whether it did. A key not spent
+    /// lets the line's note go, as any key of his in Normal does,
+    /// but the word of why the selection went while that is
+    /// unseen. A key spent types and puts nothing, and a count
+    /// typed before it is spent with it: the line names it beside
+    /// why, as the journal then does, and `i` or `a` waits as the
+    /// object's first key.
+    pub(in crate::modes) fn spent_on_what_went(&mut self, key: &KeyEvent, now: Instant) -> bool {
+        let first = self.pair.map(|(first, _)| first);
+        let begins = matches!(first, None | Some('g')) && Span::begun_by(key).is_some();
+        let unseen = !begins && self.went.is_some_and(|went| !went.seen(now));
+        let why = if unseen {
+            parts(&[CHANGED])
+        } else {
+            self.went = None;
+            vec![]
+        };
+        if !(unseen && is_a_selection_s(first, key)) {
+            self.note = Some(why).filter(|why| !why.is_empty());
+            return false;
+        }
+        (self.pair, self.counts, self.count) = (None, false, None);
+        let said = match (first, key.code) {
+            (None, KeyCode::Char(way @ ('i' | 'a'))) => {
+                self.waits_on(way, None, now);
+                vec![]
+            }
+            (Some(first), _) => once_more(&format!("{first} {}", named(key))),
+            (None, _) => once_more(&named(key)),
+        };
+        self.note = Some([said, why].concat());
+        self.asked = Some((key.code, now, Pressed::Once));
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::term::TermMode;
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+
+    use super::*;
+    use crate::modes::tests::{letter, normal, noted};
+    use crate::modes::{Does, Mode, Motion, Move};
+    use crate::pressed::{CONTROL, NONE, key, pressed};
+
+    /// What the line says of a selection the screen ended.
+    const WHY: &str = "the screen changed under what was selected";
+
+    /// The modes with a selection the screen has just ended, and
+    /// the moment it went.
+    fn gone() -> (Modes, Instant) {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('v')]);
+        modes.unselected();
+        (modes, Instant::now())
+    }
+
+    /// The same once his terminal took a frame drawn since, and
+    /// the moment it took it.
+    fn shown() -> (Modes, Instant) {
+        let (mut modes, went) = gone();
+        modes.drawn(went);
+        let took = went + Duration::from_millis(40);
+        modes.took(took);
+        (modes, took)
+    }
+
+    /// A key that types with no selection, pressed before his
+    /// terminal has shown him that the screen ended his, was
+    /// pressed for the selection: `o` for its other end, Return.
+    /// It types nothing, and the line names it beside why. Half
+    /// a second after his terminal took a frame drawn since, it
+    /// types.
+    #[test]
+    fn a_key_pressed_for_a_selection_he_has_not_seen_go_types_nothing() {
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        for (typed, said) in [
+            (letter('o'), "o once more"),
+            (letter('O'), "O once more"),
+            (key(KeyCode::Enter, NONE), "Return once more"),
+            (key(KeyCode::Insert, NONE), "Insert once more"),
+        ] {
+            let (mut modes, went) = gone();
+            // No frame has been drawn since it went.
+            let did = modes.take(&typed, quiet, went);
+            assert_eq!(did, [], "{said}, no frame drawn");
+            assert_eq!(modes.mode, Mode::Normal, "{said} got the keys");
+            assert_eq!(noted(&modes), [said, WHY], "{said}, no frame drawn");
+            // One drawn that his terminal hasn't taken shows him
+            // nothing, however long ago it was drawn.
+            modes.drawn(went);
+            let later = went + Duration::from_secs(9);
+            assert_eq!(modes.take(&typed, quiet, later), [], "{said}, untaken");
+            assert_eq!(noted(&modes), [said, WHY], "{said}, untaken");
+            // Nor has he read it in the half second after it took
+            // one.
+            modes.took(later);
+            let soon = later + Duration::from_millis(500);
+            assert_eq!(modes.take(&typed, quiet, soon), [], "{said} soon");
+            assert_eq!(modes.mode, Mode::Normal, "{said} soon got the keys");
+            // Past that the key is pressed for what it does.
+            let seen = later + Duration::from_millis(501);
+            assert_eq!(modes.take(&typed, quiet, seen), gave, "{said} seen");
+            assert_eq!(modes.mode, Mode::Cell, "{said} kept the keys");
+        }
+    }
+
+    /// `p`, `P` and Ctrl+V say the text can't be changed over a
+    /// selection, and with none put what he copied into the
+    /// session.
+    #[test]
+    fn a_put_pressed_for_a_selection_he_has_not_seen_go_puts_nothing() {
+        let quiet = TermMode::empty();
+        for (put, said) in [
+            (letter('p'), "p once more"),
+            (letter('P'), "P once more"),
+            (key(KeyCode::Char('v'), CONTROL), "Ctrl+v once more"),
+        ] {
+            let (mut modes, took) = shown();
+            let soon = took + Duration::from_millis(400);
+            assert_eq!(modes.take(&put, quiet, soon), [], "{said} was put");
+            assert_eq!(noted(&modes), [said, WHY], "what {said} says");
+            let seen = took + Duration::from_millis(501);
+            let did = modes.take(&put, quiet, seen);
+            assert_eq!(did, [Does::Puts(1)], "{said} once he has seen it go");
+        }
+    }
+
+    /// `i` and `a` begin an object over a selection, so one spent
+    /// waits for the key after it as it would have: `ip` for a
+    /// paragraph puts nothing, and both keys are said not here,
+    /// as they are of an object where nothing is selected.
+    #[test]
+    fn an_object_s_key_spent_waits_for_its_second_which_is_spent_with_it() {
+        let quiet = TermMode::empty();
+        for (way, said) in [('i', "i p not here"), ('a', "a p not here")] {
+            let (mut modes, took) = shown();
+            let soon = took + Duration::from_millis(100);
+            assert_eq!(modes.take(&letter(way), quiet, soon), [], "{way} typed");
+            assert_eq!(modes.mode, Mode::Normal, "{way} got the keys");
+            assert_eq!(noted(&modes), [WHY], "what {way} says alone");
+            let did = modes.take(&letter('p'), quiet, soon);
+            assert_eq!(did, [], "the p after {way} was put");
+            assert_eq!(noted(&modes), [said], "what the pair says");
+        }
+        // After `g` it is `gi`, which a selection doesn't take.
+        let (mut modes, took) = shown();
+        let soon = took + Duration::from_millis(100);
+        let typed = [letter('g'), letter('i')].map(|key| modes.take(&key, quiet, soon));
+        assert_eq!(typed, [vec![], vec![]], "g i typed");
+        assert_eq!(modes.mode, Mode::Normal, "g i got the keys");
+        assert_eq!(noted(&modes), ["g i once more", WHY], "what g i says");
+    }
+
+    /// No key of his ends it: one that moves the cursor moves it,
+    /// the line still says why the selection went, and the key
+    /// after it that would type is spent as the first would be.
+    #[test]
+    fn a_key_that_types_is_spent_after_other_keys_too_until_he_has_seen_it_go() {
+        let (mut modes, took) = shown();
+        let (quiet, soon) = (TermMode::empty(), took + Duration::from_millis(100));
+        let moved = modes.take(&letter('j'), quiet, soon);
+        assert_eq!(moved, [Does::Go(Motion::Down, 1)], "j moved nothing");
+        assert_eq!(noted(&modes), [WHY], "j took the word unseen");
+        assert_eq!(modes.take(&letter('o'), quiet, soon), [], "o after j typed");
+        assert_eq!(modes.mode, Mode::Normal, "o after j got the keys");
+        // Seen, the word goes at his next key as any note does.
+        let seen = took + Duration::from_millis(501);
+        modes.take(&letter('j'), quiet, seen);
+        assert_eq!(noted(&modes), [] as [&str; 0], "the word stood past a key");
+    }
+
+    /// A selection that goes a second time is unseen from its own
+    /// going, whatever was shown of the first.
+    #[test]
+    fn a_second_going_is_unseen_though_the_first_was_seen() {
+        let (mut modes, took) = shown();
+        let (quiet, later) = (TermMode::empty(), took + Duration::from_secs(2));
+        modes.take(&letter('v'), quiet, later);
+        modes.unselected();
+        let did = modes.take(&letter('o'), quiet, later + Duration::from_secs(1));
+        assert_eq!(did, [], "o typed for a selection just gone again");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// `I` and `A` end a selection and type, so pressed for one
+    /// that went they type as they were meant to.
+    #[test]
+    fn the_keys_that_type_over_a_selection_type_though_it_went_unseen() {
+        for types in ['I', 'A'] {
+            let (mut modes, went) = gone();
+            let did = modes.take(&letter(types), TermMode::empty(), went);
+            assert_eq!(did, [Does::Scroll(Move::Bottom)], "{types}");
+            assert_eq!(modes.mode, Mode::Cell, "{types} kept the keys");
+        }
+    }
+
+    /// A key spent is held as the key that asked: its repeats are
+    /// nobody's for as long as it is held, past the half second
+    /// too, and pressed anew once he has seen it go it types.
+    #[test]
+    fn a_key_spent_and_held_types_nothing_however_long_it_is_held() {
+        let (mut modes, took) = shown();
+        let (quiet, soon) = (TermMode::empty(), took + Duration::from_millis(100));
+        assert_eq!(modes.take(&letter('o'), quiet, soon), [], "o typed");
+        let kind = |kind| {
+            let mut held = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE);
+            held.kind = kind;
+            Event::Key(held)
+        };
+        let long = took + Duration::from_secs(3);
+        let repeat = kind(KeyEventKind::Repeat);
+        assert!(modes.still_held(&repeat, long), "a repeat of it typed");
+        let let_go = kind(KeyEventKind::Release);
+        assert!(modes.still_held(&let_go, long), "its release was a key");
+        let anew = kind(KeyEventKind::Press);
+        assert!(!modes.still_held(&anew, long), "pressed anew it's held");
+        let gave = [Does::Scroll(Move::Bottom)];
+        assert_eq!(modes.take(&anew, quiet, long), gave, "o anew, seen");
+    }
+
+    /// A frame drawn before it went shows nothing of its going,
+    /// though his terminal takes that frame after.
+    #[test]
+    fn a_frame_drawn_before_it_went_and_taken_after_shows_him_nothing() {
+        let mut modes = normal();
+        let (quiet, drawn) = (TermMode::empty(), Instant::now());
+        pressed(&mut modes, &[letter('v')]);
+        modes.drawn(drawn);
+        modes.unselected();
+        modes.took(drawn + Duration::from_millis(5));
+        let later = drawn + Duration::from_secs(5);
+        assert_eq!(modes.take(&letter('o'), quiet, later), [], "o typed");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// A selection begun again is one he sees: the word of the one
+    /// that went goes at the key that begins it, `g v` as `v`,
+    /// and nothing is spent once his own key has ended it, or
+    /// ended one the window made again.
+    #[test]
+    fn a_selection_begun_again_ends_what_he_had_not_seen_go() {
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        let escape = key(KeyCode::Esc, NONE);
+        let (mut modes, went) = gone();
+        modes.take(&letter('v'), quiet, went);
+        assert_eq!(noted(&modes), [] as [&str; 0], "v kept the word");
+        modes.take(&escape, quiet, went);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after v and his own Escape");
+        let (mut modes, went) = gone();
+        let again = [letter('g'), letter('v')].map(|key| modes.take(&key, quiet, went));
+        assert_eq!(again, [vec![], vec![Does::Reselect]], "g v");
+        assert_eq!(noted(&modes), [] as [&str; 0], "g v kept the word");
+        let (mut modes, went) = gone();
+        modes.selected_again(Span::Letters);
+        modes.take(&escape, quiet, went);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after one made again and ended");
+    }
+
+    /// One the window made again with no key of his, which the
+    /// screen then ended, is unseen from its own going.
+    #[test]
+    fn one_made_again_that_the_screen_ends_is_unseen_from_its_own_going() {
+        let (mut modes, took) = shown();
+        modes.selected_again(Span::Letters);
+        modes.unselected();
+        let later = took + Duration::from_secs(5);
+        let did = modes.take(&letter('o'), TermMode::empty(), later);
+        assert_eq!(did, [], "o typed for one just gone again");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// A count typed before a key spent is spent with it, and so
+    /// is a pair's first key; the line's note is the key's own
+    /// from then, and no word of the counts.
+    #[test]
+    fn a_count_and_a_pair_s_first_key_are_spent_with_the_key() {
+        let (mut modes, went) = gone();
+        let quiet = TermMode::empty();
+        modes.take(&letter('3'), quiet, went);
+        modes.take(&letter('o'), quiet, went);
+        let moved = modes.take(&letter('j'), quiet, went);
+        assert_eq!(moved, [Does::Go(Motion::Down, 1)], "the count outlived o");
+        for typed in ['g', 'I', 'o'] {
+            let did = modes.take(&letter(typed), quiet, went);
+            assert_eq!(did, [], "{typed} of g I o");
+        }
+        assert_eq!(modes.mode, Mode::Normal, "g I got the keys");
+        assert_eq!(noted(&modes), ["o once more", WHY], "g outlived its I");
+        modes.stand_on_the_counts(&["2 need you"]);
+        modes.take(&letter('o'), quiet, went);
+        modes.counted();
+        assert_eq!(noted(&modes), ["o once more", WHY], "it went as a count");
+    }
+}

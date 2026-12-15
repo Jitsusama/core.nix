@@ -30,7 +30,7 @@ mod presences;
 mod reading;
 mod revived;
 pub mod stuck;
-mod tidy;
+pub(crate) mod tidy;
 mod waited;
 
 pub use dropped::{ended_unmarked, mark_dropped};

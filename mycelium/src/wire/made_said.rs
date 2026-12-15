@@ -39,12 +39,14 @@ impl MadeWord {
     }
 
     /// The call that says this word of the make at `place`, as a
-    /// shell reads it: the place between single quotes where it is
-    /// more than one plain word, or opens with an equals sign, which
-    /// one shell reads as a command's path. One that opens with a
-    /// dash is written after `--`, with `--by WORDS` before it,
-    /// since written bare one that is a flag of the command's own,
-    /// a cluster of its short letters or `--` is read as that flag.
+    /// shell reads it: the place after `--`, with `--by WORDS`
+    /// before it, whatever the place opens with, since written
+    /// bare a place that is a flag of the command's own, a cluster
+    /// of its short letters or `--` is read as that flag, and one
+    /// that asks for help ends 0 with no node asked. The place
+    /// stands between single quotes where it is more than one
+    /// plain word, or opens with an equals sign, which one shell
+    /// reads as a command's path.
     #[must_use]
     pub fn call(self, place: &str) -> String {
         let word = self.said();
@@ -55,11 +57,7 @@ impl MadeWord {
         } else {
             format!("'{}'", place.replace('\'', "'\\''"))
         };
-        if place.starts_with('-') {
-            format!("`mycelium made --by WORDS -- {quoted} {word}`")
-        } else {
-            format!("`mycelium made {quoted} {word} --by WORDS`")
-        }
+        format!("`mycelium made --by WORDS -- {quoted} {word}`")
     }
 }
 

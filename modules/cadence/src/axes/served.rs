@@ -506,11 +506,12 @@ mod tests {
                 .bar(Bar::AtMost(1.0))
                 .uncounted("nothing counts this yet")
         };
-        let his = |now: f64| {
-            Reading::new("{} rough edges", Some(now), "", "Y2YBTS")
+        let read = |now: Option<f64>| {
+            Reading::new("{} rough edges", now, "", "Y2YBTS")
                 .bar(Bar::AtMost(1.0))
                 .his()
         };
+        let his = |now: f64| read(Some(now));
         let under = |readings: Vec<Reading>| {
             let mut axes = axes();
             axes.retain(|axis| axis.name != "time to done");
@@ -527,12 +528,14 @@ mod tests {
                 under(vec![his(0.0), uncounted().his()]),
                 under(vec![his(0.0), uncounted().his(), uncounted()]),
                 under(vec![his(2.0), uncounted().his()]),
+                under(vec![his(0.0), read(None), uncounted().his()]),
                 under(vec![his(0.0)]),
             ],
             [
                 says("all counted in spec, 1 not counted yet", pending(), 1, 0),
                 says("all counted in spec, 2 not counted yet", pending(), 2, 0),
                 says("1 reading out of spec", json!("failed"), 1, 1),
+                says("2 of 3 read, none out", pending(), 1, 0),
                 says("all in spec", Value::Null, 0, 0),
             ],
             "a headline over readings nothing counts yet said all is in spec, or didn't \

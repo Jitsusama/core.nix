@@ -42045,9 +42045,9 @@ mod tests {
     const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
                               by hand: a session that meets this tells its orchestrator, as a \
                               finding, that ";
-    const NO_MADE: &str = "no ask of a room's lifts that, and that isn't the person's to do by \
-                            hand: a session that meets this tells its orchestrator, as a \
-                            finding, that ";
+    const NO_MADE: &str = "no ask of a made machine's lifts that, and that isn't the person's \
+                            to do by hand: a session that meets this tells its orchestrator, as \
+                            a finding, that ";
 
     /// A quest kestrel, which made skiff, said tern was given too.
     const GIVEN: &str = "QEST-20261124-GIVEN1";
@@ -49166,7 +49166,7 @@ mod tests {
     /// Lays in `shares` what skiff keeps of the machine that made it,
     /// and that machine's word of what tern was given, as its own
     /// keeping lays each.
-    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, sessions: SessionOwn<'_>) {
+    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, word: SessionOwn<'_>) {
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -49178,25 +49178,25 @@ mod tests {
             MadeBy::Unkept | MadeBy::Unshared => {}
         }
         let terns = shares.state.join("siblings").join("tern");
-        if sessions.unread {
+        if word.unread {
             std::fs::create_dir_all(shares.state.join("siblings")).expect("its record");
             std::os::unix::fs::symlink(&shares.state, &terns).expect("a link laid");
         }
-        for quest in sessions.given {
+        for quest in word.given {
             std::fs::create_dir_all(terns.join(quest)).expect("the pair's folder");
             std::fs::write(terns.join(quest).join("given"), "").expect("its mark");
         }
-        if sessions.unmarkable {
+        if word.unmarkable {
             std::fs::create_dir_all(terns.join(CARRIED).join("carry")).expect("a folder");
         }
         let ledgers = shares.state.join("shared");
-        if !matches!(sessions.own, Own::Reaches | Own::Spoilt) {
+        if !matches!(word.own, Own::Reaches | Own::Spoilt) {
             std::fs::create_dir_all(&shares.state).expect("its state");
             let mut held = shares.ledgers().hold(CARRIED).expect("its ledger held");
-            held.ledger.above = matches!(sessions.own, Own::Above);
+            held.ledger.above = matches!(word.own, Own::Above);
             held.keep().expect("the quest shared");
         }
-        match sessions.own {
+        match word.own {
             Own::Stopped => (shares.ledgers().stop(CARRIED)).expect("stopped by a person"),
             Own::Marked => {
                 let mark = ledgers.join(format!("{CARRIED}.unshared"));
@@ -49209,7 +49209,7 @@ mod tests {
             }
             Own::Reaches | Own::Shares | Own::Above => {}
         }
-        takes_back(shares, sessions.took);
+        takes_back(shares, word.took);
     }
 
     /// A node at `socket` that answers each start relayed to it that

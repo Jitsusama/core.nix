@@ -199,7 +199,7 @@ QtObject {
         const long = beats => beats.reduce((all, beat) => all + (beat.ms ?? 0), 0);
         const inPlace = ["tailFlick", "batting", "stretch", "lookingAbout", "grooming",
             "washing", "scratching", "yawn"];
-        const moves = ["dash", "hop", "hops", "pounce", "puppy", "string", "wander", "yarn"];
+        const moves = ["butterfly", "dash", "hop", "hops", "pounce", "puppy", "wander", "yarn"];
         const chances = [0, 0.13, 0.26, 0.38, 0.51, 0.63, 0.76, 0.99];
 
         // One time in three; another is a quiet play (margin-cat-chases.qml).
@@ -244,7 +244,7 @@ QtObject {
         expect("and ends as every scene does asleep or kept still",
             ["asleep", "still"].map(level => Plays.runsOn("wander", level)), [false, false]);
         expect("any other scene ends at a key, and none runs on from a rest",
-            ["hops", "dash", "string", "yarn", "puppy", "grooming", ""]
+            ["hops", "dash", "butterfly", "yarn", "puppy", "grooming", ""]
                 .map(name => Plays.runsOn(name, "typing")),
             [false, false, false, false, false, false, false]);
         expect("an ear flick, a tail swish or a blink",

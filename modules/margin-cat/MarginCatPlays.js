@@ -131,10 +131,12 @@ const IN_PLACE = {
 
 // Its moves, for once he's left the keys, half of its plays then, where
 // they were a quarter (Joel, 2026-12-14: "not so confined and static"): a
-// hop a cell straight up from a crouch, landing crouched; hops along its
+// hop straight up from a crouch, landing crouched; hops along its
 // window's top, two or three; a dash to the end of its window's top and
-// back past where it sat; a string drawn along the top that it runs after
-// and pounces on ("hopping around, chasing string, dashing around"); a
+// back past where it sat; a butterfly that flies in along the top, which
+// it runs after and pounces at ("hopping around, chasing string, dashing
+// around"; the string he asked for was drawn and he took it for a snake,
+// so it's a butterfly she chases); a
 // wander of 24 to 128 cells along the margin, a sit, and back over its
 // column, on the walk's own steps; its ball of yarn rolling up to it,
 // batted, pounced on and sent off; and a pounce at nothing it's sure of
@@ -145,8 +147,8 @@ const IN_PLACE = {
 // and the puppy MarginCatPuppy.js's; how long it thinks before any but the
 // hop and the wander, in ms, is drawn from between THINKS.
 const MOVES = 0.5;
-const MOVING = ["hop", "hops", "dash", "string", "wander", "yarn", "pounce", "puppy"];
-const WALKS_BACK = ["hops", "dash", "string", "yarn", "pounce"];
+const MOVING = ["hop", "hops", "dash", "butterfly", "wander", "yarn", "pounce", "puppy"];
+const WALKS_BACK = ["hops", "dash", "butterfly", "yarn", "pounce"];
 const THINKS = [150, 450];
 const WANDERS = [24, 128];
 const WANDER_SITS = 1500;
@@ -155,10 +157,10 @@ const WANDER_SITS = 1500;
 // (VKCF3Z 63b08065: "at most one per 15 minutes idle, randomly spaced");
 // and the puppy, 20 to 40, so its visit stays a rare thing, a treat at
 // the edge of his eye rather than a second animal always about; a dash,
-// the fastest thing it does, 1 to 3 minutes, and the string 3 to 6, so
+// the fastest thing it does, 1 to 3 minutes, and the butterfly 3 to 6, so
 // neither is always crossing the edge of his eye.
 const RESTS_BETWEEN = { yarn: [15 * 60_000, 30 * 60_000], puppy: [20 * 60_000, 40 * 60_000],
-    dash: [60_000, 3 * 60_000], string: [3 * 60_000, 6 * 60_000] };
+    dash: [60_000, 3 * 60_000], butterfly: [3 * 60_000, 6 * 60_000] };
 // How long, in ms from the first refusal, the cats may turn down scenes
 // drawn for a play asked for before the ask is let go: a cat walking back
 // refuses for a few seconds (a long gentle walk takes about 8), one with

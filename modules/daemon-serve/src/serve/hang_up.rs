@@ -167,9 +167,12 @@ impl Held {
 }
 
 impl Shared {
-    /// Writes each hang-up's line to `out` rather than standard error.
-    #[cfg(test)]
-    pub(super) fn hear_hang_ups(&self, out: impl Write + Send + 'static) {
+    /// Writes each hang-up's line to `out` rather than standard error,
+    /// from then on; only the first a program gives is kept. It is for a
+    /// program that is no daemon, whose standard error is no journal: a
+    /// window that serves its own record draws on the terminal its
+    /// standard error is, and a line said there is written across it.
+    pub fn hear_hang_ups(&self, out: impl Write + Send + 'static) {
         let _ = self.said.set(Saying::to(self.domain.name, out));
     }
 
