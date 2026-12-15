@@ -8,6 +8,14 @@
 //! asked, since no key of his in this window did: so the session
 //! of a look that cell points him at isn't told he saw it, as it
 //! is where a key of his goes there.
+//!
+//! What its caller is told is what the window did. A cell it
+//! can't ask its node for is refused, not said to be opening. One
+//! asked for that it shows already is the cell asked for last, so
+//! an open asked for before it is called off and the answer that
+//! comes to that one opens nothing. And its record says how it
+//! stands by then before the caller is answered, so a caller that
+//! reads the record next reads what it was just told.
 
 use std::io::Write;
 use std::time::Instant;
@@ -42,7 +50,7 @@ impl<Out: Write> Window<Out> {
                 door::Code::TooLate,
                 "its window heard too late to answer".to_owned(),
             ),
-            Some(cell) => Ok(self.shows_as_asked(cell)),
+            Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,
                 format!("it holds no cell at {}", asked.address),
@@ -63,27 +71,42 @@ impl<Out: Write> Window<Out> {
             Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
             Ok(_) => self.journal.outside(address, by, None),
         }
+        self.serves();
         // A caller that has given up is told nothing.
         let _ = asked.answer.send(came);
     }
 
     /// Opens `cell` in place of the one shown with the keys the
     /// window's, as a command that names it does; the cell shown
-    /// already is left as it is, a list over it put away. It says
-    /// which of the two came of it.
-    fn shows_as_asked(&mut self, cell: Cell) -> door::Came {
+    /// already is left as it is, a list over it put away and a cell
+    /// being opened in its place called off. It says which of the
+    /// two came of it, or that its node can be asked for nothing.
+    fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
-            if self.sought().is_some() {
+            let opened = self.opening.take().is_some();
+            if opened {
+                // As Escape leaves one unopened: what he typed as
+                // it opened was typed ahead of no cell.
+                self.modes.called_off();
+            }
+            if opened || self.sought().is_some() {
                 self.modes.stand(&[SHOWN]);
             }
-            return door::Came::Shown;
+            return Ok(door::Came::Shown);
         }
+        let address = cell.address.clone();
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.ask_to_open(cell, By::Outside);
-        if self.opening.is_some() {
-            self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        if self.opening.is_none() {
+            // No node that is slow to answer: the window has no
+            // way left to ask it, and the line has said so.
+            let code = door::Code::NodeSilent;
+            let cant = "its node can't be asked, so it opens no cell at";
+            let words = format!("{cant} {address}; ask another");
+            return Err(door::Refusal { code, words });
         }
-        door::Came::Opening
+        self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        Ok(door::Came::Opening)
     }
 
     /// Says of the cell just shown that it was shown from outside,
