@@ -489,9 +489,10 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
 /// What a give answers once what was kept in mind of the stop kept
 /// under `name`, its note having taken no write, is kept in mind no
 /// longer, and `how`: written, or forgotten with no machine left to
-/// name. It ends what [`unnoted`] began: the journal is told, and
-/// should the note take no write again within the hour, in the same
-/// words, that is told afresh.
+/// name. It ends what [`unnoted`] began: the journal is told where
+/// it was told of that, and should the note take no write again
+/// within the hour, in the same words, that is told too while the
+/// hour's lines of it last (`Told::noted` in `look.rs`).
 pub(super) fn noted_since(name: &str, gift: Gift, how: Noted) -> Carried {
     of_note(name, gift, None, how)
 }

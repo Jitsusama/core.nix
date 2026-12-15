@@ -47,16 +47,26 @@ fn a_machine_let_go_has_its_own_hour_forgotten_and_no_other() {
     };
     told.forget(&let_go, &named);
     let again: Vec<bool> = all.iter().map(|one| told.tells(one, 1)).collect();
+    let nameless = Reached {
+        machine: String::new(),
+        realm: None,
+        asked: false,
+    };
+    told.forget(&nameless, &named);
+    let third: Vec<bool> = all.iter().map(|one| told.tells(one, 2)).collect();
     assert_eq!(
-        (first, again),
+        (first, again, third),
         (
             vec![true; 7],
-            vec![true, false, false, false, false, false, false]
+            vec![true, false, false, false, false, false, false],
+            vec![false, false, false, false, false, true, false]
         ),
         "a machine let go in a realm has what was told of that stop failing there \
          forgotten, so the same words are told again; what was told of it in no realm \
          or in another, of another stop, of another machine, of a machine of no name \
-         and of the note's own failure is held back still"
+         and of the note's own failure is held back still. A machine of no name let go \
+         in no realm is forgotten likewise, and the note's own failure, told under the \
+         same three names, is held back still"
     );
 }
 
@@ -79,12 +89,33 @@ fn a_note_kept_in_mind_no_longer_is_said_as_written_or_as_forgotten() {
             ),
             format!(
                 "what was given or tried of the end of {named} is kept in mind no longer: \
-                 no machine is left to note of it, so nothing was written"
+                 no machine is left to note of it, so no note of it is kept"
             )
         ],
         "a note that took its write is said as noted, and one forgotten with no machine \
-         left to name says that nothing was written"
+         left to name says that no note of it is kept, as is so whether one stood or not"
     );
+    assert_eq!(
+        carried_line(&of_note(None, Noted::Unwritten), 0),
+        format!(
+            "<4>couldn't note what was given or tried of the stop {named}: for a reason \
+             left unsaid"
+        ),
+        "a note said as unwritten with no reason given is said as its failure still, \
+         and never as written"
+    );
+}
+
+/// Whether the note's failure at `at` and its write a millisecond on
+/// are each told, and whether the hour's lines of its failing are
+/// spent as of that write.
+fn turn(told: &mut Told, at: u64) -> (bool, bool, bool) {
+    let noted = of_note(None, Noted::Written);
+    (
+        told.tells(&of_note(Some("took no write"), Noted::Unwritten), at),
+        told.tells(&noted, at + 1),
+        told.spent(&noted),
+    )
 }
 
 #[test]
@@ -92,26 +123,59 @@ fn a_note_that_fails_and_is_noted_by_turns_is_told_four_times_an_hour_of_each() 
     let mut told = Told::default();
     let failed = of_note(Some("took no write"), Noted::Unwritten);
     let noted = of_note(None, Noted::Written);
+    let hour = TELL_AGAIN_MS;
     let unprompted = told.tells(&noted, 0);
-    let turns: Vec<(bool, bool)> = (0..6)
-        .map(|nth| {
-            (
-                told.tells(&failed, 2 * nth),
-                told.tells(&noted, 2 * nth + 1),
-            )
-        })
-        .collect();
-    let an_hour_on = (
-        told.tells(&failed, TELL_AGAIN_MS + 6),
-        told.tells(&noted, TELL_AGAIN_MS + 7),
-    );
-    let mut each = vec![(true, true); 4];
-    each.extend([(false, false); 2]);
+    let turns = [0, 2, 4, 6, 8].map(|at| turn(&mut told, at));
+    let of_failure = told.spent(&failed);
+    let edge = [
+        (told.tells(&failed, hour - 1), false, false),
+        turn(&mut told, hour),
+        (told.tells(&failed, hour + 1), false, false),
+        (told.tells(&failed, hour + 2), false, false),
+    ];
+    let long_after = (told.tells(&noted, 2 * hour + 2), told.spent(&noted));
     assert_eq!(
-        (unprompted, turns, an_hour_on),
-        (false, each, (true, true)),
+        (unprompted, of_failure, turns, edge, long_after),
+        (
+            false,
+            false,
+            [
+                (true, true, false),
+                (true, true, false),
+                (true, true, false),
+                (true, true, true),
+                (false, false, true)
+            ],
+            [
+                (false, false, false),
+                (true, true, true),
+                (false, false, false),
+                (true, false, false)
+            ],
+            (true, false)
+        ),
         "a note noted with no failure of it told says nothing; one that fails in the \
          same words after each write is told each time, with its write, four times in \
-         the hour, and neither past that until the hour of the first is out"
+         the hour, the fourth write's line being the one that finds the hour's lines \
+         spent, which no line of its failing is, and neither past that. One more is \
+         told as the hour of each of the \
+         four is out and not before, and a write long after the last failure told is \
+         told, with no line of the hour left to count"
+    );
+}
+
+#[test]
+fn a_note_written_an_hour_after_its_failure_was_told_is_said_whatever_failed_between() {
+    let mut told = Told::default();
+    let hour = TELL_AGAIN_MS;
+    let noted = of_note(None, Noted::Written);
+    told.tells(&of_note(Some("took no write"), Noted::Unwritten), 0);
+    let between = told.tells(&one(Gift::Stop, Some("nowhere")), hour);
+    let after = [hour, hour + 1].map(|at| told.tells(&noted, at));
+    assert_eq!(
+        (between, after),
+        (true, [true, false]),
+        "a machine's failure told an hour on forgets each line an hour old, yet the \
+         note's failure the journal was told of is still said as over, once"
     );
 }

@@ -289,8 +289,9 @@ pub enum Noted {
     /// Kept in mind until now, it took its write (`noted_since`
     /// there).
     Written,
-    /// Kept in mind until now, it is forgotten with nothing written,
-    /// no machine being left for it to name.
+    /// Kept in mind until now, it is forgotten, no machine being
+    /// left for it to name: no note of the stop is kept, one that
+    /// stood until now being taken away.
     Forgotten,
 }
 
@@ -487,7 +488,7 @@ impl Carrier {
     /// place while it can't be; answers the line saying it couldn't,
     /// or, once it could where it couldn't before, the line saying so:
     /// that it was written, or, where `held` names no machine, that
-    /// it is forgotten with nothing written.
+    /// it is forgotten with no note of the stop kept.
     fn noted(
         &mut self,
         name: &str,
