@@ -41,6 +41,27 @@ pub(super) enum Back {
     Moved(Record),
 }
 
+/// `record`, kept apart from the count `since`, as it comes back where
+/// it is of the cell at `cell` and of `sense`: as it stood where no
+/// unit of `units` beneath the sense moved since, and as moved where
+/// one did. None where it is of another cell or sense.
+pub(super) fn back(
+    record: Record,
+    since: u64,
+    cell: &str,
+    sense: &Sense,
+    units: &BTreeMap<Unit, Kept>,
+) -> Option<Back> {
+    let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
+    let stands = record.cell == cell && record.stands == Stands::Taken(sense.clone());
+    let back = if units.iter().any(moved) {
+        Back::Moved
+    } else {
+        Back::Stood
+    };
+    stands.then(|| back(record))
+}
+
 /// The records set aside, each with the node's count as it was.
 #[derive(Default)]
 pub(super) struct Aside(BTreeMap<Key, (Record, u64)>);
@@ -84,14 +105,7 @@ impl Aside {
         units: &BTreeMap<Unit, Kept>,
     ) -> Option<Back> {
         let (record, since) = self.0.remove(key)?;
-        let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
-        let stands = record.cell == cell && record.stands == Stands::Taken(sense.clone());
-        let back = if units.iter().any(moved) {
-            Back::Moved
-        } else {
-            Back::Stood
-        };
-        stands.then(|| back(record))
+        back(record, since, cell, sense, units)
     }
 
     /// Takes in an ask of `session` for what moved of the cell at
