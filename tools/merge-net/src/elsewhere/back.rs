@@ -89,8 +89,17 @@ pub(super) fn kept(plan: &Plan, tag: &str, told: Told, log: &Path) -> Result<Bac
         .create(true)
         .open(log)
         .and_then(|mut log| {
-            writeln!(log, "merge-net: run on {machine} as {tag}; its log follows")?;
-            io::copy(&mut from, &mut log).map(|_| ())
+            let stood = log.metadata()?.len();
+            writeln!(log, "merge-net: run on {machine} as {tag}; its log follows")
+                .and_then(|()| io::copy(&mut from, &mut log).map(|_| ()))
+                // A log kept in part is cut back to what stood there:
+                // the run then made here is judged by the whole file.
+                .map_err(|error| match log.set_len(stood) {
+                    Ok(()) => error,
+                    Err(left) => io::Error::other(format!(
+                        "{error}; the part written stays there, since {left}"
+                    )),
+                })
         })
         .map_err(|error| format!("its log couldn't be kept in {}: {error}", log.display()))?;
     // What was carried is kept in `log` now; a folder that stays costs
