@@ -79,15 +79,25 @@ const NAMED_UP_TO: usize = 32;
 pub fn naming(network: &Network, device: &Device) -> String {
     let name = device.name.as_str();
     let finds = find(network, name).is_ok_and(|found| found.id == device.id);
+    if finds && typable(name) {
+        name.to_owned()
+    } else {
+        identifying(network, device)
+    }
+}
+
+/// The word that names `device` whatever it's called: its id, or where
+/// another device bears that id too, the word that picks it out of them.
+/// Apart from `naming`, since the refusal of a shared name names the
+/// first one by it, and `naming` reaches that refusal through `find`.
+fn identifying(network: &Network, device: &Device) -> String {
     let alone = network
         .devices
         .iter()
         .filter(|each| each.id == device.id)
         .count()
         == 1;
-    if finds && typable(name) {
-        name.to_owned()
-    } else if alone {
+    if alone {
         device.id.clone()
     } else {
         picking(network, device)
@@ -198,7 +208,7 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
             .because(each.join(ITEMS))
             .try_this(format!(
                 "net devices {}",
-                terminal_kit::failure::shell_word(&naming(network, first))
+                terminal_kit::failure::shell_word(&identifying(network, first))
             )));
         }
         [] => {}
