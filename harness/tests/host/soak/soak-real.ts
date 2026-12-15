@@ -98,7 +98,20 @@ const TRIED = "fetch failed";
 
 /** What stands in for fetch's words of a request it wouldn't try. */
 export const UNTRIED =
-	"the request was refused before it was sent, in words kept from here since they say what was refused, a header's value among them: release the key as one line of plain characters, then run again";
+	"the request was refused before it was sent, in words kept from here since they quote what was refused, which may be a header's value. A slice's gate takes no key that is refused so, so see what the soak itself sends, in passOn of tests/host/soak/soak-real.ts, then run again";
+
+/** What stands where an upstream's refusal said the key back. */
+export const KEY_SAID_BACK = "(the key it was sent, kept from here)";
+
+/**
+ * `said` with fixed words wherever it holds `key` as it was sent. An
+ * upstream that says back the key it refused would otherwise put it
+ * in the slice's log, its report and the conversation pi keeps. One
+ * that says it back spelt another way, or a part of it, isn't caught.
+ */
+function keyless(said: string, key: string): string {
+	return key === "" ? said : said.replaceAll(key, KEY_SAID_BACK);
+}
 
 /** What stands in for a cause that says nothing of itself. */
 const NO_CAUSE = "and its cause says nothing more";
@@ -170,7 +183,8 @@ export async function passOn(
 		"content-type": answer.headers.get("content-type") ?? "text/event-stream",
 	});
 	if (!answer.ok) {
-		const said = await answer.text();
+		// Before the cut, so no key lying across it is left in part.
+		const said = keyless(await answer.text(), upstream.key);
 		response.end(said);
 		return {
 			tag,
