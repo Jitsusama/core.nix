@@ -26,6 +26,9 @@ use crate::guarded::Guarded;
 use crate::placement::{CORDONED, Loads};
 use crate::record::State;
 
+mod nearly_full;
+mod set_apart;
+
 /// A worker as a node that holds it lent knows it, at processor
 /// pressure `cpu`: saying it takes carries and that a carried session
 /// starts there.

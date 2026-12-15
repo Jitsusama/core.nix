@@ -25,8 +25,11 @@ mod hardware;
 mod keeps_unattended;
 mod kit;
 mod known_here;
+mod made_by;
+mod reached;
 mod stopped;
 mod talked;
+mod work_disk;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -35,6 +38,7 @@ pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub use stopped::Stopped;
 pub use talked::MOST_TALKED;
+pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
 /// it.
@@ -152,38 +156,6 @@ impl From<ArrivalFence> for bool {
     fn from(fence: ArrivalFence) -> Self {
         fence.is_as_declared()
     }
-}
-
-/// The longest name a machine is kept as having been made by, as
-/// another machine's node says it.
-const LONGEST_MAKER: usize = 255;
-
-/// Which machine made one, as another machine's node said it
-/// ([`Machine::made_by`]), or none where the word isn't a machine's
-/// name, as a hostname is: letters, digits, dots and dashes, starting
-/// with neither, and no longer than [`LONGEST_MAKER`]. So a newer
-/// node's word costs its record only this, never the whole machine,
-/// and what can't be read is never taken as a name. The rule is the
-/// one a node's own record of its maker is read by, less its bar on
-/// a dot (`may_be_machine` and `sibling_name` in
-/// [`crate::share::exchange`]), kept here as a second copy: a change
-/// to either wants the other read. A name only this lets through
-/// buys nothing, since the word is held to the very name a node
-/// read by the stricter rule.
-fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    let named = |name: &str| {
-        name.len() <= LONGEST_MAKER
-            && name
-                .bytes()
-                .next()
-                .is_some_and(|first| first.is_ascii_alphanumeric())
-            && (name.bytes())
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-    };
-    Ok(match crate::heard::word(said)? {
-        serde_json::Value::String(name) if named(&name) => Some(name),
-        _ => None,
-    })
 }
 
 /// Whether the person is at a machine, the word of [`HereMark`].
@@ -357,6 +329,9 @@ pub struct Machine {
         deserialize_with = "disk::band_or_none"
     )]
     pub disk_band: Option<Band>,
+    /// Its work disk, where another than its home's ([`WorkDisk`]).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "work_disk")]
+    pub work_disk: Option<WorkDisk>,
     /// Its graphics and neural processors, by the driver that runs each;
     /// unknown where they can't be listed. One of a kind this build
     /// doesn't know is left out of what is read
@@ -380,8 +355,11 @@ pub struct Machine {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub declares_nothing: bool,
     /// Whether each network its configuration probes answered when its
-    /// node last probed, by name; a network not in it is unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// node last probed, by name; a network not in it is unknown. As
+    /// another node said it, only what names a network with a yes or
+    /// a no is kept, and no other shape costs the record
+    /// ([`reached::deserialize`]).
+    #[serde(default, with = "reached", skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
     /// The machines that tell it their sessions themselves and are in
     /// reach of it now, by name: those it links, whichever end dialled,
@@ -587,7 +565,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "maker_heard"
+        deserialize_with = "made_by::heard"
     )]
     pub made_by: Option<String>,
     /// How much each of its own cells that holds a subject talked
@@ -1319,7 +1297,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         ),
         None => (read.power, room),
     };
-    let disk = disk_of(&sources.home);
+    let disk = work_disk::of(&sources.home);
     Machine {
         name: name.to_owned(),
         measured_at: now.to_string(),
@@ -1337,6 +1315,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .disk_guard
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
+        work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
         accelerators: read.accelerators,
         power,
         room,
@@ -1418,16 +1397,6 @@ struct Read {
     memory: Option<u64>,
     accelerators: Option<Vec<Accelerator>>,
     power: Option<Power>,
-}
-
-/// The size of the disk holding `home` and how much of it is free to its
-/// account, which leaves out what only root may write.
-fn disk_of(home: &Path) -> Option<(u64, u64)> {
-    let stat = rustix::fs::statvfs(home).ok()?;
-    Some((
-        stat.f_blocks.checked_mul(stat.f_frsize)?,
-        stat.f_bavail.checked_mul(stat.f_frsize)?,
-    ))
 }
 
 #[cfg(target_os = "linux")]
@@ -2233,6 +2202,9 @@ mod tests {
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
+
+    // The disk its node shares with another account.
+    mod says_its_work_disk;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {

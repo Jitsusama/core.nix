@@ -689,7 +689,7 @@ impl<Out: Write> Window<Out> {
                     None => self.rejoins.opens(&self.cell.address),
                 }
                 self.says_its_ask();
-                self.says_it_came_from_outside();
+                self.says_it_came_from_outside(!went);
                 // Whatever key of his he went to it by, he is in
                 // the cell and has seen what it shows. One shown
                 // where a session ended is no going of his, and one

@@ -255,11 +255,15 @@ fn checks(survey: &Survey) -> Vec<Check> {
             brief: None,
             why: Vec::new(),
         },
-        Check::of(
-            "carries",
-            "carried",
-            carries.map(|carries| carried(survey, carries)),
-        ),
+        Check {
+            // Read, it says in its drawer what its list leaves out.
+            why: carries.map_or_else(Vec::new, |_| carried_short(spoken)),
+            ..Check::of(
+                "carries",
+                "carried",
+                carries.map(|carries| carried(survey, carries)),
+            )
+        },
         Check::of("budgets", "spend", signs.budgets.clone()),
         Check {
             why: signs.spec_why.clone(),
@@ -608,9 +612,21 @@ fn starts(spoken: &Spoken, stopped: bool) -> Reading {
     }
 }
 
-/// Carries, from the node's `carry` records of the last day: bad while
-/// one is refused or stuck, worth a look while one has been on its way
-/// more than ten minutes.
+/// What Carried's drawer says its list leaves out. This machine's node
+/// serves the carries it kept itself, and a machine it made tells it of
+/// none of its own, so a cell carried between two such machines is in
+/// no list read here: the row says its count as from here, and this
+/// says the rest is not counted, until the node serves them.
+fn carried_short(spoken: &Spoken) -> Vec<Value> {
+    let name = name(spoken, "carries");
+    let said = spoken.word("agents:health:carried/others");
+    vec![json!({"name": name, "said": said})]
+}
+
+/// Carries, from the node's `carry` records of the last day, which are
+/// those this machine's node kept: bad while one is refused or stuck,
+/// worth a look while one has been on its way more than ten minutes,
+/// and else how many, said as from here.
 fn carried(survey: &Survey, carries: &[Value]) -> Reading {
     let spoken = survey.spoken;
     let state = |carry: &Value, word: &str| carry["state"] == word;
@@ -645,7 +661,7 @@ fn carried(survey: &Survey, carries: &[Value]) -> Reading {
         let count = spoken.whole(carries.len());
         Reading::new(
             Health::Good,
-            spoken.say("agents/todayCount", &[("count", &count)]),
+            spoken.say("agents:health:carried/here", &[("count", &count)]),
         )
     }
 }
@@ -1159,8 +1175,8 @@ mod tests {
                 said([false, true, true, false])
             ],
             [
-                [json!("1 stuck"), json!("none today")],
-                [json!("none stuck"), json!("none today")]
+                [json!("1 stuck"), json!("none from here today")],
+                [json!("none stuck"), json!("none from here today")]
             ],
             "of watches that answered, its cells and its carries are read, an empty list too"
         );
@@ -1170,7 +1186,7 @@ mod tests {
                 said([false, true, false, true])
             ],
             [
-                [unread.clone(), json!("none today")],
+                [unread.clone(), json!("none from here today")],
                 [json!("1 stuck"), unread.clone()]
             ],
             "each by its own watch: the empty list of one yet to answer says neither none \
@@ -1180,6 +1196,43 @@ mod tests {
             said([true, true, true, true]),
             [unread.clone(), unread],
             "and what a node away last said is no reading of now"
+        );
+    }
+
+    #[test]
+    fn carried_says_in_its_drawer_what_its_list_leaves_out_wherever_it_is_read() {
+        let read = Read::new();
+        let stuck = [json!({"state": "stuck", "at": "2026-12-14T11:40:00Z"})];
+        // Carried's row of the carries the node listed, none where its
+        // watch is yet to answer.
+        let row = |carries: Option<&[Value]>| {
+            let signs = Signs {
+                carries,
+                ..Signs::default()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            check(&place(&survey), "carries").clone()
+        };
+        let short = json!({"title": "Carried", "facts": [{"name": "Carried",
+            "said": "carries kept by another machine's node are not counted yet"}]});
+        let peek = json!({"key": "verb:details", "step": "drawer"});
+        for (carries, said) in [(&[][..], "none from here today"), (&stuck[..], "1 stuck")] {
+            let read = row(Some(carries));
+            assert_eq!(
+                [&read["side"][0]["said"], &read["drawer"], &read["acts"][1]],
+                [&json!(said), &short, &peek],
+                "read, well or ill, its drawer says a carry kept by another machine's node \
+                 is in no list read here"
+            );
+        }
+        let unread = row(None);
+        assert_eq!(
+            [&unread["drawer"], &unread["acts"][1]],
+            [&Value::Null, &Value::Null],
+            "unread, it says nothing of a list it hasn't"
         );
     }
 
@@ -1229,11 +1282,16 @@ mod tests {
         let carry = |state: &str, at: &str| json!({"state": state, "at": at});
         assert_eq!(
             carried(&survey, &[carry("arrived", "2026-12-14T11:10:00Z")]),
-            Reading::new(Health::Good, "1 today")
+            Reading::new(Health::Good, "1 from here today")
+        );
+        assert_eq!(
+            carried(&survey, &[]),
+            Reading::new(Health::Good, "none from here today"),
+            "an empty list is none this machine's node kept, and says no more than that"
         );
         assert_eq!(
             carried(&survey, &[carry("carrying", "2026-12-14T11:55:00Z")]),
-            Reading::new(Health::Good, "1 today"),
+            Reading::new(Health::Good, "1 from here today"),
             "five minutes on its way is no look yet"
         );
         assert_eq!(

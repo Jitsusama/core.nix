@@ -201,6 +201,11 @@ The lines are:
    why; an end older than it would skip the frame, and its asker
    would wait on an answer that never comes, so it is asked none. No
    end says it yet.
+   `biddings` says it takes a bidding the other end's node keeps
+   (`Bidding`, frame 37) for its own node; an end older than it
+   skips the frame, as one it can't read, so none is sent to an end
+   that doesn't say it. Each end says `"biddings": true`, and no
+   end sends one yet.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1537,7 +1542,8 @@ The lines are:
    `Message`, `Presence`, `Patch`, `Ended`, `Away`, `Back`, `Replies`,
    `Ran`, `Taken`, `FeedTaken`, `Lent` or `Started`, which are what
    the sending end says of its
-   sessions and its answers; a `Follow`, a `Carries` or a `Ways`; and
+   sessions and its answers; a `Follow`, a `Carries`, a `Ways` or a
+   `Bidding`; and
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
@@ -3684,6 +3690,53 @@ The lines are:
     told so, in the line Glimpses gives. Where the link ends before
     the answer, it hands its node `{"Failed": "the link to OTHER
     dropped before the glimpse came"}`. No end says this frame yet.
+37. `{"Bidding": {"bidding"}}`: a bidding the sending end's node
+    keeps, what the person bid of a post in their name on one
+    change (`Bid`, The Socket), told so the other end's node keeps
+    it beside its own. `bidding` is the bidding as that node's file
+    lays one out, and the end that hears it reads none of it. It is
+    owed only an end whose hello says `biddings`; each end's does,
+    and no end sends it yet. The end that hears one gives it to its
+    own node as `Bidden` (The Socket), saying the machine that told
+    it as `from`, only where a key proved that machine and either
+    the two ends tell each other their carries (both hellos say
+    `shows`, neither says `releases` and the other end is no
+    worker) or that machine made this one. So a worker's is
+    dropped, and so is one a machine this one made tells: where
+    both hellos say `shows`, this end's says `releases` and the
+    other's doesn't, it is dropped by that alone, whatever else is
+    so of the link. One longer than 4096 bytes, written as JSON, is
+    dropped unread by its node. It gives the rest from its node's
+    own process, one at a time in the order told, 64 waiting at the
+    most and one told past them dropped, so 262,144 bytes wait at
+    the most; so only a link its node dialled gives its node any,
+    and one the other machine dialled drops each. The log says one
+    dropped once a link for each reason: `OTHER told a bidding over
+    a link its key didn't prove, which is dropped`, `OTHER told a
+    bidding, which is taken from no machine this one made, so it is
+    dropped`, `OTHER told a bidding, which is taken only over a
+    link whose two ends tell each other their carries or from the
+    machine that made this one, so it is dropped`, `OTHER told a
+    bidding, which no node here takes`, `OTHER told a bidding
+    longer than 4096 bytes, which is dropped`, `OTHER told a
+    bidding over a link this machine's node doesn't keep, which
+    hands it none, so it is dropped` and `OTHER told a bidding
+    while 64 wait on this machine's node, so it is dropped`. One
+    its node keeps none of is counted a link by why: its node
+    refused it (`Bidden`, The Socket), answered otherwise, gave no
+    answer, or the giving stopped. The log says each why's first as
+    `a bidding OTHER told this machine isn't kept: WHY; the first
+    of this link its node refused, and the next is said when there
+    are ten`, and its tenth and each ten times as many as `a
+    bidding OTHER told this machine isn't kept: WHY; N of this link
+    its node refused so far, and the next is said when there are
+    TEN-N`, the other three counted as `its node answered
+    otherwise`, `its node gave no answer to` and `whose giving
+    stopped`. WHY is the newest one's, its first 200 letters on one
+    line. Nobody waits on one: it is
+    heard ahead of the shares before it, it crosses no link with
+    the machine that keeps copies, and a body that can't be read is
+    let go as an `Away`'s is.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -3697,8 +3750,9 @@ A frame of a kind it knows whose body it can't read still ends the
 link, as a hello it can't read does, a line that isn't JSON or holds
 no frame's shape, and a frame naming its kind twice: such a frame may
 be the answer an ask waits on, which only the link's drop then
-answers. An `Away` and a `Back` are the two known kinds let go so,
-each said once a link at the most, since no ask waits on either.
+answers. An `Away`, a `Back` and a `Bidding` are the three known
+kinds let go so, each said once a link at the most, since no ask
+waits on any.
 A link that skipped a share may have missed a file it names,
 so it never takes the other end's `HandedOver` as holding all it said.
 A change that can't keep

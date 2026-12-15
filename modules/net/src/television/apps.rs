@@ -14,9 +14,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
-use terminal_kit::layout::{self, Align, Room};
-use terminal_kit::{Context, Failure, Pen};
+use serde_json::Value;
+use terminal_kit::{Context, Failure};
 
 use super::{allowed_before, away, off_home_now, reached, said, television, unanswered};
 use crate::model::{Device, Network, ScreenApp};
@@ -175,8 +174,31 @@ pub fn known() -> impl Iterator<Item = &'static str> {
         .filter_map(|line| line.split_whitespace().next())
 }
 
+/// The apps of `ids` that `apps.txt` names, each with its name, in the
+/// order given; an id it doesn't name is left out, as nothing could be
+/// said of it but digits.
+pub fn named(ids: &[String]) -> Vec<ScreenApp> {
+    let names: BTreeMap<&str, &str> = KNOWN
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.trim().split_once(char::is_whitespace))
+        .map(|(id, name)| (id, name.trim()))
+        .filter(|(_, name)| !name.is_empty())
+        .collect();
+    ids.iter()
+        .filter_map(|id| {
+            let name = names.get(id.as_str())?;
+            Some(ScreenApp {
+                id: id.clone(),
+                name: (*name).to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// Whether a URL's path carries an app's id as an app, not a step (`..`):
-/// Samsung's are digits, or letters and dots, opening with neither.
+/// ASCII letters, digits, dots and underscores, opening with a letter or a
+/// digit, as Samsung's are (digits, or letters and dots).
 pub fn plain_id(id: &str) -> bool {
     id.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric())
         && id
@@ -631,6 +653,13 @@ impl Screens {
                         id: app.id.clone(),
                         name: app.name.clone(),
                     });
+                    // Only once the TV owned to one, since until then what's
+                    // held is a cut-short sweep's asks, not its apps.
+                    tv.apps = if screen.owned {
+                        named(screen.installed.as_deref().unwrap_or_default())
+                    } else {
+                        Vec::new()
+                    };
                     self.shown.insert(tv.mac.clone(), screen);
                     if self.failing.remove(&tv.mac).is_some() {
                         said.push(format!(
@@ -726,65 +755,12 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     )
 }
 
-/// `net.apps/1`: the apps a TV has installed, in `order`'s order, each
-/// with whether it's running and on screen, and how many of the ids in
-/// `apps.txt` net didn't learn either way of.
-pub fn answer(device: &Device, apps: &[App], unsaid: usize) -> Value {
-    json!({
-        "schema": "net.apps/1",
-        "device": device.id,
-        "apps": apps.iter().map(|app| json!({
-            "id": app.id,
-            "name": app.name,
-            "running": app.running,
-            "on_screen": app.on_screen,
-        })).collect::<Vec<_>>(),
-        "unsaid": unsaid,
-    })
-}
-
-/// The apps' columns: each app's name, and whether it's on screen or
-/// running, left empty for one that's neither. Where the room is short
-/// the second goes whole, since the order still says which run.
-const COLUMNS: [(&str, Align); 2] = [("app", Align::Left), ("now", Align::Left)];
-
-/// The apps as a table under the TV's name: each app, and beside it on
-/// screen or running where it is, then how many of the ids in `apps.txt`
-/// net didn't learn either way of, where any.
-pub fn view(device: &Device, apps: &[App], unsaid: usize, pen: &Pen, room: Room) -> String {
-    let mut parts = vec![vec![pen.title(&device.name)]];
-    if apps.is_empty() {
-        parts.push(vec![pen.role("muted", "none of the apps net knows")]);
-    } else {
-        parts.push(layout::table_in(&COLUMNS, &rows_of(apps), pen, room, &[1]));
-    }
-    if unsaid > 0 {
-        parts.push(vec![pen.role(
-            "muted",
-            &format!("net didn't learn either way of {unsaid} of the ids it knows"),
-        )]);
-    }
-    layout::joined(parts)
-}
-
-/// Each app's row: its name, and on screen or running where it is.
-fn rows_of(apps: &[App]) -> Vec<Vec<String>> {
-    apps.iter()
-        .map(|app| {
-            let now = if app.on_screen {
-                "on screen"
-            } else if app.running {
-                "running"
-            } else {
-                ""
-            };
-            vec![app.name.clone(), now.to_owned()]
-        })
-        .collect()
-}
-
+#[path = "apps_said.rs"]
+mod apps_said;
 #[path = "open.rs"]
 pub mod open;
+
+pub use apps_said::{answer, view};
 
 #[cfg(test)]
 #[path = "apps_tests.rs"]

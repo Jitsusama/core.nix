@@ -45,7 +45,7 @@ use terminal_kit::failure::shell_word;
 
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp};
 use crate::views::answered;
 
 /// How far a set point moves at a step, in °C: half a degree, as a
@@ -96,6 +96,13 @@ pub enum Control {
     Keys {
         name: &'static str,
         keys: Vec<&'static str>,
+    },
+    /// Apps opened and closed, of those a TV owned to having, each by its
+    /// id and the name `apps.txt` gives it, and the one on its screen now.
+    Apps {
+        name: &'static str,
+        apps: Vec<ScreenApp>,
+        now: Option<String>,
     },
 }
 
@@ -169,6 +176,14 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
             choices: POWER.to_vec(),
             now: television.power.clone().filter(|_| television.answering),
         }];
+        // What's on screen stands only while the TV answers, as its power.
+        controls.push(Control::Apps {
+            name: "apps",
+            apps: television.apps.clone(),
+            now: (television.app.as_ref())
+                .filter(|_| television.answering)
+                .map(|app| app.id.clone()),
+        });
         controls.extend(TELEVISION_KEYS.iter().map(|&(name, keys)| Control::Keys {
             name,
             keys: keys.to_vec(),
@@ -204,8 +219,9 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 /// device only on the network: the network's page and answer name it, as
 /// a place names its entry on the network, so each leads to the other.
 /// Each names the device by the word that finds it again
-/// (`views::naming`), its name where that's safe and its address or id
-/// where not, so a line an agent runs whole reaches this device alone.
+/// (`views::naming`), its name where that's safe and its id where not,
+/// so a line an agent keeps and runs whole later reaches this device
+/// alone.
 #[must_use]
 pub fn line(network: &Network, device: &Device) -> Option<String> {
     place(device).map(|_| format!("home devices {}", word(network, device)))

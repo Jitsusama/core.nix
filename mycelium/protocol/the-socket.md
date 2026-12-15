@@ -1891,7 +1891,27 @@ guard says all three of its `free` bytes above its `nix_floor` and
 `exhausted` false, since the guard may band it so by forecast hours
 before it fills, and `critically-full` otherwise, a guard saying less,
 or a figure in another shape, being taken at its word; no other band
-is changed),
+is changed), `work_disk`, the disk its node's data home is on, the
+one it looks in, under `mycelium`, for a queue's record another
+account keeps, whether it is told of a record elsewhere or not:
+`size` and `free`, what its node's account may still write, in
+bytes. It is said only where the system numbers that disk another
+than the one holding its account's home, as on a worker machine,
+whose node and worker share that data home; two volumes that share
+one pool's room are numbered so too. It is absent, never `null` and
+never a disk of no size, where one disk holds both, where either
+can't be read, as while a disk mounted above the data home isn't
+mounted, and from a node built before 15 December 2026; a node or
+a program older than that leaves it out of a record it passes on.
+So a reader that holds a machine to how full its work disk is takes
+none said as not known, never as one disk, wherever it knows the
+machine to have one. A data home that is itself where a disk
+mounts is read, while that disk isn't mounted, as the disk beneath.
+It says nothing of where a session's tree lies, which the node
+isn't told: a machine whose sessions work on a third disk says
+nothing of that one. A reader takes a `work_disk` in another shape,
+of no size, or with more free than its size, as none said, and its
+log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
 out of what it reads, and a list in any other shape is read as
@@ -1965,7 +1985,10 @@ word's own text, is read as the plain object it looks like under
 either kind of reader, and costs no record. Under `updated` and
 `taken`, which a record says again as they were said, a word that is
 or holds such an object is read as none said, so it is passed on to
-no reader. `built_from` is the machine's own word of itself, read
+no reader. So is one that nests deeper than 64 values: each word is
+read with a depth of its own, and a record that says a word so deep
+again is still read where it lies 63 deep in an answer.
+`built_from` is the machine's own word of itself, read
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
@@ -3091,7 +3114,12 @@ node tries each probe every 30 seconds, giving each 3 to answer (a
 command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
-network is unknown rather than stale while no node probes.
+network is unknown rather than stale while no node probes. A node
+that hears a machine's `reached` keeps each network said with
+`true` or `false` and leaves out the rest, a network under
+`$serde_json::private::RawValue` among them, since it says the word
+again; a word that is no object is none said. Neither costs the
+record anything else, and the node's log is told.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session

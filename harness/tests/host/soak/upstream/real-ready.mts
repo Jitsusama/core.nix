@@ -21,10 +21,14 @@
  * as where the machine names no base, is said as it is, since moving
  * a key mends none of it; where the whole shell is refused
  * otherwise than the names passed are, as for a key no header
- * carries, its own refusal follows, since that is the one to mend.
- * The
- * stand-in is asked of the whole shell either way: a stand-in it
- * holds is a slip to mend before anything real is started from it.
+ * carries, its own refusal is said between, and what mends this
+ * one is said last, where a reader ends: a usable key under a name
+ * passed that the key is read from, for the one command. The
+ * shell's reader stops at the first key it finds, so nothing is
+ * said of any other it holds, and that first one is one to move
+ * only once it is mended. The stand-in is asked of the whole shell either way: a
+ * stand-in it holds is a slip to mend before anything real is
+ * started from it.
  */
 import { ownConfig } from "../../../../lib/internal/workplace/own-config.ts";
 import { STAND_IN_VARIABLE, upstreamOf } from "./soak-upstream.ts";
@@ -36,7 +40,11 @@ const ASKED_OF_PASSED = `This was asked of the variables ${PASSED} names and no 
 
 /** What comes between a refusal of the names passed and the whole shell's other one. */
 const WHOLE_SHELL_OTHERWISE =
-	"Asked of every variable this shell holds it is refused as well, and otherwise, which is the one to mend first:";
+	"Asked of every variable this shell holds it is refused as well, and otherwise. The shell's own refusal:";
+
+/** What follows the whole shell's other refusal: the mend that passes, said last. */
+const MENDS_BOTH =
+	"Mending the shell's refusal where it lies leaves the names passed with no key still: put a usable key under a name passed that the key is read from, for this command alone, as tests/host/soak/README.md shows, then run again.";
 
 /** What something thrown says. */
 const saidBy = (thrown: unknown): string =>
@@ -72,7 +80,7 @@ try {
 		} catch (whole) {
 			if (saidBy(whole) === saidBy(error)) throw error;
 			throw new Error(
-				`${saidBy(error)} ${WHOLE_SHELL_OTHERWISE} ${saidBy(whole)}`,
+				`${saidBy(error)} ${WHOLE_SHELL_OTHERWISE} ${saidBy(whole)} ${MENDS_BOTH}`,
 			);
 		}
 		throw new Error(`${saidBy(error)} ${ASKED_OF_PASSED}`);

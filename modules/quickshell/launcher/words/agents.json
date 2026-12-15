@@ -454,6 +454,7 @@
         "heldLost": "not shown \u00b7 nothing runs for it \u00b7 start it again",
         "heldLate": "not shown \u00b7 it never said it's up \u00b7 go to it if it's listed",
         "heldUp": "up \u00b7 it came up too late to be shown \u00b7 go to it",
+        "heldEnded": "not opened \u00b7 it ended as it started",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
         "unviewableHost": "started in its host \u00b7 its host has a name it can't be viewed under",
         "unowned": "opening its own \u00b7 a window another program drew holds its name",
@@ -877,7 +878,11 @@
       "id": "agents:health:carried",
       "in": "agents:health",
       "name": "Carried",
-      "said": { "good": "none today" }
+      "said": {
+        "good": "none from here today",
+        "here": "{count} from here today",
+        "others": "carries kept by another machine's node are not counted yet"
+      }
     },
     {
       "id": "agents:health:budgets",

@@ -8,6 +8,8 @@
 #[path = "support/kept.rs"]
 mod kept;
 mod support;
+#[path = "door/waited.rs"]
+mod waited;
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixDatagram, UnixListener};
@@ -296,11 +298,11 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
     } else {
         "a process the door didn't name".to_owned()
     };
-    let shown = format!("MESSAGE=asked from outside by {by} to show mirror\n");
-    let said = entries.iter().find(|entry| entry.starts_with(&shown));
-    let said = said.unwrap_or_else(|| panic!("{shown:?} wasn't journalled: {entries:?}"));
+    let opening = format!("MESSAGE=asked from outside by {by} to show mirror: opening, ");
+    let said = entries.iter().find(|entry| entry.starts_with(&opening));
+    let said = said.unwrap_or_else(|| panic!("{opening:?} wasn't journalled: {entries:?}"));
     assert!(
-        said.contains("\nPORTAL_ASKED_CAME=shown\n"),
+        said.contains("\nPORTAL_ASKED_CAME=opening\n"),
         "it said: {said}"
     );
     let refused = entries.iter().any(|entry| {

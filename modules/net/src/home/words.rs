@@ -108,3 +108,7 @@ fn filled(words: &str, fill: &[(&str, &str)]) -> String {
         said.replace(&format!("{{{name}}}"), value)
     })
 }
+
+#[cfg(test)]
+#[path = "words_tests.rs"]
+mod tests;

@@ -19,9 +19,10 @@ pub enum Span<'a> {
     /// The screen is shared: no amount is said, and none is.
     Hidden,
     /// Nothing read it: the collection read no day, or names no such
-    /// session. Its spans hold only sessions that spent in the last
-    /// seven days, on the machines whose logs it is brought, so nothing
-    /// in it tells a cell that spent none from one it never read.
+    /// session. Its spans hold only sessions that spent, this month or
+    /// in the last seven days, on the machines whose logs it is brought,
+    /// so nothing in it tells a cell that spent none from one it never
+    /// read.
     Unread,
     /// As the watch words it, with no words for a span under a cent,
     /// and how much, to order by: the amount the book that said the

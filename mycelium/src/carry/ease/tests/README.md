@@ -9,6 +9,12 @@
   out ahead of any session. A module of `../../ease.rs`'s tests,
   which shares their helpers and makes five of its own, three of
   them `own_name.rs`'s too.
+- `nearly_full.rs`: what the look says of a machine whose work disk
+  is nearly full. It carries to none that says more than seven
+  tenths of that disk used: tern takes skiff's session at seven
+  tenths and none a byte past, said of tern by name; a busier
+  machine takes it where the idlest is past; and a disk with
+  nothing free is past as any other is.
 - `own_name.rs`: what the look says of the machine it eases, by that
   machine's name. Four whys, each held whole from osprey: its record
   of carries not read, a start its node refused before it asked any

@@ -42,6 +42,13 @@ fn a_row_s_change_says_the_act_the_device_who_asked_and_that_it_was_done() {
         "net: home: set heat to 21 asked of mac:02:00:00:00:00:0d by \
          /run/current-system/sw/bin/quickshell (process 4242), the person's own: done"
     );
+    let open = json!({"ask": "home", "do": "open", "device": "mac:02:00:00:00:00:90",
+        "app": "3201907018807"});
+    assert!(
+        asked(&open, &launcher, &json!({"done": true}))
+            .starts_with("net: home: open the app 3201907018807 asked of mac:02:00:00:00:00:90"),
+        "an app opened wasn't said as one"
+    );
 }
 
 #[test]

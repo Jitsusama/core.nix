@@ -420,6 +420,10 @@
 # lists it only where the cell that landed has a window to go to, which
 # only a machine gives a cell: VM tests' lines rose by 33, a line of its
 # area's opening among them, and what is held by as many, to 49191.
+# On 15 December a node keeping a rolled session's senses gave each cell
+# it keeps a field more, which lengthened the tests' refused cells built
+# by hand into repeats; they take one helper now, and a rolled session's
+# asserts another: repeated lines fell to the 37726 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -434,12 +438,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37748;
+    duplicated-lines = 37726;
     suppressions = 671;
     vm-test-lines = 49191;
   };
   setOn = {
-    duplicated-lines = "2026-12-14";
+    duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
     vm-test-lines = "2026-12-14";
   };

@@ -15,7 +15,13 @@ use crate::facts::Machine;
 const KEPT_AS_SAID: [&str; 2] = ["updated", "taken"];
 
 /// The keys a record reads into a shape of its own.
-const TYPED: [&str; 3] = ["accelerators", "disk_band", "health"];
+const TYPED: [&str; 5] = [
+    "accelerators",
+    "disk_band",
+    "health",
+    "reached",
+    "work_disk",
+];
 
 /// What each reader of a record keeps under `key` where the record
 /// says `word` there and no other word under that key: read from
@@ -167,10 +173,120 @@ fn a_kept_word_that_holds_the_private_name_is_passed_on_to_no_reader() {
     }
 }
 
+// What a machine reaches is said again by its record, so a network
+// said under the private name is left out, as is one said with no
+// yes or no: the rest is kept under every reader, the log is told
+// once, and what the record says again is read by the library's
+// own reader of a value, which fails on a record that still holds a
+// map that opens with that name. What is no map is none said, and
+// the log is told of that by its shape.
+#[test]
+fn a_network_under_the_private_name_or_with_no_yes_or_no_is_left_out_alone() {
+    let still = format!("{{\"reached\":{{\"{NAME}\":true}}}}");
+    let read = serde_json::from_str::<Value>(&still).map_err(|why| why.to_string());
+    assert!(
+        read.is_err(),
+        "the library's own reader reads a map that opens with the name: {read:?}"
+    );
+    let word = format!("{{\"{NAME}\":true,\"home\":true,\"lab\":7,\"office\":false}}");
+    for (reader, kept) in kept_by_each("reached", &word) {
+        assert_eq!(
+            kept,
+            json!({"home": true, "office": false}),
+            "{word} read from {reader}"
+        );
+    }
+    let again = said_again("reached", &word);
+    let read = serde_json::from_str::<Value>(&again.to_string());
+    assert_eq!(
+        read.map_err(|why| why.to_string()),
+        Ok(again),
+        "the record said again of {word}, by the library's own reader"
+    );
+    let told = || -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.starts_with("what a machine reaches was said as"))
+            .collect()
+    };
+    let left_out = "what a machine reaches was said as a map of more than networks with a yes \
+                    or a no, which this build doesn't know and leaves the rest out";
+    assert_eq!(
+        told(),
+        [left_out],
+        "the log is told once of what was left out"
+    );
+    for (reader, kept) in kept_by_each("reached", "7") {
+        assert_eq!(kept, Value::Null, "a count read from {reader}");
+    }
+    let no_map = "what a machine reaches was said as a number, which this build doesn't know \
+                  and reads as none said";
+    assert_eq!(told(), [left_out, no_map], "and once of what is no map");
+}
+
+/// Lists nested `deep`, the innermost empty.
+fn nested(deep: usize) -> String {
+    format!("{}{}", "[".repeat(deep), "]".repeat(deep))
+}
+
+/// Maps nested `deep`, each the one word of the map that holds it,
+/// the innermost empty.
+fn mapped(deep: usize) -> String {
+    let within = deep - 1;
+    format!("{}{{}}{}", "{\"a\":".repeat(within), "}".repeat(within))
+}
+
+// A record says a kept word again inside what a node answers, and
+// the library's reader of text takes values nested 127 deep and no
+// deeper. The one reader gives each word a depth of its own, so a
+// kept word is held to 64: one so deep is said again as it was, in
+// a record that is read where it lies 63 deep in an answer, and one
+// deeper is none said under every reader, of lists and of maps.
+#[test]
+fn a_kept_word_nests_no_deeper_than_an_answer_that_says_it_again_is_read() {
+    let by_the_library = |text: &str| {
+        serde_json::from_str::<Value>(text)
+            .map(|_| ())
+            .map_err(|why| why.to_string())
+    };
+    assert_eq!(
+        by_the_library(&nested(127)),
+        Ok(()),
+        "the library's reader of text takes 127 deep"
+    );
+    assert!(
+        by_the_library(&nested(128)).is_err(),
+        "the library's reader of text takes 128 deep, so the bound buys nothing"
+    );
+    for key in KEPT_AS_SAID {
+        for of in [nested as fn(usize) -> String, mapped] {
+            let whole: Value = serde_json::from_str(&of(64)).expect("a word");
+            for (reader, kept) in kept_by_each(key, &of(64)) {
+                assert_eq!(kept, whole, "{key} nested 64 deep, read from {reader}");
+            }
+            let again = said_again(key, &of(64));
+            let answer = format!("{}{again}{}", "[".repeat(62), "]".repeat(62));
+            assert_eq!(
+                by_the_library(&answer),
+                Ok(()),
+                "a record that says {key} 64 deep, 63 deep in an answer"
+            );
+            for (reader, kept) in kept_by_each(key, &of(65)) {
+                assert_eq!(
+                    kept,
+                    Value::Null,
+                    "{key} nested 65 deep, read from {reader}"
+                );
+            }
+        }
+    }
+}
+
 // A word in another shape than its key's is none said and costs the
 // record nothing else: accelerators that are no list, or hold one
 // that is no object, names no kind or names no driver in text; a
-// band that is no text; a health that is no health.
+// band that is no text; a health that is no health; what it
+// reaches that is no map, or names nothing with a yes or a no; a
+// work disk that names no size or no free space as a count.
 #[test]
 fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() {
     for (key, words) in [
@@ -192,6 +308,26 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
             "health",
             &["\"good\"", "7", "{\"health\":7}", "{\"parts\":{}}", "[]"][..],
         ),
+        (
+            "reached",
+            &[
+                "\"home\"",
+                "7",
+                "[\"home\"]",
+                "{\"home\":7}",
+                "{\"home\":\"yes\"}",
+            ][..],
+        ),
+        (
+            "work_disk",
+            &[
+                "\"full\"",
+                "7",
+                "[10,4]",
+                "{\"size\":10}",
+                "{\"size\":\"10\",\"free\":4}",
+            ][..],
+        ),
     ] {
         for word in words {
             for (reader, kept) in kept_by_each(key, word) {
@@ -203,7 +339,7 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-const KEYS: [(&str, &str); 13] = [
+const KEYS: [(&str, &str); 15] = [
     ("made_by", "\"osprey\""),
     ("here_mark", "{\"mark\":\"here\",\"written\":5}"),
     ("beside", "{\"ran\":3}"),
@@ -217,6 +353,8 @@ const KEYS: [(&str, &str); 13] = [
     ("accelerators", "[{\"kind\":\"gpu\",\"driver\":\"xe\"}]"),
     ("disk_band", "\"filling\""),
     ("health", "{\"health\":\"good\"}"),
+    ("reached", "{\"home\":true}"),
+    ("work_disk", "{\"size\":10,\"free\":4}"),
 ];
 
 // A word this build knows is kept under each key the one reader

@@ -13,9 +13,10 @@
 //! told the file that names work, so it reads every session alike and
 //! says so under its rows wherever it lists a run or a landing read as
 //! seen, and in its JSON's `named_work_read`. What of the machine it
-//! couldn't read it says above its rows, and each landing a session's
+//! couldn't read, and the looks it read and passed over, it says above
+//! its rows, and each landing a session's
 //! run is counted from by his having seen it under them, or in its
-//! JSON's `unread` and `seen`. Both are answer and not a note on the
+//! JSON's `unread`, `passed_over` and `seen`. All are answer and not a note on the
 //! way: with a source unread the rows count more than they would with
 //! it read, and the landings a look cut from a run are in no row, so
 //! whoever reads the answer, a pipe too, needs them to read it right.
@@ -29,7 +30,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure};
 
 use crate::axes::landings::reach;
-use crate::hour::measures::to_see::known::Read;
+use crate::hour::measures::to_see::known::{self, Passed, Read};
 use crate::hour::measures::to_see::pieces::{self, Row, Seen};
 use crate::hour::measures::to_see::{self, IN_A_ROW, Landing, Run};
 use crate::mesh::Mesh;
@@ -72,7 +73,7 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
     // said in the answer instead, with each landing that ended a run by
     // his having seen it: a run a look cut short would else be missing
     // from the one command that lists runs, with no reason given.
-    let read = to_see::known::read(&folder, &state_home, now, &landed, reach::quietly);
+    let read = known::read(&folder, &state_home, now, &landed, reach::quietly);
     if let Some(reading) = reading {
         let _ = reading.done(&format!("read {}", changes(landed.len())));
     }
@@ -90,13 +91,16 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 /// What the look answers with: the landings, oldest first, each
 /// session's run of one or more pieces, longest first, each session's
 /// that didn't say what they gave him, the most first, why each source
-/// of what the machine knows of them didn't read, each landing that
+/// of what the machine knows of them didn't read, the looks that read
+/// and were passed over, both as a person is told them, each landing that
 /// ended a run by his having seen it, and when it was read, in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Row>,
     unsaid: Vec<Run>,
     unread: &'a [String],
+    passed: &'a [Passed],
+    short_of: Vec<String>,
     seen: &'a [Seen],
     now: i64,
 }
@@ -106,7 +110,7 @@ struct Answer<'a> {
 /// for it, whose run the hour counts apart, by landings, and cuts by
 /// words alone: its row here is one the card's line doesn't hold.
 const NAMED_APART: &str = "every session is read alike here; on the card one with work named \
-    for it is counted apart, by its landings, whatever look you opened";
+    for it is counted apart, by its landings, whatever look was opened";
 
 /// How long so many seconds are, as a person reads it. Neither span
 /// this is given runs backwards: a look sees a landing only where it
@@ -151,6 +155,8 @@ impl<'a> Answer<'a> {
             runs: pieces::rows(landed, &read.known),
             unsaid: to_see::unsaid_by(landed),
             unread: &read.unread,
+            passed: &read.passed,
+            short_of: read.short_of(),
             seen: &read.seen,
             landed,
             now,
@@ -161,27 +167,46 @@ impl<'a> Answer<'a> {
     /// landing with when the note that landed it was sent, each run, and
     /// each session's landings that didn't say, which are in no run.
     /// A run's `pieces` are what the rule counts, and its `changes` are
-    /// every landing of them, newest first. The schema is its third:
+    /// every landing of them, newest first. The schema is its fourth:
     /// under the first a run was landings in a row, each counted, and
     /// a script that counted a run's `changes` now counts its `pieces`;
-    /// under the second `seen` held sentences, not records.
+    /// under the second `seen` held sentences, not records; under the
+    /// third a record of `seen` held `pressed`, which claimed a key of
+    /// his for a time the launcher writes for a walk too, and `unread`
+    /// held a sentence of the looks passed over.
     /// A landing's `gave` is null both where it gave him nothing and
     /// where no line says, which `said` tells apart. `unread` says why
     /// each source of the machine's own knowledge didn't read, where
     /// one didn't: with core's merges unread every landing is a piece
     /// of its own, which a script couldn't else tell from real pieces.
-    /// It holds too a line of looks that read but were passed over for
+    /// `passed_over` holds each look that read but was passed over for
     /// naming an opener cadence doesn't know, which leaves landings
-    /// unseen as a folder unread would: an `unread` that isn't empty
-    /// says the rows may count more, not that a read failed.
+    /// unseen as a folder unread would: its id, whole, whose it was,
+    /// and as `opener` what its file holds where the opener is named,
+    /// whole, be it a name or what is none: whatever JSON the file
+    /// held, of any type and as large as a look's file may be, one
+    /// record a look however many there are, so a script asks its type
+    /// before it reads it as a name. They are in the order of their
+    /// ids, as the line for a person counts its first.
+    /// With either not empty the rows may count more.
     /// `seen` holds each landing a session's run is counted from by his
     /// having seen it (`pieces::ended_seen`), which is in no run: its
-    /// change, whose it was, when it reached this machine, the look he
+    /// change, whose it was, when it reached this machine, the look
     /// opened after by its id, whole, as its file is named, the state
-    /// that file says, when he opened it, the field of the file that
-    /// says so, and as `pressed` whether that time is his press in the
-    /// launcher (`Opened::pressed`); any other is a session's clock's,
-    /// which can run late. It is this
+    /// that file says, when it was opened, the field of the file that
+    /// says so, and as `in_launcher` whether that time is the
+    /// launcher's (`Opened::in_launcher`), which it writes at his press
+    /// and at an Open walked to from outside alike; any other is a
+    /// session's clock's, which can run late. Neither is proof of a key
+    /// of his, nor the first that the launcher wrote it: the folder is
+    /// any session's to write, and the daemon that dates a look for
+    /// the launcher does for whatever asks it. `opened` is the time of
+    /// the look given and not of the first that showed the landing:
+    /// where one the launcher dated shows it, that one is given though
+    /// a clock stamped another earlier (`Known::seen_by`), and a look
+    /// is launcher-dated only until a clock resolves it or he answers
+    /// it, so the look, its time and the span from `reached` can each
+    /// differ between two reads of one landing. It is this
     /// look's read of every session: the hour reads none of a session
     /// with work named for it, so `named_work_read` is false, always,
     /// and a run here may be of a session the card counts apart.
@@ -226,11 +251,16 @@ impl<'a> Answer<'a> {
                 json!({"change": one.change, "by": one.by,
                     "reached": stamp(one.reached * 1000), "look": one.look.look,
                     "state": one.look.state, "opened": stamp(one.look.at * 1000),
-                    "opened_from": one.look.field, "pressed": one.look.pressed()})
+                    "opened_from": one.look.field, "in_launcher": one.look.in_launcher()})
             })
             .collect();
+        let passed: Vec<Value> = self
+            .passed
+            .iter()
+            .map(|one| json!({"look": one.look, "by": one.by, "opener": one.opener}))
+            .collect();
         json!({
-            "schema": "cadence.landed/3",
+            "schema": "cadence.landed/4",
             "at": stamp(self.now * 1000),
             "since_s": to_see::SINCE,
             "in_a_row_at_most": IN_A_ROW,
@@ -238,6 +268,7 @@ impl<'a> Answer<'a> {
             "runs": runs,
             "unsaid": unsaid,
             "unread": self.unread,
+            "passed_over": passed,
             "seen": seen,
             "named_work_read": false,
         })
@@ -254,26 +285,24 @@ impl<'a> Answer<'a> {
 
     /// What is said under the rows: each landing read as seen as a
     /// person is told it, whose run is counted from after it, how long
-    /// ago it reached this machine, and the look he opened how long
+    /// ago it reached this machine, and the look opened how long
     /// after; then, where there is such a landing or a run, that the
     /// card reads a session with work named for it another way. The
     /// session may have a row still, of what it landed after. A look
-    /// whose time isn't his press is said as stamped by a clock that
-    /// can run late, so he doesn't take the span for when he pressed.
+    /// is said as marked opened in the launcher where its file is
+    /// dated as the launcher dates one, and never as opened by him,
+    /// since the launcher dates a walk's Open as it does his press and
+    /// the mark is a file's, which a session can write; one a
+    /// session's clock dated is said as stamped by a clock that can
+    /// run late, so he doesn't take the span for when it was opened
+    /// (`Opened::opened_said`, whose words the hour's journal says too).
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
-            let (named, after) = (one.look.named(), lasting(one.look.at - one.reached));
-            let opened = if one.look.pressed() {
-                format!("you opened the look named {named} {after} after")
-            } else {
-                format!(
-                    "the look named {named} was stamped as opened {after} after, by a \
-                     session's clock, which can run late"
-                )
-            };
+            let after = format!("{} after", lasting(one.look.at - one.reached));
+            let (named, opened) = (one.look.named(), one.look.opened_said(&after));
             format!(
                 "{} by {} is read as seen, so that session's run is counted from after \
-                 it: it reached this machine {} ago and {opened}",
+                 it: it reached this machine {} ago and the look named {named} {opened}",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),
@@ -284,8 +313,9 @@ impl<'a> Answer<'a> {
     }
 
     /// The answer for a person: how many landed and how many gave him
-    /// something; what of the machine's own records didn't read, which
-    /// the rows under it are to be read by; those that gave him
+    /// something; what of the machine's own records didn't read, and
+    /// the looks passed over, which the rows under it are to be read
+    /// by; those that gave him
     /// something, newest first, each with what it gave; then each run
     /// of one or more pieces that gave him nothing; then each session's
     /// that didn't say, which are in no run; then each landing a run is
@@ -346,7 +376,7 @@ impl<'a> Answer<'a> {
             ];
             layout::table_in(&columns, &gave, pen, room, &[2, 1])
         };
-        let unread = lines(self.unread, room, |line| pen.role("warning", line));
+        let unread = lines(&self.short_of, room, |line| pen.role("warning", line));
         let under = lines(&self.under(), room, |line| pen.voice(line));
         let by_session = |rows: Vec<Vec<String>>, counted: &'static str, of: &'static str| {
             if rows.is_empty() {

@@ -149,7 +149,7 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name] => {
             let network = record()?;
             let device = named(&network, name)?;
-            let place = home::place(device).ok_or_else(|| outside(device))?;
+            let place = home::place(device).ok_or_else(|| outside(&network, device))?;
             show(
                 context,
                 &home::device_json(&network, &place, device),
@@ -215,8 +215,9 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
     }
 }
 
-/// Why a device only on the network has no place in the house.
-fn outside(device: &Device) -> Failure {
+/// Why a device only on the network has no place in the house, naming
+/// its entry by the word that finds it again.
+fn outside(network: &Network, device: &Device) -> Failure {
     Failure::new(
         Exit::NotFound,
         format!(
@@ -227,7 +228,7 @@ fn outside(device: &Device) -> Failure {
     .because("the house holds the thermostats and the TVs net hears from")
     .try_this(format!(
         "net devices {}",
-        terminal_kit::failure::shell_word(&device.name)
+        terminal_kit::failure::shell_word(&views::naming(network, device))
     ))
 }
 

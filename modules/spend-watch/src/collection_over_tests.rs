@@ -71,8 +71,17 @@ fn each_session_says_what_it_spent_over_each_span() {
             "dollars": dollars, "estimated": said.starts_with("about"), "said": said,
         })
     };
+    let collected = serde_json::to_value(&collected).expect("the collection is JSON");
+    let named = &collected["sessionsOverNames"];
+    // The word and whom it promises are held as one: a rule that came
+    // to name fewer, mended in this case alone, would leave the file
+    // saying `month` over them (round 000524, F2, F8, F16).
     assert_eq!(
-        serde_json::to_value(&collected).expect("the collection is JSON")["sessionsOver"],
+        named, "month",
+        "a collection that names the month's spenders didn't say so"
+    );
+    assert_eq!(
+        collected["sessionsOver"],
         serde_json::json!({
             // The hour before gave half of its four dollars as though it
             // were spent evenly, so the last hour is said as about.
@@ -115,6 +124,29 @@ fn a_session_that_spent_in_the_last_seven_days_and_not_this_month_is_still_named
         Some(("$7.00", "")),
         "a session that spent last month, in the last seven days, wasn't named with \
          its week and no month"
+    );
+}
+
+// A build before 15 December named only the last seven days' spenders,
+// in the same shape, and a reader can run beside an older watch: so the
+// collection says which sessions it names, for a reader to take one it
+// doesn't name as having spent nothing this month. A watch on hold
+// names none and says neither.
+#[test]
+fn the_collection_says_its_spans_name_the_months_spenders_and_a_hold_says_neither() {
+    let config = config();
+    let picture = Picture::read(&History::memory(), &config, NOW).expect("the picture reads");
+    let collected =
+        serde_json::to_value(collection(&picture, &[], &config)).expect("the collection is JSON");
+    assert_eq!(
+        collected["sessionsOverNames"], "month",
+        "a collection didn't say its spans name each of the month's spenders"
+    );
+    let held = serde_json::to_value(super::held(1, None)).expect("a hold is JSON");
+    assert_eq!(
+        (held.get("sessionsOverNames"), &held["sessionsOver"]),
+        (None, &serde_json::json!({})),
+        "a watch on hold, which read nothing, said whom its spans name"
     );
 }
 

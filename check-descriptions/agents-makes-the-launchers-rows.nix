@@ -163,7 +163,9 @@
   or one rent last listed or any at all where rent says nothing of which are rented,
   a stale list of none still ruling out his own, rent that says no moment it was
   sampled listing nothing, a machine's own page saying its
-  rent unread wherever Idle withholds over it, a
+  rent unread wherever Idle withholds over it, Machines' headline saying the
+  whole's rate unread where rent is held and is no reading of now, and the row of
+  a lent machine or one rent last listed saying its rate unread there too, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,
@@ -186,7 +188,9 @@
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, a
   refusal to let them start saying its cause in words for the foot, Starts
-  stepping in to it then and holding no act otherwise, Cells and Carried each read
+  stepping in to it then and holding no act otherwise, Carried saying its count as
+  from here and in its drawer that carries kept by another machine's node are not
+  counted, Cells and Carried each read
   only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and
@@ -237,7 +241,11 @@
   reach or has been up under a day, and summed on Footprint over those that say any,
   a network's and a machine's cells' spend summed by the hour, the week and the month
   and said as its today is, the month unread over a cell the watch's book doesn't
-  name, a cell's
+  name unless that book says it names the month's spenders, a heartbeat vouches
+  for the watch, and the cell runs on the watch's own machine and began fifteen
+  minutes ago or longer by its host's opening of it where a host holds it, a
+  machine's rent today and this month said as a floor unless spend-watch says
+  under a minute of that span went uncounted, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read

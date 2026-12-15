@@ -411,12 +411,16 @@ figures with the line back to its place, so each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
-other: one two devices share, one spelling another device's id or
-address, one opening with a hyphen, one holding a character a terminal
-drops or one past 32 cells is named by its address, or its id where
-another device answers there too (`views::naming`), so a line an agent
-runs whole reaches the device it was read beside. Each act is a
-leaf under it: `mode`, `heat`,
+other and draws as written: one two devices share in any case, one
+spelling another device's id or address, one opening with a hyphen,
+one holding a control, a character of no width or a blank but the
+space, or one past 32 cells quoted, is named by its id
+(`views::naming`), never a leased address, so a line an agent keeps and
+runs whole later reaches the device it was read beside. A combining
+mark counts as a character of no width, so a name in a script written
+with them (Thai, Hindi, an accent typed apart from its letter) is named
+by its id on both the command line and the page. Each act is a leaf
+under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
@@ -426,12 +430,16 @@ as Home's own setting words or a read, so no line typed before stops
 working; any other word after a name is one too many. Each control is
 declared
 rather than drawn by hand, `home::Control`: a choice with its words, a
-number with its least, most, step and unit, or keys pressed rather than
-set, which stand nowhere, and where each stands now, so the launcher
+number with its least, most, step and unit, keys pressed rather than
+set, which stand nowhere, or apps opened and closed, and where each
+stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
-or standby, as it says it while answering, and its volume, remote and
-input keys, each a word `press` takes. A set point's bounds are what
+or standby, as it says it while answering, its apps, and its volume,
+remote and input keys, each a word `press` takes. Its apps are those its
+screen's look found it owning to, named from `src/television/apps.txt`,
+with the one on its screen; none before it owned to one, since until
+then what the look holds is a cut-short sweep's asks. A set point's bounds are what
 net takes, 5 to 35°C, not yet the accessory's own.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -443,7 +451,12 @@ inside each control a row for each value, a set point's every half
 degree three degrees either side of where it stands; and inside a TV a
 row for each key its rows press, its volume up and down, play and
 pause, the rest of its remote waiting for a surface of the launcher's
-own, since a row moves the launcher's cursor, not the TV's. A value
+own, since a row moves the launcher's cursor, not the TV's. Inside its
+Apps row, which says what's on screen, or that it isn't answering, or
+that its apps aren't known yet, is a row for each app while it answers:
+Return asks `{ "ask": "home", "do": "open", "device", "app" }` by the
+app's id, run as `home devices ID apps open APP`, and the one on screen
+is chosen and offers `close` as its second act, never Return. A value
 says whose it is, its device and control, as its note, and a key its
 device alone, since no row of its control's stands to name. Each
 value's act asks `{ "ask": "home", "do": "set", "device", "control",
@@ -455,22 +468,25 @@ it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
 ID press KEY` or `wake`, through Home's own commands with no terminal, so
 the row does what the command does. One device's acts are made one at a
-time, in the order they came, and another device's don't wait on them. A
-TV's power set to standby presses its power key only while it says it's
-on, since the key turns it either way. What a done act changed is served
+time, each on the house as the act before it left it, and another
+device's don't wait on them. A TV's power set to standby presses its
+power key only while it says it's on, since the key turns it either way,
+and a TV that answered a power set is said to answer. What a done act
+changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
-after the write, kept over any round's reading taken before it, and a
-TV's power as set. Without that the launcher, which holds the row drawn
-as it will stand for five seconds, would put a change that worked back
-until the next minute's round. Each answers `done` or an error whose
-`said` the row shows, with why where there is one, coded by how it
-failed: `refused`, `bad-ask`, `no-device`, `unavailable`, `try-again`,
-`no-record` or `failed`. Every word is the launcher's, from the words
-file `net daemon --words` is handed (`launcher/words/home.json`);
-without one, or with one holding none of Home's things, it serves no rows
-and takes no act, so its socket is read-only. Its tests read net's slice
-of it, `tests/words.json`, which `the-daemons-test-the-launchers-words`
-holds to the launcher's own.
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, and given up once a round
+holds no thermostat there; and a TV's power as set. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each
+answers `done` or an error whose `said` the row shows, with why where
+there is one, coded by how it failed: `refused`, `bad-ask`, `no-device`,
+`unavailable`, `try-again`, `no-record` or `failed`. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one, or with one holding none of
+Home's things, it serves no rows and takes no act, so its socket is
+read-only. Its tests read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
 
 The socket lends the house's pairings to whatever reaches it. A session
 pi fences reaches it only where its fence binds `%t/daemons`, and the

@@ -185,7 +185,7 @@ fn a_window_that_ends_with_lines_unsaid_says_how_many_and_one_with_none_says_not
     assert!(first.contains(said), "the first was journalled: {first:?}");
     drop(served);
     let last = next(&heard).unwrap_or_default();
-    let said = "MESSAGE=this window ended with 3 lines unsaid, of shows it refused or \
+    let said = "MESSAGE=this window ended with 3 lines unsaid, of asks it refused or \
         callers it hung up on, each inside a minute of one like it that it said\n";
     assert!(last.starts_with(said), "as it ended it said {last:?}");
     let count = last.contains("\nPORTAL_ASKED_UNSAID=3\n");

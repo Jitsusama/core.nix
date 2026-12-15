@@ -14,6 +14,7 @@ in a browser, `home-site-reads-live`, for what only a browser shows.
 | `house.ts`        | the made-up house as the cases read it                     |
 | `home-reads-live-test.py` | the page live in Chromium beside a stand-in net, at two widths in both looks |
 | `house.json`      | the made-up house, record for record as net serves it, a TV's `apps` from its apps head on |
+| `app-ids.json`    | the app ids net takes and refuses, which net's own case reads too |
 
 The house in `house.json` is a thermostat heating, a TV on with an app on
 screen, an eero and a phone only on the network, told at one made-up moment

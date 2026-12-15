@@ -823,8 +823,19 @@ shut, a unit above an open one among them, and so is every unit where
 the file isn't sealed so, can't be read, or is anything but one object
 holding units under those three names, each once, and beside them at
 most what it says of other sources under `sources`, below: the table
-only opens, and has no way to say what is shut. It is read once, as the
-node starts, so a change to it holds from the node's next start.
+only opens, and has no way to say what is shut. It is read as the node
+starts and again each time its file is rewritten, as a watch of the
+folder it lies in tells, so a change to it holds with no restart; the
+node says `mycelium: FILE was rewritten, so its table of senses is
+taken again` where what it takes differs. A file of the Nix store
+isn't watched, since nothing rewrites it: a switched machine's table
+is one, and a change to it comes as a new path whose switch restarts
+the node. Where the folder can't
+be watched the node says once, as it starts, `mycelium: FILE is read
+only as the node starts, since its folder can't be watched: WHY`. A file
+rewritten in place, rather than written beside it and moved over it,
+can be read half written: it is then refused and shuts every unit
+until the change that finishes it is read.
 
 The node is named the table's file as `mycelium node --senses FILE`.
 It gathers what the cells of its own machine sense, a cell being a
@@ -994,7 +1005,17 @@ by their order is kept on and the other goes. So a session that says
 another cell's address, with the same want's id and sense, once that
 cell's session no longer stands, takes its records at their counts,
 read as they were; what it is shown is still judged at the read, and
-is what a new taking of that sense would show it. A record is read once
+is what a new taking of that sense would show it. A session whose
+presence names one other as `rolled_from`, the session its log rolled
+over from, keeps what that one was told: where the session named no
+longer stands, is listed as nothing but ended, and held what the new
+one holds where both say, each sense it had taken that the new one
+takes within a minute of its going, by the same cell's address, want's
+id and sense, comes back to the new one as one set aside does, and the
+log says once how many it kept. What the session named left goes to
+one session alone, and none of it rests, so a node started meanwhile
+takes each newly. No more than 256 sessions' records wait so, and past
+it those that went first are let go and their senses taken newly. A record is read once
 a read of its cell's own session has
 shown it and an ask of that session has come since by a count at or
 past the record's own, until it next moves: a reader asks for what
@@ -1270,8 +1291,8 @@ four times its longest list; and eight levels are all a unit's path
 holds. A table past any of them, naming a kind the node has none of,
 saying a name twice or holding anything else of a source isn't taken,
 and so shuts every unit, those of `changes` among them, as any other
-fault of the table does; the node says why once, as it starts. The
-table is read once and taken whole or not at all, so no earlier table
+fault of the table does; the node says why once each time it reads
+it. The table is taken whole or not at all, so no earlier table
 stands in its place. The bounds are on what is kept of it: the file is
 read whole before it is judged, as it was before it said a source,
 where it is a plain file of 16 MiB at most, and is refused as the
