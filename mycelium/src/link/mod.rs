@@ -5591,8 +5591,7 @@ impl<S: Store> End<S> {
         // The stubs told it are chosen anew at once, rather than at
         // the next change in presence: one of a machine it links now
         // ends there, and a machine it links no longer starts its
-        // hold, its sessions told once that is spent
-        // ([`stubs::Spared`]).
+        // hold, its sessions told once that is spent ([`stubs::Spared`]).
         // So are the sessions of the machines this one links itself,
         // told to the end that made this machine: those it says it
         // links too it hears of itself.
@@ -5624,6 +5623,7 @@ impl<S: Store> End<S> {
             );
             return false;
         };
+        facts::misread::told(&self.other, &self.here, &mut said);
         // A node too slow to answer its end has it say its machine as
         // the end measures it, which reads no maker: only a frame the
         // node answered, one that declares or says it declares

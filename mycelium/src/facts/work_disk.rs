@@ -86,16 +86,17 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// says no size and no free space as counts, or says them of no disk
 /// to fill ([`WorkDisk::whole`]): so a newer node's word costs its
 /// record only this, never the whole machine, and the log is told
-/// ([`super::known_here::unknown`]). A word that can't be read at
+/// ([`super::known_here::misshapen`]). A word that can't be read at
 /// all is none said too, where [`crate::heard::word`] reads it apart.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<WorkDisk>, D::Error> {
-    let said = crate::heard::word(said)?;
+    let said = crate::heard::misread::word("work_disk", said)?;
     let count = |key: &str| said.get(key).and_then(serde_json::Value::as_u64);
     let disk = count("size").zip(count("free")).and_then(WorkDisk::whole);
     if disk.is_none() {
-        super::known_here::unknown("a machine's work disk", &said, "reads as none said");
+        crate::heard::misread::lost("work_disk", &said);
+        super::known_here::misshapen("a machine's work disk", &said, "reads as none said");
     }
     Ok(disk)
 }

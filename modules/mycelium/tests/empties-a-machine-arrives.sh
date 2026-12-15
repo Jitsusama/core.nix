@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Holds empties/a-machine.sh to what it makes of an arrival's file
+# that says the arrival is under way, which the landing machine writes
+# as an arrival starts: no word of how it ended. A session whose file
+# says so is waited for an hour from its asking, one whose file then
+# says it didn't come whole is waited for no longer, and a session
+# that stands where it went is held to the file its arrival ends
+# with. How a session is moved is held in empties-a-machine.sh, and
+# what a carry brought in empties-a-machine-brings.sh.
+#
+# Usage: tests/empties-a-machine-arrives.sh EMPTIES [NODE [KIT]]
+#
+# NODE and KIT are as empties-a-machine-asks.sh takes them.
+set -euo pipefail
+
+# The kit may be handed in by its store path; shellcheck reads it from here.
+# shellcheck source=SCRIPTDIR/empties-a-machine-kit.sh
+. "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
+	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
+
+tab=$'\t'
+under="its arrival's file still says it is under way since"
+
+# Skiff alone on kestrel, its carry taken and its arrival under way.
+slow() {
+	fresh
+	one=$(session skiff kestrel Q-ONE)
+	other=$(session tern kestrel Q-TWO)
+	listing "$one" "$other"
+	touch "$WORK/carry-slow.Q-ONE"
+}
+
+# At the wait a mark counts, what the arrival does then (`does`, as
+# `lands` or `fails` laid it) is run.
+at_wait() {
+	cat >"$WORK/on-sleep" <<EOF
+waits=\$(wc -l <"\$WORK/sleeps")
+if ((waits < $1)); then
+	cp "\$WORK/on-sleep.ran" "\$WORK/on-sleep"
+else
+	bash "\$WORK/does"
+fi
+EOF
+}
+
+# What an arrival does as it ends whole: its file says so and its
+# session stands on osprey.
+lands() {
+	cat >"$WORK/does" <<'EOF'
+at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+jq -nc --arg at "$at" '{at: $at, whole: true, scratch: {laid: true, files: 1, bytes: 1}}' \
+	>"$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json"
+jq -c '.Ok.Sessions |= map(if .address == "skiff" then .machine = "osprey" else . end)' \
+	"$WORK/sessions" >"$WORK/sessions.next"
+mv "$WORK/sessions.next" "$WORK/sessions"
+EOF
+}
+
+# What one does as it ends not whole: its file says so, and no
+# session starts.
+fails() {
+	cat >"$WORK/does" <<'EOF'
+at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+jq -nc --arg at "$at" '{at: $at, whole: false}' \
+	>"$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json"
+EOF
+}
+
+waited() {
+	local waits
+	waits=$(wc -l <"$WORK/sleeps")
+	((waits == $1)) || fail "$2: it waited $waits times five seconds, not $1"
+}
+
+# An arrival under way is waited for past the bound the run was
+# given: the session stands on the landing machine only once its
+# arrival ended, and is moved then, with the next asked after it.
+case="an arrival under way past the bound"
+slow
+lands
+at_wait 6
+run --all --within 10
+ends 0 "$case"
+says "waits for skiff an hour from its asking at the most: $under 2" "$case"
+says "moved skiff to osprey in" "$case"
+ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "$case"
+said=$(grep -c "waits for skiff" "$WORK/out")
+((said == 1)) || fail "$case: it said it waits $said times, not once"
+
+# One that never ends is waited for an hour from its asking and no
+# longer: the run stops at 1 there, says it is still arriving, and
+# keeps its scratch as one that may be needed, all of it.
+case="an arrival under way for the hour"
+slow
+run --only skiff --within 10
+ends 1 "$case"
+waited 720 "$case"
+says "STOPS: skiff is still arriving on osprey after" "$case"
+says "s: $under 2" "$case"
+closes "; the list has it on kestrel" "$case"
+says "left: skiff (Q-ONE): asked at" "$case"
+closes "Z, still arriving on osprey" "$case"
+closes "still arriving on osprey)" "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
+rows=$(cut -f2-5 "$WORK/state/stayed-needed.tsv")
+[[ "$rows" == "kestrel${tab}skiff${tab}Q-ONE${tab}all of it" ]] ||
+	fail "$case: its file of what stayed holds «$rows»"
+
+# A bound longer than the hour is the bound.
+case="an arrival under way and a bound past the hour"
+slow
+run --only skiff --within 3610
+ends 1 "$case"
+waited 722 "$case"
+if grep -qF "waits for skiff" "$WORK/out"; then
+	fail "$case: it said it waits an hour, under a bound that is longer"
+fi
+
+# An arrival that ends not whole starts no session: the file that
+# says so is waited on no longer, at whichever look reads it.
+case="an arrival that ends not whole"
+slow
+fails
+at_wait 3
+run --all --within 600
+ends 1 "$case"
+waited 3 "$case"
+says "STOPS: skiff didn't come whole to osprey after" "$case"
+closes "s: its arrival's file says it didn't come whole; the list has it on kestrel" "$case"
+closes "Z, its arrival's file says it didn't come whole" "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
+
+# With no folder of arrivals named no file is read, so the bound the
+# run was given stands.
+case="an arrival under way and no folder of arrivals"
+slow
+ended=0
+bash "$empties" --from kestrel --to osprey --state "$WORK/state" --only skiff --within 10 \
+	>"$WORK/out" 2>"$WORK/err" || ended=$?
+ends 1 "$case"
+waited 2 "$case"
+says "STOPS: skiff isn't read on osprey alone after" "$case"
+
+# A session that stands where it went, its file still the one its
+# arrival started with, is not one that didn't come whole: the file
+# its arrival ended with may not have crossed, and is waited for.
+case="a last file that crosses late"
+fresh
+one=$(session skiff kestrel Q-ONE)
+listing "$one"
+echo arriving >"$WORK/arrival.Q-ONE"
+lands
+at_wait 3
+run --all
+ends 0 "$case"
+waited 3 "$case"
+closes "s; its arrival's file: whole" "$case"
+
+# One that never crosses stops the run at 1 after a minute, said as
+# still under way and not as an arrival that failed.
+case="a last file that never crosses"
+fresh
+one=$(session skiff kestrel Q-ONE)
+listing "$one"
+echo arriving >"$WORK/arrival.Q-ONE"
+run --all
+ends 1 "$case"
+waited 13 "$case"
+says "STOPS: skiff stands on osprey after" "$case"
+says "s, and $under 2" "$case"
+if grep -qF "didn't come whole" "$WORK/out"; then
+	fail "$case: an arrival under way was said not to have come whole"
+fi
+# What came of its scratch was never said, so it is kept as one that
+# may be needed, all of it, with where the session stands as its why.
+rows=$(cut -f2-5 "$WORK/state/stayed-needed.tsv" 2>/dev/null) || rows=""
+[[ "$rows" == "kestrel${tab}skiff${tab}Q-ONE${tab}all of it" ]] ||
+	fail "$case: its file of what stayed holds «$rows»"
+rows=$(cut -f6 "$WORK/state/stayed-needed.tsv")
+[[ "$rows" == "stayed: on osprey, $under 2"* ]] ||
+	fail "$case: the why it kept is «$rows»"
+closes "kestrel is not to be released: all of 1 session's scratch stayed there, of skiff" "$case"
+
+echo "empties-a-machine-arrives: every case held"

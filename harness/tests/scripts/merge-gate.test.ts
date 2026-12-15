@@ -51,14 +51,17 @@ import {
 	judgedOnMain,
 	KEPT_TEST,
 	keptTest,
+	LISTLESS_RULES,
 	LONG_LIST,
 	LOOSE,
 	OLD,
 	PINNED,
 	packageJson,
 	SKIP_LIST,
+	STRICT,
 	SUPPRESSION_LIST,
 	suppressionList,
+	TSCONFIG,
 	tooled,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
@@ -2631,6 +2634,73 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.said).not.toContain("test file(s)");
 	});
 
+	// The type check passes whatever its settings let through, so a head
+	// that loosens them passes it: on 15 December one that turned
+	// noUncheckedIndexedAccess off passed every gate.
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it, over both files it reads. `strict` is the flag turned here
+	// since it is the one the settings will never drop.
+	it.each([
+		[
+			"turns a flag of the type check off",
+			{ "tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false') },
+			"compilerOptions.strict is no longer true",
+		],
+		[
+			"has the type check run something else",
+			{ "package.json": packageJson(PINNED, "true") },
+			"typecheck",
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		const checkout = await harness();
+		const sha = await change(checkout, files);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).toContain("main's count rules refuse");
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	// The rule is the head's to rewrite, and main's copy is the judge: a
+	// head that loosens the rule and the setting together is the one the
+	// rule exists for.
+	it("refuses a flag turned off by a head that rewrites the rule to allow it", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false'),
+			[`${CODE_RULES}/the-type-check-stays-strict.test.ts`]:
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("compilerOptions.strict is no longer true");
+		expect(answered.said).toContain(
+			"main's copy of each rule is the judge, whatever the head made of its own",
+		);
+	});
+
+	it("lets a change through that turns a further flag of the type check on", async () => {
+		const checkout = await harness();
+		expect(
+			TSCONFIG,
+			"the settings hold this flag now: turn on another here",
+		).not.toContain("exactOptionalPropertyTypes");
+		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(
+				STRICT,
+				`${STRICT},\n\t\t"exactOptionalPropertyTypes": true`,
+			),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+	});
+
 	// A rule the gate's list leaves out runs only under a whole pnpm test,
 	// as the first two did until 23 November.
 	it("names each count rule this fixture holds in its own list", () => {
@@ -2638,8 +2708,10 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		for (const rule of COUNT_RULES.filter((file) =>
 			file.endsWith(".test.ts"),
 		)) {
+			// With its list after it, or alone where it holds settings.
+			const close = LISTLESS_RULES.includes(rule) ? '"' : " ";
 			expect(script, `the gate's rules should name ${rule}`).toContain(
-				`"$code/${rule} `,
+				`"$code/${rule}${close}`,
 			);
 		}
 	});
@@ -2656,6 +2728,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		)) {
 			const text = readFileSync(join(ROOT, CODE_RULES, rule), "utf8");
 			const own = /timeout: ([\d_]+)/.exec(text)?.[1]?.replaceAll("_", "");
+			// A rule that holds settings walks no tree, and sets no limit.
+			if (own === undefined && LISTLESS_RULES.includes(rule)) continue;
 			expect(
 				Number(own),
 				`${rule}'s own limit should be at least the gate's ${gates} ms`,

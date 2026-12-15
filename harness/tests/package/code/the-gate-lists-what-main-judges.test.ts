@@ -98,14 +98,21 @@ function array(text: string, name: string): string[] {
 		.filter((word) => word !== "");
 }
 
-/** The rules merge-gate.sh swaps for main's, each with its list. */
+/**
+ * The rules merge-gate.sh swaps for main's, each with its list, and
+ * those of them that hold settings and so have none.
+ */
 function counted(): string[] {
 	const gate = script("merge-gate.sh");
 	const code = /^code=(\S+)$/m.exec(gate)?.[1];
 	if (code === undefined) throw new Error("merge-gate.sh names no code=");
-	return [
+	const listed = [
 		...gate.matchAll(/^ {2}"\$code\/(\S+) \$code\/(\S+) \w+"$/gm),
 	].flatMap((found) => [`${code}/${found[1]}`, `${code}/${found[2]}`]);
+	return [
+		...array(gate, "settled").map((word) => word.replace("$code", code)),
+		...listed,
+	];
 }
 
 /**
@@ -199,9 +206,9 @@ describe("the list of what main's gate reads of main", () => {
 	});
 
 	it("names every rule, list and helper merge-gate.sh takes from main", () => {
-		const rules = array(script("merge-gate.sh"), "rules").filter((word) =>
-			word.startsWith("$code/"),
-		);
+		const rules = ["rules", "settled"]
+			.flatMap((name) => array(script("merge-gate.sh"), name))
+			.filter((word) => word.startsWith("$code/"));
 		expect(rules.length, "merge-gate.sh's rules").toBeGreaterThan(3);
 		expect(counted().length, "each rule and list, read").toBe(rules.length);
 

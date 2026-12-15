@@ -45,7 +45,18 @@ folder. All but `advisor`, `convention-context` and
   `codemode-workflow`,
   `mesh-workflow`, `priority-workflow`, `stray-output-workflow`,
   `model-retry-workflow`, `crash-record-workflow`,
-  `secret-run-workflow`, `pineapple-workflow`.
+  `secret-run-workflow`, `pineapple-workflow`, `firings-workflow`.
+
+  `firings-workflow` counts how often a mechanism fired beside the
+  times its condition held, in one file for the machine, and says
+  once when a day's holdings met no firing; the cache warmer and the
+  compaction classifier are counted so far. In ten days of one cloud machine's
+  sessions neither cache warmer kept an idle session's cache, and
+  nothing showed an act that never happened: 2,039 wakes each wrote
+  their whole conversation to the cache again. It adds no tool, no
+  prompt text, no session entry, no message and no model call: it
+  listens to pi's events, sets one timer a rest and asks idle
+  warming's status on the bus.
 
   `crash-record-workflow` has a pi that an uncaught error ends write
   the error and its stack to its session's log and the system's log

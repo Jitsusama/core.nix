@@ -12,13 +12,19 @@ pub const MOST_TALKED: usize = 256;
 /// ([`super::Machine::talked`]): each count that is a number of none
 /// or more, under a name a cell's address could be in capitals, the
 /// first [`MOST_TALKED`] by name. Anything else costs its record only
-/// this, never the whole machine.
+/// this, never the whole machine, and the key is noted where a word
+/// that says some talk reads as none.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
-    let serde_json::Value::Object(said) = crate::heard::word(said)? else {
-        return Ok(None);
+    let said = match crate::heard::misread::word("talked", said)? {
+        serde_json::Value::Object(said) => said,
+        other => {
+            crate::heard::misread::lost("talked", &other);
+            return Ok(None);
+        }
     };
+    let said_some = !said.is_empty();
     let named = |name: &str| {
         crate::forage::is_address(name) && !name.bytes().any(|byte| byte.is_ascii_lowercase())
     };
@@ -32,6 +38,9 @@ pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     // By name, whatever order the word came in.
     while talked.len() > MOST_TALKED {
         talked.pop_last();
+    }
+    if said_some && talked.is_empty() {
+        crate::heard::misread::note("talked");
     }
     Ok(Some(talked).filter(|talked| !talked.is_empty()))
 }

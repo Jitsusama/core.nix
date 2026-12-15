@@ -1931,7 +1931,8 @@ with no link between them both act. One that names no instant is
 read as none said, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
-out of what it reads, and a list in any other shape is read as
+out of what it reads, and a word that is no list, or a list holding
+one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
@@ -3140,13 +3141,19 @@ A record says what its machine declares again, each name and each
 probe of a kind the node doesn't know as it was said, so such a word
 said again fails a reader that takes an answer with the library's own
 reader of a value, or lies too deep for any reader of the answer,
-and costs that reader every machine the answer holds. What it loses
-a machine that says such a word: it reads as a silence does, so what
-it last declared stands for 10 minutes; past them no carry lands on
-it, since its `carry_takes` is gone, what it refuses or would rather
-not take lapses, so work may be placed on one that said never, and
-it reads as no worker. Nothing tells any log of it yet: such a
-machine is seen only as one that declares nothing. A `declared` in
+and costs that reader every machine the answer holds. What it costs
+a machine that says such a word, where a node hears it over a link:
+it reads as a silence does, so what it last declared stands for 10
+minutes; past them no carry lands on it, since its `carry_takes` is
+gone, what it refuses or would rather not take lapses, so work may
+be placed on one that said never, one that said it is kept may be
+named to go, what it said it costs and how many sessions it takes
+at the most are unknown, and it reads as no worker. Where the end of
+the machine's own link reads the word off its node's answer, that
+end says `declares_nothing: true`, so nothing stands for 10 minutes
+and all of that holds at once, and that end tells no log of it.
+The log of a node that hears the word itself over a link is told,
+as of any key read so (below). A `declared` in
 any other shape the node doesn't read costs its record where it is
 first heard, so no node says it again.
 
@@ -3165,7 +3172,41 @@ library's own reader of a value fails on an object that opens with
 that name. A network left out is unknown, never one that didn't
 answer. A word that is no object, or that holds a word past reading,
 is none said. Neither costs the record anything else, and the node's
-log is told, of a word that is no object by its shape alone.
+log is told, of a word that is no object by its shape alone and of
+what is left out by which of these it was: a network under that
+name, one named in more than 64 bytes, one with no `true` or
+`false`, or more than 64.
+
+Where a node hears a machine's record over a link and reads a key of
+it as none said, or without a part of it, the end of that link tells
+its log: one line of a machine in 10 minutes, naming the machine as
+its link knows it, the machine that reads, and each such key since
+its last line, and never a word the machine said. The keys are
+`accelerators`, `attended`,
+`beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
+`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `reached`,
+`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`updated` and `work_disk`: each where its word says something and
+is in a shape the node doesn't read or is past reading;
+`accelerators` and `reached` where a part is left out too,
+`declared` where a rule of its `needs_in` or `prefers_in` is, and
+`talked` where it names some talk and no count of it is read. A key
+said as `null` says nothing and is named in no machine's line;
+`reached`, `stops_and_starts` and `work_disk` said so are still told
+of by their shape. The line ends on what to do: update whichever of
+the two machines holds the older build. 64 machines are told of at
+once, and one more is told nothing of until one of those has had no
+line for 10 minutes. The end of a link the node dialled tells the
+node's own log, by one list for the whole node. The end of a link
+that came in is a process of its own: its line goes to the log of
+the machine that dialled it, behind `link to` and the name of the
+machine that reads, and its list is that link's alone, so a machine
+is told of
+once as each link is made and once in 10 minutes after. The keys
+ride a record in memory alone: no record says them, and a record
+read anywhere else, as by a program that asks its node or by the
+end of a machine's own link as it reads its node's answer, tells no
+log.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
@@ -3633,17 +3674,25 @@ latest, among kits that say nothing of when they were made;
 one naming no kit after every one that does and a refused kit last;
 then one not `cordoned`; then the most headroom, then by name. Work
 needing `"cloud"` weighs every machine's kit, so it goes to the
-newest kit's machines alone, spreading only among them. A start that
+newest kit's machines alone, spreading only among them. A kit counts
+only of a machine with space: one in the first tier with a quarter of
+its processors and of its memory spare, and fewer than four starts
+this node placed there that its record doesn't yet show. A machine
+without is weighed as one naming no kit, a refused kit last still,
+so an older kit's machine with space goes before it, and where none
+has space the most headroom decides. A start that
 needs none weighs a kit among the worker machines this node holds for
 agents that declare `costs_money`, whose kit says which image each was
 made from, so it lands on no image left behind while a worker machine of
 a newer one, ranked alike with it and meeting the same preferences,
 qualifies: the tier and the preferences are weighed before the kit. A
 kit that one worker machine alone carries, heard last, takes each such
-start that machine has room for. A
-machine that is no such worker machine is weighed as the newest of those
+start while that machine has space. A
+machine that is no such worker machine, with space itself, is weighed
+as the newest of the kits so weighed of those
 that qualify, are ranked alike with it and meet the same
-preferences, so it stands among them as it stood among all. A run that
+preferences, so it stands among them as it stood among all; without
+space it is weighed as one naming no kit. A run that
 needs no `"cloud"` weighs no kit and goes where the most room is. The
 node keeps when it first heard each kit in `kits.tsv` beside
 `runs.jsonl`, a line of a time and a path each, up to 1024 kits, so a
@@ -4030,10 +4079,17 @@ the asking node's machine alone, as a sprout's is (below). A start
 that machine runs within its strict fence's launcher is refused so
 too, strict or not, and whether or not its tree is cut, since that
 fence won't let a command write home, and so is one there that names
-no folder, or names home itself, as `tern would begin this
-start at home, which its strict fence won't let it write, so the start
-must name the folder of the work it's for`; one where pi fences itself
-begins in its home as ever. `strict` is false where it
+no folder, or names home itself, as `` tern would begin this start
+at home, which its strict fence won't let it write, so the start
+must name the folder of the work it's for: `mycelium start --folder
+DIR -- COMMAND` ``; one where pi fences itself begins in its home as
+ever. The node that asked reads that refusal by how it opens, up to
+the colon, as nothing begun there, so it reads one that ends before
+the colon the same, as a node of an older kit says it. Known wrong:
+a node of an older kit reads only those shorter words so, and takes
+the longer ones as a start that may have begun: it tells its asker
+the refusal where it would have placed the start again, and counts a
+carry's start as sent. `strict` is false where it
 isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself

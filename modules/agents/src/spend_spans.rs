@@ -11,8 +11,11 @@
 //! they didn't, the mark of a figure unread where it read none, and
 //! nothing while the screen is shared, the row keeping its place.
 //!
-//! A cell the watch's book doesn't name spent nothing this hour or this
-//! week, but of the month that holds only of a book that says it names
+//! Unknown is never said as nothing (B3QV1X's ruling, 2026-12-15): a
+//! sum over cells the watch has read only some of is a floor, and one
+//! over none read is unread, with a drawer that says why. A cell the
+//! watch's book doesn't name is read as having spent nothing only of
+//! a book that says it names
 //! the month's spenders (`sessionsOverNames`, which a watch from before
 //! 15 December doesn't write, and whose book named only the last seven
 //! days'), and then only of a cell whose log the watch has surely read:
@@ -21,39 +24,59 @@
 //! the watch still runs. That rule is `cell_spend.rs`'s `quiet`, which a
 //! cell's own page reads too, so a cell a sum counts as nothing says
 //! none there. A
-//! month over any other unnamed cell is unread: a sum short of a cell
-//! is never said as the whole. The watch names the machines whose
+//! sum over any other unnamed cell is short of it: a sum short of a cell
+//! is never said as the whole. Today's sum on a page's AI Spend is
+//! summed here too (`summed`), by the one rule. The watch names the machines whose
 //! logs it looks at (`machinesRead`), which says where it looks and
 //! not that a brought log had arrived, so a cell elsewhere that it
-//! doesn't name leaves the month unread.
+//! doesn't name leaves each sum short of it.
 
 use std::collections::HashSet;
 
 use ready_rows::money::{dollars, maybe_about};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::cell_spend;
-use crate::page::{Row, figure};
+use crate::cell_spend::{self, Untrusted};
+use crate::page::{self, Row};
 use crate::ready;
 use crate::realm::Realm;
+use crate::spoken::Spoken;
 use crate::survey::{Cell, SpendSeen, Survey};
 use crate::surveyed;
 
 /// Spend-watch's book of spans, and the cells it is trusted to have
-/// left out for having spent nothing this month.
+/// left out for having spent nothing.
 pub struct Book<'a> {
     /// The collection, none while the screen is shared.
     spend: Option<&'a Value>,
     /// Those cells, by pi's id for each.
     quiet: HashSet<&'a str>,
+    /// Why it is trusted of none, where it is of none: the cause of a
+    /// cell it leaves out being unread on its watch's own machine.
+    untrusted: Option<Untrusted>,
+    /// The machine its watch runs on, where the node names one: a cell
+    /// it leaves out elsewhere is unread whatever the book earns.
+    here: Option<&'a str>,
 }
 
 impl<'a> Book<'a> {
-    /// The book in `spend` with no cell trusted to have spent nothing.
+    /// The book in `spend` with no cell trusted to have spent nothing,
+    /// and no cause said of that.
     #[must_use]
     pub fn bare(spend: Option<&'a Value>) -> Self {
-        let quiet = HashSet::new();
-        Self { spend, quiet }
+        Self::trusting(spend, HashSet::new())
+    }
+
+    /// The book in `spend` trusted to have left `quiet` out for having
+    /// spent nothing.
+    #[must_use]
+    pub fn trusting(spend: Option<&'a Value>, quiet: HashSet<&'a str>) -> Self {
+        Self {
+            spend,
+            quiet,
+            untrusted: None,
+            here: None,
+        }
     }
 
     /// The book in `spend` for `realm`, trusted of the cells a cell's
@@ -61,8 +84,99 @@ impl<'a> Book<'a> {
     /// `quiet`), which is of none where the collection earns no trust.
     #[must_use]
     pub fn of(realm: &Realm<'a>, spend: Option<&'a Value>) -> Self {
-        let quiet = cell_spend::quiet(realm);
-        Self { spend, quiet }
+        let here = realm.inputs.measured.here();
+        Self {
+            untrusted: cell_spend::untrusted(realm),
+            here: here.and_then(|machine| machine["name"].as_str()),
+            ..Self::trusting(spend, cell_spend::quiet(realm))
+        }
+    }
+}
+
+#[cfg(test)]
+impl<'a> Book<'a> {
+    /// A book that names none of `cells` and is trusted to have left
+    /// each out, `nothing` being a collection whose cut by session is
+    /// empty: a case's page whose cells are all read and spent nothing.
+    pub(crate) fn unspent(nothing: &'a Value, cells: &[Cell<'a>]) -> Self {
+        Self::trusting(
+            Some(nothing),
+            cells.iter().map(|cell| cell.session).collect(),
+        )
+    }
+}
+
+/// What a page's cells spent together over a span, as far as the book
+/// says: unknown is never said as nothing (B3QV1X's ruling, 2026-12-15).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sum {
+    /// What the cells the book says a figure of spent together.
+    spent: f64,
+    /// Whether any of that is an estimate.
+    about: bool,
+    /// How many of the cells the book says a figure of, or is trusted
+    /// to have left out for having spent nothing.
+    read: usize,
+    /// How many cells there are.
+    of: usize,
+    /// Why the book is trusted of none, where a cell it leaves out is
+    /// unread on its watch's own machine.
+    cause: Option<Untrusted>,
+    /// Whether a cell it leaves out is unread on another machine.
+    elsewhere: bool,
+}
+
+impl Sum {
+    /// Whether it is over every cell.
+    #[must_use]
+    pub fn whole(&self) -> bool {
+        self.read == self.of
+    }
+
+    /// The amount, where there is one to say: the whole's as the book
+    /// says it, and a floor, "$95+", where it is short of a cell. A
+    /// floor of nothing is no amount.
+    #[must_use]
+    pub fn amount(&self) -> Option<String> {
+        let amount = (self.spent >= 0.005).then(|| maybe_about(dollars(self.spent), self.about))?;
+        Some(if self.whole() {
+            amount
+        } else {
+            format!("{amount}+")
+        })
+    }
+
+    /// What it says: its amount; none where every cell is read and
+    /// none spent; and the mark of a figure unread where it is short of
+    /// a cell with no amount to say as a floor.
+    #[must_use]
+    pub fn said(&self, spoken: &Spoken) -> String {
+        match self.amount() {
+            Some(amount) => amount,
+            None if self.whole() => spoken.word("agents/none"),
+            None => spoken.unread(),
+        }
+    }
+
+    /// Why it is short of a cell, where it is: how many of the cells
+    /// the watch has read; why its book is trusted of none, where it
+    /// leaves a cell on its own machine out; and that it vouches for
+    /// no cell elsewhere, where it leaves one there out. A cell it
+    /// names with no figure over the span is counted and has no cause
+    /// here to say.
+    #[must_use]
+    pub fn why(&self, spoken: &Spoken) -> Option<String> {
+        if self.whole() {
+            return None;
+        }
+        let (read, count) = (self.read.to_string(), self.of.to_string());
+        let short = spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]);
+        let cause = self.cause.map(|cause| spoken.word(cause));
+        let elsewhere = self
+            .elsewhere
+            .then(|| spoken.word("agents:spend/elsewhere"));
+        let causes = [cause, elsewhere].map(Option::unwrap_or_default);
+        Some(Spoken::dotted(&[&[short], &causes[..]].concat()))
     }
 }
 
@@ -70,25 +184,44 @@ impl<'a> Book<'a> {
 /// row and its name in the vocabulary end with.
 pub const SPANS: [&str; 3] = ["hour", "week", "month"];
 
-/// The one span a cell the book doesn't name may leave unsaid.
-const MONTH: &str = "month";
-
-/// What `cells` spent together over `span`, and whether any of it is an
-/// estimate; none where that can't be said: no book is held, or it is
-/// the month's and the book neither names one of them nor is trusted
-/// to have left it out.
-fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<(f64, bool)> {
-    let spans = book.spend?.get("sessionsOver")?;
-    let known = |cell: &&Cell| spans[cell.session].is_object() || book.quiet.contains(cell.session);
-    if span == MONTH && !cells.iter().all(known) {
-        return None;
+/// What `cells` spent together over `span`, one of the book's names
+/// for a span, `today` among them; none where no book of spans is
+/// held. A cell is read where the book says a figure of it over the
+/// span, or names it in neither book and is trusted to have left it
+/// out, which is what its own page reads as none (`cell_spend.rs`).
+#[must_use]
+pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
+    let watch = book
+        .spend
+        .filter(|watch| watch.get("sessionsOver").is_some())?;
+    let mut sum = Sum {
+        spent: 0.0,
+        about: false,
+        read: 0,
+        of: cells.len(),
+        cause: None,
+        elsewhere: false,
+    };
+    for cell in cells {
+        let quiet =
+            || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
+        // A figure under nothing is none the watch counted.
+        let figure = surveyed::spent_over(book.spend, cell.session, span);
+        if let Some((spent, estimated)) = figure.filter(|(spent, _)| *spent >= 0.0) {
+            sum.spent += spent;
+            sum.about |= estimated;
+            sum.read += 1;
+        } else if quiet() {
+            sum.read += 1;
+        } else if cell_spend::unnamed(watch, cell.session) {
+            match book.here {
+                Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
+                Some(_) => sum.elsewhere = true,
+                None => {}
+            }
+        }
     }
-    let each = cells
-        .iter()
-        .filter_map(|cell| surveyed::spent_over(book.spend, cell.session, span));
-    Some(each.fold((0.0, false), |(sum, about), (spent, estimated)| {
-        (sum + spent, about || estimated)
-    }))
+    Some(sum)
 }
 
 /// The three figures under AI Spend on the page at `place`, of the
@@ -101,21 +234,31 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
     let row = |span: &&str| {
         let id = format!("spend:{span}");
         let name = spoken.name(&format!("agents:{id}"));
+        let unread = || (spoken.unread(), Some(spoken.word("agents:spend/noReading")));
         let said = match (seen, summed(&survey.spans, cells, span)) {
             (SpendSeen::Hidden, _) => None,
-            (SpendSeen::Unread, _) | (SpendSeen::Read, None) => Some(spoken.unread()),
-            (SpendSeen::Read, Some((sum, about))) if sum >= 0.005 => {
-                Some(maybe_about(dollars(sum), about))
-            }
-            (SpendSeen::Read, Some(_)) => Some(spoken.word("agents/none")),
+            // A page of no cells spent none, whatever was read, as its
+            // own AI Spend says.
+            (SpendSeen::Read, None) if cells.is_empty() => Some((spoken.word("agents/none"), None)),
+            (SpendSeen::Unread, _) | (SpendSeen::Read, None) => Some(unread()),
+            (SpendSeen::Read, Some(sum)) => Some((sum.said(spoken), sum.why(spoken))),
         };
-        let row = match said {
-            Some(said) => figure(place, &id, &name, &said),
-            None => Row::new(place, &id, "figure", &name)
-                .side(Vec::new())
-                .acts(Vec::new()),
+        let Some((said, why)) = said else {
+            let bare = Row::new(place, &id, "figure", &name);
+            return bare.side(Vec::new()).acts(Vec::new()).under(&parent);
         };
-        row.under(&parent)
+        // A figure short of a cell is else a dead end: its drawer says
+        // what stands between it and the whole.
+        let mut acts = vec![json!({"key": "verb:copy", "copy": said})];
+        let drawer = why.map(|why| {
+            acts.push(page::peek());
+            json!({"title": name, "facts": [{"name": name, "said": why}]})
+        });
+        Row::new(place, &id, "figure", &name)
+            .side(vec![page::said(&said)])
+            .acts(acts)
+            .with_some("drawer", drawer)
+            .under(&parent)
     };
     SPANS.iter().map(row).collect()
 }
@@ -216,6 +359,7 @@ mod tests {
         let host = own(600 * minute)["owner"].clone();
         let hosted = |ago: i64| json!({"owner": host, "hosted": {"openedAt": now - ago}});
         let (unread, lamps) = (json!([{"said": "\u{2026}"}]), json!([{"said": "$95"}]));
+        let floor = json!([{"said": "$95+"}]);
         // The contract's watch says its last whole read began a minute
         // and a half before now.
         let read = 90_000;
@@ -265,7 +409,11 @@ mod tests {
                 months("month", true, &own(-60 * minute)),
             ),
         ] {
-            assert_eq!(said, [unread.clone(), unread.clone()], "{why}");
+            assert_eq!(
+                said,
+                [floor.clone(), unread.clone()],
+                "{why}: the month is a floor, LAMP01's alone, on the watch's own machine"
+            );
         }
     }
 
@@ -296,14 +444,201 @@ mod tests {
             Value::Null,
         ]
         .map(month);
-        let unread = "\u{2026}";
+        let floor = "$95+";
         assert_eq!(
             said,
-            ["$95", "$95", unread, unread, unread, unread, unread],
+            ["$95", "$95", floor, floor, floor, floor, floor],
             "a read begun now or a quarter hour ago is trusted of cells begun an hour ago; \
              one a second older, one a second ahead of now, one that is no instant, a \
              count of milliseconds where text is meant and none at all are trusted of \
-             nothing"
+             nothing, and the month is a floor"
+        );
+    }
+
+    /// What a case changes of the contract's realm.
+    type Change = fn(&mut Value);
+
+    /// A case of Month's drawer: what it is, its change, whether a
+    /// heartbeat vouches, the machine whose page it is, and what the
+    /// drawer's fact says, null where there is no drawer.
+    type Short = (&'static str, Change, bool, &'static str, Value);
+
+    /// Holds each of `cases` to what Month's drawer says on its page,
+    /// where the cells the book leaves out on harbour began an hour ago.
+    fn holds(cases: Vec<Short>) {
+        for (case, change, vouched, machine, said) in cases {
+            let mut inputs = contract::inputs_but(|realm| {
+                for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+                    let began = contract::now_ms() - 3_600_000;
+                    realm["session"][id]["presence"]["owner"]["startedAt"] = json!(began);
+                }
+                change(realm);
+            });
+            if vouched {
+                contract::vouching(&mut inputs);
+            }
+            let place = format!("machine/{machine}");
+            let made = contract::made_of(&inputs, &place, &[]);
+            let row = &made[&format!("row:{place}:spend:month")]["row"];
+            let acts = row["acts"].as_array().map_or(0, Vec::len);
+            let peeks = if said.is_null() { 1 } else { 2 };
+            assert_eq!(
+                (&row["drawer"]["facts"][0]["said"], acts),
+                (&said, peeks),
+                "{case}: Month's drawer on {machine}'s page, and Peek beside Copy only \
+                 where it has one"
+            );
+        }
+    }
+
+    // A figure short of a cell was a dead end: a mark, or a floor, with
+    // nothing to say what stood between it and the whole.
+    #[test]
+    fn a_span_short_of_a_cell_on_the_watchs_machine_says_why_its_book_is_untrusted() {
+        holds(vec![
+            ("every cell read", |_| {}, true, "harbour", Value::Null),
+            (
+                "a watch no heartbeat vouches for",
+                |_| {},
+                false,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
+                     still runs"
+                ),
+            ),
+            (
+                "a book that names the week's spenders",
+                |realm| realm["spend"]["sessionsOverNames"] = json!("week"),
+                true,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its book doesn't \
+                     say it names the month's spenders"
+                ),
+            ),
+            (
+                "a watch that says no whole read",
+                |realm| realm["spend"]["logsReadAt"] = Value::Null,
+                true,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} it says no read \
+                     of every log yet"
+                ),
+            ),
+            (
+                "a whole read an hour old",
+                |realm| realm["spend"]["logsReadAt"] = json!("2026-12-14T11:00:00Z"),
+                true,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its last read \
+                     of every log isn't of the last 15 minutes"
+                ),
+            ),
+        ]);
+    }
+
+    // The README promises the first cause that holds, and a cause only
+    // of a cell the trust is about.
+    #[test]
+    fn the_first_cause_is_said_and_none_of_a_cell_the_book_names() {
+        holds(vec![
+            (
+                "no heartbeat and a book of the week's: the heartbeat is said first",
+                |realm| realm["spend"]["sessionsOverNames"] = json!("week"),
+                false,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
+                     still runs"
+                ),
+            ),
+            (
+                "a book of the week's and no whole read: the book is said first",
+                |realm| {
+                    realm["spend"]["sessionsOverNames"] = json!("week");
+                    realm["spend"]["logsReadAt"] = Value::Null;
+                },
+                true,
+                "harbour",
+                json!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its book doesn't \
+                     say it names the month's spenders"
+                ),
+            ),
+            (
+                "a span the book leaves out of a cell it names, which no trust is about",
+                |realm| realm["spend"]["sessionsOver"]["s-tide01"]["month"] = Value::Null,
+                false,
+                "heron",
+                json!("of the cells here, the spend watch has read 2 of 3"),
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_cell_unread_elsewhere_or_begun_since_the_read_says_so_and_no_book_says_that() {
+        holds(vec![
+            (
+                "a cell begun since the read under a book that is trusted",
+                |realm| {
+                    let began = contract::now_ms() - 60_000;
+                    realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(began);
+                },
+                true,
+                "harbour",
+                json!("of the cells here, the spend watch has read 4 of 5"),
+            ),
+            (
+                "a cell elsewhere, which is unread whatever the book earns",
+                |_| {},
+                false,
+                "dory",
+                json!(
+                    "of the cells here, the spend watch has read 0 of 1 \u{b7} it vouches only \
+                     for cells on its own machine"
+                ),
+            ),
+            (
+                "no collection held",
+                |realm| realm["spend"] = Value::Null,
+                true,
+                "harbour",
+                json!("the spend watch has no reading now"),
+            ),
+        ]);
+    }
+
+    #[test]
+    fn the_trust_reads_a_cell_over_every_span_and_today() {
+        // The trust reads a cell over every span, not the month alone.
+        let spans = |vouched: bool| {
+            let mut inputs = contract::inputs_but(|realm| {
+                for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+                    let began = contract::now_ms() - 3_600_000;
+                    realm["session"][id]["presence"]["owner"]["startedAt"] = json!(began);
+                }
+            });
+            if vouched {
+                contract::vouching(&mut inputs);
+            }
+            let made =
+                contract::made_of(&inputs, "machine/harbour", &["row:machine/harbour:spend"]);
+            let said = |id: &str| {
+                made[&format!("row:machine/harbour:{id}")]["row"]["side"][0]["said"].clone()
+            };
+            ["spend", "spend:hour", "spend:week", "spend:month"].map(said)
+        };
+        assert_eq!(
+            [spans(true), spans(false)],
+            [
+                ["its cells $4.50", "$0.90", "$31", "$95"],
+                ["its cells $4.50+", "$0.90+", "$31+", "$95+"]
+            ],
+            "harbour's today, hour, week and month are LAMP01's whole where the book is \
+             trusted to have left the rest out, and floors where it isn't"
         );
     }
 
@@ -326,8 +661,8 @@ mod tests {
         let made = contract::made_of(&inputs, "machine/harbour", &[]);
         assert_eq!(
             made["row:machine/harbour:spend:month"]["row"]["side"],
-            json!([{"said": "\u{2026}"}]),
-            "two cells that say no id leave the month unread, though each began an hour \
+            json!([{"said": "$95+"}]),
+            "two cells that say no id leave the month a floor, though each began an hour \
              ago on the watch's machine: nothing looks them up in the book"
         );
     }
@@ -348,9 +683,9 @@ mod tests {
         let made = contract::made_of(&inputs, "machine/harbour", &[]);
         assert_eq!(
             made["row:machine/harbour:spend:month"]["row"]["side"],
-            json!([{"said": "\u{2026}"}]),
+            json!([{"said": "$95+"}]),
             "VOID01's id is said by a cell on dory too, whose log the watch may not be \
-             brought, so harbour's month is unread"
+             brought, so harbour's month is a floor"
         );
     }
 
@@ -366,8 +701,9 @@ mod tests {
         };
         assert_eq!(
             said(&survey, SpendSeen::Unread),
-            all(json!([{"said": "\u{2026}"}]), 1),
-            "a collection that read no day says no amount, whatever it holds"
+            all(json!([{"said": "\u{2026}"}]), 2),
+            "a collection that read no day says no amount, whatever it holds, and its \
+             drawer says why"
         );
         assert_eq!(
             said(&survey, SpendSeen::Hidden),
@@ -380,7 +716,7 @@ mod tests {
         };
         assert_eq!(
             said(&unbooked, SpendSeen::Read),
-            all(json!([{"said": "\u{2026}"}]), 1),
+            all(json!([{"said": "\u{2026}"}]), 2),
             "with no book of spans held, no amount and no none is said"
         );
         let mut quiet = read.spend().clone();
@@ -398,18 +734,15 @@ mod tests {
         assert_eq!(
             said(&short, SpendSeen::Read),
             [
-                ("This Hour".to_owned(), json!([{"said": "$4.10"}]), 1),
-                ("Week".to_owned(), json!([{"said": "none"}]), 1),
-                ("Month".to_owned(), json!([{"said": "\u{2026}"}]), 1),
+                ("This Hour".to_owned(), json!([{"said": "$4.10+"}]), 2),
+                ("Week".to_owned(), json!([{"said": "\u{2026}"}]), 2),
+                ("Month".to_owned(), json!([{"said": "about $1,350+"}]), 2),
             ],
-            "a cell the book names nowhere spent nothing this hour or week, and leaves \
-             the month unread: what it spent before the book's week nothing says"
+            "a cell the book names nowhere is unread over every span: what the others \
+             spent is a floor, and under a cent of it is no floor to say"
         );
         let trusted = Survey {
-            spans: Book {
-                spend: Some(&unnamed),
-                quiet: HashSet::from(["s-nets01"]),
-            },
+            spans: Book::trusting(Some(&unnamed), HashSet::from(["s-nets01"])),
             ..read.survey()
         };
         assert_eq!(
@@ -424,12 +757,12 @@ mod tests {
         assert_eq!(
             said(&quieter, SpendSeen::Read),
             [
-                ("This Hour".to_owned(), json!([{"said": "$4.10"}]), 1),
+                ("This Hour".to_owned(), json!([{"said": "$4.10+"}]), 2),
                 ("Week".to_owned(), json!([{"said": "none"}]), 1),
                 ("Month".to_owned(), json!([{"said": "about $1,590"}]), 1),
             ],
-            "a cell with no such span adds nothing, under a cent is none, and one \
-             estimate makes the sum about"
+            "a span the book leaves out of a cell it names is that cell unread, under \
+             a cent over cells all read is none, and one estimate makes the sum about"
         );
     }
 }

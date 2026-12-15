@@ -28,3 +28,10 @@ over its limit; one this node's own carry has on its way is said as
 on its way, and not as ended; and one a look would have put to
 sleep, whose process went since with no park, is named as one that
 isn't running, which has ended.
+
+`settles.rs` holds when such a look says a session has ended: once
+the node's looks have read it as ended for ten minutes on end, so
+the first look that reads it so says no end of it; one read as held
+between begins the ten minutes again; a look of the machine before
+it is told to empty counts toward them; and they begin only once a
+carry of the node's own is on its way no more.

@@ -129,6 +129,8 @@ module:
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
   did not answer takes none back, and one said again moves only that.
+  A mark this build doesn't read is none kept, and the log is told
+  once, by the machine's name, which key its record was read without.
 - `holds_before.rs`: the holds a far session stood in before, and how
   bringing it back stands, as its end says them beside its presence.
   They are kept as the frame says them and never as the body does:
