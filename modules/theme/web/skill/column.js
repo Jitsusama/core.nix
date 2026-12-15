@@ -268,11 +268,27 @@
       : undefined;
   };
 
+  // What one line draws: words' own two ends, and the box of a frame
+  // that holds one line of words and no block, which is a button or a
+  // chip wherever it is set.
+  const bare = (element) => {
+    const held = [];
+    walk(element, false, held);
+    return held.length === 0;
+  };
+  const drawn = ({ element, kind, box }) => {
+    if (kind === "words" && element.localName !== "hr") {
+      return lineOf(element);
+    }
+    const chip = kind === "a frame" && bare(element) && lineOf(element) !== undefined;
+    return chip ? { left: box.left, right: box.left + box.width } : undefined;
+  };
+
   // What leaves a column, each in a line. Words set centred, a rule and
   // an ornament may sit narrower on the column's own axis: a line
-  // composed on the centre is no second edge. One line of words inside
-  // the column that begins on its left edge, ends on its right or sits
-  // on its axis is none either, whatever box it is set in. What is not
+  // composed on the centre is no second edge. One line inside the
+  // column that begins on its left edge, ends on its right or sits on
+  // its axis is none either, whatever box it is set in. What is not
   // words may run across the whole of what holds the column.
   const off = new Set();
   const judge = (found, column, { whole, where, cure }) => {
@@ -284,9 +300,10 @@
       (rule({ element }) || look(element).textAlign === "center") &&
       box.left >= column.left - slack &&
       near(box.left + box.width / 2, column.left + column.width / 2);
-    const aLine = ({ element, kind, box }) => {
+    const aLine = (one) => {
+      const { box } = one;
       const fits = box.left >= column.left - slack && box.left + box.width <= columnRight + slack;
-      const line = kind === "words" && fits && !rule({ element }) ? lineOf(element) : undefined;
+      const line = fits ? drawn(one) : undefined;
       return (
         line !== undefined &&
         (near(line.left, column.left) ||
