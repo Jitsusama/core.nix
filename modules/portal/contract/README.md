@@ -42,8 +42,9 @@ is made, and the socket goes as the window ends by itself.
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
 of a window plainly open: a caller that reads one at `portal/open/PID`
-and is told none asks its door, as before. How many such windows an
-update leaves is not measured.
+and is told none asks its door, as before. One begun before the update
+that brought the refusal of a session's `show` takes one until it begins
+again. How many such windows an update leaves is not measured.
 
 `hello` answers the domain `ostiole-window`. The domain holds one kind,
 `window`, and a window holds one record of it, its own:
@@ -128,8 +129,12 @@ process carries `PI_BASH_CALL`, `SUBAGENT_SUPERVISOR` or
 `SUBAGENT_RUN_ID`, where what it carries can't be read, and where a
 process it descends from carries one, for as far up as they are his
 account's and can be read. A show that comes by the one address is judged
-there and nowhere else: the window then sees the daemon ask, which
-carries none. A window on a Mac reads no asker, and refuses every `show`
+there, and then by the window, which reads the daemon as it reads any
+asker: the daemon carries none as the login starts it. One a session's
+command started carries that session's name, and every show it passes on
+is then refused at the window, in words that speak of where the daemon
+was started. A caller that says its show and ends without waiting is
+shown or refused as the two fall out. A window on a Mac reads no asker, and refuses every `show`
 at its socket `not-the-persons`, his own press and the daemon's ask
 among them.
 Nothing proves a caller that carries none is his launcher. The marks keep
