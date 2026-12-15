@@ -4,20 +4,51 @@
 //! was asked: a session that asked for a line is told of a line,
 //! not of a cell it never named.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::Refused;
+use crate::{NOT_THE_PERSONS, Refused};
+
+/// What every refusal of a line opens on: what was asked, and whose
+/// it is to ask.
+const THEIRS: &str = "a line on a window's row is the person's own programs' to say";
+
+/// The way on for a session, which is a show's: its word to the
+/// person is a look they open themselves.
+const A_LOOK: &str = "point them at it with a look, which they open themselves";
 
 /// What the asker of a refused line is answered, with no id yet.
 #[must_use]
 pub fn refusal(why: &Refused) -> Value {
-    crate::refusal(why)
+    let message = match why {
+        Refused::Unnamed => format!(
+            "{THEIRS}, and the kernel names no process on this machine as the one that asked, \
+             so nothing was said: ask from a process of the person's own account on this \
+             machine"
+        ),
+        Refused::Unread(asked) => format!(
+            "{THEIRS}, and process {asked} that asked ended or can't be read, so whose it is \
+             isn't known and nothing was said: ask again from a process the person's own \
+             account can read"
+        ),
+        Refused::ASessionS {
+            asked,
+            mark,
+            carrier,
+        } if carrier == asked => {
+            format!("{THEIRS}, and {mark} is set where this was asked from: {A_LOOK}")
+        }
+        Refused::ASessionS { mark, carrier, .. } => format!(
+            "{THEIRS}, and {mark} is set for process {carrier}, which started the one that \
+             asked: {A_LOOK}"
+        ),
+    };
+    json!({"error": {"code": NOT_THE_PERSONS, "message": message}})
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{A_SESSION_S, NOT_THE_PERSONS};
+    use crate::A_SESSION_S;
 
     /// Each refusal there is, with the longest number and name it
     /// can hold.
