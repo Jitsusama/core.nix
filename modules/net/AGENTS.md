@@ -489,7 +489,7 @@ itself, since the kit's ending holds no answer a command writes, and
 journals its line, so a standby that pressed nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps what the round said, and one that answered nothing is
+hear it at keeps all the round said, its power too, and one that answered nothing is
 served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
