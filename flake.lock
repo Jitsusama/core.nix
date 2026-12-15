@@ -280,11 +280,11 @@
     },
     "wallpapers": {
       "locked": {
-        "lastModified": 1797208356,
-        "narHash": "sha256-YPV5kFhQmlAvz1f3Sv2Ci8wQA5Zl8faCFbtxYNRrNcA=",
+        "lastModified": 1797264704,
+        "narHash": "sha256-U9rahYMVoQRb4yE00tewvACIFN+cC6gn70xiRSdRfAg=",
         "owner": "Jitsusama",
         "repo": "wallpapers.nix",
-        "rev": "bbf1baaddc38f8ad4f9911dcfcd2148afa8a4649",
+        "rev": "4d2a641f823afec1c7f3bbbf6b4dbfcec20d7512",
         "type": "github"
       },
       "original": {

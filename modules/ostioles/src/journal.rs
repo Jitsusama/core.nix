@@ -8,6 +8,10 @@
 //! once a minute at most, and the next of that kind says how many like
 //! it went unsaid meanwhile. Kinds are paced apart, so one a program can
 //! cause at will never holds back another.
+//!
+//! One line is said each time: a show that was passed on, which moved a
+//! window of his at his own press, and is what a person reads back to
+//! learn how it came to move.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -15,10 +19,11 @@ use std::time::{Duration, Instant};
 /// How long after one line of a kind the next of that kind is said.
 const EVERY: Duration = Duration::from_secs(60);
 
-/// How many kinds are paced apart, the first said. The daemon's own are
-/// fewer; a kind past as many shares the last one's pace, so however
-/// its kinds come to be named no more lines than this are said in
-/// [`EVERY`].
+/// How many kinds are paced apart at once. The daemon's own are fewer,
+/// and some are named by what a program caused; a kind past as many
+/// takes the place of one unsaid for [`EVERY`], and where each was
+/// said since shares the last one's pace, so however its kinds come to
+/// be named no more lines than this are said in [`EVERY`].
 const PACED_MOST: usize = 16;
 
 /// One kind of line the journal was told: when, and how many more of it
@@ -41,7 +46,7 @@ impl Pace {
     /// many more of its kind went unsaid since one was last said; or
     /// none, counted, where one was said less than [`EVERY`] ago.
     pub fn said(&mut self, kind: &str, line: String, now: Instant) -> Option<String> {
-        let Some(told) = self.paced_as(kind) else {
+        let Some(told) = self.paced_as(kind, now) else {
             self.told.push(Told {
                 kind: kind.to_owned(),
                 at: now,
@@ -62,12 +67,29 @@ impl Pace {
         })
     }
 
-    /// What `kind` is paced by: its own telling, the last one's where as
-    /// many are held as are told apart, and none where it is new.
-    fn paced_as(&mut self, kind: &str) -> Option<&mut Told> {
-        let own = self.told.iter().position(|told| told.kind == kind);
-        let at = own.or((self.told.len() >= PACED_MOST).then_some(PACED_MOST - 1))?;
-        self.told.get_mut(at)
+    /// What `kind` is paced by at `now`: its own telling, the last
+    /// one's where as many are held as are told apart and each was said
+    /// within [`EVERY`], and none where it is new. One unsaid for that
+    /// long is let go for a new kind, the one with the fewest lines
+    /// unsaid first; its count goes with it, which nothing of its kind
+    /// has come to say.
+    fn paced_as(&mut self, kind: &str, now: Instant) -> Option<&mut Told> {
+        if let Some(own) = self.told.iter().position(|told| told.kind == kind) {
+            return self.told.get_mut(own);
+        }
+        if self.told.len() < PACED_MOST {
+            return None;
+        }
+        let quiet = |told: &&Told| now.saturating_duration_since(told.at) >= EVERY;
+        let fewest = self.told.iter().filter(quiet).map(|told| told.unsaid).min();
+        let quiet = |told: &Told| quiet(&told) && Some(told.unsaid) == fewest;
+        match self.told.iter().position(quiet) {
+            Some(quiet) => {
+                self.told.swap_remove(quiet);
+                None
+            }
+            None => self.told.last_mut(),
+        }
     }
 }
 
@@ -88,8 +110,14 @@ impl Journal {
             .unwrap_or_else(PoisonError::into_inner)
             .said(kind, line, Instant::now());
         if let Some(line) = paced {
-            eprintln!("<{level}>ostioles: {line}");
+            self.tell(level, &line);
         }
+    }
+
+    /// Tells the journal `line` at the priority `level`, however many
+    /// were told before it.
+    pub fn tell(&self, level: u8, line: &str) {
+        eprintln!("<{level}>ostioles: {line}");
     }
 }
 
@@ -148,6 +176,62 @@ mod tests {
         let said = pace.said("given-up", line("two"), began);
 
         assert_eq!(said.as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn a_kind_unsaid_for_a_minute_gives_its_place_to_a_new_one() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        let later = began + EVERY;
+        let last = format!("kind-{}", PACED_MOST - 1);
+        pace.said(&last, line("two"), later);
+
+        let said = pace.said("no thread", line("three"), later);
+
+        assert_eq!(
+            said.as_deref(),
+            Some("three"),
+            "a kind first said late was held back by another's line"
+        );
+        let after = pace.said(&last, line("four"), later);
+        assert_eq!(after, None, "a kind said within the minute lost its pace");
+    }
+
+    #[test]
+    fn a_kind_said_within_the_minute_keeps_its_place() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        let nearly = began + Duration::from_secs(59);
+
+        let said = pace.said("no thread", line("two"), nearly);
+
+        assert_eq!(said, None, "a seventeenth line was said within the minute");
+    }
+
+    #[test]
+    fn a_kind_with_lines_unsaid_is_let_go_after_one_with_none() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        pace.said("kind-0", line("two"), began + Duration::from_secs(1));
+        let later = began + EVERY;
+        pace.said("no thread", line("three"), later);
+
+        let said = pace.said("kind-0", line("four"), later);
+
+        assert_eq!(
+            said.as_deref(),
+            Some("four; 1 more like it went unsaid since the last"),
+            "a kind lost its count where another had none to lose"
+        );
     }
 
     #[test]

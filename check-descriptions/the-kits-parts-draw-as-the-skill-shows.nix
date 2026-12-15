@@ -14,7 +14,9 @@
   and over them on a phone, a drawing in two forms shows its wide one alone at a desk and
   where its page centres it, and its narrow one alone on a phone and in a narrow column at
   a desk, the skill's floor probe and the width half of its pixels probe
-  answer nothing at a phone's width while each names a part planted for it, and a case shows
+  answer nothing at a phone's width while each names a part planted for it, its column probe
+  answers nothing at a desk for the parts and a table on the grid the skill lays and names a
+  table set narrower, and a case shows
   each way a page is refused: a face spoiled, a face that never arrives, the thread's numbers'
   face held apart from its names', a file the kit isn't served, an address elsewhere, words in
   no face of the kit's and a wait of no length

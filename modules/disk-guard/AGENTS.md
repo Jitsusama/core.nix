@@ -2563,10 +2563,18 @@ or launchd, and [`home.nix`][2] the account's.
   a survey walking its roots as for a disk short of room, a
   holders' measure being owed) judges by the newest known and not
   by the step before that pass. A disk nothing has measured yet
-  ranks over a roomy one, and under one known nearly or critically
-  full, where a writer found frozen is held for the fullest disk it
+  ranks under one known nearly or critically full and over a roomy
+  one, where a writer found frozen is held for the fullest disk it
   writes on, and is journalled as critically full where its writer
-  is let go; to everything else it is no
+  is let go. Which disk such a writer was frozen for is a guess,
+  so its record says it was taken with none, and the guard thaws
+  it only once every watched disk it has a file open on is under
+  nearly full: while one is nearly full, critically full or
+  measured by nothing it stays frozen and its record moves to the
+  fullest of them, said once in the log, and a disk that never
+  measures leaves it to a thaw by hand. A writer frozen with a
+  record keeps the one disk it was frozen for. To everything else
+  a disk nothing has measured is no
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
   status. A beat or a step whose measure reads says it measured at
@@ -3411,6 +3419,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
+| `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

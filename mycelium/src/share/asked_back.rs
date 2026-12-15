@@ -5,10 +5,10 @@
 //! the arrivals that carry listed while the ask is in hand. A link made
 //! again between the ask and an arrival has a new end, which holds
 //! nothing of the ask, so each arrival was refused: the session had
-//! ended on the room and started nowhere. What the ask listed is kept
+//! ended on the worker and started nowhere. What the ask listed is kept
 //! here too, so the new end can let an arrival it lists.
 //!
-//! One file a quest and a room holds each ask that stands: when it was
+//! One file a quest and a worker holds each ask that stands: when it was
 //! asked, and each session it listed with the name its arrival was let
 //! under, none until one is. An ask stands for [`STANDS_FOR`] from when
 //! it was asked and no longer, and until its answer reaches the node
@@ -25,7 +25,7 @@
 //! the session a second time.
 //!
 //! An ask its link dropped unanswered stays for its hour, marked as
-//! dropped ([`dropped`]): the carry may run on at the room. An ask
+//! dropped ([`dropped`]): the carry may run on at the worker. An ask
 //! kept by an earlier run of the node counts as dropped too, as the
 //! end that held it went with that run. The end that held a dropped
 //! ask is gone, so a later ask takes no name from it ([`keep`]): a
@@ -57,7 +57,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 /// The file's name, in the folder of what stands between this machine
-/// and a room of one quest.
+/// and a worker of one quest.
 pub const FILE: &str = "asked-back.json";
 
 /// How long an ask kept lets an arrival from when it was asked: the
@@ -114,7 +114,7 @@ pub fn put_in_place(file: &Path, content: &[u8]) -> io::Result<()> {
     written
 }
 
-/// The asks kept of one quest and one room.
+/// The asks kept of one quest and one worker.
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
     /// Each ask that stood when the file was last changed.
@@ -367,7 +367,7 @@ pub fn answered(file: &Path, ask: u64) -> io::Result<()> {
 
 /// Marks the ask `ask` in `file` as one its link dropped unanswered:
 /// it stands for the rest of its hour, as the carry may run on at
-/// the room, and gives no later ask the names it let ([`keep`]).
+/// the worker, and gives no later ask the names it let ([`keep`]).
 /// An ask kept there no longer is marked nowhere.
 ///
 /// # Errors

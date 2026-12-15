@@ -4918,6 +4918,10 @@
           "words": true
         },
         {
+          "name": "Spent Today",
+          "said": "$3.00"
+        },
+        {
           "figure": {
             "shape": "stroke",
             "values": [0.84],

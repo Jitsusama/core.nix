@@ -481,7 +481,7 @@ def drawn_out(
 def left_the_ground(kind: str, frames: list[Json], seat: Json) -> None:
     """Fail where a play drawn enough to say was in the air in fewer frames than its case asks.
 
-    A hop is three cells high, and a nested cell is a pixel, so its arc's shape is the Qt
+    A hop is five cells high, and a nested cell is a pixel, so its arc's shape is the Qt
     case's; here, only that niri draws it in the air, a hop over more than a frame.
     """
     _, needs = ALOFT[kind]

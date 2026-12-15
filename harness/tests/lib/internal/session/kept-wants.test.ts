@@ -96,6 +96,50 @@ describe("what a running session waits on, for its carry to name", () => {
 	});
 });
 
+describe("the look a kept question is asked by", () => {
+	const look = { kind: "page", target: "https://example.test/pull/7" };
+	const asked: KeptWant = {
+		kind: "question",
+		said: "Which?",
+		since: SINCE,
+		look,
+	};
+
+	it("is read back as it was written", () => {
+		writeKept("s-1", [asked], dir);
+
+		expect(readKept("s-1", dir)).toEqual([asked]);
+	});
+
+	it("is none where the file names it in part, or for a `Blocked:`", () => {
+		const { look: _named, ...plain } = asked;
+		const blocked = { ...plain, kind: "blocked" };
+		const lists = [
+			[{ ...plain, look: { kind: "page" } }],
+			[{ ...plain, look: { target: look.target } }],
+			[{ ...plain, look: "page" }],
+		];
+
+		const read = lists.map((list) => {
+			writeFileSync(join(dir, "s-1.json"), JSON.stringify({ wants: list }));
+			return readKept("s-1", dir);
+		});
+		writeFileSync(
+			join(dir, "s-1.json"),
+			JSON.stringify({ wants: [{ ...blocked, look }] }),
+		);
+
+		expect(read).toEqual([[plain], [plain], [plain]]);
+		expect(readKept("s-1", dir)).toEqual([blocked]);
+	});
+
+	it("is left behind by a carry, so the question is said where it lands", () => {
+		const { look: _named, ...plain } = asked;
+
+		expect(carriedWants([asked], NOW)).toEqual([plain]);
+	});
+});
+
 describe("the question a session took back, kept beside what stands", () => {
 	const taken = {
 		said: "Which?",

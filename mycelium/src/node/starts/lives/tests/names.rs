@@ -38,7 +38,7 @@ fn kept_before_a_strict_start() -> (tempfile::TempDir, Starts) {
 /// `now`, by its id, with the hold it names where it names one, as
 /// the node does each time it judges its sessions. The one place
 /// these tests say it.
-fn present(starts: &Starts, sessions: &[(&str, Option<(&str, &str)>)], now: i64) {
+pub(super) fn present(starts: &Starts, sessions: &[(&str, Option<(&str, &str)>)], now: i64) {
     _ = starts.names(sessions.iter().copied(), now);
 }
 

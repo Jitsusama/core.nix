@@ -190,7 +190,8 @@ fn watched(window: &Window, to: &SyncSender<Heard>, tries: &mut Tries) -> Ended 
         let line = match socket::line(&mut lines, by) {
             Line::Said(line) => line,
             Line::TooLong => return Ended::SaidTooMuch,
-            Line::Ended | Line::Silent => return Ended::Dropped,
+            // A line that can't be read as words is no window's.
+            Line::Ended | Line::Silent | Line::Unread => return Ended::Dropped,
         };
         let answer = match spoken(&line) {
             Ok(Some(answer)) => answer,

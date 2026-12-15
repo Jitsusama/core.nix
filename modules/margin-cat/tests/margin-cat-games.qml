@@ -501,19 +501,20 @@ QtObject {
             [true, true, true, 592]);
     }
 
-    // A hop three cells straight up from a crouch, landing crouched where it
+    // A hop five cells straight up from a crouch, landing crouched where it
     // sat (VKCF3Z, 5e211585), as a leap's arc and drawings (Joel, 2026-12-14:
     // "the cat's jump looks very low and also seems like the cat's geometry is
     // off, like it is getting squished down"; it was a cell, and at his
-    // laptop's scale the screen's top held it to none).
+    // laptop's scale the screen's top held it to none; then three, as high
+    // as her rising and falling drawings, taller then, left room for).
     function hop(expect) {
         const played = Games.play("hop", Seated.sat());
         const hopping = during(played, "hops");
         expect("a hop's beats, in order", played.beats.map(each => each.name),
             ["crouches", "hops", "lands"]);
-        expect("three cells up and back where it sat, never along",
+        expect("five cells up and back where it sat, never along",
             [Math.min(...hopping.map(frame => frame.y)),
-                hopping.every(frame => frame.x === 100), played.to], [17, true, { x: 100, y: 20 }]);
+                hopping.every(frame => frame.x === 100), played.to], [15, true, { x: 100, y: 20 }]);
         expect("drawn as a leap is",
             hopping.every(frame => ["leaping", "tucked", "falling"].includes(frame.pose)), true);
         expect("crouched either side of it",
@@ -523,20 +524,20 @@ QtObject {
         // above her square: her hop still leaves the ground, her square over
         // the screen's top as far as her leap's drawings are clear in theirs,
         // so the screen cuts none of her.
-        expect("with no room above its square, it still hops three cells",
+        expect("with no room above its square, it still hops five cells",
             Math.min(...frames(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))
-                .map(frame => frame.y)), -3);
+                .map(frame => frame.y)), -5);
         const aloft = ["leaping", "tucked", "falling"];
         expect("and its leap's drawings are clear that far over its ears, and more",
             [Ways.ROOM_OVER, aloft.every(name => MarginCat.over(name, Drawings.poses[name], true)
-                > Ways.ROOM_OVER * MarginCat.FINE)], [3, true]);
+                > Ways.ROOM_OVER * MarginCat.FINE)], [5, true]);
         // Where the screen draws each frame of a way, a row of her drawing half
         // a cell deep: no lower than the screen's bottom, and over its top only in
         // a leap that clears it, by the rows that drawing leaves clear.
         const drawnAt = way => frames(way).map(frame => MarginCat.drawnDown(frame.y, 592,
             MarginCat.over(frame.pose, Drawings.poses[frame.pose] ?? [], frame.clears), 0.5));
-        expect("so the screen draws that hop whole, three cells over its top",
-            Math.min(...drawnAt(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))), -3);
+        expect("so the screen draws that hop whole, five cells over its top",
+            Math.min(...drawnAt(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))), -5);
         // Sitting on a top over the screen's she's drawn at the screen's top,
         // whatever she does there, a leap from it too, so she never moves as
         // her drawing changes (a review, 2026-12-15: its leap snapped up and down).

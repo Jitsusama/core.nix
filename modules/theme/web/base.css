@@ -123,10 +123,7 @@ h4 {
 }
 
 @supports (text-wrap: balance) {
-  h1,
-  h2,
-  h3,
-  h4 {
+  :is(h1, h2, h3, h4) {
     text-wrap: balance;
   }
 }
@@ -304,6 +301,7 @@ hr {
 }
 
 table {
+  inline-size: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
