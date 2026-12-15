@@ -2972,6 +2972,15 @@ QtObject {
             [null, null, null, null, null, { printed: "", ended: 0 },
                 { printed: "held", ended: 77 }, { printed: "", ended: -1 },
                 { printed: "held", ended: 0 }]);
+        // A listing that couldn't be run at all prints nothing and says
+        // no end. Read by its words it tells that nothing is held, which
+        // is right before a begin and wrong where a hold named once is
+        // looked for: there only an end said as done is believed.
+        expect("a listing says a hold is held no more only where its program ended as done",
+            [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
+                ["", -1], [null, undefined]]
+                .map(([listed, ended]) => HeldListing.whole(listed, ended)),
+            [true, true, false, false, false, false, false, false]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },
