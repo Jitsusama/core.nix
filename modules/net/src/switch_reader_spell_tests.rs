@@ -602,7 +602,9 @@ fn a_restart_goes_on_with_all_the_count_a_minute_on_and_pauses_it_a_day_on() {
     }
     for (case, at, count) in [
         ("a minute", 21 * 60 + 7, 21 * 60 + 7),
-        ("a day", 21 * 60 + 24 * HOUR, 20 * 60),
+        // The restart a minute on wrote its round down, so a day on pauses
+        // at what it counted.
+        ("a day", 21 * 60 + 24 * HOUR, 21 * 60 + 7),
     ] {
         let (said, _) = taken(&mut restarted(&path), Unreachable, at);
         assert_eq!(
