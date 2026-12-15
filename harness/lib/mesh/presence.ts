@@ -96,7 +96,7 @@ import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
-import { personSaid, type Spoke, spokenSaid } from "./presence-person.ts";
+import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
@@ -1365,14 +1365,12 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...waitsSaid(one.waits),
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),
-		...personSaid(one.person),
+		...saidOfPerson(one),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
-		...(typeof one.driven === "boolean" ? { driven: one.driven } : {}),
-		...spokenSaid(one.spoken_at),
 		...(one.ownWindow === true ? { ownWindow: true as const } : {}),
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),
