@@ -1,18 +1,20 @@
 //! The tests of the silence the switch's reader keeps: how long, since
 //! when, and the one line the journal is told once it's long, replayed
-//! round by round, and through a real file across a restart.
+//! round by round, and through a real file across restarts.
 
 use std::path::PathBuf;
 
 use super::*;
 
-/// A round at `read_at` that found the switch `state`.
+/// A round at `read_at` that found the switch `state`, its pages silent
+/// where it isn't answering.
 fn round(state: SourceState, read_at: u64) -> Report {
     Report {
         schema: switch::SCHEMA.into(),
         read_at,
         state,
-        reason: None,
+        reason: (state != SourceState::Answering)
+            .then(|| format!("its System Info page {}: it timed out", switch::NO_ANSWER)),
         status: None,
         answered_at: None,
         since: None,
@@ -124,6 +126,35 @@ fn an_answer_ends_the_silence_so_the_next_is_told_again() {
 }
 
 #[test]
+fn a_stranger_at_its_address_is_never_told_as_wanting_hands() {
+    let stranger = |read_at| Report {
+        reason: Some("its address answers from another, so what it serves isn't read".into()),
+        ..round(SourceState::Unreachable, read_at)
+    };
+    let (spell, told) = replayed(Spell::default(), &[stranger(0), stranger(2 * HOUR)]);
+    assert_eq!(spell.since, Some(0), "a stranger's silence wasn't kept");
+    assert!(
+        told.is_empty(),
+        "a stranger at its address was told as mended at its plug: {told:?}"
+    );
+}
+
+#[test]
+fn a_silence_kept_from_ahead_of_the_clock_begins_anew() {
+    let (spell, _) = Spell::default().after(&round(SourceState::Unreachable, 5 * HOUR));
+    let (spell, told) = spell.after(&round(SourceState::Unreachable, HOUR));
+    assert_eq!(
+        spell.since,
+        Some(HOUR),
+        "a silence dated ahead of the clock was kept"
+    );
+    assert!(
+        told.is_none(),
+        "a clock stepped back was told as a silence: {told:?}"
+    );
+}
+
+#[test]
 fn an_answering_round_says_no_silence() {
     let (spell, _) = Spell::default().after(&round(SourceState::Unreachable, 10));
     let (spell, told) = spell.after(&round(SourceState::Answering, 70));
@@ -153,31 +184,69 @@ fn file(name: &str) -> Record {
     )
 }
 
+/// The spell `path` keeps, read as a restarted reader reads it.
+fn restarted(path: &std::path::Path) -> Spelled {
+    Spelled::read(Some(Record::named(path.to_path_buf(), "it", "saying it")))
+}
+
+/// The reader's report after `spelled` takes a round at `read_at` that
+/// found the switch `state`, and what the journal was told.
+fn taken(spelled: &mut Spelled, state: SourceState, read_at: u64) -> (Report, Vec<String>) {
+    let mut said = round(state, read_at);
+    let told = spelled.after(&mut said);
+    (said, told)
+}
+
 #[test]
-fn a_restart_goes_on_with_the_silence_its_file_kept_and_answers_write_nothing() {
+fn a_restart_goes_on_with_the_silence_and_the_last_answer_within_the_hour() {
+    use SourceState::{Answering, Unreachable};
     let kept = file("restart");
     let path: PathBuf = kept.file().to_path_buf();
     let mut spelled = Spelled::read(Some(kept));
-    let mut said = round(SourceState::Answering, ANSWERED);
-    spelled.after(&mut said);
-    assert!(
-        fs::metadata(&path).is_err(),
-        "an answer with no silence before it was written down"
+    taken(&mut spelled, Answering, ANSWERED);
+    let first = fs::read_to_string(&path).expect("a first answer was written down");
+    taken(&mut spelled, Answering, ANSWERED + 600);
+    assert_eq!(
+        fs::read_to_string(&path).expect("the file is there"),
+        first,
+        "an answer within the hour was written down again"
     );
-    let mut said = round(SourceState::Unreachable, ANSWERED + 60);
-    spelled.after(&mut said);
-    let begun = fs::read_to_string(&path).expect("a silence beginning was written down");
-    let mut restarted = Spelled::read(Some(Record::named(path.clone(), "it", "saying it")));
-    let mut said = round(SourceState::Unreachable, ANSWERED + 600);
-    restarted.after(&mut said);
+    let answered = ANSWERED + 2 * HOUR;
+    taken(&mut spelled, Answering, answered);
+    let (said, _) = taken(&mut restarted(&path), Unreachable, answered + 60);
     assert_eq!(
         (said.since, said.answered_at),
-        (Some(ANSWERED + 60), Some(ANSWERED)),
+        (Some(answered + 60), Some(answered)),
+        "a restart into a silence said an answer older than the hour's"
+    );
+    let mut spelled = restarted(&path);
+    let begun = fs::read_to_string(&path).expect("a silence beginning was written down");
+    let (said, _) = taken(&mut spelled, Unreachable, answered + 600);
+    assert_eq!(
+        (said.since, said.answered_at),
+        (Some(answered + 60), Some(answered)),
         "the restarted reader's report began the silence anew"
     );
     assert_eq!(
         fs::read_to_string(&path).expect("the file is there"),
         begun,
         "a round going on with the silence wrote it down again"
+    );
+}
+
+#[test]
+fn a_silence_told_before_a_restart_isnt_told_again_after_it() {
+    use SourceState::Unreachable;
+    let kept = file("told");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    taken(&mut spelled, Unreachable, 0);
+    let (_, half) = taken(&mut restarted(&path), Unreachable, HOUR / 2);
+    let (_, hour) = taken(&mut restarted(&path), Unreachable, HOUR);
+    let (_, after) = taken(&mut restarted(&path), Unreachable, HOUR + 60);
+    assert_eq!(
+        (half.len(), hour.len(), after.len()),
+        (0, 1, 0),
+        "a silence across restarts wasn't told exactly once, at its hour: {hour:?} {after:?}"
     );
 }

@@ -31,9 +31,12 @@ struct Spell {
 
 impl Spell {
     /// The spell after a round that read `said`, and the journal's one line
-    /// once the switch has been unreachable for `switch::SILENT_FOR`: each
-    /// change of state is journalled already, so a silence that stays goes
-    /// unsaid after its first round, as it did from 9 to 15 Dec.
+    /// once the switch's pages haven't answered for `switch::SILENT_FOR`:
+    /// each change of state is journalled already, so a silence that stays
+    /// goes unsaid after its first round, as it did from 9 to 15 Dec. A
+    /// stranger at its address or a password held back isn't one hands at
+    /// the switch mend, so it's never told so. A silence kept from ahead
+    /// of the clock, as one stepped back leaves it, begins anew.
     fn after(self, said: &Report) -> (Self, Option<String>) {
         let now = said.read_at;
         if said.state == SourceState::Answering {
@@ -44,10 +47,13 @@ impl Spell {
             return (answered, None);
         }
         let fresh = self.state != Some(said.state);
-        let since = self.since.filter(|_| !fresh).unwrap_or(now);
+        let since = self
+            .since
+            .filter(|since| !fresh && *since <= now)
+            .unwrap_or(now);
         let silent = now.saturating_sub(since);
         let told = self.told && !fresh;
-        let due = !told && said.state == SourceState::Unreachable && silent >= switch::SILENT_FOR;
+        let due = !told && switch::quiet(said) && silent >= switch::SILENT_FOR;
         let last = self.answered_at.map_or_else(String::new, |at| {
             format!(", and last answered {} ago", span(now.saturating_sub(at)))
         });
@@ -68,9 +74,11 @@ impl Spell {
     }
 
     /// What of it is written down: when the switch last answered changes
-    /// each round it answers, which is kept only as a silence begins.
-    fn kept(self) -> (Option<SourceState>, Option<u64>, bool) {
-        (self.state, self.since, self.told)
+    /// each round it answers, so it's written once an hour while it does,
+    /// and a restart into a silence says it last answered within the hour.
+    fn kept(self) -> (Option<u64>, Option<SourceState>, Option<u64>, bool) {
+        let hour = self.answered_at.map(|at| at / switch::SILENT_FOR);
+        (hour, self.state, self.since, self.told)
     }
 }
 

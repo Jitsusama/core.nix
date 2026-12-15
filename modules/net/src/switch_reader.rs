@@ -558,7 +558,7 @@ fn round(
     }
     report(
         SourceState::Unreachable,
-        Some(format!("its sign-in didn't answer: {unanswered}")),
+        Some(format!("its sign-in {}: {unanswered}", switch::NO_ANSWER)),
         None,
     )
 }
@@ -589,7 +589,10 @@ fn pages(
                 Ok(text)
             }
         })
-        .map_err(|why| format!("its {} page didn't answer: {why}", switch::plainly(page)))?;
+        .map_err(|why| {
+            let named = switch::plainly(page);
+            format!("its {named} page {}: {why}", switch::NO_ANSWER)
+        })?;
         let signed_out = page == "SystemInfoRpm" && !switch::holds_status(&text);
         pages.insert(page.to_owned(), text);
         if signed_out {

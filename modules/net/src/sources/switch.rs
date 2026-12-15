@@ -18,7 +18,7 @@ use crate::model::{Device, LinkState, Port, PortKind, Role, Source, SourceState}
 
 #[path = "switch_silent.rs"]
 mod silent;
-pub use silent::{SILENT_FOR, moved, unanswered};
+pub use silent::{NO_ANSWER, SILENT_FOR, quiet, unanswered};
 
 /// The source's name.
 pub const NAME: &str = "switch";
@@ -361,6 +361,21 @@ fn standalone(page: &str, start: usize) -> bool {
 /// neither a suspend nor a round stamped as it began counts against it.
 const UNREPORTED: u64 = 5 * 60;
 
+/// Why net won't take the reader's `report` for the switch now, with `age`
+/// how long it has stood, where it won't: another schema, or one stopped.
+pub fn refused(report: &Report, age: Option<u64>) -> Option<String> {
+    if report.schema != SCHEMA {
+        Some(format!(
+            "its reader's report is {}, not {SCHEMA}",
+            report.schema
+        ))
+    } else if age.is_some_and(|age| age > UNREPORTED) {
+        Some("its reader's report stopped being written; see systemctl status net-switch".into())
+    } else {
+        None
+    }
+}
+
 /// The switch as its reader reported it, or why it isn't there, with `age`
 /// how long the report has stood.
 pub fn read(
@@ -369,20 +384,7 @@ pub fn read(
     age: Option<u64>,
 ) -> (Source, Option<Device>) {
     let what = "the switch's status pages, read by its own reader".to_owned();
-    let report = report.and_then(|report| {
-        if report.schema != SCHEMA {
-            Err(format!(
-                "its reader's report is {}, not {SCHEMA}",
-                report.schema
-            ))
-        } else if age.is_some_and(|age| age > UNREPORTED) {
-            Err("its reader's report stopped being written; \
-                 see systemctl status net-switch"
-                .into())
-        } else {
-            Ok(report)
-        }
-    });
+    let report = report.and_then(|report| refused(&report, age).map_or(Ok(report), Err));
     match report {
         Ok(Report {
             read_at,

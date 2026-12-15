@@ -740,21 +740,28 @@ The report says when the switch last served its status, `answered_at`,
 and where it isn't answering, the first round of that state, `since`,
 both kept in `$STATE_DIRECTORY/spell.json` (`src/switch_reader_spell.rs`)
 so a restart or a boot goes on with the silence it's in. The file is
-written only as a silence begins, changes kind or ends, never each
-minute. A change is journalled once, so a silence that stays goes unsaid
-after its first round, as it did from 9 to 15 Dec while the switch's
-pages were stopped and it went on switching. So once the switch has
-been unreachable for an hour the journal says, once a silence, how long
-and when it last answered, and that turning it off and on at its plug
-mends that; signed out, which wants a password, it says nothing more.
-net's daemon takes `since` and `answered_at` as the switch source's
-`since` and `read_at`, and past the same hour with the modem answering,
-so at home, it names the switch worth a look (`switch::unanswered`).
-The report also gives the hardware address kept and the address read,
-`hardware` and `address`, so where eero lists the kept box at another
-address, as when the switch has been given another, the source's reason
-and the concern say where (`switch::moved`) rather than the plug: setting
-the machine's `jitsusama.net.switch.address` to it is what reaches it.
+written as a silence begins, changes kind or ends, and once an hour while
+the switch answers, so a restart says its last answer within the hour.
+A change is journalled once, so a silence that stays goes unsaid after
+its first round, as it did from 9 to 15 Dec while the switch's pages
+were stopped and it went on switching. So once its pages haven't
+answered for an hour the journal says, once a silence, how long and when
+it last answered, and that turning it off and on at its plug mends that;
+signed out, which wants a password, or with a stranger at its address,
+it says nothing more. net's daemon takes `since` and `answered_at` as the
+switch source's `since` and `read_at`, keeping its own later last answer.
+Where a report it takes, written in the last five minutes by the wall
+clock, says the pages haven't answered for the same hour, with the modem
+answering, so at home, it names the switch worth a look
+(`switch::unanswered`). No report, one stopped or one left from a lid
+shut away names nothing, since no hands at the switch mend those: the
+source's reason says them. The report also gives the hardware address
+kept and the address read, `hardware` and `address`, so where eero lists
+the kept box at another address, the concern says where rather than the
+plug: setting the machine's `jitsusama.net.switch.address` to it, once
+the box there is seen to be the switch, is what reaches it, since anyone
+may take a lease by its hardware address. The hour counts from the
+reader's first silent round, which may have been away.
 
 ## The Views
 

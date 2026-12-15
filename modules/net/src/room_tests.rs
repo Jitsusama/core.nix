@@ -537,15 +537,22 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
     );
 }
 
-/// The switch's source in `network` silent at home for `switch::SILENT_FOR`,
-/// its modem answering as the record has it.
+/// What collecting `network` says where the switch's reader says its
+/// pages haven't answered for `switch::SILENT_FOR`, at home.
 fn silent_switch(network: &mut Network) {
-    let since = network.collected_at - switch::SILENT_FOR;
-    for source in &mut network.sources {
-        if source.name == switch::NAME {
-            (source.state, source.since) = (SourceState::Unreachable, Some(since));
-        }
-    }
+    let now = network.collected_at;
+    let report = switch::Report {
+        schema: switch::SCHEMA.into(),
+        read_at: now,
+        state: SourceState::Unreachable,
+        reason: Some(format!("its System Info page {}", switch::NO_ANSWER)),
+        status: None,
+        answered_at: None,
+        since: Some(now - switch::SILENT_FOR),
+        hardware: None,
+        address: None,
+    };
+    (network.concerns).extend(switch::unanswered(Some(&report), true, &[], now));
 }
 
 #[test]
