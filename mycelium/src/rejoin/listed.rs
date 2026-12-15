@@ -365,7 +365,9 @@ impl Listed {
                     self.moves = None;
                 }
             }
-            Event::MessagesChanged { .. } | Event::Message { .. } => return None,
+            Event::MessagesChanged { .. } | Event::Message { .. } | Event::Otherwise => {
+                return None;
+            }
         }
         if !self.here.is_empty() {
             // Listed in its hold, a session has neither left nor moved.
