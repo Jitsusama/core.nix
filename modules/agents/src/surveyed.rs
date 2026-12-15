@@ -1207,11 +1207,24 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, as one on hold writes it, and a file
-        // that parses and holds no cut by session.
+        // and no machine rented, and a file that parses and holds no
+        // cut by session.
         let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
-        let on_hold = json!({
+        // One on hold: as spend-watch's own examples write it whole, as
+        // a build from before the key wrote it, and by the key alone.
+        let older = json!({
             "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let by_key = json!({"hold": true, "findings": [], "sessionsOver": {}});
+        let held = [
+            written(HOLD_RENTING),
+            written(HOLD_RENTING_NOTHING),
+            older,
+            by_key,
+        ];
+        let held = held.map(|held| {
+            let why = "a watch on hold read no day, so none would be a figure made up";
+            (Some(held), why)
         });
         let shapeless = json!({"today": "$0", "findings": []});
         let null = json!({"today": "$0", "findings": [], "sessionsOver": null});
@@ -1226,10 +1239,6 @@ mod tests {
         );
         let unseen = [
             (
-                Some(on_hold),
-                "a watch on hold read no day, so none would be a figure made up",
-            ),
-            (
                 Some(shapeless),
                 "nor did a file with no cut by session, where a figure is read",
             ),
@@ -1243,6 +1252,7 @@ mod tests {
             ),
             (None, "nor did one whose collection isn't there"),
         ];
+        let unseen: Vec<_> = held.into_iter().chain(unseen).collect();
         for (spend, why) in &unseen {
             inputs.spend.clone_from(spend);
             assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
@@ -1258,6 +1268,57 @@ mod tests {
                 inputs.spend
             );
         }
+    }
+
+    /// What a spend-watch on hold writes, whole, as its own cases hold
+    /// it to its turn (modules/spend-watch/contract/collection): over a
+    /// config that rents, and over one that rents nothing.
+    const HOLD_RENTING: &str =
+        include_str!("../../spend-watch/contract/collection/hold-renting.json");
+    const HOLD_RENTING_NOTHING: &str =
+        include_str!("../../spend-watch/contract/collection/hold-renting-nothing.json");
+
+    /// One of spend-watch's examples, read.
+    fn written(example: &str) -> Value {
+        serde_json::from_str(example).expect("spend-watch's example is JSON")
+    }
+
+    #[test]
+    fn a_hold_that_says_not_whether_it_rents_leaves_rent_unread_and_never_none() {
+        let drawer = |spend: Value| {
+            let inputs = contract::inputs_but(|realm| realm["spend"] = spend.clone());
+            let records = made(&inputs, &["mycelium", "drawer:mycelium:machines"]);
+            let found = records
+                .iter()
+                .find(|one| one["key"] == "drawer:mycelium:machines");
+            found.map(|record| record["drawer"].clone())
+        };
+        // A build from before `rents` wrote no rent on hold whatever it
+        // rented: its one finding says it holds, and nothing says more.
+        let older = json!({
+            "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let unread = json!({"name": "Rent", "said": "\u{2026}"});
+        let older = drawer(older).expect("rent unread earns Machines its drawer");
+        assert_eq!(
+            [older["facts"][1].clone(), older["nerd"].clone()],
+            [unread.clone(), Value::Null],
+            "whether it rents isn't known, so rent is unread, with no note to fold: {older}"
+        );
+        let renting = drawer(written(HOLD_RENTING)).expect("its note earns the drawer");
+        assert_eq!(
+            [
+                renting["facts"][1].clone(),
+                json!(renting["nerd"].as_array().map(Vec::len))
+            ],
+            [unread, json!(1)],
+            "a hold that rents says rent unread over its own note: {renting}"
+        );
+        assert_eq!(
+            drawer(written(HOLD_RENTING_NOTHING)),
+            None,
+            "and one that says it rents nothing has no rent to say unread"
+        );
     }
 
     /// The record `key` among `records`.
@@ -1353,11 +1414,10 @@ mod tests {
         fn aged(realm: &mut Value) {
             realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
         }
-        // As spend-watch writes rent on hold where its config rents.
+        // As spend-watch writes its collection on hold where its config
+        // rents.
         fn on_hold(realm: &mut Value) {
-            let rent = &mut realm["spend"]["rent"];
-            (rent["unread"], rent["hours"]) = (json!(true), json!([]));
-            rent["notes"] = json!(["spend-watch is on hold, so rent isn't read."]);
+            realm["spend"] = written(HOLD_RENTING);
         }
         let places = [
             "mycelium",
@@ -1378,13 +1438,10 @@ mod tests {
                 .as_object_mut()
                 .map(|spend| spend.remove("rent"));
         });
-        // A watch on hold over a config that rents nothing: no rent at all.
-        let held_bare = contract::inputs_but(|realm| {
-            realm["spend"]["findings"] = json!([{"key": "held", "name": "Watch on hold"}]);
-            realm["spend"]
-                .as_object_mut()
-                .map(|spend| spend.remove("rent"));
-        });
+        // A watch on hold over a config that rents nothing: no rent at
+        // all, and its own word that it rents none.
+        let held_bare =
+            contract::inputs_but(|realm| realm["spend"] = written(HOLD_RENTING_NOTHING));
         let mut shared = contract::inputs();
         shared.sharing = true;
         // Stale, Machines' drawer is made, and is where a figure would hide.
