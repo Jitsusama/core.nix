@@ -234,16 +234,20 @@ fn held_house(served: &Served) -> Result<Network, Refusal> {
         .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))
 }
 
-/// A TV's figures once its power was set to `to`. One `heard` taking it
-/// is said to answer, as the launcher drew its row: one woken from a
-/// standby it doesn't answer in, left not answering, would serve no
-/// power. One not heard, sent a wake with no address to hear it at,
-/// keeps what the round said, so its row claims no answer nobody heard.
-/// One put in standby shows no app, as no round of it says one.
+/// A TV's figures once its power was set to `to`. One `heard` is said to
+/// answer, as the launcher drew its row: one woken from a standby it
+/// doesn't answer in, left not answering, would serve no power. One not
+/// heard, sent a wake with no address to hear it at, keeps all the round
+/// said, its power too, which its own row would draw beside its silent
+/// mark as a claim nobody heard. One put in standby shows no app, as no
+/// round of it says one.
 fn set_to(said: &mut Television, to: &str, heard: bool) {
+    if !heard {
+        return;
+    }
     let on = to == "on";
     said.power = Some(if on { "on" } else { "standby" }.to_owned());
-    said.answering |= heard;
+    said.answering = true;
     if !on {
         said.app = None;
     }
