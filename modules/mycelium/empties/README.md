@@ -11,10 +11,12 @@ path.
 | `a-machine.sh` | the program: which sessions it asks, in what order, what  |
 |                | it reads back before the next, and where it stops         |
 | `checks.nix`   | the check that runs the program's cases                   |
+| `package.nix`  | the program built as a command, with what it runs         |
 
 `../tests/empties-a-machine.sh` holds the program to its cases with a
 stand-in `mycelium`, and `../callers.nix` holds each call it makes to what
-the locked program takes.
+the locked program takes. No machine's configuration takes the command:
+whoever runs it builds `package.nix` or runs the file.
 
 ## What It Asks, and of Whom
 
@@ -30,11 +32,12 @@ file apart from those read back by the list alone.
 
 ## What It Never Does
 
-- **It forces nothing.** A session in a turn, one that holds a lease or has
-  a command out, one a terminal is joined to, one the person spoke to inside
-  a day, one whose presence the list doesn't hold, one with no quest and one
-  whose quest has a second session, on the machine or on another, is passed
-  over with a line saying why.
+- **It forces nothing.** A session in a turn, one that has a command out,
+  one a terminal is joined to, one the person spoke to inside a day, one
+  whose presence the list doesn't hold, one with no quest and one whose
+  quest has a second session, on the machine or on another, is passed over
+  with a line saying why. A lease a session holds is in no list: its carry
+  is refused by the session itself, and nothing moves.
 - **It judges each session twice.** Once from the list the run first reads,
   and again from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down
