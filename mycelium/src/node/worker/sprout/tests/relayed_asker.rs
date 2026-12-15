@@ -125,3 +125,98 @@ async fn a_proven_relay_whose_command_is_no_sprouts_own_keeps_nothing_of_who_ask
         "wanted nothing kept of who asked a command that is no sprout's own"
     );
 }
+
+// A session that sprouts a lane on a machine beside asks its own
+// node, which proves which session that is and says so in the
+// start it hands on. The machine that takes the lane counts it as
+// an agent's and drops what that start says of who asked, but for
+// one word of a relay the link's key proved, asked by that link's
+// own end: which session asked. It keeps that beside who asked as
+// the start's own `made_by` says, when it counted the start and
+// the hash of what the command hands, each as it reads them
+// itself whatever the relaying node said, and with nothing of how
+// the asking hold stood.
+#[tokio::test]
+async fn a_machine_keeps_which_session_asked_a_lane_a_machine_beside_relays() {
+    let start = sent_to_tern().await;
+    let said = start.asked.clone().expect("skiff says who asked");
+    let asker = said.asking_session.clone().expect("and which session did");
+    let made_by = json!(start.made_by.clone().expect("the cell it is for"));
+    // Skiff's word of who asked, of when and of which words is made
+    // another than what tern reads for itself, and it says how its
+    // asking hold stood, so each is told apart.
+    let stood_so = crate::wire::Asker {
+        joined: 2,
+        unjoined_since: None,
+        typed: None,
+        behind: true,
+    };
+    let missaid = Start {
+        asked: Some(crate::wire::Asked {
+            by: Maker::Cell("OAR009".to_owned()),
+            at: 1,
+            words: Some("f".repeat(64)),
+            asker: Some(Box::new(stood_so)),
+            ..said.clone()
+        }),
+        ..start.clone()
+    };
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let stood = |tern: &mut Shared<Memory>| ends_link_with(tern, far.path(), "skiff");
+
+    let kept = kept_asked(far.path(), &missaid, true, stood).await;
+
+    assert_eq!(
+        kept["asker"],
+        json!(asker),
+        "wanted the session skiff's node said asked kept on tern's line: {kept}"
+    );
+    assert_eq!(
+        kept["by"], made_by,
+        "wanted who asked said as the start's own `made_by` says: {kept}"
+    );
+    assert_eq!(
+        kept["words"],
+        json!(said.words),
+        "wanted the hash tern reads of the first words it was handed, not the one said: {kept}"
+    );
+    assert!(
+        kept["at"].as_i64().is_some_and(|at| at > 1),
+        "wanted when tern counted the start, not when skiff's node said it did: {kept}"
+    );
+    for key in ["joined", "unjoined_since", "typed", "behind", "surface"] {
+        assert_eq!(
+            kept.get(key),
+            None,
+            "wanted no `{key}` kept of what skiff said of its asking hold: {kept}"
+        );
+    }
+}
+
+// The letters a session is said in bound its name at one and at
+// sixty-four: a proven relay that names its asker in either keeps
+// it.
+#[tokio::test]
+async fn a_proven_relay_keeps_an_asker_named_in_one_letter_and_in_sixty_four() {
+    let start = sent_to_tern().await;
+    let said = start.asked.clone().expect("skiff says who asked");
+    let longest = "a".repeat(64);
+    for named in ["a", longest.as_str()] {
+        let renamed = Start {
+            asked: Some(crate::wire::Asked {
+                asking_session: Some(named.to_owned()),
+                ..said.clone()
+            }),
+            ..start.clone()
+        };
+        let far = tempfile::tempdir().expect("a temporary folder");
+        let stood = |tern: &mut Shared<Memory>| ends_link_with(tern, far.path(), "skiff");
+        let kept = kept_asked(far.path(), &renamed, true, stood).await;
+        assert_eq!(
+            kept["asker"],
+            json!(named),
+            "wanted the asker a relay names in {} of a session's letters kept: {kept}",
+            named.len()
+        );
+    }
+}
