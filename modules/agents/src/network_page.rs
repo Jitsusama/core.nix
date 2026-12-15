@@ -590,12 +590,16 @@ mod tests {
                 ..read.survey()
             };
             let post = place(&empty, "outside.post").expect("the post's network is listed");
-            side(&post, "spend").clone()
+            json!([side(&post, "spend"), side(&post, "spend:week")])
         };
         assert_eq!(
             [seen(SpendSeen::Unread), seen(SpendSeen::Hidden)],
-            [json!([{"said": "none"}]), json!([])],
-            "one with no cell spent none whatever spend-watch read, and shared says nothing"
+            [
+                json!([[{"said": "none"}], [{"said": "none"}]]),
+                json!([[], []])
+            ],
+            "one with no cell spent none, today and over a week, whatever spend-watch \
+             read, and shared says nothing"
         );
     }
 }

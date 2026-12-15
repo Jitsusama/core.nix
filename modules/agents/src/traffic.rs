@@ -110,7 +110,7 @@ mod tests {
             a_day(&machine)
         };
         assert_eq!(a_day(&whole), Some(1_000), "one that says all of it");
-        let cases: [(&str, Change); 8] = [
+        let cases: [(&str, Change); 9] = [
             ("no counts, as a Mac", |machine| {
                 machine["booted"] = Value::Null;
             }),
@@ -131,6 +131,9 @@ mod tests {
             }),
             ("stopped", |machine| {
                 machine["state"] = json!("stopped");
+            }),
+            ("up half an hour, a burst and no day's reading", |machine| {
+                machine["booted"]["at"] = json!("2026-12-14T11:30:00Z");
             }),
             ("a boot after its measure", |machine| {
                 machine["booted"]["at"] = json!("2026-12-15T12:00:00Z");
