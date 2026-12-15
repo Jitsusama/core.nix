@@ -43,10 +43,11 @@ onLinux {
   # isn't the asker, and the journal says who asked each show passed on
   # and, paced by its kind, each refused. A window that says it let a
   # show go is passed over as one that ended is, one that took it and
-  # hung up is the only one tried, an address past the most letters a
+  # hung up is the only one tried unless its socket says it ended,
+  # which the journal is told, an address past the most letters a
   # window takes is refused, and a show past as many as are passed on
   # at once is refused at once. Started carrying a session's name, it
-  # says so to the journal. The page's examples of a show are asked
+  # says so to the journal, and how to end that. The page's examples of a show are asked
   # too, each with the windows it says are open and at the time it
   # says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
