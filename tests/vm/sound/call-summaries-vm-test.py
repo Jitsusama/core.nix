@@ -32,6 +32,9 @@ TAKEN_UP_WITHIN = timedelta(minutes=10)
 AT_ONCE = timedelta(minutes=2)
 # Where each model's program is told to keep what it compiles, as the service tells them.
 CACHE = {"larger": "/home/joel/.cache/gemma", "smaller": "/home/joel/.cache/gemma-smaller"}
+# The socket the service names, where root makes the larger model's room; nothing listens
+# at it here, and neither stand-in asks it.
+ROOM = "/run/summarizer-room.sock"
 # What a model's process ends with where it's short of memory, as ask.rs has them.
 SHORT_OF_MEMORY = 75
 ASKS_SPENT = 69
@@ -129,6 +132,7 @@ def desk(machine: BaseMachine, values: dict[str, Any]) -> Desk:
         "systemd-run --user --unit=call-transcripts --setenv=PATH=/run/current-system/sw/bin"
         f" --setenv=SUMMARIZER_CACHE={CACHE['larger']}"
         f" --setenv=SUMMARIZER_SMALLER_CACHE={CACHE['smaller']}"
+        f" --setenv=SUMMARIZER_ROOM={ROOM}"
         f" call-transcripts serve {SOCKET} {values['model']} {values['larger']}"
         f" {values['smaller']} $HOME/Documents/Calls"
     )
@@ -221,6 +225,7 @@ def test_a_call_left_with_no_summary_is_taken_up_and_summed_up(
         "the daemon summed the call up without saying it took it up"
     )
     assert desk.run("cat larger/summarizer-cache") == CACHE["larger"]
+    assert desk.run("cat larger/summarizer-room") == ROOM
 
 
 def test_a_call_the_larger_model_has_no_memory_for_is_summed_up_by_the_smaller(
@@ -233,8 +238,12 @@ def test_a_call_the_larger_model_has_no_memory_for_is_summed_up_by_the_smaller(
     said = "the larger model has no memory to load into, no cache asked for, so the call goes"
     assert said in desk.journal(), "the daemon turned to the smaller model without saying why"
     # The smaller's program is the service's own around a stand-in, which gives it a cache
-    # folder of its own: a load lets go of whatever else its folder holds.
+    # folder of its own, since a load lets go of whatever else its folder holds, and tells
+    # it of no room, since the room root makes is the larger model's.
     assert desk.run("cat smaller/summarizer-cache") == CACHE["smaller"]
+    assert not desk.run("cat smaller/summarizer-room"), (
+        "the smaller model's program was told of the room root makes for the larger"
+    )
 
 
 def test_the_larger_model_sums_up_the_next_call_it_has_memory_for(standup: str | None) -> None:

@@ -138,19 +138,7 @@ fn help() -> Help {
     Help::new("call-transcripts", "writes down what's said on calls")
         .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
         .example("call-transcripts hear ~/m a.wav", "what a.wav says")
-        .subcommand(
-            Help::new(
-                "serve",
-                "follows calls, writing each down and summing it up",
-            )
-            .argument("<socket>", "where the shell asks")
-            .argument("<model-dir>", "the speech model's folder")
-            .argument("[summarizer]", "the program answering as ask does")
-            .argument("[smaller]", "one for when that has no memory")
-            .argument("<calls>", "the folder each call is kept in")
-            .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
-            .exit(Exit::Failed, "the model or the socket failed"),
-        )
+        .subcommand(serve_help())
         .subcommand(
             Help::new("ask", "answers prompts a line each, as JSON")
                 .argument("<summarizer-dir>", "the language model's folder")
@@ -236,6 +224,21 @@ fn help() -> Help {
             "too little memory to load the summarizer yet",
         )
         .exit(ASKS_SPENT, "too little yet, after cache was asked for it")
+}
+
+/// What `serve` is told of, apart for the same cause as `room`'s is.
+fn serve_help() -> Help {
+    Help::new(
+        "serve",
+        "follows calls, writing each down and summing it up",
+    )
+    .argument("<socket>", "where the shell asks")
+    .argument("<model-dir>", "the speech model's folder")
+    .argument("[summarizer]", "the program answering as ask does")
+    .argument("[smaller]", "one for when that has no memory")
+    .argument("<calls>", "the folder each call is kept in")
+    .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
+    .exit(Exit::Failed, "the model or the socket failed")
 }
 
 /// What `room` is told of, apart since `help` is as long as it may be.

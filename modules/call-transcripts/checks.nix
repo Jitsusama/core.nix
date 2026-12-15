@@ -55,14 +55,16 @@ onLinux {
   # made of its every word, so nothing of the model is fetched. The
   # smaller model's program follows it, as the daemon takes the two,
   # and is barred-smaller.nix's around that model's command, which the
-  # VM test of calls summed up runs around a stand-in.
+  # VM test of calls summed up runs around a stand-in; it ends where
+  # it's named no cache folder, so the service must name one.
   the-model-is-run-held-to-its-bar =
     let
       xps = bareNixos [
         self.nixosModules.graphical
         self.nixosModules.dell-xps-14-da14260
       ];
-      given = toString (account xps).systemd.user.services.call-transcripts.Service.ExecStart;
+      service = (account xps).systemd.user.services.call-transcripts.Service;
+      given = toString service.ExecStart;
       asks =
         model:
         "${
@@ -72,8 +74,11 @@ onLinux {
       smaller = pkgs.callPackage ./barred-smaller.nix { } (asks ./summarizer-smaller.nix);
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's."
-      (lib.hasInfix (builtins.unsafeDiscardStringContext "${barred} ${smaller} ") given);
+      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's, or names the smaller no cache folder."
+      (
+        lib.hasInfix (builtins.unsafeDiscardStringContext "${barred} ${smaller} ") given
+        && lib.any (lib.hasPrefix "SUMMARIZER_SMALLER_CACHE=%C/") service.Environment
+      );
 
   # How the shell says each call written down, when it was and for how
   # long, its drawer's words set from the markdown they're written in, and

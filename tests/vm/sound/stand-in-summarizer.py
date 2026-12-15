@@ -2,8 +2,9 @@
 
 It answers as `call-transcripts ask` does, a JSON prompt a line in and a JSON answer a line
 out, until its input ends. It picks every line it's shown, copies each marked line whole as
-its quote, and keeps every quote. Into the folder named first it writes its process's id
-and the cache folder it was given, notes "started" in its log each time it starts, and
+its quote, and keeps every quote. Into the folder named first it writes its process's id,
+and whole at once the cache folder and the room's socket it was told of, notes "started"
+in its log each time it starts, and
 holds its first answer until something is written to the pipe named gate there, so a test
 can start a call while it's summing up. While the folder holds a file named short it ends
 as soon as it's noted its start, with the code that file holds, as `call-transcripts ask`
@@ -22,7 +23,10 @@ folder = Path(sys.argv[1])
 short = folder / "short"
 ends = int(short.read_text()) if short.exists() else None
 (folder / "summarizer-pid").write_text(f"{os.getpid()}\n")
-(folder / "summarizer-cache").write_text(os.environ.get("SUMMARIZER_CACHE", ""))
+for told, name in {"cache": "SUMMARIZER_CACHE", "room": "SUMMARIZER_ROOM"}.items():
+    # Moved into place, so a test reading one as the next start writes it reads it whole.
+    (folder / f"{told}.new").write_text(os.environ.get(name, ""))
+    (folder / f"{told}.new").replace(folder / f"summarizer-{told}")
 with (folder / "summarizer-log").open("a") as log:
     log.write("started\n")
 if ends is not None:

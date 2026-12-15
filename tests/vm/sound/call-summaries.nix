@@ -13,7 +13,8 @@
 # The first is summed up by the larger model. The second finds it
 # short, having asked for no cache, and must be summed up at once by
 # the smaller, its summary saying so, the smaller's program given a
-# cache folder of its own. The third finds the larger with room again
+# cache folder of its own and told of no room root makes, which is
+# the larger's. The third finds the larger with room again
 # and must be its own, since a look that asked for nothing keeps no
 # call from looking. The fourth finds the larger's asks for cache
 # spent and must be the smaller's. The fifth, within the half hour
