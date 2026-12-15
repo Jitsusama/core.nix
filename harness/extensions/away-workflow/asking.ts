@@ -54,11 +54,29 @@ const FLAT =
 	/^(?:nothing|none)(?:\s+(?:at all|now|right now|here|needed|from you))*/i;
 
 /**
- * A nothing for now: the word, with how far it reaches. It asks
- * nothing in this reply and leaves an earlier ask standing.
+ * A nothing for now: the word, with how far it reaches or whose it
+ * is. It asks nothing in this reply and leaves an earlier ask
+ * standing.
  */
 const FOR_NOW =
-	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you))*/i;
+	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
+
+/**
+ * A nothing that says whose it is: its session's own. On 15 December
+ * 2026 "nothing from me; the model choice is on your list from its
+ * own session." was listed as a question, and rang. It is a nothing
+ * for now and never a flat one, since what follows it may be what is
+ * wanted of the person all the same.
+ */
+const ITS_OWN = /\sfrom (?:me|this session)(?:\s|$)/i;
+
+/**
+ * What makes the reason after a nothing of its own an ask after all:
+ * it opens, or a sentence of it does, by bidding the person ("nothing
+ * from me, say go and I'll start").
+ */
+const BIDS =
+	/(?:^|[.;:!?]\s+)(?:say|tell|pick|choose|confirm|approve|decide|answer|reply|let me know)\b/i;
 
 /**
  * What sets a nothing's reason off from it, or ends the line: a mark,
@@ -183,12 +201,18 @@ function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	if (off === undefined) return false;
 	const reason = rest.slice(off.length).trim();
 	if (HOLDS_BACK.test(reason)) return false;
+	if (ITS_OWN.test(opening) && asksAllTheSame(reason)) return false;
 	const spaced = BY_A_SPACE.test(off);
 	const putsOff = (spaced ? PUTS_OFF_SPACED : PUTS_OFF).test(reason);
 	const theirs = NAMES_THE_PERSON.test(reason) || WANTS_A_YES.test(reason);
 	if (putsOff && theirs) return false;
 	if ((spaced || putsOff) && GOES_ON.test(reason)) return false;
 	return forNow || !(spaced || putsOff);
+}
+
+/** Whether the reason after a nothing of its own wants the person. */
+function asksAllTheSame(reason: string): boolean {
+	return WANTS_A_YES.test(reason) || BIDS.test(reason);
 }
 
 /**

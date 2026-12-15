@@ -197,6 +197,8 @@ pub struct Pass {
     pub behind: bool,
     /// Whether a log read is still waiting on the parent it names.
     pub waiting: bool,
+    /// How many logs' reads failed and were passed over.
+    pub unread: u64,
 }
 
 impl Pass {
@@ -212,6 +214,7 @@ impl Pass {
             }
             Err(error) => {
                 eprintln!("reading {}: {error}", found.path.display());
+                self.unread += 1;
                 false
             }
         }
@@ -893,6 +896,7 @@ fn scan_slice(
         turns,
         behind,
         waiting: !carry.copies_known,
+        unread: 0,
     })
 }
 

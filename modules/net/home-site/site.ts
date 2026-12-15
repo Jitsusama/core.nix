@@ -17,7 +17,7 @@ import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
-import { outline, UNTOLD, unlinedSaid } from "./draw.ts";
+import { opens, outline, UNTOLD, unlinedSaid } from "./draw.ts";
 import { Away, Heard } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
@@ -139,7 +139,7 @@ function land(): boolean {
   }
   landing = "";
   if (device !== undefined && house.places.some((each) => each.id === device.id)) {
-    walk.path = [device.id];
+    walk.path = holdsNothing(device.id) ? [] : [device.id];
     walk.putOn(device.id);
     return true;
   }
@@ -204,9 +204,23 @@ function press(id: string): void {
     copy(line);
   } else if (row?.classList.contains("value") === true) {
     sayDone(unlinedSaid(row.classList));
+  } else if (holdsNothing(id)) {
+    walk.putOn(id);
+    walk.mark({ arriving: false, scroll: false });
   } else {
     walk.toggle(id);
   }
+}
+
+/**
+ * Whether `id` is a device that holds nothing to open, a console away never seen on, which a
+ * press or an address only puts the cursor on: opening it would shut what is open for nothing.
+ */
+function holdsNothing(id: string): boolean {
+  const place = house?.places.find((each) => each.id === id);
+  return (
+    house !== undefined && place !== undefined && !opens(house, place, Date.now() / MILLISECONDS)
+  );
 }
 
 /**

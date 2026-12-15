@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Record } from "../../../local-sites/kit/records.ts";
-import { outline, UNTOLD, unlinedSaid } from "../draw.ts";
+import { opens, outline, UNTOLD, unlinedSaid } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
 import {
   CONSOLES,
@@ -266,6 +266,13 @@ it("offers no opening on a console away never seen on, as it holds nothing", () 
     assert.ok(!row.includes("aria-expanded"), `it offered to open on ${path.join()}: ${row}`);
     assert.ok(!row.includes('role="group"'), `it opened to nothing on ${path.join()}: ${row}`);
   }
+  // A press or an address asks the same rule before opening a device, so neither opens it.
+  const holding = never.places.filter((each) => opens(never, each, NOW)).map((each) => each.id);
+  assert.deepEqual(
+    holding,
+    never.places.map((each) => each.id).filter((id) => id !== DECK),
+    "what opens isn't every device but the console never seen on",
+  );
 });
 
 // An id net won't take stays so, so the row says why it has no line, never that a wait mends
