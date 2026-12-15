@@ -50,6 +50,7 @@ fn cell(address: &str, said: &[&str]) -> Cell {
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
         untold: None,
+        rolled_from: None,
     }
 }
 

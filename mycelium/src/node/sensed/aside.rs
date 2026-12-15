@@ -41,6 +41,18 @@ pub(super) enum Back {
     Moved(Record),
 }
 
+impl Back {
+    /// The record of `back` as it stood, and as it was where a unit
+    /// beneath it moved since; neither where nothing came back.
+    pub(super) fn split(back: Option<Self>) -> (Option<Record>, Option<Record>) {
+        match back {
+            Some(Self::Stood(stood)) => (Some(stood), None),
+            Some(Self::Moved(before)) => (None, Some(before)),
+            None => (None, None),
+        }
+    }
+}
+
 /// `record`, kept apart from the count `since`, as it comes back where
 /// it is of the cell at `cell` and of `sense`: as it stood where no
 /// unit of `units` beneath the sense moved since, and as moved where

@@ -101,6 +101,7 @@
 mod left_out;
 mod moved;
 mod parked;
+pub(super) mod rolled;
 mod rousing;
 mod shut;
 
@@ -351,6 +352,9 @@ pub(super) struct Cell {
     /// Why its fence couldn't be told, where it couldn't, so a refusal
     /// says that and not that it runs strict ([`Fence::told`]).
     pub untold: Option<&'static str>,
+    /// The session its log rolled from, where it may keep what that
+    /// one sensed ([`rolled`]).
+    pub rolled_from: Option<String>,
 }
 
 impl Default for Cell {
@@ -363,6 +367,7 @@ impl Default for Cell {
             unshown: Vec::new(),
             fence: Kind::Strict,
             untold: None,
+            rolled_from: None,
         }
     }
 }
@@ -448,6 +453,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         unshown: Vec::new(),
         fence: fence.kind(),
         untold: fence.told().err(),
+        rolled_from: None,
     };
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
@@ -567,7 +573,8 @@ pub(super) fn gathered(
             shown.get(&session.id).copied(),
             seen.get(&session.id).copied(),
         );
-        let cell = taken_by(asked, &session.address, open, fence);
+        let mut cell = taken_by(asked, &session.address, open, fence);
+        cell.rolled_from = rolled::from(session, sessions);
         (session.id.clone(), cell)
     });
     keyed(judged)
@@ -1271,7 +1278,7 @@ impl Sensing {
             self.tray.stand(&held.cells, now)
         } else {
             self.tray.aside_let_go();
-            None
+            Vec::new()
         };
         let covered = !held.cover.is_empty();
         held.cover.clear();

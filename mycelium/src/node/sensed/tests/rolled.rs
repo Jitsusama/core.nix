@@ -11,15 +11,16 @@ use crate::record::Session;
 /// `cell` as kept by a session whose presence names `from` as the one
 /// its log rolled from.
 fn rolled(cell: Cell, from: &str) -> Cell {
-    let _ = (&cell, from);
-    todo!("a cell names the session its log rolled from")
+    Cell {
+        rolled_from: Some(from.to_owned()),
+        ..cell
+    }
 }
 
 /// The session `session` names as its log rolled from, where its
 /// senses may be handed on, of `sessions` on skiff.
 fn rolled_from(session: &Session, sessions: &[Session]) -> Option<String> {
-    let _ = (session, sessions);
-    todo!("the session a cell's log rolled from")
+    crate::node::sensing::rolled::from(session, sessions)
 }
 
 /// What the cell at AAAAAA kept by `session` reads after `after`.

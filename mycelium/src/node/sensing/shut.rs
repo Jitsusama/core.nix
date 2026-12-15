@@ -20,6 +20,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
             unshown: Vec::new(),
             fence: Kind::Strict,
             untold: None,
+            rolled_from: None,
         };
         for wanted in kept::open_where_shut(asked.taken, &mut cell.taken, &mut cell.refused) {
             let unit = wanted.sense.unit();
