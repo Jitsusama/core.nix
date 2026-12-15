@@ -25,9 +25,9 @@
 //! where the node reads that machine as its maker, and only of
 //! this machine's own sessions ([`Shared::entries_for`]): a link's
 //! end asks so for each ask its frame brings it. A few are
-//! answered at once
-//! for each of the two and the next is refused, never held to
-//! wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
+//! answered at once for each of the two, and for those a link
+//! makes for a session apart ([`Turns`]), and the next is refused,
+//! never held to wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
 //!
 //! The node holds one of the reader's lines at a time, whole, and
 //! reads of it only the id of the entry it carries, so that where
@@ -85,10 +85,12 @@ use crate::wire::{Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Respo
 mod as_session;
 mod carried;
 mod last_word;
+mod turns;
 mod untaken;
 
 use carried::Carried;
 use last_word::LastWord;
+pub(super) use turns::Turns;
 use untaken::{holds_least, offered};
 
 /// How many asks for entries this node answers at once.
@@ -516,9 +518,9 @@ impl<S: Store> Shared<S> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked, &self.realm)?;
         let (turns, busy): (_, fn() -> String) = if asked.follow {
-            (&self.follows_here, follows_here_busy)
+            (&self.entering.follows_here, follows_here_busy)
         } else {
-            (&self.entries_here, here_busy)
+            (&self.entering.here, here_busy)
         };
         let Some(machine) = self.runs_elsewhere(&asked.session) else {
             let stands = asked.follow.then(|| asked.clone());
@@ -587,9 +589,9 @@ impl<S: Store> Shared<S> {
             ));
         }
         let heard = if asked.follow {
-            self.read_by(asked, &self.follows_afar, follows_afar_busy, false)?
+            self.read_by(asked, &self.entering.follows_afar, follows_afar_busy, false)?
         } else {
-            self.read_by(asked, &self.entries_afar, afar_busy, false)?
+            self.read_by(asked, &self.entering.afar, afar_busy, false)?
         };
         self.makers_answered("entries", &from);
         Ok(heard)

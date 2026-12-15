@@ -13,6 +13,8 @@
 
 use super::*;
 
+mod as_session;
+
 /// What a node answers an ask for entries it takes: that its
 /// reader reads them here.
 const ENTERING: &str = "{\"Ok\":{\"Entering\":{\"machine\":\"skiff\"}}}";

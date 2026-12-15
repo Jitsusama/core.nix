@@ -10,7 +10,7 @@ use super::*;
 /// A day, in seconds.
 const DAY: i64 = 24 * 60 * 60;
 
-/// A login's runtime folder kept in memory, as a room's is.
+/// A login's runtime folder kept in memory, as a worker machine's is.
 fn in_memory() -> tempfile::TempDir {
     tempfile::tempdir_in("/dev/shm").expect("a folder kept in memory")
 }
@@ -24,22 +24,36 @@ fn is_memory(folder: &Path) -> bool {
     kind == 0x0102_1994 || kind == 0x8584_58f6
 }
 
+/// A folder kept on disk: within `temporary`, or within `across` where
+/// the first is kept in memory. None where `across` takes no folder of
+/// this account's, or is kept in memory too. A `temporary` that takes
+/// no folder is an error and no lack of disk: a case that read it as
+/// one would pass having judged the side kept in memory alone.
+fn disk_within(temporary: &Path, across: &Path) -> io::Result<Option<tempfile::TempDir>> {
+    let folder = tempfile::tempdir_in(temporary)?;
+    if !is_memory(folder.path()) {
+        return Ok(Some(folder));
+    }
+    Ok(tempfile::tempdir_in(across)
+        .ok()
+        .filter(|folder| !is_memory(folder.path())))
+}
+
 /// A login's runtime folder kept on disk: within the temporary folder,
 /// or within the one kept across a restart where the first is kept in
-/// memory. None where this account can make a folder in neither that
-/// is kept on disk.
+/// memory, as [`disk_within`] finds it. A case killed as it runs
+/// leaves its folder behind, and one left in the second place stands
+/// until it is removed by hand or the system's own tidying.
 fn on_disk() -> Option<tempfile::TempDir> {
-    [std::env::temp_dir(), PathBuf::from("/var/tmp")]
-        .into_iter()
-        .filter_map(|within| tempfile::tempdir_in(within).ok())
-        .find(|folder| !is_memory(folder.path()))
+    disk_within(&std::env::temp_dir(), Path::new("/var/tmp"))
+        .expect("the temporary folder takes a folder")
 }
 
 /// Says aloud that `case` holds nothing of a folder kept on disk here.
 fn no_disk(case: &str) {
     eprintln!(
-        "{case} judged nothing of a folder kept on disk: this account can make none, the \
-         temporary folder and /var/tmp both being kept in memory or shut to it"
+        "{case} judged nothing of a folder kept on disk: the temporary folder is kept in \
+         memory, and /var/tmp is kept in memory too, is missing or is shut to this account"
     );
 }
 
@@ -182,12 +196,41 @@ fn a_lend_handed_here_is_held_again_by_a_node_started_after_until_taken_back() {
     );
 }
 
+// A temporary folder that takes no folder fails the cases that want
+// one kept on disk; only the folder kept across a restart may be
+// missing, shut or kept in memory, and leave them the one side.
+#[test]
+fn a_temporary_folder_that_takes_no_folder_is_no_lack_of_disk() {
+    let memory = in_memory();
+    let missing = memory.path().join("missing");
+    let Err(why) = disk_within(&missing, memory.path()) else {
+        panic!("a temporary folder that isn't there is read as a lack of disk");
+    };
+    assert_eq!(why.kind(), io::ErrorKind::NotFound, "it says why: {why}");
+    for across in [missing.as_path(), memory.path()] {
+        let found = disk_within(memory.path(), across)
+            .expect("a temporary folder kept in memory takes a folder");
+        assert!(
+            found.is_none(),
+            "{} holds no folder kept on disk",
+            across.display()
+        );
+    }
+}
+
 #[test]
 fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
     let (disk, memory) = (on_disk(), in_memory());
     if disk.is_none() {
         no_disk("a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory");
     }
+    // The folder kept on disk was chosen by the same reading, so only
+    // the other's kind is held here.
+    assert!(
+        is_memory(memory.path()),
+        "{} is kept in memory",
+        memory.path().display()
+    );
     let unkept = || said("isn't kept through its node's start").len();
     let folders = [
         (Some(memory.path()), true),
@@ -195,12 +238,6 @@ fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
     ];
     for (runtime, memory) in folders {
         let Some(runtime) = runtime else { continue };
-        assert_eq!(
-            is_memory(runtime),
-            memory,
-            "{} is the kind of folder this row is of",
-            runtime.display()
-        );
         let before = unkept();
         handed_and_gone(runtime);
         assert_eq!(

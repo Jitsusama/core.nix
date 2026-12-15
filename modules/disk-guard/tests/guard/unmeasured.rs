@@ -261,6 +261,13 @@ pub(crate) enum Does {
 /// measure fails, and what follows the failure's own words. None in
 /// the process that does them.
 pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, String)>> {
+    all_said_through(named, does).map(|said| measures_said(&said))
+}
+
+/// All a guard's process says on its standard error as it does each
+/// of `does` in the case `named`, its module among the name. None in
+/// the process that does them.
+pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let (mut guard, free) = watching(&home);
@@ -280,7 +287,7 @@ pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, Stri
         }
         return None;
     }
-    Some(measures_said(&crate::said_in(named, SAYING, named)))
+    Some(crate::said_in(named, SAYING, named))
 }
 
 /// Of each line in `said` that tells of a measure: whether it warns

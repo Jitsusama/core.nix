@@ -1,5 +1,11 @@
 //! Who asked for a show, which is the person's own press alone.
 //!
+//! One reading for all that take a show: the `ostioles` daemon at the
+//! one address and each ostiole window at its own socket name this
+//! crate by path, so a session's command is told one thing wherever it
+//! asked, and a mend to the reading is a mend to both. It was written
+//! for the daemon, and reads here as it read there.
+//!
 //! A show moves what a window of Joel's shows, and which cell that is is
 //! his to choose: a row of his launcher, a key, a line he typed. The
 //! daemon's socket takes any process of his account, a pi session's
@@ -25,7 +31,8 @@
 //! shell carry none of the names and pass, and a process that left its
 //! starter behind before it asked passes too. It keeps a session's
 //! command from moving his windows by habit or mistake, and the journal
-//! says who asked each show, by the kernel's word (told.rs).
+//! says who asked each show, by the kernel's word (the daemon's
+//! told.rs, the window's journal).
 //!
 //! The process is held by a descriptor of its own while it's read, and
 //! must still be running after, so what was read was that process's and
@@ -34,20 +41,26 @@
 //! kernel the machines and the builders run gives; a process that ended
 //! and whose number was given out again before the daemon looked would
 //! be read in its place, which a line of manners can bear.
+//!
+//! All of that is Linux's to say: the process at a connection's other
+//! end, a descriptor of it and what it carries. A window is built for a
+//! Mac too, where none of it is asked, so there no process is named and
+//! every show is refused as one whose asker the kernel doesn't name:
+//! nothing on a Mac asks a window for one, and a reading that can't be
+//! made lets nothing through.
 
 use std::fs;
-use std::os::fd::OwnedFd;
+#[cfg(target_os = "linux")]
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
+#[cfg(target_os = "linux")]
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
+#[cfg(target_os = "linux")]
 use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
-use serde_json::Value;
-
-use crate::show::refused;
-use crate::socket;
-use crate::told::written;
+use serde_json::{Value, json};
 
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
@@ -105,9 +118,10 @@ pub struct Asker {
 
 /// Who is at the other end of `stream`, by the kernel's word, and whether
 /// a show it asks is the person's own.
+#[cfg(target_os = "linux")]
 #[must_use]
 pub fn asker(stream: &UnixStream) -> Asker {
-    let Some(process) = socket::other_end(stream) else {
+    let Some(process) = other_end(stream) else {
         return Asker {
             caller: None,
             refused: Some(Refused::Unnamed),
@@ -133,10 +147,22 @@ pub fn asker(stream: &UnixStream) -> Asker {
     }
 }
 
+/// Who is at the other end of `stream`, where the kernel isn't asked: no
+/// process is named, so a show it asks is refused.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub fn asker(_: &UnixStream) -> Asker {
+    Asker {
+        caller: None,
+        refused: Some(Refused::Unnamed),
+    }
+}
+
 /// Why a show `process` asked is refused, from what was `read` of it
 /// while it was held: how it was judged and whether it had ended by
 /// then. One that couldn't be held, and one that ended, is unread,
 /// since what was read may be another's given its number.
+#[cfg(target_os = "linux")]
 fn unheld(process: u32, read: Option<(Result<(), Refused>, bool)>) -> Option<Refused> {
     match read {
         None | Some((Ok(()), true)) => Some(Refused::Unread(process)),
@@ -147,6 +173,7 @@ fn unheld(process: u32, read: Option<(Result<(), Refused>, bool)>) -> Option<Ref
 
 /// Whether the process `held` names has ended: a descriptor of a process
 /// reads as ready once it has.
+#[cfg(target_os = "linux")]
 fn ended(held: &OwnedFd) -> bool {
     let mut asked = [PollFd::new(held, PollFlags::IN)];
     let at_once = Timespec {
@@ -294,7 +321,55 @@ pub fn refusal(why: &Refused) -> Value {
              with a look, which they open themselves"
         ),
     };
-    refused(NOT_THE_PERSONS, &message)
+    json!({"error": {"code": NOT_THE_PERSONS, "message": message}})
+}
+
+/// The process at the other end of `stream`, as the kernel took it when
+/// the connection was made, or none where it names none this process can
+/// see. For a connection its holder made, that is the process that
+/// listened on the socket.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn other_end(stream: &UnixStream) -> Option<u32> {
+    let mut said = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
+    // SAFETY: SO_PEERCRED writes one ucred, of the size `length` gives,
+    // into `said`, and the socket is open for the call.
+    let read = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut said).cast(),
+            &raw mut length,
+        )
+    };
+    if read != 0 {
+        return None;
+    }
+    // A process this one can't see, as one outside its own namespace of
+    // processes, is given as none.
+    u32::try_from(said.pid).ok().filter(|&process| process != 0)
+}
+
+/// The process at the other end of a connection, which nothing here asks
+/// of a kernel that isn't Linux's.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub fn other_end(_: &UnixStream) -> Option<u32> {
+    None
+}
+
+/// The first `most` bytes of what was `said`, each that isn't a plain
+/// letter written as its escape, so a line's end or a tab in it is none
+/// in a journal or on a line.
+#[must_use]
+pub fn written(said: &[u8], most: usize) -> String {
+    said[..said.len().min(most)].escape_ascii().to_string()
 }
 
 #[cfg(test)]
@@ -313,7 +388,7 @@ mod tests {
     impl Processes {
         fn new(case: &str) -> Processes {
             let folder =
-                std::env::temp_dir().join(format!("ostioles-c-{case}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("who-asked-{case}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&folder);
             std::fs::create_dir_all(&folder).expect("the processes' folder is made");
             Processes(folder)
@@ -526,12 +601,14 @@ mod tests {
     }
 
     /// A descriptor of the process `process`, which this account runs.
+    #[cfg(target_os = "linux")]
     fn held(process: u32) -> OwnedFd {
         let process = i32::try_from(process).ok().and_then(Pid::from_raw);
         pidfd_open(process.expect("a process's number"), PidfdFlags::empty())
             .expect("a process of this account's is held")
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_process_that_ended_reads_as_ended_and_one_that_runs_does_not() {
         // This test program run for no case, which ends at once.
@@ -559,6 +636,7 @@ mod tests {
         assert_eq!(processes.judged(), Ok(()));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn an_asker_that_couldnt_be_held_or_ended_as_it_was_read_is_refused() {
         let a_sessions = Refused::ASessionS {
@@ -593,6 +671,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn this_process_asking_is_read_by_the_kernels_own_word() {
         let (ours, _theirs) = UnixStream::pair().expect("a pair of sockets is made");

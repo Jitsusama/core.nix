@@ -167,7 +167,8 @@ function play(kind, at) {
         return null;
     }
     const c = at.cell;
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    // It begins turned the way it sat (`at.facedIn`), so it only turns about to play.
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     if (kind === "hop") {
         Ways.holds(way, "crouches", HOP.crouches);
         Ways.leap(way, at.seat, HOP.rises, "hops");
@@ -247,7 +248,7 @@ function fetch(at) {
         tracks: { waits: { from: past(far), to: near }, notices: lies, eyes: lies },
         rests: { x: near, facing: -dir }
     };
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
@@ -338,7 +339,7 @@ function drop(at, cols, floats) {
         rows: [{ top: one.top, bottom: one.bottom, id: one.id }], floats: true
     })));
     const lands = Falls.under(at.seat, ledges, at, 0);
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     if (lands.y > at.seat.y + 1e-6) {
         Ways.falls(way, { x: at.seat.x, y: lands.y });
     }

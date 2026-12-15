@@ -590,8 +590,8 @@ impl Guard {
             let now = wall_now();
             // A beat that finds the status in other hands leaves it to
             // them: behind a beat whose disk won't answer, a pass's
-            // own would wait at its first with nothing cleared. Its
-            // step waits for the status all the same as the pass ends.
+            // own would wait at its first with nothing cleared. The
+            // step waits for the status all the same, at every write.
             let mut beaten = match beaten.try_lock() {
                 Ok(beaten) => beaten,
                 Err(TryLockError::Poisoned(left)) => left.into_inner(),

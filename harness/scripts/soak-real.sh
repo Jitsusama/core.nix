@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Runs the soak's real-model slice on this machine, in sealed hosts of its
 # own, beside a day of the week's soak (plan item 10, OSPHT4, 14 November):
-# a few dozen turns a day on a real model through the AI proxy, where the
-# real API refuses a conversation a host carried, parked or restored
-# wrongly, which the script's model never would. It runs here, not on a
-# lender: the proxy's key comes from this environment, as
-# SHOPIFY_PROXY_KEY, and goes nowhere but each request's header to the
-# proxy. A lender has no key and is never given one.
+# a few dozen turns a day on a real model through the base this machine's
+# own config names (sections.workplace.modelProxy), where the real API
+# refuses a conversation a host carried, parked or restored wrongly,
+# which the script's model never would. It runs here, not on a lender:
+# the key comes from this environment as the machine's host reads its
+# own, PI_PROXY_API_KEY first and then the variables the config's host
+# section names, and goes nowhere but each request's header to that
+# base (tests/host/soak/upstream/soak-upstream.ts). A lender has no
+# key and is never given one.
 #
 #   scripts/soak-real.sh MODEL OUT [SOAK ARGUMENTS...]
 #
-# MODEL is the proxy's model, claude-haiku-5-5 for the slice. The soak
-# takes 4 conversations of 10 turns through a restart mid-run and one at
+# MODEL is the model as that base names it, claude-haiku-5-5 for the
+# slice. The soak takes 4 conversations of 10 turns through a restart mid-run and one at
 # the end unless arguments after OUT say otherwise. Its lines go to
 # OUT/real.log and its report, cut into files, to OUT/real/, with
 # OUT/real/run.json naming the commit, the runtime, the model, the
@@ -37,12 +40,16 @@ LOOK_EVERY=60
 # How many looks before giving up, an hour of them.
 MOST_LOOKS=60
 
-if [[ -z ${SHOPIFY_PROXY_KEY:-} ]]; then
-  echo "soak-real: SHOPIFY_PROXY_KEY isn't set; release it to this command, never to a file" >&2
-  exit 2
-fi
-root=$(git rev-parse --show-toplevel)
+# The harness's own folder, which holds this script's: the soak's files
+# are named from it, whatever repository the harness lies in.
+here=$(readlink -f "${BASH_SOURCE[0]}")
+root=${here%/*/*}
 cd "$root"
+# Asked before the wait below: whether this machine names where the slice
+# sends its requests and holds the key, which the soak would refuse for
+# only once the wait was over, and that no stand-in is named, which the
+# soak would take and this script record as real.
+node --no-warnings tests/host/soak/upstream/real-ready.mts || exit 2
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 runtime=$(readlink -f "${PI_HOST_RUNTIME:-$state/pi-host/runtime}")
 mycelium=${MYCELIUM_BIN:-$(command -v mycelium)}
