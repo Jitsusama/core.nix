@@ -40,8 +40,13 @@
 //! ended while there was no summarizer, once there's one.
 //!
 //! A model that fails, as when the GPU runs out, is tried again a few
-//! times. A summary stopped or failed writes nothing, since a summary
-//! of part of a call reads as the whole.
+//! times where it's the only one. Where there's a smaller, a call the
+//! larger fails on goes to it at once as one it had no memory for
+//! does, and the larger is asked no more for as long as after a round
+//! of asks: it died mid-answer four loads of four on the XPS 14
+//! (2026-12-15), the same way each time, at the desk's cost. A summary
+//! stopped or failed writes nothing, since a summary of part of a call
+//! reads as the whole.
 //!
 //! A call with too little said isn't given to the model, and with no
 //! summarizer, a call written down whole is said so in a notice that
@@ -89,7 +94,12 @@ const AFTER_FAILING: Duration = Duration::from_mins(5);
 const AFTER_ASKING: Duration = Duration::from_mins(30);
 
 /// How long the larger model is asked no more once it has failed a
-/// call there's a smaller one to turn to.
+/// call there's a smaller one to turn to. Its load takes the
+/// machine's cache as a round of asks does, so it rests as long as
+/// after one: on the XPS 14 four loads of four ended with the GPU out
+/// of memory mid-answer (2026-12-15), two of them into the model's
+/// whole measured room, and each try after the first cost the desk
+/// the same again for nothing. A first figure, as that one is.
 const AFTER_DYING: Duration = AFTER_ASKING;
 
 /// How often the book is looked through for calls owed a summary, while
@@ -165,9 +175,10 @@ impl Short {
 enum After {
     /// It was short of memory.
     Short(Short),
-    /// It failed, which only the smaller model rests after: the
-    /// larger's failure is the call's own, and waits as one.
-    Failure,
+    /// It failed. The larger rests after a failure only where the
+    /// call had a smaller one to go to; otherwise its failure is the
+    /// call's own, and waits as one.
+    Failure(Which),
 }
 
 impl After {
@@ -175,8 +186,19 @@ impl After {
     const fn said(self) -> &'static str {
         match self {
             Self::Short(short) => short.said(),
-            Self::Failure => "the smaller model having failed",
+            Self::Failure(Which::Larger) => "the larger model having failed",
+            Self::Failure(Which::Smaller) => "the smaller model having failed",
         }
+    }
+
+    /// Whether a rest after this stands for the next call too: a
+    /// round of asks and the larger's failure each cost what runs in
+    /// the background its cache, whichever call is next.
+    const fn outlasts_its_call(self) -> bool {
+        matches!(
+            self,
+            Self::Short(Short::Spent) | Self::Failure(Which::Larger)
+        )
     }
 }
 
@@ -229,11 +251,12 @@ impl Rests {
     /// for no cache: another look costs nothing, and memory may have
     /// come free while the last call was summed up. A round of asks
     /// cost what runs in the background its cache, so it's followed by
-    /// none whichever call is next. The rest after the smaller's
-    /// failure ends with the call as well, whose own count it was.
+    /// none whichever call is next, and so did a load of the larger
+    /// that then failed. The rest after the smaller's failure ends
+    /// with the call as well, whose own count it was.
     fn for_the_next_call(&mut self) {
         for rest in [&mut self.larger, &mut self.smaller] {
-            *rest = rest.filter(|rest| rest.after == After::Short(Short::Spent));
+            *rest = rest.filter(|rest| rest.after.outlasts_its_call());
         }
     }
 }
@@ -273,25 +296,39 @@ enum Turn {
 
 /// One turn of a call at the models, each asked through `ask` unless
 /// it's in a rest. The larger is asked first. Where it's short of
-/// memory the call goes to the smaller, if there's one, `failures`
-/// counting how often that has failed this call. Its failure is the
-/// call's wait for the larger and no failure of the call, which isn't
-/// given up on for a model it was only lent; it rests the smaller as
-/// long as a failed try waits, and after as many as a call's own tries
-/// the call turns to it no more.
+/// memory, or fails, the call goes to the smaller, if there's one,
+/// `failures` counting how often that has failed this call. The
+/// larger's failure is then no failure of the call, and rests the
+/// larger as long as a round of asks does, since the same model tried
+/// again died the same way; with no smaller to go to it's the call's
+/// own, as it always was. The smaller's failure is the call's wait for
+/// the larger and no failure of the call, which isn't given up on for
+/// a model it was only lent; it rests the smaller as long as a failed
+/// try waits, and after as many as a call's own tries the call turns
+/// to it no more.
 fn turn(
     rests: &mut Rests,
     failures: Option<&mut u32>,
     mut ask: impl FnMut(Which) -> Tried,
 ) -> Turn {
+    let failures = failures.filter(|failures| **failures < TRIES);
     let (why, larger) = match rests.larger.and_then(Rest::standing) {
         Some(rest) => (format!("is asked no more for {} min", rest.minutes()), rest),
-        None => match rested(&mut rests.larger, ask(Which::Larger)) {
-            Ok(rest) => ("has no memory to load into".to_owned(), rest),
-            Err(ended) => return ended,
+        None => match ask(Which::Larger) {
+            Tried::Failed(why) if failures.is_some() => {
+                eprintln!("call-transcripts: summing up with the larger model failed: {why}");
+                let rest = Rest::begun(AFTER_DYING, After::Failure(Which::Larger));
+                let minutes = rest.minutes();
+                rests.larger = Some(rest);
+                (format!("is asked no more for {minutes} min"), rest)
+            }
+            tried => match rested(&mut rests.larger, tried) {
+                Ok(rest) => ("has no memory to load into".to_owned(), rest),
+                Err(ended) => return ended,
+            },
         },
     };
-    let Some(failures) = failures.filter(|failures| **failures < TRIES) else {
+    let Some(failures) = failures else {
         return Turn::Waits(larger);
     };
     if let Some(smaller) = rests.smaller.and_then(Rest::standing) {
@@ -309,7 +346,7 @@ fn turn(
                 "call-transcripts: summing up with the smaller model failed ({failures}): {why}"
             );
             if *failures < TRIES {
-                let smaller = Rest::begun(AFTER_FAILING, After::Failure);
+                let smaller = Rest::begun(AFTER_FAILING, After::Failure(Which::Smaller));
                 Turn::Waits(larger.or_sooner(*rests.smaller.insert(smaller)))
             } else {
                 Turn::Waits(larger)
@@ -1329,7 +1366,7 @@ mod tests {
             rests.larger.is_some(),
             "a round of asks is followed by another for the next call in the queue"
         );
-        rests.smaller = rest(5, After::Failure);
+        rests.smaller = rest(5, After::Failure(Which::Smaller));
         rests.for_the_next_call();
         assert_eq!(
             rests.smaller, None,
@@ -1389,7 +1426,9 @@ mod tests {
             (Turn::Summed("- a quote".to_owned()), vec![Larger, Smaller]),
             "a call the larger model failed on isn't the smaller's"
         );
-        let rest = rests.larger.expect("a larger model that failed is in no rest");
+        let rest = rests
+            .larger
+            .expect("a larger model that failed is in no rest");
         assert_eq!(
             rest.minutes(),
             AFTER_DYING.as_secs() / 60,
@@ -1492,7 +1531,7 @@ mod tests {
             .expect("a smaller model that failed is in no rest");
         assert_eq!(
             (rested.after, rested.minutes()),
-            (After::Failure, 5),
+            (After::Failure(Which::Smaller), 5),
             "a smaller model that failed is asked again sooner than a failed try is"
         );
         for count in 2..=TRIES {
