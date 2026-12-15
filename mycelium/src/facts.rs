@@ -2278,6 +2278,9 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_boot;
 
+    // The commit a machine's system was built from, and since when.
+    mod says_what_it_was_built_from;
+
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
