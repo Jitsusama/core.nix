@@ -127,7 +127,52 @@ and a reader that finds none is on such a node: it does as it did
 before the word, and waits on nothing for it. A watch of the
 machines is told the change at once. It is this machine's word on
 this record alone: no link carries it, and no other machine's
-record says it. The `message` kind holds each group's latest 100
+record says it. Every other machine's record, as this kind is served,
+says `link`, this node's own word of its link with that machine:
+`dropped_last_day`, how many links with it dropped in the last day, and
+`refused`, where this node keeps a refusal under that machine's name and
+has admitted no link under it since, holding `at`, when the last such
+refusal was kept, an instant in UTC to the second by this machine's
+clock, as `2026-12-15T14:38:08Z`. A refusal is kept under a machine's
+name where this node weighed a hello that said the name and would not
+admit it, and under the name it held the way to where the end it reached
+there said another name or none: the record tells the two apart by
+nothing. Not every hello turned away is kept: one that says a machine's
+name over a way new to that name, while another way keeps it, is refused
+with nothing kept under the name, and the node's log alone says it. So a
+record with no `refused` does not say that no hello under its name was
+turned away. As a rule a link a newer one took the place of is no drop,
+nor is one that ended with its machine handed over, nor one this node
+let rest: a machine whose links ended so may say `dropped_last_day` 0.
+So does a machine this node keeps no drop of, and one it keeps no
+refusal of says no `refused`; a file this node can't read as it serves
+the kind says what none kept says. Why a link was refused is not on the
+record: those words are in part the refused end's own, and
+`mycelium health` says them of a machine out of reach. Any end can say a
+name, so a `refused` may stand on the record of a machine whose own link
+stands: a reader weighs it beside the record's `state`. A link let in on
+its hello's word alone goes by the name it said, so under a machine's
+name it ends a `refused` there, and each of its drops is counted there:
+neither is proof of that machine's own link. Each refusal kept is kept
+over the last, so `at` says how lately one was kept and not since when.
+A `refused` with no `at` is one whose time no instant says. It is said
+on a record, and a hello refused makes none: a machine whose every hello
+was refused is on a record only where something else made one. A refusal
+a build from before the word kept is dated too, by the writing of the
+file that keeps it, and a state folder copied without its files' times
+dates each by the copy. Only a file a refusal is read from is dated, so
+the record says `refused` of no machine `mycelium health` could say no
+why of. It is each node's own count: two nodes may say different numbers
+of one machine, each right of what it keeps; no link carries it, and
+this machine's own record says none. A node from before the word says
+none either, and a reader that finds no `link` on another machine's
+record is on such a node: it knows nothing of that link by this record.
+No change of `link` tells a watch by itself, not a refusal kept, a link
+admitted, a drop marked, nor the count falling by the clock as a drop
+passes a day old: a watch of the machines is sent it at their next
+telling, which this node's own measure makes each minute where nothing
+else does sooner. What serving it costs a node is a row of RETRIES.md.
+The `message` kind holds each group's latest 100
 messages, so a quiet group's last words stay beside a busy one's, and a
 message is heard when it was sent and never changes. The node holds
 each message's `at` in UTC to the millisecond, as
