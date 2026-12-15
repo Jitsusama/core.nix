@@ -2634,25 +2634,43 @@ or launchd, and [`home.nix`][2] the account's.
   let go: it takes the status up for each answer and for its
   write, so a step, which waits for the status as it looks for
   disks that went and at every write of it, waits behind no
-  measure, and a pass at work as another disk stops answering is
-  journalled as it ends. While one beat's
+  measure. A beat's write is made with the status held, its
+  marking's reads of the state folder and the file's flush among
+  it, so a state folder on a disk that won't answer holds the
+  status as a measure did. While one beat's
   measure of a disk is out no other beat measures that disk: each
   measures the others and writes that one with the room last read
-  of it, the second beat to find the same measure out says once,
-  as a warning, which disk hasn't answered and for how long, and
-  the beat that asked says once it answers, where that was said;
-  a pass's own measures are told all the same. A measure that
-  unwinds is held as out no longer. A beat stamps the status as
-  it writes it, once its measures have answered. The heartbeat's
+  of it, nothing in its row saying that room is old. The second
+  beat to find the same measure out says, once of that measure,
+  as a warning, which disk hasn't answered, for how long and
+  what waits on it, and the beat that asked says as it returns
+  that the disk answered, or as a warning that its measure
+  failed and why, where that was said; a disk that never answers
+  is named that once and no more, and one slow at every measure
+  at each. Where the heartbeat's thread is the one out, a pass
+  at work goes on, its pacer's beats stamping the status, and is
+  journalled as it ends. Where the step's own thread is, in a
+  pacer's beat, the guard clears nothing until the disk answers:
+  the heartbeat's thread measures the other disks and writes
+  nothing, so the status goes unstamped and the desktop calls
+  the guard silent, as it did while that measure held the
+  status. A pass's own measures are told all the same. A measure
+  that unwinds is held as out no longer, for the beats of the
+  thread that is left, its own having ended with it. A beat
+  stamps the status as it writes it, once its measures have
+  answered, and each measure is taken with the forecasts counted
+  down to it. The heartbeat's
   thread keeps each disk's day from the one measure its beat
   makes, and asks no disk twice. An answer is the newest word of
   its disk as it returns, however long it was out; one that finds
   a newer word in the status, a pass's or a step's told in the
   instant before the answer is taken, says nothing. A step
-  measures each disk itself as it begins, and waits there for one
-  that won't answer: outside a pass nothing names that disk, and
-  the status goes unstamped until the desktop calls the guard
-  silent.
+  measures each disk itself as it begins, and a pass its own
+  disk as it works and at each look of a rest, held as out by
+  nothing: each waits there for one that won't answer, the
+  heartbeat's thread goes out on that disk after it, nothing
+  names the disk, and the status goes unstamped until the
+  desktop calls the guard silent.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The

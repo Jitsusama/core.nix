@@ -68,7 +68,8 @@ impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
-        let mut beat = self.beating_by(reading(Arc::clone(&self.measure), Arc::clone(&read)));
+        let measure = reading(Arc::clone(&self.measure), Arc::clone(&read));
+        let mut beat = self.beating_by(measure, false);
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;
