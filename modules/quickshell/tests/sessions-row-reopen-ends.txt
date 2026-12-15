@@ -19,4 +19,9 @@ showed ROWTYPED in no ostiole, for its row's Reopen: an ostiole was typed in or 
 found ROWKEPT in the ostiole in window 50 and left it where it is, for its row's Reopen: an ostiole was typed in or begun since the press
 showed ROWEARLY in no ostiole, for its row's Reopen: the focus moved since the press
 s-unbegun, begun by its row's Reopen, is shown in no ostiole: nothing is begun for it now
+waits to show ROWDROPPED, for its row's Reopen: the one address is not answering
+waits to show ROWGONE, for its row's Reopen: the one address is not answering
+showed ROWGONE in no ostiole, for its row's Reopen: nothing answers at the one address
+showed ROWABSENT in no ostiole, for its row's Reopen: nothing answers at the one address
+showed ROWREFUSING in no ostiole, for its row's Reopen: nothing answers at the one address
 s-never, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time

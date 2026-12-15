@@ -37,6 +37,14 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   since what the reader started may hold it open or write on it for
   good; the time is looked at before the stream, and what the stream
   holds then is still taken, a pipe's worth at the most.
+- `reader.rs`: the reader's run, for one ask. The program the
+  machine's configuration names is started with the ask on its
+  input, and each line it prints is sent on as it comes, a piece at
+  a time. An ask that follows is told each time nothing was sent it
+  for a while. An answer the node ends at a bound of its own, its
+  time, its bytes or its session carried, is cut after the last
+  entry sent whole, so its asker asks again after that one. The
+  reader is killed with its process group however its answer ends.
 - `turns.rs`: the turns an ask takes, each kind's its own. The
   person's asks here, those its maker's link makes for the person
   and those a link makes for a session each have four reads and

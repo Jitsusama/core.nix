@@ -24,9 +24,12 @@
 //! a thread of its own from the windows as last listed, so a window slow
 //! to answer holds up neither the loop nor the next ask, and with no
 //! window open it's refused without waiting on anything. No more than
-//! a few are passed on at once, and one past as many is refused at
-//! once, so a program that asks them as fast as it can spends no more
-//! threads than that.
+//! a few wait on a window at once, and one past as many is refused at
+//! once. Every show still has its thread and its asker read before it
+//! is given a place or refused one, so what the count bounds is the
+//! threads that wait their six seconds, not the threads begun: a
+//! program that asks without end spends one for as long as a refusal
+//! takes, each time.
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs

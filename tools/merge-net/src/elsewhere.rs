@@ -30,7 +30,8 @@
 //! the hash with the log as carried. A run that failed, says less, or
 //! isn't back within twice its quiet time is run here as every test
 //! was, and the net's log says so: a test fails, is held flaky or is
-//! listed only by runs made on the net's own machine.
+//! listed only by runs made on the net's own machine, unless the plan
+//! counts a failure where it was made (`second.rs`).
 //!
 //! Only the first run of a test at a commit is asked of another
 //! machine, whether or not it went: a run that confirms a failure
@@ -38,6 +39,11 @@
 //! builds here what the net before it sent. After a run that wasn't
 //! back in time nothing is sent for an hour, so machines that take
 //! nothing cost a round one such wait and not one for each test.
+//!
+//! A plan may also send every test whose name opens some way, with no
+//! machine named for it (`every.rs`), and the round then runs wider
+//! than its own count, what is built here held to that count
+//! (`gate.rs`).
 //!
 //! Not sent: a Mac's comparison, and a run of some of a test's
 //! subtests alone, which a failure's confirming and a search's steps
@@ -48,6 +54,13 @@
 //! follows where it fails here is `again.rs`'s.
 
 pub mod again;
+mod every;
+pub mod gate;
+mod second;
+mod told;
+
+pub use second::failed_at;
+pub use told::counted;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -109,12 +122,32 @@ pub struct Plan {
     carried: PathBuf,
     /// The tests sent, each with the seconds it takes on a quiet machine.
     tests: BTreeMap<String, u64>,
+    /// How the names of tests sent open, each with the quiet seconds of
+    /// a test that opens so and has no row in `tests`.
+    every: BTreeMap<String, u64>,
+    /// The comment lines a second run is laid under, where a failure is
+    /// counted on the machine that made it.
+    alone: Option<Vec<String>>,
 }
 
 impl Plan {
     /// The seconds `check` takes on a quiet machine, where it is sent.
     pub fn quiet(&self, check: &str) -> Option<u64> {
-        self.tests.get(check).copied()
+        self.tests
+            .get(check)
+            .copied()
+            .or_else(|| every::quiet(&self.every, check))
+    }
+
+    /// How many more tests a round runs at once than its own count: as
+    /// many as may be out at once, where every test of a kind is sent,
+    /// and none where each test sent is named.
+    pub fn wide(&self) -> usize {
+        if self.every.is_empty() {
+            0
+        } else {
+            self.at_once
+        }
     }
 }
 
@@ -174,9 +207,13 @@ pub fn plan(text: &str) -> Result<Plan, String> {
         .and_then(|count| usize::try_from(count).ok())
         .filter(|count| *count > 0)
         .ok_or("`at_once` isn't a count of one or more")?;
-    let tests = said["tests"]
-        .as_object()
-        .ok_or("`tests` isn't a table of tests and their quiet seconds")?
+    let listed = match &said["tests"] {
+        Value::Object(listed) => listed.clone(),
+        // A plan that sends every test of a kind need name none.
+        Value::Null if said["every"].is_object() => serde_json::Map::new(),
+        _ => return Err("`tests` isn't a table of tests and their quiet seconds".to_owned()),
+    };
+    let tests = listed
         .iter()
         .map(|(test, quiet)| {
             quiet
@@ -196,6 +233,8 @@ pub fn plan(text: &str) -> Result<Plan, String> {
         ended: folder("ended")?,
         carried: folder("carried")?,
         tests,
+        every: every::openings(&said)?,
+        alone: every::alone(&said)?,
     })
 }
 
@@ -312,76 +351,6 @@ pub fn script(plan: &Plan, machine: Option<&str>, asked: &Asked) -> Option<Strin
     Some(lines.join("\n") + "\n")
 }
 
-/// The machine a pass was made on, by `ended`, the file written at a
-/// run's end, and `said`, what the run wrote of itself, where it is the
-/// run `asked` names, on the machine it was `pinned` to where it was,
-/// and `hash` is its carried log's: else why it isn't counted.
-pub fn counted(
-    ended: &str,
-    said: &str,
-    hash: Option<&str>,
-    asked: &Asked,
-    pinned: Option<&str>,
-) -> Result<String, String> {
-    let exit = ended
-        .lines()
-        .next()
-        .and_then(|line| line.strip_prefix("rc="))
-        .and_then(|rest| rest.split_whitespace().next())
-        .and_then(|code| code.parse::<i32>().ok())
-        .ok_or("its end names no exit")?;
-    let told: BTreeMap<&str, &str> = said
-        .lines()
-        .filter_map(|line| line.split_once(' '))
-        .collect();
-    let of = |key: &str| told.get(key).copied().unwrap_or("").trim();
-    for (key, ours) in [
-        ("commit", asked.commit),
-        ("check", asked.check),
-        ("drv", asked.drv),
-    ] {
-        if of(key).is_empty() {
-            return Err(format!("it names no {key}"));
-        }
-        if of(key) != ours {
-            return Err(format!(
-                "its {key} is {}, where the net's is {ours}",
-                of(key)
-            ));
-        }
-    }
-    let machine = of("machine");
-    if !plain(machine) {
-        return Err("it names no machine by a plain name".to_owned());
-    }
-    if let Some(pinned) = pinned
-        && !ran_where(machine, pinned)
-    {
-        return Err(format!(
-            "it ran on {machine}, where it was pinned to {pinned}"
-        ));
-    }
-    if of("code").parse::<i32>().ok() != Some(exit) {
-        return Err(format!(
-            "it says its exit was `{}`, where its end says {exit}",
-            of("code")
-        ));
-    }
-    if of("log").is_empty() || Some(of("log")) != hash {
-        return Err(format!(
-            "its log's hash is `{}`, where the log carried has {}",
-            of("log"),
-            hash.unwrap_or("none that reads")
-        ));
-    }
-    if exit != 0 {
-        return Err(format!(
-            "it failed there, with exit {exit}, and a failure counts only as made here"
-        ));
-    }
-    Ok(machine.to_owned())
-}
-
 /// How many runs this net has out now, and how many it has sent.
 #[derive(Debug, Default)]
 pub struct Counts {
@@ -429,6 +398,8 @@ pub struct With<'a> {
 pub enum Sent {
     /// The run passed there and is counted.
     Passed,
+    /// The run failed there, with this exit, and is counted.
+    Failed(i32),
     /// Nothing needs the run now.
     Dropped,
     /// It runs here, and the net's log says why.
@@ -553,7 +524,7 @@ fn ended(plan: &Plan, tag: &str) -> bool {
     small(&plan.ended.join(tag)).is_ok_and(|text| text.contains('\n'))
 }
 
-/// A pass counted from another machine.
+/// A run counted from another machine.
 struct Back {
     /// The machine it was made on, by its name.
     machine: String,
@@ -561,12 +532,29 @@ struct Back {
     id: String,
     /// Its log's hash.
     log: String,
+    /// Its exit: nought, or a failure's where the plan counts one
+    /// where it was made.
+    exit: i32,
 }
 
-/// The pass the run `tag` made, where what came back is a pass
-/// counted against `asked` and `pinned`, its log written on to `log`
-/// under a line naming the machine and what was carried taken away:
-/// else why it isn't counted, what was carried left where it is.
+/// One run laid for another machine.
+struct Laid<'a> {
+    /// The folder it was laid under.
+    tag: &'a str,
+    /// The machine it is pinned to, where the plan pins.
+    pinned: Option<&'a str>,
+    /// Whether it is the test's second run, after a failure counted
+    /// where it was made.
+    second: bool,
+    /// The seconds it may take.
+    bound: u64,
+}
+
+/// The run `tag` made, where what came back is counted against
+/// `asked` and `pinned`, a pass or, where the plan counts one there, a
+/// failure, its log written on to `log` under a line naming the machine
+/// and what was carried taken away: else why it isn't counted, what was
+/// carried left where it is.
 fn taken_back(
     plan: &Plan,
     tag: &str,
@@ -580,7 +568,15 @@ fn taken_back(
     let said = small(&out.join("said"))?;
     let carried = out.join("log");
     let hash = (with.hash)(&carried);
-    let machine = counted(&end, &said, hash.as_deref(), asked, pinned)?;
+    let (machine, exit) = if plan.alone.is_some() {
+        let (machine, exit) = told::agreed(&end, &said, hash.as_deref(), asked, pinned)?;
+        match (exit != 0).then(|| told::not_the_tests(exit)).flatten() {
+            Some(why) => return Err(why),
+            None => (machine, exit),
+        }
+    } else {
+        (counted(&end, &said, hash.as_deref(), asked, pinned)?, 0)
+    };
     // The log goes from one file to the other and is never held whole:
     // a VM test's log runs to megabytes.
     let mut from =
@@ -608,13 +604,130 @@ fn taken_back(
         id: id.to_owned(),
         // Counted, so the log carried has a hash that reads.
         log: hash.unwrap_or_default(),
+        exit,
     })
+}
+
+/// Wait for the run `laid` to end: the seconds waited, or how the
+/// send ended where it didn't end in time or nothing needs it now.
+fn awaited(
+    plan: &Plan,
+    state: &Path,
+    laid: &Laid,
+    asked: &Asked,
+    with: &With,
+) -> Result<u64, Sent> {
+    let (check, at, tag, bound) = (asked.check, short(asked.commit), laid.tag, laid.bound);
+    let mut waited = 0;
+    while !ended(plan, tag) {
+        if (with.dropped)() {
+            withdraw(plan, tag);
+            return Err(Sent::Dropped);
+        }
+        if waited >= bound {
+            withdraw(plan, tag);
+            if laid.second {
+                // It waited for a machine that runs nothing else, which
+                // says nothing of whether machines take runs.
+                (with.say)(&format!(
+                    "{check} at {at}, sent as {tag} for a machine to itself, wasn't back in \
+                     {bound} s; it runs here, and other runs are sent as before"
+                ));
+                return Err(Sent::Here);
+            }
+            // A note not written leaves the next run sent as this one
+            // was, to wait out its own bound.
+            let _ = fs::write(
+                state.join(NOTES).join(LATE),
+                (with.now + waited).to_string(),
+            );
+            (with.say)(&format!(
+                "{check} at {at}, sent as {tag}, wasn't back in {bound} s; it runs here, and \
+                 nothing is sent for {RESTS} s"
+            ));
+            return Err(Sent::Here);
+        }
+        (with.wait)(LOOKS_EVERY);
+        waited += LOOKS_EVERY;
+    }
+    Ok(waited)
+}
+
+/// Count what the run `laid` came to, `waited` seconds after it went:
+/// a pass, a failure where the plan counts one where it was made, or a
+/// run that is the caller's to make here.
+fn came_back(
+    (plan, state): (&Plan, &Path),
+    laid: &Laid,
+    waited: u64,
+    asked: &Asked,
+    log: &Path,
+    with: &With,
+) -> Sent {
+    let (check, at, tag) = (asked.check, short(asked.commit), laid.tag);
+    let back = match taken_back(plan, tag, asked, laid.pinned, log, with) {
+        Ok(back) => back,
+        Err(why) => {
+            (with.say)(&format!(
+                "{check} at {at} came back as {tag} and isn't counted, since {why}; it runs here"
+            ));
+            return Sent::Here;
+        }
+    };
+    let ran_on = &back.machine;
+    if back.exit != 0 {
+        let first = second::failed_on(state, asked.commit, check);
+        if laid.second && first.as_deref() == Some(ran_on.as_str()) {
+            (with.say)(&format!(
+                "{check} at {at} failed on {ran_on} as {tag}, with exit {}, in {waited} s, the \
+                 machine its first failure was made on, so it isn't counted as the second; it \
+                 runs here",
+                back.exit
+            ));
+            return Sent::Here;
+        }
+        second::keep_failure(state, asked.commit, check, ran_on);
+        let which = if laid.second {
+            "the second of two, which make it red"
+        } else {
+            "the first of two, and its second run is asked of a machine to itself"
+        };
+        (with.say)(&format!(
+            "{check} at {at} failed on {ran_on} as {tag}, with exit {}, in {waited} s, its \
+             derivation the net's own: {which}",
+            back.exit
+        ));
+        return Sent::Failed(back.exit);
+    }
+    // A note not written on names no machine in the round's line,
+    // and its pass is never made again here; the line below still
+    // names the machine. The three lines go in one write, the
+    // machine's last, so a note read with it whole holds the
+    // other two.
+    let lines = format!("log {}\nid {}\nmachine {ran_on}\n", back.log, back.id);
+    let _ = fs::OpenOptions::new()
+        .append(true)
+        .open(note(state, asked.commit, check))
+        .and_then(|mut note| note.write_all(lines.as_bytes()));
+    (with.say)(&format!(
+        "{check} at {at} passed on {ran_on} as {tag}, in {waited} s, its derivation the net's \
+         own{}",
+        if laid.second {
+            ", on its second run"
+        } else {
+            ""
+        }
+    ));
+    Sent::Passed
 }
 
 /// Send the run `asked` names to another machine as `plan` says, wait
 /// for it twice the `quiet` seconds its test takes, and count a pass
 /// that comes back, its log kept in `log`. Whatever keeps it from being
 /// counted is said, and the run is then the caller's to make here.
+/// Where the plan counts a failure where it was made, a failure that
+/// comes back is counted too, and the test's second run goes the same
+/// way, asking for a machine to itself (`second.rs`).
 pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, with: &With) -> Sent {
     let (check, at) = (asked.check, short(asked.commit));
     let here = |why: &str| {
@@ -626,9 +739,13 @@ pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, wi
     let sent = with.counts.sent.fetch_add(1, Ordering::Relaxed);
     let machine =
         (!plan.machines.is_empty()).then(|| plan.machines[sent % plan.machines.len()].as_str());
-    if !claimed(state, asked.commit, check, with.now) {
+    let second = if claimed(state, asked.commit, check, with.now) {
+        false
+    } else if plan.alone.is_some() && second::claimed(state, asked.commit, check, with.now) {
+        true
+    } else {
         return here("a run of it at this commit was asked of one already");
-    }
+    };
     if let Some(left) = resting(state, with.now) {
         return here(&format!(
             "a run sent wasn't back in time, and nothing is sent for {left} s more"
@@ -639,6 +756,10 @@ pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, wi
     };
     let Some(script) = script(plan, machine, asked) else {
         return here("a word of what it asks isn't plain");
+    };
+    let script = match &plan.alone {
+        Some(lines) if second => second::under_first(&script, lines),
+        _ => script,
     };
     let _out = Out(&with.counts.out);
     if with.counts.out.fetch_add(1, Ordering::Relaxed) >= plan.at_once {
@@ -653,57 +774,15 @@ pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, wi
          here",
         machine.map_or_else(String::new, |machine| format!(", pinned to {machine}"))
     ));
-    let mut waited = 0;
-    while !ended(plan, &tag) {
-        if (with.dropped)() {
-            withdraw(plan, &tag);
-            return Sent::Dropped;
-        }
-        if waited >= bound {
-            withdraw(plan, &tag);
-            // A note not written leaves the next run sent as this one
-            // was, to wait out its own bound.
-            let _ = fs::write(
-                state.join(NOTES).join(LATE),
-                (with.now + waited).to_string(),
-            );
-            (with.say)(&format!(
-                "{check} at {at}, sent as {tag}, wasn't back in {bound} s; it runs here, and \
-                 nothing is sent for {RESTS} s"
-            ));
-            return Sent::Here;
-        }
-        (with.wait)(LOOKS_EVERY);
-        waited += LOOKS_EVERY;
-    }
-    match taken_back(plan, &tag, asked, machine, log, with) {
-        Ok(Back {
-            machine: ran_on,
-            id,
-            log,
-        }) => {
-            // A note not written on names no machine in the round's line,
-            // and its pass is never made again here; the line below still
-            // names the machine. The three lines go in one write, the
-            // machine's last, so a note read with it whole holds the
-            // other two.
-            let lines = format!("log {log}\nid {id}\nmachine {ran_on}\n");
-            let _ = fs::OpenOptions::new()
-                .append(true)
-                .open(note(state, asked.commit, check))
-                .and_then(|mut note| note.write_all(lines.as_bytes()));
-            (with.say)(&format!(
-                "{check} at {at} passed on {ran_on} as {tag}, in {waited} s, its derivation the \
-                 net's own"
-            ));
-            Sent::Passed
-        }
-        Err(why) => {
-            (with.say)(&format!(
-                "{check} at {at} came back as {tag} and isn't counted, since {why}; it runs here"
-            ));
-            Sent::Here
-        }
+    let laid = Laid {
+        tag: &tag,
+        pinned: machine,
+        second,
+        bound,
+    };
+    match awaited(plan, state, &laid, asked, with) {
+        Ok(waited) => came_back((plan, state), &laid, waited, asked, log, with),
+        Err(ended) => ended,
     }
 }
 

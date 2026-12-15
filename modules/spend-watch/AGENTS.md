@@ -238,10 +238,19 @@ feed speaks.
   A row's key left out says its rate whole only beside a top key
   that is there. A disk of no GB takes nothing from a rate whatever
   the table holds, so it marks nothing and its kind is named in no
-  note. A disk listed at a size below nothing or over a million GB
-  is a line gone wrong: the price drops it over a disk somebody
-  pays for, so it marks its row and the top whatever its kind, and
-  a note counts such disks. The keys speak of the table and of
+  note. A 0 is the cloud's own word, not a size gone unread: the
+  sampler writes each size as the cloud's list says it, and one it
+  can't read costs that minute's whole sample, never a 0 (its
+  keeper's word of 15 December). A disk listed at a size below
+  nothing, over a million GB or no number is a line gone wrong: the
+  price drops it over a disk somebody pays for, so it marks its row
+  and the top whatever its kind, and a note counts such disks and
+  names after «held by» what holds them, each once: a machine by its
+  name, one with none as «a machine with no name», and a loose disk
+  as loose, the first eight and how many more hold one. The
+  row, the top and the notes are said by one answer
+  (`Renting::short`, of a machine `short_of`), so none says a rate
+  whole that another says short. The keys speak of the table and of
   sizes alone: a machine in a state other than running pays nothing
   for its shape and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
@@ -389,7 +398,8 @@ feed speaks.
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by; `src/rent_kept/rows.rs` makes each machine's
-  row. A file not known is read again from its
+  row and `src/rent_kept/notes.rs` the notes beside the figures. A
+  file not known is read again from its
   start, and what keeps it from counting twice is the last sample
   counted, which every sample no later than is passed over: under no
   last sample that reads, one kept that is no sample or none kept
@@ -715,11 +725,18 @@ feed speaks.
   while the machine sleeps, so a start slept through reads shorter in
   them than between the journal's stamps. A daemon that keeps the history writes
   no status and no heartbeat until that pass, so the two lines are the
-  one word of when a start was done and what it cost. The heartbeat
-  alone is written every 30 seconds between passes, so the shell can tell
-  a stopped daemon from a quiet one; not during one, so a pass longer
-  than the shell's two minutes of silence shows the watch as stopped
-  until it ends. Every pi session asks
+  one word of when a start was done and what it cost. From then the
+  status last written is said again under a new heartbeat 30 seconds
+  after it was last written or said: between passes, as a pass begins
+  whenever the last was, and as a step of a pass ends, so a reader can
+  tell a stopped daemon from a quiet one or one at work. Nothing beats
+  inside a step, so one step longer than a reader's two minutes of
+  silence still shows the watch as stopped until it ends. A pass's own
+  status is stamped as it is written, not as the pass began, and none
+  is said again, between passes or inside one, once no pass has worked
+  for eleven minutes: a pass counts as having worked from when it
+  writes its own status. Every pi
+  session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's
   `budgets.json` while the daemon's socket still takes a connection and

@@ -69,6 +69,14 @@ function desk(sessions, niri, given) {
     niri.revision += 1;
 }
 
+// What stands at the one address's name, read afresh through `view`, a
+// file view on it that blocks to load: the words of a plain file laid
+// there, and none while it is a socket or nothing is there.
+function nameRead(view) {
+    view.reload();
+    return view.text().trim();
+}
+
 // An ostiole's window as the one address lists it (modules/portal/contract),
 // on the cell at `address`, or on none for "".
 function ostiole(process, terminal, address) {

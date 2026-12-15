@@ -444,6 +444,8 @@ ShellRoot {
         function walkTo(spot) {
             walked = spot;
             held = spot.trail.map(id => ({ row: { key: id } }));
+            if (spot.onto)
+                enter(spot.onto);
         }
 
         function steadyId(row) {
@@ -863,6 +865,10 @@ ShellRoot {
             return;
         Expect.same("a door lands under its thing's part of the top", theLauncher.walked?.trail,
             ["collection:agents", "row:mycelium:networks"]);
+        Expect.same("the walk ends in the page itself, so the launcher goes on from the steps "
+            + "he stands on and lists no part on the way; and the door says it lands, so "
+            + "nothing is shown again for it", [theLauncher.walked?.onto === page,
+                root.network.lands], [true, true]);
         Expect.same("its page is watched, and the place left is not", watching(),
             ["row+head of mycelium", "row+head of network/ties.reef02",
             "summary of mycelium"]);
@@ -994,6 +1000,8 @@ ShellRoot {
             [theLauncher.walked?.trail, landed?.row.key,
                 places.rowsOf("cells").some(row => row.key === wreck.key)],
             [["collection:agents", "row:mycelium:cells"], wreck.key, true]);
+        Expect.same("a cell found lands too, by a walk that ends in its page",
+            [wreck.lands, theLauncher.walked?.onto === landed?.row], [true, true]);
         Expect.same("found by what he typed, its step keeps where he came from for - to go back to",
             landed?.came?.here, { typed: "reef" });
         theLauncher.left = "where it was pressed";

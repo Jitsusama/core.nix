@@ -93,18 +93,58 @@ export function throughHeaders(
 	return headers;
 }
 
+/** What fetch says of every request it tried to send that got no answer. */
+const TRIED = "fetch failed";
+
+/** What stands in for fetch's words of a request it wouldn't try. */
+export const UNTRIED =
+	"the request was refused before it was sent, in words kept from here since they quote what was refused, which may be a header's value. A slice's gate takes no key that is refused so, so see what the soak itself sends, in passOn of tests/host/soak/soak-real.ts, then run again";
+
+/** What stands where an upstream's refusal said the key back. */
+export const KEY_SAID_BACK = "(the key it was sent, kept from here)";
+
 /**
- * Why a request never reached an answer, as fetch says it: its own
- * words, which are the same for every cause, then its cause's, which
- * tell a redirect it refused from a host of no address and a network
- * that is down. Neither holds a header.
+ * `said` with fixed words wherever it holds `key` as it was sent. An
+ * upstream that says back the key it refused would otherwise put it
+ * in the slice's log, its report and the conversation pi keeps. One
+ * that says it back spelt another way, or a part of it, isn't caught.
  */
-function whyUnsent(error: unknown): string {
-	if (!(error instanceof Error)) return String(error);
-	const { cause } = error;
-	return cause instanceof Error
-		? `${error.message}: ${cause.message}`
-		: error.message;
+function keyless(said: string, key: string): string {
+	return key === "" ? said : said.replaceAll(key, KEY_SAID_BACK);
+}
+
+/** What stands in for a cause that says nothing of itself. */
+const NO_CAUSE = "and its cause says nothing more";
+
+/**
+ * What the cause of a request tried and unanswered says: its own
+ * words, the words of each try where it made several, as it does for
+ * a host of two addresses, or its code where it has no words.
+ */
+function causeSaid(cause: unknown): string {
+	if (cause instanceof AggregateError) {
+		const each = cause.errors
+			.map(causeSaid)
+			.filter((said) => said !== NO_CAUSE);
+		if (each.length > 0) return each.join("; ");
+	}
+	if (!(cause instanceof Error)) return NO_CAUSE;
+	if (cause.message !== "") return cause.message;
+	const code: unknown = Reflect.get(cause, "code");
+	return typeof code === "string" && code !== "" ? code : NO_CAUSE;
+}
+
+/**
+ * Why a request never reached an answer. Where fetch tried to send
+ * it, its own words are the same for every cause and its cause's are
+ * the network's, which tell a redirect it refused from a host of no
+ * address and a network that is down. Where it wouldn't try, its
+ * words quote what it refused, and a key with a line break inside it
+ * is a header's value it refuses: fixed words stand in for those.
+ */
+export function whyUnsent(error: unknown): string {
+	if (!(error instanceof Error) || error.message !== TRIED) return UNTRIED;
+	return `${TRIED}: ${causeSaid(error.cause)}`;
 }
 
 /**
@@ -143,7 +183,8 @@ export async function passOn(
 		"content-type": answer.headers.get("content-type") ?? "text/event-stream",
 	});
 	if (!answer.ok) {
-		const said = await answer.text();
+		// Before the cut, so no key lying across it is left in part.
+		const said = keyless(await answer.text(), upstream.key);
 		response.end(said);
 		return {
 			tag,

@@ -14,6 +14,8 @@ use super::*;
 
 // How many shows are passed on at once.
 mod at_once;
+// A window that hangs up on a show it took.
+mod hung_up;
 
 /// What a window standing in does with an ask.
 #[derive(Clone)]
@@ -23,7 +25,7 @@ enum Does {
     /// Hangs up with no answer, and listens on.
     HangsUp,
     /// Ends as it takes the ask: no answer, and its socket listens
-    /// no more.
+    /// no more once it has [`LINGERS`].
     Ends,
     /// Keeps the connection and says nothing.
     SaysNothing,
@@ -42,9 +44,16 @@ fn sockets(case: &str) -> PathBuf {
     folder
 }
 
+/// How long the socket of a window standing in that ends listens on
+/// once its connection went. The two go apart where a window is killed,
+/// so a show that reads the hang-up in between finds a socket that
+/// still takes a connection, behind which nothing runs.
+const LINGERS: Duration = Duration::from_millis(30);
+
 /// A window standing in at the socket of `process` in `sockets`,
-/// which `does` this with each ask; what it's asked is heard on what
-/// this answers.
+/// which `does` this with each show; what it's asked to show is heard
+/// on what this answers. It answers a hello, as any window that runs
+/// does.
 fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
     let listener =
         UnixListener::bind(sockets.join(process.to_string())).expect("its socket is made");
@@ -63,6 +72,10 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
             }
             let asked: Value = serde_json::from_str(&line).expect("an ask is JSON");
             let id = asked["id"].clone();
+            if asked["ask"] == "hello" {
+                let _ = writeln!(stream, "{}", json!({"id": id, "hello": {}}));
+                continue;
+            }
             let _ = tells.send(asked);
             match &does {
                 Does::Says(said) => {
@@ -71,12 +84,11 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                     writeln!(stream, "{said}").expect("its answer is written");
                 }
                 Does::HangsUp => {}
-                // Its listener goes before the connection does, as a
-                // process that ends closes the older of the two first,
-                // so the show that reads the hang-up finds none; the
-                // name it was bound at is left behind.
+                // Its connection goes and then, with the thread, its
+                // listener; the name it was bound at is left behind.
                 Does::Ends => {
-                    drop(listener);
+                    drop((lines, stream));
+                    thread::sleep(LINGERS);
                     return;
                 }
                 Does::SaysNothing => kept.push(stream),
@@ -88,7 +100,8 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                 // The wait is the case's own, which it names.
                 Does::EndsAfter(wait) => {
                     thread::sleep(*wait);
-                    drop(listener);
+                    drop((lines, stream));
+                    thread::sleep(LINGERS);
                     return;
                 }
             }
@@ -283,46 +296,6 @@ fn a_window_whose_socket_is_gone_is_passed_over() {
     assert_eq!(window_of(&said), "window:12", "{said}");
 }
 
-#[test]
-fn a_window_that_ended_as_it_took_the_show_is_passed_over() {
-    let sockets = sockets("ends");
-    let _first = window(&sockets, 11, Does::Ends);
-    let _second = window(&sockets, 12, took(12));
-    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
-
-    let said = shown(
-        &sockets,
-        &windows,
-        &json!({"ask": "show", "address": "K7QF2M"}),
-        WAITS,
-    );
-
-    assert_eq!(window_of(&said), "window:12", "{said}");
-}
-
-#[test]
-fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried() {
-    let sockets = sockets("hangs-up");
-    let _first = window(&sockets, 11, Does::HangsUp);
-    let second = window(&sockets, 12, took(12));
-    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
-    let asked = json!({"ask": "show", "address": "K7QF2M"});
-
-    let (said, of) = asked_of(&sockets, &windows, &asked, WAITS);
-
-    // The one code under which a window may yet move.
-    assert_eq!(code_of(&said), "too-slow", "{said}");
-    assert!(
-        words_of(&said).contains("window:11 took the show of K7QF2M and hung up"),
-        "{said}"
-    );
-    assert_eq!(of, Some(11), "the window asked is the one that took it");
-    assert!(
-        second.try_recv().is_err(),
-        "another window was asked, though the first runs on and may yet show the cell"
-    );
-}
-
 /// What a window answers a show it let go unheard, as one that is
 /// ending does: nothing of its moved.
 fn let_go() -> Value {
@@ -355,29 +328,25 @@ fn a_window_that_let_the_show_go_is_passed_over() {
 fn a_show_let_go_that_no_other_window_takes_is_refused_in_its_windows_words() {
     let sockets = sockets("all-let-go");
     let _first = window(&sockets, 11, Does::Says(let_go()));
-    let _second = window(&sockets, 12, Does::Ends);
-    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
+    // One that let it go in words of its own, and one that ended.
+    let others = json!({"code": "no-answer", "message": "the second window's words"});
+    let second = window(&sockets, 12, Does::Says(json!({"error": others})));
+    let _third = window(&sockets, 13, Does::Ends);
+    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C"), on(13, "B3QV1X")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let (said, of) = asked_of(&sockets, &windows, &asked, WAITS);
 
-    assert_eq!(said, let_go(), "what the window said is said back whole");
-    assert_eq!(of, Some(11), "the window asked is the one that said so");
-}
-
-#[test]
-fn with_every_window_gone_a_show_is_refused() {
-    let sockets = sockets("every-gone");
-    let _first = window(&sockets, 11, Does::Ends);
-
-    let said = shown(
-        &sockets,
-        &[on(11, "B3QV1X")],
-        &json!({"ask": "show", "address": "K7QF2M"}),
-        WAITS,
+    assert_eq!(
+        said,
+        let_go(),
+        "what the first window said is said back whole"
     );
-
-    assert_eq!(code_of(&said), "no-window", "{said}");
+    assert_eq!(of, Some(11), "the window asked is the one that said so");
+    assert!(
+        second.try_recv().is_ok(),
+        "the next window was never asked once the first let the show go"
+    );
 }
 
 #[test]
@@ -453,6 +422,21 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
         let said = shown(&sockets, &[on(11, "B3QV1X")], &asked, WAITS);
 
         assert_eq!(code_of(&said), "bad-address", "{asked} was answered {said}");
+        // Only an ask with no words where the address goes named none:
+        // one that said some is told what an address is.
+        let said_one = asked["address"]
+            .as_str()
+            .is_some_and(|said| !said.is_empty());
+        assert_eq!(
+            words_of(&said).contains("named none"),
+            !said_one,
+            "{asked} was told {said}"
+        );
+        assert_eq!(
+            words_of(&said).contains("at most 64 letters, figures, - and _"),
+            said_one,
+            "{asked} was told {said}"
+        );
         let none_open = shown(&sockets, &[], &asked, WAITS);
         assert_eq!(
             code_of(&none_open),
@@ -655,7 +639,7 @@ fn every_window_tried_shares_the_one_wait() {
     // busy host doesn't close the gap, and a wait for each window
     // would run a second past the bound.
     let _first = window(&sockets, 11, Does::EndsAfter(Duration::from_secs(1)));
-    let _second = window(&sockets, 12, Does::SaysNothing);
+    let second = window(&sockets, 12, Does::SaysNothing);
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
     let one_wait = Duration::from_millis(1500);
@@ -668,6 +652,10 @@ fn every_window_tried_shares_the_one_wait() {
         step.within(one_wait),
         "the second window was given a wait of its own: it {}",
         step.said(one_wait)
+    );
+    assert!(
+        second.try_recv().is_ok(),
+        "the second window was never asked, so the one wait was the first's alone"
     );
 }
 

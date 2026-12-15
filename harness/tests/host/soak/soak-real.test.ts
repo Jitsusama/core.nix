@@ -8,14 +8,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { firstAskOf, soakProvider } from "./soak-provider.ts";
 import {
+	KEY_SAID_BACK,
 	passOn,
 	type Refusal,
 	SOAK_RULES,
 	shapeOf,
 	throughBody,
 	throughHeaders,
+	UNTRIED,
 	type Upstream,
 	usageOf,
+	whyUnsent,
 } from "./soak-real.ts";
 
 /** What the stand-in proxy saw of one request. */
@@ -171,15 +174,129 @@ describe("a real-model answer, as it comes back", () => {
 		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 400, said }]);
 	});
 
-	it("counts an upstream it couldn't reach as a refusal of no status", async () => {
+	// A gateway may say back the key it refused. What it said goes to
+	// the slice's log and report, and to the conversation pi keeps.
+	it("keeps a key the upstream says back out of the refusal and out of what pi is handed", async () => {
+		const key = "sk-osprey-kestrel";
+		const upstream = await proxy(
+			401,
+			`{"error":{"message":"no such key: ${key}, sent as ${key}"}}`,
+		);
 		const side = await soakSide({
-			baseUrl: "http://127.0.0.1:1",
-			key: "the-key",
+			baseUrl: upstream.base,
+			key,
 			model: "haiku",
 		});
+
 		const answer = await asked(side.base);
+
+		const kept = `{"error":{"message":"no such key: ${KEY_SAID_BACK}, sent as ${KEY_SAID_BACK}"}}`;
+		expect(answer.status).toBe(401);
+		expect(await answer.text(), "what pi is handed").toBe(kept);
+		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 401, said: kept }]);
+	});
+
+	// The refusal is cut to its start: a key lying across the cut is
+	// taken out whole first, and no part of it is left.
+	it("takes a key said back out before it cuts the refusal to its start", async () => {
+		const key = "sk-osprey-kestrel";
+		const upstream = await proxy(401, `${"x".repeat(495)}${key} tern`);
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key,
+			model: "haiku",
+		});
+
+		await asked(side.base);
+
+		expect(side.refusals[0]?.said).toBe(
+			`${"x".repeat(495)}${KEY_SAID_BACK}`.slice(0, 500),
+		);
+		expect(side.refusals[0]?.said).not.toContain("sk-os");
+	});
+
+	// The upstream holds its port and hangs up on what it is sent, so
+	// no other test's server can answer in its place. A port fetch
+	// itself won't try, as port 1 is, never reaches the network.
+	it("counts an upstream that gave no answer as a refusal of no status, in the network's words", async () => {
+		const baseUrl = await listening((request) => request.socket.destroy());
+		const side = await soakSide({ baseUrl, key: "the-key", model: "haiku" });
+
+		const answer = await asked(side.base);
+
 		expect(answer.status).toBe(502);
-		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(side.refusals).toEqual([
+			{ tag: "c0-t1", status: 0, said: "fetch failed: other side closed" },
+		]);
+	});
+
+	// fetch refuses a header's value with a line break inside it, and
+	// says the value as it does: a refusal is written to the slice's
+	// log and its report, where the key never goes.
+	it("counts a request fetch wouldn't try in fixed words, saying none of the key", async () => {
+		const upstream = await proxy(200, "event: message_stop\ndata: {}\n\n");
+		const side = await soakSide({
+			baseUrl: upstream.base,
+			key: "sk-osprey\nkestrel",
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toEqual([{ tag: "c0-t1", status: 0, said: UNTRIED }]);
+		expect(upstream.seen, "nothing was sent").toEqual([]);
+	});
+
+	// A host of two addresses fails with a cause of no words that
+	// holds each try's, and a cause may hold a code alone.
+	it.each([
+		[
+			"each try's words where the cause made several",
+			new AggregateError(
+				[
+					new Error("connect ECONNREFUSED ::1:4000"),
+					new Error("connect ECONNREFUSED 127.0.0.1:4000"),
+				],
+				"",
+			),
+			"fetch failed: connect ECONNREFUSED ::1:4000; connect ECONNREFUSED 127.0.0.1:4000",
+		],
+		[
+			"the words of the tries that have some, where one has none",
+			new AggregateError(
+				[new Error(""), new Error("connect ECONNREFUSED 127.0.0.1:4000")],
+				"",
+			),
+			"fetch failed: connect ECONNREFUSED 127.0.0.1:4000",
+		],
+		[
+			"its code where it has no words",
+			Object.assign(new Error(""), { code: "ECONNRESET" }),
+			"fetch failed: ECONNRESET",
+		],
+		[
+			"that it says nothing where it has neither",
+			new AggregateError([], ""),
+			"fetch failed: and its cause says nothing more",
+		],
+		[
+			"that it says nothing where there is none",
+			undefined,
+			"fetch failed: and its cause says nothing more",
+		],
+	] as const)(
+		"says of a request tried and unanswered %s",
+		(_what, cause, said) => {
+			expect(whyUnsent(new TypeError("fetch failed", { cause }))).toBe(said);
+		},
+	);
+
+	it("says fixed words of anything thrown that isn't fetch's own failed try", () => {
+		expect(
+			whyUnsent(new TypeError('Headers.append: "osprey" is no value')),
+		).toBe(UNTRIED);
+		expect(whyUnsent("osprey")).toBe(UNTRIED);
 	});
 
 	// The key goes where the machine named and nowhere the upstream

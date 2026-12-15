@@ -21,3 +21,21 @@ if ! bash "$reader" "$said" 'opened no ostiole for those: none ...' > /dev/null;
   echo "the sessions' reader refused a start marked as one: three dots end a line that goes on"
   exit 1
 fi
+if bash "$reader" "$said" 'opened no ostiole for those: all ...' > /dev/null; then
+  echo "the sessions' reader took a marked start no line begins with: its dots excuse only an end"
+  exit 1
+fi
+# A line said often enough to fill a pipe is still found: read through two greps in a pipe, the
+# first was cut off as the second left at its first match, and a line written sixty thousand
+# times read as never written (a council, 2026-12-15).
+for _ in {1..60000}; do
+  printf '%s\n' 'INFO qml: sessions: opened no ostiole for those: none is installed'
+done > "$said"
+if ! bash "$reader" "$said" 'opened no ostiole for those: none is installed' > /dev/null; then
+  echo "the sessions' reader refused a line said sixty thousand times: it must read every one"
+  exit 1
+fi
+if bash "$reader" "$said" > /dev/null; then
+  echo "the sessions' reader passed with no line wanted: a check that reads through it wants one"
+  exit 1
+fi

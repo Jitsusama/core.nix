@@ -42,10 +42,17 @@
 //!
 //! No more than a few shows are passed on at once ([`AT_ONCE`]), each
 //! a thread that may wait its six seconds on a window, so a program
-//! that asks them as fast as it can spends no more of the daemon than
-//! that. One past as many is refused at once as `busy`, no window
-//! asked, and a show holds its place only while a window is there to
-//! ask: with none open it is refused as it was, however many wait.
+//! that asks them as fast as it can keeps no more of the daemon
+//! waiting than that. One past as many is refused at once as `busy`,
+//! no window asked, and a show holds its place only while a window is
+//! listed to ask: with none listed it is refused as it was, however
+//! many wait. The places are one pool for every asker, so one program
+//! can hold them all and have his own press told `busy` until one is
+//! let go; who asks is read all the same, and a session's is refused
+//! before it is given one. And a place is asked for before any window
+//! is tried, so where the only windows listed have gone a show past as
+//! many is told `busy` and not, as it would be with a place, that no
+//! window is open: asked again in a moment it is told so.
 //!
 //! What a refusal of the daemon's own says back of the ask is only what
 //! reads as an address or a key, so no words asked in their place are
@@ -109,9 +116,21 @@ pub const LETTERS: usize = 64;
 /// nothing of its moved, as one that is ending does.
 const LET_GO: &str = "no-answer";
 
-/// How much of an address or a window's key a refusal says back, which
-/// is past the longest either is.
+/// How much of an address or a window's key a refusal says back: a
+/// cell's address and a window's key are each a few letters, and what
+/// runs longer is spoken of and not said, so the words stay short
+/// whatever was asked.
 const SAID_BACK: usize = 24;
+
+/// What a show that says no address is told.
+const NAMED_NONE: &str = "a show names the cell to show by its address, as {\"ask\":\"show\",\
+     \"address\":\"K7QF2M\"}, and this one named none: ask again with the cell's address";
+
+/// What a show is told whose address reads as none, which is said in
+/// no refusal: it may be any words at all.
+const NOT_ONE: &str = "a show names the cell to show by its address, of at most 64 letters, \
+     figures, - and _, and this one's reads as none: ask again with the cell's address, which \
+     `mycelium sessions` lists";
 
 /// Answers a show `asked` of the daemon: passes it to the window that
 /// takes it, of `windows` as they are listed, each at the socket of its
@@ -144,15 +163,15 @@ fn passing(
 ) -> (Value, Option<u32>) {
     // What doesn't read as an address is refused here as a window
     // would refuse it, and before it's said that none is open.
-    let Some(address) = asked["address"].as_str().filter(|address| plain(address)) else {
-        let none = "a show names the cell to show by its address, as {\"ask\":\"show\",\
-             \"address\":\"K7QF2M\"}, and this one named none: ask again with the cell's address";
-        return (refused("bad-address", none), None);
+    let said = asked["address"].as_str().filter(|said| !said.is_empty());
+    let Some(address) = said.filter(|address| plain(address)) else {
+        let why = if said.is_some() { NOT_ONE } else { NAMED_NONE };
+        return (refused("bad-address", why), None);
     };
     let named = asked.get("window").filter(|named| !named.is_null());
     let tried = taking(windows, address, named);
     let cell = said_back(address).unwrap_or("the cell asked for");
-    // A place is held only while a window is there to ask, so what
+    // A place is held only while a window is listed to ask, so what
     // is refused with none to try is refused however many wait.
     let _place = if tried.is_empty() {
         None
@@ -322,20 +341,34 @@ fn passed(
     }
 }
 
-/// Whether the window of `process` still listens at `socket`, asked by
-/// `by` of one that hung up on a show it took: one that ended listens
-/// no more, and one not heard from in time is taken to run on, since
-/// what may yet show the cell is asked of no second window.
+/// Whether the window of `process` still runs behind `socket`, asked by
+/// `by` of one that hung up on a show it took. A socket that takes a
+/// connection doesn't say so: a window killed outright leaves its name,
+/// and nothing here holds that what it listened with goes before the
+/// connection it hung up on does, so one more may be taken that nothing
+/// will answer. So the window is asked a hello, which
+/// one that runs answers and one that ended hangs up on. One that can't
+/// be reached, hangs up or is another process's by now has ended; one
+/// not heard from in time is taken to run on, since what may yet show
+/// the cell is asked of no second window.
 fn listens(
     socket: &Path,
     process: u32,
     by: Instant,
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> bool {
-    match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
-        Ok(stream) => its(&stream, process),
-        Err(why) => ran_out(&why),
+    let stream = match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
+        Ok(stream) => stream,
+        Err(why) => return ran_out(&why),
+    };
+    if !its(&stream, process) {
+        return false;
     }
+    let hello = json!({"id": 1, "ask": "hello"});
+    if let Err(why) = socket::sent(&stream, format!("{hello}\n").as_bytes(), by) {
+        return ran_out(&why);
+    }
+    socket::line(&mut BufReader::new(&stream), Some(by)) != Line::Ended
 }
 
 /// A refusal in the interface's shape, with no id yet.
@@ -352,7 +385,7 @@ fn plain(address: &str) -> bool {
 
 /// A word of the ask as a refusal says it back, or none where it
 /// doesn't read as an address or a key: letters, digits and the marks
-/// a key is written with, no longer than either is.
+/// a key is written with, and no more than [`SAID_BACK`] of them.
 fn said_back(word: &str) -> Option<&str> {
     let plain = |letter: char| letter.is_ascii_alphanumeric() || ":-_.".contains(letter);
     let reads = !word.is_empty() && word.len() <= SAID_BACK && word.chars().all(plain);

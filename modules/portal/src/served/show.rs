@@ -26,8 +26,8 @@
 //! the window hears nothing of it; one show more than the window
 //! holds at once is `busy`, so what asks without end holds no
 //! more of its threads; and an ask the window lets go unheard, as
-//! one that is ending does, is `no-answer`, where its five
-//! seconds of silence are `too-slow`.
+//! one that is ending or still waits for another cell does, is
+//! `no-answer`, where its five seconds of silence are `too-slow`.
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -149,8 +149,8 @@ fn named(address: &str) -> String {
 fn unheard(address: &str) -> String {
     let cell = named(address);
     format!(
-        "this window let the show of {cell} go unanswered, as one that is ending does; list \
-         the kind \"window\" to find one that runs, or ask again"
+        "this window let the show of {cell} go unanswered, as one that is ending or still \
+         waits for another cell does; list the kind \"window\" to find another, or ask again"
     )
 }
 
@@ -260,8 +260,8 @@ pub(super) fn answer(
             return refused(refusal.code.word(), &words(refusal.code, address));
         }
         // The window let the ask go and will say nothing of it: it
-        // is ending, or its wait for a cell ended. Told at once, and
-        // apart from one it took and was slow on.
+        // is ending, or still waits for another cell. Told at once,
+        // and apart from one it took and was slow on.
         Err(RecvTimeoutError::Disconnected) => return refused(NO_ANSWER, &unheard(address)),
         Err(RecvTimeoutError::Timeout) => {
             return refused(Code::TooLate.word(), &words(Code::TooLate, address));

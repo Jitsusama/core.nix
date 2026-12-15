@@ -134,11 +134,16 @@ describe("loadPackageConfig", () => {
 
 	// Its words are said where a model reads them, and a config may
 	// hold a command's words: JSON's own parser quotes the file where
-	// it gave up.
+	// it gave up. Where it names no place of its own, the words say
+	// how a person finds one, and a place a short file spells, which
+	// the parser quotes whole, is never taken for the parser's.
+	const NO_PLACE =
+		", at a place its parser doesn't name; a JSON reader run over the file by hand says where";
 	it.each([
-		["a word where a value goes", '{"sections": kestrel print-key', ""],
-		["a bare word alone", "sk-osprey", ""],
+		["a word where a value goes", '{"sections": kestrel print-key', NO_PLACE],
+		["a bare word alone", "sk-osprey", NO_PLACE],
 		["a comma before the end", '{"skiff": 1,}', ", by line 1 column 13"],
+		["a place the file's own text spells", "(line 7 column 3)", NO_PLACE],
 	] as const)(
 		"says a file that isn't JSON without quoting it, on %s",
 		(_what, text, where) => {

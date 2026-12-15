@@ -271,11 +271,21 @@ function errorMessage(error: unknown): string {
 }
 
 /**
+ * What a config that isn't JSON is told where its parser names no
+ * place: how a person finds it, since the parser's own words, which
+ * would show it, quote the file.
+ */
+const NO_PLACE =
+	", at a place its parser doesn't name; a JSON reader run over the file by hand says where";
+
+/**
  * Where JSON's own parser gave up on a config, where its message
  * says: the line and column alone, never the message, which quotes
- * the file beside them.
+ * the file beside them. They are read from the message's end, where
+ * the parser puts its own: a short file is quoted whole before
+ * them, and may spell a place itself.
  */
 function whereGaveUp(error: unknown): string {
-	const at = /\(line (\d+) column (\d+)\)/u.exec(errorMessage(error));
-	return at ? `, by line ${at[1]} column ${at[2]}` : "";
+	const at = /\(line (\d+) column (\d+)\)$/u.exec(errorMessage(error));
+	return at ? `, by line ${at[1]} column ${at[2]}` : NO_PLACE;
 }

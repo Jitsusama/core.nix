@@ -497,8 +497,17 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
         draws.append(walk.draws(on, drawn, since) - since)
     took = sorted(one.took for one in more)
     draws.sort()
-    if draws[0] > (felt := FELT * pace(busyness())):
-        sys.exit(walk.failed(f"no show's screen was drawn in {felt:.1f} ms: {draws[0]:.1f} ms"))
+    if draws[0] > (felt := FELT * pace(now := busyness())):
+        # Said with the rest of what was drawn and how busy the host
+        # read, so a red run is told from a slower daemon on sight.
+        middle = statistics.median(draws)
+        sys.exit(
+            walk.failed(
+                f"no show's screen was drawn in {felt:.1f} ms: {draws[0]:.1f} ms at the least, "
+                f"{middle:.1f} ms in the middle and {draws[-1]:.1f} ms at the most, with "
+                f"{now:.2f} tasks ready to run for each processor"
+            )
+        )
     journal = (walk.home / "journal").read_text()
     passed = len(re.findall(rf'in "{key}", asked of process {process}$', journal, re.MULTILINE))
     if passed != 1 + MORE:

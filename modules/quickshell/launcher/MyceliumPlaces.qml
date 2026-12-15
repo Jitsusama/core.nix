@@ -1060,12 +1060,14 @@ Scope {
             return;
         }
         const came = { held: launcher.held, here: launcher.placeLeft() };
-        launcher.oneJump(() => {
-            launcher.walkTo({ trail: ["collection:agents", launcher.steadyId(under)],
-                spot: "" });
-            doors[part] = page;
-            launcher.enter(page);
-        });
+        // The part offers the page before it's stepped into, as a walk from outside
+        // leaves it (pageWalk), and the walk ends in the page itself (`onto`): from
+        // inside Agents it then goes on from the steps he stands on, where it walked
+        // from home and listed the part on its way (B3QV1X, 2026-12-15).
+        doors[part] = page;
+        walked[part] = true;
+        launcher.oneJump(() => launcher.walkTo({ onto: page, spot: "",
+            trail: ["collection:agents", launcher.steadyId(under)] }));
         // Walked to from what he typed, - goes back to that in one, past the steps the
         // walk took, as it did from a session found in the old tree (VKCF3Z, 2026-10-29:
         // "← is where you came from"); a door on a page is climbed out of step by step.
