@@ -7,9 +7,9 @@
   Ctrl+I, Ctrl+T and Tab, which forget where it landed, and an answer saying a new figure is
   still the same place; and a row handed over made anew, its source's thing saying something
   new beside it, takes the place of the one each step lists by its key, the rows beside it
-  and the steps that list none staying the ones they were, a row with no key taking no
-  place; a landing that says it went nowhere is followed and keeps no way back, where any
-  other keeps one; and a row whose Return does an
+  and the steps that list none staying the ones they were, a row with no key or keyed by
+  nothing taking no place; a landing's run that says it went nowhere is answered as one
+  that keeps no way back, where any other keeps one; and a row whose Return does an
   act its step lacks is named for it, but for a door, whose Return is the door going through
   and says so
 ''

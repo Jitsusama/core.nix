@@ -332,6 +332,8 @@ ShellRoot {
             machineAgain();
         else if (waiting === "a door left behind")
             leftBehind();
+        else if (waiting === "a firing that lets nothing go")
+            keptOn();
         else if (waiting === "a later door left behind")
             leftLater();
         else if (waiting === "a stamp dropped out of Code")
@@ -555,10 +557,21 @@ ShellRoot {
                 gone in doors.networkLeft, doors.repositoryDoor(gone)], [false, false, null]);
         Expect.same("one stamped later is kept at that firing, its while not over",
             [late in doors.networkKept, late in doors.networkLeft], [true, true]);
+        root.moved = 0;
+        wait("a firing that lets nothing go");
+    }
+
+    // The timer goes on firing while a stamp is inside its while, and a
+    // firing that lets none go tells Code nothing.
+    function keptOn() {
+        // Three of the timer's whiles, by this case's own moments.
+        if (root.moments < 20)
+            return;
+        Expect.same("a firing that lets no stamp go tells Code nothing, which listed its rows "
+            + "again at each", [root.moved, late in doors.networkLeft], [0, true]);
         // Its while over now, and nobody asks for it: only a timer set
         // going again at the firing before forgets it.
         doors.networkLeft[late] = 1;
-        root.moved = 0;
         wait("a later door left behind");
     }
 
