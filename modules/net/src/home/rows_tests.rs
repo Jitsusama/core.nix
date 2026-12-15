@@ -144,7 +144,7 @@ fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
             &louder["note"],
         ),
         (
-            &json!("Volume Up"),
+            &json!("Louder"),
             &json!("press"),
             &json!([{
                 "key": "verb:home-louder",
@@ -153,9 +153,9 @@ fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
                     "key": "volume-up",
                 },
             }]),
-            &json!([{"said": "Living Room"}, {"said": "Volume"}]),
+            &json!([{"said": "Living Room"}]),
         ),
-        "Volume Up wasn't a press of its key, saying whose it is"
+        "Louder wasn't a press of its key, saying whose it is by its device alone"
     );
     assert_eq!(
         row(&rows, &format!("{THERMOSTAT}:mode:cool"))["note"],

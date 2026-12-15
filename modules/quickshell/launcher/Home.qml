@@ -10,7 +10,7 @@
 // into its values, its four modes or each half degree three either side
 // of where a set point stands, which what's typed finds too, so "heat
 // 21" needs no step in; a television's Power, on or in standby, and
-// Volume Up, Volume Down, Play and Pause, each pressed by its Return, the
+// Louder, Quieter, Play and Pause, each pressed by its Return, the
 // rest of its remote waiting for a surface of its own. Return on a value
 // sets it, drawn at once as it will stand and put back, saying why, if
 // the device refuses. A value or a key found from outside says whose it

@@ -124,7 +124,7 @@
       "command": "setlocal",
       "argument": "volume+=1",
       "in": "home:volume",
-      "name": "Volume Up",
+      "name": "Louder",
       "verb": "louder"
     },
     {
@@ -132,7 +132,7 @@
       "command": "setlocal",
       "argument": "volume-=1",
       "in": "home:volume",
-      "name": "Volume Down",
+      "name": "Quieter",
       "verb": "quieter"
     },
     {

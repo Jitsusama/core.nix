@@ -258,7 +258,10 @@ fn whose(place: &Place, control: &str, words: &Words) -> Value {
 }
 
 /// A row for each of `keys` a TV's rows press, each its own act, a step
-/// in from the device: the volume's steps, and play and pause.
+/// in from the device: the volume's steps, and play and pause. Its note
+/// is its device alone, since its keys stand in no row of their own that
+/// a note could name. Its hidden words are its control's name and the
+/// key's own, `volume volume up`, so what's typed for a key finds it.
 fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<Value> {
     keys.iter()
         .filter(|typed| PRESSED.contains(typed))
@@ -273,7 +276,7 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
                 "hue": "action",
                 "parent": key(place, &[]),
                 "depth": 1,
-                "note": whose(place, control, words),
+                "note": [{"said": place.name}],
                 "held": {"keywords": format!("{control} {}", typed.replace('-', " "))},
                 "acts": [{
                     "key": verb,

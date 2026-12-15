@@ -433,8 +433,9 @@ inside each control a row for each value, a set point's every half
 degree three degrees either side of where it stands; and inside a TV a
 row for each key its rows press, its volume up and down, play and
 pause, the rest of its remote waiting for a surface of the launcher's
-own, since a row moves the launcher's cursor, not the TV's. A value or
-a key says whose it is, its device and control, as its note. Each
+own, since a row moves the launcher's cursor, not the TV's. A value
+says whose it is, its device and control, as its note, and a key its
+device alone, since no row of its control's stands to name. Each
 value's act asks `{ "ask": "home", "do": "set", "device", "control",
 "to" }`, with the control's row as it will stand, so the launcher draws
 the change at once and puts it back if refused; a key's asks `{ "ask":

@@ -4,7 +4,7 @@ pragma ComponentBehavior: Bound
 // house's rows ready, as modules/net's src/home/rows.rs makes them: a
 // thermostat with its Mode and its Heat To inside it, Mode's values and
 // two of Heat To's levels inside those, and a television not answering
-// with its Volume Up inside it.
+// with its Louder inside it.
 // Home watches the place home on net's socket, lists each device in the
 // daemon's order saying what it does, steps from the thermostat into its
 // controls and from Mode into its values, and finds a value by its
@@ -12,8 +12,8 @@ pragma ComponentBehavior: Bound
 // no Return is pressed, since Launcher.qml isn't here: first refused, its
 // Mode drawn as it would stand and put back with the daemon's words; then
 // done, its Mode drawn at once, before the daemon tells the change, and
-// then as told. Last, the television's Volume Up, found by "volume up"
-// and saying whose it is, asks its key pressed: refused first, saying the
+// then as told. Last, the television's Louder, found by "volume up" and
+// saying whose it is, asks its key pressed: refused first, saying the
 // set's words, then done. It exits 0 once every case holds, and otherwise
 // 1, saying which didn't.
 import Quickshell
@@ -133,11 +133,11 @@ ShellRoot {
             thing: "verb:home-louder",
             kind: "press",
             order: 9216,
-            name: "Volume Up",
+            name: "Louder",
             hue: "action",
             parent: tv,
             depth: 1,
-            note: [{ said: "Living Room" }, { said: "Volume" }],
+            note: [{ said: "Living Room" }],
             held: { keywords: "volume volume up" },
             acts: [{ key: "verb:home-louder", ask: { ask: "home", do: "press",
                         device: "mac:02:00:00:00:00:90", key: "volume-up" } }]
@@ -324,7 +324,7 @@ ShellRoot {
 
     // The daemon told the thermostat cooling to 25.0 °C: its row and its
     // Mode say so, after the two asks, the refused and the done. Then the
-    // television's Volume Up, a step in and found from outside, is run.
+    // television's Louder, a step in and found from outside, is run.
     function changed() {
         const devices = home.everything();
         if (!devices[0]?.side.includes("25.0"))
@@ -337,18 +337,18 @@ ShellRoot {
             devices[0].verbs()[0]?.side === "Cool", devices[0].verbs()[0]?.side);
         root.waiting = "the press refused";
         const keys = devices[1].verbs();
-        Expect.expect("the television holds Volume Up a step in",
-            keys.map(row => row.name).join() === "Volume Up", keys.map(row => row.name));
+        Expect.expect("the television holds Louder a step in",
+            keys.map(row => row.name).join() === "Louder", keys.map(row => row.name));
         const found = home.search("volume up").rows;
-        Expect.expect("\"volume up\" finds Volume Up, saying whose it is",
-            found[0]?.name === "Volume Up" && found[0]?.note === "Living Room \u00b7 Volume",
+        Expect.expect("\"volume up\" finds Louder, saying whose it is",
+            found[0]?.name === "Louder" && found[0]?.note === "Living Room",
             found.map(row => `${row.name} ${row.note}`));
         theLauncher.takenBack = null;
         root.refuseNext = true;
         keys[0].run();
     }
 
-    // The daemon refused Volume Up's press: the set's words are handed on,
+    // The daemon refused Louder's press: the set's words are handed on,
     // so a press that does nothing never passes as done. Then it's run again.
     function pressRefused() {
         if (theLauncher.takenBack === null)
@@ -360,13 +360,13 @@ ShellRoot {
         home.everything()[1].verbs()[0].run();
     }
 
-    // Volume Up's act asked net's daemon to press the television's key.
+    // Louder's act asked net's daemon to press the television's key.
     function pressed() {
         if (root.asked.length < 4)
             return;
         root.waiting = "the end";
         const last = root.asked[3];
-        Expect.expect("Volume Up asked the television's volume-up pressed",
+        Expect.expect("Louder asked the television's volume-up pressed",
             JSON.stringify([last.do, last.device, last.key])
             === '["press","mac:02:00:00:00:00:90","volume-up"]', JSON.stringify(last));
         Qt.callLater(() => Qt.exit(0));
