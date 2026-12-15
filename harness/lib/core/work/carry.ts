@@ -373,7 +373,13 @@ async function heldByBoth(
  * asked first, and every branch only where neither names one, since
  * the first by name is then the answer. What stands at the commit is
  * read from every own branch and view at once: asked by each name,
- * git matches every ref against every name, four seconds there.
+ * git matches every ref against every name, four seconds there. So a
+ * ref is kept only where it is one asked for, by its whole name or as
+ * a remote's view of a branch asked of every remote, and stands only
+ * where it names the commit itself and no tag of it. Reading every
+ * ref, git fails on one that names no object, which no walk of the
+ * branches asked would read: every branch is then asked, as where
+ * neither names one.
  */
 async function namedByStore(
 	exec: Exec,
@@ -382,6 +388,9 @@ async function namedByStore(
 ): Promise<string | undefined | { readonly why: string }> {
 	if (refs.length === 0) return undefined;
 	const names = new Set(refs);
+	const asked = (ref: string) =>
+		names.has(ref) ||
+		names.has(ref.replace(/^refs\/remotes\/[^/]+\//, "refs/remotes/*/"));
 	// Those asked for, among the store's refs `of`, that hold the commit.
 	const holding = async (...of: readonly string[]) => {
 		const said = await exec("git", [
@@ -395,9 +404,7 @@ async function namedByStore(
 		return linesOf(said.stdout).flatMap((line) => {
 			const [tip = "", ref = ""] = line.split(" ");
 			const branch = branchOf(ref);
-			return branch === undefined || !names.has(`refs/heads/${branch}`)
-				? []
-				: [{ tip, branch }];
+			return branch === undefined || !asked(ref) ? [] : [{ tip, branch }];
 		});
 	};
 	const trunks = refs.filter((ref) => branchOf(ref) === trunk);
@@ -406,12 +413,14 @@ async function namedByStore(
 		holding(`--points-at=${commit}`, "refs/heads", "refs/remotes"),
 	]);
 	if ("why" in owns) return owns;
-	if ("why" in stands) return stands;
 	const own = owns.find(({ branch }) => branch === trunk);
-	const [standing] = stands;
-	if (own === undefined && standing === undefined) {
+	const at = ({ tip }: { readonly tip: string }) => tip === commit;
+	let standing = "why" in stands ? undefined : stands.find(at);
+	if ("why" in stands || (own === undefined && standing === undefined)) {
 		const every = await holding(...refs);
-		return "why" in every ? every : every[0]?.branch;
+		if ("why" in every) return every;
+		standing = every.find(at);
+		if (own === undefined && standing === undefined) return every[0]?.branch;
 	}
 	if (own === undefined || standing === undefined || own.tip === commit) {
 		return (own ?? standing)?.branch;
