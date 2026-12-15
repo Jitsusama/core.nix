@@ -72,7 +72,7 @@ use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
 use ostioles::show::{self, SHOW};
-use ostioles::{Heard, MOST, UNTAKEN};
+use ostioles::{Heard, MOST, UNTAKEN, told};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
@@ -399,10 +399,10 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .clone();
                 show::shown(&sockets, &windows, asked, show::WAITS)
             };
-            let told = caller::journalled(by.caller.as_ref(), asked, &said, by.refused.as_ref());
-            match caller::paced_as(&said) {
-                Some(kind) => journal.say(INFO, kind, told),
-                None => journal.tell(INFO, &told),
+            let line = told::journalled(by.caller.as_ref(), asked, &said, by.refused.as_ref());
+            match told::paced_as(&said) {
+                Some(kind) => journal.say(INFO, kind, line),
+                None => journal.tell(INFO, &line),
             }
             Some(said)
         })

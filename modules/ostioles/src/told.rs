@@ -1,0 +1,233 @@
+//! What the journal is told of a show: who asked it, by the kernel's
+//! word, and how it was answered, for whoever reads back how a window
+//! came to move.
+//!
+//! What the ask or a window said is written between quotes, each letter
+//! that isn't plain as its escape and a quote in it escaped, so nothing
+//! said breaks a line or reads as the journal's own words. A show that
+//! was passed on is a line each time; refusals are paced by their code
+//! (journal.rs), since a command of a session's can ask as often as it
+//! likes.
+
+use serde_json::Value;
+
+use crate::caller::{Caller, NOT_THE_PERSONS, Refused};
+
+/// How much of a word an ask or a window said the journal is told, in
+/// bytes.
+const WORD: usize = 64;
+
+/// The first `most` bytes of what was `said`, each that isn't a plain
+/// letter written as its escape, so a line's end or a tab in it is none
+/// in the journal.
+pub(crate) fn written(said: &[u8], most: usize) -> String {
+    said[..said.len().min(most)].escape_ascii().to_string()
+}
+
+/// The kind of line the journal is told of a show answered as `said`,
+/// which the line is paced by, or none where each is said.
+#[must_use]
+pub fn paced_as(said: &Value) -> Option<&'static str> {
+    if said.get("shown").is_some() {
+        return None;
+    }
+    // A window refuses in a code of its own, which is any words it
+    // likes: the codes the page names are each a kind, and all others
+    // are one.
+    Some(match said["error"]["code"].as_str() {
+        Some(NOT_THE_PERSONS) => "a show refused as not-the-persons",
+        Some("no-window") => "a show refused as no-window",
+        Some("bad-address") => "a show refused as bad-address",
+        Some("no-cell") => "a show refused as no-cell",
+        Some("node-silent") => "a show refused as node-silent",
+        Some("too-slow") => "a show refused as too-slow",
+        _ => "a show refused otherwise",
+    })
+}
+
+/// What the journal is told of one show: the cell `asked` names, who
+/// asked it, how it was answered, as `said` says, and `why` where it
+/// was refused for who asked.
+#[must_use]
+pub fn journalled(
+    caller: Option<&Caller>,
+    asked: &Value,
+    said: &Value,
+    why: Option<&Refused>,
+) -> String {
+    // What was said is between quotes, and what wasn't is the journal's
+    // own words for it.
+    let word = |said: &Value| match said.as_str() {
+        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
+        _ => "no word".to_owned(),
+    };
+    let cell = match asked["address"].as_str() {
+        Some(address) if !address.is_empty() => quoted(written(address.as_bytes(), WORD)),
+        _ => "no cell".to_owned(),
+    };
+    let by = match caller {
+        None => "no process the kernel names".to_owned(),
+        Some(Caller { process, program }) => {
+            let program = program.as_deref().map(quoted);
+            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
+            format!("process {process}, {program},")
+        }
+    };
+    let how = if let Some(shown) = said.get("shown") {
+        format!("{} in {}", word(&shown["state"]), word(&shown["window"]))
+    } else if let Some(error) = said.get("error") {
+        format!("refused as {}", word(&error["code"]))
+    } else {
+        "answered neither shown nor refused".to_owned()
+    };
+    let since = match why {
+        None | Some(Refused::Unnamed) => String::new(),
+        Some(Refused::Unread(_)) => ": it ended or can't be read".to_owned(),
+        Some(Refused::ASessionS {
+            asked,
+            mark,
+            carrier,
+        }) if carrier == asked => format!(": it carries {mark}"),
+        Some(Refused::ASessionS { mark, carrier, .. }) => {
+            format!(": process {carrier}, which started it, carries {mark}")
+        }
+    };
+    format!("a show of {cell} asked by {by} was {how}{since}")
+}
+
+/// What was `written` between quotes: a quote in it is written as its
+/// escape already, so where it ends is the journal's to say.
+fn quoted(written: impl AsRef<str>) -> String {
+    format!("\"{}\"", written.as_ref())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::caller::refusal;
+
+    #[test]
+    fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {
+        let refused_as = |code: &str| json!({"error": {"code": code, "message": "words"}});
+
+        assert_eq!(paced_as(&json!({"shown": {"state": "shown"}})), None);
+        assert_eq!(
+            paced_as(&refused_as("not-the-persons")),
+            Some("a show refused as not-the-persons")
+        );
+        assert_eq!(
+            paced_as(&refused_as("no-window")),
+            Some("a show refused as no-window")
+        );
+        assert_eq!(
+            paced_as(&refused_as("a code of a window's own making")),
+            Some("a show refused otherwise"),
+            "a code any window can say is a kind of its own"
+        );
+        assert_eq!(
+            paced_as(&json!({"neither": true})),
+            Some("a show refused otherwise")
+        );
+    }
+
+    #[test]
+    fn the_journal_is_told_who_asked_each_show_and_how_it_was_answered() {
+        let caller = Caller {
+            process: 4312,
+            program: Some("/nix/store/abc-quickshell/bin/quickshell".to_owned()),
+        };
+        let asked = json!({"ask": "show", "address": "K7QF2M"});
+        let shown = json!({"shown": {"window": "window:77", "terminal": 9, "state": "shown"}});
+        let started = Refused::ASessionS {
+            asked: 4312,
+            mark: "PI_BASH_CALL",
+            carrier: 900,
+        };
+        let itself = Refused::ASessionS {
+            asked: 4312,
+            mark: "SUBAGENT_RUN_ID",
+            carrier: 4312,
+        };
+        let by = "asked by process 4312, \"/nix/store/abc-quickshell/bin/quickshell\",";
+
+        assert_eq!(
+            journalled(Some(&caller), &asked, &shown, None),
+            format!("a show of \"K7QF2M\" {by} was \"shown\" in \"window:77\"")
+        );
+        assert_eq!(
+            journalled(Some(&caller), &asked, &refusal(&started), Some(&started)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": process 900, \
+                 which started it, carries PI_BASH_CALL"
+            )
+        );
+        assert_eq!(
+            journalled(Some(&caller), &asked, &refusal(&itself), Some(&itself)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it carries \
+                 SUBAGENT_RUN_ID"
+            )
+        );
+        let unread = Refused::Unread(4312);
+        assert_eq!(
+            journalled(Some(&caller), &asked, &refusal(&unread), Some(&unread)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it ended or \
+                 can't be read"
+            )
+        );
+        let unnamed = Refused::Unnamed;
+        assert_eq!(
+            journalled(None, &asked, &refusal(&unnamed), Some(&unnamed)),
+            "a show of \"K7QF2M\" asked by no process the kernel names was refused as \
+             \"not-the-persons\""
+        );
+    }
+
+    #[test]
+    fn what_was_said_is_told_apart_from_the_journals_own_words() {
+        let caller = Caller {
+            process: 4312,
+            program: Some("/bin/sh".to_owned()),
+        };
+        let posing = "K7QF2M\" asked by process 1, \"/sbin/init\", was \"shown";
+        let asked = json!({"ask": "show", "address": posing});
+        let said = json!({"error": {"code": "no-window", "message": "words"}});
+
+        let line = journalled(Some(&caller), &asked, &said, None);
+
+        assert_eq!(
+            line,
+            "a show of \"K7QF2M\\\" asked by process 1, \\\"/sbin/init\\\", was \\\"shown\" \
+             asked by process 4312, \"/bin/sh\", was refused as \"no-window\"",
+            "an address that reads as the line's own words ends its quote"
+        );
+    }
+
+    #[test]
+    fn what_an_ask_or_a_window_said_breaks_no_line_of_the_journal() {
+        let caller = Caller {
+            process: 4312,
+            program: None,
+        };
+        let asked = json!({"ask": "show", "address": format!("K7\n<3>forged {}", "x".repeat(900))});
+        let said = json!({"shown": {"window": "window:77\nforged", "state": "sho\twn"}});
+
+        let line = journalled(Some(&caller), &asked, &said, None);
+
+        assert!(
+            !line.contains('\n') && !line.contains('\t'),
+            "a line broken by what was said: {line:?}"
+        );
+        assert!(
+            line.starts_with("a show of \"K7\\n<3>forged xxx") && line.chars().count() < 400,
+            "{line}"
+        );
+        assert!(
+            line.contains("asked by process 4312, a program that can't be read, was"),
+            "{line}"
+        );
+    }
+}

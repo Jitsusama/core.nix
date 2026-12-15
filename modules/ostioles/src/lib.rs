@@ -7,7 +7,8 @@
 //! held of them and their order ([`held`]), a show of a cell passed to
 //! the window that takes it ([`show`]), who asked it, since a show is
 //! the person's own press ([`caller`]), and what it tells the journal,
-//! each kind of line paced ([`journal`]).
+//! each kind of line paced ([`journal`]), a show's line among them
+//! ([`told`]).
 //!
 //! The folder's watch and each following hand what they hear to the
 //! daemon's one loop (main.rs) as a [`Heard`], which is all that moves
@@ -25,6 +26,7 @@ pub mod interface;
 pub mod journal;
 pub mod show;
 pub mod socket;
+pub mod told;
 pub mod tries;
 
 /// The most windows followed at once, which is far past how many he
