@@ -37,19 +37,73 @@ fn a_key_typed_while_an_end_is_waited_out_is_kept_and_said_so() {
     notes(&opened, &[KEPT, lost, AGAIN]);
 }
 
+/// Types two letters to the rooms as they are waited for, which
+/// are kept, and wakes the window a second on, which asks for
+/// the rooms. Gives when their join ended.
+fn types_on_into_the_wait(opened: &mut Opened) -> Instant {
+    opened.type_in("i");
+    its_join_ends(opened);
+    opened.type_in("on");
+    notes(opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+    let ended = Instant::now();
+    let asks = woken_at(opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait ended the window");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    ended
+}
+
+/// Hears what the window is told until the join shown has said
+/// once that its screen changed.
+fn until_its_screen_changes(opened: &mut Opened) {
+    let mut changed = false;
+    while !changed {
+        let told = opened.told.recv_timeout(PATIENCE);
+        let told = told.expect("the join shown never said its screen changed");
+        changed = matches!(&told, Told::Cell(join, Said::Wakeup) if *join == opened.window.join);
+        opened.window.hear(told).expect("it hears");
+    }
+}
+
+// What a wait kept goes to the join made again as its screen
+// first shows something, with no key of his and no look of the
+// window's at its wait to send it: what he typed is with the
+// session as he sees it back, and not a second after.
+#[test]
+fn what_a_wait_keeps_is_sent_as_its_session_first_shows() {
+    let (heard, journal, folder) = crate::journal::tests::listening("drawn");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    types_on_into_the_wait(&mut opened);
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    let script = "echo rooms begun; read -r word; echo heard $word; sleep 30";
+    opened.hears_joined("ROOMS1", script);
+    opened.until("heard on");
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].contains(" its join was sent 3 bytes typed in its wait\n"),
+        "what was kept and sent was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// A join made again that has said something and shows nothing is
+// sent none of it: a session is read by its screen.
+#[test]
+fn what_a_wait_keeps_is_not_sent_to_a_screen_that_shows_nothing() {
+    let mut opened = on_rooms_that_end_with(3);
+    types_on_into_the_wait(&mut opened);
+    opened.hears_joined("ROOMS1", "printf '\\033[?25l'; sleep 30");
+    until_its_screen_changes(&mut opened);
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+}
+
 #[test]
 fn what_a_wait_keeps_is_sent_once_its_session_shows_again() {
     let (heard, journal, folder) = crate::journal::tests::listening("kept");
     let mut opened = on_rooms_that_end_with(3);
     opened.window.journal = journal;
-    opened.type_in("i");
-    its_join_ends(&mut opened);
-    opened.type_in("on");
-    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
-    let ended = Instant::now();
-    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
-    assert_eq!(asks, None, "the wait ended the window");
-    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    let ended = types_on_into_the_wait(&mut opened);
     opened.hears_joined(
         "ROOMS1",
         "echo rooms begun; read -r word; echo heard $word; sleep 30",
