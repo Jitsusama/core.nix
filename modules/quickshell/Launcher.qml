@@ -15062,6 +15062,9 @@ Scope {
         wokeEarly = null;
         fillPresented = false;
         fillUnpresented.stop();
+        fillTurning = "";
+        fillTurnsWaited = 0;
+        fillTurn.stop();
         openFramesSized = 0;
         openFramesWaited = 0;
         forgetFirstFrame();
@@ -15204,7 +15207,7 @@ Scope {
             fillPresented = true;
             fillUnpresented.restart();
         } else {
-            filled("frame");
+            fillDue("frame");
         }
     }
     property bool fillPresented: false
@@ -15216,7 +15219,61 @@ Scope {
             return;
         fillPresented = false;
         fillUnpresented.stop();
+        fillDue(by);
+    }
+    // The fill a frame brings runs now, or a turn of the loop on where the
+    // turn that brought it has already held the thread
+    // (launcher/WakeTurns.js's fillWaits): a line read behind the opening's
+    // work waits for the thread to rest (Daemon.qml's said), and the fill
+    // behind a line waited for nothing, so a line from the node for
+    // sessions, 11 ms, and the fill ran as one turn of 20 ms and his
+    // opening of 06:13:36Z, 15 Dec 2026, was usable 57 ms from its chord.
+    // The turn its wait ends in is asked the same, since a line may have
+    // reached it first, and no fill waits past three. Asked only while a
+    // fill is due: a key or a click meanwhile fills at once (filled), and
+    // an opening filled or shut asks nothing and says nothing. One that
+    // waited says so as it fills, with how long and what the turn that
+    // brought it had held, so his journal counts them and their cost. The
+    // next opening lets none over (beginOpening).
+    property string fillTurning: ""
+    property int fillTurnsWaited: 0
+    property real fillWaitedFrom: -1
+    property real fillTurnHeld: 0
+    function fillDue(by) {
+        if (!opening || open)
+            return;
+        const held = WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));
+        if (WakeTurns.fillWaits(held, fillTurnsWaited)) {
+            if (fillTurnsWaited === 0) {
+                fillWaitedFrom = KeyTimes.now();
+                fillTurnHeld = held;
+            }
+            fillTurnsWaited += 1;
+            fillTurning = by;
+            fillTurn.restart();
+            return;
+        }
+        if (fillTurnsWaited > 0)
+            console.info(`launcher: the opening's fill waited ${fillTurnsWaited} `
+                + `${fillTurnsWaited === 1 ? "turn" : "turns"} of the loop, `
+                + `${Math.round(KeyTimes.now() - fillWaitedFrom)} ms: the turn that brought it`
+                + ` had held the thread ${Math.round(fillTurnHeld)} ms`);
+        fillTurnsWaited = 0;
         filled(by);
+    }
+    function fillTurned() {
+        const by = fillTurning;
+        fillTurning = "";
+        if (by !== "")
+            fillDue(by);
+    }
+    // On the loop's own clock, not QML's Timer, which ends only as a frame
+    // swaps (key-times/walltimer.h): with no interval it ends once the loop
+    // has turned, after the tick and the keys it had in hand.
+    WallTimer {
+        id: fillTurn
+        interval: 0
+        onTriggered: root.fillTurned()
     }
     Timer {
         id: fillUnpresented
