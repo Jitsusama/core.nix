@@ -139,12 +139,15 @@ fn a_machine_over_its_room_with_no_session_on_it_is_left_out_and_named() {
 /// aside: the hour a machine is most crowded is a likely hour for
 /// its link to drop, and a figure of 0 there would read as met.
 /// One said stopped with no word by whom is judged so too, the
-/// doubt counting it.
+/// doubt counting it. One held off whose record is stamped an hour
+/// ahead, as a node whose clock is fast stamps it, says no stop: it
+/// has none, and no case held that its line stays plain (round
+/// 000502, F8).
 #[test]
 fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
     let (bare, held) = (r#""holds":0,"#, r#""holds":2,"#);
-    let stopped = |name: &str, holds: &str, by: &str| {
-        let said = format!(r#"{{"stopped":{{"since":1,"said":1,"by":"{by}"}},"#);
+    let stopped = |name: &str, holds: &str, by: &str, said: i64| {
+        let said = format!(r#"{{"stopped":{{"since":1,"said":{said},"by":"{by}"}},"#);
         over(name, "stopped")
             .replace(bare, holds)
             .replacen('{', &said, 1)
@@ -153,10 +156,21 @@ fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
         over("dropped", "unreachable").replace(bare, held),
         over("dropped-bare", "unreachable"),
         over("sat-on", "unreachable"),
-        stopped("held-off", held, "refused until 19:10 (mycelium hold-off)"),
-        stopped("resting", bare, "its link is let rest"),
+        stopped(
+            "held-off",
+            held,
+            "refused until 19:10 (mycelium hold-off)",
+            1,
+        ),
+        stopped("resting", bare, "its link is let rest", 1),
         over("unsaid-why", "stopped").replace(bare, held),
-        stopped("halted", held, "halted is TERMINATED"),
+        stopped("halted", held, "halted is TERMINATED", 1),
+        stopped(
+            "held-ahead",
+            held,
+            "refused until 19:10 (mycelium hold-off)",
+            NOW + 3600,
+        ),
     ];
     let listed = r#"{"Ok":{"Sessions":[{"machine":"sat-on","state":"unreachable"},
         {"machine":"halted","state":"unreachable"}]}}"#;
@@ -167,17 +181,18 @@ fn a_machine_out_of_reach_is_judged_by_what_a_link_last_carried() {
     assert_eq!(
         (m.now, m.target, m.says.as_str(), m.behind),
         (
-            4.0,
+            5.0,
             Some(0.0),
             "machines over their room while another has room (dropped-bare, resting are \
              over with no session on them as a link last carried them, not counted; \
              halted is off, not judged)",
-            ["dropped", "sat-on", "held-off", "unsaid-why"]
+            ["dropped", "sat-on", "held-off", "unsaid-why", "held-ahead"]
                 .map(last)
                 .to_vec()
         ),
         "a machine out of reach, or stopped while it runs still, wasn't judged by what \
-         a link last carried, its line didn't say so, or one that is off was judged"
+         a link last carried, its line didn't say so or said a stop of one held off \
+         whose record is stamped ahead, or one that is off was judged"
     );
 }
 

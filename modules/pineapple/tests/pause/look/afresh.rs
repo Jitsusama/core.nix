@@ -113,9 +113,12 @@ fn a_note_never_written_whose_stop_ends_is_said_forgotten_with_no_note_kept() {
     let mut here = machine();
     let mut looking = Looking::default();
     keep(&state, C1, &heard("slack:C1:1.000000"));
-    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
-        .expect("a folder in the way of the note's write");
+    let way = state.join(format!("carried/{C1}.new"));
+    fs::create_dir_all(&way).expect("a folder in the way of the note's write");
     let first = look(&mut looking, &state, 10, &mut here).len();
+    // The way cleared, so the look that ends the stop can write the
+    // note as it asks, and takes it away once the Mac took the end.
+    fs::remove_dir(&way).expect("the way cleared");
     fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
     let ended = look(&mut looking, &state, 5_000, &mut here);
     assert_eq!(
@@ -136,7 +139,8 @@ fn a_note_never_written_whose_stop_ends_is_said_forgotten_with_no_note_kept() {
             false
         ),
         "the note failed as the stop's and is forgotten as its end's: the line that \
-         ends it is told across the two, and says what stands, which is no note"
+         ends it is told across the two, and says what stands, which is no note, on \
+         a folder that would have kept one"
     );
     let _ = fs::remove_dir_all(&state);
 }

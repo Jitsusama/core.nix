@@ -9,7 +9,9 @@
 //! A reader takes the file into its own memory, so none longer than
 //! [`MOST`] is taken: none of one that says it is longer is read,
 //! and of one that holds more than it says no more than a byte past
-//! that. Nothing here bounds how long an open or a
+//! that. A reader that knows its file is far shorter gives a bound
+//! of its own and is held to that the same way ([`read_within`]).
+//! Nothing here bounds how long an open or a
 //! read takes that its kernel doesn't end: a plain file on a mount
 //! that never answers holds its reader for as long as that mount
 //! does, so a node asks what its machine declares on a thread it
@@ -35,6 +37,32 @@ const MOST: u64 = 16 * 1024 * 1024;
 /// than it says, as the kernel's own files do ([`taken`]). One that
 /// isn't there is [`io::ErrorKind::NotFound`].
 pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
+    let (opened, says) = plain(file)?;
+    if says > MOST {
+        return Err(past());
+    }
+    taken(opened)
+}
+
+/// What the plain file `file` holds where that is no more than `most`
+/// bytes, and none where it holds more: unread where it says so
+/// itself, and with no more of it taken than a byte past `most` where
+/// it holds more than it says. In all else it is read as [`read`]
+/// reads one: the lesser of `most` and [`MOST`] is what is held, so
+/// a caller's bound never passes the bound of all.
+pub(crate) fn read_within(file: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+    let most = most.min(MOST);
+    let (opened, says) = plain(file)?;
+    if says > most {
+        return Ok(None);
+    }
+    taken_within(opened, most)
+}
+
+/// The plain file `file`, opened past any links and never waiting on
+/// a pipe's writer, and how many bytes it says it holds. It is judged
+/// by what was opened. Anything but a plain file is refused.
+fn plain(file: &Path) -> io::Result<(fs::File, u64)> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
     let said = opened.metadata()?;
@@ -44,10 +72,7 @@ pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
             "it isn't a plain file",
         ));
     }
-    if said.len() > MOST {
-        return Err(past());
-    }
-    taken(opened)
+    Ok((opened, said.len()))
 }
 
 /// The refusal of what holds more than [`MOST`] bytes.
@@ -60,13 +85,18 @@ fn past() -> io::Error {
 /// more of it is taken than a byte past that, which tells it holds
 /// more, however much it would give.
 fn taken(from: impl io::Read) -> io::Result<Vec<u8>> {
+    taken_within(from, MOST)?.ok_or_else(past)
+}
+
+/// What `from` holds, where that is no more than `most` bytes, and
+/// none where it holds more: no more of it is taken than a byte past
+/// `most`, however much it would give.
+fn taken_within(from: impl io::Read, most: u64) -> io::Result<Option<Vec<u8>>> {
     let mut text = Vec::new();
-    from.take(MOST + 1).read_to_end(&mut text)?;
+    from.take(most.saturating_add(1)).read_to_end(&mut text)?;
     // A length that fits no count of bytes is past the bound too.
-    if !u64::try_from(text.len()).is_ok_and(|read| read <= MOST) {
-        return Err(past());
-    }
-    Ok(text)
+    let within = u64::try_from(text.len()).is_ok_and(|read| read <= most);
+    Ok(within.then_some(text))
 }
 
 #[cfg(test)]
@@ -189,6 +219,111 @@ mod tests {
         );
     }
 
+    // A reader that knows its file is short gives a bound of its
+    // own, and a file that says it holds more is none, unread: a
+    // file of sixteen mebibytes, within the bound every reader is
+    // held to, costs a reader bounded at 4096 bytes none of it.
+    // Held to Linux, where the kernel counts what a thread reads.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_says_it_is_past_a_bound_given_is_none_and_unread() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("system.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024)
+            .expect("it is made as long as the bound of all");
+        let before = read_by_this_thread();
+        let held = read_within(&file, 4096).expect("a plain file is opened");
+        let taken = read_by_this_thread() - before;
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "a file past the bound given holds none a reader takes"
+        );
+        assert!(
+            taken < 4096,
+            "it says how long it is, so not so much as the bound given is read to tell: \
+             {taken} bytes were"
+        );
+    }
+
+    // A file that holds more than it says costs its reader a byte
+    // past the bound it gave and no more, read through the reader a
+    // caller asks: the kernel's word of a process says it holds
+    // nothing and holds hundreds of bytes. Held to Linux, where
+    // that file stands and the kernel counts what a thread reads.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_holds_more_than_it_says_costs_a_reader_the_bound_it_gave() {
+        let file = Path::new("/proc/self/status");
+        let whole = read(file).expect("the kernel's word is read").len();
+        assert!(whole >= 512, "it holds hundreds of bytes: {whole}");
+        let before = read_by_this_thread();
+        let held = read_within(file, 16).expect("a plain file is opened");
+        let taken = read_by_this_thread() - before;
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "it holds more than the bound given"
+        );
+        assert!(
+            taken < 512,
+            "a byte past the bound given is taken and no more: {taken} bytes were"
+        );
+    }
+
+    // A bound given past the bound every reader is held to is held
+    // to that one: a file a byte past sixteen mebibytes is none,
+    // whatever bound its reader gives.
+    #[test]
+    fn a_bound_given_past_the_bound_of_all_is_held_to_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024 + 1)
+            .expect("it is made a byte past the bound of all");
+        let held = read_within(&file, u64::MAX).expect("a plain file is opened");
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "a file past the bound of all, under a bound given past it"
+        );
+    }
+
+    // A file as long as the bound given is read whole, and one a
+    // byte longer is none.
+    #[test]
+    fn a_file_is_read_whole_up_to_a_bound_given_and_is_none_a_byte_past_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("system.json");
+        fs::write(&file, [b'a'; 4096]).expect("a file of the bound");
+        let held = read_within(&file, 4096).expect("a plain file is read");
+        assert_eq!(
+            held.map(|held| held.len()),
+            Some(4096),
+            "every byte of a file of the bound"
+        );
+        fs::write(&file, [b'a'; 4097]).expect("a file a byte past the bound");
+        let held = read_within(&file, 4096).expect("a plain file is opened");
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "a file a byte past the bound"
+        );
+    }
+
+    // What stands in a file's place is refused under a bound given
+    // as it is under none: a folder, and nothing at all.
+    #[test]
+    fn what_is_no_plain_file_is_refused_under_a_bound_given_as_under_none() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let error = read_within(folder.path(), 4096).expect_err("a folder isn't read");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        let nothing = folder.path().join("system.json");
+        let error = read_within(&nothing, 4096).expect_err("nothing is there");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
+    }
+
     /// A reader, and how many bytes it has given.
     struct Counted<R>(R, u64);
 
@@ -215,6 +350,21 @@ mod tests {
             endless.1,
             16 * 1024 * 1024 + 1,
             "a byte past the bound is taken, and no more"
+        );
+    }
+
+    // Under a bound given, a reader that never ends is none, with a
+    // byte past that bound taken of it and no more: a file that
+    // holds more than it says costs its reader the bound it gave,
+    // not the bound of all.
+    #[test]
+    fn a_reader_that_never_ends_is_none_a_byte_past_a_bound_given() {
+        let mut endless = Counted(io::repeat(0), 0);
+        let held = taken_within(&mut endless, 4096).expect("what never ends is read to the bound");
+        assert_eq!(held.map(|held| held.len()), None, "it is past the bound");
+        assert_eq!(
+            endless.1, 4097,
+            "a byte past the bound given is taken, and no more"
         );
     }
 }

@@ -28,17 +28,14 @@ ShellRoot {
 
     property string waiting: "the house served"
 
-    // The launcher as Home reads it: open, nothing typed, and each row an
-    // act draws as it becomes, and each it takes back, kept by its key.
+    // The launcher as Home reads it, holding only what Home and the rows
+    // under it read: open, no step held, no door, and each row an act
+    // draws as it becomes, and each it takes back, kept by its key.
     QtObject {
         id: theLauncher
 
         property bool open: true
-        property string typed: ""
-        property var answer: null
         property var held: []
-        property var matches: []
-        property var placed: []
         readonly property var sources: []
         property var becoming: ({})
         property var takenBack: null

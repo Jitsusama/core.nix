@@ -19,13 +19,15 @@ onLinux {
   # person is at is passed over and never asked, and a machine that isn't
   # fit is refused before anything is asked (a-machine.sh). The script is
   # held to each case in ../tests/empties-a-machine.sh, whose stand-in
-  # mycelium and sleep go ahead of any other on its path, which the
-  # built command's own tools would not let them.
+  # mycelium (../tests/a-node-an-emptying-asks.sh) and sleep go ahead of
+  # any other on its path, which the built command's own tools would not
+  # let them.
   mycelium-empties-a-machine-one-session-at-a-time =
     pkgs.runCommandLocal "mycelium-empties-a-machine-one-session-at-a-time"
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
-        bash ${../tests/empties-a-machine.sh} ${./a-machine.sh}
+        bash ${../tests/empties-a-machine.sh} ${./a-machine.sh} \
+          ${../tests/a-node-an-emptying-asks.sh}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';

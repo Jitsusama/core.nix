@@ -1,7 +1,9 @@
 // What the home page draws, read from net's device records (modules/net's
 // src/serve.rs): each device in the house, a thermostat or a TV net asks
 // itself, with the figures its own block in the record gives, in the
-// shape net.home-device/1 declares them (modules/net/AGENTS.md, Home).
+// shape net.home-device/1 declares them (modules/net/AGENTS.md, Home),
+// and each game console, on while it's among the devices and away while
+// net's records of the consoles off the network hold it.
 // Every other device is only on the network, so it's kept only for what
 // tells one device from another in a line to type. Nothing here touches
 // the page, so every case is proven in node, and a record the page
@@ -54,12 +56,34 @@ interface Television {
   readonly apps: readonly App[];
 }
 
+/**
+ * A game console, which net never asks: on while it's among the network's devices, and away
+ * while eero lists it as off, since when eero last saw it on. It holds no control yet.
+ */
+interface Console {
+  readonly kind: "console";
+  readonly on: boolean;
+  /** When one away was last on the network; none for one on, or one never seen on. */
+  readonly lastOn: number | undefined;
+  /**
+   * When eero was last read saying one on is on the network, its record's `read_at`, since
+   * on is only what that reading said; none for one away.
+   */
+  readonly readAt: number | undefined;
+  /**
+   * What model it is, as eero names it, for one on. Of one away the sites' feed passes only
+   * its id, name and since (modules/local-sites/home.nix), so none is read, whatever the
+   * record holds.
+   */
+  readonly model: string | undefined;
+}
+
 /** A device in the house: net's id for it, its name, its addresses, and what it is. */
 interface Place {
   readonly id: string;
   readonly name: string;
   readonly addresses: readonly string[];
-  readonly is: Thermostat | Television;
+  readonly is: Thermostat | Television | Console;
 }
 
 /** A device only on the network, kept for what a line to type must tell a place apart from. */
@@ -68,6 +92,11 @@ interface Other {
   readonly name: string;
   readonly addresses: readonly string[];
   readonly macs: readonly string[];
+  /**
+   * Set on a console away, which the network page doesn't count among its devices and net's
+   * finder looks for only after those on the network.
+   */
+  readonly away?: true;
 }
 
 /** The house as net's records tell it, and how many records couldn't be read. */
@@ -132,18 +161,65 @@ function televisionOf(value: Fields, readAt: number | undefined): Television {
   };
 }
 
-/** What a device in the house is, from its own block, or none for one only on the network. */
-function isOf(record: Record): Thermostat | Television | undefined {
+/** The role net gives a device made for playing games (modules/net's src/model.rs). */
+const GAME_CONSOLE = "game-console";
+
+/**
+ * What a device in the house is, from its own block, or from its role for a game console, which
+ * has no block; none for one only on the network.
+ */
+function isOf(record: Record): Thermostat | Television | Console | undefined {
   const thermostat = object(record, "thermostat");
   if (thermostat !== undefined) {
     return thermostatOf(thermostat);
   }
   const television = object(record, "television");
-  return television === undefined ? undefined : televisionOf(television, number(record, "read_at"));
+  if (television !== undefined) {
+    return televisionOf(television, number(record, "read_at"));
+  }
+  return texts(record, "roles")?.includes(GAME_CONSOLE) === true
+    ? {
+        kind: "console",
+        on: true,
+        lastOn: undefined,
+        readAt: number(record, "read_at"),
+        model: text(record, "model"),
+      }
+    : undefined;
 }
 
-/** The house as net's device records tell it, each record read as far as it can be. */
-function houseOf(records: readonly Record[]): House {
+/**
+ * Each game console off the network, from net's records of them, after the devices on it, the
+ * one last on first and any never seen on last, as net and the network page list them, since
+ * a watch holds its records in the order it first heard each; one with no id or name is left
+ * out, as it names nothing a reader could find. Only consoles are listed off the network, so
+ * each is one. Only its id, name and since are read, the fields the sites' feed passes.
+ */
+function awayOf(records: readonly Record[]): readonly Place[] {
+  const places = records.flatMap((record) => {
+    const id = text(record, "id");
+    const name = text(record, "name");
+    if (id === undefined || name === undefined) {
+      return [];
+    }
+    const is: Console = {
+      kind: "console",
+      on: false,
+      lastOn: number(record, "since"),
+      readAt: undefined,
+      model: undefined,
+    };
+    return [{ id, name, addresses: [], is }];
+  });
+  // One never seen on counts as before any time, so it sorts last.
+  return places.sort((one, other) => (other.is.lastOn ?? -1) - (one.is.lastOn ?? -1));
+}
+
+/**
+ * The house as net's device records tell it, each record read as far as it can be, then the
+ * consoles net's `away` records hold.
+ */
+function houseOf(records: readonly Record[], away: readonly Record[] = []): House {
   const places: Place[] = [];
   const devices: Other[] = [];
   let unread = 0;
@@ -161,8 +237,25 @@ function houseOf(records: readonly Record[]): House {
       places.push({ id, name, addresses, is });
     }
   }
+  for (const each of awayOf(away)) {
+    // One the devices hold is on, whatever a watch a moment behind still says of it, by its id
+    // or by the hardware address its id names, which net adds to a docked console's own.
+    if (devices.some((device) => device.id === each.id || heldBy(device, each.id))) {
+      continue;
+    }
+    // Kept among the devices too, marked away, so a line's word and an address's fragment tell
+    // it apart without counting it where the network page and net's finder don't.
+    devices.push({ id: each.id, name: each.name, addresses: [], macs: [], away: true });
+    places.push(each);
+  }
   return { places, devices, unread };
 }
 
-export type { App, House, Other, Place, Sensor, Television, Thermostat };
+/** Whether `device` holds the hardware address the id `id` names, as `mac:` and the address. */
+function heldBy(device: Other, id: string): boolean {
+  const told = id.toLowerCase();
+  return device.macs.some((mac) => `mac:${mac.toLowerCase()}` === told);
+}
+
+export type { App, Console, House, Other, Place, Sensor, Television, Thermostat };
 export { houseOf };

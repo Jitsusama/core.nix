@@ -123,6 +123,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:footer:v1",
 			"session:landed:v1",
 			"session:no-model:v1",
+			"session:own-on-mesh-ask:v1",
 			"session:park-ask:v1",
 			"session:park-now-ask:v1",
 			"session:park-out-of-sight:v1",

@@ -29,6 +29,9 @@ enum Does {
     /// Ends as it takes the ask, its socket first: no answer, and no
     /// connection taken after.
     Ends,
+    /// Ends as it takes the ask and takes its name away first, as a
+    /// window that closes in order does: no answer, and no socket.
+    Leaves,
     /// Ends as it takes the ask, its socket last: no answer, and one
     /// connection more is taken that nothing answers, as a window
     /// killed outright may leave it.
@@ -65,8 +68,8 @@ fn connected_to(listener: &UnixListener) {
 /// on what this answers. It answers a hello, as any window that runs
 /// does.
 fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
-    let listener =
-        UnixListener::bind(sockets.join(process.to_string())).expect("its socket is made");
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(&socket).expect("its socket is made");
     let (tells, asked_of_it) = mpsc::channel();
     thread::spawn(move || {
         // Kept so a window saying nothing doesn't hang up either.
@@ -98,6 +101,12 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                 // hang-up is read with nothing listening; the name it
                 // was bound at is left behind.
                 Does::Ends => {
+                    drop(listener);
+                    drop((lines, stream));
+                    return;
+                }
+                Does::Leaves => {
+                    std::fs::remove_file(&socket).expect("its name is taken away");
                     drop(listener);
                     drop((lines, stream));
                     return;
@@ -191,6 +200,7 @@ fn passing(
     let untold = Reads {
         its,
         over: &|_, _| {},
+        unasked: &|_, _| {},
     };
     super::passing(sockets, windows, asked, waits, waiting, &untold)
 }
@@ -206,7 +216,11 @@ fn ended_in(
     let over = |process, how| told.borrow_mut().push((process, how));
     let asked = json!({"ask": "show", "address": "K7QF2M"});
     let alone = Waiting::default();
-    let reads = Reads { its, over: &over };
+    let reads = Reads {
+        its,
+        over: &over,
+        unasked: &|_, _| {},
+    };
     let (said, _) = super::passing(sockets, windows, &asked, WAITS, &alone, &reads);
     (said, told.into_inner())
 }
@@ -532,7 +546,8 @@ fn a_socket_another_process_listens_on_takes_no_show() {
     let alone = Waiting::default();
     let windows = [on(1, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
+    let (over, unasked) = (|_, _| {}, |_, _: &io::Error| {});
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &over, &unasked);
 
     assert_eq!(code_of(&said), "no-window", "{said}");
     assert_eq!(
@@ -558,7 +573,8 @@ fn a_socket_its_own_process_listens_on_takes_the_show() {
     let alone = Waiting::default();
     let windows = [on(own, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
+    let (over, unasked) = (|_, _| {}, |_, _: &io::Error| {});
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &over, &unasked);
 
     assert_eq!(window_of(&said), "window:77", "{said}");
     assert_eq!(

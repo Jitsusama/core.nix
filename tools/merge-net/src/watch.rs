@@ -4734,6 +4734,9 @@ mod tests {
             wide,
             widens_once: true,
             built_here: true,
+            // The round's first builds end only once one more than its
+            // count has begun, which is a build of the quick look's.
+            full_at_newest: count + 1,
             ..Stand::default()
         };
         std::thread::scope(|scope| {
@@ -4754,6 +4757,19 @@ mod tests {
             most <= 2 * count,
             "a round of {count}, {wide} wider, and a quick look of {count} beside it built \
              {most} here at once"
+        );
+        // A quick look that waited at the round's gate would leave the
+        // round's first builds waiting out their time for it, and the
+        // two together at the round's own count.
+        assert!(
+            world.waited_out.lock().unwrap().is_empty(),
+            "a quick look beside a round of {count} began no build while the round's went: {:?}",
+            world.waited_out.lock().unwrap()
+        );
+        assert!(
+            most > count,
+            "a quick look beside a round of {count} waited for the round's builds: {most} \
+             were built here at once"
         );
     }
 
@@ -5138,6 +5154,59 @@ mod tests {
         let world = Stand::default().exits("h", "vm-b", &[UNSENT]);
         assert_eq!(attempt(&world, &state, "h", "vm-b"), Outcome::Unsent);
         assert_eq!(state.runs("h", "vm-b"), vec![]);
+    }
+
+    #[test]
+    fn a_run_held_from_starting_is_no_outcome_of_its_test() {
+        // A hold that lands while a test waits for its place keeps the
+        // run from starting: nothing of the test ran, so nothing of it
+        // is written, counted or said.
+        let state = state("unstarted");
+        let world = Stand::default().exits("h", "vm-a", &[UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-a"),
+            Outcome::Unsent,
+            "what a first run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-a"),
+            vec![],
+            "a run never started was written as one"
+        );
+        let world = Stand::default().exits("h", "vm-b", &[1, UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-b"),
+            Outcome::Unsent,
+            "what a second run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-b"),
+            vec![Ran::Failed],
+            "a second run never started was written beside the first's failure"
+        );
+        // The second run of a failure that names a subtest is that
+        // subtest alone, which waits for a place as a whole test does.
+        let world = Stand {
+            fails_in: Some("test_b".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-c", &[1])
+        .exits("h", "vm-c::test_b", &[UNSTARTED]);
+        assert_eq!(
+            attempt(&world, &state, "h", "vm-c"),
+            Outcome::Unsent,
+            "what a subtest's run never started came to"
+        );
+        assert_eq!(
+            state.runs("h", "vm-c"),
+            vec![Ran::Failed],
+            "a subtest's run never started was written beside the first's failure"
+        );
+        let said = said(&state);
+        assert!(
+            said.matches("(1 of 2)").count() == 2 && !said.contains("(2 of 2)"),
+            "a run never started was said as a failure: {said}"
+        );
     }
 
     #[test]

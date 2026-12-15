@@ -54,7 +54,8 @@ What the theme module gives a website, on every machine:
   drawn as a band, a boxed control and a drawn word over another.
   `seen.js` is run in the page before any of them: it holds what the
   probes share, so none keeps a copy that drifts: whether words are kept
-  for a screen reader alone, which seven ask, and the Escape `gate.js`
+  for a screen reader alone, which seven ask, where a box is laid and
+  what frames it, which `column.js` asks, and the Escape `gate.js`
   and `help.js` press on a Keys list, with the browser's part of it.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and

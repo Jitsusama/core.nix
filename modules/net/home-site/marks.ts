@@ -3,14 +3,20 @@
 // take, a dot where the house is now and a tick at each set point, the arc
 // between the house and where it heads lit while it heats or cools. A TV is
 // a screen, aglow while it's on and dark with its standby light while it
-// waits. One that stopped answering is drawn in outline alone, dashed, so
-// it reads as last known. No word is drawn on a drawing: its words are the
+// waits. A game console is a pad, lit while it's on the network. One that
+// stopped answering, or a console away, is drawn in outline alone, dashed,
+// so it reads as last known. No word is drawn on a drawing: its words are the
 // row's. Nothing here touches the page, so each is proven in node.
 
 import type { ControlKind, Doing } from "./outline.ts";
 
-/** The dial's centre, its ring's radius, and the span of degrees Celsius its ring takes. */
-const DIAL = { x: 26, y: 27, r: 19, coldest: 5, hottest: 35 } as const;
+/**
+ * The dial's centre, its ring's radius, and the span of degrees Celsius its ring takes. The
+ * centre stands its radius in, so the ring's ink starts at the drawing's left edge, the page's
+ * one left edge its title's ink keeps too; a cold set point's tick or the dot reaching past it
+ * draws into the margin, as the sheet lets a drawing.
+ */
+const DIAL = { x: 19, y: 27, r: 19, coldest: 5, hottest: 35 } as const;
 /** How far round the ring runs, in degrees of a turn, its gap at the bottom. */
 const SWEEP = 270;
 /** Where the ring starts, in degrees from three o'clock, clockwise: down and to the left. */
@@ -62,18 +68,23 @@ interface Dialled {
   readonly points: readonly number[];
 }
 
-/** The set point the house heads for: the nearest one it's on the wrong side of. */
-function heading(now: number, points: readonly number[], doing: Doing): number | undefined {
+/**
+ * The set point the house heads for: heating, the lowest, and cooling, the highest, which in
+ * auto are the heat-below and cool-above ends. A thermostat runs on a little past its point, so
+ * where the house is now never picks the other end: a house heating already past its point
+ * draws its short arc back to that point, as it is, rather than on to the cooling end.
+ */
+function heading(points: readonly number[], doing: Doing): number | undefined {
   if (doing === "heating") {
-    return points.find((each) => each > now) ?? points[0];
+    return points[0];
   }
-  return doing === "cooling" ? (points.findLast((each) => each < now) ?? points.at(-1)) : undefined;
+  return doing === "cooling" ? points.at(-1) : undefined;
 }
 
 /** A thermostat drawn as a dial, named for a screen reader by what its row says. */
 function dial({ doing, temperatureC, points }: Dialled): string {
   const parts = [`<path class="ring" d="${arc(DIAL.coldest, DIAL.hottest)}"/>`];
-  const toward = temperatureC === undefined ? undefined : heading(temperatureC, points, doing);
+  const toward = heading(points, doing);
   if (temperatureC !== undefined && toward !== undefined) {
     parts.push(`<path class="run ${doing}" d="${arc(temperatureC, toward)}"/>`);
   }
@@ -87,8 +98,20 @@ function dial({ doing, temperatureC, points }: Dialled): string {
 
 /** A TV drawn as a screen on its stand, aglow while on, its standby light while it waits. */
 function screen(doing: Doing): string {
-  const light = doing === "standby" ? '<circle class="light" cx="44" cy="33" r="1.3"/>' : "";
-  return `<svg class="drawing screen ${doing}" viewBox="0 0 52 52" aria-hidden="true"><rect class="glass" x="3" y="9" width="46" height="28" rx="2.5"/><path class="stand" d="M26 37v6M18 44h16"/>${light}</svg>`;
+  const light = doing === "standby" ? '<circle class="light" cx="41" cy="33" r="1.3"/>' : "";
+  // The glass starts at the drawing's left edge, as the dial's ring does.
+  return `<svg class="drawing screen ${doing}" viewBox="0 0 52 52" aria-hidden="true"><rect class="glass" x="0" y="9" width="46" height="28" rx="2.5"/><path class="stand" d="M23 37v6M15 44h16"/>${light}</svg>`;
+}
+
+/**
+ * A game console drawn as a pad held in two hands, its cross to the left and two keys to the
+ * right, lit while it's on; one away is dashed as a silent TV is. Its body starts at the
+ * drawing's left edge, as the dial's ring does.
+ */
+function pad(doing: Doing): string {
+  const body =
+    "M12 13h22c6 0 10 4 11 10l1 8c.8 5-2.6 8-6 8-2.5 0-4-1.6-5.5-4l-2-3h-19l-2 3c-1.5 2.4-3 4-5.5 4-3.4 0-6.8-3-6-8l1-8c1-6 5-10 11-10z";
+  return `<svg class="drawing pad ${doing}" viewBox="0 0 52 52" aria-hidden="true"><path class="body" d="${body}"/><path class="keys" d="M12 18.5v7M8.5 22h7"/><circle class="keys" cx="33" cy="20" r="1.6"/><circle class="keys" cx="37" cy="24" r="1.6"/></svg>`;
 }
 
 /** The small marks of a control, one shape for what it is. */
@@ -111,4 +134,4 @@ function control(kind: ControlKind): string {
 const CHOSEN =
   '<svg class="mk chosen" viewBox="0 0 16 16" role="img" aria-label="where it stands"><title>where it stands</title><circle cx="8" cy="8" r="3.5"/></svg>';
 
-export { CHOSEN, control, dial, screen };
+export { CHOSEN, control, dial, pad, screen };

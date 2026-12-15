@@ -118,6 +118,11 @@ function shellWord(word: string): string {
   return `'${inside}'`;
 }
 
+/** Whether `words` draw as written: nothing unseen, no blank but one space between words. */
+function drawn(words: string): boolean {
+  return DRAWN.test(words);
+}
+
 /** `words` with only its ASCII capitals lowered, as Rust's `eq_ignore_ascii_case` compares. */
 function folded(words: string): string {
   return words.replaceAll(CAPITAL, (capital) => capital.toLowerCase());
@@ -132,8 +137,16 @@ function found(devices: readonly Other[], word: string): Other | undefined {
   if (byId !== undefined) {
     return byId;
   }
-  const sharing = devices.filter((device) => folded(device.name) === folded(word));
-  return sharing.length === 1 ? sharing[0] : undefined;
+  // A name is settled among the devices on the network first, then among the consoles away.
+  for (const away of [false, true]) {
+    const sharing = devices.filter(
+      (device) => (device.away === true) === away && folded(device.name) === folded(word),
+    );
+    if (sharing.length > 0) {
+      return sharing.length === 1 ? sharing[0] : undefined;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -174,11 +187,16 @@ function slug(name: string): string {
 /**
  * What an address names `device` by, on this page and on the network page alike (its
  * where.ts): its name as a slug where no other device's slugs the same, else its id, so a
- * link from one page lands on the same device on the other.
+ * link from one page lands on the same device on the other. The network page counts only the
+ * devices on the network, so a device on it counts only those; a console away, which that page
+ * gives no such address, takes its slug only where no device at all shares it.
  */
 function fragmentOf(house: House, device: Named): string {
   const name = slug(device.name);
-  const sharing = house.devices.filter((each) => slug(each.name) === name);
+  const away = house.devices.find((each) => each.id === device.id)?.away === true;
+  const sharing = house.devices.filter(
+    (each) => (away || each.away !== true) && slug(each.name) === name,
+  );
   return name !== "" && sharing.length === 1 ? name : device.id;
 }
 
@@ -204,6 +222,7 @@ export {
   ageless,
   ageSaid,
   degrees,
+  drawn,
   escaped,
   found,
   fragmentOf,

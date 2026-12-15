@@ -35,6 +35,7 @@ mod refused;
 mod sent;
 mod shared;
 mod takers;
+mod torn;
 mod twice;
 mod unlisted;
 mod unread;

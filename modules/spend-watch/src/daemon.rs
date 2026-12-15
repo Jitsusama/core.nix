@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 
 #[path = "daemon_beats.rs"]
 mod beats;
-use beats::{Beat, said_again, until_next};
+use beats::{Beat, Lapse, said_again, until_next};
 
 /// What wakes the loop.
 enum Wake {
@@ -818,10 +818,14 @@ fn weekly(
 /// looking again at each heartbeat: the newer one replaces this when it's
 /// run, or the history is put back to a shape this one reads. Stopping
 /// instead would only be started again every few seconds by systemd.
-fn hold(config: &Config) -> Result<(), String> {
+/// It answers when it last said so, none where it held for nothing:
+/// what the first pass's silence is counted from
+/// ([`Lapse::after_start`]).
+fn hold(config: &Config) -> Result<Option<Instant>, String> {
     let path = config.history();
     let mut writer = Writer::new();
     let mut told = false;
+    let mut said = None;
     while let Some(shape) = History::newer(&path) {
         if !told {
             eprintln!(
@@ -833,9 +837,10 @@ fn hold(config: &Config) -> Result<(), String> {
             told = true;
         }
         turn_on_hold(config, &mut writer, shape, time::now())?;
+        said = Some(Instant::now());
         std::thread::sleep(HEARTBEAT);
     }
-    Ok(())
+    Ok(said)
 }
 
 /// One turn of a watch on hold, as of `now`: it writes for the shell
@@ -1071,7 +1076,9 @@ fn opened(path: &Path) -> Result<History, String> {
 pub fn run(config: &Config) -> Result<(), String> {
     // What only a start does, in steps said once its walk has ended.
     let mut start = Steps::begun();
-    let (_lock, history) = turned(config, &mut start)?;
+    let (_lock, history, held) = turned(config, &mut start)?;
+    // What a silence is counted from, handed from pass to pass.
+    let mut lapse = Lapse::after_start(start.began.at, held);
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
     let hub = hub(config)?;
     hub.doing(doer(config, wake.clone()));
@@ -1117,7 +1124,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         let due = until_pass(dirty, took, last_pass.elapsed()).is_zero()
             || (!refresh.waiting.is_empty() && answered);
         if due {
-            let mut steps = Steps::begun_beating(config, last_status.as_ref());
+            let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
             read_logs(&history, config, &mut walks, watches.as_deref(), now);
             steps.ended("logs");
             let told = Told {
@@ -1126,7 +1133,7 @@ pub fn run(config: &Config) -> Result<(), String> {
                 hub: &hub,
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
-            let opening = ended(came, &mut steps, &mut last_status, &mut start);
+            let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
             last_pass = Instant::now();
             took = journalled(&steps, opening.as_ref());
             dirty = false;
@@ -1137,7 +1144,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         } else if until_next(last_status.as_ref(), Instant::now()).is_zero()
             && let Some((status, at, _)) = &mut last_status
         {
-            beat(config, status, now);
+            beat(config, status);
             *at = Instant::now();
         }
         let owed = until_next(last_status.as_ref(), Instant::now());
@@ -1212,9 +1219,9 @@ fn feeds(config: &Config) -> Vec<Feed> {
 
 /// Writes the status last written again with a new heartbeat, so the shell
 /// sees the watch still runs between passes.
-fn beat(config: &Config, status: &mut status::Status, now: f64) {
+fn beat(config: &Config, status: &mut status::Status) {
     let path = config.runtime().unwrap_or_default().join("status.json");
-    said_again(&path, status, now);
+    said_again(&path, status, time::now());
 }
 
 /// Who a refresh owes an answer: those waiting on it, and the feeds it
@@ -1250,40 +1257,67 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
 /// a newer daemon keeps the history, that held through, as the step
 /// `turn`; then the history opened, waited for while another connection
 /// keeps it busy and brought to this shape where it was older, as the
-/// step `history`. Both are the `start`'s own steps.
-fn turned(config: &Config, start: &mut Steps) -> Result<(std::fs::File, History), String> {
+/// step `history`. Both are the `start`'s own steps. With them, when
+/// the hold last said its status, where it held ([`hold`]).
+fn turned(
+    config: &Config,
+    start: &mut Steps,
+) -> Result<(std::fs::File, History, Option<Instant>), String> {
     let by = Instant::now() + TURN;
     let lock = waited(&config.state, by)?;
     config.runtime()?;
-    hold(config)?;
+    let held = hold(config)?;
     start.ended("turn");
     let history = opened_in_turn(&config.history(), by)?;
     start.ended("history");
-    Ok((lock, history))
+    Ok((lock, history, held))
 }
 
 /// What `came` of a pass: one that worked lets go of what the pass
 /// before it said and keeps what it `shown`; one that failed says why
 /// and leaves what was kept. Where it is the first to work since the
 /// daemon began, the `start`'s own steps, handed over once: a pass that
-/// failed leaves them for the next to hand over.
+/// failed leaves them for the next to hand over. Either way `lapse`
+/// takes what the pass made of the silence: begun anew by one that
+/// worked, and as told as it was by one that failed, so the next pass
+/// tells the journal of it no second time.
 fn ended<T>(
     came: Result<T, String>,
     steps: &mut Steps,
     kept: &mut Option<(T, Instant, Instant)>,
     start: &mut Option<Steps>,
+    lapse: &mut Lapse,
 ) -> Option<Steps> {
-    match came {
+    ended_by(came, steps, kept, start, lapse, Mark::now)
+}
+
+/// [`ended`], the clearing of a pass that worked ending when `now`
+/// says, read once what was kept is let go of: a case hands it a
+/// clock of its own. Ended by the wall's clock alone, a case of made
+/// up moments couldn't tell a count begun anew from one only untold
+/// (round 000506, F2, F4, F11, F14).
+fn ended_by<T>(
+    came: Result<T, String>,
+    steps: &mut Steps,
+    kept: &mut Option<(T, Instant, Instant)>,
+    start: &mut Option<Steps>,
+    lapse: &mut Lapse,
+    now: impl FnOnce() -> Mark,
+) -> Option<Steps> {
+    let opening = match came {
         Ok(shown) => {
-            steps.cleared(kept, shown);
+            steps.cleared(kept, shown, now);
             start.take()
         }
         Err(error) => {
             eprintln!("a pass failed: {error}");
             Beat::handed_back(steps.beat.as_ref(), kept);
+            steps.lapse = steps.lapse.map(|made| made.failed(*lapse));
             None
         }
-    }
+    };
+    *lapse = steps.lapse.unwrap_or(*lapse);
+    opening
 }
 
 /// How long the pass `steps` followed took, with what `timed` says of it
@@ -1420,6 +1454,10 @@ pub struct Steps {
     /// The status last written, said again as a step ends a heartbeat
     /// or more after it: none for a start, or a pass with none to say.
     beat: Option<Beat>,
+    /// What the silence is counted from and whether the journal has
+    /// been told of it, as the loop handed it to this pass and takes
+    /// it back: none for a start, which is no pass at work.
+    lapse: Option<Lapse>,
 }
 
 /// What had been used up at one moment.
@@ -1463,20 +1501,31 @@ impl Steps {
             last: mark,
             spent: Vec::new(),
             beat: None,
+            lapse: None,
         }
     }
 
-    /// A pass beginning now, which says the watch still runs as it
-    /// begins and as its steps end ([`Beat::begun`]).
-    fn begun_beating(config: &Config, last: Option<&(status::Status, Instant, Instant)>) -> Self {
-        let mut steps = Self::begun();
-        steps.beat = Beat::begun(config, last, steps.began.at);
+    /// A pass beginning at `mark`, which says the watch still runs as
+    /// it begins and as its steps end ([`Beat::begun`]), and tells the
+    /// journal of the silence `lapse` counts where it no longer does.
+    fn begun_beating(
+        config: &Config,
+        last: Option<&(status::Status, Instant, Instant)>,
+        mark: Mark,
+        lapse: Lapse,
+    ) -> Self {
+        let mut steps = Self::begun_at(mark);
+        steps.beat = Beat::begun(config, last, mark.at);
+        steps.lapse = Some(lapse);
         steps
     }
 
-    /// Holds `status` as the one a pass wrote to `path` at `at`.
+    /// Holds `status` as the one the pass wrote to `path` at `at`.
     fn holds(&mut self, path: PathBuf, status: &status::Status, at: Instant) {
         self.beat = Some(Beat::written(path, status, at));
+        if let Some(lapse) = &mut self.lapse {
+            lapse.wrote(at);
+        }
     }
 
     /// The pass wrote `shown` as its status just now, so that is what a
@@ -1494,31 +1543,51 @@ impl Steps {
     /// before it ends, and only then does `shown`, what this pass said,
     /// take its place, worked now and said when the pass last wrote or
     /// said it, so the next beat comes a heartbeat after that; now, where
-    /// the pass holds none.
-    fn cleared<T>(&mut self, kept: &mut Option<(T, Instant, Instant)>, shown: T) {
+    /// the pass holds none. The clearing's end tells the journal of no
+    /// silence: the pass has ended, the status is said at the loop's
+    /// next turn, and the pass's own line says what the clearing took
+    /// (round 000503, F2, F20). The next silence is counted from here,
+    /// the moment `now` says once what was kept is let go of, which
+    /// is the one the pass is kept as having worked at.
+    fn cleared<T>(
+        &mut self,
+        kept: &mut Option<(T, Instant, Instant)>,
+        shown: T,
+        now: impl FnOnce() -> Mark,
+    ) {
         drop(kept.take());
-        self.ended("cleared");
-        let now = Instant::now();
-        let said = self.beat.as_ref().map_or(now, |beat| beat.at);
-        *kept = Some((shown, said, now));
+        let mark = now();
+        let _ = self.ended_at("cleared", mark);
+        let said = self.beat.as_ref().map_or(mark.at, |beat| beat.at);
+        *kept = Some((shown, said, mark.at));
+        self.lapse = Some(Lapse::since(mark.at));
     }
 
     /// The step `name` ended now.
     pub fn ended(&mut self, name: &'static str) {
-        self.ended_at(name, Mark::now());
+        if let Some(line) = self.ended_at(name, Mark::now()) {
+            eprintln!("{line}");
+        }
     }
 
     /// The step `name` ended at `mark`, charged what was used since the
-    /// step before it.
-    fn ended_at(&mut self, name: &'static str, mark: Mark) {
+    /// step before it. The status is said again where that is owed;
+    /// where it no longer is, this answers the journal's line, once a
+    /// silence ([`Lapse::line`]).
+    #[must_use = "the journal's line is lost unless it is printed"]
+    fn ended_at(&mut self, name: &'static str, mark: Mark) -> Option<String> {
         self.spent.push(Spent {
             name,
             took: mark.at.saturating_duration_since(self.last.at),
             used: mark.used.since(self.last.used),
         });
         self.last = mark;
-        if let Some(beat) = &mut self.beat {
-            beat.step(name, mark.at);
+        match &mut self.beat {
+            Some(beat) if beat.owed(mark.at) => {
+                beat.say(mark.at);
+                None
+            }
+            _ => self.lapse.as_mut()?.line(name, mark.at),
         }
     }
 
@@ -2457,7 +2526,7 @@ mod tests {
         let mut kept = Some((Freed(Rc::clone(&old)), Instant::now(), Instant::now()));
         let mut steps = Steps::begun();
         steps.ended("picture");
-        steps.cleared(&mut kept, Freed(Rc::clone(&new)));
+        steps.cleared(&mut kept, Freed(Rc::clone(&new)), Mark::now);
         let freed = old.get().expect("the last status wasn't let go of");
         assert!(
             freed <= steps.last.at,
@@ -2510,8 +2579,8 @@ mod tests {
             },
         };
         let mut steps = Steps::begun_at(mark(0, 100, Some(5)));
-        steps.ended_at("logs", mark(2, 350, Some(9)));
-        steps.ended_at("picture", mark(7, 400, None));
+        let _ = steps.ended_at("logs", mark(2, 350, Some(9)));
+        let _ = steps.ended_at("picture", mark(7, 400, None));
         let charged: Vec<(&str, u64, Used)> = steps
             .spent
             .iter()

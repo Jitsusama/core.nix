@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { type Control, controlsOf, levels, placeSaid } from "../outline.ts";
-import { HALL, house, LIVING, mended, place, renamed } from "./house.ts";
+import { DECK, HALL, house, LIVING, mended, place, played, renamed, SWITCH } from "./house.ts";
 
 /** The control `name` of the place `id`, in the house `these` make. */
 function controlOf(id: string, name: string, read = house()): Control {
@@ -145,6 +145,151 @@ it("offers a TV's remote keys as it takes them, and nothing but power while it's
     "On: home devices 'Living Room' wake",
     "Standby: undefined",
   ]);
+});
+
+// net refuses an app opened, or a key pressed, on a TV in standby, so neither is offered then.
+it("offers a TV answering in standby its power alone", () => {
+  const standby = house(mended(LIVING, "television", { power: "standby" }));
+  const names = controlsOf(standby, place(LIVING, standby)).map((each) => each.name);
+  assert.deepEqual(names, ["Power"]);
+});
+
+// net's finder takes an id before a name, and a word opening with a dash reads as an option.
+it("names an app by its id where its name is another's id or reads as an option", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "111299001912", name: "YouTube" },
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "3201512006785", name: "111299001912" },
+        { id: "3201907018807", name: "--json" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    [
+      "home devices 'Living Room' apps close YouTube",
+      "home devices 'Living Room' apps open 3201512006785",
+      "home devices 'Living Room' apps open 3201907018807",
+    ],
+  );
+});
+
+// A control character inside quotes is still a key to a terminal that doesn't bracket a paste,
+// and net takes an app by an id of letters, digits, dots and underscores alone.
+it("names an app by its id where its name doesn't draw as written, and none by an odd id", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "111299001912", name: "YouTube" },
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "3201512006785", name: "Prime\u0007Video" },
+        { id: "3201907018807", name: "Disney\u200b+" },
+        { id: "a1", name: "Line\nBreak" },
+        { id: "a2", name: "Esc\u001b[201~" },
+        { id: "a3", name: "Csi\u009b" },
+        { id: "a4", name: "Two  Spaces" },
+        { id: "a5", name: " Leading" },
+        { id: "a6", name: "No\u00a0Break" },
+        { id: "../apps", name: "Odd\u0007" },
+        { id: "..", name: "Dots\u0007" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    [
+      "home devices 'Living Room' apps close YouTube",
+      "home devices 'Living Room' apps open 3201512006785",
+      "home devices 'Living Room' apps open 3201907018807",
+      ...["a1", "a2", "a3", "a4", "a5", "a6"].map(
+        (id) => `home devices 'Living Room' apps open ${id}`,
+      ),
+      undefined,
+      undefined,
+    ],
+  );
+});
+
+// The ids net's own case takes and refuses (src/television/apps_tests.rs), copied by hand
+// until one list both read; then capitals, which net takes, and words a shell takes plain but
+// net doesn't, so the page's rule narrowing or widening fails here; and more that open well
+// and go wrong later.
+const TAKEN = ["3201907018807", "org.tizen.browser", "a_b", "a.", "A1.b", "Z"];
+const REFUSED = [
+  "a-b",
+  "-a",
+  "a:b",
+  "a=b",
+  "a+b",
+  "a@b",
+  "a,b",
+  "a%b",
+  "",
+  "../etc",
+  "a b",
+  "a?b",
+  "a/b",
+  "\u00fc",
+  ".",
+  "..",
+  ".a",
+  "_a",
+  "a\u00fc",
+  "1;x",
+  "1'x",
+  "1\n",
+  "1\u0007",
+  "1$(x)",
+];
+
+it("names an app by an id only where net takes the id, as net's own rule does", () => {
+  const ids = [...TAKEN, ...REFUSED];
+  // Each name rings a bell, so each app is named by its id where it's named at all.
+  const apps = ids.map((id, at) => ({ id, name: `app ${at}\u0007` }));
+  const read = house(mended(LIVING, "television", { app: undefined, apps }));
+  assert.deepEqual(
+    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    [
+      ...TAKEN.map((id) => `home devices 'Living Room' apps open ${id}`),
+      ...REFUSED.map(() => undefined),
+    ],
+  );
+});
+
+it("gives no line for an app whose id net wouldn't take, however well it's named", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "../apps", name: "Odd" },
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "../apps", name: "Odd" },
+      ],
+    }),
+  );
+  const apps = controlOf(LIVING, "Apps", read);
+  assert.equal(apps.standing, "Odd", "the app on screen went unsaid");
+  assert.deepEqual(
+    apps.values.map((each) => [each.name, each.chosen, each.line, each.unnamed]),
+    [
+      ["YouTube", false, "home devices 'Living Room' apps open YouTube", undefined],
+      ["Odd", true, undefined, true],
+    ],
+  );
+});
+
+// One on is never asked, so how old eero's word of it is goes with it; one away has none.
+it("says a game console on or away in one word, eero's reading's age if on, no control", () => {
+  const read = played();
+  for (const [id, doing, readAt] of [
+    [SWITCH, "on", 1_699_999_700],
+    [DECK, "away", undefined],
+  ] as const) {
+    const said = placeSaid(place(id, read));
+    assert.deepEqual([said.doing, said.says, said.readAt, said.points], [doing, doing, readAt, []]);
+    assert.deepEqual(controlsOf(read, place(id, read)), []);
+  }
 });
 
 it("offers no apps of a TV that told none", () => {

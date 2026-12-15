@@ -45,8 +45,10 @@ holds no record, and each watch of it is sent that its key is gone. A
 window may end before a watch has read that, and one that is killed
 sends nothing. A watch whose connection ends has not been told its
 window is gone either: a window that runs hangs up on a watch that stops
-reading. It asks again at the window's socket, where a window that runs
-answers and one that is gone takes no connection.
+reading. It asks again at the window's socket: a window that runs
+answers; one that takes no connection, or whose socket is another
+process's by then, is gone; one that hangs up unanswered or says nothing
+is taken to run on, and is to be asked again.
 
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
@@ -66,7 +68,7 @@ not measured.
 | `process`  | the window's process id, a number                         |
 | `terminal` | its terminal's process id as the terminal says it, a number; null where it says none |
 | `shows`    | the cell it shows: `address`, `session`, `name`, and `machine`, null where the window wasn't told one; the whole null only from when the window begins until the first thing it hears |
-| `opening`  | the address of a cell it is opening and doesn't show yet, else null |
+| `opening`  | the address of a cell it is opening and doesn't show yet, the one its portal was begun on where that reads as an address, until the first thing the window hears, else null |
 | `typing`   | `window` while his keys are the window's, `cell` while they go to the cell |
 | `focused`  | whether its terminal has the focus, as the terminal last said; a window begun in a terminal that never had it says true until it is focused and left once |
 | `touched`  | when a key, press or paste of his last came there, in milliseconds since 1970, floored to the second; when it began, until one does |
@@ -106,15 +108,17 @@ may have done already, and `opening` where it has begun to and the join
 isn't made. Its record says so before the ask is answered, so a caller
 that lists it next reads what it was just told. A window that still waits
 for that very cell to come to its node says `opening` too, and opens it
-then; its record names no cell until it does. A window asked for the
+then; its record says that address as `opening` for as long as it waits.
+A window asked for the
 cell it shows while it opens another that an ask began leaves that one
 unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session
 that ended alike: the window says `shown` and opens that cell when it
 comes. So does any open, an ask's too, while the session shown has ended
-and that open is all that keeps the window. An ask is answered within
-five seconds or refused as `too-slow`. A `show` may be the first line on
-its connection: no `hello` is owed before it.
+and that open is all that keeps the window; a cell asked for then that
+can't be joined ends no window that has another buffer to turn to. An ask
+is answered within five seconds or refused as `too-slow`. A `show` may be
+the first line on its connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
@@ -178,9 +182,11 @@ field `PORTAL_ASKED` holds the address, and is empty where the ask named
 no cell as a cell is named. Each reason is said once a minute at most,
 and the next line of it ends with how many like it went unsaid since the
 last. A caller the window hangs up on, and a show refused `busy`, are
-each said there at that pace too. A window whose own process carries one
-of those names says so in its journal once, as its socket is first
-served: if he began that window, his login's environment holds a
+each said there at that pace too. A window that ends with some still
+unsaid says how many, once, unless it is killed; its field
+`PORTAL_ASKED_UNSAID` holds the count. A window whose own process
+carries one of those names says so in its journal once, as its socket is
+first served: if he began that window, his login's environment holds a
 session's names, and every show asked from that login is refused, his
 own press too, until what asks is begun from a login without them.
 
@@ -283,9 +289,17 @@ it, keeping none. A show of the very address it waits for is told
 the cell ever comes. Any other is let go unheard at once, so its caller
 asks another window or opens one: a show of another cell, any show asked
 of an ostiole that waits for whichever session comes first, and any asked
-of one started on a cell's name and not its address. While its node isn't
-answering, it hears a show between its asks of the node, two seconds
-apart.
+of one started on a cell's name and not its address. Each is answered as
+it is asked, whatever its node does: one that isn't answering, or that
+takes a connection and says nothing, holds no caller. The wait lasts until
+its window runs, so a show asked while the ostiole asks its node how the
+cell that came is joined is answered the same way. An ostiole begun on what
+reads as an address, one plain word of 64 letters at the most, waiting or
+not, says it in its record as `opening`, in capitals, from before any
+caller is heard, so a caller that picks a window by its record picks this
+one for that cell. One begun on a name of one such word says that word too,
+which is no cell's address unless a cell has it; one begun on any other
+name, or on none, says null there.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at

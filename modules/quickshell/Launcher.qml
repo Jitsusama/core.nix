@@ -1462,14 +1462,21 @@ Scope {
         // Returns before their frame (B3QV1X, 2026-12-15). Said for the
         // test, which has no clock to hold it by.
         const onto = spot.onto ?? null;
+        // What a kept step offers is asked once: a place opened straight
+        // into lists its collection whole each time it's asked.
+        const asked = new Map();
+        const offers = step => asked.get(step) ?? asked.set(step, walkOffers(step)).get(step);
         const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
-            walkOffers(step).some(one => steadyId(one) === id));
+            offers(step).some(one => steadyId(one) === id));
         // He stands in the trail's last step, so what's listed is what it
         // offers, and nothing is let go.
         const stands = onto !== null && kept === spot.trail.length && kept === held.length;
         if (onto !== null)
             Report.say(`walked on from ${kept} of ${spot.trail.length} steps held`);
-        if (!stands)
+        // A walk that goes on from where he stands writes the steps only
+        // where one is let go: every write of them wakes each source's
+        // wanting. One from home empties them as it always did.
+        if (onto === null || kept < held.length)
             held = held.slice(0, kept);
         const last = onto === null ? spot.trail.length - 1 : spot.trail.length;
         if (last < 0)
@@ -1484,7 +1491,7 @@ Scope {
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
             const rows = held.length === 0 ? categories.concat(home())
-                : walkOffers(held[held.length - 1]);
+                : offers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -2762,15 +2769,14 @@ Scope {
     // the terminal asks again for its figures; another's reading never
     // holds it up. A row is the provider's when it's live from it, as
     // Machine's are, or is the collection it opens, as Wi-Fi is for its
-    // networks.
+    // networks. A row whose side waits for its first figure is still
+    // being read too (Showing.js's stillRead).
     function seenByTerminal(trail, listed, namesOnly) {
         if (!namesOnly) {
             terminalSees = { walked: trail, listed: listed };
             terminalSeeing.restart();
         }
-        const seen = trail.concat(listed);
-        return sources.some(source => source.stillReading === true
-            && seen.some(one => one?.live === source || one?.from === source));
+        return Showing.stillRead(sources, trail.concat(listed));
     }
 
     // What typing `letters` at the top finds, for `launcher find` in a
@@ -7768,13 +7774,15 @@ Scope {
     function toldNot(name, act, why) {
         walkRefused(why);
         const said = Becoming.notDone(Words.field.becoming, name, act, why);
-        toldThat(said.what, said.why);
+        toldThat(said.what, said.why, said.named);
     }
 
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
-    // mark beside it in the alert, why muted.
-    function toldThat(what, why) {
-        tellOnOpen(failedTold(what, why), true, what);
+    // mark beside it in the alert, why muted. `named` is how many words
+    // `what` opens with that name the thing, for the foot's cut, and left
+    // out where it names none.
+    function toldThat(what, why, named) {
+        tellOnOpen(failedTold(what, why, named), true, what);
     }
     // As toldThat, but beside what the opening said, where the foot says
     // it still (tellBeside).
@@ -7786,17 +7794,17 @@ Scope {
     // it runs or later, shows the refusal rather than its done word: one
     // said as it runs leaves operatorTells silent for that act (failedFor),
     // and one said later clears the word.
-    function failedTold(what, why) {
+    function failedTold(what, why, named) {
         failedNow();
-        return failedWords(what, why);
+        return failedWords(what, why, named);
     }
     function failedNow() {
         operatorSaid = null;
         failedFor = actsBegun;
     }
     // The words a failure is said in, which touch nothing the foot says now.
-    function failedWords(what, why) {
-        return Becoming.told({ mark: Theme.glyph.failed, what, why },
+    function failedWords(what, why, named) {
+        return Becoming.told({ mark: Theme.glyph.failed, what, why, named },
             { what: Theme.alert, why: Theme.muted });
     }
     // Says where words in the field came from, which nothing failed, and
@@ -19970,8 +19978,15 @@ Scope {
                                 kept = keptNow;
                         }
                         Component.onCompleted: kept = keptNow ?? []
+                        // A tell's place is as wide as what's drawn in it,
+                        // which a cut may have shortened (kept): held as
+                        // wide as the tell said whole, a why cut to fit
+                        // freed no room, and what stood before it stayed
+                        // where the whole why had pushed it, over the facts.
+                        readonly property var drawnFirst: loose && kept.length > 0 ? kept[0]
+                            : told[0] ?? ["", ""]
                         readonly property real returnPlace: told.length === 0 ? 0
-                            : loose ? statusLine.keys.advance(told[0][0], told[0][1])
+                            : loose ? statusLine.keys.advance(drawnFirst[0], drawnFirst[1])
                             : root.returnPlace(told[0])
                         // Where Return's place starts, which holds still.
                         readonly property real returnAt: width - card.inset - returnPlace
