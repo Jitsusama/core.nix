@@ -236,12 +236,18 @@ ShellRoot {
                 root.hears(0);
             },
             meant: root.meant([], { ends: ["own"], due: 2 }) },
-        { path: "a start to orchestrate a quest is begun beside one on it",
+        // Those due are looked at as any of them moves, which here is
+        // while the first press's folder is still looked for: the press
+        // stands all the same, and the same start begins nothing.
+        { path: "a start to orchestrate a quest is begun beside one on it, pressed twice",
             does: () => {
+                Sessions.start("QEST-SPAR", root.folder, false, "Spar");
+                root.aged(root.minted[4], 1000);
                 Sessions.start("QEST-SPAR", root.folder, false, "Spar");
                 Sessions.start("QEST-SPAR", root.folder, true, "Spar");
             },
-            meant: root.meant(["Spar: heldBegun", "Spar: heldBegun"], { started: 2, due: 4 }) },
+            meant: root.meant(["Spar: heldAlready", "Spar: heldBegun", "Spar: heldBegun"],
+                { started: 2, due: 4 }) },
         // Said never up, as it was across a sleep, his next press began
         // a second beside it.
         { path: "one whose pi says it runs long after the press is said up, and not shown",
