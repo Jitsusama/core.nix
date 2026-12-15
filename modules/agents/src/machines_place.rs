@@ -240,7 +240,9 @@ fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
     let rate = |one: &Stood| {
         let name = survey::name_of(one.machine);
         match rent.machine(name) {
-            Some(rent) if rent.running => Some(rent.rate),
+            // A rate that leaves something out would make the sum a
+            // floor: it is withheld, as for any machine it can't price.
+            Some(rent) if rent.running && !rent.unpriced => Some(rent.rate),
             Some(_) => None,
             None if lent(one) || rent.lists(name) => None,
             None => Some(0.0),
@@ -300,7 +302,7 @@ fn glance_of(survey: &Survey, all: &Sorted) -> Glance {
     );
     let mut side = vec![kept(spoken.count("hold", holding), 2), kept(of, 1)];
     // The realm's rate in spend-watch's own words, the first to give way.
-    let rate = survey.rent.and_then(|rent| rent.said("rate"));
+    let rate = survey.rent.and_then(|rent| rent.rate_said(spoken));
     side.extend(rate.map(|rate| kept(rate, 0)));
     Glance {
         side,
@@ -509,7 +511,7 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let rent = survey
         .rent
         .and_then(|rent| rent.machine(survey::name_of(machine)));
-    let rent = rent.and_then(|rent| rent::an_hour(spoken, rent.rate));
+    let rent = rent.and_then(|rent| rent.an_hour(spoken));
     let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
         let hue = if stood.holds() > 0 { "alert" } else { "muted" };
@@ -612,6 +614,56 @@ mod tests {
             ]),
             "a machine rent doesn't list, as his own, says no rate and never a zero"
         );
+    }
+
+    // Spend-watch marks a rate that leaves out what its table can't
+    // price: said bare, a short figure would read as the whole.
+    #[test]
+    fn a_rate_that_leaves_something_out_is_said_as_a_floor_and_never_summed() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["unpriced"] = json!(true);
+        spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
+        spend["rent"]["machines"]["lighthouse"]["unpriced"] = json!(true);
+        let short = Survey {
+            rent: Rent::read(Some(&spend), fixture::NOW),
+            ..read.survey()
+        };
+        let whole = read.survey();
+        let last = |survey: &Survey, key: &str| {
+            let side = said_by(survey, key);
+            side.as_array().and_then(|side| side.last().cloned())
+        };
+        let (heron, idle) = ("row:machines:machine:heron", "row:machines:fold:idle");
+        assert_eq!(
+            [last(&whole, heron), last(&short, heron)],
+            [
+                Some(json!({"said": "about $2.05 an hour", "keep": 0})),
+                Some(json!({"said": "about $2.05+ an hour", "keep": 0})),
+            ],
+            "a machine's own rate wears the plus where its row is marked"
+        );
+        assert_eq!(
+            [last(&whole, idle), last(&short, idle)],
+            [
+                Some(json!({"said": "about $2.05 an hour", "keep": 2})),
+                Some(json!({"said": "\u{2026}", "keep": 0})),
+            ],
+            "Idle's sum over a machine whose rate is short is withheld, as over any \
+             it can't price"
+        );
+        let head = |survey: &Survey| glance(survey).side.last().cloned();
+        let said = |head: Option<Value>| head.map(|head| head["said"].clone());
+        let (whole, short) = (said(head(&whole)), said(head(&short)));
+        assert_eq!(
+            whole
+                .as_ref()
+                .and_then(Value::as_str)
+                .map(|said| said.replace(" an", "+ an")),
+            short.as_ref().and_then(Value::as_str).map(str::to_owned),
+            "the headline's rate is the same figure with the plus: {whole:?} {short:?}"
+        );
+        assert!(short.is_some(), "and it is said");
     }
 
     #[test]

@@ -138,6 +138,8 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
+  a rate spend-watch marks as leaving something out said as a floor with a plus
+  and never bare, a machine's with a note under it saying why,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
   or one rent last listed or any at all where it lists none while rent is unread, a

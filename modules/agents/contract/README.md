@@ -769,7 +769,9 @@ a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
-only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
+only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
+(`spend:rent-note`) under it only where that rate is a floor, saying
+some of it has no rate, Rent
 Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then its costliest cells.
@@ -942,11 +944,18 @@ of what the cloud lists, which a lent machine rent doesn't list is no
 part of, and no sum over Machines' rows. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. Idle's fold says, after how many it holds and their cores, the sum
+way. Where spend-watch marks a rate as leaving out something its table
+has no rate for (`rent.unpriced` true for the whole, a machine's own
+`unpriced` for its row), the figure is a floor and wears a plus,
+"about $153+ an hour", never the bare figure: the headline's, built
+then from `rent.rate`, a machine's on its row, its page and its Rent,
+and Footprint's loose disks under the whole's mark. A key left out
+changes nothing said, since a build from before the keys writes none.
+Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
-list, or any machine there is one rent lists as stopped or with a rate
-that doesn't read, the sum would be short of it and is not said, and
+list, or any machine there is one rent lists as stopped, with a rate
+that doesn't read or with one marked `unpriced`, the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
@@ -1009,8 +1018,10 @@ never its disks' part, so Idle's sum is more than a stop would save.
 Two more follow from reading a sample: a machine stopped or made since
 the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
-doesn't price is said at its disks' rate alone, which only a note in
-Machines' drawer tells. Rent Today and Rent This Month are
+doesn't price is said at its disks' rate alone, as a floor where
+spend-watch marks it and bare where an older build wrote the
+collection, which only a note in
+Machines' drawer tells then. Rent Today and Rent This Month are
 spend-watch's sums as of its last pass, so for the two minutes a
 stopped watch's rent still stands, past midnight they are yesterday's
 and last month's. When spend-watch itself stops, Rent is unread over
