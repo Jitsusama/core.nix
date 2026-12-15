@@ -26,7 +26,8 @@ const SESSION: &str = "s-kite-01";
 /// The conversation that host holds [`SESSION`] as.
 const KITE: &str = "c-kite";
 
-/// The key that host's presences say it by.
+/// The key that host says itself by: as its sessions' owner, as the
+/// host of each conversation and on its own record, as a host does.
 const HOST: &str = "work-background";
 
 /// This process's folder in the stand-in for `/proc` under `dir`.
@@ -68,9 +69,22 @@ fn hears_hosts(machine: &mut Shared<Memory>, dir: &Path) {
 /// host, as `conversation`: its presence says so, naming this
 /// process and the start the fixture gives it, and this process
 /// holds its log open as its descriptor `nth`.
-fn holds(machine: &Shared<Memory>, dir: &Path, (session, conversation): (&str, &str), nth: &str) {
+fn holds(machine: &Shared<Memory>, dir: &Path, held: (&str, &str), nth: &str) {
+    held_by(machine, dir, held, nth, HOST);
+}
+
+/// Stands `session` on `machine` as [`holds`] does, its presence
+/// saying the host by `owner` as the session's owner and by
+/// [`HOST`] as the conversation's host.
+fn held_by(
+    machine: &Shared<Memory>,
+    dir: &Path,
+    (session, conversation): (&str, &str),
+    nth: &str,
+    owner: &str,
+) {
     let pid = std::process::id();
-    let owner = json!({"pid": pid, "startTicks": 500, "host": "work"});
+    let owner = json!({"pid": pid, "startTicks": 500, "host": owner});
     let says = json!({"session": session, "addresses": [], "groups": [], "busy": false,
                       "state": "listening", "fence": "strict",
                       "at": jiff::Timestamp::now().to_string(), "owner": owner,
@@ -86,9 +100,14 @@ fn holds(machine: &Shared<Memory>, dir: &Path, (session, conversation): (&str, &
 /// Writes the record this process keeps as a pi host under `dir`, of
 /// the `sessions` it holds.
 fn lists(dir: &Path, sessions: &[&str]) {
+    listed_by(dir, sessions, HOST);
+}
+
+/// Writes that record as [`lists`] does, bearing `key`.
+fn listed_by(dir: &Path, sessions: &[&str], key: &str) {
     let pid = std::process::id();
     let sessions: Vec<Value> = sessions.iter().map(|id| json!({"id": id})).collect();
-    let record = json!({"key": "work", "sessions": sessions,
+    let record = json!({"key": key, "sessions": sessions,
                         "owner": {"pid": pid, "startTicks": 500}});
     fs::write(
         dir.join("hosts").join(format!("{pid}-500.json")),
@@ -358,13 +377,39 @@ async fn a_process_that_proves_no_host_of_a_conversation_is_refused_it() {
     );
     assert_eq!(
         told_of(&machine, &"c".repeat(257)).await,
-        json!({"Err": "a conversation is named in at most 256 bytes"}),
+        json!({"Err": "a conversation is named in at most 256 bytes; name it by its id"}),
         "one named in 257 bytes is refused before anything is weighed"
     );
     assert_eq!(
         said_starting(UNTOLD),
         once,
         "and the log says no more, whatever was named since"
+    );
+}
+
+// The joins are counted under the key a presence says the
+// conversation's host by, and the proof reads the key it says the
+// session's owner by, which the host's own record bears. A host says
+// one key for both; a presence that says two would choose by its
+// second which count a proved host reads, so it proves no host.
+#[tokio::test]
+async fn a_host_its_presence_says_by_two_keys_is_told_of_no_conversation() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut machine = worker_machine(dir.path(), None);
+    hears_hosts(&mut machine, dir.path());
+    held_by(&machine, dir.path(), (SESSION, KITE), "3", "work");
+    listed_by(dir.path(), &[SESSION], "work");
+    assert_eq!(
+        told_of(&machine, KITE).await,
+        no_host_of(KITE),
+        "refused whole, the host said by `work` as the owner, on its record too, and by \
+         `work-background` as the conversation's host"
+    );
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    assert_eq!(
+        told_of(&hosting(apart.path()), KITE).await,
+        uncounted(KITE),
+        "answered, where the presence and the record say the host by the one key"
     );
 }
 
@@ -448,7 +493,7 @@ async fn no_host_is_told_on_a_machine_that_tells_no_host_from_a_command() {
         );
         assert_eq!(
             told_of(&machine, &"c".repeat(257)).await,
-            json!({"Err": "a conversation is named in at most 256 bytes"}),
+            json!({"Err": "a conversation is named in at most 256 bytes; name it by its id"}),
             "a name too long is refused for its length first, whatever the machine"
         );
 

@@ -16,9 +16,11 @@
 //! answer that comes to that one opens nothing; an open his own
 //! key began is no program's to call off and goes on, and so does
 //! any open, whoever began it, while a session that ended is all
-//! that keeps the window. And its record says how it stands by
-//! then before the caller is answered, so a caller that reads the
-//! record next reads what it was just told.
+//! that keeps the window, which turns on to its next buffer where
+//! the cell asked for then can't be joined (buffers.rs). And its
+//! record says how it stands by then before the caller is
+//! answered, so a caller that reads the record next reads what it
+//! was just told.
 
 use std::io::Write;
 use std::time::Instant;

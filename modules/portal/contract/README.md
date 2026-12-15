@@ -45,8 +45,10 @@ holds no record, and each watch of it is sent that its key is gone. A
 window may end before a watch has read that, and one that is killed
 sends nothing. A watch whose connection ends has not been told its
 window is gone either: a window that runs hangs up on a watch that stops
-reading. It asks again at the window's socket, where a window that runs
-answers and one that is gone takes no connection.
+reading. It asks again at the window's socket: a window that runs
+answers; one that takes no connection, or whose socket is another
+process's by then, is gone; one that hangs up unanswered or says nothing
+is taken to run on, and is to be asked again.
 
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
@@ -112,9 +114,10 @@ unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session
 that ended alike: the window says `shown` and opens that cell when it
 comes. So does any open, an ask's too, while the session shown has ended
-and that open is all that keeps the window. An ask is answered within
-five seconds or refused as `too-slow`. A `show` may be the first line on
-its connection: no `hello` is owed before it.
+and that open is all that keeps the window; a cell asked for then that
+can't be joined ends no window that has another buffer to turn to. An ask
+is answered within five seconds or refused as `too-slow`. A `show` may be
+the first line on its connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
@@ -178,9 +181,11 @@ field `PORTAL_ASKED` holds the address, and is empty where the ask named
 no cell as a cell is named. Each reason is said once a minute at most,
 and the next line of it ends with how many like it went unsaid since the
 last. A caller the window hangs up on, and a show refused `busy`, are
-each said there at that pace too. A window whose own process carries one
-of those names says so in its journal once, as its socket is first
-served: if he began that window, his login's environment holds a
+each said there at that pace too. A window that ends with some still
+unsaid says how many, once, unless it is killed; its field
+`PORTAL_ASKED_UNSAID` holds the count. A window whose own process
+carries one of those names says so in its journal once, as its socket is
+first served: if he began that window, his login's environment holds a
 session's names, and every show asked from that login is refused, his
 own press too, until what asks is begun from a login without them.
 

@@ -1,0 +1,157 @@
+# shellcheck shell=bash
+# The mycelium a case of empties-a-machine.sh puts first on its path,
+# under a first line naming the shell that runs the cases: a stand-in
+# that writes each call's words to a file the cases read and answers
+# what the case set in the folder WORK names: the lists from files, a
+# share and a carry by marks a case lays, a carry that lands moving
+# its quest's sessions in the list and writing their arrival files. A
+# case may say what the list of sessions holds once it was first read
+# (`after-first-list`) or once a quest was carried
+# (`after-carry.QUEST`), each a jq filter over the list. Either list
+# fails at every read (`no-sessions`, `no-machines`), at its next
+# (`-once` after either) or at the read a mark counts (`-at`), and is
+# answered with no list in it as `bare-` marks say, every read or the
+# one counted. A read failed by a mark for every read or the next is
+# not counted. A carry is refused as many times as `carry-unheard.QUEST`
+# counts, in the words of a machine left that hasn't heard its quest
+# was given, and is made at the asking after those; the refusal names
+# the machine and the quest asked, or those `carry-unheard-of` and
+# `carry-unheard-in` hold.
+set -euo pipefail
+: "${WORK:?the folder a case keeps its marks in}"
+echo "$*" >>"$WORK/calls"
+if [[ "${1:-}" == --realm ]]; then
+	shift 2
+fi
+verb=$1
+shift
+case "$verb" in
+sessions | machines)
+	if [[ -e "$WORK/no-$verb" ]]; then
+		exit 1
+	fi
+	if [[ -e "$WORK/no-$verb-once" ]]; then
+		rm "$WORK/no-$verb-once"
+		exit 1
+	fi
+	if [[ -e "$WORK/bare-$verb" ]]; then
+		echo '{"Ok":{}}'
+		exit 0
+	fi
+	echo read >>"$WORK/reads-$verb"
+	read_now=$(wc -l <"$WORK/reads-$verb")
+	if [[ -e "$WORK/bare-$verb-at" ]]; then
+		bare_at=$(cat "$WORK/bare-$verb-at")
+		if ((read_now == bare_at)); then
+			echo '{"Ok":{}}'
+			exit 0
+		fi
+	fi
+	if [[ -e "$WORK/no-$verb-at" ]]; then
+		fails_at=$(cat "$WORK/no-$verb-at")
+		if ((read_now == fails_at)); then
+			exit 1
+		fi
+	fi
+	cat "$WORK/$verb"
+	if [[ "$verb" == sessions && -e "$WORK/after-first-list" ]]; then
+		jq -c -f "$WORK/after-first-list" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		rm "$WORK/after-first-list"
+	fi
+	;;
+share)
+	# Reads what it is given to read, as a program that asked a
+	# question would: the sessions still to come must not be there.
+	cat >>"$WORK/read"
+	if [[ -e "$WORK/share-refused.$1" ]]; then
+		echo "this machine made no machine of that name"
+		exit 1
+	fi
+	if [[ -e "$WORK/share-unheld.$1" ]]; then
+		echo '{"held":false}'
+		exit 0
+	fi
+	echo "waiting for it to hold the quest"
+	echo '{"held":true}'
+	if [[ -e "$WORK/after-share.$1" ]]; then
+		jq -c -f "$WORK/after-share.$1" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	fi
+	;;
+carry)
+	quest=$1 to=$3
+	cat >>"$WORK/read"
+	unheard=0
+	if [[ -s "$WORK/carry-unheard.$quest" ]]; then
+		unheard=$(cat "$WORK/carry-unheard.$quest")
+	fi
+	if ((unheard > 0)); then
+		echo $((unheard - 1)) >"$WORK/carry-unheard.$quest"
+		given=$to
+		if [[ -e "$WORK/carry-unheard-of" ]]; then
+			given=$(cat "$WORK/carry-unheard-of")
+		fi
+		in=$quest
+		if [[ -e "$WORK/carry-unheard-in" ]]; then
+			in=$(cat "$WORK/carry-unheard-in")
+		fi
+		echo "skiff isn't carried: the machine that made kestrel never said \"$given\"" \
+			"was given $in, so the quest is to be given to \"$given\" first" >&2
+		exit 1
+	fi
+	if [[ -s "$WORK/carry-refused.$quest" ]]; then
+		cat "$WORK/carry-refused.$quest" >&2
+		exit 1
+	fi
+	if [[ -e "$WORK/carry-refused.$quest" ]]; then
+		echo "its session holds a lease, so it stays" >&2
+		exit 1
+	fi
+	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -e "$WORK/carry-lost.$quest" ]]; then
+		exit 0
+	fi
+	if [[ -e "$WORK/flaky" ]]; then
+		touch "$WORK/no-sessions-once"
+	fi
+	arrival=whole
+	if [[ -e "$WORK/arrival.$quest" ]]; then
+		arrival=$(cat "$WORK/arrival.$quest")
+	fi
+	at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+	if [[ "$arrival" == stale ]]; then
+		at=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.000Z)
+	fi
+	into="$WORK/arrivals/$quest/outbox.from-$to"
+	mkdir -p "$into"
+	ids=$(jq -r --arg quest "$quest" \
+		'.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions")
+	for id in $ids; do
+		case "$arrival" in
+		whole | stale)
+			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
+			;;
+		unwhole)
+			echo "{\"at\":\"$at\",\"whole\":false}" >"$into/$id.arrival.json"
+			;;
+		scrawl)
+			echo "not a record" >"$into/$id.arrival.json"
+			;;
+		*) ;;
+		esac
+	done
+	jq -c --arg quest "$quest" --arg to "$to" \
+		'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
+		"$WORK/sessions" >"$WORK/sessions.next"
+	mv "$WORK/sessions.next" "$WORK/sessions"
+	if [[ -e "$WORK/after-carry.$quest" ]]; then
+		jq -c -f "$WORK/after-carry.$quest" "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	fi
+	;;
+*)
+	echo "the stand-in knows no $verb" >&2
+	exit 64
+	;;
+esac

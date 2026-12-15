@@ -10,7 +10,8 @@ opens with that tree, wherever Joel moved it, in title order after its orchestra
 brought back comes back as its viewer alone, beside the windows kept with it, and ten the host
 gave back come back as plain pis where their viewers sat this boot, while a shell started again
 opens no viewer kept before it. New work started from a link starts its session in no window
-at all. Joel, after the
+at all, and Return on Starts Stopped, under Health's Starts, lets agents start again where he
+had stopped them. Joel, after the
 21:24 reboot on 2026-11-08 left 31 windows on the wrong workspaces: "i'm so confused, i don't
 like my operating system confusing me." The area stays one file. Long because each test lays
 out windows and kept places on the one desktop the area boots, with the helpers that read them
@@ -1177,6 +1178,48 @@ NEW_WORK_SAID = (
     "see the dms with olga about access to the lighthouse tooling, put together a solution"
     " and an idea of what happened, so she can tell her team today"
 )
+
+
+def test_return_on_starts_stopped_under_healths_starts_lets_agents_start_again(
+    desktop: Desktop,
+) -> None:
+    """Return on Starts Stopped, under Health's Starts, lifts Joel's stop on agents' starts."""
+
+    # The agents daemon lifts his stop only for the shell's own process in the shell's own
+    # unit (modules/agents/src/asker.rs), which no test outside a machine has, so only here
+    # is the act pressed to its end: on niri it is pressed to the daemon's refusal.
+    def stopped(act: str) -> bool:
+        """Ask the node to stop, resume or list agents' starts, and say if they're stopped."""
+        said = json.loads(desktop.as_account(f"mycelium --realm harbour starts {act}"))
+        return bool(said["Ok"]["Starts"]["stopped"])
+
+    assert stopped("stop"), "the node took no stop on agents' starts"
+    try:
+        desktop.in_agents()
+        desktop.down_to("Health")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: "Starts" in shown["rows"])
+        desktop.down_to("Starts")
+        # The daemon asks the node how starts stand every few seconds.
+        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "stopped")
+        desktop.step_in()
+        desktop.launcher_until(
+            lambda shown: (shown["selected"] or {}).get("name") == "Starts Stopped"
+        )
+        desktop.machine.send_key("ret")
+        retry(lambda _: not stopped("list"), timeout=dt.timedelta(seconds=30))
+        # The row he pressed is no more, so he stands a step out, on Health, where he came in.
+        desktop.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["agents", "Health"]
+                and (shown["selected"] or {}).get("name") == "Starts"
+                and (shown["selected"] or {}).get("side") == "starting"
+            )
+        )
+    finally:
+        stopped("resume")
+        desktop.close_launcher()
 
 
 def test_a_start_the_shell_restarted_under_is_told_by_the_shell_started_again(

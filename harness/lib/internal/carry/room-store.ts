@@ -111,6 +111,31 @@ export async function storeOf(
 }
 
 /**
+ * The store at `store` for the bundle of a tree whose origin is
+ * `origin`: the store itself where it is a store of that origin, as
+ * {@link storeOf} reads it, and nothing for any other tree, or where
+ * no store is named. A carry away asks the store what it holds of a
+ * tree's commits (lib/core/work/carry.ts), and a store holds none of
+ * another repository's. Asked of the commit each of 9,657 remote
+ * branches of such a tree stood at, a store of 8,387 packs took 285
+ * seconds to say so, git looking through its packs again for each
+ * commit it lacked (run on git 2.56.1, 15 December 2026). What it
+ * costs: one read of the store's settings file for each tree carried,
+ * and a tree of a store that keeps only part of its repository, or
+ * whose settings can't be read, is bundled as for a machine that
+ * fetches, where an arrival refuses that store anyway.
+ */
+export async function storeHolding(
+	exec: Exec,
+	store: string | undefined,
+	origin: string,
+): Promise<string | undefined> {
+	if (store === undefined) return undefined;
+	const asked = await storeOf(exec, store, origin);
+	return "refused" in asked ? undefined : asked.at;
+}
+
+/**
  * A remote's address as the machine and path it names, so one
  * repository reads the same however it is reached: with or without a
  * login, over https, ssh or git's own protocol, with or without a last

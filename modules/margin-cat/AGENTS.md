@@ -1035,7 +1035,9 @@ her walk now and comes over its top nose first, as she does a tiled window's
 (`Posed.rounds`), and walks on along it, landing only where she stops. Sprung up beside
 one within a leap she stretched twice in the air, once going up and again coming over; it's
 one leap now, stretched as she rises, tucked over its corner and reaching down onto its
-top (`MarginCatFloats.js`'s `springs()`).
+top (`MarginCatFloats.js`'s `springs()`). Down onto one from the top over it her walk
+ended in a fall, as if the ground had gone from under her; she gathers first now, a crouch
+as before any leap, and hops down.
 
 Her yarn lay by her paws and she stared straight out at him past it, then a paw was out
 low on it from nowhere and back again. She has her eye on it now, her face turned to it
@@ -1080,6 +1082,12 @@ after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()
   not a quarter turn round"
 - Held by `margin-cat-floats.qml`: "sprung up beside one's edge she comes over its corner
   tucked, then reaching"
+- Held by `margin-cat-floats.qml`: "over it she gathers before she hops down, her walk
+  never ending in a fall"
+- Owed since 2026-12-15: "jumping on to any surface makes sense": up to her own height up
+  from a floating window onto a top at the screen's top, or down off one there, she still
+  walks straight up or down with her paws moving (`MarginCatFloats.js`'s `cramped()`), from
+  when a leap there had no room to rise; since 2026-12-14 it has (`ROOM_OVER`).
 - Held by `margin-cat-games.qml`: "eyeing her yarn her face is turned to it and her tail's
   tip twitches"
 - Held by `margin-cat-games.qml`: "her bat brings her paw up, through and out low, and she

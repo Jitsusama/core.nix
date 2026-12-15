@@ -520,14 +520,21 @@ impl Lasting {
             return None;
         }
         Some(if self.said.spent() {
-            format!(
-                "{over}, though the hour's {TELLS_AN_HOUR} lines of {what} are spent, so more \
-                 of it goes untold until the oldest of them is an hour old"
-            )
+            spent_said(over, what)
         } else {
             over.to_owned()
         })
     }
+}
+
+/// `over`, a line saying that `what` ended, saying besides that the
+/// hour's lines of it are spent: the one place that says so, for
+/// what is tended here and for the carrier's note (carry/look.rs).
+pub(super) fn spent_said(over: &str, what: &str) -> String {
+    format!(
+        "{over}, though the hour's {TELLS_AN_HOUR} lines of {what} are spent, so more \
+         of it goes untold until the oldest of them is an hour old"
+    )
 }
 
 /// Each line told within the hour of one thing that keeps failing, with

@@ -47,6 +47,7 @@ import {
 	unreadOf,
 	whyNot,
 } from "./carry-store.ts";
+import { namedUnwalked } from "./carry-unwalked.ts";
 import { ask } from "./tree-git.ts";
 
 /** A commit a bundle needs before it can be fetched from. */
@@ -494,6 +495,8 @@ async function neededFrom(
 	const named =
 		asked === undefined ? undefined : await namedByStore(exec, asked, commit);
 	if (typeof named === "string") return { commit, on: `${ORIGIN}/${named}` };
+	const unwalked = await namedUnwalked(exec, treePath, commit);
+	if (unwalked !== undefined) return { commit, on: unwalked };
 	// A remote's HEAD names no branch to fetch, so it is passed over.
 	const holding = linesOf(
 		await ask(exec, treePath, [

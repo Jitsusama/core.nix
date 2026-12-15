@@ -140,9 +140,9 @@ pub struct Crowded {
     /// When its way in last said its machine stopped, in seconds since
     /// the epoch, as its stop's record says it (`stopped.said`,
     /// mycelium's `facts::Stopped`); none where it says none as a
-    /// whole number past the epoch, and such a stop stands: the
-    /// epoch is how `mycelium machines` prints a stop said with no
-    /// time, which may be a moment old. A link known to have
+    /// whole number past the epoch: the epoch is how `mycelium
+    /// machines` prints a stop said with no time, which may be a
+    /// moment old. A link known to have
     /// carried the machine well after this carried one that ran after
     /// the stop was last said (the crowded measure's bound). A stop that
     /// says none is handed on as every stop is: how it stands beside

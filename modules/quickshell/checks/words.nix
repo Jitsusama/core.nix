@@ -119,6 +119,7 @@
         "cadence.json" = ../../cadence/tests/words.json;
         "eero.json" = ../../eero/tests/words.json;
         "machine.json" = ../../machine/tests/words.json;
+        "net.json" = ../../net/tests/words.json;
         "people.json" = ../../people/tests/words.json;
         "slack.json" = ../../slack/tests/words.json;
         "sound.json" = ../../sound/tests/words.json;

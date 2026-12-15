@@ -14,9 +14,9 @@ path.
 | `package.nix`  | the program built as a command, with what it runs         |
 
 `../tests/empties-a-machine.sh` holds the program to its cases with a
-stand-in `mycelium`, and `../callers.nix` holds each call it makes to what
-the locked program takes. No machine's configuration takes the command:
-whoever runs it builds `package.nix` or runs the file.
+stand-in `mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+`../callers.nix` holds each call it makes to what the locked program takes.
+No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
 
 ## What It Asks, and of Whom
 
@@ -28,7 +28,9 @@ until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
-file apart from those read back by the list alone.
+file apart from those read back by the list alone. A list of the node's
+that can't be read, or that it answers with no list in it, ends the run at
+69, and the count is said there too.
 
 ## What It Never Does
 
@@ -50,6 +52,13 @@ file apart from those read back by the list alone.
   says no time; `--only` still moves one it names.
 - **It asks no session a third time inside an hour**, by the askings it
   keeps in its state folder; a later run asks one passed over.
+- **It asks a carry again for one refusal only.** The machine left may hear
+  that the landing machine was given the quest a moment after that machine
+  holds it, and a node that doesn't take its maker's asking for that word
+  refuses the carry until it has, its session told nothing. That refusal,
+  naming the machine and the quest asked, is asked again each two seconds,
+  sixteen at the most, as one asking of the session; any other ends that
+  session's asking at once, said whole.
 - **It leaves at most one carry in doubt.** A carry not read back whole
   stops the run, which says which session and ends 1.
 - **It takes neither machine on trust.** Both must be ready and say
