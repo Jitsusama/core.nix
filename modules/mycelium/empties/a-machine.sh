@@ -310,9 +310,12 @@ judged() {
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$chosen" \
 		--argjson waits "$with_waits" --argjson day "$day" '
 		# The commands a session has out that its harness does not say
-		# it lays again where the session arrives: only `true` says so.
+		# it lays again where the session arrives: only `true` says so,
+		# and what is no list is one command not laid again.
 		def kept: (.presence.waits // [])
-			| map(select((try .laidAgain catch null) != true));
+			| if type == "array"
+				then map(select((try .laidAgain catch null) != true))
+				else [.] end;
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
 		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
