@@ -393,8 +393,68 @@ describe("the host's settings", () => {
 			expect(said.at(-1), text).toContain(
 				`The host can resolve no key: its environment holds none and ${why}`,
 			);
+			const started = said.length;
 			await expect(start.engine.key.current(), text).rejects.toThrow(why);
+			await expect(start.engine.key.current(), text).rejects.toThrow(why);
+			expect(
+				said.slice(started),
+				`why none is told is as the host started, so its requests say no more: ${text}`,
+			).toEqual([]);
 		}
+	});
+
+	// What follows the failure says when the command is run again: a
+	// host told it as it started keeps it until a restart, and says so.
+	it("says a command told as it started that gives no key waits for a restart", async () => {
+		written({ workplace: { tokenCommand: ["/opt/skiff/bin/never-there"] } });
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path,
+		});
+		const started = said.length;
+
+		await expect(start.engine.key.current()).rejects.toThrow("never-there");
+		await expect(start.engine.key.current()).rejects.toThrow("never-there");
+
+		expect(said.slice(started)).toEqual([
+			expect.stringMatching(
+				/gave no key at a request: .*and restart the host\. The host was told that command as it started, so it runs it again at each request, .* and by a restart of the host\. This is said once for each command, until it prints a key\.$/u,
+			),
+		]);
+	});
+
+	// A command said failing, taken out of the config and named again
+	// is told anew: the journal would else end on the command the key
+	// is resolved by, with every request failing after it.
+	it("says a failing command again once it is named again after none was told", async () => {
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path,
+		});
+		const never = { tokenCommand: ["/opt/skiff/bin/never-there"] };
+		const asked = () => start.engine.key.current().catch(() => undefined);
+		const started = said.length;
+
+		written({ workplace: never });
+		await asked();
+		written({});
+		await asked();
+		written({ workplace: never });
+		await asked();
+		await asked();
+
+		const gaveNone = expect.stringContaining("gave no key at a request: ");
+		expect(said.slice(started)).toEqual([
+			expect.stringContaining("is resolved from now on by"),
+			gaveNone,
+			expect.stringContaining("is told no launcher's command now"),
+			expect.stringContaining("is resolved from now on by"),
+			gaveNone,
+		]);
 	});
 
 	it("fails each request of a host told no command, and says so as it starts", async () => {
@@ -420,7 +480,8 @@ describe("the host's settings", () => {
 	// it kept: the host reads on until a command prints a key
 	// (gateway-key-command.test.ts holds that it is kept then). The
 	// journal names a program and never its words, so a command
-	// changed in its words alone is said again by their count.
+	// changed in its words alone is said again by their count, and
+	// in the same line where the count is the same.
 	it("reads a command named after it started at each request until one prints a key, saying each once", async () => {
 		const said: string[] = [];
 		const start = await hostStart({
@@ -443,6 +504,13 @@ describe("the host's settings", () => {
 			"the same command read again is said once",
 		).rejects.toThrow(unfound(never));
 		written({
+			workplace: { tokenCommand: ["/opt/skiff/bin/never-there", "--quiet"] },
+		});
+		await expect(
+			start.engine.key.current(),
+			"the same program with another word at the same count is said again",
+		).rejects.toThrow(unfound(never));
+		written({
 			workplace: {
 				tokenCommand: ["/opt/skiff/bin/never-there", "--cached", "--quiet"],
 			},
@@ -457,11 +525,22 @@ describe("the host's settings", () => {
 			"a command that printed no key is read again",
 		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
 		const late = (command: string) =>
-			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the command fails or the gateway refuses that key.`;
+		// Each gave no key, which is said once after it, with how it
+		// ended.
+		const gaveNone = (program: string) =>
+			expect.stringContaining(
+				`The launcher's command ${path} names gave no key at a request: Gateway key could not be resolved: ${unfound(program)}`,
+			);
 		expect(said.slice(2)).toEqual([
 			late(`${never} and 1 word after it`),
+			gaveNone(never),
+			late(`${never} and 1 word after it`),
+			gaveNone(never),
 			late(`${never} and 2 words after it`),
+			gaveNone(never),
 			late("/opt/skiff/bin/another alone"),
+			gaveNone("/opt/skiff/bin/another"),
 		]);
 	});
 

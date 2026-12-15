@@ -24,27 +24,103 @@ The tests of what a machine says of itself past those in
   is no fact, and a moment that is not that commit's is left out,
   each told to the log in one line, once however often the machine
   is measured, and eight such lines an hour at the most. A file of
-  4096 bytes is read and one a byte longer is not. A record keeps a
+  4096 bytes is read and one a byte longer is not, and one far past
+  it is told by that bound. A link that leads to no file is told to
+  the log where no file at all is not. A moment past any a calendar
+  holds is left out alone, told in words of its own. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
   read from text only itself. A word is kept through each reader
   that holds the record whole before it reads it: an untagged enum,
   a flattened field and an enum tagged from within. A word a reader
-  hands in pieces is read as the word it is.
+  hands in pieces is read as the word it is, and a commit in no
+  commit's shape so handed is none said.
   One past reading costs a line held whole before it is read.
+- `hears_a_word_of_any_shape.rs`: how a word another node said is
+  read whatever its shape. A word shaped as the map `serde_json`
+  hands a word's text under is the object it looks like: none said
+  and the record kept, from text and under each reader that holds
+  the record whole first; the text under that name is never read as
+  the word; such a map within a word costs the word nothing. A word
+  handed in pieces is the value it is, whole, and the reader asks
+  its word under that name. A word past reading under each key this
+  reader reads costs a record read from text only itself, and a
+  state or a holding that came so is told to the log as null or past
+  reading.
+- `hears_each_key_in_any_shape.rs`: how each key a record reads
+  through the one reader is read. Under the keys a record keeps as
+  said and the ones it reads into a shape of its own, a word past
+  reading costs a record read from text only itself; one shaped as
+  the private name's map costs no reader its record and is read as
+  none said, a kept word that is or holds one being passed on to no
+  reader, nor one whose lists and objects lie more than 64 deep,
+  whatever the innermost holds; and one in another
+  shape under a typed key is none said. Of what a machine reaches,
+  a network under the private name or with no yes or no is left out
+  alone, no more than 64 networks of 64 bytes are kept, and one
+  past reading costs all of it; what is no map is told to the log
+  by its shape alone. What a machine declares is none declared
+  where it holds the private name or lies more than 64 deep, so the
+  record said again is read. A word this build knows is
+  kept under each key, and a key kept as said that says null is not
+  said again. A record read from a value keeps a machine
+  that says such a map. Asked of text, the one reader hands a plain
+  word as the value it is and such a map as the object itself; a
+  state past reading is told to the log by itself; and a shape JSON
+  has none of is refused.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from. A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
   build says that build's. A file that names no commit whole is no
-  fact and the log is told why. A record keeps such a word another
+  fact and the log is told why, once however often the machine is
+  measured. A record keeps such a word another
   node said and reads any other as none said, through a plain read
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
   say nothing and tell no log.
+- `says_its_work_disk.rs`: what a machine says of its work disk. A
+  measure says the size and the free space of the disk holding the
+  data home its node looks in for another account's queue record,
+  only where that is another disk than its home's, the folder the
+  record lies in made or not, its node told of a record elsewhere
+  or not; one disk holding both, no record looked for and a home
+  that can't be read each say nothing, the key absent. The data
+  home and the home are each read where a link at its name leads,
+  and nothing above the data home is: one that doesn't stand says
+  nothing, a pipe at its name holds nobody, and what the system
+  gives no size says nothing, which only Linux has a folder to show
+  by. A record keeps such a word another node said, a key more
+  within it read past and a disk with all of it free among them,
+  through a plain read and through each reader that holds the
+  record whole first; a word in another shape, of no size, with more
+  free than its size, or past reading is none said, and the log is
+  told once of each, heard on a thread of its own. That what is
+  free leaves out what only root may write is held only where the
+  disk the tests run on keeps some for root.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,
   once, by the machine's own; the clock is asked of an empty file
   alone; one left empty longer, and a pipe laid there, hold no word
   and nobody.
+- `says_it_stops_and_starts.rs`: the word a machine's node says
+  where it stops and starts machines. A measure says none, which
+  only a node lays. A record keeps when such a node last looked,
+  a key more within it read past, through a plain read and through
+  each reader that holds the record whole first, and says an instant
+  said by another offset again as the instant it is; a word that
+  names no instant, or is past reading, is none said, and the log is
+  told once of each, heard on a thread of its own.
+- `judges_which_node_acts.rs`: which node stops and starts machines,
+  as a node judges it of the machines its store holds at each look.
+  A node that hears no other acts at its first look, its own record
+  and a machine that says no such word read past. One met and not
+  yet seen to change is unknown, and while it is nobody acts. One
+  seen to change is heard, and the first by name among the judging
+  node and the heard acts, names held byte against byte. A word
+  that stands three minutes after it changed, or after it was met,
+  is silent and passed over, a second short of that not yet. A word
+  that steps back has changed. One that says the word no more, or
+  whose record left the store, is judged no longer and is met anew
+  when it says it again. Two that don't hear each other both act.

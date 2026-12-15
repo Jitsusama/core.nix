@@ -51,6 +51,7 @@ use portal::door::{self, Door, Reply};
 use portal::finder;
 use portal::folders;
 use portal::held::{self, Heard};
+use portal::journal;
 use portal::keys;
 use portal::last::Last;
 use portal::node::{self, Named};
@@ -387,12 +388,29 @@ fn open(
     let knocks = tell.clone();
     let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
     let runtime = runtime.filter(|folder| folder.is_absolute());
-    // A window that has closed shows nothing more.
-    let knock = move |asked| drop(knocks.send(Told::Outside(asked)));
+    // A show asked in the wait is answered by the thread that
+    // hears it, and none kept; the wait lasts until the window
+    // runs, since the node is asked how the cell is joined first
+    // and a show kept through that had its caller give up. From
+    // there each is the window's, and a window that has closed
+    // shows nothing more.
+    let journalled = journal::waited::told(asked.cell.clone());
+    let wait = coming::Wait::telling(asked.waits, asked.cell.as_deref(), journalled);
+    let waiting_on = wait.clone();
+    let knock = move |asked| {
+        if let Some(asked) = waiting_on.takes(asked) {
+            drop(knocks.send(Told::Outside(asked)));
+        }
+    };
     // And how its window stands is said to each program that asks,
     // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
-    shows.serves(Served::open(runtime.as_deref(), terminal).taking(knock.clone()));
+    // One begun on a cell's address says which before its window
+    // runs, so a show of that cell is asked of this window first.
+    let served = Served::open(runtime.as_deref(), terminal);
+    let served = served.begun_on(asked.cell.as_deref());
+    shows.serves(served.taking(knock.clone()));
+    let knock = move |show| knock(door::Outside::Show(show));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();
@@ -406,8 +424,8 @@ fn open(
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
-    // A show asked in the wait is answered there, and none kept.
-    let held = coming::held(waits, watched, told, waiting, pause, gone)?;
+    let journalled = journal::waited::told(asked.cell.clone());
+    let held = coming::held(waits, watched, told, waiting, pause, gone, journalled)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
@@ -451,6 +469,7 @@ fn open(
         seen,
         logs: asked.logs,
     };
+    wait.over();
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);
     let ended = ended.map_err(|why| {

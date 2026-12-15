@@ -24,6 +24,13 @@ FRAME = 480
 # How far a cleaned sample may stray from PyTorch's, out of full scale 1;
 # the processor computes in single precision as PyTorch does.
 AGREED = 1e-4
+# How OpenVINO runs the check. Left to itself on a processor with bfloat16
+# (AVX-512 BF16 or AMX, as a cloud builder has and a laptop may not), it
+# computes in bfloat16 and strays about 1e-2, so the same export passed on
+# one machine and was refused on another. Single precision is asked for, as
+# f16.py asks, and one thread, so the check reads no processor topology a
+# build sandbox may hide.
+CHECKED_ON = {"INFERENCE_PRECISION_HINT": "f32", "INFERENCE_NUM_THREADS": 1}
 # Upstream's own thresholds on the predicted SNR, as its command line
 # (enhance_wav.rs) and its plugin set them: below the least, a frame is
 # taken as all noise and zeroed; above the others, the band gains or the
@@ -67,7 +74,7 @@ def main() -> None:
     )
 
     fresh = pipeline(checkpoint)
-    request = ov.Core().compile_model(output, "CPU").create_infer_request()
+    request = ov.Core().compile_model(output, "CPU", CHECKED_ON).create_infer_request()
     wanted_state = fresh.states.clone()
     state = np.zeros(wanted_state.numel(), dtype=np.float32)
     worst = 0.0

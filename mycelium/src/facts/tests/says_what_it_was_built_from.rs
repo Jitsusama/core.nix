@@ -258,7 +258,7 @@ fn a_moment_of_another_commit_or_in_no_shape_is_left_out_and_the_log_is_told_why
         ("0123456 1797180485\n", SHAPE),
         (
             "0123456789abcdef0123456789abcdef01234567 99999999999999999999999\n",
-            SHAPE,
+            "counts a moment later than a calendar holds",
         ),
         (long.as_str(), "holds more than 4096 bytes"),
     ];
@@ -351,6 +351,112 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
     );
 }
 
+// A link that stands where a file is wanted and leads to no file is
+// a fault, where no file at all is none: something laid it to name a
+// commit. In the commit's place the machine says nothing, in the
+// moment's its commit alone, and its log is told which.
+#[test]
+fn a_link_that_leads_to_no_file_is_told_to_the_log_where_no_file_is_not() {
+    let home = tempfile::tempdir().expect("a folder");
+    let gone = home.path().join("gone");
+    std::os::unix::fs::symlink(&gone, names(home.path())).expect("a link to no file");
+    std::fs::write(moment(home.path()), SINCE).expect("the file that says since when");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "a link to no file names no commit");
+    let line = format!(
+        "{} is a link that leads to no file, so this machine says nothing of the commit \
+         its system was built from",
+        names(home.path()).display()
+    );
+    assert_eq!(told, [line], "of the file that names the commit");
+
+    let home = tempfile::tempdir().expect("a folder");
+    let gone = home.path().join("gone");
+    std::fs::write(names(home.path()), NAMED).expect("the file that names its commit");
+    std::os::unix::fs::symlink(&gone, moment(home.path())).expect("a link to no file");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "the commit is said without its moment"
+    );
+    let line = format!(
+        "{} is a link that leads to no file, so this machine says the commit its system \
+         was built from and not since when",
+        moment(home.path()).display()
+    );
+    assert_eq!(told, [line], "of the file that says since when");
+
+    let (says, told, _home) = laying(None, None);
+    assert_eq!(says, Value::Null, "no file at all names no commit");
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+}
+
+// A file far past the bytes read of one is told to the log by the
+// bound these files are read within, 4096 bytes, and not by the
+// bound every plain file is held to: the reader gives its own.
+#[test]
+fn a_file_far_past_the_bytes_read_is_told_by_the_bound_these_files_are_read_within() {
+    let home = tempfile::tempdir().expect("a folder");
+    let laid = std::fs::File::create(names(home.path())).expect("the file is made");
+    laid.set_len(16 * 1024 * 1024 + 1)
+        .expect("it is made a byte past the bound of all");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "a file that long names no commit");
+    let line = format!(
+        "{} holds more than 4096 bytes, so this machine says nothing of the commit its \
+         system was built from",
+        names(home.path()).display()
+    );
+    assert_eq!(told, [line], "in the words of these files' own bound");
+}
+
+// A moment later than the last a calendar holds is no moment, so no
+// reader is handed a second it can show as no day. Laid in the file
+// it is left out and the log is told; said by another node it is
+// left out alone. The last second a calendar holds is a moment. The
+// log is told of a count past it in words of its own: such a line
+// is in the shape a switch writes.
+#[test]
+fn a_moment_past_any_a_calendar_holds_is_left_out_alone() {
+    let last = u64::try_from(jiff::Timestamp::MAX.as_second()).expect("a count of seconds");
+    let past = last + 1;
+
+    let (says, told, _home) = laying(Some(NAMED), Some(&format!("{COMMIT} {last}\n")));
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT, "since": last}),
+        "the last second a calendar holds is a moment"
+    );
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
+    let (says, told, home) = laying(Some(NAMED), Some(&format!("{COMMIT} {past}\n")));
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "a second past it is no moment"
+    );
+    let line = format!(
+        "{} counts a moment later than a calendar holds, so this machine says the commit \
+         its system was built from and not since when",
+        moment(home.path()).display()
+    );
+    assert_eq!(told, [line], "of a second past the last");
+
+    for (said, kept) in [(last, Some(last)), (past, None), (u64::MAX, None)] {
+        let word = json!({"commit": COMMIT, "since": said}).to_string();
+        let whole = kept.map_or_else(
+            || json!({"commit": COMMIT}),
+            |since| json!({"commit": COMMIT, "since": since}),
+        );
+        assert_eq!(
+            heard_from_text("built_from", &word),
+            whole,
+            "a peer that says since {said}"
+        );
+    }
+}
+
 // A fault of either file is told to the log once, however often the
 // machine is measured within the hour: a node measures its machine
 // each time one is asked of it.
@@ -375,7 +481,9 @@ fn a_fault_of_either_file_is_told_to_the_log_once_however_often_it_is_measured()
 }
 
 // The log is told eight such lines within the hour and no ninth, so
-// files written wrong over and over fill no log.
+// files written wrong over and over fill no log. The eight are of
+// the system's files and the harness's together: a fault of a
+// harness's file among the nine spends a line of the same eight.
 #[test]
 fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     let homes: Vec<_> = (0..9)
@@ -384,10 +492,19 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     for home in &homes {
         std::fs::write(names(home.path()), "{}").expect("a file that names no commit");
     }
+    let build = homes[0].path().join("build");
+    std::fs::create_dir_all(build.join("share/agentic-harness")).expect("a build");
+    std::fs::write(build.join("share/agentic-harness/commit"), "89abcdef\n")
+        .expect("a harness's file that names no commit");
     let told = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| {
             for home in &homes {
-                let _ = measure("tern", &a_system_under(home.path()));
+                let mut sources = a_system_under(home.path());
+                if home.path() == homes[0].path() {
+                    sources.system.commit = home.path().join("none");
+                    sources.system.harness = build.clone();
+                }
+                let _ = measure("tern", &sources);
             }
             crate::lines::said()
         });
@@ -484,9 +601,13 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
         "an empty map names no commit"
     );
     assert_eq!(
-        heard(pieces(&[("commit", "{}")])).expect("a map is read"),
+        heard(pieces(&[(
+            "by",
+            "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
+        )]))
+        .expect("a map is read"),
         None,
-        "a value that is text is never read as a word's text"
+        "a value that is a word's text is never read as the word"
     );
     let text: serde::de::value::StrDeserializer<'_, Error> = COMMIT.into_deserializer();
     assert_eq!(heard(text).expect("text is read"), None, "bare text");
@@ -501,16 +622,47 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
     );
 }
 
+// A commit in no commit's shape, handed in pieces, is none said, as
+// it is through any reader: the word's own map is read, and what it
+// names is still judged. One that is the text of a whole word is no
+// commit either: read as text under its key it would name one.
+#[test]
+fn a_commit_in_no_commits_shape_handed_in_pieces_is_none_said() {
+    use serde::de::value::{Error, MapDeserializer};
+
+    use super::super::built_from::heard;
+
+    let a_words_text = json!({"commit": COMMIT}).to_string();
+    for commit in ["{}", "0123456789abcdef", "", a_words_text.as_str()] {
+        let pieces = MapDeserializer::<_, Error>::new([("commit", commit)].into_iter());
+        assert_eq!(
+            heard(pieces).expect("a map is read"),
+            None,
+            "a commit said as {commit:?}"
+        );
+    }
+}
+
 // A reader that holds a line whole before it reads it fails on a
 // word that can't be read at all before any field of the line is
-// asked: the line is lost, and no field's reader mends that.
+// asked: the line is lost, saying what the word is, and no field's
+// reader mends that. A word that reads costs the same line nothing.
 #[test]
 fn a_word_past_reading_costs_a_line_held_whole_before_it_is_read() {
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-    for word in ["1e999", deep.as_str()] {
+    for (word, says) in [
+        ("1e999", "number out of range"),
+        (deep.as_str(), "recursion limit exceeded"),
+    ] {
         for (reader, read) in held_first(&said_with("built_from", word)) {
-            assert!(read.is_err(), "{word:.60} under {reader}: {read:?}");
+            let Err(why) = read else {
+                panic!("{word:.60} under {reader} is read");
+            };
+            assert!(why.contains(says), "{word:.60} under {reader}: {why}");
         }
+    }
+    for (reader, read) in held_first(&said_with("built_from", "7")) {
+        assert!(read.is_ok(), "7 under {reader}: {read:?}");
     }
 }
 

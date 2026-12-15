@@ -475,22 +475,25 @@ it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
 ID press KEY` or `wake`, through Home's own commands with no terminal, so
 the row does what the command does. One device's acts are made one at a
-time, in the order they came, and another device's don't wait on them. A
-TV's power set to standby presses its power key only while it says it's
-on, since the key turns it either way. What a done act changed is served
+time, each on the house as the act before it left it, and another
+device's don't wait on them. A TV's power set to standby presses its
+power key only while it says it's on, since the key turns it either way,
+and a TV that answered a power set is said to answer. What a done act
+changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
-after the write, kept over any round's reading taken before it, and a
-TV's power as set. Without that the launcher, which holds the row drawn
-as it will stand for five seconds, would put a change that worked back
-until the next minute's round. Each answers `done` or an error whose
-`said` the row shows, with why where there is one, coded by how it
-failed: `refused`, `bad-ask`, `no-device`, `unavailable`, `try-again`,
-`no-record` or `failed`. Every word is the launcher's, from the words
-file `net daemon --words` is handed (`launcher/words/home.json`);
-without one, or with one holding none of Home's things, it serves no rows
-and takes no act, so its socket is read-only. Its tests read net's slice
-of it, `tests/words.json`, which `the-daemons-test-the-launchers-words`
-holds to the launcher's own.
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, and given up once a round
+holds no thermostat there; and a TV's power as set. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each
+answers `done` or an error whose `said` the row shows, with why where
+there is one, coded by how it failed: `refused`, `bad-ask`, `no-device`,
+`unavailable`, `try-again`, `no-record` or `failed`. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one, or with one holding none of
+Home's things, it serves no rows and takes no act, so its socket is
+read-only. Its tests read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
 
 The socket lends the house's pairings to whatever reaches it. A session
 pi fences reaches it only where its fence binds `%t/daemons`, and the
@@ -517,15 +520,21 @@ The house has a page of its own, [`home-site/`][home-site], served at
 `/home/` beside the network page and fed by the same `/feed/net`: each
 thermostat and TV drawn as itself, opened in place to its controls, each
 value showing the `home devices` line that sets it, which a press
-copies. It changes nothing itself, and names each device in a line by the
+copies, and each game console on or away, on from the device records whose
+roles say `game-console` and away from the `away` records served of the
+record's `offline`, on a watch of their own, with no control of its own. Of
+one away the feed passes only its id, name and when it was last on. It
+changes nothing
+itself, and names each device in a line by the
 word net's finder takes back to it, as `home devices` does.
 
 [home-site]: home-site/README.md
 
 ## The TV's Remote
 
-`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`
-and `home devices NAME wake` (`src/television/`, through Home's commands
+`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`,
+`home devices NAME wake` and `home devices NAME power on|standby`
+(`src/television/`, through Home's commands
 in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -540,7 +549,12 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
+`net.powered/1` (`device`, `power`, `sent`) under `--json`. Power sets
+where the power key only toggles: on is a wake, and standby presses the
+key only while the TV's page says now that it's on, never by what the
+record last said, which is up to a minute old; a TV not saying it's on
+is left in standby with nothing sent.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

@@ -166,6 +166,7 @@ impl Tending {
                 match (over, self.failing.tells(line, at)) {
                     (Some(over), None) => {
                         self.failing.told = true;
+                        let over = over.strip_prefix("<4>").unwrap_or(&over);
                         vec![format!(
                             "<4>{over}, but tending what a stop paused fails, the line \
                              for that held back by a ration of its own: {why}"
@@ -520,14 +521,24 @@ impl Lasting {
             return None;
         }
         Some(if self.said.spent() {
-            format!(
-                "{over}, though the hour's {TELLS_AN_HOUR} lines of {what} are spent, so more \
-                 of it goes untold until the oldest of them is an hour old"
-            )
+            spent_said(over, what)
         } else {
             over.to_owned()
         })
     }
+}
+
+/// `over`, a line saying that `what` ended, saying besides that the
+/// hour's lines of it are spent: the one place that says so, for
+/// what is tended here and for the carrier's note (carry/look.rs).
+/// It is said as a warning, though `over` alone is none: it is the
+/// one line that says more of `what` goes untold, and the lines
+/// before it needn't say which of the hour's each was.
+pub(super) fn spent_said(over: &str, what: &str) -> String {
+    format!(
+        "<4>{over}, though the hour's {TELLS_AN_HOUR} lines of {what} are spent, so \
+         more of it goes untold until the oldest of them is an hour old"
+    )
 }
 
 /// Each line told within the hour of one thing that keeps failing, with

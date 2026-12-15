@@ -108,7 +108,9 @@ fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
 // beat. Both are of one measure: asked a second time for its day, a
 // disk that stopped answering held the heartbeat's thread on a
 // measure no beat counts as out, and no beat was left to stamp the
-// status.
+// status. One that fails is the answer all the same: asked again
+// for it, the disk that stops answering, which ends on a failure
+// more often than on a read, was the one asked twice.
 #[test]
 fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     use crate::daemon::{CALM, Home, tick};
@@ -123,11 +125,14 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     let asks = Arc::clone(&asked);
     guard.measure_with(Arc::new(move |_| {
         asks.fetch_add(1, Ordering::Relaxed);
-        Ok(disk_guard::band::Space {
-            total: 100 * GIB,
-            free: read.load(Ordering::Relaxed) * GIB,
-            btrfs: None,
-        })
+        match read.load(Ordering::Relaxed) {
+            0 => Err(std::io::Error::other("no room read")),
+            free => Ok(disk_guard::band::Space {
+                total: 100 * GIB,
+                free: free * GIB,
+                btrfs: None,
+            }),
+        }
     }));
     guard.step(&tick(), &CALM).unwrap();
     free.store(57, Ordering::Relaxed);
@@ -145,5 +150,75 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
         (Some(57 * GIB), vec![43 * GIB], 1),
         "a beat read the machine's own disk under a guard handed a measure, or asked \
          the disk more than the once: {kept:?}"
+    );
+    free.store(0, Ordering::Relaxed);
+    guard.beats()();
+    let failed = asked.load(Ordering::Relaxed) - stepped - beaten;
+    let status = home.status();
+    let why = status["filesystems"][0]["unmeasured"]["why"].as_str();
+    assert_eq!(
+        (failed, why),
+        (1, Some("no room read")),
+        "a heartbeat whose measure failed asked the disk again, or left it said \
+         measured: {status}"
+    );
+}
+
+// A beat of the heartbeat's thread that unwinds ends that beat
+// alone, and its thread makes the next with the same beat. What the
+// unwound one had read of a disk before it unwound stayed for the
+// next, which found it ahead of its own reading of that place and
+// kept it as its day: the first disk a beat asks answers 61 free of
+// 100 and the second unwinds, and at the beat after each answers 57.
+#[test]
+fn a_beat_that_unwound_leaves_no_reading_for_the_next_to_keep() {
+    use crate::daemon::{CALM, Home, tick};
+    use crate::giving_way_steps::{resting, room};
+    use disk_guard::config::Source;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    const MIB: u64 = 1 << 20;
+    let (first, second) = crate::surveying::two_disks();
+    let (home, beside) = (Home::within(first), second.path().join("scratch"));
+    // A source's folder that is there on each, so both are watched.
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    fs::create_dir_all(&beside).unwrap();
+    // Which beat it is, none yet at 0, and how many disks it asked.
+    let (nth, asked) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
+    let (beat_of, asks) = (Arc::clone(&nth), Arc::clone(&asked));
+    let mut config = resting(&home);
+    let scratch = Source::Scratch {
+        path: beside,
+        healthy: None,
+    };
+    config.sources.insert("beside".to_owned(), scratch);
+    let mut guard = disk_guard::daemon::Guard::new(config, &home.places()).unwrap();
+    guard.measure_with(Arc::new(move |_| {
+        let asked = asks.fetch_add(1, Ordering::Relaxed);
+        match (beat_of.load(Ordering::Relaxed), asked) {
+            (0, _) => Ok(room(50)),
+            (1, 0) => Ok(room(61)),
+            (1, _) => panic!("the measure unwinds, as the case means"),
+            _ => Ok(room(57)),
+        }
+    }));
+    guard.step(&tick(), &CALM).unwrap();
+    let mut beat = guard.beats();
+    asked.store(0, Ordering::Relaxed);
+    nth.store(1, Ordering::Relaxed);
+    let unwound = catch_unwind(AssertUnwindSafe(&mut beat)).is_err();
+    nth.store(2, Ordering::Relaxed);
+    beat();
+    let kept = load(&home.root.join("state"));
+    let days: Vec<Vec<u64>> = (kept.places.values())
+        .map(|place| place.days.values().copied().collect())
+        .collect();
+    assert_eq!(
+        (unwound, days),
+        (true, vec![vec![43 * MIB]; 2]),
+        "the beat whose second measure unwound didn't unwind; or the beat after kept, \
+         as a disk's day, other than the 43 of 100 in use it read itself, as the 39 \
+         the unwound beat read of the first disk: {kept:?}"
     );
 }

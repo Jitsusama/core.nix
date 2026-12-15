@@ -14,5 +14,8 @@
   and a session working past a long run of slashes in its path is found at once;
   and each word a carry says by, back or home, is in the launcher's words;
   and a want that only shows him a look to read holds no ask open, so his words reach its
-  session as a talk, by the one table of cases the agents daemon's reading is held to too
+  session as a talk, by the one table of cases the agents daemon's reading is held to too;
+  and the view's own source hears a collection by the name it is turned on under among the
+  launcher's sources, and a closed orchestrator's talks, served and his own, to make again
+  the rows that wait on them
 ''

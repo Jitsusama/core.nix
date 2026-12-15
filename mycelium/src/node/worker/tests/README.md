@@ -13,44 +13,54 @@ area, each a module of `tests.rs` that shares its helpers:
   the node can't tell from one that took the number of the one that
   connected, as a presence and the socket's reads do.
 - `beside.rs`: a quest its node's store doesn't hold, read by a
-  room's session while the machine the node hangs from can't be
-  asked. The node asks the machines beside it that its own record
-  says were given the quest too, the first eight by name and no
-  other: at once where that machine can't be asked or can't answer
-  now, and after a wait where it says nothing. That machine's word
-  on the quest stands where it comes first, a room beside that
-  refuses ends nothing, none is waited on past the one wait an ask
-  has, and a refusal says why each answered nothing. A room whose
-  record names none for the quest, and whose maker was asked nothing
-  or that hangs from no machine, asks the machines beside it that a
-  link here reaches: eight out at once, thirty-two at most, one that
-  says nothing holding one ask and not the read, all within the one
-  wait from when the maker was asked. Its maker's word stands where
-  it was asked, a refusal counts those asked and says to ask again
-  where one of them did, a machine its own link refused for is none
-  of them and the log counts it, and a record that can't be looked
-  at asks none, hang the room from a machine or from none. A room
-  that hangs from none asks the rooms its record names and no other,
-  two quests at once, and a machine that declares itself lasting
-  asks none.
+  worker machine's session while the machine the node hangs from
+  can't be asked. The node asks the machines beside it that its own
+  record says were given the quest too, the first eight by name and
+  no other: at once where that machine can't be asked or can't
+  answer now, and after a wait where it says nothing. That machine's
+  word on the quest stands where it comes first, a worker machine
+  beside that refuses ends nothing, none is waited on past the one
+  wait an ask has, and a refusal says why each answered nothing. A
+  worker machine whose record names none for the quest, and whose
+  maker was asked nothing or that hangs from no machine, asks the
+  machines beside it that a link here reaches: eight out at once,
+  thirty-two at most, one that says nothing holding one ask and not
+  the read, all within the one wait from when the maker was asked.
+  Its maker's word stands where it was asked, a refusal counts those
+  asked and says to ask again where one of them did, a machine its
+  own link refused for is none of them and the log counts it, and a
+  record that can't be looked at asks none, hang the worker machine
+  from a machine or from none. A worker machine that hangs from none
+  asks the worker machines its record names and no other, two quests
+  at once, and a machine that declares itself lasting asks none.
 - `cells.rs`: a read of this machine's cells refused for who asks
   it, as the node's log tells of it: that it was refused and why, in
   the node's own fixed words, which name no hold.
+- `client.rs`: no cases of its own: the client every file here asks
+  the worker socket through, as a worker's session does. It connects
+  once the node has bound the socket, waiting ten seconds at most,
+  says a line and reads the next.
 - `elsewhere.rs`: which machine a quest was read from, said to a
-  room's session. On the quest's own answer where another machine
-  answered it, by the name the link knows that machine by; and in the
-  index's first page for the last sixty-four quests read so, none
-  longer than sixteen kibibytes, until the room's own index holds
-  the quest.
-- `far.rs`: a quest its node's store doesn't hold, read by a room's
-  session. The node asks the machine it hangs from over the link that
-  machine dialled and answers as it answered, two at once; a record
-  under another key is refused, an older link is handed nothing and
-  stands, and a hold that reads no quest asks no machine anything.
+  worker machine's session. On the quest's own answer where another
+  machine answered it, by the name the link knows that machine by;
+  and in the index's first page for the last sixty-four quests read
+  so, none longer than sixteen kibibytes, until the worker machine's
+  own index holds the quest.
+- `far.rs`: a quest its node's store doesn't hold, read by a worker
+  machine's session. The node asks the machine it hangs from over the
+  link that machine dialled and answers as it answered, two at once; a
+  record under another key is refused, an older link is handed nothing
+  and stands, and a hold that reads no quest asks no machine anything.
   The ask says the hold its asker runs in and the one session the
   node lists there, for the machine above to judge by. A strict hold
   refused a quest is told whom to say what its work needs, and one
   answered its own machine's cells is told of no read refused.
+- `glimpse.rs`: a session's glimpse of what a daemon its node was
+  given serves. Each bound of an ask refused naming its key, the one
+  line the daemon is asked, a reading ended by its lines, its hanging
+  up or five seconds, one glimpse out a session and none begun within
+  two seconds of the last, four read at once, and the log's one line
+  for each kind of refusal.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -61,22 +71,23 @@ area, each a module of `tests.rs` that shares its helpers:
   whose session's word reads as a source's name is refused in words
   that say so, in each of its shapes, and ends no hold: a connection
   that held a session keeps it.
-- `hyphae.rs`: the quests its node's store holds, read by a room's
-  session. A page of the index held to its records and its bytes, one
-  record, and one document on the terms the node sends one on; a hold
-  that doesn't read the realm reads none, a store that can't be read
-  is never answered as one that holds none, and what an asker costs
-  the node is held: two looks at once, and so many lines of the log a
-  minute. A quest's open view read so is in `hyphae/viewed.rs`
-  ([its README](hyphae/README.md)).
+- `hyphae.rs`: the quests its node's store holds, read by a worker
+  machine's session. A page of the index held to its records and its
+  bytes, one record, and one document on the terms the node sends one
+  on; a hold that doesn't read the realm reads none, a store that
+  can't be read is never answered as one that holds none, and what an
+  asker costs the node is held: two looks at once, and so many lines
+  of the log a minute. A quest's open view read so is in
+  `hyphae/viewed.rs` ([its README](hyphae/README.md)).
 - `leases.rs`: the leases a worker's session says it holds. The node
   writes its holding as this machine's own, within bounds and a pace,
   and lets it go wherever it lets the session's presence go, while it
   stands as the node wrote it.
 - `left_out.rs`: a quest a look of its node's index left out for a
-  fault of the disk under it, read by a room's session. No machine is
-  asked for it until a look reads its folder again, and a document is
-  refused as its record is where the index can't say its quest.
+  fault of the disk under it, read by a worker machine's session. No
+  machine is asked for it until a look reads its folder again, and a
+  document is refused as its record is where the index can't say its
+  quest.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend
@@ -116,44 +127,50 @@ area, each a module of `tests.rs` that shares its helpers:
   own is, where its program names the command the hold starts next,
   and of a pi host asking who is joined to a conversation it holds
   (`park/hosted.rs`).
-- `reads.rs`: the realm a room's session reads. A hold the node started
-  looser than strict reads every session and machine, where work would
-  go and what a read of the cells lists, each as the node's own socket
-  answers, and steers nothing; a strict hold, one whose fence the node
-  never said, and one beside its node's own account read their own
-  machine's cells alone. Where such a read is answered is in
-  `reads/apart.rs`, and what the socket takes of a build's take in
-  `reads/stood.rs`, what a seat is refused of one in
-  `reads/refused.rs`, how a room's places are shared among the holds
-  that ask in `reads/shares.rs`, the pin of a place given up in
-  `reads/given_up.rs`, the words its node holds, read by the same
-  holds, in `reads/words.rs`, and what a need reads of it, by the
-  same holds, in `reads/needs.rs` ([their README](reads/README.md)).
-- `sensed.rs`: what cells sense, as a room asks it. A reader says what
-  it found and a lane reads what its own cell was told, at once or
-  waiting, only where the node's start line opens it; every unit so
-  told is marked as the worker account's word, and a process in no
-  hold reads no cell's tray. A read refused is said on the node's
-  log by its hold and with no word of the ask. `sensed/` holds its
-  tests of what the node reads of itself, sensed through the worker
-  socket.
+- `reads.rs`: the realm a worker machine's session reads. A hold the
+  node started looser than strict reads every session and machine,
+  where work would go and what a read of the cells lists, each as the
+  node's own socket answers, and steers nothing; a strict hold, one
+  whose fence the node never said, and one beside its node's own
+  account read their own machine's cells alone. Where such a read is
+  answered is in `reads/apart.rs`, and what the socket takes of a
+  build's take in `reads/stood.rs`, what a session is refused of one
+  in `reads/refused.rs`, how a worker machine's places are shared
+  among the holds that ask in `reads/shares.rs`, the pin of a place
+  given up in `reads/given_up.rs`, the words its node holds, read by
+  the same holds, in `reads/words.rs`, and what a need reads of it,
+  by the same holds, in `reads/needs.rs`
+  ([their README](reads/README.md)).
+- `said.rs`: what bounds the log's word of the groups a session lists
+  that don't count. No more than 64 sessions are said of in a minute,
+  and one past them a minute on, to the second; a session said of
+  again is the last to be forgotten; and a session is remembered by
+  no more than the first 128 bytes of its id.
+- `sensed.rs`: what cells sense, as a worker machine asks it. A
+  reader says what it found and a lane reads what its own cell was
+  told, at once or waiting, only where the node's start line opens
+  it; every unit so told is marked as the worker account's word, and
+  a process in no hold reads no cell's tray. A read refused is said
+  on the node's log by its hold and with no word of the ask.
+  `sensed/` holds its tests of what the node reads of itself, sensed
+  through the worker socket.
 - `stands.rs`: a session that stands through its program's
   start-again. Where its process ran in a hold the node still keeps,
   its presence and the leases the node wrote stand as its connection
   closes; the same session presenting in that hold takes them over as
   they stand, another ends them, and both go once the hold ends.
   `stands/` holds its tests of a session kept while its hold is
-  parked, and of a seat nothing in its hold said again, told once to
-  whoever leads it.
+  parked, and of a session nothing in its hold said again, told once
+  to whoever leads it.
 - `stood.rs`: a hold marked as begun with no tree by the words that
   cut a start's tree, run in it. The node writes the mark for the
   hold the kernel shows its asker below, and marks none for a process
   in no hold.
-- `shares_none.rs`: a seat's share of a quest asked of a node that
-  shares no quests, refused by saying that it shares none.
+- `shares_none.rs`: a session's share of a quest asked of a node
+  that shares no quests, refused by saying that it shares none.
 - `stops.rs`: a stop's record asked kept or dropped through the
-  worker socket. It is no ask of that socket, before a seat is present
-  or after, and the folder stands as it stood.
+  worker socket. It is no ask of that socket, before a session is
+  present or after, and the folder stands as it stood.
 - `tidy.rs`: the node's own tidy of the mesh's messages. Where it
   serves workers it moves each message six hours old into its day's
   folder, a standing hold and its thread staying at the top, and lets
@@ -165,14 +182,14 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
-- `waits.rs`: a wait a room's process is refused. The node's log says
-  it by the hold the kernel names, and why, once a minute; by none,
-  and why none, where it can't tell the process from one that took its
-  number; and with no word of the ask.
-- `wanted.rs`: the cover a room's reader asks. A node says it through
-  the worker socket only where its own start line says it may, whatever
-  a worker says, and then as units alone, to an ask that names nothing
-  on a connection of its own.
+- `waits.rs`: a wait a worker machine's process is refused. The node's
+  log says it by the hold the kernel names, and why, once a minute; by
+  none, and why none, where it can't tell the process from one that
+  took its number; and with no word of the ask.
+- `wanted.rs`: the cover a worker machine's reader asks. A node says
+  it through the worker socket only where its own start line says it
+  may, whatever a worker says, and then as units alone, to an ask that
+  names nothing on a connection of its own.
 - `watch.rs`: what a watch is first sent. The latest of what its
   session may hear, after its marker, however much the node took for
   others meanwhile, read while the node answers everyone else. And a

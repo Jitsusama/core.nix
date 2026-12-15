@@ -394,8 +394,15 @@ fn a_tv_shows_its_power_its_keys_and_its_apps() {
         ] {
             assert!(words.contains(shown), "{shown} isn't shown: {text}");
         }
+        // Each heading must be found, since a missing one would read as
+        // coming first.
+        let at = |what: &str| {
+            words
+                .find(what)
+                .unwrap_or_else(|| panic!("{what} isn't shown: {text}"))
+        };
         assert!(
-            words.find("CONTROLS") < words.find("NOW"),
+            at("CONTROLS") < at("NOW"),
             "its controls don't come before what it says now: {text}"
         );
     }

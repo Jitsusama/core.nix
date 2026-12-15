@@ -1,9 +1,11 @@
 .pragma library
 // What the doors into Agents from the launcher's other places read of the
 // rows the agents daemon serves (Doors.qml): which of them a host's row
-// leads to, and how its own rows stand with the door among them. Kept
-// apart from Doors.qml so Qt's own engine runs its cases
-// (tests/doors.qml), with no daemon and no launcher.
+// leads to, and how its own rows stand with the door among them; and
+// two rules the launcher keeps for every door, Agents' own too: how much
+// of a walk he already stands on (along), and whether an act only goes
+// somewhere (goesOnly). Kept apart from Doors.qml so Qt's own engine
+// runs its cases (tests/doors.qml), with no daemon and no launcher.
 
 // The shape the node gives a repository's network (networks_place.rs).
 const REPOSITORY = "repository";
@@ -91,6 +93,50 @@ function goesOnly(row) {
 // places when it joins a moment after them.
 function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
+}
+
+// What a row of AI Spend is among its budgets, read of `row` as served
+// under `key`: the name spend-watch keys a budget with
+// (`row:<place>:budget:<name>`) for one that stands under the row holding
+// the budgets (`row:<place>:budgets`), "" for that row itself, and null
+// for any other, an allowance behind a budget among them, which stands
+// under its budget, and the whole's row beside them, which is no budget.
+function budgetOf(row, key) {
+    const parent = String(row?.parent ?? "");
+    const said = String(key ?? "");
+    if (parent === "") {
+        return said.endsWith(":budgets") ? "" : null;
+    }
+    const lead = `${parent.slice(0, -1)}:`;
+    const names = parent.endsWith(":budgets") && said.startsWith(lead);
+    return names && said.length > lead.length ? said.slice(lead.length) : null;
+}
+
+// A folder without the slashes it ends on, which name no other folder:
+// counted off its end, since a pattern for them is tried from every
+// slash of a run and the path is one a session's own record says.
+function plain(path) {
+    const said = String(path ?? "");
+    let end = said.length;
+    while (end > 0 && said[end - 1] === "/") {
+        end -= 1;
+    }
+    return said.slice(0, end);
+}
+
+// The one of `sessions` at work in the tree at `tree`, its folder as git
+// names it, as Code holds it of a branch another tree has out: the
+// session on this machine whose folder is that tree, letter for letter.
+// None where none is there, and none where more than one is, since a
+// door that could open either of two says nothing true of which.
+function inTree(sessions, tree) {
+    const folder = plain(tree);
+    if (folder === "") {
+        return null;
+    }
+    const there = sessions
+        .filter(one => one?.here !== false && plain(one?.presence?.cwd) === folder);
+    return there.length === 1 ? there[0] : null;
 }
 
 // A host's `acts` with `act`, the door to the cell its row is of, where

@@ -48,12 +48,14 @@ fn every_known_id_is_plain_and_listed_once() {
 }
 
 #[test]
-fn only_letters_digits_dots_and_underscores_make_an_id() {
-    for id in ["3201907018807", "org.tizen.browser", "a_b"] {
-        assert!(plain_id(id), "{id} is refused");
-    }
-    for id in ["", "../etc", "a b", "a?b", "a/b", "ü"] {
-        assert!(!plain_id(id), "{id:?} is taken");
+fn an_id_is_taken_only_where_the_house_page_takes_it_too() {
+    // The one list the page's case reads too, so the two rules can't drift.
+    let ids: std::collections::HashMap<String, Vec<String>> =
+        serde_json::from_str(include_str!("../../home-site/tests/app-ids.json")).expect("ids");
+    for (side, taken) in [("taken", true), ("refused", false)] {
+        for id in &ids[side] {
+            assert_eq!(plain_id(id), taken, "{id:?} should be {side}");
+        }
     }
 }
 

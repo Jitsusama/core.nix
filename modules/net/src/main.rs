@@ -201,6 +201,10 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
             let network = record()?;
             television::wake(context, &network, named(&network, name)?)
         }
+        ["devices" | "device", name, "power", to] => {
+            let network = record()?;
+            television::power::power(context, &network, named(&network, name)?, to)
+        }
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;
             let device = named(&network, name)?;

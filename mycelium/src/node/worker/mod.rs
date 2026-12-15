@@ -243,21 +243,8 @@ pub(super) async fn serve<S: Store>(
             since,
             recent,
         }) => {
-            let Some(holding) = holdings.held_by(client, &session) else {
-                let refused: Reply = Err(format!(
-                    "{session} isn't present through this process, so it watches nothing"
-                ));
-                let _ = write(&mut writing, &refused).await;
-                return;
-            };
-            let watch = Watch {
-                holding,
-                client,
-                groups,
-                since,
-            };
-            let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
-            watch.keep(&shared, &holdings, recent, lines, writing).await;
+            let asked = (session, groups, since, recent);
+            open_watch(&shared, &holdings, client, asked, (lines, writing)).await;
         }
         Ok(Asked::EndOwn {}) => own::tell_ending(&shared, client, writing).await,
         Ok(
@@ -271,12 +258,8 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
-        Ok(Asked::Sprout(asked)) => {
-            let reply = sprout::sprout(&shared, client, &asked)
-                .await
-                .map(|started| Said::Sprouted(started.into()));
-            let _ = write(&mut writing, &reply).await;
-        }
+        Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
+        Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
@@ -286,6 +269,7 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
         Ok(Asked::Stands(asked)) => stands::tell(&shared, &asked, writing).await,
+        Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
             let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
         }
@@ -306,6 +290,34 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &Reply::Err(format!("{NO_SUCH_ASK}: {error}"))).await;
         }
     }
+}
+
+/// Opens the watch `asked` by `client`, as its session, the groups it
+/// narrows to, its marker and its count: refused when that session
+/// isn't present through the client's process.
+async fn open_watch<S: Store>(
+    shared: &Shared<S>,
+    holdings: &Holdings,
+    client: (i32, Option<u64>),
+    asked: (String, Option<Pattern>, Option<String>, Option<usize>),
+    (lines, mut writing): (tokio::io::Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+) {
+    let (session, groups, since, recent) = asked;
+    let Some(holding) = holdings.held_by(client, &session) else {
+        let refused: Reply = Err(format!(
+            "{session} isn't present through this process, so it watches nothing"
+        ));
+        let _ = write(&mut writing, &refused).await;
+        return;
+    };
+    let watch = Watch {
+        holding,
+        client,
+        groups,
+        since,
+    };
+    let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
+    watch.keep(shared, holdings, recent, lines, writing).await;
 }
 
 /// A connection holding a presence.
@@ -374,6 +386,7 @@ impl<S: Store> Present<'_, S> {
                         | Asked::Cells(_)
                         | Asked::Hyphae(_)
                         | Asked::Wanted(_)
+                        | Asked::Glimpse(_)
                         | Asked::SproutedOwn(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(
@@ -395,6 +408,9 @@ impl<S: Store> Present<'_, S> {
                     ) => Err(
                         "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
                     ),
+                    Ok(Asked::Entries(_)) => {
+                        Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
@@ -586,7 +602,6 @@ impl<S: Store> Present<'_, S> {
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod asks;
-#[cfg(test)]
 use crate::group::Pattern;
 use asks::{Asked, Heard, Reply, Said};
 
@@ -607,6 +622,8 @@ use watch::Watch;
 
 pub(super) mod carry;
 mod cells;
+mod entries;
+mod glimpse;
 mod hyphae;
 mod leases;
 mod lend;

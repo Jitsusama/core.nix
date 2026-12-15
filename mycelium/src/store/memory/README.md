@@ -7,7 +7,9 @@ go. `../memory.rs` is that store itself; each file here
 is a module of it, built for tests alone, as it is:
 
 - `gate.rs`: the gate a test shuts on the reads of one kind, so each
-  waits as a slow disk's would until the test lets it go.
+  waits as a slow disk's would until the test lets it go; and how a
+  test has the reads of its own thread, its node's too, pass every
+  gate, so only what the node reads away from that thread waits.
 - `gone.rs`: the sessions elsewhere the store let go, the latest of
   each session a machine ran with when it was let go, as the folders
   keep it.

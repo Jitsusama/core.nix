@@ -8,7 +8,7 @@ use super::*;
 use crate::node::starts::CELL_AN_HOUR;
 
 /// The start skiff's sprout sends tern, as its link hands one on.
-async fn sent_to_tern() -> Start {
+pub(super) async fn sent_to_tern() -> Start {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _, _) = skiff_beside_machines(dir.path());
     let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
@@ -39,7 +39,7 @@ fn hour_spent(far: &Path, more: &Value) {
 }
 
 /// The newest line of the book of the room in `far`.
-fn newest_booked(far: &Path) -> Value {
+pub(super) fn newest_booked(far: &Path) -> Value {
     let lines = fs::read_to_string(book_in(far)).expect("its book");
     serde_json::from_str(lines.lines().last().expect("a line")).expect("JSON")
 }
@@ -49,7 +49,7 @@ fn newest_booked(far: &Path) -> Value {
 /// claim on `machine`, as the end of the link `machine` dialled does
 /// while it runs: the claim's file open and locked whole, under a
 /// state folder in `far` that the node is made to say it keeps.
-fn ends_link_with(shared: &mut Shared<Memory>, far: &Path, machine: &str) {
+pub(super) fn ends_link_with(shared: &mut Shared<Memory>, far: &Path, machine: &str) {
     let state = far.join("state");
     let mut keeps = (*shared.keeps).clone().expect("it says its folders");
     keeps.state.clone_from(&state);

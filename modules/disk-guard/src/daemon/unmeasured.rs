@@ -206,9 +206,25 @@ pub(super) struct Failing {
     /// last one did. A read between two failures does end this, as
     /// the room is then new.
     said: Option<Unmeasured>,
+    /// Whether a pass elsewhere gave way to it at a step that
+    /// couldn't measure it, until a step does.
+    given: bool,
 }
 
 impl Watched {
+    /// Holds that a pass elsewhere gave way to it, where this step
+    /// couldn't measure it: the step after runs no pass on it and
+    /// thaws by its band as last measured, unless it measures.
+    pub(super) fn gave_way(&mut self) {
+        self.unmeasured.given = self.space.is_none();
+    }
+
+    /// Whether a pass gave way to it with no step's measure of it
+    /// since the step that couldn't.
+    pub(super) fn given_way(&self) -> bool {
+        self.unmeasured.given
+    }
+
     /// Takes what a step's measure of it at `tick` `found`, and gives
     /// its room where the measure read.
     pub(super) fn measured(&mut self, tick: &Tick, found: io::Result<Space>) -> Option<Space> {
@@ -313,7 +329,7 @@ impl Watched {
     /// once it has read on for a minute after one that failed.
     fn measures(&mut self, tick: &Tick) {
         self.read = Moment::now(tick.wall);
-        self.unmeasured.said = None;
+        (self.unmeasured.said, self.unmeasured.given) = (None, false);
         if let Some(over) = self.unmeasured.outage.read(tick) {
             say!(
                 "disk-guard: {} measures again: {}",

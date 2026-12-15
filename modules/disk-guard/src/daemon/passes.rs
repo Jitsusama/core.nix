@@ -5,7 +5,7 @@ use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
-use super::status::{Beaten, Passing};
+use super::status::{Asking, Beaten, Passing, held_as_out};
 use super::{Aim, Guard, Moment, Rest, Watched, aim, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -14,7 +14,7 @@ use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
-use crate::pace::{Monotonic, Pacer, Probe};
+use crate::pace::{Monotonic, Pacer, Probe, SyncedWrite};
 use crate::pass::{End, Goal, Learned, pass};
 use crate::pool::pool;
 use crate::state::Memory;
@@ -25,7 +25,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The last measure a pass's disk made that read, which each one that
 /// reads writes over.
@@ -621,6 +621,7 @@ impl Guard {
         // stopped there, so its end needs no reading here: one that went
         // on would be journalled, told and answered as having given way.
         let way = giving.ends_for();
+        self.gave_way(way.as_ref());
         debug_assert!(
             way.is_none() || report.end == End::Stopped,
             "a pass that ended {:?} holds what it gave way to: {way:?}",
@@ -691,7 +692,7 @@ impl Guard {
     /// is told to the beats' status as it ends.
     fn filesystem(&self, wall: f64, path: &Path, images: Vec<PathBuf>) -> (Filesystem, Read) {
         let read = Read::default();
-        let (measure, last, stepped) = (Arc::clone(&self.measure), Arc::clone(&read), self.stepped);
+        let (measure, last, stepped) = (self.stepping(), Arc::clone(&read), self.stepped);
         let (beaten, bands) = (Arc::clone(&self.beaten), self.config.bands.clone());
         let home = self.home.clone();
         let measure = move |path: &Path| {
@@ -726,7 +727,7 @@ impl Guard {
         if band >= Band::NearlyFull {
             return Pacer::hurried(clock, self.beating());
         }
-        let (watched, measure) = (path.to_owned(), Arc::clone(&self.measure));
+        let (watched, measure) = (path.to_owned(), self.stepping());
         let pressed = move || {
             measure(&watched).is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
         };
@@ -750,12 +751,32 @@ impl Guard {
         if pool(state).ok()? != pool(path).ok()? {
             return None;
         }
-        match crate::pace::SyncedWrite::open(state, "probe") {
-            Ok(probe) => Some(Box::new(probe)),
+        let asked = (state, Asking::Write);
+        match held_as_out(&self.beaten, asked, || SyncedWrite::open(state, "probe")) {
+            Ok(probe) => Some(Box::new(Felt(
+                Arc::clone(&self.beaten),
+                state.to_owned(),
+                probe,
+            ))),
             Err(error) => {
                 say!("disk-guard: opening its probe: {error}");
                 None
             }
         }
+    }
+}
+
+/// A pass's probe, each write of which is held as out on the
+/// guard's state (`held_as_out`): a pass at rest waits on it with
+/// nothing else to do, once a second, on the disk it clears. Held
+/// as out by nothing, a state that stopped taking writes held the
+/// pass there with the heartbeat's thread stamping the status as
+/// at work, and no line said which disk.
+struct Felt(Arc<Mutex<Beaten>>, PathBuf, SyncedWrite);
+
+impl Probe for Felt {
+    fn sync(&mut self) -> Option<Duration> {
+        let Felt(beaten, state, probe) = self;
+        held_as_out(beaten, (state, Asking::Write), || probe.sync()).ok()
     }
 }

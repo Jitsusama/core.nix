@@ -1,6 +1,8 @@
 //! Spend-watch's collection, held back from the places once its watch
-//! has stopped. The collection bears no stamp of its pass, since it is
-//! written only when its text differs, so one a stopped watch left
+//! has stopped. The collection bears no stamp of the pass that wrote
+//! it (`logsReadAt` is when its logs were last read whole, which can
+//! be many passes old), since it is written only when its text
+//! differs, so one a stopped watch left
 //! behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
 //! heartbeat moves at each write: as a pass begins, as each of its
@@ -192,6 +194,14 @@ impl Watch {
         true
     }
 
+    /// Whether a heartbeat vouches for the collection, as `show` last
+    /// judged it: one beside which no status was ever read is shown
+    /// and vouched for by nothing.
+    #[must_use]
+    pub fn vouched(&self) -> bool {
+        matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
+    }
+
     /// The collection a stopped watch left, held back from `show`:
     /// none while the watch runs, or where there is no collection.
     /// Rent's readers take it as rent that is no reading of now.
@@ -245,6 +255,49 @@ mod tests {
              minute and a half old for the half minute left; one two minutes old is \
              current and one older isn't; one up to five minutes ahead counts from the \
              read, and one further ahead is no clock's"
+        );
+    }
+
+    // A collection shown may still be vouched for by nothing: one no
+    // status was ever read beside. A reader that trusts what the watch
+    // left out needs to tell the two.
+    #[test]
+    fn a_heartbeat_vouches_only_where_a_status_was_read_and_the_watch_runs() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let vouched = |status: Option<Value>, there: bool, later: u64| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(status.as_ref(), there, (started, NOON));
+            let _ = watch.show(&mut shown, started + Duration::from_secs(later));
+            (shown.is_some(), watch.vouched())
+        };
+        assert_eq!(
+            [
+                (Watch::default().vouched(), false),
+                vouched(None, false, 0),
+                vouched(Some(status(0.0)), true, 0),
+                vouched(Some(status(0.0)), true, 121),
+            ],
+            [(false, false), (true, false), (true, true), (false, false)],
+            "none before a look; a look that found no status shows the collection and \
+             vouches for nothing; a heartbeat of now vouches, and one gone silent doesn't"
+        );
+        let later = |first: Option<Value>, second: Option<Value>| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(first.as_ref(), first.is_some(), (started, NOON));
+            watch.beat(second.as_ref(), second.is_some(), (started, NOON));
+            let _ = watch.show(&mut shown, started);
+            watch.vouched()
+        };
+        assert_eq!(
+            [
+                later(None, Some(status(0.0))),
+                later(Some(status(0.0)), None),
+            ],
+            [true, false],
+            "a status that lands after a look found none vouches, and one gone since \
+             the first look vouches for nothing"
         );
     }
 

@@ -449,7 +449,7 @@ describe("this session's peer", () => {
 				label: `curl -H "token ${token}"\nx`,
 				since: "2026-12-03T11:00:00.000Z",
 			},
-			{ job: "j2", label: "y".repeat(200) },
+			{ job: "j2", label: "y".repeat(200), laidAgain: true },
 			...Array.from({ length: 20 }, (_, n) => ({ job: `k${n}`, label: "z" })),
 		]);
 		// As written, since a node reads the file raw, not through our reader.
@@ -461,6 +461,10 @@ describe("this session's peer", () => {
 		);
 		expect([...(said[1]?.label ?? "")].length).toBeLessThanOrEqual(83);
 		expect(said.map((one) => one.job)).toHaveLength(12);
+		expect(
+			said.filter((one) => one.laidAgain),
+			"a list cut short says no wait a carry loses nothing of",
+		).toEqual([]);
 	});
 
 	it("says no jobs once its session has ended, whatever its job host said last", () => {

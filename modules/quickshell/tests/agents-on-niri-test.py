@@ -98,8 +98,11 @@ def lost_on_the_last_boot() -> None:
     RESTORE.write_text(json.dumps({"v": 1, "boot": "an-earlier-boot", "sessions": sessions}))
 
 
-# What spend-watch writes for the launcher, here only the day's whole spend.
+# What spend-watch writes for the launcher, here the day's spend, whole and of agents alone.
 SPEND = Path(os.environ["XDG_RUNTIME_DIR"]) / "spend-watch" / "collection.json"
+# The day's whole spend and the agents' part of it, at two amounts, so a case that reads the
+# agents' says it read that one: Agents says the agents' and never the day's whole.
+SPENT = {"v": 2, "today": "$290", "agentsToday": "$214"}
 WORKFLOW = STATE / "pi/agentic-harness.pi/quest-workflow"
 # Two orchestrators closed, by address, short name, quest's title and when each was last live:
 # Lamplight the later, though the harness lists it second.
@@ -358,7 +361,7 @@ def shell() -> Iterator[Shell]:
     lost_on_the_last_boot()
     orchestrators_listed()
     SPEND.parent.mkdir(parents=True, exist_ok=True)
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214"}))
+    SPEND.write_text(json.dumps(SPENT))
     logs = Path(os.environ["LOGS"])
     logs.mkdir(parents=True, exist_ok=True)
     # It serves the harness's quests, as the account's node does (modules/mycelium/home.nix),
@@ -2787,9 +2790,7 @@ def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
     talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
     # Lamplight's orchestration spent today; Beacon's spent nothing.
     family = {"all": "$14.20", "own": "$3.10", "under": "$11.10"}
-    SPEND.write_text(
-        json.dumps({"v": 2, "agentsToday": "$214", "families": {"QEST-20261107-LAMPLT": family}})
-    )
+    SPEND.write_text(json.dumps({**SPENT, "families": {"QEST-20261107-LAMPLT": family}}))
     into_rest(shell, "orchestration", "BOSSES")
     assert shell.showing()["rows"] == ["BOSSES", "Lamplight", "Beacon"], shell.showing()
     shell.down_to("Lamplight")
@@ -2840,6 +2841,113 @@ def test_a_closed_orchestrator_is_found_by_its_name_in_agents_and_at_home(shell:
     shell.type_in("lamplight", selecting="Lamplight")
     shell.launcher_until(lambda shown: shown["selected"]["verb"] == "reopen")
     assert shell.showing()["selected"]["side"].startswith("closed"), shell.showing()["selected"]
+    shell.close_launcher()
+
+
+def started_on(shell: Shell, quest: str, since: int) -> None:
+    """Wait for the shell to say it started a session on a quest, as it asks for its window.
+
+    The sandbox runs no sessions' kitty, so no window comes: what the shell asked for is
+    what its own report says (Sessions.qml's startWindow).
+    """
+    shell.reported(f"started a session on {quest}", lambda rest: rest == "", since)
+
+
+def pressed_in_normal(shell: Shell) -> None:
+    """Press Return on the selected row from normal, where Return does a row's act.
+
+    Return from the find only lands on a row whose act changes how things stand, leaving
+    the act to normal's Return (Launcher.qml's lands), so an act is pressed from normal
+    whichever its command is.
+    """
+    shell.normal()
+    shell.send_key("ret")
+
+
+def found_reading(shell: Shell, typed: str, name: str, verb: str) -> Json:
+    """Find a row by typing, again until its Return reads `verb`, and give the row.
+
+    For a row the daemon comes to serve another way once the node has read what a case
+    laid, which a search already answered doesn't ask again.
+    """
+    deadline = time.monotonic() + 30
+    while True:
+        row = found(shell, typed, name)
+        if row["verb"] == verb:
+            return row
+        assert time.monotonic() < deadline, f"Return on {name} never came to read {verb}: {row}"
+        shell.close_launcher()
+        time.sleep(0.5)
+
+
+def test_reopen_pressed_on_a_closed_orchestrator_starts_one_session_on_its_quest(
+    shell: Shell,
+) -> None:
+    """Reopen, pressed on a closed orchestrator found by typing, starts its quest's session once.
+
+    Closed's Reopen was pressed in no case on niri: each read the row and its act and went no
+    further (the seam's Where Today's Acts Go). His Return asks for a session on its quest,
+    its record naming no session file to resume here, and the row reads as going to it from
+    then until that session is up, so a second Return while its pi loads starts no second
+    (Agents.qml's reopenNow). The session heard by its address ends the wait.
+    """
+    quest = "QEST-20261107-BEACON"
+    row = found(shell, "beacon", "Beacon")
+    assert row["verb"] == "reopen", f"Return on a closed orchestrator isn't Reopen: {row}"
+    since = shell.mark()
+    pressed_in_normal(shell)
+    try:
+        shell.reported("becoming ", lambda rest: "BEACON" in rest, since)
+        started_on(shell, quest, since)
+        shell.launcher_left_closed()
+        again = found_reading(shell, "beacon", "Beacon", "go to")
+        assert again["told"][:1] == ["\u21b5 go to"], again
+        pressed = shell.mark()
+        pressed_in_normal(shell)
+        lay("BEACON", "Light the beacon", {"state": "listening"})
+        shell.reported("became ", lambda rest: "BEACON" in rest, since)
+        twice = [said for said in shell.said_since(pressed)[0] if said.startswith("started a ")]
+        assert not twice, f"a second Return while it loaded started a second session: {twice}"
+    finally:
+        (PRESENCE / "beacon.json").unlink(missing_ok=True)
+        shell.launcher_left_closed()
+        left_the_node("s-beacon")
+
+
+def test_start_afresh_pressed_on_a_closed_orchestrator_whose_folder_is_gone_starts_its_quest(
+    shell: Shell,
+) -> None:
+    """Start Afresh, pressed on a closed orchestrator whose folder is gone, starts its quest.
+
+    One whose session ran in a folder gone since can't be reopened where it left off, so its
+    Return starts a new session on its quest where the quest says one starts, and says so
+    before it's pressed (VKCF3Z, 2026-11-07). The quest's record is laid again naming a
+    folder that was never there, as the harness writes it, and put back as it was.
+    """
+    listed = WORKFLOW / "quests.json"
+    before = listed.read_text()
+    quests = json.loads(before)
+    for quest in quests["quests"]:
+        if quest["address"] == "LAMPLT":
+            quest["resume"]["cwd"] = str(Path.home() / "lamp-room")
+    laid = listed.with_suffix(".tmp")
+    laid.write_text(json.dumps(quests))
+    laid.rename(listed)
+    try:
+        row = found_reading(shell, "lamplight", "Lamplight", "start afresh")
+        assert row["told"][:1] == ["\u21b5 start afresh"], row
+        # Its row says first which folder is gone and where the new session starts, ahead
+        # of closed and what it spent, so he reads why Return starts afresh before pressing.
+        gone = "~/lamp-room is gone \u00b7 starts in ~/harbour"
+        assert row["side"].startswith(gone), f"the row never said its folder gone: {row}"
+        since = shell.mark()
+        pressed_in_normal(shell)
+        started_on(shell, "QEST-20261107-LAMPLT", since)
+    finally:
+        laid.write_text(before)
+        laid.rename(listed)
+        shell.launcher_left_closed()
+    found_reading(shell, "lamplight", "Lamplight", "reopen")
     shell.close_launcher()
 
 
@@ -3341,6 +3449,27 @@ NOT_HEARD = (
     "its session isn't heard yet: nothing is heard of the sessions here yet, so it may be"
     " running still"
 )
+
+
+def refusal_fits_the_foot(shell: Shell, what: str) -> None:
+    """Hold a refusal wider than the foot's room to what the foot draws of it.
+
+    A refusal is its why and then what wasn't done, and said whole this one is nearly twice
+    its room. It was cut at no width, so it ran over the facts and past the card; and cut
+    in its why alone it would still have, the why's place being held as wide as the why
+    said whole. Read from the foot's own measures, in its own font, where the cases of the
+    cut (tests/answers/core.js) count letters.
+    """
+    shown = shell.showing()
+    room = shown["keysRoom"]
+    assert room["told"] > room["left"], f"what it says fits whole, so nothing is cut: {room}"
+    assert 0 < room["drawn"] <= room["left"], f"what it says runs past its room: {room}"
+    assert room["place"] <= room["drawn"], f"its last words' place is wider than it all: {room}"
+    drawn = [said.replace("\xa0", " ").strip() for said in shown["hints"]]
+    # It names nothing he pressed, so what it says stays whole and its why gives way.
+    assert drawn[-1].endswith(what), f"what it says was cut ahead of its why: {drawn}"
+    whys = [said for said in drawn[:-1] if not said.endswith("\u2026")]
+    assert not whys, f"a why that didn't fit was left uncut: {drawn}"
 
 
 def told_in_agents(shell: Shell, said: str) -> None:
@@ -4216,6 +4345,37 @@ def test_ended_holds_a_session_closed_this_boot_after_those_to_reopen(shell: She
     assert (row["is"], row["side"].split(" \u00b7 ")[0]) == ("cell:CLOSED", "ended"), row
     assert (row["verb"], row["told"][:1]) == ("reopen", ["\u21b5 reopen"]), row
     shell.launcher_until(rested_on("Closed Quest"))
+
+
+def test_reopen_pressed_on_an_ended_cell_whose_folder_is_gone_says_so_as_the_launcher_opens(
+    shell: Shell,
+) -> None:
+    """Reopen, pressed on a cell ended this boot, looks for the folder it ran in and says it's gone.
+
+    Ended's case reads the row's Return and presses nothing. A cell the node still holds,
+    ended, is reopened from what its row says of it, the session and the folder it ran in,
+    once the launcher is gone. Its folder was never made here, so nothing is opened and the
+    next opening says the folder is gone by its name, which only a Reopen that read this
+    row's record could say. One whose folder is there is begun through the node, which is
+    Sessions' own to hold (tests/sessions.qml).
+    """
+    folder = STATE / "closed"
+    assert not folder.exists(), f"{folder} is there, so Reopen would begin a session in it"
+    gone = f"~/{folder.relative_to(Path.home())} is gone"
+    into_ended(shell)
+    shell.launcher_until(lambda shown: "Closed Quest" in shown["rows"])
+    shell.down_to("Closed Quest")
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "reopen")
+    before = shell.showing()["toldWaiting"]
+    pressed_in_normal(shell)
+    shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1)
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+    # Let go by a key, so no later case counts it among the words waiting.
+    shell.send_chars("x")
+    shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
+    shell.close_launcher()
 
 
 def test_each_of_agents_places_says_what_it_holds_in_a_drawer(shell: Shell) -> None:
@@ -7091,6 +7251,24 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
 ASKS_VOID_ALONE = "asks the void, and starts nothing"
 
 
+def typed_on_the_line(shell: Shell, text: str, wanted: Callable[[Json], object]) -> None:
+    """Type words on the talk line and wait for what they come to, counting the keys it took.
+
+    The first letter typed here was lost twice in a day (2026-12-15: «start a cell to» read
+    «tart a cell to», the line up with the keys and in insert), and nothing said whether the
+    key reached the line. A wait that runs out now says how many keys the line took of those
+    typed: one short, the key never came to it; all of them, the line took it and lost it.
+    """
+    before = shell.showing()["line"]["taken"]
+    shell.send_chars(text)
+    try:
+        shell.launcher_until(wanted)
+    except AssertionError as failed:
+        took = shell.showing()["line"]["taken"] - before
+        message = f"{failed}\nthe line took {took} keys for the {len(text)} letters typed"
+        raise AssertionError(message) from failed
+
+
 def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     shell: Shell,
 ) -> None:
@@ -7114,11 +7292,12 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     )
     try:
         asks = f"start a cell to {task}"
-        shell.send_chars(asks)
-        shell.launcher_until(
+        typed_on_the_line(
+            shell,
+            asks,
             lambda shown: (
                 shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID_ALONE
-            )
+            ),
         )
         asked = shell.showing()["line"]
         # Said whole, the keys giving way to it, as a start's own words are: with no line
@@ -7246,8 +7425,9 @@ def test_carried_lists_each_carry_newest_first_and_carries_an_arrived_one_back_i
     offering no Carry Back, and Carry Back says so in place while the node is asked (DCU5J4,
     items 1 and 2).
     """
-    # Health's check counts the day's carries, on their way or arrived.
-    on_carried(shell, "2 today")
+    # Health's check counts the day's carries this machine's node kept, on their way or
+    # arrived, and says them as from here.
+    on_carried(shell, "2 from here today")
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Carried was presented %s ms on", took)
     shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
@@ -7276,6 +7456,37 @@ def test_carried_lists_each_carry_newest_first_and_carries_an_arrived_one_back_i
     shell.reported(f"becoming {arrived['is']}", lambda rest: rest == "", since)
     took = round((time.monotonic() - began) * 1000)
     logging.getLogger(__name__).info("LAB Carry Back was reported becoming %s ms on", took)
+    shell.reported(f"not become {arrived['is']}: ", bool, since)
+
+
+@pytest.mark.usefixtures("carried")
+def test_typing_in_carried_finds_a_carry_among_its_rows_and_return_carries_it_back(
+    shell: Shell,
+) -> None:
+    """Typing in Carried finds among the carries it lists, and Return carries the one found back.
+
+    The seam reaches a carry two ways: stepped down to under Health's Carried, and by typing
+    among the rows Carried shows. The first is the case before this one's; this presses the
+    second, since a carry found by its letters is still the daemon's row and must offer and do
+    the act the listed one does.
+    """
+    on_carried(shell, "2 from here today")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
+    shell.type_in("listening", selecting="Listening Quest")
+    shown = shell.showing()
+    assert "Paused Quest" not in shown["rows"], f"typing kept a carry it didn't find: {shown}"
+    arrived = shown["selected"]
+    assert arrived["note"] == (
+        f"carried to {here()} by Orchestrating Quest \u00b7 it needs the camera"
+    ), f"the carry found doesn't read as the one listed: {arrived}"
+    assert arrived["told"][:1] == ["\u21b5 carry back"], f"it offers no Carry Back: {arrived}"
+    # Return from the find only lands on a row whose act changes where a session runs, so the
+    # act is pressed from normal, and the shell's own reports say it was asked of the node and
+    # what the node answered, as in the case before this one.
+    since = shell.mark()
+    pressed_in_normal(shell)
+    shell.reported(f"becoming {arrived['is']}", lambda rest: rest == "", since)
     shell.reported(f"not become {arrived['is']}: ", bool, since)
 
 
@@ -7331,7 +7542,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         )
         # Served first, so a For You holding them is For You's own miss: these two, not the
         # case before's, which the node may not yet have read gone.
-        on_carried(shell, "2 today")
+        on_carried(shell, "2 from here today")
         # Carried still holds the case before's two, and is watched again only as it's stepped
         # into, so the answer a frame after the step is the place being made, as it ships: the
         # bound, off for every other case, is set far out, and theirs never stand dimmed above.
@@ -8330,6 +8541,64 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         left_the_node("s-choose")
 
 
+def test_answer_pressed_on_an_asking_cells_row_opens_its_talk_and_a_choice_answers_it(
+    shell: Shell,
+) -> None:
+    """Return on a cell asking with choices opens the Talk on its ask, and a choice answers it.
+
+    Answer leads the acts the daemon serves on a cell asking what his words can pick, and no
+    case pressed it on the row: the Talk was opened from a link (the case above), and the
+    rows' cases read the foot and went no further (the seam's Where Today's Acts Go). Found
+    by typing, its foot and its drawer's line say Answer once its session is heard, his
+    Return opens the Talk leading with what it asks, and the choice he types there reaches
+    its inbox as his answer to the want he was shown.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
+    ask = {"question": "Which tack?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which tack?", "ask": ask}
+    lay("TACKER", "Tacking Quest", {"state": "listening", "busy": False, "wants": wants})
+    inbox = STEER / "TACKER"
+    inbox.mkdir(parents=True, exist_ok=True)
+    steered = set(inbox.glob("*.json"))
+    try:
+        row = found_reading(shell, "tacking", "Tacking Quest", "answer")
+        assert row["told"][:1] == ["\u21b5 answer"], row
+        shell.launcher_until(rested_on("Tacking Quest"))
+        named = [str(act) for act in shell.showing()["drawer"]["acts"]]
+        assert named[:1] == ["\u21b5 Answer"], f"its drawer's line says another Return: {named}"
+        pressed_in_normal(shell)
+
+        def first(shown: Json) -> Json:
+            return cast("Json", (shown["talks"] or [{}])[0])
+
+        shell.launcher_until(
+            lambda shown: (
+                shown["asking"]
+                and first(shown).get("line") == "Tacking Quest asks you"
+                and "Which tack?" in "".join(first(shown).get("answers") or [])
+                and first(shown).get("takes") == "Left \u00b7 Right"
+                and first(shown).get("stands") == ""
+            )
+        )
+        shell.send_chars("right")
+        shell.launcher_until(lambda shown: shown["typed"] == "right")
+        shell.send_key("ret")
+        told = answered_once(shell, inbox, steered)
+        said = json.loads(told[0].read_text())
+        assert (said["act"], said["value"], said["from"]) == ("answer", "right", "joel"), said
+        assert said["want"] == f"question@{since}", said
+    finally:
+        (PRESENCE / "tacker.json").unlink(missing_ok=True)
+        # The receipt too, as the case above takes its own back, for the cases after.
+        for one in (set(inbox.glob("*.json")) - steered) | set(
+            inbox.glob("replies/answer-*.jsonl")
+        ):
+            one.unlink()
+        shell.launcher_left_closed()
+        left_the_node("s-tacker")
+
+
 def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
     shell: Shell,
 ) -> None:
@@ -8659,6 +8928,7 @@ def test_a_cells_page_made_before_the_sessions_were_heard_goes_to_its_session(
                 did = followed(shell, verb, "GONE43")
                 assert did == {"done": False, "said": NOT_HEARD}, did
                 told_in_agents(shell, "its session isn't heard yet")
+                refusal_fits_the_foot(shell, "its session isn't heard yet")
                 shell.close_launcher()
             stepped_into_its_acts(shell, "Early Quest")
             since = shell.mark()
@@ -8742,6 +9012,139 @@ def test_an_asking_cells_return_before_its_session_is_heard_goes_to_it_and_into_
         (PRESENCE / "berthq.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-berthq")
+
+
+def starts_asked(act: str) -> bool:
+    """Ask the realm's node to stop, resume or list agents' starts, and say whether they're stopped.
+
+    As his own `mycelium starts` does, which the node answers for his login alone.
+    """
+    asked = subprocess.run(
+        [os.environ["MYCELIUM"], "--realm", REALM, "starts", act],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert asked.returncode == 0, f"the node refused to {act} starts: {asked.stderr}"
+    stood = json.loads(asked.stdout)["Ok"]["Starts"]["stopped"]
+    assert isinstance(stood, bool), asked.stdout
+    return stood
+
+
+def on_healths(shell: Shell, name: str) -> None:
+    """Open Agents, step into Health and rest on the check named."""
+    in_agents(shell)
+    shell.down_to("Health")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Health"] and name in shown["rows"]
+    )
+    shell.down_to(name)
+
+
+# A change whose link is known, landed by a cell of the case's own: none the paused session
+# landed names a link, so none of those offers Open the Change.
+LINKED = "A Landing Opens Its Change"
+LINK = "https://example.org/core.nix/pull/2150"
+
+
+def into_landing(shell: Shell, name: str, act: str) -> None:
+    """Open Agents, step into Landed and into the landing named, and rest on one of its acts.
+
+    Return on a landing does its first act, so its acts are stepped into from normal.
+    """
+    opened(shell)
+    shell.down_to("Landed")
+    shell.step_in()
+    shell.launcher_until(lambda shown: name in shown["rows"])
+    shell.down_to(name)
+    shell.normal()
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Landed", name] and act in shown["rows"]
+    )
+    shell.down_to(act)
+
+
+def test_a_landings_open_the_change_opens_its_link_and_no_go_to_is_offered_with_no_window(
+    shell: Shell,
+) -> None:
+    """A landing's own step holds Open the Change, which opens its link, and no dead Go To.
+
+    Landed stayed the shell's own through the switch, its landings the daemon's records, and
+    its acts were pressed on no real launcher: Open the Change asks for the landing's link
+    to be opened, which the check's stand-in for xdg-open writes down. Go To the Session is
+    offered only where the cell that landed it has a window to go to (Agents.qml's
+    windowedOf), so a press never does nothing; the sandbox gives a laid cell none, so the
+    step holds no such row here, and that act pressed is held by no check yet.
+    """
+    landing = {
+        "at": (LANDED - timedelta(minutes=10)).isoformat(),
+        "ref": "core.nix#2150",
+        "what": LINKED,
+        "url": LINK,
+    }
+    lay("MOORED", "Mooring Quest", {"state": "listening", "busy": False, "landings": [landing]})
+    try:
+        before = opened_before()
+        into_landing(shell, LINKED, "Open the Change")
+        acts = shell.showing()["rows"]
+        assert acts[:1] == ["Open the Change"], (
+            f"a landing with a link doesn't lead with it: {acts}"
+        )
+        assert "Go To the Session" not in acts, (
+            f"Go To the Session is offered for a cell with no window to go to: {acts}"
+        )
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        asked = opened_since(before)
+        assert asked == [LINK], f"Open the Change asked for another link than its own: {asked}"
+    finally:
+        (PRESENCE / "moored.json").unlink(missing_ok=True)
+        shell.launcher_left_closed()
+        left_the_node("s-moored")
+
+
+def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
+    shell: Shell,
+) -> None:
+    """Let Them Start, pressed under Health's Starts, asks the daemon to lift his stop.
+
+    Starts Stopped stood at the old top and Return on it let them start; the places took the
+    top over, so it stands under Health's Starts for as long as starts are stopped, and a
+    stop could otherwise be lifted from no row (the seam's Where Today's Acts Go). His stop
+    is put on the real node as his own command does, Health's Starts says so, the step into
+    it lands on the one row, and his Return there asks the daemon. The daemon lifts a stop
+    only for the shell's own process in the shell's own unit (asker.rs), and the sandbox
+    runs the shell under no unit, so here it refuses: the row is taken back, saying only
+    that it couldn't, the daemon's journal says why, and the stop stands. That a proved
+    shell's ask lifts it is held where a machine runs the shell as its unit, in the
+    reopens-under-orchestrators desktop test.
+    """
+    assert starts_asked("stop"), "the node took his stop and says starts aren't stopped"
+    try:
+        on_healths(shell, "Starts")
+        # The daemon asks the node how starts stand every few seconds.
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "stopped")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == ["agents", "Health", "Starts"]
+                and (shown["selected"] or {}).get("name") == "Starts Stopped"
+            )
+        )
+        lifts = cast("Json", shell.showing()["selected"])
+        assert lifts["verb"] == "start", f"Return on Starts Stopped isn't Let Them Start: {lifts}"
+        assert lifts["told"][:1] == ["\u21b5 start"], lifts
+        since = shell.mark()
+        pressed_in_normal(shell)
+        shell.reported("becoming ", bool, since)
+        shell.reported("not become row:health:starts:stopped", bool, since)
+        assert starts_asked("list"), "an ask the daemon refused lifted his stop all the same"
+    finally:
+        starts_asked("resume")
+        shell.launcher_left_closed()
 
 
 def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:

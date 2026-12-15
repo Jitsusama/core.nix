@@ -29,6 +29,7 @@ mod cells;
 pub mod cited;
 mod crowded;
 pub mod heavy;
+pub mod listed;
 pub mod load;
 pub mod locked;
 mod misses;
@@ -47,6 +48,7 @@ pub mod unresolved;
 pub mod way_out;
 pub mod wear;
 pub mod wifi;
+pub mod written;
 
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};

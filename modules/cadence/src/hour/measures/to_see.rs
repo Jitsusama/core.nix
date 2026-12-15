@@ -48,6 +48,9 @@
 //! change's own writer about it, and writers who name a change
 //! `core #N` weren't found at all. So a landing its merger says
 //! something of, and names no writer for, still counts as the merger's.
+//! Who is asked of a change is read apart ([`writers`]): there a
+//! session that merges for others is known by saying so of one change,
+//! and another it merged and named no writer of is nobody's.
 //!
 //! A machine passing on a line said on another opens it with where it
 //! was said, in brackets, which is no part of the line (`own_words`): of
@@ -88,6 +91,7 @@ pub mod known;
 pub mod named;
 pub mod pieces;
 mod words;
+pub mod writers;
 
 use named::Named;
 use pieces::{Known, Row, rows};
@@ -96,7 +100,7 @@ use words::gave;
 use super::causes::repo_named;
 use super::{Class, Measure, count, unread};
 use crate::hour::owing::address;
-use crate::mesh::{Mesh, stamped_at};
+use crate::mesh::{Mesh, Message, stamped_at};
 
 /// The measure's key.
 pub const KEY: &str = "landings-nothing-to-see";
@@ -114,9 +118,10 @@ pub const IN_A_ROW: usize = 2;
 /// How far back a landing counts, in seconds: a day.
 pub const SINCE: i64 = 86_400;
 
-/// How far back notes are read, in seconds: a day further than a landing
-/// counts. The mesh holds tens of thousands of messages a day and every
-/// one is opened, so no further.
+/// How far back notes are read for the day's landings, in seconds: a day
+/// further than a landing counts. The mesh holds tens of thousands of
+/// messages a day and every one is opened, so no further; who wrote a
+/// change is asked of older ones, and read further ([`writers::read`]).
 const READ: i64 = 2 * SINCE;
 
 /// How far past now, in seconds, a message's stamp may stand and still be
@@ -265,6 +270,9 @@ struct Lines {
     merged: Option<String>,
     /// Whose a line of a session that landed it says it was.
     whose: Option<String>,
+    /// Who, of those that landed it, said in their own words that it
+    /// was another's than theirs.
+    given_by: Vec<String>,
     gave: Gave,
     /// Who landed it: the senders of the notes that did, who alone may
     /// say in passing whose it was and what it gave him.
@@ -277,6 +285,7 @@ impl Lines {
             at,
             merged: None,
             whose: None,
+            given_by: Vec::new(),
             gave: Gave::Unsaid,
             landed_by: Vec::new(),
         }
@@ -293,14 +302,10 @@ fn the_same(change: &str) -> String {
         .unwrap_or_else(|| change.to_owned())
 }
 
-/// The changes landed at `since_ms` or later, each once, oldest first,
-/// from the mesh's `notes` in whatever order they come. A change landed
-/// when the first note to land it was sent. It is the session's that the
-/// first line heard of it in a session's own words names, else the one
-/// the mesh says merged it. It gave him what the first of its lines to
-/// say something says, and where none does that is kept as unsaid.
-#[must_use]
-pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) -> Vec<Landing> {
+/// What the lines of each change landed say between them, by the
+/// change, from the mesh's `notes` in whatever order they come. A change
+/// landed when the first note to land it was sent.
+fn heard<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> BTreeMap<String, Lines> {
     let mut notes: Vec<Note<'a>> = notes.into_iter().collect();
     notes.sort_by(|a, b| (a.at, a.from, a.text).cmp(&(b.at, b.from, b.text)));
     let mut read: BTreeMap<String, Lines> = BTreeMap::new();
@@ -315,7 +320,13 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
         for one in each {
             let change = the_same(one.change);
             let lands = if signed {
-                one.opens && one.by == note.from
+                // The first signed note of a change is its merger's.
+                // A later one from another session lands nothing and
+                // joins no one to its landers: by it any session
+                // could then say whose the change was (round 000522,
+                // F16).
+                let merger = read.get(&change).and_then(|kept| kept.merged.as_deref());
+                one.opens && one.by == note.from && merger.is_none_or(|by| by == note.from)
             } else {
                 // A session's own note lands what isn't landed yet, by a
                 // line that says what it gave him: a recap says neither.
@@ -339,11 +350,25 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 kept.merged.get_or_insert_with(|| one.by.to_owned());
             } else {
                 kept.whose.get_or_insert_with(|| one.by.to_owned());
+                if one.by != note.from {
+                    kept.given_by.push(note.from.to_owned());
+                }
             }
             kept.gave.hear(one.gave);
         }
     }
-    let mut landings: Vec<Landing> = read
+    read
+}
+
+/// The changes landed at `since_ms` or later, each once, oldest first,
+/// from the mesh's `notes` in whatever order they come. A change landed
+/// when the first note to land it was sent. It is the session's that the
+/// first line heard of it in a session's own words names, else the one
+/// the mesh says merged it. It gave him what the first of its lines to
+/// say something says, and where none does that is kept as unsaid.
+#[must_use]
+pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) -> Vec<Landing> {
+    let mut landings: Vec<Landing> = heard(notes)
         .into_iter()
         .filter(|(_, lines)| lines.at >= since_ms)
         .filter_map(|(change, lines)| {
@@ -368,16 +393,29 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
 /// When the mesh's messages can't be listed or one can't be read, said
 /// why, so a mesh unread is never a day with no landings.
 pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
-    let speaks = |m: &crate::mesh::Message| m.text.contains(" landed ");
-    let (sent, _) = mesh.sent_as_named((now - READ) * 1000, (now + AHEAD) * 1000, speaks)?;
-    let notes = sent.iter().filter_map(|m| {
+    let sent = sent_back(mesh, now, SINCE)?;
+    Ok(landings(as_notes(&sent), (now - SINCE) * 1000))
+}
+
+/// The mesh's messages that speak of a landing, sent in the `back`
+/// seconds before `now` or the day before those.
+fn sent_back(mesh: &Mesh, now: i64, back: i64) -> Result<Vec<Message>, String> {
+    let speaks = |m: &Message| m.text.contains(" landed ");
+    let from = (now - back - SINCE) * 1000;
+    let (sent, _) = mesh.sent_as_named(from, (now + AHEAD) * 1000, speaks)?;
+    Ok(sent)
+}
+
+/// Each of `sent` as a note, but one whose id doesn't say when it was
+/// sent.
+fn as_notes(sent: &[Message]) -> impl Iterator<Item = Note<'_>> {
+    sent.iter().filter_map(|m| {
         Some(Note {
             at: stamped_at(&m.id)?,
             from: &m.from,
             text: &m.text,
         })
-    });
-    Ok(landings(notes, (now - SINCE) * 1000))
+    })
 }
 
 /// Some of what one session landed, newest first: its run since the last

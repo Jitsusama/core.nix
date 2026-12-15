@@ -404,12 +404,13 @@ impl SyncedWrite {
     }
 }
 
-impl Probe for SyncedWrite {
-    fn sync(&mut self) -> Option<Duration> {
+impl SyncedWrite {
+    /// How long one small synced write took.
+    pub fn sync(&mut self) -> std::io::Result<Duration> {
         use std::os::unix::fs::FileExt;
         let began = std::time::Instant::now();
-        self.0.write_all_at(&PAGE, 0).ok()?;
-        self.0.sync_data().ok()?;
-        Some(began.elapsed())
+        self.0.write_all_at(&PAGE, 0)?;
+        self.0.sync_data()?;
+        Ok(began.elapsed())
     }
 }

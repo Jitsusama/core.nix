@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, met_of};
+use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, Uncounted, met_of};
 use crate::history::History;
 use crate::rent::{Renting, Sample, Short, UNSEEN};
-use crate::time::{Zone, hour_of, rfc3339};
+use crate::time::{Zone, rfc3339};
 
 /// Why no last sample speaks of `now`: none is `kept`, or the one kept
 /// is stamped `ahead` of the clock, or it doesn't read. One ahead is
@@ -57,12 +57,15 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
 /// (`place.rs`) are one under the watch's table, whose hour is never
 /// null; a table of another shape, left by other hands, may part them
 /// (round 000440, F11). What the last sample's rate is `short` of is
-/// handed in too, the one answer rent's own key is said by.
+/// handed in too, the one answer rent's own key is said by, and so
+/// are the minutes `uncounted`, which rent's key and its figures'
+/// floors are said by: asked again here, a note could say a day short
+/// that its figure said whole.
 pub(super) fn notes(
     history: &History,
     renting: &Renting,
     (last, ahead, hours): (Option<&(f64, Sample)>, Option<f64>, bool),
-    short: &Short,
+    (short, uncounted): (&Short, Option<Uncounted>),
     zone: &Zone,
     now: f64,
 ) -> Vec<String> {
@@ -95,26 +98,35 @@ pub(super) fn notes(
         return notes;
     };
     let seen = *seen;
-    if now - seen > UNSEEN {
+    let stale = now - seen > UNSEEN;
+    if stale {
         notes.push(format!(
             "The machines were last listed at {}, so what they cost an hour now isn't said.",
             zone.clock(seen, now)
         ));
     }
-    let today = zone.day_start(zone.day(now));
-    let seconds: f64 = history
-        .db
-        .query_row(
-            "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
-            [hour_of(today)],
-            |row| row.get(0),
-        )
-        .unwrap_or(0.0);
-    let unseen = ((seen.min(now) - today - seconds) / 60.0).round();
-    if unseen >= 1.0 {
+    // The minutes are counted up to the last listing while it speaks
+    // of now, and up to now once it doesn't, and say which.
+    let upto = if stale { "now" } else { "the last listing" };
+    let unseen = uncounted.unwrap_or(Uncounted { today: 0, month: 0 });
+    if unseen.today >= 1 {
         notes.push(format!(
-            "Of today up to the last listing, {unseen} minutes lay between no two samples \
-             and count nothing."
+            "Of today up to {upto}, {} minutes lay between no two samples and count nothing.",
+            unseen.today
+        ));
+    }
+    // The month's are said where they are more than the day's, which
+    // the line above has said, and in hours once minutes are no
+    // figure to read.
+    if unseen.month >= 1 && unseen.month > unseen.today {
+        let span = if unseen.month < 90 {
+            format!("{} minutes", unseen.month)
+        } else {
+            // The nearest hour, a half going up.
+            format!("{} hours", (unseen.month + 30) / 60)
+        };
+        notes.push(format!(
+            "Of this month up to {upto}, {span} lay between no two samples and count nothing."
         ));
     }
     if !short.unpriced.is_empty() {

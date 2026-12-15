@@ -108,11 +108,14 @@ pub fn failing_elsewhere(answer: &str, this: &str) -> Vec<Failing> {
 /// or one of a machine that is off.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Crowded {
+    /// Its name as its row says it; empty where it says none that
+    /// reads, which is no other row's machine.
     pub machine: String,
     /// What it's over, as its node says: `cpu`, `memory`, `io`.
     pub over: Vec<String>,
     /// The machines of its realm over nothing that take builds or VM
-    /// tests, but one that is off, which is no room.
+    /// tests, but one that is off, which is no room; one whose row
+    /// says no name that reads by an empty name (round 000513, F1).
     pub roomy: Vec<String>,
     /// How many programs its node says it holds running; none where it
     /// doesn't say so as a whole number, as a node from before `holds`
@@ -140,9 +143,9 @@ pub struct Crowded {
     /// When its way in last said its machine stopped, in seconds since
     /// the epoch, as its stop's record says it (`stopped.said`,
     /// mycelium's `facts::Stopped`); none where it says none as a
-    /// whole number past the epoch, and such a stop stands: the
-    /// epoch is how `mycelium machines` prints a stop said with no
-    /// time, which may be a moment old. A link known to have
+    /// whole number past the epoch: the epoch is how `mycelium
+    /// machines` prints a stop said with no time, which may be a
+    /// moment old. A link known to have
     /// carried the machine well after this carried one that ran after
     /// the stop was last said (the crowded measure's bound). A stop that
     /// says none is handed on as every stop is: how it stands beside
@@ -282,7 +285,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
         .iter()
         .filter(|m| m["room"]["over"].is_array() && words(&m["room"]["over"]).is_empty())
         .filter(|m| takes(&m["room"]) && !not_of_now(m).0)
-        .filter_map(|m| m["name"].as_str().map(str::to_owned))
+        .map(|m| m["name"].as_str().unwrap_or_default().to_owned())
         .collect();
     Some(
         machines
@@ -789,5 +792,7 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod room_tests;
 #[cfg(test)]
 mod stop_tests;

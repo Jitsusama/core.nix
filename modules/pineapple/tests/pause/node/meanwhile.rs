@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::Duration;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed, PassedOver};
 use pineapple::pause::{self, Plan, Runs};
 use serde_json::json;
 
@@ -226,9 +226,9 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
             1,
             Some(
                 "couldn't note how it took the stop, so it stays named as asked, which \
-                 a resume undoes, and is asked again: the pause's folder is held by another"
+                 a resume undoes: the pause's folder is held by another"
             ),
-            true,
+            Landed::Now,
             1,
             Some(true),
             vec!["mac".to_owned()],
@@ -625,7 +625,7 @@ fn a_lock_that_shuts_over_a_stop_taken_away_while_a_machine_is_asked_is_told_of_
 }
 
 #[test]
-fn a_lock_that_cant_be_opened_is_told_once_a_look_however_many_machines_are_owed() {
+fn a_lock_that_cant_be_opened_is_told_of_each_machine_owed_and_none_is_asked() {
     let state = scratch("node-meanwhile-shut");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare", "odd"]);
@@ -638,14 +638,14 @@ fn a_lock_that_cant_be_opened_is_told_once_a_look_however_many_machines_are_owed
 
     assert_eq!(
         (
-            gives.len(),
-            gives[0].machine.as_str(),
+            gives.iter().map(|one| one.machine.as_str()).collect(),
             soon,
             (runs_on(&here, "bare"), runs_on(&here, "odd")),
         ),
-        (1, "bare", vec![], (0, 0)),
-        "a lock no machine's ask can open is told once, of the first machine \
-         owed, and each waits the minute: {gives:?}"
+        (vec!["bare", "odd"], vec![], (0, 0)),
+        "a lock no machine's ask can open is told of each machine owed, since a \
+         line names one machine and says nothing of the rest, and each waits the \
+         minute: {gives:?}"
     );
     fs::remove_file(&lock).expect("the lock that names itself");
 

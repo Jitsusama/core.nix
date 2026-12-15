@@ -8,6 +8,20 @@
 use super::{Journal, Weight, kept};
 use crate::door;
 
+mod said;
+
+/// The process `by` as an entry says it: by what it is called and
+/// its number, by its number alone once it has gone, and as one
+/// the door didn't name where the socket said none.
+fn who(by: Option<u32>) -> String {
+    let name = by.and_then(door::called).unwrap_or_default();
+    match by {
+        Some(pid) if name.is_empty() => format!("process {pid}"),
+        Some(pid) => format!("{} ({pid})", kept(&name)),
+        None => "a process the door didn't name".to_owned(),
+    }
+}
+
 impl Journal {
     /// Says that the cell at `address` was asked for at the door by
     /// the process `by`, where the socket said which, and why it
@@ -15,6 +29,15 @@ impl Journal {
     pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&str>) {
         let came = refused.map_or(("shown", None), |why| ("refused", Some(why)));
         self.asked(Some(address), by, came);
+    }
+
+    /// Says that the cell at `address` was asked for at the door by
+    /// the process `by` and isn't shown yet: its window has begun
+    /// to open it, for this ask or before it, as its socket tells
+    /// the caller.
+    pub fn opening(&self, address: &str, by: Option<u32>) {
+        let why = "its window has begun to open it";
+        self.asked(Some(address), by, ("opening", Some(why)));
     }
 
     /// Says that the process `by` asked for a show that named no
@@ -36,15 +59,10 @@ impl Journal {
     /// The entry of an ask from outside: what `came` of it in one
     /// word a program reads, and why where it wasn't shown; of no
     /// cell where it named no `address`.
-    fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
+    pub(super) fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
         let address = address.map(kept);
         let cell = address.as_deref().unwrap_or("no cell");
-        let name = by.and_then(door::called).unwrap_or_default();
-        let who = match by {
-            Some(pid) if name.is_empty() => format!("process {pid}"),
-            Some(pid) => format!("{} ({pid})", kept(&name)),
-            None => "a process the door didn't name".to_owned(),
-        };
+        let who = who(by);
         let (came, why) = came;
         let why = why.map_or_else(String::new, |why| format!(": {came}, {}", kept(why)));
         let message = format!("asked from outside by {who} to show {cell}{why}");
@@ -92,6 +110,14 @@ mod tests {
         for field in [by.as_str(), "PORTAL_ASKED_CAME=refused\n"] {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
+        // One it began to open isn't shown yet, and is said so.
+        journal.opening("MIRROR", None);
+        let entry = next(&heard).expect("an entry for a cell opening");
+        let opening = "MESSAGE=asked from outside by a process the door didn't name to show \
+            MIRROR: opening, its window has begun to open it\n";
+        assert!(entry.starts_with(opening), "what it says: {entry}");
+        let came = "PORTAL_ASKED_CAME=opening\n";
+        assert!(entry.contains(came), "{came:?} unsaid: {entry}");
         // One heard too late refused nothing: its caller was told
         // the window didn't answer, and the journal says the same.
         journal.unanswered("MIRROR", None, "its window heard too late to answer");

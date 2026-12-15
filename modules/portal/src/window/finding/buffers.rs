@@ -80,6 +80,10 @@ fn figure(said: &str) -> Option<u32> {
     figures.then(|| said.parse().unwrap_or(u32::MAX))
 }
 
+/// What the line says Escape does as a cell opens: it leaves the
+/// open, whichever cell the window is left on.
+pub(super) const ESC: &str = "Esc leaves it";
+
 impl<Out: Write> Window<Out> {
     /// Does what a key or a command asked of the buffers, or of the
     /// cells a buffer is made from.
@@ -666,8 +670,14 @@ impl<Out: Write> Window<Out> {
     /// shown before it, or else the first of the others, and never
     /// one whose join ended by itself under this window.
     pub(super) fn other_buffer(&self) -> Option<Cell> {
+        self.buffer_past(&[])
+    }
+
+    /// That buffer, leaving out each of `shut`.
+    fn buffer_past(&self, shut: &[String]) -> Option<Cell> {
         let lapsed = |cell: &Cell| self.rejoins.fell(&cell.address).is_some();
-        let other = |cell: &Cell| cell.address != self.cell.address && !lapsed(cell);
+        let open = |cell: &Cell| !lapsed(cell) && !shut.contains(&cell.address);
+        let other = |cell: &Cell| cell.address != self.cell.address && open(cell);
         let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
         let before = self.before.as_ref().filter(listed);
         let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
@@ -702,9 +712,73 @@ impl<Out: Write> Window<Out> {
         // No bare portal opens on a session that is no more.
         self.where_he_was.forget(&address);
         self.rejoins.lapses(address, fell);
-        self.gone = Some((went, says));
+        self.gone = Some((went, says, Vec::new()));
         self.ask_to_open(other, By::Back);
         None
+    }
+
+    /// Turns the window on to its next buffer where the cell at
+    /// `address`, which it was opening in place of a session that
+    /// ended, couldn't be joined: the buffer of the turn itself, or
+    /// a cell an ask from outside named in that turn, whether its
+    /// node had nothing to join it by or its join couldn't start.
+    /// One that couldn't be opened since that session ended is
+    /// turned to no more, each other is asked for whatever its node
+    /// said of it before, and with none left the window ends as its
+    /// join did. The line keeps `said`, what it said of the one that
+    /// couldn't: the first part, then what it opens and what Escape
+    /// does, then why, so a narrow line sheds the why first and the
+    /// journal and `:messages`, which keep a note as drawn, hold it.
+    /// One ask for a cell with nothing to join closed a window and
+    /// its buffers (read in the source, 2026-12-15).
+    pub(super) fn turns_on(&mut self, address: &str, said: &[&str]) {
+        let Some((_, _, refused)) = &mut self.gone else {
+            return;
+        };
+        refused.push(address.to_owned());
+        let refused = refused.clone();
+        let Some(next) = self.buffer_past(&refused) else {
+            return;
+        };
+        let opening = format!("opening {}", cut(&next.name, NAMED));
+        self.ask_to_open(next, By::Back);
+        if self.opening.is_some() {
+            let cant = said.first().copied().unwrap_or_default();
+            let why = said.get(1..).unwrap_or_default();
+            let turned = [cant, opening.as_str(), ESC];
+            self.modes.stand(&[&turned[..], why].concat());
+        }
+    }
+
+    /// Whether the cell shown is one whose session ended under
+    /// this window, which he left it on by Escape or which it
+    /// turns from still. Such a cell is not where he was, and no
+    /// newer portal is begun on it: either would join nothing.
+    pub(in crate::window) fn rests_on_an_end(&self) -> bool {
+        self.rejoins.fell(&self.cell.address).is_some()
+    }
+
+    /// Leaves a turn from a session that ended, as Escape does
+    /// while the buffer turned to opens: the open is called off
+    /// and a turn held for its node is asked for no more. The
+    /// window stays on the cell whose session ended with the keys
+    /// its own, as his editor keeps a terminal's buffer whose job
+    /// ended, and the line says which ended, as it would have over
+    /// the buffer turned to. Whether a turn was left: with none
+    /// under way the key is none of this. Escape there closed the
+    /// window with every buffer it held, where it closes nothing
+    /// else of his. The join's cut is told the shell no more, as
+    /// after a turn that completes: the line says the end.
+    pub(super) fn leaves_the_turn(&mut self) -> bool {
+        let Some((_, says, _)) = self.gone.take() else {
+            return false;
+        };
+        (self.opening, self.cut) = (None, None);
+        self.rejoins.lets_go();
+        self.buffers.unwants();
+        let says: Vec<&str> = says.iter().map(String::as_str).collect();
+        self.modes.stand(&says);
+        true
     }
 
     /// Says a note on the line and leaves the keys whose they are.

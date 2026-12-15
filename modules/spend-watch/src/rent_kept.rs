@@ -10,7 +10,7 @@ use crate::history::{History, sql};
 use crate::money::{dollars, maybe_about};
 use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
-use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
+use crate::time::{Zone, hour_of, hour_start, minute_of, parse, rfc3339};
 use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
@@ -130,6 +130,15 @@ pub struct Rent {
     /// Since the month's first day, or the first sample where that's
     /// later.
     pub month: f64,
+    /// How much of today and of this month no figure holds: up to
+    /// the last sample while it is within the hour, and up to now
+    /// once it isn't. None where no last sample is kept, or the one
+    /// kept is stamped ahead of the clock, and left out then and of
+    /// rent unread: a nought there would say a day counted whole.
+    /// Written as noughts where all was counted, so a reader tells
+    /// that from a build that never asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Uncounted>,
     /// Each of the last twenty clock hours, oldest first, this hour
     /// last; none where rent is unread.
     pub hours: Vec<f64>,
@@ -146,7 +155,25 @@ pub struct Rent {
     pub notes: Vec<String>,
 }
 
-/// Rent's figures as a person reads them, none where there's none.
+/// The minutes of today and of this month, each from its start, that
+/// lie between no two samples counted: before the first sample,
+/// between two over an hour apart, and after a last sample over an
+/// hour old, up to now. A span over an hour counts nothing whatever
+/// sample comes after it, so those last are as sure as the others;
+/// the minutes after a sample within the hour aren't, and are left
+/// to the next. Whole minutes, written without a fraction, and never
+/// under nought.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Uncounted {
+    pub today: i64,
+    pub month: i64,
+}
+
+/// Rent's figures as a person reads them, none where there's none. The
+/// day's and the month's end in `+`, a floor, where minutes of theirs
+/// are [`Uncounted`] or no sample within the hour speaks of now: the
+/// figure is then short of what those minutes cost, which nothing
+/// here knows (15 December: «about $450» over 343 minutes left out).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Said {
     pub rate: String,
@@ -230,6 +257,7 @@ fn none_read(notes: Vec<String>) -> Rent {
         unpriced: None,
         today: 0.0,
         month: 0.0,
+        uncounted: None,
         hours: Vec::new(),
         machines: BTreeMap::new(),
         loose: 0.0,
@@ -561,24 +589,50 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             maybe_about(dollars(spent), true)
         }
     };
+    // Up to the last list while it speaks of now, and up to now once
+    // it doesn't: counted no further than a list hours old, the key
+    // said noughts for as long as the sampler stayed down (round
+    // 000529, F26, F21, F12).
+    let upto = |seen: f64| {
+        if now - seen > UNSEEN {
+            now
+        } else {
+            seen.min(now)
+        }
+    };
+    let upto = last.as_ref().map(|(seen, _)| upto(*seen));
+    let uncounted = upto.map(|upto| uncounted(history, zone, upto, now));
+    let uncounted = uncounted.transpose()?;
+    // A figure is whole only where a list within the hour speaks of
+    // now and every minute of its span up to that list was counted.
+    let floor = |spent: f64, minutes: Option<i64>| {
+        let said = about(spent);
+        let whole = listed.is_some() && minutes == Some(0);
+        if said.is_empty() || whole {
+            said
+        } else {
+            format!("{said}+")
+        }
+    };
     let said = Said {
         rate: rate
             .map(about)
             .filter(|said| !said.is_empty())
             .map(|said| format!("{said} an hour"))
             .unwrap_or_default(),
-        today: about(spent_today),
-        month: about(spent_month),
+        today: floor(spent_today, uncounted.map(|minutes| minutes.today)),
+        month: floor(spent_month, uncounted.map(|minutes| minutes.month)),
     };
     let hours = first.is_some();
     let of_now = (last.as_ref(), ahead, hours);
-    let notes = notes::notes(history, renting, of_now, &short, zone, now);
+    let notes = notes::notes(history, renting, of_now, (&short, uncounted), zone, now);
     Ok(Rent {
         unread: false,
         rate,
         unpriced: Some(short.any()),
         today: spent_today,
         month: spent_month,
+        uncounted,
         hours: by_hour,
         machines,
         loose,
@@ -592,6 +646,33 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         said,
         notes,
     })
+}
+
+/// The minutes of today and of this month, up to `upto`, that the
+/// hours kept hold no second of.
+fn uncounted(history: &History, zone: &Zone, upto: f64, now: f64) -> Result<Uncounted, String> {
+    let since = |start: f64| -> Result<i64, String> {
+        let seconds: f64 = history
+            .db
+            .query_row(
+                "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
+                [hour_of(start)],
+                |row| row.get(0),
+            )
+            .map_err(sql)?;
+        Ok(whole_minutes(upto - start - seconds))
+    };
+    Ok(Uncounted {
+        today: since(zone.day_start(zone.day(now)))?,
+        month: since(zone.day_start(Period::ThisMonth.days(zone, now).0))?,
+    })
+}
+
+/// Seconds as whole minutes, the nearest, a half going up, and none
+/// where they're under nought: the minute that half a minute later
+/// falls in, which [`minute_of`] floors to.
+fn whole_minutes(seconds: f64) -> i64 {
+    minute_of(seconds + 30.0).max(0)
 }
 
 /// Each name's rent today and this month, the loose disks' under no
@@ -655,3 +736,7 @@ mod short_tests;
 #[cfg(test)]
 #[path = "rent_kept_unpriced_tests.rs"]
 mod unpriced_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_uncounted_tests.rs"]
+mod uncounted_tests;

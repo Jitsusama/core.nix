@@ -7,8 +7,8 @@
 //! (`machine/<name>/networks`, `machine/<name>/machines`) and the page
 //! itself stays small.
 //!
-//! A figure with no source yet says "…" and holds its place: traffic,
-//! what holds its disk, the agents' slice of a machine other than this
+//! A figure with no source yet says "…" and holds its place: what
+//! holds its disk, the agents' slice of a machine other than this
 //! one, and the rent of a lent machine spend-watch doesn't list. Rent
 //! (rent.rs) stands under AI Spend: what it costs an hour, as its row
 //! in Machines says it, today and this month, since when it is rented
@@ -26,9 +26,11 @@ use crate::networks_place;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
 use crate::rent::{self, Rented};
+use crate::spend_spans;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, SpendSeen, Survey, share};
+use crate::traffic;
 
 /// The commit a machine runs, as short as a person reads one.
 const SHORT_COMMIT: usize = 7;
@@ -42,6 +44,8 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let page = Page::of(survey, name)?;
     let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
     rows.extend(page.rented());
+    let seen = survey.spend_seen;
+    rows.extend(spend_spans::rows(survey, &page.place, &page.cells, seen));
     rows.extend(page.spent());
     rows.extend(page.footprint());
     rows.extend(page.health());
@@ -251,9 +255,9 @@ impl<'s, 'a> Page<'s, 'a> {
             // unread. With no day to say the part is unread, and its
             // mark is kept as any part's is.
             let runs = rent::node_runs(self.survey, self.machine);
-            let today = rent::about(rent.today)
+            let today = rent::at_least_about(rent.today, self.short("today"))
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
-            let lone = today.is_none() && rent.unsaid();
+            let lone = today.is_none();
             let keep = if rent.marked(runs) && !lone { 0 } else { 3 };
             let rate = rent.an_hour(spoken, runs).map(|rate| kept(rate, keep));
             rate.into_iter().chain(today)
@@ -269,6 +273,13 @@ impl<'s, 'a> Page<'s, 'a> {
             return vec![kept(spoken.unread(), 3)];
         }
         said
+    }
+
+    /// Whether rent counted `span` short of some of its minutes, so
+    /// what this machine cost over it is said as a floor.
+    fn short(&self, span: &str) -> bool {
+        let rent = self.survey.rent.as_ref();
+        rent.is_some_and(|rent| rent.short(span))
     }
 
     /// Rent's figures under AI Spend, each where spend-watch says it:
@@ -295,14 +306,21 @@ impl<'s, 'a> Page<'s, 'a> {
         let figures = [
             figure("rent", rent.an_hour(spoken, runs)),
             // Why its rate wears a plus, where spend-watch marks it and
-            // the rate is said: one withheld wears none to explain.
+            // the rate is said, or is too small to say, where the note
+            // is all that says why: one withheld wears none to explain.
             figure(
                 "rent-note",
-                (rent.unpriced && !rent.marked(runs))
+                (rent.unpriced && !rent.withheld(runs))
                     .then(|| spoken.word("agents:spend:rent/short")),
             ),
-            figure("rent-today", rent::about(rent.today)),
-            figure("rent-month", rent::about(rent.month)),
+            figure(
+                "rent-today",
+                rent::at_least_about(rent.today, self.short("today")),
+            ),
+            figure(
+                "rent-month",
+                rent::at_least_about(rent.month, self.short("month")),
+            ),
             since,
             self.made_for(rent.made_for, &name("made-for")),
         ];
@@ -429,6 +447,7 @@ impl<'s, 'a> Page<'s, 'a> {
                 )
             });
         let heavy = survey::in_hand(machine).map_or_else(unread, |hand| heavy(spoken, hand));
+        let traffic = traffic::said(spoken, traffic::a_day(machine));
         for (limit, value) in pressures(spoken, machine) {
             let (id, fact) = (
                 format!("pressure:{limit}"),
@@ -438,7 +457,7 @@ impl<'s, 'a> Page<'s, 'a> {
         }
         let rest = [
             ("slice", "slice", slice),
-            ("traffic", "traffic", unread()),
+            ("traffic", "traffic", traffic),
             ("queue", "queue", heavy),
             ("holds", "holds-disk", unread()),
         ];
@@ -695,7 +714,7 @@ mod tests {
         assert_eq!(
             row(&made, "footprint:traffic")["side"],
             json!([{"said": "\u{2026}"}]),
-            "a figure with no source yet holds its place"
+            "a machine that says no boot says no traffic and holds its place"
         );
     }
 
@@ -977,6 +996,70 @@ mod tests {
         );
     }
 
+    // B3QV1X, 15 December: most of it is known and some is not, so a
+    // floor, unless spend-watch says under a minute of the span went
+    // uncounted.
+    #[test]
+    fn rent_over_a_span_short_of_minutes_is_said_as_a_floor() {
+        let read = Read::new();
+        let said = |uncounted: Value| {
+            let mut spend = read.spend().clone();
+            spend["rent"]["uncounted"] = uncounted;
+            let survey = Survey {
+                rent: Rent::read(Some(&spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "heron").expect("heron is listed");
+            let under = |id: &str| row(&made, id)["side"][0]["said"].clone();
+            let part = row(&made, "spend")["side"][1]["said"].clone();
+            [under("spend:rent-today"), under("spend:rent-month"), part]
+        };
+        let bare = [
+            json!("about $41"),
+            json!("about $311"),
+            json!("about $41 today"),
+        ];
+        let floors = [
+            json!("about $41+"),
+            json!("about $311+"),
+            json!("about $41+ today"),
+        ];
+        for (why, uncounted) in [
+            ("a watch from before the key", Value::Null),
+            (
+                "minutes that are no count",
+                json!({"today": "0", "month": []}),
+            ),
+            ("a count that names neither span", json!(0)),
+        ] {
+            assert_eq!(said(uncounted), floors, "{why} says a floor of both");
+        }
+        for whole in [
+            json!({"today": 0, "month": 0}),
+            json!({"today": 0.9, "month": 0.0}),
+        ] {
+            assert_eq!(said(whole), bare, "under a minute uncounted is whole");
+        }
+        assert_eq!(
+            said(json!({"today": 1.0, "month": 0.0})),
+            [
+                json!("about $41+"),
+                json!("about $311"),
+                json!("about $41+ today")
+            ],
+            "a day short of a minute is a floor on its row and on the part, the month bare"
+        );
+        assert_eq!(
+            said(json!({"today": 0.0, "month": 4_000.0})),
+            [
+                json!("about $41"),
+                json!("about $311+"),
+                json!("about $41 today")
+            ],
+            "and a month short of any is a floor, the day bare"
+        );
+    }
+
     #[test]
     fn rent_of_under_half_a_cent_is_not_said() {
         let read = Read::new();
@@ -1012,13 +1095,84 @@ mod tests {
             json!({"said": "\u{2026}", "keep": 3}),
             "a lent machine listed at nothing sayable is unread, never none"
         );
+        let said = |made: &Made| -> Vec<(String, Value)> {
+            let said = |(id, row): (&str, &Value)| (id.to_owned(), row["side"][0]["said"].clone());
+            rent_rows(made).into_iter().map(said).collect()
+        };
+        let unread = ("rent".to_owned(), json!("\u{2026}"));
+        let made_for = ("made-for".to_owned(), json!("Tide Tables"));
         assert_eq!(
-            rent_rows(&made)
-                .iter()
-                .map(|(id, row)| (*id, row["side"][0]["said"].clone()))
-                .collect::<Vec<_>>()[..1],
-            [("rent", json!("\u{2026}"))],
-            "and under it its rate says unread, as its row in Machines does"
+            said(&made),
+            [unread.clone(), made_for.clone()],
+            "and under it its rate says unread, as its row in Machines does, beside \
+             whom it was made for alone"
+        );
+        // A shape the table doesn't price, its disks' rate too small to say.
+        spend["rent"]["machines"]["heron"]["rate"] = json!(0.003);
+        spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let note = ("rent-note".to_owned(), json!("some of it has no rate"));
+        assert_eq!(
+            said(&place(&survey, "heron").expect("heron is listed")),
+            [unread, note, made_for],
+            "a rate marked short and too small to say keeps its Note, all that says why"
+        );
+        // Stopped by rent's word and reached by the node: its rate is withheld.
+        spend["rent"]["machines"]["heron"] = json!({"rate": 2.05, "today": 0.0, "running": false});
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        assert_eq!(
+            row(&place(&survey, "heron").expect("heron is listed"), "spend")["side"][0],
+            json!({"said": "\u{2026}", "keep": 3}),
+            "a rate withheld with no day to say is the part unread, kept as any is"
+        );
+    }
+
+    /// Skiff is out of reach and stopped by rent's word, so no running
+    /// rate stands there and none is withheld.
+    #[test]
+    fn a_stopped_machines_small_rate_is_marked_only_where_it_is_short() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["skiff"]["rate"] = json!(0.004);
+        let page = |spend: &Value| -> (Vec<String>, Value) {
+            let survey = Survey {
+                rent: Rent::read(Some(spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "skiff").expect("skiff is listed");
+            let ids = rent_rows(&made).into_iter().map(|(id, _)| id.to_owned());
+            (ids.collect(), row(&made, "spend")["side"][0].clone())
+        };
+        let day = json!({"said": "about $0.96 today", "keep": 2});
+        assert_eq!(
+            page(&spend),
+            (
+                vec![
+                    "rent-today".to_owned(),
+                    "rent-month".to_owned(),
+                    "rented-since".to_owned()
+                ],
+                day
+            ),
+            "priced whole, a rate too small to say is not said, nor marked: its disks \
+             may cost that little"
+        );
+        spend["rent"]["machines"]["skiff"]["unpriced"] = json!(true);
+        let (ids, side) = page(&spend);
+        assert_eq!(
+            (ids[..2].to_vec(), side),
+            (
+                vec!["rent".to_owned(), "rent-note".to_owned()],
+                json!({"said": "\u{2026}", "keep": 0})
+            ),
+            "marked short, its floor too small to say is unread over the Note that \
+             says why, never a Note under no rate"
         );
     }
 
@@ -1047,6 +1201,11 @@ mod tests {
             row(&made, "spend")["side"],
             json!([{"said": "\u{2026}"}]),
             "none is a figure: with spend-watch unread the row says so, as the top's does"
+        );
+        assert_eq!(
+            row(&made, "spend:week")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "and so does each span under it"
         );
         let drawer = drawer(&unread, "harbour", "tide").expect("harbour has a drawer");
         let facts = drawer["drawer"]["facts"].as_array().expect("its facts");

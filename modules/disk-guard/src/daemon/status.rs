@@ -10,25 +10,29 @@ use crate::clock::Tick;
 use crate::journal::{Line, Ran};
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
-use crate::state;
-use crate::state::paths::shown;
+use crate::state::{self, paths::shown};
 use crate::units::{Size, float, whole};
 use serde::Serialize;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
 mod beaten;
 mod filesystem;
+mod out;
+mod run;
+#[cfg(test)]
+mod stepped;
 #[cfg(test)]
 mod weighed;
 
-pub(super) use beaten::Beaten;
+use beaten::Asked;
 pub use filesystem::FilesystemStatus;
+pub(super) use {beaten::Beaten, beaten::held_as_out, beaten::stepping, out::Asking, out::By};
 
 /// How often the status file is written when nothing in it has changed,
 /// so its heartbeat says the guard is alive.
@@ -251,17 +255,14 @@ pub fn news(written: &Status, status: &Status, now: f64) -> bool {
     steady != *written
 }
 
-/// A disk a beat is out measuring, which is held as out no longer
-/// where its measure unwinds: left so, no beat after measured it.
-/// An answer is taken by the beat itself, with the status held.
-struct Asked<'a>(&'a Mutex<Beaten>, &'a Path);
-
-impl Drop for Asked<'_> {
-    fn drop(&mut self) {
-        if std::thread::panicking() {
-            let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            beaten.returned(self.1);
-        }
+/// Makes one `beat` of the heartbeat's thread, which the thread
+/// outlives where the beat unwinds: nothing joins that thread, so
+/// ended by one measure that unwound it left a guard at work with no
+/// heartbeat, its status stamped through no long step after.
+pub(super) fn beat_on(beat: &mut (dyn FnMut() + Send)) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(beat)).is_err() {
+        let warns = crate::WARNING_LEVEL;
+        say!("{warns}disk-guard: a heartbeat unwound; the next is made all the same");
     }
 }
 
@@ -595,23 +596,26 @@ impl Guard {
 
     /// Says the guard is alive: the status last written, with a fresh
     /// heartbeat and each filesystem's free space as it is now, so the
-    /// desktop neither calls it silent nor shows stale room. A pass's
-    /// pacer calls it as it works, and `beat_always`'s thread every
-    /// `HEARTBEAT_EVERY`. Until this guard has written a status of its
+    /// desktop neither calls it silent nor shows stale room. For a
+    /// pass's pacer alone, which calls it on the step's own thread as
+    /// the pass works: a measure it is out on is the step's, and made
+    /// on any other thread it stopped the heartbeat's stamps for a
+    /// step that waited on nothing. The heartbeat's thread makes
+    /// [`Guard::beats`]. Until this guard has written a status of its
     /// own it stamps the one the last guard left, so a restart, whose
     /// first step can take minutes, never reads as a guard that stopped.
     pub fn beating(&self) -> Box<dyn FnMut() + Send> {
-        self.beating_by(Arc::clone(&self.measure), true)
+        self.beating_by(Arc::clone(&self.measure), By::Step)
     }
 
     /// The beat of `beating`, whose measures are made by `measure`:
     /// the heartbeat's thread keeps each disk's day from the same
-    /// measure its beat makes, and asks none a second time. A pass's
-    /// pacer's beat `steps`: it is made on the step's own thread.
+    /// measure its beat makes, and asks none a second time. Each is
+    /// held as out `by` whose thread makes the beat.
     pub(super) fn beating_by(
         &self,
         measure: crate::filesystem::Measure,
-        steps: bool,
+        by: By,
     ) -> Box<dyn FnMut() + Send> {
         let Some(path) = self.status_path.clone() else {
             return Box::new(|| {});
@@ -630,32 +634,35 @@ impl Guard {
             // hasn't answered is never said after its answer is.
             let asked = {
                 let mut beaten = held();
-                let (asked, unanswered) = beaten.asks(wall_now());
+                let (asked, unanswered) = beaten.asks(wall_now(), by);
                 for unanswered in unanswered {
                     say!("{unanswered}");
                 }
                 asked
             };
             for disk in &asked {
-                if !held().begins(disk, wall_now(), steps) {
+                if !held().begins(disk, wall_now(), by) {
                     continue;
                 }
-                let _unwound = Asked(&beaten, disk);
+                let _unwound = Asked(&beaten, disk, by);
                 let found = measure(disk);
                 let at = Moment::now(wall_now());
                 let mut beaten = held();
                 let judged = (&bands, home.as_deref());
-                if let Some(answered) = beaten.answered(disk, (&found, at), judged) {
+                if let Some(answered) = beaten.answered((disk, by), (&found, at), judged) {
                     say!("{answered}");
                 }
             }
             let (mut beaten, now) = (held(), wall_now());
-            // The step's own thread out on a measure clears nothing
-            // until it answers. Stamped by the heartbeat's thread
-            // all the while, a guard one silent disk held for a day
-            // read as at work; unstamped, the desktop calls it
-            // silent, as it did while that measure held the status.
-            if beaten.waits() {
+            // The step out on a measure clears nothing until it
+            // answers. Stamped by the heartbeat's thread all the
+            // while, a guard one silent disk held for a day read as
+            // at work; unstamped, the desktop calls it silent, as it
+            // did while that measure held the status. Nor is the
+            // status the last guard left stamped again, at a first
+            // step held so. The heartbeat's thread alone waits: a
+            // pacer's beat is the step's own, at work as it beats.
+            if by == By::Heartbeat && beaten.waits() {
                 return;
             }
             let saved = match beaten.status.as_mut() {
@@ -698,7 +705,7 @@ impl Guard {
             .name("heartbeat".to_owned())
             .spawn(move || {
                 loop {
-                    beat();
+                    beat_on(&mut beat);
                     std::thread::sleep(Duration::from_secs_f64(HEARTBEAT_EVERY));
                 }
             })?;
@@ -714,7 +721,7 @@ impl Guard {
         // for minutes, and a status written old reads as a guard stopped.
         status.heartbeat = wall_now();
         // One writer at a time, since a beat saves through the same file.
-        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut beaten = Beaten::stepped(&self.beaten);
         // What a beat said since is in the file and not in `written`:
         // judged by that alone, a step that measured a disk a beat
         // couldn't left it said unmeasured until the next beat.

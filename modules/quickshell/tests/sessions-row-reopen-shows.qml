@@ -7,12 +7,16 @@ pragma ComponentBehavior: Bound
 // running it is shown in an ostiole the address lists, asked by its name:
 // the one on its cell already, else the one he used last, raised as it
 // says it shows the cell or has begun to. Where his keys moved before it
-// ran no ostiole is asked and one opens on it without the focus; where
+// ran none is turned or raised: the list is read all the same, one on
+// the cell already is left where it is, a window of the session's own is
+// left unraised, and else one opens on the cell without the focus; where
 // they moved while the ostiole was asked that one is left where it is. His
 // keys are read as he presses, so a move before the session's folder is
-// found counts; and one typed in or begun since the press is never
-// turned or raised over, since the list says so though the focus stayed.
-// Each such end is said for the journal with its reason. An
+// found counts; one typed in or begun since the press is never turned or
+// raised over, since the list says so though the focus stayed; and a key
+// of his come since the press in a window that is no ostiole counts the
+// same, by the shell's own word of his keys, read again as a show is
+// answered. Each such end is said for the journal with its reason. An
 // ostiole that refuses, none open, an error in a list's place and an
 // address that never answers each end in an ostiole opened on the cell,
 // the refusal said; one that comes to run long after the press is shown
@@ -28,10 +32,8 @@ pragma ComponentBehavior: Bound
 // as it did. A session he starts on a quest, his words carried to a new
 // one and a closed one resumed take the same road, the first two under
 // an id the shell mints, each saying which act it was for; words told
-// to a program of its own still open a window. The road waits for a
-// switch of the shell's that is off as it begins: until a step turns
-// it on a row's Reopen and a start each open a window of its own. It
-// exits 0 once that holds, and otherwise 1, saying what didn't. The check reads what the
+// to a program of its own still open a window. It exits 0 once that
+// holds, and otherwise 1, saying what didn't. The check reads what the
 // shell wrote for the lines of each end.
 import qs
 import Quickshell
@@ -54,6 +56,7 @@ ShellRoot {
     // moved, or the list says an ostiole was used since he pressed.
     readonly property string moved: "the focus moved since the press"
     readonly property string typed: "an ostiole was typed in or begun since the press"
+    readonly property string keyed: "his keys or pointer were used since the press"
     // Why one opens on its cell with the address away.
     readonly property string away: "nothing answers at the one address"
     // The patience the shell began with, put back after a step set it
@@ -111,13 +114,16 @@ ShellRoot {
     }
     // What came of the last press: the windows raised, the programs
     // begun, the journal's lines, the shows the address was asked, and
-    // the sessions still due an ostiole.
+    // the sessions still due an ostiole. A raise's line is read without
+    // its count of how long his keys were still, and with any other
+    // word of them whole, so one raised on another fails its step.
+    readonly property var longStill: /: his keys still since \d+ ms before the press$/
     function came() {
         return { raised: Niri.acts.slice(pressed.acts).filter(act => act.FocusWindow)
                 .map(act => act.FocusWindow.id),
             begun: Niri.spawns.slice(pressed.spawns).map(root.opens),
-            said: Report.said.slice(pressed.said), shows: at.shows.slice(pressed.shows),
-            due: Object.keys(Sessions.rowsDue) };
+            said: Report.said.slice(pressed.said).map(line => line.replace(longStill, "")),
+            shows: at.shows.slice(pressed.shows), due: Object.keys(Sessions.rowsDue) };
     }
     function resumed(id) {
         return `resumed session ${id} without a window`;
@@ -174,11 +180,25 @@ ShellRoot {
     }
     // Each record the node tells is stamped past its last, as the node
     // stamps what it tells: one with no stamp is taken as told before.
+    // Its pi is said begun at `started` where a step lays that.
     property int stamped: 0
-    function tells(id, address) {
+    function tells(id, address, more, started) {
         stamped += 1;
-        node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine, id, address),
+        const one = GoToCases.held(Sessions.machine, id, address);
+        one.presence.owner = started === undefined ? one.presence.owner : { startedAt: started };
+        node.tell({ changed: [Object.assign(one, more ?? {},
             { told: String(stamped).padStart(16, "0") })] });
+    }
+    // Lays the press of the one due as `id` as made five seconds ago, so
+    // no clock is waited on for a key that comes now to read as since
+    // it; and his keys as heard of and long still, as each such step ends.
+    function pressedAgo(id) {
+        Sessions.rowsDue = Object.assign(Object.create(null), Sessions.rowsDue, { [id]:
+            Object.assign({}, Sessions.rowsDue[id], { at: Date.now() - 5000 }) });
+    }
+    function keysStill() {
+        Sessions.keysInUse = false;
+        Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     }
 
     // Each Reopen in turn: `sets` lays what it stands on, `then` runs
@@ -189,22 +209,10 @@ ShellRoot {
     // with no `id` its session is the one the shell minted, which
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
-        // The road's switch is off as the shell begins, an Ostiole
-        // installed: each press opens a window of its own, as it did.
-        { path: "a row reopened before the road's switch is on",
-            id: "s-off", address: "",
-            meant: () => ({ raised: [], begun: ["a window of its own"],
-                said: ["resumed session s-off", "joined session s-off held as h-row"],
-                shows: [], due: [] }) },
-        { path: "a session started before the road's switch is on", address: "",
-            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
-            meant: () => ({ raised: [], begun: ["a window of its own"],
-                said: ["started a session on QEST-KEEL"], shows: [], due: [] }) },
-        { path: "a row reopened with two ostioles open, neither on its cell",
-            id: "s-one", address: "ROWONE",
-            sets: () => {
-                Sessions.ostioleStarts = true;
-            },
+        // Its pi began long before the press, as one a hold resumes did:
+        // only a start, and his words, are held to a pi begun since.
+        { path: "a row reopened, its pi begun long before, two ostioles open, neither on its cell",
+            id: "s-one", address: "ROWONE", started: 1,
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },
@@ -316,23 +324,96 @@ ShellRoot {
                 at.keeps = false;
                 at.answers();
             } },
-        // Asked all the same, the address would be waited out and the
-        // session said shown in no ostiole for want of a list.
+        // The list is asked whatever his keys did, since it says whether
+        // one is on the cell already: with no answer one opens on it
+        // once the ask's patience ends, without the focus still.
         { path: "one whose pi ran after his keys had moved, the address not answering",
             id: "s-away", address: "ROWAWAY",
             sets: () => {
+                root.fullPatience = Sessions.ostiolePatience;
+                Sessions.ostiolePatience = root.shortPatience;
                 at.keeps = true;
             },
             then: () => GoToCases.keys(Niri, 52, 52),
             meant: () => ({ raised: [], begun: ["an ostiole on ROWAWAY without the focus"],
-                said: [root.resumed("s-away"), root.inNone("ROWAWAY", root.moved),
+                said: [root.resumed("s-away"),
+                    root.inNone("ROWAWAY", "those open were never listed"),
                     root.behind("ROWAWAY", root.moved)],
                 shows: [], due: [] }),
             clears: () => {
+                Sessions.ostiolePatience = root.fullPatience;
                 GoToCases.keys(Niri, null, null);
                 at.keeps = false;
                 at.answers();
             } },
+        // Read before the list, his keys moved opened a second ostiole
+        // beside one that showed the cell already.
+        { path: "one an ostiole is on already, his keys moved before its pi ran",
+            id: "s-ahead", address: "ROWAHEAD",
+            then: () => {
+                at.windows = [GoToCases.ostiole(9001, 500, "ROWAHEAD"), root.running[1]];
+                GoToCases.keys(Niri, 52, 52);
+            },
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-ahead"),
+                "found ROWAHEAD in the ostiole in window 50 and left it where it is, "
+                + `${root.of}: ${root.moved}`], shows: [], due: [] }),
+            clears: () => {
+                GoToCases.keys(Niri, null, null);
+                at.windows = root.running;
+            } },
+        // Its own window is raised by Go To's hand whatever his keys
+        // did, so with his keys moved it is left where it is.
+        { path: "one come to a window of its own, his keys moved before its pi ran",
+            id: "s-own", address: "ROWOWN", untold: true,
+            then: () => {
+                GoToCases.keys(Niri, 52, 52);
+                root.tells("s-own", "ROWOWN",
+                    { window: { terminal: "kitty", within: "unix:/run/own", id: 3 } });
+            },
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-own"),
+                "found ROWOWN in a window of its own and left it where it is, "
+                + `${root.of}: ${root.moved}`], shows: [], due: [] }),
+            clears: () => GoToCases.keys(Niri, null, null) },
+        // His keys stayed in a window that is no ostiole, so neither the
+        // focus nor the list tells of them: the shell's own word of his
+        // keys does (a council, 2026-12-15).
+        { path: "one whose pi ran after a key of his came in a window that is no ostiole",
+            id: "s-keyed", address: "ROWKEYED",
+            then: () => {
+                root.pressedAgo("s-keyed");
+                Sessions.keysInUse = true;
+            },
+            meant: () => ({ raised: [], begun: ["an ostiole on ROWKEYED without the focus"],
+                said: [root.resumed("s-keyed"), root.inNone("ROWKEYED", root.keyed),
+                    root.behind("ROWKEYED", root.keyed)],
+                shows: [], due: [] }),
+            clears: root.keysStill },
+        { path: "one more whose ostioles are slow to be listed",
+            id: "s-showing", address: "ROWSHOWING",
+            sets: () => {
+                at.keeps = true;
+            },
+            then: () => root.pressedAgo("s-showing"),
+            ended: () => at.kept.length > 0,
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-showing")],
+                shows: [], due: [] }) },
+        { path: "its ostioles listed, the one asked to show it slow too", unpressed: true,
+            sets: () => at.answers(),
+            ended: () => at.kept.some(one => one.show !== undefined),
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-showing")],
+                shows: ["ROWSHOWING window:9002"], due: [] }) },
+        // Read once from the list, a key that came while the show was
+        // out was raised over.
+        { path: "its show answered after a key of his came", unpressed: true,
+            sets: () => {
+                Sessions.keysInUse = true;
+                at.keeps = false;
+                at.answers();
+            },
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-showing"),
+                `showed ROWSHOWING in the ostiole in window 51 and left it where it is, ${root.of}`
+                + `: ${root.keyed}`], shows: ["ROWSHOWING window:9002"], due: [] }),
+            clears: root.keysStill },
         { path: "one with no ostiole open",
             id: "s-none", address: "ROWNONE",
             sets: () => {
@@ -489,7 +570,9 @@ ShellRoot {
             press: () => Sessions.tell("/sign-in", root.folder, "another"),
             meant: () => ({ raised: [], begun: ["a window of its own"], said: [], shows: [],
                 due: [] }) },
-        { path: "a closed one resumed where it left off", id: "s-resumed", address: "RESUMED",
+        // Nor is a resume held to it: its pi may be one a hold ran on.
+        { path: "a closed one resumed where it left off, its pi begun long before",
+            id: "s-resumed", address: "RESUMED", started: 1,
             press: () => Sessions.resume("s-resumed", "QEST-KEEL", root.folder,
                 folder => root.gone = root.gone.concat([folder])),
             meant: () => root.raisedFor(root.resumed("s-resumed"), "RESUMED",
@@ -570,7 +653,7 @@ ShellRoot {
                 Sessions.portalWords = [];
             },
             meant: () => ({ raised: [], begun: ["a window of its own"],
-                said: ["resumed session s-plain", "joined session s-plain held as h-row"],
+                said: ["resumed session s-plain", "joined session s-plain held as s-plain"],
                 shows: [], due: [] }) }
     ]
     property int step: -1
@@ -624,8 +707,7 @@ ShellRoot {
                     return;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
-                    then(command.includes("start")
-                        ? JSON.stringify({ Ok: { Started: { held: "h-row" } } }) : "");
+                    then(command.includes("start") ? GoToCases.startTook(command) : "");
                 };
                 GoToCases.desk(Sessions, Niri, terminals);
                 at.windows = running;
@@ -647,7 +729,7 @@ ShellRoot {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
                 if (one.untold !== true)
-                    tells(due, one.address);
+                    tells(due, one.address, undefined, one.started);
             }
             const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()

@@ -5,16 +5,19 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
+  age,
+  ageless,
   ageSaid,
   degrees,
   escaped,
   fragmentOf,
+  momentsOf,
   namedBy,
   naming,
   shellWord,
   typedDegrees,
 } from "../words.ts";
-import { DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
+import { AWAY, DECK, DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
 
 it("says degrees to the tenth with its unit, a minus sign below zero and none at zero", () => {
   assert.equal(degrees(21.9), "21.9\u00a0\u00b0C");
@@ -29,6 +32,18 @@ it("says an age a moment ago under two minutes, then in its largest unit", () =>
   assert.equal(ageSaid(0, 600, "ago"), "10 minutes ago");
   assert.equal(ageSaid(0, 3 * 3600, "ago"), "3 hours ago");
   assert.equal(ageSaid(0, 3 * 86_400, "for"), "3 days");
+});
+
+// A live page is fresh unless it says otherwise, so a row says how old its reading is only once
+// that is past a moment, and says it from then on as the page tells its ages again each minute.
+it("says a row's age only once it is past a moment, and marks it to be told again so", () => {
+  assert.equal(ageSaid(100, 160, "aged"), "", "a reading a moment old said an age");
+  assert.equal(ageSaid(0, 600, "aged"), "10 minutes ago");
+  assert.equal(age(100, 160, "aged"), '<span class="age" data-at="100" data-aged></span>');
+  assert.equal(age(100, 160), '<span class="age" data-at="100">a moment ago</span>');
+  const drawn = `<b>${age(100, 160, "aged")}</b>`;
+  assert.equal(ageless(drawn), '<b><span class="age" data-aged></span></b>');
+  assert.deepEqual(momentsOf(drawn), ["100"]);
 });
 
 it("makes a record's words safe in markup", () => {
@@ -100,4 +115,44 @@ it("names a device in an address the way the network page does, and reads it bac
   assert.equal(namedBy(read, "#device=%E0%A4%A"), undefined, "a fragment that doesn't decode");
   const twice = house(renamed(DEN, "Living-Room"));
   assert.equal(fragmentOf(twice, place(LIVING, twice)), LIVING);
+});
+
+// A TV's address was its id while a console of its name was on and its slug once that went
+// away, and only the form written now landed, so a link kept from before opened nothing.
+it("reads back an address by a device's id, whatever form it is written in now", () => {
+  const alone = house();
+  assert.equal(fragmentOf(alone, place(LIVING, alone)), "living-room");
+  assert.equal(namedBy(alone, `#device=${LIVING}`)?.id, LIVING, "its id no longer landed");
+  const twice = house(renamed(DEN, "Living-Room"));
+  assert.equal(namedBy(twice, "#device=living-room"), undefined, "a shared slug landed");
+  assert.equal(namedBy(twice, `#device=${LIVING}`)?.id, LIVING);
+});
+
+// The network page counts only the devices on the network, and net's finder settles a name
+// among those before it looks at the consoles away (src/views/finding.rs).
+it("names a device as the network page and net do, whatever console away shares its name", () => {
+  const read = house(RECORDS, [{ ...AWAY[0], name: "Living Room" }]);
+  const deck = place(DECK, read);
+  assert.equal(fragmentOf(read, place(LIVING, read)), "living-room");
+  assert.equal(namedBy(read, "#device=living-room")?.id, LIVING);
+  assert.equal(naming(read, place(LIVING, read)), "'Living Room'");
+  assert.equal(fragmentOf(read, deck), DECK, "a console away took a device's slug");
+  assert.equal(namedBy(read, `#device=${DECK}`)?.id, DECK);
+  const alone = house(RECORDS, AWAY);
+  assert.equal(fragmentOf(alone, place(DECK, alone)), "steam-deck");
+  assert.equal(namedBy(alone, "#device=steam-deck")?.id, DECK);
+  assert.equal(naming(alone, place(DECK, alone)), "'Steam Deck'");
+});
+
+// net keeps two consoles of one name as two (src/sources/eero_consoles.rs), so a house may hold
+// two away named alike, and one address mustn't name both.
+it("names two consoles away of one name each by its id, and neither by the name", () => {
+  const other = "mac:02:00:00:00:00:19";
+  const read = house(RECORDS, [...AWAY, { ...AWAY[0], key: `away:${other}`, id: other }]);
+  for (const id of [DECK, other]) {
+    assert.equal(fragmentOf(read, place(id, read)), id, `${id} took the name both hold`);
+    assert.equal(namedBy(read, `#device=${id}`)?.id, id, `${id}'s own address didn't land`);
+    assert.equal(naming(read, place(id, read)), id, `${id} was named by a word both answer`);
+  }
+  assert.equal(namedBy(read, "#device=steam-deck"), undefined, "the name both hold landed");
 });

@@ -1,18 +1,18 @@
-showed ROWONE in the ostiole in window 51 and raised it, for its row's Reopen
-began to show ROWTWO in the ostiole in window 51 and raised it, for its row's Reopen
+showed ROWONE in the ostiole in window 51 and raised it, for its row's Reopen: his keys still since ...
+began to show ROWTWO in the ostiole in window 51 and raised it, for its row's Reopen: his keys still since ...
 showed ROWSLOW in the ostiole in window 51 and left it where it is, for its row's Reopen: the focus moved since the press
 showed ROWREFUSED in no ostiole, for its row's Reopen: the ostiole of process 9002 said no-cell
 showed ROWERROR in no ostiole, for its row's Reopen: those open were not listed, the address saying unknown-kind
 showed ROWMUTE in no ostiole, for its row's Reopen: those open were never listed
-s-late, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time
+s-late, begun by its row's Reopen, is shown in no ostiole: its pi said it runs too late to show it unasked
 began one with no window for its row's Reopen, to show it in an ostiole once it runs: s-one
 began one with no window for his start of a session, to show it in an ostiole once it runs: ...
 began one with no window for his words to a new session, to show it in an ostiole once it runs: ...
 began one with no window for his reopening of it, to show it in an ostiole once it runs: s-resumed
-showed STARTED in the ostiole in window 51 and raised it, for his start of a session
-showed LEADS in the ostiole in window 51 and raised it, for his start of a session
-showed CARRIED in the ostiole in window 51 and raised it, for his words to a new session
-showed RESUMED in the ostiole in window 51 and raised it, for his reopening of it
+showed STARTED in the ostiole in window 51 and raised it, for his start of a session: his keys still since ...
+showed LEADS in the ostiole in window 51 and raised it, for his start of a session: his keys still since ...
+showed CARRIED in the ostiole in window 51 and raised it, for his words to a new session: his keys still since ...
+showed RESUMED in the ostiole in window 51 and raised it, for his reopening of it: his keys still since ...
 showed ROWMOVED in no ostiole, for its row's Reopen: the focus moved since the press
 showed ROWNONE in no ostiole, for its row's Reopen: none is open that the desk can tell
 showed ROWTYPED in no ostiole, for its row's Reopen: an ostiole was typed in or begun since the press
@@ -25,3 +25,8 @@ showed ROWGONE in no ostiole, for its row's Reopen: nothing answers at the one a
 showed ROWABSENT in no ostiole, for its row's Reopen: nothing answers at the one address
 showed ROWREFUSING in no ostiole, for its row's Reopen: nothing answers at the one address
 s-never, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time
+found ROWAHEAD in the ostiole in window 50 and left it where it is, for its row's Reopen: the focus moved since the press
+found ROWOWN in a window of its own and left it where it is, for its row's Reopen: the focus moved since the press
+showed ROWKEYED in no ostiole, for its row's Reopen: his keys or pointer were used since the press
+showed ROWSHOWING in the ostiole in window 51 and left it where it is, for its row's Reopen: his keys or pointer were used since the press
+showed ROWAWAY in no ostiole, for its row's Reopen: those open were never listed

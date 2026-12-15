@@ -39,6 +39,12 @@
 //! lasting long enough to be said, so a cell is waited for only so
 //! often in a while: its next end turns the window as an end always
 //! did, and the line says why it wasn't waited for.
+//!
+//! A turn to another buffer is held where the node doesn't answer
+//! for it: no word is no refusal, and is as true of every buffer
+//! after, so none is struck and the same one is asked for again,
+//! a second apart and one ask at a time, until the node says
+//! something of it.
 
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -48,7 +54,7 @@ use terminal_kit::layout::cut;
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
-use super::buffers::Looked;
+use super::buffers::{ESC, Looked};
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
@@ -61,6 +67,9 @@ use crate::reach::Asked;
 /// while it begins again, and once no node does, the wait goes back
 /// to what making a join again needs.
 const WITHIN: Duration = Duration::from_secs(60);
+
+/// What the line says first of a turn held for its node.
+const SILENT: &str = "the node isn't answering";
 
 /// How long apart the node is asked how the cell is joined.
 const APART: Duration = Duration::from_secs(1);
@@ -140,6 +149,10 @@ pub(in crate::window) struct Rejoins {
     begun: Vec<(String, Instant)>,
     /// Since when the join shown has run.
     made: Instant,
+    /// The buffer a turn from a session that ended was opening as
+    /// its node didn't answer, and when it is asked for again; none
+    /// while an ask for a buffer is out, whoever sent it.
+    stalled: Option<(Cell, Instant)>,
 }
 
 impl Default for Rejoins {
@@ -152,6 +165,7 @@ impl Default for Rejoins {
             closed: None,
             begun: Vec::new(),
             made: Instant::now(),
+            stalled: None,
         }
     }
 }
@@ -216,10 +230,19 @@ impl Rejoins {
         waits
     }
 
-    /// When the window is to be woken to look at its wait, while it
-    /// has one.
+    /// When the window is to be woken to look at its wait, or to
+    /// ask again for the buffer of a turn held, while it has one.
     pub(in crate::window) fn wakes(&self) -> Option<Instant> {
-        self.waited.as_ref().map(|waited| waited.next)
+        let stalled = self.stalled.as_ref().map(|(_, next)| *next);
+        let waits = self.waited.as_ref().map(|waited| waited.next);
+        waits.into_iter().chain(stalled).min()
+    }
+
+    /// Lets go of a turn held, as a buffer is asked for or the one
+    /// it opens is answered for: it asks for its own no more until
+    /// it is held again, so one ask is out at a time.
+    pub(in crate::window) fn lets_go(&mut self) {
+        self.stalled = None;
     }
 }
 
@@ -266,7 +289,7 @@ impl<Out: Write> Window<Out> {
             let how = format!("{end}: {often}");
             self.journal.rejoined(&self.cell, &how);
             let ended = self.outlives(went, fell);
-            if let Some((_, says)) = &mut self.gone {
+            if let Some((_, says, _)) = &mut self.gone {
                 says.insert(1, often);
             }
             return ended;
@@ -321,6 +344,7 @@ impl<Out: Write> Window<Out> {
     /// node that answers holds no more. A wait for a cell he has
     /// left since is over.
     pub(in crate::window) fn waits_to_rejoin(&mut self, at: Instant) -> Option<Ended> {
+        self.asks_a_held_turn_again(at);
         let waited = self.rejoins.waited.as_mut()?;
         if waited.address != self.cell.address {
             self.rejoins.waited = None;
@@ -390,6 +414,57 @@ impl<Out: Write> Window<Out> {
             let _ = self.asks.send(Asked::Join(cell));
         }
         None
+    }
+
+    /// Holds a turn from a session that ended at the buffer `cell`,
+    /// which it was opening as the node didn't answer: the line
+    /// says so, that it is opening still and what Escape does, then
+    /// what `silent`, the node's failure to answer, says beyond
+    /// that and why, and the buffer is asked for again a second on.
+    /// Whether it was held: with no turn under way nothing rides on
+    /// the open, and he asks again himself. A node that stopped
+    /// answering as a window turned had each buffer struck as
+    /// refused, and the window closed with them all (read in the
+    /// source, 2026-12-15).
+    pub(super) fn holds_the_turn(&mut self, cell: &Cell, silent: &Failure) -> bool {
+        if self.gone.is_none() {
+            return false;
+        }
+        let said = silent.json(false);
+        let what = said["what"].as_str().unwrap_or_default();
+        // The line says once that the node isn't answering.
+        let rest = what.strip_prefix(SILENT).map_or(what, str::trim_start);
+        let opening = format!("opening {}", cut(&cell.name, NAMED));
+        let parts = [
+            Some(SILENT),
+            Some(opening.as_str()),
+            Some(ESC),
+            Some(rest).filter(|rest| !rest.is_empty()),
+            said["why"].as_str(),
+        ];
+        let parts: Vec<&str> = parts.into_iter().flatten().collect();
+        self.modes.stand(&parts);
+        self.opening = Some(cell.address.clone());
+        self.rejoins.stalled = Some((cell.clone(), Instant::now() + APART));
+        true
+    }
+
+    /// Asks again, woken at `at`, for the buffer a held turn was
+    /// opening, once its second has passed, and no more until that
+    /// ask is answered. A turn whose buffer was asked or answered
+    /// for since is held no longer ([`Rejoins::lets_go`]), nor is
+    /// one he left by Escape.
+    fn asks_a_held_turn_again(&mut self, at: Instant) {
+        let Some((cell, next)) = self.rejoins.stalled.take() else {
+            return;
+        };
+        if at < next {
+            self.rejoins.stalled = Some((cell, next));
+        } else {
+            // A thread that has gone answers nothing: the turn then
+            // stands, asked for no more, until he leaves by Escape.
+            let _ = self.asks.send(Asked::Join(cell));
+        }
     }
 
     /// Joins the cell shown again where it is, by the `words` the

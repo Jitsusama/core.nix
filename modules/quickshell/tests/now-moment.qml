@@ -6124,6 +6124,19 @@ ShellRoot {
             JSON.stringify(formActs) === JSON.stringify(
                 [["Deal With It", ""], ["talk", "ACTED"], ["Go To", ""]]),
             JSON.stringify(formActs));
+        // In a launcher that holds the doors into Agents, its cell's page
+        // is offered ahead of Talk. The doors are stood in.
+        const formSources = theLauncher.sources;
+        theLauncher.sources = formSources.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const formCelled = forYou().find(row => row.key === formKey).verbs()
+            .slice(0, 4).map(act => act.name);
+        theLauncher.sources = formSources;
+        expect("a session's to-do leads to its cell's page, after Deal With It",
+            JSON.stringify(formCelled) === JSON.stringify(
+                ["Deal With It", "Its Cell ACTED Session E", "talk", "Go To"]),
+            JSON.stringify(formCelled));
         // Its quest's act stands for the quest, so it says it's a thing and
         // shows the quest's drawer; with no quest listed, none. A quest's
         // row is as Quests makes it: a name, its summary as its whole
@@ -6277,6 +6290,33 @@ ShellRoot {
             JSON.stringify(unnamedActs));
         Sessions.running = [windowed(Object.assign({}, acted, { presence: Object.assign({},
             acted.presence, { addresses: ["ACTED", "GONEGO"] }) }))];
+        // In a launcher that holds the doors into Agents, a look hands its
+        // acts through them with the cell behind it and the verb its Open
+        // says, so its step holds Its Cell after Open, and never among
+        // the choices a row that waits on a pick rests on; from History
+        // too. The doors are stood in, naming what they were told.
+        const doored = { settings: { name: "doors" }, withCell: (acts, address, name, verb) =>
+            acts.concat([{ key: `cell:${address}:${name}:${verb}` }]) };
+        const cellOf = row => row.verbs().map(act => act.key)
+            .filter(key => key.startsWith("cell:")).join();
+        theLauncher.sources = sources.concat([doored]);
+        const waitingLook = forYou().find(row => row.key === "on:look:e");
+        const waitingCell = cellOf(waitingLook);
+        const servedLook = now.lookServed({ held: { id: "h", kind: "page", title: "Read H",
+            target: "https://example.com", state: "opened", cell: "ACTED" } },
+            "row:looks-history:h");
+        const servedCell = cellOf(servedLook);
+        const afterOpen = waitingLook.verbs().map(act => act.key);
+        expect("a look's row leads to its cell's page, by the doors, waiting and in History",
+            waitingCell === "cell:ACTED:Session E:open" && servedCell === waitingCell
+            && afterOpen.indexOf(waitingCell) > afterOpen.indexOf("verb:on:look:open:e"),
+            JSON.stringify([waitingCell, waitingLook.verb, servedCell, servedLook.verb,
+                afterOpen]));
+        const cellless = cellOf(now.lookServed({ held: { id: "h", kind: "page", title: "Read H",
+            target: "https://example.com", state: "opened", session: "s-old", address: "GONEGO",
+            quest: "QEST-G", cell: null } }, "row:looks-history:h"));
+        theLauncher.sources = sources;
+        expect("one with no cell held for it is handed through no door", cellless === "", cellless);
         const listedActs = historyActs({ session: "s-old", address: "GONEGO", quest: "QEST-G",
             cell: null });
         expect("a look done with naming no cell, never one on another quest listing it",
@@ -6339,6 +6379,23 @@ ShellRoot {
         expect("and leaves its look waiting as it was",
             now.lookTexts["g.json"] === textGone && now.looksSettling["g.json"] === undefined,
             JSON.stringify([now.lookTexts["g.json"], now.looksSettling["g.json"] ?? null]));
+        // A page's look opened by a walk from outside opens before him and is left
+        // as it stood: its file would say he opened it, with when, of a press no
+        // key of his made. His own Return on the same look settles it as opened.
+        const pageLook = { id: "w", file: "w.json", kind: "page", title: "Read W",
+            target: "https://example.com/w", state: "waiting" };
+        now.lookTexts = Object.assign({}, now.lookTexts, { "w.json": JSON.stringify(pageLook) });
+        const pageStood = now.lookTexts["w.json"];
+        const pagesBefore = Niri.spawned.length;
+        openedOver(pageLook, ["walked"]);
+        const walkedPage = [Niri.spawned.length - pagesBefore,
+            now.lookTexts["w.json"] === pageStood, now.looksSettling["w.json"]?.state ?? null];
+        openedOver(pageLook, []);
+        const hisPage = now.looksSettling["w.json"]?.state ?? null;
+        delete now.looksSettling["w.json"];
+        expect("a walk's Open of a page's look opens it and settles nothing; his own settles it",
+            JSON.stringify([walkedPage, hisPage]) === JSON.stringify([[1, true, null], "opened"]),
+            JSON.stringify([walkedPage, hisPage]));
         // A want look's Open runs with the launcher still up: its foot is told and the
         // launcher asked to stay, where the Return shut it on a press that showed
         // nothing and said nothing (Y2YBTS's finding, #9446's round). One still
@@ -7098,6 +7155,27 @@ ShellRoot {
                 && JSON.stringify(asked.map(one => one.name))
                     === '["Yes","No","Deal With It","Go To","Put It Off"]',
             JSON.stringify([approval?.side, asked.map(one => one.name)]));
+        // In a launcher that holds the doors into Agents, what a session
+        // asks leads to its cell's page too: Its Cell after Deal With It,
+        // never among the answers Return rests on, with its answers and
+        // without. The doors are stood in, naming what they were told.
+        const undoored = theLauncher.sources;
+        theLauncher.sources = undoored.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const wantNames = () => (forYou().find(one => one.key === "on:waiting:want:WANTF")
+            ?.verbs() ?? []).map(one => one.name);
+        const answering = wantNames();
+        const answersHeld = agents.wants;
+        agents.wants = {};
+        const unanswering = wantNames();
+        agents.wants = answersHeld;
+        theLauncher.sources = undoored;
+        expect("what a session asks leads to its cell's page, after Deal With It",
+            JSON.stringify([answering, unanswering]) === JSON.stringify([
+                ["Yes", "No", "Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"],
+                ["Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"]]),
+            JSON.stringify([answering, unanswering]));
         asked[0]?.run();
         expect("its Yes asks the daemon to answer it",
             agents.answered[3]?.address === "WANTF"

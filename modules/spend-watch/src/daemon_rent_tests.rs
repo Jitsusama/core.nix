@@ -102,7 +102,8 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
             rent.get("unread")
         ),
         (
-            &json!("about $0.50"),
+            // A floor: the day's first sample came at five past two.
+            &json!("about $0.50+"),
             &json!("about $2.00 an hour"),
             &json!(""),
             None

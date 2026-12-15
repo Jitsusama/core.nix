@@ -109,6 +109,9 @@ pub struct Survey<'a> {
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
+    /// Spend-watch's book of spans beyond today, and the cells it is
+    /// trusted to leave out for having spent nothing (`spend_spans.rs`).
+    pub spans: crate::spend_spans::Book<'a>,
     /// What a session spent today, in dollars, by pi's id for it, and
     /// whether that is an estimate; none where spend-watch says none.
     pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
@@ -658,6 +661,7 @@ pub(crate) mod fixture {
                 cells: &CELLS,
                 holds: &self.holds,
                 spend_seen: super::SpendSeen::Read,
+                spans: crate::spend_spans::Book::bare(Some(self.spend())),
                 spent: &spent,
                 landed: &landed,
                 acts_of: &no_acts,

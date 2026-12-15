@@ -48,6 +48,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
   "Knocks.qml" = [
@@ -101,6 +102,7 @@
   "Sessions.qml" = [
     "GivingBack.js"
     "Hearing.js"
+    "HeldListing.js"
     "Kept.js"
     "Ostioles.js"
     "PiSource.js"
@@ -268,7 +270,7 @@
   "launcher/Held.js" = [ "launcher/Thrown.js" ];
   "launcher/Home.qml" = [
     "Fuzzy.js"
-    "launcher/Order.js"
+    "launcher/NameOrWords.js"
   ];
   "launcher/HomeNetwork.js" = [ "launcher/Numbers.js" ];
   "launcher/Keeping.js" = [ "launcher/Numbers.js" ];

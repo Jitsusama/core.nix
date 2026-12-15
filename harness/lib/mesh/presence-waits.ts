@@ -23,11 +23,16 @@ const MOST_WAITS = 12;
  * peer and node reads: the first MOST_WAITS, each label with its
  * credentials put out of sight, on one line and no longer than a
  * step's detail, since a shell job's label is its command as typed.
+ * Where more wait than are said, none says `laidAgain`: a reader that
+ * finds it on every wait said would take the session to lose nothing,
+ * and a job left unsaid may be one that holds a carry.
  */
 export function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
-	return waits.slice(0, MOST_WAITS).map((wait) => ({
+	const whole = waits.length <= MOST_WAITS;
+	return waits.slice(0, MOST_WAITS).map(({ laidAgain, ...wait }) => ({
 		...wait,
 		label: cutWhole(oneLine(scrubSecrets(wait.label).text), DETAIL_CHARS),
+		...(whole && laidAgain === true ? { laidAgain } : {}),
 	}));
 }
 
@@ -38,12 +43,15 @@ export function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
  */
 export function waitsSaid(value: unknown): { waits?: readonly JobWait[] } {
 	if (!Array.isArray(value)) return {};
-	const waits = value.filter(isJobWait).map(({ job, label, since, until }) => ({
-		job,
-		label: oneLine(label),
-		...(readsAsTime(since) ? { since } : {}),
-		...(readsAsTime(until) ? { until } : {}),
-	}));
+	const waits = value
+		.filter(isJobWait)
+		.map(({ job, label, since, until, laidAgain }) => ({
+			job,
+			label: oneLine(label),
+			...(readsAsTime(since) ? { since } : {}),
+			...(readsAsTime(until) ? { until } : {}),
+			...(laidAgain === true ? { laidAgain } : {}),
+		}));
 	return waits.length > 0 ? { waits } : {};
 }
 

@@ -16,8 +16,9 @@
  * restarts. A host told none, with no key in its environment, fails
  * each request saying which setting names one, and asks the config
  * again at the next, until a command it is told prints a key, which
- * it then keeps until the gateway refuses that key, and asks again
- * then: a machine given its settings after its host started needs no
+ * it then keeps until that command fails or the gateway refuses
+ * that key, and asks again then: a machine given its settings after
+ * its host started needs no
  * second restart, and neither does one that named its command
  * wrongly the first time, whether that one failed or printed
  * something that was no key.
@@ -87,10 +88,36 @@ export interface GatewayKeyOptions {
 	/**
 	 * What the config tells now, asked at each resolve of a host that
 	 * was told no command as it started, until one it tells prints a
-	 * key, and again once the gateway refuses that key. Without it such
-	 * a host is told none until it restarts.
+	 * key, and again once that command fails or the gateway refuses
+	 * its key. Without it such a host is told none until it restarts.
 	 */
 	toldNow?: () => ToldCommand;
+	/**
+	 * Told each time the gateway's refusal lets a command told late
+	 * go, so the host's journal can say the config is read again.
+	 */
+	refusedLate?: () => void;
+	/**
+	 * Told each time a command told late and kept since fails and is
+	 * let go, so the journal says the config is read again: a host
+	 * that kept a command for days would otherwise leave it with no
+	 * line, and one whose config tells none by then with no reason.
+	 * `why` is what the journal may hold of the failure
+	 * ({@link NoKey}): the command's program and how it ended, never
+	 * its words or a line of its own, which the request alone carries.
+	 */
+	failedLate?: (why: string) => void;
+	/**
+	 * Told the first time a command the host hasn't kept gives no
+	 * key, and again only once it has printed one since, another
+	 * command is run or none was told in between: one told as the
+	 * host started, or one told late
+	 * and never kept, whose failures reach their requests alone
+	 * otherwise. `why` is what the journal may hold of the failure,
+	 * as `failedLate`'s is, and `late` whether the config is read
+	 * again at the next request.
+	 */
+	gaveNone?: (why: string, late: boolean) => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -131,6 +158,11 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		},
 		options.toldNow,
 		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
+		{
+			refused: options.refusedLate,
+			failed: options.failedLate,
+			gaveNone: options.gaveNone,
+		},
 	);
 	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
@@ -139,6 +171,8 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 interface Held {
 	key: string;
 	stamp: string | undefined;
+	/** How many refusals had come as its resolve began. */
+	refusals: number;
 }
 
 function renewingKey(
@@ -149,13 +183,16 @@ function renewingKey(
 ): GatewayKey {
 	let held: Held | undefined;
 	let pending: Promise<string> | undefined;
-	let refusedSince = false;
+	// Counted, so a refusal that comes while a resolve runs isn't
+	// written over as that resolve ends: the key it brings is held
+	// as of the refusals before it, and the next request resolves.
+	let refusals = 0;
 
 	const renew = async (): Promise<string> => {
 		const stamp = await readStamp(stampFile);
+		const began = refusals;
 		const key = await resolve();
-		held = { key, stamp };
-		refusedSince = false;
+		held = { key, stamp, refusals: began };
 		return key;
 	};
 
@@ -164,7 +201,8 @@ function renewingKey(
 		async current() {
 			if (pending) return pending;
 			const stamp = await readStamp(stampFile);
-			if (held && !refusedSince && !due(held, stamp, now())) return held.key;
+			if (held && held.refusals === refusals && !due(held, stamp, now()))
+				return held.key;
 			// Another request may have started a resolve while the stamp was read.
 			if (pending) return pending;
 			pending = renew().finally(() => {
@@ -173,7 +211,7 @@ function renewingKey(
 			return pending;
 		},
 		refused() {
-			refusedSince = true;
+			refusals += 1;
 			toldRefused?.();
 		},
 	};
@@ -250,45 +288,99 @@ export const NO_TOKEN_COMMAND =
  * that prints a key, and until then fails, saying why and what mends
  * it. What a command prints is no key until the gateway takes it, so
  * the host asks again once the gateway refuses what a command told
- * late printed: one named wrongly is mended in the config alone,
- * whether it failed or printed something else. A command told as the
- * host started is the host's until it restarts, refused or not.
+ * late printed, telling `refusedLate` as it lets the command go: one
+ * named wrongly is mended in the config alone, whether it failed or
+ * printed something else. A refusal that lands while a kept command
+ * runs lets it go all the same, since the key refused was that
+ * command's too. A kept command that fails is let go as well,
+ * telling `failed`: it brings no key the gateway could refuse, so
+ * nothing else would send the host to its config. Each is told at
+ * the letting go alone, so a command that keeps failing is said
+ * once. A command that isn't kept and gives no key, told as the
+ * host started or told late, tells `gaveNone` the first time, so
+ * the host's journal holds that its requests fail, and how the
+ * command ended. A refusal says no key, so one that
+ * comes late, of a key an earlier command printed, lets the command
+ * kept since go too, at the cost of one more run. A command told as
+ * the host started is the host's until it restarts, refused or not.
  */
 function resolverOf(
 	started: ToldCommand,
 	toldNow: (() => ToldCommand) | undefined,
 	withinMs: number,
+	letGo: {
+		readonly refused: (() => void) | undefined;
+		readonly failed: ((why: string) => void) | undefined;
+		readonly gaveNone: ((why: string, late: boolean) => void) | undefined;
+	},
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
-	const toldAtStart = started.command?.[0] !== undefined;
+	// Whether the host is told its command late: it started told
+	// none, and has a config to ask.
+	const late = started.command?.[0] === undefined && toldNow !== undefined;
 	// Whether the command is the host's for now: one told as it
 	// started, or one told since that has printed a key the gateway
-	// hasn't refused.
-	let kept = toldAtStart || toldNow === undefined;
+	// hasn't refused and hasn't failed since.
+	let kept = !late;
+	// The command last said to have given no key, whole, until it
+	// prints one: each is said once for a run of failures.
+	let saidFailing: string | undefined;
 	const refused = () => {
-		if (!toldAtStart && toldNow !== undefined) kept = false;
+		if (!late || !kept) return;
+		kept = false;
+		letGo.refused?.();
 	};
 	const resolve = async () => {
-		if (!kept && toldNow) told = toldNow();
+		// Whether this resolve asks the config: only such a one keeps
+		// the command it ran, so a refusal that lands while a kept
+		// command runs isn't written over as that run ends.
+		const asking = !kept;
+		if (asking && toldNow) told = toldNow();
 		const [program, ...words] = told.command ?? [];
 		if (program === undefined) {
-			const mend = kept
-				? "restart the host"
-				: "the host reads it at its next request";
+			const mend = asking
+				? "the host reads it at its next request"
+				: "restart the host";
 			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
+			// A command named again after none was told is said anew.
+			saidFailing = undefined;
 			throw new Error(`${UNRESOLVED}: ${why}`);
 		}
-		const key = await printedBy(program, words, withinMs, !kept);
-		kept = true;
+		let key: string;
+		try {
+			key = await printedBy(program, words, withinMs, late);
+		} catch (error) {
+			const why = error instanceof NoKey ? error.journal : UNRESOLVED;
+			const whole = JSON.stringify(told.command);
+			if (late && kept) {
+				kept = false;
+				letGo.failed?.(why);
+			} else if (whole !== saidFailing) {
+				letGo.gaveNone?.(why, late);
+			}
+			saidFailing = whole;
+			throw error;
+		}
+		saidFailing = undefined;
+		if (asking) kept = true;
 		return key;
 	};
 	return { resolve, refused };
 }
 
 /**
- * The key `program` prints, run with `words` by no shell. `readAgain`
- * says the config is read again at the next resolve, for the words
- * of a program that isn't found.
+ * The key `program` prints, run with `words` by no shell. A key is
+ * one word of plain ASCII characters ({@link ONE_WORD}), so what
+ * holds a blank, a second line or any other character is no key: a
+ * request would carry it in a header its sender refuses before the
+ * gateway is asked, and no refusal would let the command go. Nor
+ * is a word past {@link KEY_AT_MOST} characters, which a gateway
+ * turns away as a header too long and not as a key refused, or one
+ * that opens with an exclamation mark, which stands for a command
+ * to run for a key wherever pi's config holds one, and which a key
+ * from the environment may open with neither.
+ * `readAgain` says the config is read again at the next resolve, for
+ * the words of a program that isn't found.
  */
 function printedBy(
 	program: string,
@@ -303,15 +395,19 @@ function printedBy(
 			{ timeout: withinMs, encoding: "utf8" },
 			(error, stdout, stderr) => {
 				const key = stdout.trim();
-				if (error || !key) {
-					const why = whyNoKey(
-						[program, ...words],
-						stderr,
-						error,
-						withinMs,
-						readAgain,
-					);
-					reject(new Error(`${UNRESOLVED}: ${why}`));
+				const more = key !== "" && !ONE_WORD.test(key);
+				if (error || !key || more) {
+					const command = [program, ...words];
+					// One plain word that is no key is one too long, and its
+					// length is no secret.
+					const long = more && PLAIN_WORD.test(key) ? key.length : undefined;
+					const how = { withinMs, readAgain, more, long };
+					const said = whyNoKey(command, stderr, error, how);
+					const kept = whyNoKey(command, stderr, error, {
+						...how,
+						journal: true,
+					});
+					reject(new NoKey(`${UNRESOLVED}: ${said}`, `${UNRESOLVED}: ${kept}`));
 					return;
 				}
 				resolve(key);
@@ -323,8 +419,86 @@ function printedBy(
 /** How every failed resolve begins. */
 const UNRESOLVED = "Gateway key could not be resolved";
 
+/**
+ * A told command's failure to give a key. Its message is what the
+ * request fails saying, which may carry the command's own last line
+ * to the session that asked ({@link lastSaid}). `journal` is what the
+ * host's journal may hold of it: the same, but for that line, since
+ * the journal holds a command's program and never a word of its own,
+ * and a line a launcher says may hold a word of the command or a key.
+ */
+class NoKey extends Error {
+	readonly journal: string;
+	constructor(said: string, journal: string) {
+		super(said);
+		this.journal = journal;
+	}
+}
+
+/** How a request's failure opens a command's own last line, where it says no more. */
+const SAID = "the launcher's command said: ";
+
+/** How it opens one after saying how the command ended. */
+const SAYING_LAST = "saying last: ";
+
+/** What stands in the host's journal where a launcher's own line was. */
+const LINE_KEPT_BACK =
+	"(a line of the launcher's own, which this journal never holds: run the command by hand, as the host's user, to see it)";
+
+/**
+ * `text` as the host's journal may hold it. A request's failure
+ * carries a launcher's own last line to its session, and what
+ * reports a failed request to the journal says it by that message,
+ * whole or inside words of its own: a parked conversation's warm, a
+ * first prompt that fails, a subagent's key. So each line of `text`
+ * is cut from where such a failure opens the launcher's line
+ * ({@link SAID}, {@link SAYING_LAST}) to its end, which says how to
+ * see it. The first such opening on a line is the host's, since the
+ * launcher's line follows it, so a line that says the opening words
+ * itself is cut with the rest. Only an opening that follows the
+ * words every such failure begins with ({@link UNRESOLVED}) is one:
+ * a line holding the opening words alone, as a folder's name may, is
+ * written whole, where a cut would lose the host's own words after
+ * them. Words that say both in that order are cut still.
+ */
+export function withoutLaunchersLine(text: string): string {
+	const failure = text.indexOf(UNRESOLVED);
+	if (failure < 0) return text;
+	let begins = 0;
+	const cut = (line: string): string => {
+		const from = Math.max(0, failure - begins);
+		begins += line.length + 1;
+		const ends = [SAID, SAYING_LAST]
+			.map((opens) => [line.indexOf(opens, from), opens.length] as const)
+			.filter(([at]) => at >= 0)
+			.map(([at, length]) => at + length);
+		if (ends.length === 0) return line;
+		return `${line.slice(0, Math.min(...ends))}${LINE_KEPT_BACK}`;
+	};
+	return text.split("\n").map(cut).join("\n");
+}
+
 /** The longest line of a command's own that a request's failure carries. */
 const SAID_AT_MOST = 200;
+
+/**
+ * The most characters a key has. A signed token runs to a thousand
+ * or so, and the header that carries it is turned away as too long
+ * where its whole line passes 8192 characters at a common proxy, its
+ * name and scheme counted, so the bound stands well under that.
+ */
+const KEY_AT_MOST = 4096;
+
+/**
+ * What a key is: one word of ASCII's printing characters, which is
+ * all a request's header carries whole, {@link KEY_AT_MOST} of them
+ * at most and the first no exclamation mark, as a key from the
+ * environment may open with none either ({@link usable}).
+ */
+const ONE_WORD = new RegExp(`^(?!!)[!-~]{1,${KEY_AT_MOST}}$`, "u");
+
+/** One word a key could be but for its length. */
+const PLAIN_WORD = /^(?!!)[!-~]+$/u;
 
 /**
  * A character no plain line has: a control, a format character such
@@ -370,15 +544,31 @@ function lastSaid(
  * setting that names it, never its other words, which a request's
  * failure would carry to where a model reads them. `readAgain` says
  * the config is read again at the next resolve, so a program's name
- * mended there needs no restart.
+ * mended there needs no restart. `more` says it printed more than a
+ * key is: a blank, a second line, a character that isn't plain
+ * ASCII, a word too long or one that opens with an exclamation
+ * mark; `long` is its length where it is one word too long, which
+ * is said, since run by hand such a print looks like a key. Where
+ * it ended well, that is said before any line of its own, which
+ * follows as its last. `journal` asks for what the host's journal
+ * may hold: no line of the command's own, only that it said one.
+ * The words end by whose it is to
+ * run the command by hand: a model reads them too, and would run a
+ * program whose work is printing the key.
  */
 function whyNoKey(
 	command: readonly string[],
 	stderr: string,
 	error: ExecFileException | null,
-	withinMs: number,
-	readAgain: boolean,
+	how: {
+		readonly withinMs: number;
+		readonly readAgain: boolean;
+		readonly more: boolean;
+		readonly long?: number | undefined;
+		readonly journal?: boolean;
+	},
 ): string {
+	const { withinMs, readAgain, more, long, journal } = how;
 	const named = `the launcher's command (${command[0]}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
 		const mend = readAgain
@@ -391,18 +581,27 @@ function whyNoKey(
 	// one it stops for printing past what is read isn't, and says its
 	// own code (gateway-key-command.test.ts holds both).
 	const ranLong = error?.killed === true;
-	if (typeof said === "string" && !ranLong)
-		return `the launcher's command said: ${said}`;
-	const how = ranLong
+	const printedMore = more && !error;
+	if (typeof said === "string" && !ranLong && !printedMore && !journal)
+		return `${SAID}${said}`;
+	const printed =
+		long === undefined
+			? `printed more than a key, which is one word of at most ${KEY_AT_MOST} plain ASCII characters and opens with no exclamation mark,`
+			: `printed one word of ${long} characters, which is longer than a key, ${KEY_AT_MOST} at most,`;
+	const ended = ranLong
 		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
-			: "printed no key";
+			: more
+				? printed
+				: "printed no key";
 	const why =
 		said === undefined
 			? "and said nothing of why"
-			: said === null
-				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
-				: `saying last: ${said}`;
-	return `${named} ${how} ${why}; run it by hand as the host's user to see`;
+			: journal
+				? "and said a last line, which a request's failure carries where it may and this journal never does"
+				: said === null
+					? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
+					: `${SAYING_LAST}${said}`;
+	return `${named} ${ended} ${why}; it is for the person to run by hand, as the host's user, to see why`;
 }

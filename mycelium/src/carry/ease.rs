@@ -22,7 +22,8 @@
 //! person's ground in the cloud, or a worker that says it takes carries
 //! and that its node names, never to one of the person's machines
 //! outside the cloud, nor to a machine that hasn't said its room
-//! lately or is cordoned and refuses by nothing, with room whose
+//! lately, is cordoned and refuses by nothing, or says more than
+//! seven tenths of its work disk used, with room whose
 //! latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
@@ -41,9 +42,7 @@ use std::collections::{BTreeSet, VecDeque};
 use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
-use super::ground;
-use super::refusal::one_line;
-use super::{Arose, START_UNSENT, Step, step_said};
+use super::{Arose, START_UNSENT, Step, ground, refusal::one_line, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -51,6 +50,9 @@ use crate::guarded::Guarded;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
 use crate::room::Limit;
+
+pub(super) mod empties;
+mod screens;
 
 /// How long the readings must say a machine is over by its own pressure
 /// before it eases itself, through lone readings saying otherwise
@@ -1198,7 +1200,8 @@ fn over(
 /// `reading` aren't too old to place by, and none a session came from
 /// within the hour; [`carry`] then leaves out those where no carried
 /// session starts, and [`carried`] the person's own outside the cloud,
-/// those unheard, and those cordoned that refuse by nothing. A worker
+/// those unheard, those cordoned that refuse by nothing, and those
+/// whose work disk is nearly full. A worker
 /// is where the person's load
 /// goes off their machines, so one named that says it takes carries
 /// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
@@ -1288,12 +1291,12 @@ fn carried(
     // A machine where a carry of this node's just failed is passed
     // over first, and said first, so the rest is judged without it.
     let (peers, mut left_out) = taking_any(history, (here.name, here.declared), peers, now);
-    // A room a run holds whole takes none of them either, nor does a
-    // machine of the person's own outside the cloud, nor one that
-    // hasn't said its room lately or is being emptied.
+    // A room a run holds whole takes none of them either, nor does one
+    // of the person's own outside the cloud, nor one that hasn't said
+    // its room lately, is being emptied, or says its work disk near full.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
-    let peers = heard_and_staying(peers, &mut left_out, now);
+    let peers = screens::screened(peers, &mut left_out, now);
     // One it chose within the day and was handed all the same is
     // chosen by none, and said nothing of beside the rest, as one it
     // was never handed is.
@@ -1406,7 +1409,7 @@ fn carried(
 /// ([`off_the_persons_own`]): where no cloud ground and no worker
 /// takes the session, nothing is carried, however much room one of
 /// theirs has. Nor is one unheard, or cordoned and refusing by
-/// nothing ([`heard_and_staying`]). Cloud ground that takes it goes before any
+/// nothing ([`screens::heard_and_staying`]). Cloud ground that takes it goes before any
 /// worker, saturated or over a limit though it be, and is said to take
 /// it as it stands ([`unclear`]).
 /// Placement keeps work that names
@@ -1472,7 +1475,7 @@ impl Taker {
 
 /// Where placement ranks `one`, best first, as placement's own tiers
 /// do among machines heard lately, as each weighed here is
-/// ([`heard_and_staying`]): within its limits, then over a limit, then
+/// ([`screens::heard_and_staying`]): within its limits, then over a limit, then
 /// saturated.
 const fn tier(one: &placement::Judgement) -> u8 {
     match (one.saturated, one.over) {
@@ -1519,7 +1522,7 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 /// then by name, with how placement judged it. None of them is unheard,
 /// and one cordoned is among them only where it refuses outright, so
 /// none placement would order by its cordon takes the work
-/// ([`heard_and_staying`]). Why each that doesn't take it doesn't is
+/// ([`screens::heard_and_staying`]). Why each that doesn't take it doesn't is
 /// added to `refused`.
 fn best_alone(
     work: &Work,
@@ -1716,51 +1719,6 @@ fn off_the_persons_own(
         .collect()
 }
 
-/// Those of `peers` that said their room lately, as placement hears a
-/// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`], as `prefer_not`, on a machine that
-/// refuses by nothing), with why each other is left out added to
-/// `left_out`. A machine that hasn't said its room lately can't show a
-/// start would land there, and one cordoned is being emptied, so a
-/// session carried onto it moves twice: neither takes a session a look
-/// chose, cloud ground or a worker, however idle it last said it was.
-/// One saturated or over a limit still does, said as it stands
-/// ([`unclear`]), since easing is there to load the cloud.
-fn heard_and_staying(
-    peers: Vec<Machine>,
-    left_out: &mut Vec<String>,
-    now: Timestamp,
-) -> Vec<Machine> {
-    // As placement reads the key, and as the balance row says such a
-    // machine: one that would rather not is being emptied, and one
-    // that refuses, by the key or by any other, is refused as any
-    // taint refuses, in the machine's own words, whatever it would
-    // rather not.
-    let cordoned = |machine: &Machine| {
-        use crate::declared::Effect::{Never, PreferNot};
-        let taints = placement::taints(machine);
-        taints
-            .iter()
-            .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
-            && !taints.iter().any(|taint| taint.effect == Never)
-    };
-    peers
-        .into_iter()
-        .filter(|machine| {
-            let why = if !placement::heard(machine, now) {
-                "hasn't said its room lately, so nothing shows a session carried there would \
-                 start"
-            } else if cordoned(machine) {
-                "is cordoned, so being emptied, and a session carried there would move again"
-            } else {
-                return true;
-            };
-            left_out.push(format!("{} {why}", machine.name));
-            false
-        })
-        .collect()
-}
-
 /// Those of `peers` a session in the fence `kind` may be carried to by
 /// [`ground::alike`], within `here`'s own system where it runs strict, and
 /// why each other is left out, each reason once, so a machine that can't
@@ -1887,6 +1845,7 @@ pub(super) mod tests {
     use crate::room::{Limit, Pressure, Room, Takes};
 
     mod looser;
+    mod nearly_full;
     mod own_name;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";

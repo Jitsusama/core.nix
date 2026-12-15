@@ -48,11 +48,12 @@ use daemon_serve::serve::{self, Shared};
 use serde_json::{Value, json};
 use who_asked::Asker;
 
-use crate::door::{self, Asked};
+use crate::door::{self, Outside};
 use crate::journal::{self, Journal};
 
 mod hung_up;
 mod pace;
+mod say;
 mod show;
 
 use hung_up::HungUp;
@@ -63,6 +64,10 @@ const FOLDER: &str = "portal/windows";
 
 /// The one kind of record a window holds.
 const KIND: &str = "window";
+
+/// The asks of a window's own, each answered on a thread of its
+/// own: a show waits on the window, and so does a line to say.
+const ASKS: &[&str] = &[show::ASK, say::ASK];
 
 /// A window as those who ask it know it.
 const DOMAIN: Domain = Domain {
@@ -242,14 +247,35 @@ impl Served {
 }
 
 impl Bound {
-    /// Hears callers from here on, and takes a show among what
-    /// they ask: each cell asked for there by his own press is
-    /// said to `tell`, which is the window's to answer as it
+    /// Has the record say, before any caller is heard, that the
+    /// window is opening the cell its portal was begun on, where
+    /// `named` is an address as a door takes one, in capitals as a
+    /// node says one: it shows nothing of that cell yet, and may
+    /// wait for it. A name of one plain word reads as an address
+    /// and is said so too; begun on any other, or on none, it
+    /// says none.
+    #[must_use]
+    pub fn begun_on(mut self, named: Option<&str>) -> Self {
+        if let Some(address) = named.filter(|named| door::names_a_cell(named)) {
+            let opening = Some(Cow::Owned(address.to_ascii_uppercase()));
+            let stood = Stood {
+                opening,
+                ..Stood::default()
+            };
+            self.served.tell(&stood);
+        }
+        self
+    }
+
+    /// Hears callers from here on, and takes a show and a line to
+    /// say among what they ask: each cell asked for there by his
+    /// own press, and each line a program of his asks it to say,
+    /// is said to `tell`, which is the window's to answer as it
     /// answers its door's. One asked by a pi session's command, or
     /// by a process that can't be read, is refused, and the window
     /// is told nothing of it.
     #[must_use]
-    pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Served {
+    pub fn taking(self, tell: impl Fn(Outside) + Send + Sync + 'static) -> Served {
         self.taking_by(tell, who_asked::asker, door::PATIENCE)
     }
 
@@ -265,7 +291,7 @@ impl Bound {
     /// out.
     fn taking_by(
         self,
-        tell: impl Fn(Asked) + Send + Sync + 'static,
+        tell: impl Fn(Outside) + Send + Sync + 'static,
         whose: fn(&UnixStream) -> Asker,
         patience: Duration,
     ) -> Served {
@@ -275,28 +301,39 @@ impl Bound {
                 terminal: served.terminal,
                 patience,
             };
-            // Each on a thread of its own: a show waits on the window.
-            shared.slow(show::ASKS);
+            shared.slow(ASKS);
             let journal = Arc::clone(&served.journal);
             let pace = Arc::clone(&served.pace);
-            // Those it holds unanswered, whichever caller asked each.
+            // Those it holds unanswered, whichever caller asked each,
+            // and the lines it took of late, counted apart.
             let held = show::Held::default();
+            let rate = say::Rate::default();
             let answer = move |said: &Value, caller: &UnixStream| {
                 let by = whose(caller);
+                let now = Instant::now();
+                let line = said["ask"] == say::ASK;
                 // Before anything it asked for is read: a session's
                 // ask learns nothing of what the window holds.
                 if let Some(why) = &by.refused {
-                    let now = Instant::now();
-                    return Some(show::refused(&journal, &pace, said, &by, why, now));
+                    return Some(if line {
+                        say::refused(&journal, &pace, &by, why, now)
+                    } else {
+                        show::refused(&journal, &pace, said, &by, why, now)
+                    });
                 }
                 let by = by.caller.map(|caller| caller.process);
+                if line {
+                    let turned = |why| say::turned_away(&journal, &pace, by, why, now);
+                    let patience = window.patience;
+                    return Some(say::answer(said, by, now, patience, &rate, &tell, &turned));
+                }
                 // A window with no room says so in its journal too.
                 let full = |cell: &str| {
                     show::turned_away(&journal, &pace, cell, by, Instant::now());
                 };
                 Some(show::answer(said, by, window, &held, &tell, &full))
             };
-            shared.peered(show::ASKS, Box::new(answer));
+            shared.peered(ASKS, Box::new(answer));
             // Only now: a caller heard sooner would be answered by
             // a window that knew no show.
             serve::accept(Arc::clone(shared), listener);
@@ -350,6 +387,12 @@ impl Served {
 
 impl Drop for Served {
     fn drop(&mut self) {
+        // What it held back is counted by the next line of its kind,
+        // which a window that ends never says: it says how many.
+        let unsaid = self.pace.unsaid();
+        if unsaid > 0 {
+            self.journal.unsaid(unsaid);
+        }
         // What answers a caller it already heard outlives the
         // window by as long as the process takes to end: it holds
         // no record from here, and each watch is sent so. A watch

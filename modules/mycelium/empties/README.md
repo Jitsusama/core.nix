@@ -13,10 +13,12 @@ path.
 | `checks.nix`   | the check that runs the program's cases                   |
 | `package.nix`  | the program built as a command, with what it runs         |
 
-`../tests/empties-a-machine.sh` holds the program to its cases with a
-stand-in `mycelium`, and `../callers.nix` holds each call it makes to what
-the locked program takes. No machine's configuration takes the command:
-whoever runs it builds `package.nix` or runs the file.
+`../tests/empties-a-machine.sh` holds the program to how a session is
+moved and `../tests/empties-a-machine-asks.sh` to whom it asks and where it
+lands them, both on `../tests/empties-a-machine-kit.sh` with a stand-in
+`mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+`../callers.nix` holds each call it makes to what the locked program takes.
+No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
 
 ## What It Asks, and of Whom
 
@@ -28,16 +30,20 @@ until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
-file apart from those read back by the list alone.
+file apart from those read back by the list alone. A list of the node's
+that can't be read, or that it answers with no list in it, ends the run at
+69, and the count is said there too.
 
 ## What It Never Does
 
-- **It forces nothing.** A session in a turn, one that has a command out,
-  one a terminal is joined to, one the person spoke to inside a day, one
-  whose presence the list doesn't hold, one with no quest and one whose
-  quest has a second session, on the machine or on another, is passed over
-  with a line saying why. A lease a session holds is in no list: its carry
-  is refused by the session itself, and nothing moves.
+- **It forces nothing.** A session in a turn, one that has a command out
+  its harness doesn't say it lays again where the session arrives (an entry
+  of `presence.waits` with no `laidAgain: true`), one a terminal is joined
+  to, one the person spoke to inside a day, one whose presence the list
+  doesn't hold, one with no quest and one whose quest has a second session,
+  on the machine or on another, is passed over with a line saying why. A
+  lease a session holds is in no list: its carry is refused by the session
+  itself, and nothing moves.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down
@@ -48,13 +54,51 @@ file apart from those read back by the list alone.
   inside a day.** When they spoke is a presence's own word, which only a
   newer build says, so `--all` passes over a session they wrote in that
   says no time; `--only` still moves one it names.
+- **Named a file of whom the person typed to, it reads that alone.**
+  `--typed-to FILE` names a file whose first line is the second it was
+  read from the person's keys, a time in UTC, and whose every line after
+  is an address they typed to inside the day. A session it names is passed
+  over, in any case of its letters; one it doesn't name is asked whatever
+  its presence says of when it was spoken to, since that word is its
+  harness's reading and not their keys. A file that can't be read, opens
+  with no such time, was read in a time to come or over six hours ago, or
+  holds a line that is no address ends the run at 64 with nothing asked,
+  dry or not, so a broken file never reads as their typing to nobody. The
+  run's second line says the file, its time and whom it names.
 - **It asks no session a third time inside an hour**, by the askings it
   keeps in its state folder; a later run asks one passed over.
+- **It asks a carry again for one refusal only.** The machine left may hear
+  that the landing machine was given the quest a moment after that machine
+  holds it, and a node that doesn't take its maker's asking for that word
+  refuses the carry until it has, its session told nothing. That refusal,
+  naming the machine and the quest asked, is asked again each two seconds,
+  sixteen at the most, as one asking of the session; any other ends that
+  session's asking at once, said whole.
 - **It leaves at most one carry in doubt.** A carry not read back whole
-  stops the run, which says which session and ends 1.
+  stops the run, which says which session and ends 1. At that bound it says
+  what the session says of its carry (`presence.carry`), where it says it
+  waits to begin or is under way.
+- **It waits for no session that says it refused.** A session that says in
+  its presence that it refused the carry asked of it (`carry.state` is
+  `refused`, of the landing machine, in words it didn't say before the
+  asking) is passed over at the look that reads it, with its own why. The
+  node keeps the turn of the two machines for a carry it never sees end, an
+  hour at the most, and refuses the next between them, so the run stops
+  short there: it gives and asks nothing more, says each session not asked
+  and when to ask again, and ends 75. A carry the node refuses for a turn
+  it keeps stops the run short the same way. A dry run reads no turn, so
+  it may say it would ask a carry the node would refuse.
 - **It takes neither machine on trust.** Both must be ready and say
-  `arrives_fenced`, and the landing one must lack nothing a session needs,
-  read again before each session.
+  `arrives_fenced`, and the landing one must carry no taint whose effect is
+  `never`, say that a carry onto it lays a session's trees and lack nothing
+  a session needs, read again before each session. What a carry onto it
+  takes is its own line, `declared.carry_takes` in the list of machines,
+  held to what a session's carry holds it to: an object of 400 characters
+  or fewer whose `takes` is the number 1 and whose `roomTrees` is `true`.
+  The program can't tell which session holds a tree, so a machine that
+  doesn't say so is refused for every session; and the list is the word of
+  the machine it runs on, so a machine that has just said it is refused
+  until that machine has heard it.
 - **It stops, ends and unmarks no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.

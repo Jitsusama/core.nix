@@ -11,7 +11,8 @@
 // them only while that row is ahead (`filesAhead`), and finds among them
 // what's typed there (`finds`). Its drawer says its
 // trunk, checkout and branch. Last inside one in which cells work is Cells,
-// the door to them in Agents, saying how they stand (Doors.qml).
+// the door to them in Agents, saying how they stand (Doors.qml); and a
+// branch another tree has out holds Its Cell, where one cell works there.
 import qs
 import Quickshell
 import QtQuick
@@ -60,6 +61,13 @@ Provider {
     function doored(made, row) {
         const key = String(row.held?.key ?? "");
         const own = made?.verbs;
+        // A branch another tree has out leads to the cell at work in that
+        // tree, where one is: Its Cell, after the switch its Return asks.
+        const tree = String(row.held?.tree ?? "");
+        if (row.kind === "branch" && tree !== "" && typeof own === "function") {
+            const inside = () => provider.doors?.withTreeCell(own(), tree, made.verb) ?? own();
+            return Object.assign(made, { verbs: inside, targets: inside });
+        }
         if (row.kind !== "repository" || key === "" || typeof own !== "function")
             return made;
         provider.doorKeys[made.servedKey] = key;

@@ -3,25 +3,28 @@
 The tests of a hold that named its next program, past those in
 `../park.rs`, each a module of it that shares its helpers:
 
-- `asking.rs`: what a hold's seat is told of the asking of its
+- `asking.rs`: what a hold's session is told of the asking of its
   start, beside who started it. How the hold it was asked from
   stood, what that hold's session said was typed and whether it
   said the person is behind it, as the book's line keeps them of a
   sprout counted here and of its maker's relay; no hash of a seed
-  of a start that handed its session none; and none of them
-  once the hold named another program.
+  of a start that handed its session none; none of them once the
+  hold named another program; and nothing of who asked a relay
+  taken as an agent's, though its line keeps which session did.
 - `hosted.rs`: a pi host asking who is joined to a conversation
   it holds, by naming it where a session asks who started its hold.
   The host proved to hold it is answered how many joins of it
   stand and when the last left, with the hold the host runs in and
   nothing of a start; no count where its node can't count; and
   every other asker is refused whole, as is any host on a machine
-  that can't tell a host from a command.
+  that can't tell a host from a command, and one its presence says
+  by two keys, as the session's owner and as the conversation's
+  host.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's
   command names, present yet or not, by its id or by its record's path,
   which name one session; and where that command names none,
-  the seat the node took first there, alone at its look and no
+  the session the node took first there, alone at its look and no
   conversation a host runs. A naming of any other marks the hold,
   which is told that nobody attends it still, where the book says so.
 - `surface.rs`: which of the person's surfaces asked a hold's

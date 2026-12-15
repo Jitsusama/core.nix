@@ -67,6 +67,20 @@ impl Exchange {
         // the other end may have stopped sharing it meanwhile, and
         // takes it up again only from what this Holds names.
         let carried = self.quest_as(&id, &looked, ended);
+        // A file laid before a folder's group was given its bits is
+        // given them as a link first says the file's quest: here,
+        // with neither the quest's lock nor its ledger held.
+        let given = if self.told.contains_key(&id) {
+            0
+        } else {
+            carried.give_group().unwrap_or(0)
+        };
+        if given > 0 {
+            said!(
+                "{id}: the folder's group is now given what the owner has on {given} of \
+                 the files laid here earlier"
+            );
+        }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
         let anew = !self.told.contains_key(&id)
             || reopened

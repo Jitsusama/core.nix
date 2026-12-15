@@ -1054,8 +1054,13 @@ Provider {
         const inside = () => {
             const one = current();
             const own = typeof one.window === "string" && one.window !== "";
-            const talk = talkTo(WaitingOnYou.session(one));
-            return (own ? [does(one), deal(one), talk] : [deal(one), talk, does(one)]).concat([
+            const session = WaitingOnYou.session(one);
+            const talk = talkTo(session);
+            // The page of the cell that left it, ahead of Talk to it.
+            const cell = session === null ? []
+                : provider.itsCell(session.address, session.title ?? "");
+            return (own ? [does(one), deal(one)].concat(cell, [talk])
+                : [deal(one)].concat(cell, [talk, does(one)])).concat([
                 act(one, "done", { stays: true, run: () => WaitingOnYou.settle(one, "done") }),
                 // Its ending, so d on the row puts it off (Operators.js's
                 // endingOf): it leaves what needs Joel now for Later until
@@ -1534,8 +1539,16 @@ Provider {
             return true;
         }
         const read = LookStands.readsWhole(one);
-        if (one.state === "waiting" || one.state === "quiet")
+        // Its file says he opened it, with when, so it's settled only at his
+        // own Return: a walk's Open opened it before him by no key of his, and
+        // what reads the file takes its settling as seen by him (B619F2B9,
+        // 2026-12-15). It stands as it was, his to open or clear.
+        const his = Sprouting.fromJoel(provider.launcher ?? null);
+        if ((one.state === "waiting" || one.state === "quiet") && his)
             settleLook(one, "opened", waitingSaid("openedHow", {}));
+        else if (!his)
+            console.info(`Now: look ${Presented.quoted(one.id)} was opened by a walk from outside`
+                + " the launcher and is left as it stood: no key of the person's opened it");
         // Read at its side, it goes whatever settling it came to.
         if (read)
             lookLeaves(one);
@@ -1956,6 +1969,24 @@ Provider {
         const beside = leads ? LookForm.presses(one, names, lookOpenName(one)) : names;
         return source("ask") === null ? acts : acts.concat([explainAct(
             `verb:on:waiting:explain:on:look:${one.id}`, cell, beside)]);
+    }
+    // A look's `acts` with Its Cell, the door to the page in Agents of the
+    // cell behind it, where the doors place it in the row's step
+    // (Provider.qml's withItsCell), `verb` the verb its row says: a look
+    // led to its cell's window and never to its page, where every other
+    // row of one cell does (VQWU3R, 2026-12-15). As they are while no
+    // cell is held for it.
+    function withLookCell(one, acts, verb) {
+        const cell = lookCell(one);
+        return cell === null ? acts
+            : provider.withItsCell(acts, cell.address, cell.title ?? "", verb);
+    }
+    // Its Cell alone, in a list, for a row that places it itself among
+    // its acts: the door to the page in Agents of the cell at `address`,
+    // called `name` until its page says. None in a launcher that holds
+    // no doors.
+    function itsCell(address, name) {
+        return provider.withItsCell([], address, name);
     }
 
     // What a look's Open is named on its row, waiting or in History: in the
@@ -2634,7 +2665,9 @@ Provider {
             name: choice.label,
             glyph: Words.glyph("verb:on:look:answer"),
             hue: "action"
-        }, answering(choice), followsOf(choice)))).concat([thing(Object.assign({
+        // Its Cell comes after Open, never among the choices a pick rests on.
+        }, answering(choice), followsOf(choice)))).concat(provider.withLookCell(one, [thing(
+            Object.assign({
             key: `verb:on:look:open:${one.id}`,
             verb: Words.verb(opens),
             // What Joel presses, in the look's own words where it says them;
@@ -2651,7 +2684,7 @@ Provider {
         // nothing and then answers nothing (wholeEnded), and before it ended so its row
         // had no ending at all where its file never came.
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
-        }, when))], provider.cellActs(one),
+        }, when))].concat(provider.cellActs(one),
             waits && one.want === undefined && LookStands.clears(one) ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2663,7 +2696,8 @@ Provider {
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
                 ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
-                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []);
+                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
+            Words.verb(opens)));
         const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
@@ -2981,7 +3015,8 @@ Provider {
     // the launcher keeps its place: Return opens it as the shell's own
     // does, the look as the shell holds it, so one gone quiet is written
     // opened, and its drawer says who it's from. Its acts hold Open, then
-    // Talk, Go To and Explain It on the cell behind it (cellActs), as a
+    // Talk, Go To and Explain It on the cell behind it (cellActs), with
+    // Its Cell where the doors place it (withLookCell), as a
     // waiting look's do, so a look done with still leads to the cell that
     // sent it, as it is now; one naming no cell, by the one its session
     // goes by (Looks.js's cellNamed).
@@ -2991,7 +3026,7 @@ Provider {
         // its only way to its cell.
         const one = () => provider.lookHeld(held);
         const opens = held.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
-        const inside = () => [thing({
+        const inside = () => provider.withLookCell(one(), [thing({
             key: `verb:on:look:open:${held.id}`,
             verb: Words.verb(opens),
             // As its waiting row named it, so Explain It points to it by
@@ -3001,7 +3036,7 @@ Provider {
             hue: "action",
             later: true,
             run: () => provider.openServed(one())
-        })].concat(provider.cellActs(one()));
+        })].concat(provider.cellActs(one())), Words.verb(opens));
         return {
             key: `on:look:${held.id}`,
             look: held.id,
@@ -3584,6 +3619,9 @@ Provider {
                     Sessions.goTo(session());
                 }
             })),
+            // The page of the cell that asks, after dealing with it and
+            // ahead of the ways to reach it (VQWU3R, 2026-12-15).
+            ...provider.itsCell(address, madeFrom.title),
             talkTo(session()),
             thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
@@ -3795,7 +3833,9 @@ Provider {
                 if (text !== "")
                     answer({ other: text }, text);
             }
-        }))] : [], [talkTo(session()), thing(Object.assign(named("go"), {
+        // Its Cell after the answers and Deal With It, never among them.
+        }))] : [], provider.itsCell(address, madeFrom.title), [talkTo(session()),
+            thing(Object.assign(named("go"), {
             key: `verb:on:waiting:go:${key}`,
             side: madeFrom.title,
             later: true,

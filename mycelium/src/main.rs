@@ -119,9 +119,20 @@ mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
+#[path = "main/glimpsing.rs"]
+mod glimpsing;
+use glimpsing::{glimpse_said, glimpses_given};
+use mycelium::node::glimpse::Daemon;
+#[path = "main/keeper.rs"]
+mod keeper;
+use keeper::{Copies, Keeper, keeper_said};
+
 #[path = "main/hosted.rs"]
 mod hosted;
 use hosted::attach_hosted;
+#[path = "main/receptor_saying.rs"]
+mod receptor_saying;
+use receptor_saying::{ReceptorSaid, receptor_said};
 
 // Named below `tell!`, which it says its lines through.
 #[path = "main/unit_said.rs"]
@@ -1025,14 +1036,14 @@ enum Action {
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
-    /// of the machine that runs it prints them, unchanged: the one
-    /// this machine's node was started with, or the one of another
-    /// machine, asked over the link that reaches it.
-    /// Where an answer ends short, what follows its last line break
-    /// is not printed. Only the person's own login is answered. It
-    /// ends 75 where the node ended its answer at a bound of its
-    /// own, saying the entry it ended after: ask again with --after
-    /// and that entry for what follows.
+    /// of the machine that runs it prints them, unchanged: the one this
+    /// machine's node was started with, or the one of another machine,
+    /// asked over the link that reaches it. Where an answer ends short,
+    /// what follows its last line break is not printed. The person's
+    /// own login is answered, and a session held on this machine for a
+    /// session it started. It ends 75 where the node ended its answer
+    /// at a bound of its own, saying the entry it ended after: ask
+    /// again with --after and that entry for what follows.
     ///
     /// With --last it prints only that many of the last entries,
     /// and with --before only those written before an entry: a long
@@ -1868,6 +1879,12 @@ struct Node {
     /// the entries of a session this machine runs is refused.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     entries_with: Option<Words>,
+    /// A daemon on this machine its sessions may glimpse, as
+    /// `NAME:KIND,KIND=PATH`: the name a glimpse asks it by, the kinds
+    /// of record the node reads of it and its socket. Given again for
+    /// each daemon; ungiven, every glimpse is refused.
+    #[arg(long = "glimpse", value_name = "NAME:KIND,KIND=PATH", value_parser = glimpse_said)]
+    glimpses: Vec<Daemon>,
     /// The file this machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not. The node says
     /// the word, and when the file was last written, with its machine
@@ -1908,82 +1925,6 @@ fn words_of(said: &str) -> Result<Words, String> {
         return Err("a command names its program first".to_owned());
     }
     Ok(words)
-}
-
-/// What `--ssh-keeps-copies` names: the machine that keeps copies of
-/// the quests this node shares.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Keeper {
-    /// The name that machine says in its hello.
-    name: String,
-    /// The `--ssh` destination it is reached at.
-    destination: String,
-    /// The one file the key it answers SSH with is read from.
-    known: PathBuf,
-}
-
-/// What a node's start line says of the machine that keeps copies.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Copies {
-    /// The name it says where this node dials it
-    /// (`--ssh-keeps-copies`).
-    named: Option<String>,
-    /// The name it says where it dials this node
-    /// (`--copies-link-in`).
-    dials_in: Option<String>,
-}
-
-/// What `--ssh-keeps-copies` says, as `NAME=DEST=KNOWN_HOSTS`: the
-/// machine's name, the destination and the file its key is read from.
-///
-/// # Errors
-///
-/// When it names no machine, or one whose name holds a space, no
-/// destination or no file, a file not whole from the root, since SSH
-/// would read it from wherever it runs, or one whose name SSH would
-/// read as more than a name: an SSH from before 8.7 cuts an option at
-/// every `=`.
-fn keeper_said(said: &str) -> Result<Keeper, String> {
-    let shape = "NAME=DEST=KNOWN_HOSTS, the name the machine says in its hello, one of the \
-                 node's --ssh destinations and the one file its key is read from";
-    let mut parts = said.splitn(3, '=');
-    let (Some(name), Some(keeper), known) = (parts.next(), parts.next(), parts.next()) else {
-        return Err(format!("{shape}: it says no `=`"));
-    };
-    let Some(known) = known else {
-        return Err(format!(
-            "{shape}: it says one `=`, so it names no machine ahead of its destination"
-        ));
-    };
-    if name.is_empty() {
-        return Err(format!("{shape}: it names no machine"));
-    }
-    if name.contains(char::is_whitespace) {
-        return Err(format!(
-            "{shape}: {name:?} holds a space, which no machine's name does"
-        ));
-    }
-    if keeper.is_empty() || known.is_empty() {
-        return Err(format!("{shape}: it names no destination, or no file"));
-    }
-    if !Path::new(known).is_absolute() {
-        return Err(format!(
-            "{shape}: {known} is not whole from the root, so SSH would read it from \
-             wherever it runs"
-        ));
-    }
-    let odd = |letter: char| letter.is_whitespace() || "%$=\"'\\".contains(letter);
-    if known.contains(odd) {
-        return Err(format!(
-            "{shape}: {known} holds a space, `%`, `$`, `=`, a quote or a backslash, which \
-             SSH reads as more than a file's name"
-        ));
-    }
-    Ok(Keeper {
-        name: name.to_owned(),
-        destination: keeper.to_owned(),
-        known: PathBuf::from(known),
-    })
 }
 
 /// Readies this process to run `node`: it may hold as many open files as
@@ -3474,177 +3415,6 @@ fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Res
     io::stdout().lock().write_all(&lines)
 }
 
-/// How a receptor says it stands: counts and times, and for GitHub and
-/// calls the changes or events it names.
-#[derive(clap::Args)]
-struct ReceptorSaid {
-    /// What it senses: slack, mail, calendar, calls, reviews, github or
-    /// messages; or changes, or a source its node's table of senses
-    /// says, 1 to 16 lowercase letters, which its node serves only
-    /// where the table says it.
-    #[arg(value_parser = receptor_source)]
-    source: String,
-    /// How it stands.
-    #[arg(long, value_parser = ["reading", "quiet", "failing", "off"])]
-    state: String,
-    /// Signals it brought in in the last hour.
-    #[arg(long, default_value_t = 0)]
-    hour: u32,
-    /// Signals it brought in today.
-    #[arg(long, default_value_t = 0)]
-    today: u32,
-    /// Of today's, those addressed to its person.
-    #[arg(long, default_value_t = 0)]
-    addressed: u32,
-    /// How often it reads, in seconds.
-    #[arg(long)]
-    every: u32,
-    /// The process that keeps it, which the node marks it off without.
-    #[arg(long)]
-    pid: u32,
-    /// Mycelium's own folder, if not where it goes by default.
-    #[arg(long = "state-folder")]
-    state_folder: Option<PathBuf>,
-    /// An owner whose changes it may name with `--item`, repeated for
-    /// each. Named at all, its items are written whole, so none clears
-    /// them. Only GitHub's, Slack's and the reviews receptor name
-    /// changes; calls' names events.
-    #[arg(long = "owner", value_name = "OWNER")]
-    owners: Vec<String>,
-    /// A change asking the person's review, as `owner/name#N`, repeated
-    /// for each; its owner must be named with `--owner`. GitHub's
-    /// receptor may say who wrote it, as `owner/name#N@LOGIN`, and
-    /// the reviews receptor as `owner/name#N@ADDRESS`.
-    #[arg(long = "item", value_name = "CHANGE", requires = "owners")]
-    items: Vec<String>,
-    /// A calendar event a call's summary is written for, by its id,
-    /// repeated for each. Calls' receptor alone names events, and its
-    /// items are written whole each time it says it reads or is quiet,
-    /// so one not named again is gone.
-    #[arg(long = "event", value_name = "EVENT")]
-    events: Vec<String>,
-}
-
-/// `said` where a receptor may be of the source it names, as
-/// [`mycelium::receptor::Source::of`] judges it.
-fn receptor_source(said: &str) -> Result<String, String> {
-    mycelium::receptor::Source::of(said)
-        .map(|_| said.to_owned())
-        .ok_or_else(|| {
-            "a receptor is of slack, mail, calendar, calls, reviews, github, messages or \
-             changes, or of a source its node's table of senses says, 1 to 16 lowercase \
-             letters, and never of sensed, mycelium or node, which no source goes by"
-                .to_owned()
-        })
-}
-
-/// Writes how the receptor `said` stands for `realm`, saying where, and
-/// what it keeps: the changes of a receptor that names them, GitHub's,
-/// Slack's or the reviews one, when it names its owners, and calls'
-/// events whenever it says it reads or is quiet. A calls
-/// receptor failing or off leaves its events as they stood, since what
-/// it couldn't read says nothing of which calls stand, and wiping them
-/// would feed each claiming cell again once it reads.
-///
-/// Each item, and the record, is judged before anything is written, so
-/// one refused leaves both files as they were.
-fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
-    use mycelium::receptor::{self, Counts, Record, Source, State};
-    let word = |what: &str, value: &str| {
-        serde_json::from_value(serde_json::Value::from(value))
-            .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
-    };
-    let source = Source::of(&said.source)
-        .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
-    let state: State = word("state", &said.state)?;
-    let keeps_none = |what: &str| {
-        asked_wrongly_by(match source {
-            // `changes` is one of these, and "keeps no changes" of it
-            // would read as its reading none.
-            Source::Said(_) => format!(
-                "a receptor of {} names no {what}: it feeds no cell an item",
-                source.name()
-            ),
-            _ => format!("the {} receptor keeps no {what}", source.name()),
-        })
-    };
-    let names_changes = matches!(source, Source::Github | Source::Slack | Source::Reviews);
-    if !names_changes && !said.owners.is_empty() {
-        return Err(keeps_none("changes"));
-    }
-    if source != Source::Calls && !said.events.is_empty() {
-        return Err(keeps_none("events"));
-    }
-    // Every event is judged, whatever the state, so a title passed as one
-    // is refused on any say; only a reading or quiet one writes them,
-    // since a failing or off receptor can't say which calls stand.
-    let events = said
-        .events
-        .iter()
-        .map(|event| {
-            mycelium::feed::event_of(event)
-                .map(|named| (named, mycelium::feed::Reason::SummaryWritten, None))
-                .map_err(|error| asked_wrongly_by(error.to_string()))
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    let items = match source {
-        _ if names_changes && !said.owners.is_empty() => Some(
-            said.items
-                .iter()
-                .map(|item| {
-                    mycelium::feed::change_by(item, &said.owners)
-                        .map(|(named, login)| (named, mycelium::feed::Reason::ReviewAsked, login))
-                        .map_err(|error| asked_wrongly_by(error.to_string()))
-                })
-                .collect::<io::Result<Vec<_>>>()?,
-        ),
-        Source::Calls if matches!(state, State::Reading | State::Quiet) => Some(events),
-        _ => None,
-    };
-    let now = jiff::Timestamp::now();
-    let record = Record {
-        source,
-        realm,
-        state,
-        since: now,
-        read_at: now,
-        every: said.every,
-        pid: said.pid,
-        started: receptor::started_at(said.pid),
-        counts: Counts {
-            hour: said.hour,
-            today: said.today,
-            addressed: said.addressed,
-        },
-    };
-    let folder = receptor::folder(&said.state_folder.unwrap_or_else(place::state));
-    let realm = record.realm.clone();
-    // The round and counts are the words' own, so bounds they break are
-    // asked wrongly; whether the process lives is judged after, by admits.
-    receptor::sound(&record).map_err(|error| asked_wrongly_by(error.to_string()))?;
-    receptor::admits(&record, &realm, &receptor::Here)?;
-    // The items go first, so the node, woken by the record, reads the
-    // items it was written beside rather than those before them. Who
-    // wrote a change is the writer's alone to judge, and what it
-    // refuses of that was asked wrongly.
-    let kept = items
-        .map(|items| mycelium::feed::write_by(&folder, source, &realm, &items, now))
-        .transpose()
-        .map_err(|error| {
-            if mycelium::feed::is_missaid(&error) {
-                asked_wrongly_by(error.to_string())
-            } else {
-                error
-            }
-        })?;
-    let written = receptor::write(&folder, &realm, record, &receptor::Here)?;
-    writeln!(io::stdout().lock(), "{}", written.display())?;
-    if let Some(kept) = kept {
-        writeln!(io::stdout().lock(), "{}", kept.display())?;
-    }
-    Ok(())
-}
-
 #[derive(clap::Args)]
 struct TimingsAsked {
     /// How many hours back to read.
@@ -4288,7 +4058,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 Tree::Held(id) => Some(id.as_str()),
                 _ => None,
             };
-            return held_on_worker(worker, &realm, only).map(|()| ExitCode::SUCCESS);
+            return held_on_worker(worker, &realm, only);
         }
         if let (Tree::Holds | Tree::Held(_), Some(why)) =
             (&asked, own_hold_unasked(named.is_some(), held))
@@ -4523,7 +4293,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 before,
                 lean,
             };
-            return entries(&socket, &realm, asked);
+            return taken::entries(reads, &realm, asked, unasked.as_deref());
         }
         Action::Steer { address } => steer(&socket, address),
         Action::Orchestrates {
@@ -4702,7 +4472,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             builders_of(socket).unwrap_or_default(),
             &name,
         )?),
-        Tree::Holds => hold::held(&held).iter().try_for_each(print_line),
+        Tree::Holds => return hold::listed::told(realm, &held, Exit::Refused.code()),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
             Some(one) => print_line(&one),
             None => Err(not_held(&held, &id)),
@@ -5318,6 +5088,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
         entries: node.entries_with.unwrap_or_default(),
+        glimpses: glimpses_given(node.glimpses).map_err(asked_wrongly_by)?,
         here_mark: node.here_mark,
         holds_kept,
         after_boot: node::AfterBoot::of(node.after_boot.boot_begins_none),
@@ -9635,7 +9406,7 @@ fn entries_answered(
     match client.ask(&Request::Entries(asked.clone()))? {
         Ok(Response::Entering { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Err(why) if why.starts_with("not a request: unknown variant") => {
+        Err(why) if taken::before_entries(&why) => {
             return Err(io::Error::other(format!(
                 "the node here was started before it said a session's entries: \
                  restart it on this build ({why})"
@@ -11588,26 +11359,26 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
-/// `realm`, as before; or `only` the one held as that id. A node that
+/// `realm`, as [`hold::listed::told_after`] lists them; or `only` that id's. A node that
 /// doesn't answer the ask, as one from before it, is said, and what
 /// the account holds itself is listed as it was. An id the account
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.
-fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
+fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<ExitCode> {
     let dir = place::held(realm);
     let own = own_held(worker)
         .inspect_err(|why| tell!("{HOLD_UNREAD}: {why}"))
         .ok();
     let Some(id) = only else {
         own.iter().try_for_each(print_line)?;
-        return hold::held(&dir).iter().try_for_each(print_line);
+        return hold::listed::told_after(realm, &dir, Exit::Refused.code(), own.is_some());
     };
     if let Some(own) = own.as_ref().filter(|own| own.id == id) {
-        return print_line(own);
+        return print_line(own).map(|()| ExitCode::SUCCESS);
     }
     match hold::held(&dir).into_iter().find(|one| one.id == id) {
-        Some(one) => print_line(&one),
+        Some(one) => print_line(&one).map(|()| ExitCode::SUCCESS),
         None => Err(match (own, hold::outcome::read(&dir, id)) {
             (Some(own), Ok(None)) => io::Error::other(format!(
                 "{id} isn't read from here: this runs in {}, and a session on a room \

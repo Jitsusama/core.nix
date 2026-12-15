@@ -446,7 +446,8 @@ in
   )
   # The gatherer of made machines' necromass: the machines and the
   # sessions the node lists, and a run of `sh` on a machine it made, in
-  # a folder every machine has. It names its realm by MYCELIUM_REALM, so
+  # a folder every machine has, saying what it tolerates where that
+  # machine takes only work tolerating it. It names its realm by MYCELIUM_REALM, so
   # no word of these does, and its script follows a `--`, which help
   # doesn't read.
   (holds ../necromass/gather.py
@@ -470,11 +471,15 @@ in
   (holds ../necromass/gather.py
     [
       "BEGINS_IN = \"/tmp\""
-      "[ask.mycelium, \"run\", \"--need\", f\"machine={machine}\", \"--folder\", BEGINS_IN, \"--\"]"
+      "for word in (\"--tolerate\", key)]"
+      "[ask.mycelium, \"run\", *minds, \"--need\", f\"machine={machine}\"]"
+      "[\"--folder\", BEGINS_IN, \"--\", \"sh\", \"-c\", ask.script, \"far\", *asked]"
     ]
     "run"
     [
       "run"
+      "--tolerate"
+      "stepping"
       "--need"
       "machine=somewhere"
       "--folder"

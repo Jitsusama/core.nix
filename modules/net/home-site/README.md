@@ -3,8 +3,10 @@
 Your home, now: each device in the house that net asks itself, a
 thermostat or a TV, drawn as itself at `sites.localhost:8484/home/`, with
 its controls where they stand and the `home devices` line that changes
-each, which a press copies. It reads net's device records over the sites'
-server's `/feed/net`, as the network page does, and changes nothing: no
+each, which a press copies; and each game console, on or away, with no
+control yet. It reads net's device records over the sites' server's
+`/feed/net`, as the network page does, and its records of the consoles
+away, drawn only while that watch stands live, and changes nothing: no
 load, address, key or press of it sets anything. Its sibling is the network
 page (`../site`), which keeps each device's links, addresses and traffic;
 each device here links to its entry there.
@@ -18,6 +20,7 @@ what both need lives in the kit.
 | `index.html`  | the page: its head, the outline's element, its foot and keys  |
 | `site.ts`     | the page's wiring: its watch, its walk, its keys and presses  |
 | `model.ts`    | net's device records read into the house                      |
+| `heard.ts`    | what each watch couldn't read, and when consoles away draw    |
 | `outline.ts`  | what each row says, and each control's values with their lines |
 | `draw.ts`     | the outline's markup, opened in place                         |
 | `marks.ts`    | the drawings: a thermostat's dial, a TV's screen, control marks |
@@ -28,6 +31,12 @@ what both need lives in the kit.
 | `llms.txt`    | what the page is, for an agent                                |
 | `favicon.svg` | its mark, in its tint                                         |
 | `tests/`      | its cases, in node                                            |
+
+A thermostat's modes, bounds and step and a TV's keys are the page's own
+copies of net's (`Mode::ALL`, `homekit::{COLDEST, HOTTEST}`,
+`home::DEGREE_STEP`, `television::KEYS`), since the feed carries device
+records and not the controls net declares for the launcher; a change to
+those in net is made here too.
 
 Its acts, a press that sets a control rather than copying its line, wait
 on the sites' server taking a page's act (its owner's to rule); until then

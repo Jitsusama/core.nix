@@ -1,0 +1,47 @@
+# How many times each file hands a word another program said to
+# serde_json's own reader of a value, as tests/sources/heard.rs counts
+# them: a path under the crate, a count and the keeper who owes its
+# going, in the paths' order. A file that holds another count than its
+# line is refused, and so is a file with no line: so a count only
+# falls, and a keeper who takes a word through crate::heard::word
+# lowers the file's line in the same change; a line goes at 0. The
+# sum of the counts is what is left.
+src/acts/unread.rs 1 WT3NC4
+src/carry/cell.rs 3 VTE40Q
+src/declared.rs 9 FCF1K1
+src/declared/basin.rs 1 FCF1K1
+src/declared/for_a_person.rs 2 FCF1K1
+src/declared/surfaces.rs 1 FCF1K1
+src/declared/trees.rs 2 FCF1K1
+src/forage.rs 1 KP0L6A
+src/hold/outcome.rs 1 VTE40Q
+src/lend/lender/allowed.rs 5 3FF1KI
+src/lend/lender/kept.rs 1 3FF1KI
+src/lend/lender/spend.rs 1 3FF1KI
+src/lend/mod.rs 1 3FF1KI
+src/link/before.rs 2 20JEF4
+src/link/carried.rs 1 20JEF4
+src/link/frames/kinds.rs 9 20JEF4,1HE06W
+src/link/mod.rs 1 20JEF4
+src/made/make.rs 1 KP0L6A
+src/mesh.rs 6 KP0L6A
+src/mesh/mission.rs 1 KP0L6A
+src/networks/kept.rs 1 1HE06W
+src/node/ended/sessions_held.rs 1 FCF1K1
+src/node/worker/asks.rs 7 3FF1KI
+src/node/worker/sensed.rs 1 3FF1KI
+src/placement.rs 1 WT3NC4
+src/record.rs 4 1HE06W
+src/record/want.rs 3 1HE06W
+src/room.rs 5 KP0L6A
+src/sense/open.rs 3 J181AW
+src/sense/sources/mod.rs 2 J181AW
+src/starts_of.rs 4 KP0L6A
+src/store/folders.rs 1 G2E0EI
+src/wire.rs 11 Q6MSGA
+src/wire/bid.rs 1 Q6MSGA
+src/wire/entries.rs 1 Q6MSGA
+src/wire/hypha.rs 2 Q6MSGA
+src/wire/none_joined.rs 1 Q6MSGA
+src/wire/tell.rs 1 Q6MSGA
+src/wire/unattended.rs 1 Q6MSGA

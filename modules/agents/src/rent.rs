@@ -17,7 +17,8 @@
 //! its notes are kept, for Machines to fold under the mark. Every
 //! figure is priced by a table and read from no bill, so each is said
 //! as about, and one under half a cent is not said, as spend-watch
-//! says its own.
+//! says its own, but for the rate of a machine that runs or is marked
+//! short, which says the unread mark (`Rented::unsaid`).
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;
@@ -136,6 +137,19 @@ impl<'a> Rent<'a> {
                 .as_str()
                 .and_then(|_| clock::ms_of(&listed["since"])),
         })
+    }
+
+    /// Whether what a machine cost over `span`, `today` or `month`,
+    /// is a floor: every figure but one spend-watch says is whole, by
+    /// counting under a minute of the span up to its last sample that
+    /// lies in no span counted (`uncounted`, in whole minutes, which
+    /// a watch before 15 December wrote with a fraction). A key left out, as a build from before
+    /// the key leaves it, and one that is no count, is a floor of
+    /// unknown size, as the watch's own words say it.
+    #[must_use]
+    pub fn short(&self, span: &str) -> bool {
+        let minutes = self.0["uncounted"][span].as_f64();
+        !minutes.is_some_and(|minutes| minutes < 1.0)
     }
 
     /// Whether spend-watch says the whole's rate leaves out something
@@ -292,6 +306,15 @@ pub fn about(amount: f64) -> Option<String> {
     (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
 }
 
+/// The same as a floor, "about $41+", where the span it was counted
+/// over is `short` of minutes nothing counted: the plus spend-watch's
+/// own words for the whole wear then.
+#[must_use]
+pub fn at_least_about(amount: f64, short: bool) -> Option<String> {
+    let said = about(amount)?;
+    Some(if short { format!("{said}+") } else { said })
+}
+
 impl Rented<'_> {
     /// Whether its rate is withheld of a machine the node says `runs`
     /// or not (`node_runs`): where the node and rent's last sample
@@ -308,13 +331,17 @@ impl Rented<'_> {
         runs.is_some_and(|runs| runs != self.running)
     }
 
-    /// Whether rent lists it running at a rate too small to say, which
-    /// no running machine costs: a rate stands there that can't be
-    /// said, so each place says the unread mark for it, as Idle's sum
-    /// does over it, and none says nothing, which would read as free.
+    /// Whether rent lists a rate too small to say where one must
+    /// stand: of a machine it lists running, which none costs so
+    /// little, or of one it marks as leaving something out, whose
+    /// floor that small says nothing of what it costs. A rate stands
+    /// there that can't be said, so each place says the unread mark
+    /// for it, as Idle's sum does over it, and none says nothing,
+    /// which would read as free. A stopped machine priced whole may
+    /// cost that little, and says nothing.
     #[must_use]
     pub fn unsaid(&self) -> bool {
-        self.running && about(self.rate).is_none()
+        (self.running || self.unpriced) && about(self.rate).is_none()
     }
 
     /// Whether the unread mark stands for its rate: `withheld`, or

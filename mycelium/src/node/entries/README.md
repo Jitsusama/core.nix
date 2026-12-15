@@ -21,8 +21,10 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   machine, and read by this machine's reader; one the record shows
   on another machine is asked of that machine as the session that
   asks, and judged there. An asker no session is proved for is
-  refused, saying who is read what. This is of the node alone: no
-  link's end and no tool asks so yet.
+  refused, saying who is read what. A session proved at the worker
+  socket, by the hold its process runs in (`../worker/entries.rs`),
+  is answered the same. No link's end asks so, and no tool does
+  yet.
 - `carried.rs`: a follow that stands, held to its session's own
   machine. Once the node has said `Quiet` such a follow asks the
   record whether its session runs on another machine now, by the
@@ -45,6 +47,17 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   time, its bytes or its session carried, is cut after the last
   entry sent whole, so its asker asks again after that one. The
   reader is killed with its process group however its answer ends.
+- `refused.rs`: the asks a worker socket refused, counted for the
+  node's log by the hold that asked alone, so no name a session
+  makes up is written there and no hold fills the log by asking.
+  One line of a hold, then its refused asks counted for a minute
+  and said beside its next line, or by themselves as another hold's
+  ask is refused once that minute is over. Sixteen lines within a
+  minute over all holds and sixty-four holds remembered; what is
+  past either is summed and said in one line when a line may be
+  said again. A hold whose id is in no id's shape is counted by
+  nothing, so the memory is bounded in bytes. It keeps no clock of
+  its own.
 - `turns.rs`: the turns an ask takes, each kind's its own. The
   person's asks here, those its maker's link makes for the person
   and those a link makes for a session each have four reads and

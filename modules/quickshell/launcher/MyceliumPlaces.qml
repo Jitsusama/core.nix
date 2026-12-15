@@ -39,6 +39,9 @@ Scope {
     // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
+    // The launcher's collection of a name, `(name)` to the one that says its things
+    // `changed`, else null: each a place of the launcher's is held by is heard (lentCame).
+    property var lenderOf: null
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
@@ -46,9 +49,10 @@ Scope {
     // first served, `(row, acts)` to that key, else "": a cell asking what he can't answer
     // here is gone to, and its drawer's line says so as its foot does.
     property var returns: null
-    // What a row holds beyond the acts served it, `(row)` to a function of its acts' rows
-    // giving the rows a step into it shows, else null: a closed orchestrator's talks are
-    // the shell's to list, as Talk's field is.
+    // What a row holds beyond the acts served it, `(row)` to its `rows`, a function of its
+    // acts' rows giving the rows a step into it shows, and `none`, whether there are none
+    // beyond those acts, said without making any; else null: a closed orchestrator's
+    // talks are the shell's to list, as Talk's field is.
     property var under: null
     // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
@@ -493,6 +497,11 @@ Scope {
             watched[left].destroy();
             delete watched[left];
             delete actsHeld[left];
+            // What a place lent, and each row it made a line for want of one, held the
+            // served row after the place went, read at every change of a collection.
+            delete lentOut[left];
+            delete lentNone[left];
+            delete bare[left];
         }
     }
 
@@ -647,8 +656,51 @@ Scope {
         if (more === null)
             return {};
         const acts = acted(ready, row, key);
-        const rows = () => more(acts());
-        return { verbs: rows, targets: rows };
+        const rows = () => more.rows(acts());
+        // One served no act with nothing listed under it either, as a closed orchestrator
+        // nothing reopens that he never talked to, holds nothing a step could show: it
+        // stepped into an empty list. So it holds none and is a line (lineOf), until
+        // something comes under it (underMoved), which is why each such row is kept here
+        // with what it was made as (B3QV1X, 2026-12-15). Only one its place serves is
+        // kept: one a search found apart is made again with its answer, and is let go by
+        // nothing here, so kept it was asked after at every talk and never made again.
+        const actless = ready.actsOf(row).length === 0;
+        const line = actless && more.none();
+        if (actless && ready.held?.[key] !== undefined) {
+            bare[ready.place] = bare[ready.place] ?? {};
+            bare[ready.place][key] = { row: row, line: line };
+        } else if (bare[ready.place]) {
+            delete bare[ready.place][key];
+        }
+        return line ? {} : { verbs: rows, targets: rows };
+    }
+    // Whether Agents lists nothing under a row served no act, or null where its place
+    // serves that row no more, which is forgotten.
+    function nothingUnder(row, place, key) {
+        if (!serves(place, key))
+            return null;
+        const more = typeof under === "function" ? under(row) ?? null : null;
+        return more === null || more.none();
+    }
+    // What Agents lists under a row has changed, as a talk comes to a closed orchestrator
+    // or its last is forgotten: a row made a line for holding nothing was made once and
+    // stood, as one lent was (lentCame). Those whose making no longer says what is under
+    // them are made again, and no other row, each forgotten before it's let go, as
+    // lentMoved forgets, with each its place serves no more. Says how many it let go.
+    readonly property var bare: ({})
+    function underMoved() {
+        const turned = Mycelium.turned(bare,
+            (one, place, key) => places.nothingUnder(one.row, place, key));
+        let gone = 0;
+        for (const [place, keys] of turned)
+            keys.forEach(key => delete bare[place][key]);
+        for (const [place, keys] of turned) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
     }
 
     // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
@@ -687,16 +739,9 @@ Scope {
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
-        // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
-        // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
-        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
-        // Return holds still, the launcher open and the cursor where it was, and the foot
-        // says there's nothing more: Return shut the launcher on a line he'd only come to
-        // read, as on any row with no act (B3QV1X, 2026-12-14).
-        const idle = first === null && typeof cell.verbs !== "function"
-            ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
         if (how !== "door")
-            return stood(ready.thing(row, key, Object.assign(idle, ending(first, cell))), row);
+            return stood(ready.thing(row, key,
+                Object.assign(lineOf(first, cell), ending(first, cell))), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
@@ -712,6 +757,19 @@ Scope {
         else if (door.returns === undefined)
             door.returns = returned(ready, row, key, to, cell.operands);
         return door;
+    }
+    // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
+    // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
+    // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
+    // Return holds still, the launcher open and the cursor where it was, and the foot
+    // says there's nothing more: Return shut the launcher on a line he'd only come to
+    // read, as on any row with no act (B3QV1X, 2026-12-14). What makes such a row a line,
+    // and nothing for any other: `first` is its first act, null for none, and `fields`
+    // what it is given beside the served row, its rows under it among them, which a row
+    // with none under it now is given none of (beneath).
+    function lineOf(first, fields) {
+        return first === null && typeof fields.verbs !== "function"
+            ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
     }
     // What a row's Return ends is its act's to ask for, as on the act's own row: whether a
     // Return ends something is read from the act a row returns, never from a row holding
@@ -832,11 +890,22 @@ Scope {
     function lentRow(ready, row, key, ours) {
         const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
         const own = lend();
-        // While the launcher holds none, the row as served without its step.
-        if (own === null)
-            return ready.thing(Object.assign({}, row, {
-                acts: ready.actsOf(row).filter(one => one.step !== "rows")
-            }), key, {});
+        // While the launcher holds none, the row as served without its step. One the step
+        // was all of is left with no act, so it's a line as any served row with none is
+        // (lineOf): made as served it alone wore its hue on its page, and Return on it
+        // shut the launcher (B3QV1X, 2026-12-15). So is one left with its drawer's step
+        // alone, which this launcher steps into from no row (ReadyRows.qml's actsOf): its
+        // drawer still shows beside it. The word is said of now: a place the launcher
+        // holds no row for yet, or keeps back while the screen is shared, reads the same.
+        if (own === null) {
+            lentNone[ready.place] = lentNone[ready.place] ?? {};
+            lentNone[ready.place][key] = { ours: ours, row: row };
+            const left = ready.actsOf(row).filter(one => one.step !== "rows");
+            return ready.thing(Object.assign({}, row, { acts: left }), key,
+                lineOf(left[0] ?? null, {}));
+        }
+        if (lentNone[ready.place])
+            delete lentNone[ready.place][key];
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
         // moves, a quest's session parking, which this place isn't told.
@@ -844,19 +913,26 @@ Scope {
             const inside = () => lend()?.verbs?.() ?? [];
             return ready.thing(row, key, { verbs: inside, targets: inside });
         }
+        // Its side is the served row's, so it waits for its first figure of a watch as
+        // that row would, and what it draws with that side waits with it (ReadyRows.qml's
+        // sideDrawn): Health's page is made of such rows, and each blinked the unread
+        // mark as he stepped in.
+        const side = ready.sideDrawn(row, key);
+        const shown = side.shown;
         // Made anew rather than copied, so its name is made ready to match from the name
         // served (Member.js). It wears the mark its part is served with, as that part's
         // row does on a page, where the launcher's own row wore its place's: the top's AI
         // Spend wore the agent's (B3QV1X, 2026-12-14).
-        const marked = row.glyph === undefined ? {}
-            : { glyph: Ready.glyphOf(row.glyph, Theme.glyph), hue: row.hue ?? "" };
+        const marked = shown.glyph === undefined ? {}
+            : { glyph: Ready.glyphOf(shown.glyph, Theme.glyph), hue: shown.hue ?? "" };
         return maker.member(Object.assign({}, own, {
             name: row.name ?? own.name,
-            side: ready.sideOf(row),
-            sideItems: ready.itemsOf(row),
-            note: ready.noteOf(row),
-            graph: row.graph ?? null
-        }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
+            side: Ready.sideJoined(side.items),
+            sideItems: side.items,
+            note: ready.noteOf(shown),
+            graph: shown.graph ?? null
+        }, side.waits ? { sideWaits: true } : {}, marked,
+            row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
     // and those of each place held, where Health and a cell's page stand on them too. Only
@@ -873,7 +949,47 @@ Scope {
         const lent = Object.keys(lentOut).map(place => [place, Object.keys(lentOut[place])]);
         for (const [place] of lent)
             delete lentOut[place];
+        for (const place of Object.keys(lentNone))
+            delete lentNone[place];
         for (const [place, keys] of lent) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
+    }
+    // A collection of the launcher's says its things changed. A row made a line for want
+    // of the launcher's own (lentRow) was made once and stood: Health's Budgets, made while
+    // the screen was shared and AI Spend held no budget, still held still and said there
+    // was nothing more once the share ended and Spend held it (a council, 2026-12-15).
+    // Those the launcher now holds a row for are made again, and no other row lent, so a
+    // collection that changes each minute lets go nothing where none was wanting. Each is
+    // forgotten before it's let go, as lentMoved forgets. Says how many it let go.
+    // Each collection a place is held by is heard here, a turn after it says so: Spend says
+    // it as a share ends, from the same change its own place turns on, and asked inside
+    // that change it may still be read as the shared one, holding no budget (a council,
+    // 2026-12-15). A turn on, several saying so at once are one reading.
+    readonly property var lentNone: ({})
+    Instantiator {
+        model: Mycelium.lenders()
+
+        Connections {
+            required property string modelData
+            target: typeof places.lenderOf === "function" ? places.lenderOf(modelData) : null
+
+            function onChanged() {
+                Qt.callLater(places.lentCame);
+            }
+        }
+    }
+    function lentCame() {
+        const lends = one => typeof lent === "function" ? lent(one.ours, one.row) ?? null : null;
+        const come = Mycelium.came(lentNone, lends);
+        let gone = 0;
+        for (const [place, keys] of come)
+            keys.forEach(key => delete lentNone[place][key]);
+        for (const [place, keys] of come) {
             const ready = place === top.place ? top : watched[place];
             gone += ready?.letGo(keys) ?? 0;
         }
@@ -1022,29 +1138,30 @@ Scope {
     // Goes through a door: to the top's part the thing's pages stand under, then into its
     // page, as one jump. `tagged` keeps where it was pressed for Ctrl+T, which the launcher
     // does itself for Tab and Ctrl+]. Where the top serves no such part, the page opens
-    // under its row.
+    // under its row. It answers whether it went: a row served no more reaches nothing,
+    // and Ctrl+], whose way back the launcher keeps, keeps none of a press that stayed
+    // (Held.js's ofLanding), as a door from outside Agents answers (Doors.qml).
     function door(ready, key, to, tagged) {
         const row = ready.served(key);
         const page = row ? ready.thing(row, key, stepping(to)) : null;
-        if (page !== null)
-            through(page, Mycelium.partOf(row.thing), tagged);
+        return page !== null && through(page, Mycelium.partOf(row.thing), tagged);
     }
 
-    // Lands on `page`, a thing's own, under `part` of the top, as a door does.
+    // Lands on `page`, a thing's own, under `part` of the top, as a door does, and
+    // answers whether it went.
     function through(page, part, tagged) {
         const launcher = maker.launcher;
         if (!launcher)
-            return;
+            return false;
         const under = partRow(part);
-        if (under === null) {
-            launcher.enter(page);
-            return;
-        }
+        if (under === null)
+            return launcher.enter(page) !== false;
         const came = { held: launcher.held, here: launcher.placeLeft() };
         // The part offers the page before it's stepped into, as a walk from outside
         // leaves it (pageWalk), and the walk ends in the page itself (`onto`): from
         // inside Agents it then goes on from the steps he stands on, where it walked
         // from home and listed the part on its way (B3QV1X, 2026-12-15).
+        const before = { door: doors[part], walked: walked[part] };
         doors[part] = page;
         walked[part] = true;
         launcher.oneJump(() => launcher.walkTo({ onto: page, spot: "",
@@ -1052,10 +1169,28 @@ Scope {
         // Walked to from what he typed, - goes back to that in one, past the steps the
         // walk took, as it did from a session found in the old tree (VKCF3Z, 2026-10-29:
         // "← is where you came from"); a door on a page is climbed out of step by step.
+        // Only on the page's own step: a walk that stopped short stands on a step he held
+        // before it, which the way back holds too, and marked, - from it led back to
+        // itself for good. Nor is the page offered on by a part he never reached it in:
+        // the part's door stands as it did before the press.
         const stood = launcher.held;
-        if ((came.here?.typed ?? "") !== "" && stood !== came.held && stood.length > 0)
+        const reached = stood.length > 0 && stood[stood.length - 1].row === page;
+        if (!reached) {
+            for (const [kept, was] of [[doors, before.door], [walked, before.walked]]) {
+                if (was === undefined)
+                    delete kept[part];
+                else
+                    kept[part] = was;
+            }
+            // Still on the steps he pressed it from, the press stayed; moved to a step
+            // short of the page, it went, and its way back is kept as any walk's is.
+            if (stood === came.held)
+                return false;
+        } else if ((came.here?.typed ?? "") !== "" && stood !== came.held) {
             stood[stood.length - 1].came = came;
+        }
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
+        return true;
     }
 }

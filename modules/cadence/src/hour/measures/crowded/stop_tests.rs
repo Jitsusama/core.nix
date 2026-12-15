@@ -12,7 +12,12 @@ const PAST: &str =
 const PAST_UNTIMED: &str =
     "as a link last carried it, past a stop another realm's row says with no time known,";
 
-const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
+/// What it says where the stop it passed over says a time over ten
+/// minutes ahead of the hour.
+const PAST_AHEAD: &str = "as a link last carried it, past a stop another realm's row stamps over \
+                          ten minutes ahead of this hour,";
+
+pub(super) const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
 
 /// A machine one realm says is off and another's link last carried is
 /// off, as its node's own word says, unless the link is known to have
@@ -301,10 +306,13 @@ fn a_stop_is_weighed_whatever_its_own_row_is_over_and_whoever_has_room() {
 /// was stamped after it, which nothing shows (round 000484, F2,
 /// F14). One stamped an hour ahead is weighed the same: read as
 /// a time, it stood over every carry until the hour passed it (F4,
-/// F23). One whose own row crowds stands over every carry, as
-/// before stops were weighed whatever their rows are over.
+/// F23). Its line says the stop is stamped ahead, not that no time
+/// is known: its record says one, and said the other way its owner
+/// looked for a node of another build where a clock is wrong (round
+/// 000494, F7, F13). One whose own row crowds stands over every
+/// carry, as before stops were weighed whatever their rows are over.
 #[test]
-fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_time() {
+fn a_stop_whose_time_cant_be_weighed_stands_over_a_carry_with_none_and_under_one_with_a_time() {
     let zero = off_said("shared", "0");
     let unsaid = zero.replace(r#""said":0,"#, "");
     assert!(
@@ -320,30 +328,33 @@ fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_
         let read = |stop: &String| uncrowding(stop).map(|stop| either_way(&stop, beside));
         stops.each_ref().map(read)
     };
-    let line = format!("shared is over its room (io) {PAST_UNTIMED} while mac has room");
-    let counted = (1.0, vec![line], SAYS.to_owned());
+    let counted = |past: &str| {
+        let line = format!("shared is over its room (io) {past} while mac has room");
+        [(); 3].map(|()| (1.0, vec![line.clone()], SAYS.to_owned()))
+    };
     assert_eq!(
         each(&held),
-        [(); 3].map(|()| [(); 3].map(|()| counted.clone())),
+        [PAST_UNTIMED, PAST_UNTIMED, PAST_AHEAD].map(counted),
         "a stop that says no time known, its own row not crowding, stood over a carry \
          whose time reads, or the machine counted past it didn't say the stop and \
-         that it says no time: a stop at the epoch, one unsaid, one an hour ahead"
+         that it says no time, of a stop at the epoch and one unsaid, or that it is \
+         stamped ahead, of one an hour ahead"
     );
     let off_note = format!("{SAYS} (shared is off, not judged)");
     let unjudged = (0.0, Vec::new(), off_note);
     assert_eq!(
         [each(&timeless), each(&early)],
         [(); 2].map(|()| [(); 3].map(|()| [(); 3].map(|()| unjudged.clone()))),
-        "a stop that says no time known, its own row not crowding, didn't stand over \
-         a carry that says no time, or one ahead of the hour"
+        "a stop whose time can't be weighed, its own row not crowding, didn't stand \
+         over a carry that says no time, or one ahead of the hour"
     );
     assert_eq!(
         stops
             .each_ref()
             .map(|stop| either_way(&machines(std::slice::from_ref(stop)), &held)),
         [(); 3].map(|()| unjudged.clone()),
-        "a stop that says no time known, its own row over its room beside a machine \
-         with room, didn't stand over what a link last carried"
+        "a stop whose time can't be weighed, its own row over its room beside a \
+         machine with room, didn't stand over what a link last carried"
     );
 }
 
@@ -357,11 +368,18 @@ fn a_stop_with_no_time_known_stands_over_a_carry_with_none_and_under_one_with_a_
 /// time known whose own row doesn't crowd stands over it too, the
 /// stop trusted least over the row that knows least: main named no
 /// such stop, and said the machine was last carried over an hour
-/// ago (round 000490, F2, F8).
+/// ago (round 000490, F2, F8). One stamped a day ahead does as well,
+/// which is where its own known wrong ends: its machine is counted
+/// past it only while the carry is within the hour, and no case read
+/// the two together (round 000502, F1, F9, F18). That bound is read
+/// of this stop itself, at the hour and a second past it: beside the
+/// stop with no time known alone, the day-ahead read took the same
+/// path and held nothing of its own (round 000505, F5, F7).
 #[test]
 fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
     let old = machines(&[carried("shared", 7200, 2)]);
     let untimed = uncrowding(&off_said("shared", "0"));
+    let ahead = uncrowding(&off_said("shared", &(NOW + 86_400).to_string()));
     let stopped = |ago: i64| machines(&[idle(&off_said("shared", &(NOW - ago).to_string()))]);
     let off_note = format!("{SAYS} (shared is off, not judged)");
     let unjudged = (0.0, Vec::new(), off_note);
@@ -377,11 +395,23 @@ fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
          carried no longer words its machine off; say so here and in the measure"
     );
     assert_eq!(
-        untimed.map(|stop| either_way(&stop, &old)),
-        [(); 3].map(|()| unjudged.clone()),
-        "the known wrong changed: a stop with no time known, its own row not crowding, \
-         no longer words its machine off beside a row past the hour; say so here and \
-         in the measure"
+        [untimed, ahead].map(|stops| stops.map(|stop| either_way(&stop, &old))),
+        [(); 2].map(|()| [(); 3].map(|()| unjudged.clone())),
+        "the known wrong changed: a stop with no time known, or one stamped a day \
+         ahead, its own row not crowding, no longer words its machine off beside a \
+         row past the hour; say so here and in the measure"
+    );
+    let day_ahead = || uncrowding(&off_said("shared", &(NOW + 86_400).to_string()));
+    let carried_at = |ago: i64| machines(&[carried("shared", ago, 2)]);
+    let line = format!("shared is over its room (cpu) {PAST_AHEAD} while mac has room");
+    assert_eq!(
+        [3600, 3601].map(|ago| day_ahead().map(|stop| either_way(&stop, &carried_at(ago)))),
+        [
+            [(); 3].map(|()| (1.0, vec![line.clone()], SAYS.to_owned())),
+            [(); 3].map(|()| unjudged.clone()),
+        ],
+        "a machine past a stop stamped a day ahead wasn't counted, saying the stop, \
+         beside a carry an hour old, or was beside one a second older"
     );
 }
 
@@ -394,7 +424,16 @@ fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
 /// move work off a machine that is off, and read off again the next
 /// hour (round 000490, F17, F13). It stands as one said at the hour
 /// does, which no case read on a row that doesn't crowd (F3, F9).
-/// One a second past the ten minutes says no time known.
+///
+/// One a second past the ten minutes is read as no time known, a
+/// known wrong held as the rule so a change of it is seen: where its
+/// own row doesn't crowd it lies under a carry whose time reads, so a
+/// machine just stopped, noted by a clock over ten minutes fast, is
+/// counted on what a link carried before the stop, for as long as
+/// that carry is within the hour and the hour is over ten minutes
+/// short of the stamp, so an hour at most, where every doubt once
+/// went to the stop. Its line says the stop is stamped ahead
+/// (round 000494, F1, F7, F13; round 000502, F1, F9, F18).
 #[test]
 fn a_stop_stamped_a_little_ahead_of_the_hour_stands_as_one_said_at_the_hour() {
     let held = machines(&[carried("shared", 60, 2).replace("cpu", "io")]);
@@ -413,12 +452,14 @@ fn a_stop_stamped_a_little_ahead_of_the_hour_stands_as_one_said_at_the_hour() {
         "a stop stamped a second or ten minutes ahead of the hour, its own row not \
          crowding, didn't stand over what a link carried a minute before the hour"
     );
-    let line = format!("shared is over its room (io) {PAST_UNTIMED} while mac has room");
+    let line = format!("shared is over its room (io) {PAST_AHEAD} while mac has room");
     assert_eq!(
         stops(601).map(|stop| either_way(&stop, &held)),
         [(); 3].map(|()| (1.0, vec![line.clone()], SAYS.to_owned())),
-        "a stop stamped a second past ten minutes ahead of the hour was read as \
-         saying its time"
+        "the known wrong changed: a stop stamped a second past ten minutes ahead of \
+         the hour, its own row not crowding, no longer lies under what a link carried \
+         a minute before the hour, or the machine counted past it no longer says the \
+         stop is stamped ahead; say so here and in the measure"
     );
 }
 
@@ -430,15 +471,14 @@ fn a_stop_stamped_a_little_ahead_of_the_hour_stands_as_one_said_at_the_hour() {
 /// of the two as they were ordered, the line said the carry was
 /// stamped after «a stop» and nothing of the one it can't be set
 /// beside, and no case read two stops of two kinds (round 000490,
-/// F7, F11).
+/// F7, F11). One stamped ahead is between the two: said over one
+/// that says its time, and under one with no time known, of which
+/// least is known.
 #[test]
-fn a_machine_past_two_stops_says_the_one_with_no_time_known() {
-    let stale = off_said("shared", &(NOW - 7200).to_string());
-    let rows = [
-        machines(&[idle(&stale)]),
-        machines(&[idle(&off_said("shared", "0"))]),
-        machines(&[carried("shared", 60, 2).replace("cpu", "io")]),
-    ];
+fn a_machine_past_two_stops_says_the_one_whose_time_is_least_known() {
+    let stop = |said: &str| machines(&[idle(&off_said("shared", said))]);
+    let (stale, ahead) = ((NOW - 7200).to_string(), (NOW + 3600).to_string());
+    let held = machines(&[carried("shared", 60, 2).replace("cpu", "io")]);
     let orders = [
         [0, 1, 2],
         [0, 2, 1],
@@ -447,12 +487,25 @@ fn a_machine_past_two_stops_says_the_one_with_no_time_known() {
         [2, 0, 1],
         [2, 1, 0],
     ];
-    let line = format!("shared is over its room (io) {PAST_UNTIMED} while mac has room");
+    let said = |one: &str, other: &str| {
+        let rows = [stop(one), stop(other), held.clone()];
+        orders.map(|order| measured(&order.map(|at| rows[at].clone())))
+    };
+    let counted = |past: &str| {
+        let line = format!("shared is over its room (io) {past} while mac has room");
+        [(); 6].map(|()| (1.0, vec![line.clone()], SAYS.to_owned()))
+    };
     assert_eq!(
-        orders.map(|order| measured(&order.map(|at| rows[at].clone()))),
-        [(); 6].map(|()| (1.0, vec![line.clone()], SAYS.to_owned())),
+        said(&stale, "0"),
+        counted(PAST_UNTIMED),
         "a machine counted past a stop that says its time and one with no time known \
          didn't say the one with no time known, in each order the three realms come in"
+    );
+    assert_eq!(
+        [said(&stale, &ahead), said(&ahead, "0")],
+        [PAST_AHEAD, PAST_UNTIMED].map(counted),
+        "a machine counted past a stop stamped ahead didn't say it over one that says \
+         its time, or said it over one with no time known, in some order of the realms"
     );
 }
 
@@ -465,7 +518,10 @@ fn a_machine_past_two_stops_says_the_one_with_no_time_known() {
 /// F6, F12, F18). Beside a stop whose own row crowds the machine
 /// reads off, as on main, where such a row was never handed on: a
 /// choice held here, since the row of now is its own node's word
-/// that the machine runs (F4, F15).
+/// that the machine runs (F4, F15). Beside another realm's row past
+/// the hour the machine reads as last carried long ago, the other
+/// half of that choice, which no case read (round 000494, F2, F6,
+/// F15).
 #[test]
 fn a_row_of_now_in_a_realm_with_no_room_words_nothing_beside_one_that_may() {
     let held = over("laptop", "ready").replace(r#""holds":0,"#, r#""holds":2,"#);
@@ -486,6 +542,14 @@ fn a_row_of_now_in_a_realm_with_no_room_words_nothing_beside_one_that_may() {
         (0.0, Vec::new(), off_note),
         "the choice changed: a row of now in a realm with no room now unsays another \
          realm's stop of its machine; say so here and in the measure"
+    );
+    let old_note = format!("{SAYS} (laptop was last carried over an hour ago, not judged)");
+    assert_eq!(
+        either_way(&alone(&held), &machines(&[carried("laptop", 7200, 2)])),
+        (0.0, Vec::new(), old_note),
+        "the choice changed: a row of now in a realm with no room now judges its \
+         machine beside another realm's row past the hour; say so here and in the \
+         measure"
     );
 }
 
@@ -528,7 +592,8 @@ fn what_a_realm_with_no_room_holds_on_a_machine_counts_it_in_another() {
         [[bare.clone(), roomy.clone()], [roomy, bare]].map(sat_on),
         [(); 2].map(|()| ["laptop is over its room (cpu) while mac has room".to_owned()]),
         "a machine a listed session sits on, holding nothing by either node, wasn't \
-         counted on the row of the realm that has room"
+         counted on the row of the realm that has room: this held before a realm \
+         with no room's rows were handed on, and is read so a change of it is seen"
     );
 }
 

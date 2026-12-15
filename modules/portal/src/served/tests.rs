@@ -10,6 +10,7 @@ use daemon_client::Client;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::door::Asked;
 use crate::last::State;
 
 mod bounds;
@@ -17,6 +18,7 @@ mod contract;
 mod hung_up;
 mod life;
 mod paced;
+mod say;
 mod show;
 mod whose;
 
@@ -45,6 +47,17 @@ fn silent(folder: Option<&Path>, terminal: Option<u32>) -> Bound {
 /// it no show: one asked is his own press, and is let go.
 fn quiet(folder: Option<&Path>, terminal: Option<u32>) -> Served {
     silent(folder, terminal).taking_by(drop, whose::his, HELD)
+}
+
+/// What a window's socket hands on, for a case that takes its
+/// shows alone: each show is said to `tell`, and a line asked
+/// for is let go, as a window that is ending lets one go.
+fn shows(tell: impl Fn(Asked) + Send + Sync + 'static) -> impl Fn(Outside) + Send + Sync + 'static {
+    move |asked| {
+        if let Outside::Show(asked) = asked {
+            tell(asked);
+        }
+    }
 }
 
 /// One who asks the window served under `state`, which must have
@@ -128,6 +141,27 @@ fn a_window_answers_as_its_own_domain_and_holds_one_record_of_itself() {
     let _unnamed = quiet(Some(&other.0), None);
     let record = listed(&mut self::caller(&other));
     assert_eq!(record["terminal"], Value::Null, "no terminal: {record}");
+}
+
+// A window begun on a cell's address says that cell is the one it
+// is opening to the first caller it hears, in capitals as a node
+// says an address; one begun on a name, or on none, says none.
+#[test]
+fn a_window_begun_on_an_address_says_it_is_opening_it_in_capitals() {
+    let state = State::of("sv-w");
+    let begun = silent(Some(&state.0), None).begun_on(Some("gate01"));
+    let _served = begun.taking_by(drop, whose::his, HELD);
+    let record = listed(&mut caller(&state));
+    assert_eq!(record["opening"], "GATE01", "what it began on: {record}");
+    assert_eq!(record["shows"], Value::Null, "it shows none yet: {record}");
+    for (folder, named) in [("sv-w2", Some("the gate, by name")), ("sv-w3", None)] {
+        let state = State::of(folder);
+        let begun = silent(Some(&state.0), None).begun_on(named);
+        let _served = begun.taking_by(drop, whose::his, HELD);
+        let record = listed(&mut caller(&state));
+        let opening = &record["opening"];
+        assert_eq!(*opening, Value::Null, "begun on {named:?}: {record}");
+    }
 }
 
 #[test]

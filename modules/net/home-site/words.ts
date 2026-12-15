@@ -77,13 +77,22 @@ function lasted(s: number): string {
   return minutes >= 2 ? `${minutes} minutes` : "a moment";
 }
 
-/** What an age told from `at` says at `now`: how long ago, or, as `for`, how long since. */
-function ageSaid(at: number, now: number, form: "ago" | "for"): string {
+/**
+ * How an age is said: how long ago; as `for`, how long since; as `aged`, how long ago only once
+ * that is past a moment, since a live page is fresh unless it says otherwise.
+ */
+type Form = "ago" | "for" | "aged";
+
+/** What an age told from `at` says at `now`, as `form` says it. */
+function ageSaid(at: number, now: number, form: Form): string {
   const gap = Math.max(0, now - at);
   if (form === "for") {
     return lasted(gap);
   }
-  return gap < A_MOMENT_S ? "a moment ago" : `${lasted(gap)} ago`;
+  if (gap < A_MOMENT_S) {
+    return form === "aged" ? "" : "a moment ago";
+  }
+  return `${lasted(gap)} ago`;
 }
 
 /**
@@ -91,13 +100,13 @@ function ageSaid(at: number, now: number, form: "ago" | "for"): string {
  * minute in place, drawing nothing else. Its words are the page's own, so nothing in them
  * needs making safe.
  */
-function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
-  const how = form === "for" ? " data-for" : "";
+function age(at: number, now: number, form: Form = "ago"): string {
+  const how = form === "ago" ? "" : ` data-${form}`;
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
 /** An age in a drawing: its element, the moment it holds, how it is said, what it says. */
-const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-for)?>)[^<]*/gu;
+const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-[a-z]+)?>)[^<]*/gu;
 
 /** `drawing` with each age's moment and words taken out, so a minute passing writes nothing. */
 function ageless(drawing: string): string {
@@ -121,6 +130,11 @@ function shellWord(word: string): string {
   return `'${inside}'`;
 }
 
+/** Whether `words` draw as written: nothing unseen, no blank but one space between words. */
+function drawn(words: string): boolean {
+  return DRAWN.test(words);
+}
+
 /** `words` with only its ASCII capitals lowered, as Rust's `eq_ignore_ascii_case` compares. */
 function folded(words: string): string {
   return words.replaceAll(CAPITAL, (capital) => capital.toLowerCase());
@@ -135,8 +149,16 @@ function found(devices: readonly Other[], word: string): Other | undefined {
   if (byId !== undefined) {
     return byId;
   }
-  const sharing = devices.filter((device) => folded(device.name) === folded(word));
-  return sharing.length === 1 ? sharing[0] : undefined;
+  // A name is settled among the devices on the network first, then among the consoles away.
+  for (const away of [false, true]) {
+    const sharing = devices.filter(
+      (device) => (device.away === true) === away && folded(device.name) === folded(word),
+    );
+    if (sharing.length > 0) {
+      return sharing.length === 1 ? sharing[0] : undefined;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -173,20 +195,31 @@ function slug(name: string): string {
 /**
  * What an address names `device` by, on this page and on the network page alike (its
  * where.ts): its name as a slug where no other device's slugs the same, else its id, so a
- * link from one page lands on the same device on the other.
+ * link from one page lands on the same device on the other. The network page counts only the
+ * devices on the network, so a device on it counts only those; a console away, which that page
+ * gives no such address, takes its slug only where no device at all shares it.
  */
 function fragmentOf(house: House, device: Named): string {
   const name = slug(device.name);
-  const sharing = house.devices.filter((each) => slug(each.name) === name);
+  const away = house.devices.find((each) => each.id === device.id)?.away === true;
+  const sharing = house.devices.filter(
+    (each) => (away || each.away !== true) && slug(each.name) === name,
+  );
   return name !== "" && sharing.length === 1 ? name : device.id;
 }
 
-/** The device an address's fragment names, as `fragmentOf` writes it, or none. */
+/**
+ * The device an address's fragment names: by its id whatever `fragmentOf` writes now, as the
+ * network page's where.ts takes one, since a device's address turns between its slug and its id
+ * as a namesake comes and goes, and one written either way must still land; else as
+ * `fragmentOf` writes it; or none. No slug holds an id's colon, so the two never meet.
+ */
 function namedBy(house: House, hash: string): Other | undefined {
   const asked = ASKED.exec(decoded(hash))?.groups?.["named"];
   return asked === undefined
     ? undefined
-    : house.devices.find((each) => fragmentOf(house, each) === asked);
+    : (house.devices.find((each) => each.id === asked) ??
+        house.devices.find((each) => fragmentOf(house, each) === asked));
 }
 
 /** A fragment decoded, or nothing where it doesn't decode, typed or cut short. */
@@ -198,11 +231,13 @@ function decoded(hash: string): string {
   }
 }
 
+export type { Form };
 export {
   age,
   ageless,
   ageSaid,
   degrees,
+  drawn,
   escaped,
   found,
   fragmentOf,

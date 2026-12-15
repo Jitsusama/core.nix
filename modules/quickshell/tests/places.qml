@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js,
+// Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js, SessionReturns.js,
 // SessionStarts.js and WantRaisings.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -10,6 +10,7 @@
 // screens and places they're built from.
 import QtQuick
 import "GivingBack.js" as GivingBack
+import "HeldListing.js" as HeldListing
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
@@ -2952,6 +2953,34 @@ QtObject {
         expect("nothing listed resumes nothing",
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);
+        expect("a listing with no answer, or one that failed, tells nothing of what is held",
+            [[null, undefined], [null, 0], ["", 77], ["{}", 1], ["", -1], ["", 0], ["", undefined]]
+                .map(([listed, ended]) => HeldListing.unlisted(listed, ended)),
+            ["what is held here listed to no answer", "what is held here listed to no answer",
+                "the listing of what is held here failed, ending 77",
+                "the listing of what is held here failed, ending 1",
+                "the listing of what is held here failed, ending -1", "", ""]);
+        // Which of a program's end and its stream's close Quickshell
+        // says first is not promised, and a case that runs a program
+        // sees only the order it happens to give. Each order is fed
+        // here, with nothing printed and an end as done among them, the
+        // answer a node that is well gives most (a council, 2026-12-15).
+        expect("an ask's program is told once what it printed and how it ended are both known",
+            [[null, null], ["held", null], [null, 77], ["", null], [null, 0], ["", 0],
+                ["held", 77], ["", -1], ["held", 0]]
+                .map(([printed, ended]) => HeldListing.settled(printed, ended)),
+            [null, null, null, null, null, { printed: "", ended: 0 },
+                { printed: "held", ended: 77 }, { printed: "", ended: -1 },
+                { printed: "held", ended: 0 }]);
+        // A listing that couldn't be run at all prints nothing and says
+        // no end. Read by its words it tells that nothing is held, which
+        // is right before a begin and wrong where a hold named once is
+        // looked for: there only an end said as done is believed.
+        expect("a listing says a hold is held no more only where its program ended as done",
+            [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
+                ["", -1], [null, undefined]]
+                .map(([listed, ended]) => HeldListing.whole(listed, ended)),
+            [true, true, false, false, false, false, false, false]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

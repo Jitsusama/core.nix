@@ -122,8 +122,9 @@ fn rent_is_summed_from_the_spans_between_samples() {
     );
     assert_eq!(
         (rent.said.rate.as_str(), rent.said.today.as_str()),
-        ("about $3.50 an hour", "about $1.75"),
-        "rent wasn't said as about"
+        ("about $3.50 an hour", "about $1.75+"),
+        "rent wasn't said as about, or a day whose first sample came at ten to two \
+         wasn't said as a floor"
     );
     let own = rent.machines.get("rent-pur3w9-1796490109");
     assert_eq!(
@@ -174,10 +175,13 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
         "a list long unread didn't go on saying each machine as it had it, and the loose \
          disks, under its stamp"
     );
+    // The day's 860 are the 770 up to that list and the 90 since it,
+    // sure now that no list came within the hour.
     let said = rent.notes.join(" ");
     assert!(
-        said.contains("last listed at 13:00") && said.contains("770 minutes"),
-        "the notes didn't say when the list was last read and how long went unseen: {said}"
+        said.contains("last listed at 13:00") && said.contains("Of today up to now, 860 minutes"),
+        "the notes didn't say when the list was last read and how long went unseen, up \
+         to now: {said}"
     );
 }
 

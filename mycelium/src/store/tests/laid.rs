@@ -5,14 +5,12 @@
 //! worker's session may say. What is refused is remembered up to a
 //! bound and said once a cause.
 //!
-//! The security desk's row of 5 December 2026: every seat of a room is one
-//! account that may write in `messages/`, so a seat could lay a file there
-//! saying it is from any cell on any machine, or write over one the node
-//! had put, and the node and each link passed it on as that cell's word.
+//! Every session of a worker machine runs as one account that may write
+//! in `messages/`, so a session can lay a file there saying it is from
+//! any cell on any machine, or write over one the node put.
 //! The folder's files stay as they are, since every build reads a plain
 //! file of one name, so whoever writes a message as the node's account
-//! keeps a copy in a folder of the account's alone and reads that back
-//! (the owner's rulings of 6 December 2026).
+//! keeps a copy in a folder of the account's alone and reads that back.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -181,7 +179,7 @@ fn a_message_the_node_put_is_read_from_its_own_copy() {
     lay(
         &messages,
         &id,
-        &says(&id, "OSPREY01", "as a seat would have it"),
+        &says(&id, "OSPREY01", "as a session would have it"),
         true,
     );
     assert_eq!(
@@ -647,7 +645,7 @@ fn the_accounts_own_file_in_its_day_stands_over_anothers_at_the_top() {
     lay(
         &messages,
         &id,
-        &says(&id, "OSPREY01", "a seat's, laid since"),
+        &says(&id, "OSPREY01", "a session's, laid since"),
         true,
     );
     assert_eq!(store.message(&id), Some(nodes), "the account's own is read");

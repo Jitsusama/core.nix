@@ -8,7 +8,7 @@ machine's own `necromass write` read the log where it lies, with the harness's r
 presence of its session there, and takes the line it answers. That same step writes the
 line into the machine's own humus, where the next cell on its quest there reads it as it
 starts. No log crosses: a log is megabytes and its line a few hundred bytes, and what a
-pass took of a machine is said with it, its asks and its bytes.
+pass took of a machine is said with it: its asks, their bytes and their seconds.
 
 Everything is asked over the node's run, `mycelium run --need machine=<name>`, of the
 machine's own login, with the one script beside this, far.sh. The one program a machine
@@ -20,7 +20,10 @@ choosing, and begins a run that names no folder in the node's home there, which 
 account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
 the script names each place it reads or writes whole. A fence that lets a run read none of
 that account's logs is said by the machine as one, and it is a machine out of reach, never
-one with no logs. A run asked from a
+one with no logs. A machine that takes only work tolerating what it minds, as one being
+emptied of its sessions does, is asked again saying it tolerates that, by the keys the
+node's refusal names: the gatherer starts nothing there and only reads, and such a
+machine's lines are wanted before any other's, since it is let go next. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -43,7 +46,8 @@ sends swells in memory or fills a file. A line is taken only where it names the 
 the log it was asked of, only by its known fields, and only up to 65,536 bytes; the machine
 it is filed under is the one the node's run reached, never the line's own word and never
 this machine's own name, so it stands under its own machine's folder alone. Nothing a
-machine says ends more than its own pass: a log that can't be read is passed over, and
+machine says ends more than its own pass, but where it costs the watch more than the watch
+is held to, as below: a log that can't be read is passed over, and
 said, and a log whose ask fails costs the logs after it nothing unless the next fails too.
 One its necromass couldn't read is passed over for as long as that necromass is the one the
 machine has, and one it died of or ran out of time on after three tries. What it chose of
@@ -54,7 +58,9 @@ word.
 One machine's word can still colour another's line in a pass that reads both: a longer
 copy it lists, once its line is here, keeps the shorter unwritten. A log is read with its
 own machine's logs beside it and no other's, so a cell that a log on another machine
-carries on is said to have ended as its record says, not as a septum.
+carries on is said to have ended as its record says, not as a septum. A line is a
+session's: the cell it names may live on in a later session, here or elsewhere, so no
+reader takes a line under a cell's name to say that cell is gone.
 
 A session has ended there when the node here lists it as running nowhere, its log has settled,
 and one of three holds: the harness's record it kept closed since the log's last write for a
@@ -108,6 +114,21 @@ which is said where a pass had named that machine as this one's. An end the watc
 is judged by its own machine's logs alone, so a cell a log on another machine carries on is
 said to have ended as its record says, not as a septum. Nothing here starts a session or
 asks anything of a person.
+
+The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
+which: one machine's part of a pass whose asks took over sixty seconds or answered over a
+mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
+Its unit starts it no more until someone has read why. Both bounds are many times what a
+machine's part has been seen to take, seven lines of one machine in five seconds and
+fifteen kilobytes. The watch gives a machine thirty seconds of asks before the rest of its
+logs wait for the next pass, and gives each ask no longer than is left of them, five
+seconds at the least: a machine slow to answer is out of reach for that pass, and a log its
+necromass can't read in what is left waits for a later one and counts as no failure of
+its own, which only a read given its whole two minutes does. So a busy machine and a long
+log cost the watch a pass and never end it, and what passes either bound is a fault. It
+hears only
+what is refused of its own asks; what the node refuses another is in the node's journal.
+`once` is held to neither, being asked for.
 
 Long because it is a command with no build and no library, the one file its package runs, as
 necromass is beside it, so asking a machine, judging an end, filing what is passed over and
@@ -196,6 +217,10 @@ EXIT
     written, or the node's command couldn't be run;
     watch says it and gathers again in an hour
   64 asked wrongly
+  70 watch: one machine's part of a pass took over
+    60 seconds or 1 MiB, or the node refused it;
+    it says which and ends, to be started again
+    by whoever has read why
   75 --leaving: a machine named would take a line
     with it, or wasn't reached or isn't this one's;
     each is said, after what was written. Only 0
@@ -205,6 +230,8 @@ EXIT
 VERSION = 1
 FAILED = 1
 USAGE = 64
+# How the watch ends where it ended itself, which its unit starts it no more after.
+OVER = 70
 OWED = 75
 
 # A log as pi names one, beneath its sessions folder or one folder down: when it began, then
@@ -254,6 +281,21 @@ STOPPED = 124
 # How long one pass gives one machine before the rest of its logs wait for the next, so one
 # that reads slowly holds the others' ends ten minutes and a read at most.
 MACHINE_WITHIN = 600.0
+# What the watch is held to of one machine in one pass, its asks' seconds and the bytes they
+# answered, past either of which it ends itself; and how long it gives a machine before the
+# rest of its logs wait, half of that, counted in its asks' seconds.
+STOPS_AFTER = 60.0
+STOPS_PAST = 1 << 20
+WATCH_WITHIN = STOPS_AFTER / 2
+# The least the watch gives an ask, once little of a machine's time is left, and how much
+# sooner than its ask ends a read is stopped there, so the machine still says how it ended.
+# With what the watch gives a machine they come to well under what it ends itself on, so a
+# machine slow to answer or to read never comes to that and a fault does.
+ASKED_AT_LEAST = 5.0
+ANSWERS_WITHIN = 3
+# What the node's command says of a run a machine's node refused, as the last it complains
+# of. checks.nix holds it to what core's mycelium says.
+REFUSED = "refused the run: "
 # How long a pass waits between one machine and the next unless told, so the machines of a
 # realm are never asked together.
 PAUSE = 20.0
@@ -286,6 +328,7 @@ FIELDS = frozenset(
         "how",
         "end_reason",
         "ended_by",
+        "last_reading",
         "earlier",
         "turns",
         "eaten_usd",
@@ -311,6 +354,12 @@ LISTED_AT_MOST = 5_000
 ABOUT_AT_MOST = 8
 # The most of a machine's own words said on one line here.
 SAID_AT_MOST = 400
+# What the node's command says last of a machine that takes only work tolerating what it
+# minds, as one being emptied does, each by its key; and the most keys a machine is taken
+# to mind. The gatherer only reads there, so it asks again saying it tolerates them.
+# checks.nix holds it to what core's mycelium says.
+MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
+MINDS_AT_MOST = 8
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -349,6 +398,15 @@ AGAIN = frozenset({UNSENT, UNSETTLED, LATER, UNWRITTEN})
 
 class UnreachedError(Exception):
     """A machine that didn't answer whole, and why."""
+
+
+class MindsError(UnreachedError):
+    """A machine that takes only work tolerating what it minds, each by the key it named."""
+
+    def __init__(self, why: str, keys: tuple[str, ...]) -> None:
+        """Keep why it is out of reach, and every key it is to be asked as tolerating."""
+        super().__init__(why)
+        self.keys = keys
 
 
 # Why a machine's answer wasn't whole, where it said nothing of why itself.
@@ -408,6 +466,23 @@ def words(value: object) -> str | None:
 def plain(said: str) -> str:
     """Give words a machine chose as one line's worth, with nothing a terminal acts on."""
     return "".join(mark if mark.isprintable() else "?" for mark in said[:SAID_AT_MOST])
+
+
+def ending(said: str) -> str:
+    """Give the end of a run's last complaint as one line's worth: its cause is said last."""
+    return plain(said[-SAID_AT_MOST:])
+
+
+def minded(said: str, tolerated: tuple[str, ...]) -> tuple[str, ...] | None:
+    """Give every key a machine is to be asked as tolerating, where a complaint names more.
+
+    Nothing where it names none, none that isn't tolerated already, or more than a machine
+    is taken to mind, so a machine is asked again only for what it hasn't yet been.
+    """
+    found = MINDS.search(said)
+    named = found.group(1).split()[1::2] if found else []
+    keys = tuple(dict.fromkeys([*tolerated, *named]))
+    return keys if len(tolerated) < len(keys) <= MINDS_AT_MOST else None
 
 
 def moment(stamp: object) -> float | None:
@@ -472,6 +547,31 @@ class Paces:
     # After a pass that failed, and after one that didn't, before the next of every machine.
     again: float = AGAIN_AFTER
     daily: float = DAILY
+    # How many seconds one machine's asks may take in one pass before the watch ends itself.
+    stops: float = STOPS_AFTER
+
+
+@dataclass
+class Took:
+    """What a pass took of one machine: its asks, the bytes they answered, and their seconds."""
+
+    asks: int = 0
+    bytes: int = 0
+    seconds: float = 0.0
+
+    def asked(self) -> float:
+        """Count one more ask, and give when it began, for its seconds once it has ended."""
+        self.asks += 1
+        return time.monotonic()
+
+
+class StopsError(Exception):
+    """What the watch ends itself on: what it is held to, and what passed it."""
+
+    def say(self) -> None:
+        """Say that the watch ends itself and why, as what fails is said."""
+        ended = "x the watch ends itself, and gathers no more until it is started again"
+        print(f"{ended}\n  {self}", file=sys.stderr, flush=True)
 
 
 @dataclass
@@ -499,14 +599,51 @@ class Ask:
     # Whether the machines named are being let go for good, and who lets them go.
     leaving: bool = False
     by: str | None = None
-    # How many asks a pass has made of each machine, and how many bytes they answered.
-    taken: dict[str, list[int]] = field(default_factory=dict)
+    # What a pass has taken of each machine: its asks, their bytes and their seconds.
+    taken: dict[str, Took] = field(default_factory=dict)
+    # How long a pass gives one machine before the rest of its logs wait, in seconds.
+    within: float = MACHINE_WITHIN
     # The machines last found with no necromass, each said once for as long as it has none.
     bare: set[str] = field(default_factory=set)
+    # What each machine was found to mind, which every ask of it since says it tolerates.
+    tolerates: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
+
+    def spent(self, machine: str) -> float:
+        """Give the seconds this pass's asks of a machine have taken so far."""
+        took = self.taken.get(machine)
+        return took.seconds if took else 0.0
+
+    def gives(self, machine: str, asked: float) -> float:
+        """Give how long one ask of a machine may take, of the seconds it asks for.
+
+        The watch gives it no longer than is left of what it gives a machine, so one slow
+        to answer costs it that pass and never what it ends itself on.
+        """
+        if self.command != "watch":
+            return asked
+        return min(asked, max(self.within - self.spent(machine), ASKED_AT_LEAST))
+
+    def holds(self, machine: str) -> None:
+        """End the watch where a machine's part of a pass has passed what it is held to.
+
+        A pass asked for by `once` is held to neither bound: whoever asked for it reads it.
+        """
+        took = self.taken.get(machine)
+        if self.command != "watch" or took is None:
+            return
+        part = f"{machine}'s part of a pass"
+        if took.seconds > self.paces.stops:
+            spent = f"took {took.seconds:.1f} seconds in {took.asks} asks"
+            slow = f"{part} {spent}, past the {self.paces.stops:.0f} it may"
+            raise StopsError(slow)
+        if took.bytes > STOPS_PAST:
+            answered = f"answered {took.bytes} bytes in {took.asks} asks"
+            large = f"{part} {answered}, past the {STOPS_PAST} it may"
+            raise StopsError(large)
 
 
 @dataclass(frozen=True)
@@ -530,9 +667,10 @@ class From:
     logs: list[Became] = field(default_factory=list)
     # How many files it listed that aren't named as a log is.
     untaken: int = 0
-    # How many asks the pass made of it, and how many bytes they answered.
+    # How many asks the pass made of it, how many bytes they answered, and their seconds.
     asks: int = 0
     bytes: int = 0
+    seconds: float = 0.0
 
 
 def outcome(words: list[str], seconds: float, whose: str) -> subprocess.CompletedProcess[str]:
@@ -631,13 +769,37 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     """Ask a machine one thing of far.sh, and give each line it answers before its `end`.
 
     It is out of reach where the run fails, runs past its time, ends without saying so, or
-    answers more than one answer may hold, the rest of which is left unread. Each ask and
-    the bytes it answered are counted against the machine. What the run complains of is
+    answers more than one answer may hold, the rest of which is left unread. One that takes
+    only work tolerating what it minds, and answered nothing, is asked again once saying
+    so, and every ask of it after says the same: the gatherer only reads there, and such a
+    machine is one being emptied, whose lines are wanted most.
+    """
+    gave = False
+    try:
+        for line in answers(ask, machine, within_seconds, *asked):
+            gave = True
+            yield line
+    except MindsError as minds:
+        if gave:
+            raise
+        ask.tolerates[machine] = minds.keys
+        yield from answers(ask, machine, within_seconds, *asked)
+
+
+def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator[str]:
+    """Run one ask of a machine, and give each line it answers before its `end`.
+
+    Each ask, the bytes it answered and the seconds it took are counted against the
+    machine, and a run refused ends the watch. What the run complains of is
     read as it comes and only the last of it kept, so one that complains at length is never
     held waiting to be read, and fills nothing here.
     """
-    words_sent = [ask.mycelium, "run", "--need", f"machine={machine}", "--folder", BEGINS_IN, "--"]
-    words_sent += ["sh", "-c", ask.script, "far", *asked]
+    minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
+    words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
+    words_sent += ["--folder", BEGINS_IN, "--", "sh", "-c", ask.script, "far", *asked]
+    within_seconds = ask.gives(machine, within_seconds)
+    tally = ask.taken.setdefault(machine, Took())
+    began = tally.asked()
     try:
         run = subprocess.Popen(  # noqa: S603 the node's own command, with words checked here
             words_sent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
@@ -657,16 +819,14 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     hears = threading.Thread(target=last_of, args=(run.stderr, complained), daemon=True)
     hears.start()
     ended, cut = False, False
-    tally = ask.taken.setdefault(machine, [0, 0])
-    tally[0] += 1
-    before, lines_took, past = tally[1], 0, None
+    before, lines_took, past = tally.bytes, 0, None
     try:
         if run.stdout is None:
             raise UnreachedError(SILENT)
         while line := run.stdout.readline(LINE_AT_MOST):
-            tally[1] += len(line)
+            tally.bytes += len(line)
             lines_took += 1
-            if past := overlong(tally[1] - before, lines_took):
+            if past := overlong(tally.bytes - before, lines_took):
                 break
             cut = not line.endswith(b"\n")
             said = line[:-1].decode("ascii", errors="replace")
@@ -678,6 +838,7 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
         run.kill()
         late.cancel()
         run.wait()
+        tally.seconds += time.monotonic() - began
     if ended:
         return
     if past:
@@ -685,13 +846,31 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     # Whatever the run started may hold its complaints open past its end, and is not waited
     # on for long.
     hears.join(COMPLAINED_WITHIN)
+    raise unanswered(ask, machine, complained, within_seconds if over.is_set() else None, cut=cut)
+
+
+def unanswered(
+    ask: Ask, machine: str, complained: bytearray, late: float | None, *, cut: bool
+) -> Exception:
+    """Give what a run that never ended its answer is: its machine out of reach, and why.
+
+    Or the watch's end, where the last the run complained of is the node's word of a run
+    refused; or one that minds work, where it is the node's word of what the machine takes
+    only work tolerating. `late` is the seconds it was stopped here after, where it was.
+    Of a long complaint the end is kept, where the node says the cause.
+    """
+    # Stopped here for its time, which is no word of the machine's.
+    if late is not None:
+        return UnreachedError(f"it took longer than {late:.0f} seconds")
     lines = bytes(complained).decode(errors="replace").strip().splitlines()
     # A run that died mid-line says why itself, where it said anything.
-    unended = plain(lines[-1]) if lines else CUT_SHORT if cut else UNENDED
-    # Stopped here for its time, which is no word of the machine's.
-    if over.is_set():
-        unended = f"it took longer than {within_seconds:.0f} seconds"
-    raise UnreachedError(unended)
+    last = lines[-1] if lines else ""
+    unended = ending(last) if lines else CUT_SHORT if cut else UNENDED
+    if ask.command == "watch" and REFUSED in last:
+        return StopsError(f"a run asked of {machine} was refused: {unended}")
+    if keys := minded(last, ask.tolerates.get(machine, ())):
+        return MindsError(unended, keys)
+    return UnreachedError(unended)
 
 
 def last_of(complaints: IO[bytes] | None, kept: bytearray) -> None:
@@ -782,12 +961,16 @@ def reads(ask: Ask, machine: str, log: Log, by: str | None) -> tuple[str, str]:
     and what still ran there is said to have been ended by whoever lets the machine go.
     """
     asked = ["reads", log.name, str(log.size), "grown" if ask.leaving else "exact"]
-    asked += [str(READ_WITHIN), machine]
+    # Where the ask is given less than a read's whole time, as the watch may give it, the
+    # read is stopped there a little before the ask ends: whole seconds, and never none.
+    wait = ask.gives(machine, READ_WITHIN + ASKED_WITHIN)
+    seconds = READ_WITHIN if wait > READ_WITHIN else max(int(wait) - ANSWERS_WITHIN, 1)
+    asked += [str(seconds), machine]
     asked += ["--ended-by", by] if by else []
     # A name is bounded where it is read so this never holds; it is counted all the same.
     if carried(["sh", "-c", ask.script, "far", *asked]) > RUN_AT_MOST:
         return UNSENT, "its name is longer than a run carries"
-    said = list(far(ask, machine, READ_WITHIN + ASKED_WITHIN, *asked))
+    said = list(far(ask, machine, wait, *asked))
     lies = FOUND.fullmatch(said[0]) if said else None
     if lies is None:
         gone = said[:1] == ["gone"]
@@ -799,17 +982,22 @@ def reads(ask: Ask, machine: str, log: Log, by: str | None) -> tuple[str, str]:
         since = int(lies.group(1)) != log.size
         return UNSENT, "it has been written since it was listed" if since else unsaid
     if ended != 0:
-        return failed(said, ended)
+        return failed(said, ended, seconds)
     return taken(ask, machine, log, next((line for line in said if line.startswith("{")), ""))
 
 
-def failed(said: list[str], ended: int) -> tuple[str, str]:
+def failed(said: list[str], ended: int, seconds: int) -> tuple[str, str]:
     """Say what became of a log a machine's necromass failed on, by the last it complained of.
 
     Whatever went wrong went wrong on that machine, over a log it chose, so it is that
     log's and costs no other its line: one its necromass says it couldn't read is unread,
-    and one it ran past its time on, died of or couldn't write is unwritten.
+    and one it ran past its time on, died of or couldn't write is unwritten. One stopped
+    at fewer `seconds` than a read's whole time, as the watch gives where little of a
+    machine's is left, waits for a later pass, and is no failure counted against it.
     """
+    if ended == STOPPED and seconds < READ_WITHIN:
+        short = f"its necromass was given {seconds} seconds there, of the {READ_WITHIN} a read may"
+        return LATER, f"{short} take, and wasn't done"
     if ended == STOPPED:
         return UNWRITTEN, f"its necromass took longer than {READ_WITHIN} seconds there"
     held = next((found.group(1) for line in said if (found := SAID.fullmatch(line))), "")
@@ -1072,8 +1260,13 @@ class Far:
         """Say why the rest of this machine's logs wait for the next pass, or nothing."""
         if self.ask.at_most and self.read >= self.ask.at_most:
             return f"a pass reads {self.ask.at_most} on a machine"
-        if time.monotonic() > self.until:
-            return f"a pass gives a machine {MACHINE_WITHIN / 60:.0f} minutes"
+        spent = self.ask.spent(self.machine) >= self.ask.within
+        if spent or time.monotonic() > self.until:
+            given = self.ask.within
+            # The watch's is counted in seconds, and a pass asked for in minutes.
+            short = given < MACHINE_WITHIN
+            most = f"{given:.0f} seconds" if short else f"{given / 60:.0f} minutes"
+            return f"a pass gives a machine {most}"
         return None
 
     def judge(self, logs: list[Log], kept: dict[str, About], roster: Roster) -> None:
@@ -1095,6 +1288,7 @@ class Far:
         too slow to read in its time or cut off as it answered; the machine is out of reach
         only where the next fails too.
         """
+        self.ask.holds(self.machine)
         self.read += 1
         # What still ran here was ended by whoever lets the machine go.
         by = self.ask.by if log.session in self.ends else None
@@ -1150,7 +1344,7 @@ def gathered(ask: Ask, machine: str, listing: Listing, known: Known) -> list[Bec
     """
     roster = Roster.read(ask.state / f"{machine}.json", listing.reader)
     became, waiting = judged(ask, machine, listing, known, roster)
-    until = time.monotonic() + MACHINE_WITHIN
+    until = time.monotonic() + ask.within
     ends = frozenset(session for session in known.runs if known.ends(machine, session))
     try:
         reached = Far(ask, machine, listing, until, became, ends=ends)
@@ -1172,10 +1366,11 @@ def done_with(ask: Ask, one: From) -> From:
     """Give one machine's part of a pass with what was taken of it, said where it is due.
 
     It is said as the machine is done where the pass is said as it goes, and a machine with
-    no necromass only the first time it is found so.
+    no necromass only the first time it is found so. Said first, so the watch that ends
+    itself on what this machine took has said the whole of its part.
     """
-    asks, took = ask.taken.get(one.machine, [0, 0])
-    one = replace(one, asks=asks, bytes=took)
+    took = ask.taken.get(one.machine, Took())
+    one = replace(one, asks=took.asks, bytes=took.bytes, seconds=round(took.seconds, 3))
     known_bare = one.machine in ask.bare
     if one.why == BARE:
         ask.bare.add(one.machine)
@@ -1183,6 +1378,7 @@ def done_with(ask: Ask, one: From) -> From:
         ask.bare.discard(one.machine)
     if ask.as_it_goes and not (one.why == BARE and known_bare):
         print(in_words([one]), flush=True)
+    ask.holds(one.machine)
     return one
 
 
@@ -1227,7 +1423,8 @@ def gather(ask: Ask) -> list[From]:
 def in_words(machines: list[From]) -> str:
     """Say a pass for a person: each line written, what was left and why, then the counts.
 
-    With each machine's counts, how many bytes its answers came to and in how many asks.
+    With each machine's counts, how many bytes its answers came to, in how many asks, and
+    how long those took.
     """
     said: list[str] = []
     for one in machines:
@@ -1241,7 +1438,7 @@ def in_words(machines: list[From]) -> str:
         ]
         wrote = sum(log.did == WROTE for log in one.logs)
         left = f", {one.untaken} files not named as a log is" if one.untaken else ""
-        took = f"{one.bytes} bytes taken in {one.asks} asks"
+        took = f"{one.bytes} bytes taken in {one.asks} asks and {one.seconds:.1f} seconds"
         said.append(f"{one.machine}  {len(one.logs)} logs, {wrote} lines written{left}, {took}")
     return "\n".join(said) if said else "no machine this one made"
 
@@ -1637,6 +1834,8 @@ class Watch:
             if self.node.watched:
                 self.unwatched = None
             self.ends += [End(self.settles(), *end) for end in sorted(heard)]
+        except RefusedError as why:
+            raise StopsError(str(why)) from why
         except OSError as why:
             if str(why) != self.unwatched:
                 self.unwatched = str(why)
@@ -1723,7 +1922,9 @@ def asked(arguments: list[str]) -> Ask:
     # A test's alone: how long the watch waits to dial again, after a pass that failed, and
     # between its passes of every machine, in seconds.
     paces = ("--dials-again", DIALS_AGAIN), ("--again-after", AGAIN_AFTER), ("--daily-after", DAILY)
-    for pace, unless_said in paces:
+    # And what the watch gives a machine, and ends itself on, in seconds.
+    held = ("--gives-a-machine", WATCH_WITHIN), ("--stops-after", STOPS_AFTER)
+    for pace, unless_said in (*paces, *held):
         ask.add_argument(pace, type=float, default=unless_said, help=argparse.SUPPRESS)
     read = ask.parse_args(arguments)
     if read.command == "watch" and read.machines:
@@ -1753,7 +1954,8 @@ def asked(arguments: list[str]) -> Ask:
         script=script,
         pause=read.pause,
         as_it_goes=read.command == "watch" and read.format == "text",
-        paces=Paces(read.dials_again, read.again_after, read.daily_after),
+        paces=Paces(read.dials_again, read.again_after, read.daily_after, read.stops_after),
+        within=read.gives_a_machine if read.command == "watch" else MACHINE_WITHIN,
         leaving=read.leaving,
         by=read.by,
     )
@@ -1786,6 +1988,9 @@ def main(arguments: list[str]) -> int:
     except FailedError as failed:
         failed.say()
         return failed.code
+    except StopsError as stops:
+        stops.say()
+        return OVER
     return 0
 
 

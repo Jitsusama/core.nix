@@ -31,9 +31,11 @@ pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod bid;
-pub use bid::Bid;
+pub use bid::{Bid, Bidden};
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
+mod event;
+pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -639,13 +641,13 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
-    /// Keep what the person bids of a post in their name on a change,
-    /// as a surface the node proves asks it; answered the bidding as
-    /// kept ([`Response::Bidding`]), and refused where none is proved.
+    /// Keep what the person bids on a change, as a surface the node
+    /// proves asks it ([`Bid`]); answered [`Response::Bidding`].
     Bid(Bid),
-    /// Keep what the person arranges with an author for a repository,
-    /// as a surface the node proves asks it; answered the arrangement
-    /// as kept ([`Response::Arrangement`]).
+    /// Keep a bidding a link of this node's heard, as [`Bidden`] says.
+    Bidden(Bidden),
+    /// Keep what the person arranges with an author, as a surface the
+    /// node proves asks it ([`Arrange`]); answered [`Response::Arrangement`].
     Arrange(Arrange),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
@@ -1086,11 +1088,11 @@ pub struct Start {
     /// node that counted it at its own socket says to the machine it
     /// relays it to ([`Asked`]). Never the asker's word: a node drops
     /// whatever a client or a worker's session hands it here and says
-    /// its own, and a node it is relayed to keeps it only from the
-    /// machine that made it, over a link whose key proved that one. One
-    /// left out says nothing, as a node from before it says nothing,
-    /// and one this build can't read is read as none, costing the start
-    /// this word alone.
+    /// its own, and a node it is relayed to keeps it whole only from the
+    /// machine that made it, over a link whose key proved that one, and
+    /// of any other proven relay only which session asked. One left out
+    /// says nothing, as a node from before it says nothing, and one this
+    /// build can't read is read as none, costing the start this word alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -2698,38 +2700,6 @@ pub struct Offers {
     pub needs: Vec<Need>,
 }
 
-/// A change, as a watch sends it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Event {
-    /// Every session, replacing what the client held.
-    SessionsChanged {
-        /// All of them.
-        sessions: Vec<Session>,
-    },
-    /// One session, new or changed.
-    SessionChanged {
-        /// As it now stands, boxed since a session is far larger than
-        /// any other event.
-        session: Box<Session>,
-    },
-    /// A session is gone from the mesh.
-    SessionForgotten {
-        /// Its id.
-        id: String,
-    },
-    /// The latest messages, replacing what the client held.
-    MessagesChanged {
-        /// Oldest first.
-        messages: Vec<Message>,
-    },
-    /// A message went to a group the watch hears.
-    Message {
-        /// The message, boxed so each event a watcher's backlog holds is
-        /// no larger than a session's.
-        message: Box<Message>,
-    },
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2739,6 +2709,7 @@ mod tests {
     mod behind;
     mod bid;
     mod entries_as;
+    mod event;
     mod folders;
     mod made_said;
     mod senses;
