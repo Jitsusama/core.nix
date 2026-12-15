@@ -1950,7 +1950,29 @@ read from its text, as a link's frames and the socket's answers
 are. Where a line is held whole before it is read, as the lines a
 link's own process answers its node with are, such a word fails the
 line before any field of it is asked, and no field's reader mends
-that.
+that. `built_from` is the machine's own word of itself, read from
+files a session with root there can write: a reader shows it as what
+the machine says, and never takes it as proof of what it runs.
+
+Its `starts_under` is the commit of core the harness the next
+session on it starts under was built from, and since when: `commit`,
+its forty letters whole, and `since`, the second its harness's
+profile was pointed at that build, in whole seconds since 1970
+began. It says what the next session on that machine starts under,
+never what a session that runs there runs: a reader judging a
+running session asks that session. Whatever measures the machine
+reads them then, the commit from `share/agentic-harness/commit` in
+the build the profile `node-harness` names, forty of 0-9 and a-f
+and no more than a line's end after them, and the second from the
+profile's own time, the link's and never its build's. `since` is
+absent where the link's time can't be read. `starts_under` itself
+is absent where no profile stands, where its build is gone, and
+where its build names no commit, as every build does until what
+packages the harness writes that file; where the file names no
+commit whole, which the node's log is told as it is of the system's
+files; from a node built before the word; and where a node hears a
+word that names no commit whole. A reader takes its absence as not
+known. It is the machine's own word of itself, as `built_from` is.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the

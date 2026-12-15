@@ -984,8 +984,15 @@ way. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over
-it; and one the node says is stopped or released that rent last saw
-running says "…" the same, its listed rate a running machine's. Of one
+it, for as long as rent says stopped; and one the node says is stopped
+or released that rent saw running in a sample taken before the daemon
+first heard of the stop says "…" the same, its listed rate a running
+machine's. Once rent has sampled since and still sees it running, its
+rate is said again as rent's word: a machine that goes on costing
+after it was let go is what Machines is there to show. The node's
+record carries no moment its state changed, so the moment is the
+daemon's own first hearing, kept in memory: one started since the stop
+counts it from its start. Of one
 out of reach the node says neither, and rent's word stands. What it
 cost today and this month stay as rent says them, and on its page the
 withheld mark gives way first where the row is short of room. Where

@@ -975,22 +975,34 @@ onLinux {
         touch "$out"
       '';
 
-  # The hour's line is read whole before any of it is sent, on standard
-  # input, to each group, and an hour with nothing to say sends nothing
-  # and fails (tells/paid.sh). The script the unit runs is held to each
-  # case in tests/tells-paid.sh, with a stand-in mycelium.
+  # The hour's line is read whole before any of it is sent, ended with
+  # how many machines the work needed, on standard input, to each group,
+  # and an hour with nothing to say sends nothing and fails
+  # (tells/paid.sh). The script the unit runs is held to each case in
+  # tests/tells-paid.sh, with a stand-in mycelium.
   mycelium-tells-paid-reads-then-sends =
-    pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { }
+    pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         bash ${./tests/tells-paid.sh} ${lib.head (lib.splitString " " tellingStart)}
         touch "$out"
       '';
 
+  # How many machines the work needed is said in one record, with what
+  # an hour's line ends with and a notice's words in it, and a fault
+  # prints none (tells/needed.sh). The program both scripts read is held
+  # to each case in tests/tells-needed.sh, with a stand-in mycelium.
+  mycelium-says-needed-in-one-record =
+    pkgs.runCommandLocal "mycelium-says-needed-in-one-record" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-needed.sh} ${lib.getExe (import ./tells/needed.nix { inherit pkgs; })}
+        touch "$out"
+      '';
+
   # How many machines the work needed is worked out from two hours'
   # readings, and told, with a notice, only where more than two past it
-  # were up, each once a day (tells/unneeded.sh). The script the
-  # unit runs is held to each case in tests/tells-unneeded.sh, with a
-  # stand-in mycelium and notify-send.
+  # were up, each once a day (tells/unneeded.sh, by tells/needed.sh). The
+  # script the unit runs is held to each case in tests/tells-unneeded.sh,
+  # with a stand-in mycelium and notify-send.
   mycelium-tells-unneeded-judges-then-tells =
     pkgs.runCommandLocal "mycelium-tells-unneeded-judges-then-tells"
       { nativeBuildInputs = [ pkgs.jq ]; }

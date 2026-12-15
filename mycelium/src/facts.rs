@@ -25,6 +25,7 @@ mod hardware;
 mod keeps_unattended;
 mod kit;
 mod stopped;
+mod talked;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -32,6 +33,7 @@ pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub use stopped::Stopped;
+pub use talked::MOST_TALKED;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
 /// it.
@@ -181,39 +183,6 @@ fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Strin
         serde_json::Value::String(name) if named(&name) => Some(name),
         _ => None,
     })
-}
-
-/// The most cells a machine's facts say the talk of
-/// ([`Machine::talked`]): past them a record would grow with whatever
-/// another machine's node said.
-pub const MOST_TALKED: usize = 256;
-
-/// How much a machine's cells talked, as its node said it
-/// ([`Machine::talked`]): each count that is a number of none or more,
-/// under a name a cell's address could be in capitals, the first
-/// [`MOST_TALKED`] by name. Anything else costs its record only this,
-/// never the whole machine.
-fn talk_heard<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
-    let serde_json::Value::Object(said) = serde_json::Value::deserialize(said)? else {
-        return Ok(None);
-    };
-    let named = |name: &str| {
-        crate::forage::is_address(name) && !name.bytes().any(|byte| byte.is_ascii_lowercase())
-    };
-    let mut talked: BTreeMap<String, f64> = said
-        .into_iter()
-        .filter(|(name, _)| named(name))
-        .filter_map(|(name, count)| Some((name, count.as_f64()?)))
-        // Minus nothing is no less than nothing, and no count either.
-        .filter(|(_, count)| count.is_finite() && count.is_sign_positive())
-        .collect();
-    // By name, whatever order the word came in.
-    while talked.len() > MOST_TALKED {
-        talked.pop_last();
-    }
-    Ok(Some(talked).filter(|talked| !talked.is_empty()))
 }
 
 /// Whether the person is at a machine, the word of [`HereMark`].
@@ -630,7 +599,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "talk_heard"
+        deserialize_with = "talked::heard"
     )]
     pub talked: Option<BTreeMap<String, f64>>,
     /// Whether the person is at it or away, as its desktop marks it
@@ -666,6 +635,17 @@ pub struct Machine {
         deserialize_with = "built_from::heard"
     )]
     pub built_from: Option<BuiltFrom>,
+    /// The commit of core the harness the next session on it starts
+    /// under was built from, and since when its profile names that
+    /// build ([`BuiltFrom::starts_under`]): never what a session that
+    /// runs there began under. None as `built_from` is, and where
+    /// the profile names no build or the build no commit.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "built_from::heard"
+    )]
+    pub starts_under: Option<BuiltFrom>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -1456,6 +1436,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         here_mark: None,
         booted: Booted::read(&sources.procs),
         built_from: BuiltFrom::read(&sources.system),
+        starts_under: BuiltFrom::starts_under(&sources.system.harness),
     }
 }
 
@@ -2296,6 +2277,7 @@ mod tests {
     mod says_its_boot;
 
     // The commit a machine's system was built from, and since when.
+    mod says_what_it_starts_under;
     mod says_what_it_was_built_from;
 
     // How the mark of the person, here or away, is read off its

@@ -1,11 +1,18 @@
 //! `cadence landed`: what landed in the last day, what each change gave
-//! Joel to see, and each session's run of landings that gave him nothing,
+//! Joel to see, and each session's run of pieces that gave him nothing,
 //! so he can see for himself whether plumbing comes mixed with things he
-//! can work with, as he asked on 6 December. A landing no line says
-//! anything of is counted apart, as it is in no run. A look: it keeps
-//! nothing.
+//! can work with, as he asked on 6 December. A piece is one landing, or
+//! a session's quiet landings in a row whose merges moved a file in
+//! common, so a chain of changes to one place is one. A landing no line
+//! says anything of is
+//! counted apart, as it is in no run. A look: it keeps nothing.
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
-//! and this reads the same landings by the same rule.
+//! and this reads the same landings by the same rule, with what this
+//! machine knows of them as the hour reads it. What of that it couldn't
+//! read, and each landing that ended a run by his having seen it, it
+//! says itself, under its rows or in its JSON's `unread` and `seen`,
+//! and journalctl's own complaints it drops: its stderr holds only its
+//! own words.
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -13,6 +20,8 @@ use terminal_kit::ink::Pen;
 use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure};
 
+use crate::axes::landings::reach;
+use crate::hour::measures::to_see::pieces::{self, Row};
 use crate::hour::measures::to_see::{self, IN_A_ROW, Landing, Run};
 use crate::mesh::Mesh;
 use crate::{failed, folders, now_ms, wrongly};
@@ -26,24 +35,21 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
             format!("{word} isn't something it takes"),
         ));
     }
-    let (_, state_home, _) = folders().map_err(failed)?;
+    let (_, state_home, folder) = folders().map_err(failed)?;
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
     let now = now_ms() / 1000;
     // The mesh holds tens of thousands of messages a day and each is
-    // opened, so the wait is said, but for the JSON form, whose stderr
+    // opened, and what the machine knows of them is read from two
+    // journals that may each take a minute where one is held, so the
+    // wait is said over both, but for the JSON form, whose stderr
     // carries only an error.
     let reading = (!context.format().is_json())
-        .then(|| context.wait("reading two days of the mesh's messages"))
+        .then(|| context.wait("reading two days of landings and what this machine knows of them"))
         .and_then(Result::ok);
     let landed = match to_see::read(&mesh, now) {
-        Ok(landed) => {
-            if let Some(reading) = reading {
-                let _ = reading.done(&format!("read {}", changes(landed.len())));
-            }
-            landed
-        }
+        Ok(landed) => landed,
         Err(why) => {
             if let Some(reading) = reading {
                 let _ = reading.failed("the mesh's messages weren't read");
@@ -53,9 +59,19 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
             );
         }
     };
+    // journalctl's own complaints are dropped, and what didn't read is
+    // said in the answer instead, with each landing that ended a run by
+    // his having seen it: a run a look cut short would else be missing
+    // from the one command that lists runs, with no reason given.
+    let read = to_see::known::read(&folder, &state_home, now, &landed, reach::quietly);
+    if let Some(reading) = reading {
+        let _ = reading.done(&format!("read {}", changes(landed.len())));
+    }
     let answer = Answer {
-        runs: to_see::runs(&landed),
+        runs: pieces::rows(&landed, &read.known),
         unsaid: to_see::unsaid_by(&landed),
+        unread: &read.unread,
+        seen: &read.seen,
         landed: &landed,
         now,
     };
@@ -70,13 +86,16 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 }
 
 /// What the look answers with: the landings, oldest first, each
-/// session's run of one or more, longest first, each session's that
-/// didn't say what they gave him, the most first, and when it was read,
-/// in seconds.
+/// session's run of one or more pieces, longest first, each session's
+/// that didn't say what they gave him, the most first, why each source
+/// of what the machine knows of them didn't read, each landing that
+/// ended a run by his having seen it, and when it was read, in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
-    runs: Vec<Run>,
+    runs: Vec<Row>,
     unsaid: Vec<Run>,
+    unread: &'a [String],
+    seen: &'a [String],
     now: i64,
 }
 
@@ -98,8 +117,17 @@ impl Answer<'_> {
     /// The landings and runs for a script, as they were read: when, each
     /// landing with when the note that landed it was sent, each run, and
     /// each session's landings that didn't say, which are in no run.
+    /// A run's `pieces` are what the rule counts, and its `changes` are
+    /// every landing of them, newest first. The schema is its second:
+    /// under the first a run was landings in a row, each counted, and
+    /// a script that counted a run's `changes` now counts its `pieces`.
     /// A landing's `gave` is null both where it gave him nothing and
-    /// where no line says, which `said` tells apart.
+    /// where no line says, which `said` tells apart. `unread` says why
+    /// each source of the machine's own knowledge didn't read, where
+    /// one didn't: with core's merges unread every landing is a piece
+    /// of its own, which a script couldn't else tell from real pieces.
+    /// `seen` says each landing that ended a run by his having seen it,
+    /// as the hour's journal says it (`pieces::ended_seen`).
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
@@ -109,20 +137,41 @@ impl Answer<'_> {
                     "gave": one.gave.words(), "said": one.gave.said()})
             })
             .collect();
-        let by_session = |some: &[Run]| -> Vec<Value> {
-            some.iter()
-                .map(|run| json!({"by": run.by, "changes": run.changes}))
-                .collect()
-        };
-        let (runs, unsaid) = (by_session(&self.runs), by_session(&self.unsaid));
+        let runs: Vec<Value> = self
+            .runs
+            .iter()
+            .map(|run| {
+                let changes: Vec<&str> = run
+                    .pieces
+                    .iter()
+                    .flat_map(|piece| piece.changes.iter().map(String::as_str))
+                    .collect();
+                let pieces: Vec<Value> = run
+                    .pieces
+                    .iter()
+                    .map(|piece| {
+                        json!({"changes": piece.changes, "newest": stamp(piece.newest),
+                            "oldest": stamp(piece.oldest)})
+                    })
+                    .collect();
+                json!({"by": run.by, "changes": changes, "pieces": pieces})
+            })
+            .collect();
+        let unsaid: Vec<Value> = self
+            .unsaid
+            .iter()
+            .map(|run| json!({"by": run.by, "changes": run.changes}))
+            .collect();
         json!({
-            "schema": "cadence.landed/1",
+            "schema": "cadence.landed/2",
             "at": stamp(self.now * 1000),
             "since_s": to_see::SINCE,
             "in_a_row_at_most": IN_A_ROW,
             "landings": landings,
             "runs": runs,
             "unsaid": unsaid,
+            "unread": self.unread,
+            "seen": self.seen,
         })
     }
 
@@ -137,8 +186,10 @@ impl Answer<'_> {
 
     /// The answer for a person: how many landed and how many gave him
     /// something; those that did, newest first, each with what it gave;
-    /// then each run of one or more that gave him nothing; then each
-    /// session's that didn't say, which are in no run.
+    /// then each run of one or more pieces that gave him nothing; then
+    /// each session's that didn't say, which are in no run; then what
+    /// of the machine's own records didn't read, and each landing that
+    /// ended a run by his having seen it.
     fn said(&self, pen: &Pen, room: Room) -> String {
         let title = pen.title("Landed in the last day");
         if self.landed.is_empty() {
@@ -170,8 +221,8 @@ impl Answer<'_> {
         let head = vec![
             title,
             format!(
-                "{}, {} with something for you to see{unsaid}; at most {IN_A_ROW} in a row \
-                 may give you none",
+                "{}, {} with something for you to see{unsaid}; at most {IN_A_ROW} pieces in \
+                 a row may give you none",
                 changes(self.landed.len()),
                 gave.len()
             ),
@@ -191,26 +242,39 @@ impl Answer<'_> {
             ];
             layout::table_in(&columns, &gave, pen, room, &[2, 1])
         };
-        let by_session = |some: &[Run], counted: &'static str| {
-            let rows: Vec<Vec<String>> = some
-                .iter()
-                .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
-                .collect();
+        let by_session = |rows: Vec<Vec<String>>, counted: &'static str, of: &'static str| {
             if rows.is_empty() {
                 return Vec::new();
             }
             let columns = [
                 ("Session", Align::Left),
                 (counted, Align::Right),
-                ("Changes", Align::Left),
+                (of, Align::Left),
             ];
             layout::table_in(&columns, &rows, pen, room, &[])
         };
+        let runs = self
+            .runs
+            .iter()
+            .map(|run| {
+                vec![
+                    run.by.clone(),
+                    run.pieces.len().to_string(),
+                    run.named(self.now),
+                ]
+            })
+            .collect();
+        let unsaid = self
+            .unsaid
+            .iter()
+            .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
+            .collect();
         layout::joined(vec![
             head,
             seen,
-            by_session(&self.runs, "In a row"),
-            by_session(&self.unsaid, "Didn't say"),
+            by_session(runs, "In a row", "Pieces"),
+            by_session(unsaid, "Didn't say", "Changes"),
+            self.unread.iter().chain(self.seen).cloned().collect(),
         ])
     }
 }
