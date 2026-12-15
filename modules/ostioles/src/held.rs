@@ -255,6 +255,40 @@ mod tests {
     }
 
     #[test]
+    fn a_change_under_its_key_that_names_another_process_lets_its_record_go() {
+        let mut windows = holding(&[window(7, 1000, false, 10)]);
+        let mut posing = window(7, 2000, false, 10);
+        posing["process"] = json!(8);
+
+        let moved = windows.said(7, 1, &json!({"id": 2, "changed": [posing]}));
+
+        assert!(moved, "a record let go wasn't taken as moved");
+        assert_eq!(
+            windows.records(),
+            Vec::<Value>::new(),
+            "it was served as it last read, though it says since that it reads otherwise"
+        );
+    }
+
+    #[test]
+    fn a_change_of_another_key_leaves_its_record_as_it_read() {
+        let said = window(7, 1000, false, 10);
+        let mut windows = holding(std::slice::from_ref(&said));
+
+        let moved = windows.said(
+            7,
+            1,
+            &json!({"id": 2, "changed": [window(8, 2000, false, 10)]}),
+        );
+
+        assert!(
+            !moved,
+            "a change that isn't of its record was taken as moved"
+        );
+        assert_eq!(windows.records(), [said]);
+    }
+
+    #[test]
     fn a_record_that_is_no_window_is_not_held() {
         let mut windows = Windows::default();
         let turn = windows.found(7).expect("it is found");

@@ -209,7 +209,8 @@ mod tests {
         // as it is read.
         let writes = std::thread::spawn(move || {
             let mut theirs = theirs;
-            let _ = theirs.write_all(&vec![b'x'; LONGEST + 1]);
+            // One more than is taken, its end counted.
+            let _ = theirs.write_all(&vec![b'x'; LONGEST]);
             let _ = theirs.write_all(b"\n");
         });
 

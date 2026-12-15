@@ -9,8 +9,10 @@
 //! named for a process other than the one that listens on it; a window
 //! that never answers holds up no answer; names it follows no longer
 //! keep no window out, however many; a name laid over and over is the
-//! journal's once; a folder that can't be watched is said so; and,
-//! started as systemd starts it, it answers on the socket handed to it.
+//! journal's once; a folder that can't be watched is said so, and for
+//! each reason it can't be; its first answer waits on a window slow to
+//! answer; and, started as systemd starts it, it answers on the socket
+//! handed to it.
 //!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
@@ -31,10 +33,12 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
+use ostioles::MOST;
 use serde_json::{Value, json};
 
 /// The case that is a window standing in, run only as another starts it.
@@ -478,7 +482,8 @@ fn names_it_follows_no_longer_keep_no_window_out() {
     // no socket, named for a number past any the kernel gives a process.
     let (running, ()) = Running::through("crowded", &[], |windows| {
         std::fs::create_dir_all(windows).expect("the windows' folder is made");
-        for name in 0..256 {
+        let most = u32::try_from(MOST).expect("the most followed is a small number");
+        for name in 0..most {
             let named = windows.join((NO_PROCESS + name).to_string());
             std::fs::write(named, "").expect("a name is laid there");
         }
@@ -496,6 +501,10 @@ fn names_it_follows_no_longer_keep_no_window_out() {
 #[test]
 fn a_name_laid_over_and_over_is_the_journals_once() {
     let running = Running::start("laid-again");
+    // The daemon's socket is there before it has made the windows'
+    // folder, and making one that is there already is no failure of
+    // either's.
+    std::fs::create_dir_all(running.windows()).expect("the windows' folder is made");
     // The first process lives, is no window, and isn't this test, which
     // listens on a socket under its number.
     let named = running.windows().join("1");
@@ -544,6 +553,45 @@ fn a_window_that_never_answers_holds_up_no_answer() {
 }
 
 #[test]
+fn its_first_answer_waits_on_a_window_slow_to_answer() {
+    // A window this test's own process stands in for, which takes the
+    // daemon's watch only a while after the daemon's own socket is
+    // there to ask: an answer that didn't wait on it holds no window.
+    let own = std::process::id();
+    let record = said_first(own, &on("K7QF2M", 5000));
+    let (running, ()) = Running::through("slow-window", &[], |windows| {
+        let listener =
+            serve::listen(&windows.join(own.to_string())).expect("the window's socket is made");
+        let asked_at = windows
+            .parent()
+            .and_then(Path::parent)
+            .expect("the windows' folder is in the daemon's")
+            .join("daemons/ostioles.sock");
+        let shared = Shared::new(WINDOW, Box::new(|_: &Value| None));
+        shared.change(vec![record.clone()], json!({}));
+        std::thread::spawn(move || {
+            until("the daemon's socket was never made", || asked_at.exists());
+            // Long enough that a daemon which didn't wait has answered
+            // the ask sent as its socket came, and well inside the
+            // second a window's first answer is waited on.
+            std::thread::sleep(Duration::from_millis(150));
+            serve::accept(shared, listener);
+        });
+    });
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([record]),
+        "the first answer holds the window that was slow to say itself"
+    );
+}
+
+#[test]
 fn a_folder_that_cant_be_watched_is_said_so() {
     // A file where the folder's own folder would be, so none can be made.
     let (running, ()) = Running::through("unwatched", &[], |windows| {
@@ -561,6 +609,29 @@ fn a_folder_that_cant_be_watched_is_said_so() {
         "how the windows' folder stands: {hello}"
     );
     assert_eq!(listed["records"], json!([]), "what it lists: {listed}");
+}
+
+#[test]
+fn a_folder_unwatched_for_another_reason_since_is_the_journals_too() {
+    let running = Running::start("unwatched-anew");
+    // It answers once the folder has said what is in it, so it is there.
+    running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "hello"}));
+    let windows = running.windows();
+    let aside = windows.with_extension("aside");
+
+    std::fs::rename(&windows, &aside).expect("the folder is moved aside");
+    std::os::unix::fs::symlink(&aside, &windows).expect("a link is laid in its place");
+
+    until("the journal was never told the folder went", || {
+        running.told("the folder went") > 0
+    });
+    until(
+        "the journal was never told why the folder stays unwatched",
+        || running.told("it is a link") > 0,
+    );
 }
 
 #[test]

@@ -391,6 +391,27 @@ mod tests {
         });
     }
 
+    /// A window standing in at the socket named for `named` in
+    /// `sockets`, which hangs up on its first watch and says `lines` to
+    /// each after, as one whose socket is there before it answers.
+    fn late(sockets: &Path, named: u32, lines: &[String]) {
+        let listener =
+            UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
+        let lines = lines.to_vec();
+        thread::spawn(move || {
+            let mut kept = Vec::new();
+            for (nth, stream) in listener.incoming().enumerate() {
+                let mut stream = stream.expect("a connection is taken");
+                if nth == 0 {
+                    continue;
+                }
+                // A following that hung up mid-line is written no more.
+                let _ = lines.iter().try_for_each(|line| writeln!(stream, "{line}"));
+                kept.push(stream);
+            }
+        });
+    }
+
     /// A program standing in at the socket named for `named` in
     /// `sockets`, which answers each watch's hello and then says a line
     /// with no end, a letter at a time and a tenth of a second apart,
@@ -415,21 +436,28 @@ mod tests {
     }
 
     /// A window standing in at the socket named for `named` in
-    /// `sockets`, which answers its first watch and then says its record
-    /// again and again for as long as it's read, counting each said.
+    /// `sockets`, which answers each watch and then says its record
+    /// again and again for as long as it's read, counting each said: a
+    /// watch the host kept it from answering in time is opened again,
+    /// and flooded as the first would have been.
     fn flooding(sockets: &Path, named: u32) -> Arc<AtomicU64> {
         let listener =
             UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
         let said = Arc::new(AtomicU64::new(0));
         let count = Arc::clone(&said);
         thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("a connection is taken");
-            let record = records(named, 1);
-            // A following that hung up is written no more.
-            let mut written = writeln!(stream, "{}", hello());
-            while written.is_ok() {
-                written = writeln!(stream, "{record}");
-                count.fetch_add(1, Ordering::SeqCst);
+            for stream in listener.incoming() {
+                let mut stream = stream.expect("a connection is taken");
+                let count = Arc::clone(&count);
+                thread::spawn(move || {
+                    let record = records(named, 1);
+                    // A following that hung up is written no more.
+                    let mut written = writeln!(stream, "{}", hello());
+                    while written.is_ok() {
+                        written = writeln!(stream, "{record}");
+                        count.fetch_add(1, Ordering::SeqCst);
+                    }
+                });
             }
         });
         said
@@ -539,6 +567,27 @@ mod tests {
     }
 
     #[test]
+    fn a_window_that_hung_up_on_its_first_watch_is_tried_again_and_heard() {
+        let own = std::process::id();
+        let sockets = sockets("late");
+        late(&sockets, own, &[hello(), records(own, 1)]);
+
+        let (heard, _journal) = following(at(&sockets, own));
+
+        let first = heard.recv_timeout(WAITS);
+        assert!(
+            matches!(first, Ok(Heard::Ended { .. })),
+            "a watch hung up on wasn't said to have ended: {first:?}"
+        );
+        let next = said(&heard).expect("the watch opened again answers");
+        assert_eq!(
+            key_of(&next),
+            Some(&json!(format!("window:{own}"))),
+            "what the watch opened again handed on: {next:?}"
+        );
+    }
+
+    #[test]
     fn a_window_that_answered_is_waited_on_past_the_second_its_first_answer_had() {
         let own = std::process::id();
         let sockets = sockets("waited-on");
@@ -599,7 +648,8 @@ mod tests {
         // It says no more once what it said fills the connection, which
         // is a few thousand records: the same count half a second apart
         // is a window written to a stop, and a busy host only has it
-        // seen later.
+        // seen later. A following that kept far more than its bound
+        // would stop as surely, only far past what a connection holds.
         let by = Instant::now() + WAITS;
         let mut before = said.load(Ordering::SeqCst);
         let stopped = loop {
@@ -614,7 +664,7 @@ mod tests {
             before = now;
         };
         assert!(
-            stopped,
+            stopped && before < 100_000,
             "a window nobody took the answers of was read on, {before} records of it kept"
         );
     }

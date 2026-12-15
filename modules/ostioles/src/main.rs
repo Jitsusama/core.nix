@@ -42,6 +42,7 @@
 //! faster (lib.rs).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -52,14 +53,9 @@ use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
-use ostioles::{Heard, UNTAKEN};
+use ostioles::{Heard, MOST, UNTAKEN};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
-
-/// The most windows followed at once, which is far past how many he
-/// opens: each is a thread and a connection, and the names in the
-/// windows' folder are any program's of his account to lay.
-const MOST: usize = 256;
 
 /// The priorities of what the loop tells the journal, as systemd reads
 /// them off a line's start.
@@ -154,6 +150,10 @@ enum Folder {
     Unwatched(String),
 }
 
+/// What starts a following on a thread of its own, or says why none
+/// could be started.
+type Follow = fn(Window, SyncSender<Heard>, Arc<Journal>) -> io::Result<()>;
+
 /// What the loop holds.
 struct Daemon {
     /// Where each window's socket is.
@@ -169,6 +169,8 @@ struct Daemon {
     /// Where each following hands what it hears.
     tell: SyncSender<Heard>,
     journal: Arc<Journal>,
+    /// What starts each following.
+    follow: Follow,
 }
 
 impl Daemon {
@@ -242,7 +244,7 @@ impl Daemon {
             stop,
         };
         let journal = Arc::clone(&self.journal);
-        if let Err(why) = follows::follow(window, self.tell.clone(), journal) {
+        if let Err(why) = (self.follow)(window, self.tell.clone(), journal) {
             let unfollowed = format!(
                 "the window of process {process} isn't followed, since no thread could be \
                  started for it: {why}"
@@ -329,6 +331,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         waiting: BTreeSet::new(),
         tell,
         journal: Arc::default(),
+        follow: follows::follow,
     };
     // The socket, until it's answered.
     let mut unanswered = Some(listener);
@@ -439,7 +442,13 @@ mod tests {
             waiting: BTreeSet::new(),
             tell,
             journal: Arc::default(),
+            follow: follows::follow,
         }
+    }
+
+    /// A following no thread can be started for.
+    fn unstarted(_: Window, _: SyncSender<Heard>, _: Arc<Journal>) -> io::Result<()> {
+        Err(io::Error::other("no thread is to be had"))
     }
 
     /// The most windows followed at once, as a process's number.
@@ -463,17 +472,43 @@ mod tests {
     }
 
     #[test]
-    fn a_window_that_waits_is_followed_once_another_s_socket_went() {
+    fn a_window_that_waits_is_followed_once_one_whose_socket_went_has_ended() {
         let mut daemon = daemon();
         daemon.take(Heard::Open((1..=most() + 2).collect()));
 
         daemon.take(Heard::Went(1));
+        assert!(
+            !running(&daemon).contains(&(most() + 1)),
+            "one that waited was followed while the thread of the one that went still ran"
+        );
+        daemon.take(Heard::Left {
+            process: 1,
+            turn: 1,
+        });
 
         assert!(
             running(&daemon).contains(&(most() + 1)),
             "the first that waited wasn't followed once there was room"
         );
         assert_eq!(running(&daemon).len(), MOST, "one waits on");
+    }
+
+    #[test]
+    fn a_window_no_thread_could_be_started_for_is_followed_once_one_can_be() {
+        let mut daemon = daemon();
+        daemon.follow = unstarted;
+        daemon.take(Heard::Open(vec![1, 2]));
+        daemon.follow = follows::follow;
+
+        // Another's socket went, which is when those that wait are tried.
+        daemon.take(Heard::Came(3));
+        daemon.take(Heard::Went(3));
+
+        assert_eq!(
+            running(&daemon),
+            [1, 2],
+            "a window no thread could be started for was never tried again"
+        );
     }
 
     #[test]
@@ -500,11 +535,10 @@ mod tests {
     #[test]
     fn an_earlier_following_that_ended_frees_no_place() {
         let mut daemon = daemon();
-        daemon.take(Heard::Open((1..=most() + 1).collect()));
-        // The second's socket went and came, so it is followed anew,
-        // the first that waited having taken the place meanwhile.
+        daemon.take(Heard::Open(vec![1, 2]));
+        // The second's socket went and came, so it is followed anew
+        // while the thread of its first following still runs.
         daemon.take(Heard::Went(2));
-        daemon.take(Heard::Went(3));
         daemon.take(Heard::Came(2));
 
         daemon.take(Heard::Left {
@@ -621,6 +655,23 @@ mod tests {
         });
 
         assert!(daemon.settled(), "a window whose watch ended is heard");
+    }
+
+    #[test]
+    fn a_window_that_came_since_the_folder_was_listed_holds_up_no_first_answer() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open(vec![7]));
+
+        daemon.take(Heard::Came(8));
+        daemon.take(Heard::Ended {
+            process: 7,
+            turn: 1,
+        });
+
+        assert!(
+            daemon.settled(),
+            "a window that came since held up the answer of what was open at the start"
+        );
     }
 
     #[test]

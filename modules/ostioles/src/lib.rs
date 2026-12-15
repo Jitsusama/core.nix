@@ -21,6 +21,11 @@ pub mod interface;
 pub mod journal;
 pub mod socket;
 
+/// The most windows followed at once, which is far past how many he
+/// opens: each is a thread and a connection, and the names in the
+/// windows' folder are any program's of his account to lay.
+pub const MOST: usize = 256;
+
 /// The most the loop is yet to take at once. A window says a record as
 /// often as it likes, and what it said that the loop hasn't taken is
 /// kept until it has: with no bound a window that says them faster than
