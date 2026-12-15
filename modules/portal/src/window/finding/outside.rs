@@ -36,6 +36,8 @@ use crate::cells::{self, Cell};
 use crate::door;
 use crate::window::{By, Window};
 
+mod said;
+
 /// What the line says, beside the cell being opened, of a cell no
 /// key of his in this window asked for.
 const ASKED: &str = "asked from outside";
@@ -44,10 +46,18 @@ const ASKED: &str = "asked from outside";
 const SHOWN: &str = "shown from outside";
 
 impl<Out: Write> Window<Out> {
+    /// Does what a caller asked of the window from outside.
+    pub(in crate::window) fn asked_from_outside(&mut self, asked: &door::Outside) {
+        match asked {
+            door::Outside::Show(asked) => self.asked_to_show(asked),
+            door::Outside::Say(line) => self.says_from_outside(line),
+        }
+    }
+
     /// Shows the cell a caller at the door asked for, where the
     /// node holds one at that address, and says what came of it to
     /// the caller and to the journal.
-    pub(in crate::window) fn asked_from_outside(&mut self, asked: &door::Asked) {
+    fn asked_to_show(&mut self, asked: &door::Asked) {
         let named = |cell: &Cell| cell.address.eq_ignore_ascii_case(&asked.address);
         let cell = cells::sessions(&self.held).into_iter().find(named);
         // Heard only once its caller was told nothing came of it, as
@@ -55,10 +65,7 @@ impl<Out: Write> Window<Out> {
         let late = asked.at.elapsed() > door::PATIENCE;
         let wont = |code, words| Err(door::Refusal { code, words });
         let came = match cell {
-            _ if late => wont(
-                door::Code::TooLate,
-                "its window heard too late to answer".to_owned(),
-            ),
+            _ if late => wont(door::Code::TooLate, door::TOO_LATE.to_owned()),
             Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,

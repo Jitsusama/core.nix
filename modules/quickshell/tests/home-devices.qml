@@ -14,8 +14,11 @@ pragma ComponentBehavior: Bound
 // done, its Mode drawn at once, before the daemon tells the change, and
 // then as told. Last, the television's Louder, found by "volume up" and
 // saying whose it is, asks its key pressed: refused first, saying the
-// set's words, then done. It exits 0 once every case holds, and otherwise
-// 1, saying which didn't.
+// set's words, then done. Then the daemon tells the television answering
+// with Netflix on its screen, its Apps row holding Netflix and YouTube:
+// Netflix, chosen, holds Open and Close, its Return asking it opened and
+// its second act closed; YouTube holds Open alone. It exits 0 once every
+// case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -139,6 +142,49 @@ ShellRoot {
             acts: [{ key: "verb:home-louder", ask: { ask: "home", do: "press",
                         device: "mac:02:00:00:00:00:90", key: "volume-up" } }]
         })
+    // The television answering with Netflix on its screen, its Apps row
+    // saying so, and an app's row for each it has, Return opening it and
+    // the one on screen closing as its second act.
+    readonly property string apps: `${tv}:apps`
+    function app(id, name, order, onScreen) {
+        const asked = (verb, act) => ({ key: verb, ask: { ask: "home", do: act,
+                    device: "mac:02:00:00:00:00:90", app: id } });
+        return served(`${apps}:${id}`, {
+            thing: "home:app",
+            kind: "app",
+            order: order,
+            name: name,
+            hue: "action",
+            parent: apps,
+            depth: 2,
+            side: onScreen ? [{ said: "chosen" }] : [],
+            note: [{ said: "Living Room" }],
+            held: { keywords: `apps ${name} Living Room` },
+            acts: [asked("verb:home-open", "open")]
+                .concat(onScreen ? [asked("verb:home-close", "close")] : [])
+        });
+    }
+    function showing() {
+        return [served(tv, {
+                thing: "home:television",
+                kind: "television",
+                order: 8192,
+                name: "Living Room",
+                glyph: "television",
+                side: [{ said: "on" }, { said: "showing Netflix" }],
+                acts: [{ key: "verb:more", step: "rows" }, { key: "verb:details", step: "drawer" }]
+            }), served(apps, {
+                thing: "home:apps",
+                kind: "control",
+                order: 8448,
+                name: "Apps",
+                parent: tv,
+                depth: 1,
+                side: [{ said: "Netflix" }],
+                acts: [{ key: "verb:more", step: "rows" }]
+            }), app("3201907018807", "Netflix", 8576, true),
+            app("111299001912", "YouTube", 8704, false)];
+    }
     function house(standing) {
         const heatAt = said => control(heat, "Heat To", 4096, said);
         return [thermostatRow(standing), modeRow(standing),
@@ -223,6 +269,12 @@ ShellRoot {
                     root.pressRefused();
                 else if (root.waiting === "the key pressed")
                     root.pressed();
+                else if (root.waiting === "the apps told")
+                    root.appsTold();
+                else if (root.waiting === "the app opened")
+                    root.opened();
+                else if (root.waiting === "the app closed")
+                    root.closed();
             } catch (error) {
                 root.waiting = "a failure";
                 Expect.fail(error.message);
@@ -367,11 +419,67 @@ ShellRoot {
     function pressed() {
         if (root.asked.length < 4)
             return;
-        root.waiting = "the end";
+        root.waiting = "the apps told";
         const last = root.asked[3];
         Expect.expect("Louder asked the television's volume-up pressed",
             JSON.stringify([last.do, last.device, last.key])
             === '["press","mac:02:00:00:00:00:90","volume-up"]', JSON.stringify(last));
+        Watch.tell(root.watch, { changed: root.showing() });
+    }
+
+    // The television's apps, a step into its Apps row.
+    function appsOf() {
+        return home.everything()[1].verbs().find(row => row.name === "Apps")?.verbs() ?? [];
+    }
+    // What `ask`, an app's, asked: its act, device and app.
+    function appAsked(ask) {
+        return JSON.stringify([ask?.do, ask?.device, ask?.app]);
+    }
+
+    // The television answers with Netflix on its screen: its Apps row says
+    // so, Netflix is chosen and holds Open and Close, YouTube Open alone,
+    // and an app is found from outside by its name. Then Netflix's Return.
+    function appsTold() {
+        if (!home.everything()[1]?.side.includes("showing"))
+            return;
+        root.waiting = "the app opened";
+        const inside = home.everything()[1].verbs();
+        const appsRow = inside.find(row => row.name === "Apps");
+        Expect.expect("the Apps row says the app on screen", appsRow?.side === "Netflix",
+            sides(inside));
+        const listed = root.appsOf();
+        Expect.expect("the Apps row holds each app, the one on screen chosen",
+            sides(listed) === "Netflix chosen, YouTube ", sides(listed));
+        const named = row => row.verbs().map(one => one.name).join(", ");
+        Expect.expect("the app on screen holds Open, then Close",
+            named(listed[0]) === "Open, Close", named(listed[0]));
+        Expect.expect("an app off the screen holds Open alone, no Close to reach",
+            named(listed[1]) === "Open", named(listed[1]));
+        const found = home.search("apps youtube").rows;
+        Expect.expect("\"apps youtube\" finds YouTube from outside",
+            found[0]?.name === "YouTube", found.map(row => row.name));
+        listed[0].run();
+    }
+
+    // Netflix's Return asked it opened; then its second act is run.
+    function opened() {
+        if (root.asked.length < 5)
+            return;
+        root.waiting = "the app closed";
+        Expect.expect("Netflix's Return asked it opened", root.appAsked(root.asked[4])
+            === '["open","mac:02:00:00:00:00:90","3201907018807"]',
+            JSON.stringify(root.asked[4]));
+        root.appsOf()[0].verbs()[1].run();
+    }
+
+    // Netflix's second act asked it closed.
+    function closed() {
+        if (root.asked.length < 6)
+            return;
+        root.waiting = "the end";
+        Expect.expect("Netflix's Close asked it closed", root.appAsked(root.asked[5])
+            === '["close","mac:02:00:00:00:00:90","3201907018807"]',
+            JSON.stringify(root.asked[5]));
         Qt.callLater(() => Qt.exit(0));
     }
 }

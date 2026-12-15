@@ -163,7 +163,9 @@
   or one rent last listed or any at all where rent says nothing of which are rented,
   a stale list of none still ruling out his own, rent that says no moment it was
   sampled listing nothing, a machine's own page saying its
-  rent unread wherever Idle withholds over it, a
+  rent unread wherever Idle withholds over it, Machines' headline saying the
+  whole's rate unread where rent is held and is no reading of now, and the row of
+  a lent machine or one rent last listed saying its rate unread there too, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,
@@ -186,7 +188,9 @@
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, a
   refusal to let them start saying its cause in words for the foot, Starts
-  stepping in to it then and holding no act otherwise, Cells and Carried each read
+  stepping in to it then and holding no act otherwise, Carried saying its count as
+  from here and in its drawer that carries kept by another machine's node are not
+  counted, Cells and Carried each read
   only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and

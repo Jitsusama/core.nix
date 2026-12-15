@@ -823,8 +823,19 @@ shut, a unit above an open one among them, and so is every unit where
 the file isn't sealed so, can't be read, or is anything but one object
 holding units under those three names, each once, and beside them at
 most what it says of other sources under `sources`, below: the table
-only opens, and has no way to say what is shut. It is read once, as the
-node starts, so a change to it holds from the node's next start.
+only opens, and has no way to say what is shut. It is read as the node
+starts and again each time its file is rewritten, as a watch of the
+folder it lies in tells, so a change to it holds with no restart; the
+node says `mycelium: FILE was rewritten, so its table of senses is
+taken again` where what it takes differs. A file of the Nix store
+isn't watched, since nothing rewrites it: a switched machine's table
+is one, and a change to it comes as a new path whose switch restarts
+the node. Where the folder can't
+be watched the node says once, as it starts, `mycelium: FILE is read
+only as the node starts, since its folder can't be watched: WHY`. A file
+rewritten in place, rather than written beside it and moved over it,
+can be read half written: it is then refused and shuts every unit
+until the change that finishes it is read.
 
 The node is named the table's file as `mycelium node --senses FILE`.
 It gathers what the cells of its own machine sense, a cell being a
@@ -1280,8 +1291,8 @@ four times its longest list; and eight levels are all a unit's path
 holds. A table past any of them, naming a kind the node has none of,
 saying a name twice or holding anything else of a source isn't taken,
 and so shuts every unit, those of `changes` among them, as any other
-fault of the table does; the node says why once, as it starts. The
-table is read once and taken whole or not at all, so no earlier table
+fault of the table does; the node says why once each time it reads
+it. The table is taken whole or not at all, so no earlier table
 stands in its place. The bounds are on what is kept of it: the file is
 read whole before it is judged, as it was before it said a source,
 where it is a plain file of 16 MiB at most, and is refused as the

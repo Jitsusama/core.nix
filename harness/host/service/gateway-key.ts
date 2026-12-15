@@ -109,8 +109,9 @@ export interface GatewayKeyOptions {
 	failedLate?: (why: string) => void;
 	/**
 	 * Told the first time a command the host hasn't kept gives no
-	 * key, and again only once it has printed one since or another
-	 * command is run: one told as the host started, or one told late
+	 * key, and again only once it has printed one since, another
+	 * command is run or none was told in between: one told as the
+	 * host started, or one told late
 	 * and never kept, whose failures reach their requests alone
 	 * otherwise. `why` is what the journal may hold of the failure,
 	 * as `failedLate`'s is, and `late` whether the config is read
@@ -454,12 +455,21 @@ const LINE_KEPT_BACK =
  * ({@link SAID}, {@link SAYING_LAST}) to its end, which says how to
  * see it. The first such opening on a line is the host's, since the
  * launcher's line follows it, so a line that says the opening words
- * itself is cut with the rest.
+ * itself is cut with the rest. Only an opening that follows the
+ * words every such failure begins with ({@link UNRESOLVED}) is one:
+ * a line holding the opening words alone, as a folder's name may, is
+ * written whole, where a cut would lose the host's own words after
+ * them. Words that say both in that order are cut still.
  */
 export function withoutLaunchersLine(text: string): string {
+	const failure = text.indexOf(UNRESOLVED);
+	if (failure < 0) return text;
+	let begins = 0;
 	const cut = (line: string): string => {
+		const from = Math.max(0, failure - begins);
+		begins += line.length + 1;
 		const ends = [SAID, SAYING_LAST]
-			.map((opens) => [line.indexOf(opens), opens.length] as const)
+			.map((opens) => [line.indexOf(opens, from), opens.length] as const)
 			.filter(([at]) => at >= 0)
 			.map(([at, length]) => at + length);
 		if (ends.length === 0) return line;

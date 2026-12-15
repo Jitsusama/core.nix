@@ -8,6 +8,7 @@ use super::*;
 
 use daemon_serve::serve::Shared;
 
+use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::serve::DOMAIN;
 
@@ -17,6 +18,11 @@ fn set(control: &str, to: &str) -> Value {
         "ask": "home", "do": "set", "device": THERMOSTAT,
         "control": control, "to": to,
     })
+}
+
+/// An app on the TV in the golden record opened or closed, by `act`.
+fn app(act: &str, id: &str) -> Value {
+    json!({"ask": "home", "do": act, "device": TELEVISION, "app": id})
 }
 
 /// A key pressed on the TV in the golden record.
@@ -63,6 +69,13 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
             key,
         })
     };
+    let opened = |id, open| {
+        Some(Asked::App {
+            device: TELEVISION,
+            app: id,
+            open,
+        })
+    };
     for (asked, taken) in [
         (set("mode", "cool"), changed("mode", "cool")),
         (set("heat", "21.5"), changed("heat", "21.5")),
@@ -70,6 +83,11 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
         (set("power", "standby"), changed("power", "standby")),
         (press("volume-up"), pressed("volume-up")),
         (press("pause"), pressed("pause")),
+        (app("open", "3201907018807"), opened("3201907018807", true)),
+        (app("close", "111299001912"), opened("111299001912", false)),
+        // An id a URL's path wouldn't carry as it is reaches no TV.
+        (app("open", "../apps"), None),
+        (app("open", ""), None),
         // A key no row presses, the power key above all, is no ask of a
         // row's: power is set, as on or standby.
         (press("power"), None),
@@ -125,6 +143,44 @@ fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
 }
 
 #[test]
+fn a_failed_command_is_coded_by_how_it_failed_and_says_why() {
+    let coded = [
+        (Exit::Refused, "refused"),
+        (Exit::Usage, "bad-ask"),
+        (Exit::BadInput, "bad-ask"),
+        (Exit::NotFound, "no-device"),
+        (Exit::Unavailable, "unavailable"),
+        (Exit::TryAgain, "try-again"),
+        (Exit::Failed, "failed"),
+        (Exit::Bug, "failed"),
+        (Exit::Config, "failed"),
+        (Exit::Interrupted, "failed"),
+        (Exit::Done, "failed"),
+    ];
+    assert!(
+        Exit::ALL
+            .iter()
+            .all(|exit| coded.iter().any(|(each, _)| each == exit)),
+        "an exit code has no row in the table"
+    );
+    for (exit, code) in coded {
+        assert_eq!(
+            why(&Failure::new(exit, "the TV didn't take it")),
+            (code, "the TV didn't take it".to_owned()),
+            "{exit:?} wasn't coded {code}"
+        );
+    }
+    assert_eq!(
+        why(&Failure::new(Exit::Unavailable, "the TV isn't answering").because("it's in standby")),
+        (
+            "unavailable",
+            "the TV isn't answering: it's in standby".to_owned()
+        ),
+        "a failure's why wasn't said after what failed"
+    );
+}
+
+#[test]
 fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_is_sent() {
     let served = serving(Some(&golden()));
     let acting = Acting::default();
@@ -152,6 +208,11 @@ fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_i
     );
     refused(
         &set("power", "on"),
+        "no-device",
+        &format!("net knows no TV {THERMOSTAT}"),
+    );
+    refused(
+        &json!({"ask": "home", "do": "open", "device": THERMOSTAT, "app": "3201907018807"}),
         "no-device",
         &format!("net knows no TV {THERMOSTAT}"),
     );
@@ -251,5 +312,75 @@ fn a_devices_acts_take_turns_and_another_devices_dont_wait() {
     assert!(
         acting.of(TELEVISION).try_lock().is_ok(),
         "the TV's act waited on the thermostat's"
+    );
+}
+
+#[test]
+fn a_waiting_act_decides_on_the_house_the_act_before_it_left() {
+    let served = serving(Some(&golden()));
+    let acting = Acting::default();
+    let television = acting.of(TELEVISION);
+    let turn = television.lock().expect("the TV's turn");
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| answered(&served, &acting, &set_power("standby")));
+        // Long enough for the act to start and wait its turn.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let before = served.house().expect("a round was served");
+        let on = before
+            .devices
+            .iter()
+            .find(|device| device.id == TELEVISION)
+            .expect("the golden record holds its TV");
+        mended(&served, on, |said| set_to(said, "standby"));
+        drop(turn);
+        // Decided on the house from before the mend, the act would press
+        // the power key, which turns the TV on and which no case may do.
+        assert_eq!(
+            waiting.join().expect("the waiting act ended"),
+            json!({"done": true}),
+            "a waiting standby didn't find the TV as the act before it left it"
+        );
+    });
+}
+
+#[test]
+fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+    let mut asleep = golden();
+    for device in &mut asleep.devices {
+        if let Some(said) = device.television.as_mut() {
+            said.power = None;
+            said.answering = false;
+            said.app = None;
+        }
+    }
+    let served = serving(Some(&asleep));
+    let words = Words::launchers();
+    let keyed = |among: &[Value], wanted: &str| {
+        among
+            .iter()
+            .find(|row| row["key"] == wanted)
+            .cloned()
+            .unwrap_or_else(|| panic!("no row is keyed {wanted}"))
+    };
+    let power = format!("row:home:{TELEVISION}:power");
+    let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
+    let woken = asleep
+        .devices
+        .iter()
+        .find(|device| device.id == TELEVISION)
+        .expect("the golden record holds its TV");
+    mended(&served, woken, |said| set_to(said, "on"));
+    let after = rows(&served.house().expect("a round was served"), &words);
+    assert_eq!(
+        keyed(&after, &power)["side"],
+        drawn["side"],
+        "the woken TV's power wasn't served as its row drew it"
+    );
+    let silent = words.said("home:television", "silent", &[]);
+    assert!(
+        !keyed(&after, &format!("row:home:{TELEVISION}"))["side"]
+            .to_string()
+            .contains(&silent),
+        "the woken TV was still said not to answer"
     );
 }

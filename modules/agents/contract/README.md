@@ -1038,10 +1038,17 @@ collection the daemon already reads; nothing here prices anything.
 `head:machines`, and Machines on the top, say the whole's rate last, in
 spend-watch's own words (`said.rate`, "about $153 an hour"): the rate
 of what the cloud lists, which a lent machine rent doesn't list is no
-part of, and no sum over Machines' rows. A
+part of, and no sum over Machines' rows. Where rent is held and is no
+reading of now, its last sample over an hour old, that rate exists and
+can't be said: the headline says "…" in its place, and nothing only
+where no rent is held at all. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. A rate is said only of a machine the node and rent agree on: one
+way. One rent says no figure of that may still be rented says "…"
+there, as its page and Idle's sum do: a lent machine rent doesn't
+list, and any machine that is lent or that rent last listed once rent
+is no reading of now. One rent never listed that isn't lent says
+nothing. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over
@@ -1256,7 +1263,13 @@ the reached machines have in hand and is worth a look while work waits
 on a machine short of memory. Starts is worth a look while Joel has
 them stopped. Carried is bad while a carry
 was refused or is stuck, and worth a look while one has been on its way
-over ten minutes.
+over ten minutes. Its list is the carries this machine's node kept, and
+a machine that node made tells it of none of its own, so a cell carried
+between two such machines is in no list read here: a good row says its
+count as "3 from here today" or "none from here today", and whenever
+the list is read its drawer says in one fact that carries kept by
+another machine's node are not counted yet. Both go once the node serves
+them.
 
 While starts are stopped, and only then, one row more stands straight
 after Starts and under it: `row:health:starts:stopped`, of kind

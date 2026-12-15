@@ -8,6 +8,20 @@
 use super::{Journal, Weight, kept};
 use crate::door;
 
+mod said;
+
+/// The process `by` as an entry says it: by what it is called and
+/// its number, by its number alone once it has gone, and as one
+/// the door didn't name where the socket said none.
+fn who(by: Option<u32>) -> String {
+    let name = by.and_then(door::called).unwrap_or_default();
+    match by {
+        Some(pid) if name.is_empty() => format!("process {pid}"),
+        Some(pid) => format!("{} ({pid})", kept(&name)),
+        None => "a process the door didn't name".to_owned(),
+    }
+}
+
 impl Journal {
     /// Says that the cell at `address` was asked for at the door by
     /// the process `by`, where the socket said which, and why it
@@ -48,12 +62,7 @@ impl Journal {
     pub(super) fn asked(&self, address: Option<&str>, by: Option<u32>, came: (&str, Option<&str>)) {
         let address = address.map(kept);
         let cell = address.as_deref().unwrap_or("no cell");
-        let name = by.and_then(door::called).unwrap_or_default();
-        let who = match by {
-            Some(pid) if name.is_empty() => format!("process {pid}"),
-            Some(pid) => format!("{} ({pid})", kept(&name)),
-            None => "a process the door didn't name".to_owned(),
-        };
+        let who = who(by);
         let (came, why) = came;
         let why = why.map_or_else(String::new, |why| format!(": {came}, {}", kept(why)));
         let message = format!("asked from outside by {who} to show {cell}{why}");

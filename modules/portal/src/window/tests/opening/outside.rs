@@ -27,7 +27,8 @@ fn asked_outside_at(opened: &mut Opened, address: &str, at: Instant) -> Answered
         at,
         answer,
     };
-    let ended = opened.window.hear(Told::Outside(asked)).expect("it hears");
+    let asked = Told::Outside(door::Outside::Show(asked));
+    let ended = opened.window.hear(asked).expect("it hears");
     assert_eq!(ended, None, "an ask from outside ended the window");
     answered
 }
@@ -113,7 +114,8 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
         at: Instant::now(),
         answer,
     };
-    let ended = opened.window.hear(Told::Outside(asked));
+    let asked = Told::Outside(door::Outside::Show(asked));
+    let ended = opened.window.hear(asked);
     assert_eq!(ended.expect("it hears"), None, "a caller that left");
     // An ask heard only once its caller was told the window didn't
     // answer, as by a window that waited on its node, shows nothing.
@@ -517,6 +519,7 @@ fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_a
     // The window's answer alone, with nothing of what follows each
     // thing it hears: a caller that reads the record as it is
     // answered reads what it was just told.
+    let asked = door::Outside::Show(asked);
     opened.window.asked_from_outside(&asked);
     let opening = Ok(Ok(Came::Opening));
     assert_eq!(answered.try_recv(), opening, "what its caller is told");

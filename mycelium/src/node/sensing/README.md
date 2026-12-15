@@ -21,5 +21,7 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   presence names it and only where that one has gone.
 - `shut.rs`: what each cell is taken to sense where no unit is open on
   the machine: nothing, each sense refused saying so.
+- `table.rs`: the table of senses taken again as its file is
+  rewritten, the folder it lies in watched, with no restart.
 - `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
   module of them that reads their helpers.

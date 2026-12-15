@@ -128,14 +128,15 @@ function waitOf(
  * again (lib/jobs/leaving.ts). A label cut short is not one, since what
  * it leaves out can't be read, and no fleet or round is, whatever its
  * label reads as; nor is a command with no work to hand on, which
- * holds a carry until it ends (jobs.ts's `holds`).
+ * holds a carry until it ends (jobs.ts's `holds`). Nor does it lose
+ * anything of a job whose work any machine takes up, while it has work
+ * to hand on: that is left in the log and run again where the session
+ * lands (moved.ts's `leaveBehind`).
  */
 function losesNothing(job: JobEntry): boolean {
-	return (
-		job.spec.kind === "shell" &&
-		wholeWait(job.spec.label) &&
-		isCarriedShell(job.spec.carry?.what())
-	);
+	const { kind, label, carry } = job.spec;
+	if (carry?.anywhere !== undefined) return carry.anywhere() !== undefined;
+	return kind === "shell" && wholeWait(label) && isCarriedShell(carry?.what());
 }
 
 /**
