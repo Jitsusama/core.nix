@@ -187,7 +187,7 @@ impl Biddings {
     /// more than [`AHEAD`] past `now`, where [`MOST`] stand, each bid
     /// later, and where the file can't take it. What stood then
     /// stands, and no watch is told.
-    pub fn bid(&self, bid: Bidding, now: Timestamp) -> Result<Bidding, Unkept> {
+    pub fn bid(&self, bid: Bidding, _from: &str, now: Timestamp) -> Result<Bidding, Unkept> {
         if !stands(&bid, now) {
             return Err(Unkept::Lapsed);
         }
