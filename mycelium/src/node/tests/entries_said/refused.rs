@@ -31,7 +31,7 @@ fn summed(asks: &str, holds: &str) -> String {
 /// The lines the log is due as `node` counts an ask refused in
 /// `hold`, `at` an instant, in the order they are said.
 fn refused_at(node: &Turns, hold: &str, at: Instant) -> Vec<String> {
-    todo!()
+    node.refused.counted(hold, at)
 }
 
 /// Counts in `node` an ask refused in each hold numbered in
