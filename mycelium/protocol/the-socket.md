@@ -1929,8 +1929,8 @@ and through an end too old to carry it. A reader takes 0 as none, and
 believes a time more than a day after its own clock in nothing: no
 take lets such a build in.
 
-Its `built_from` is the commit of the repository its system was built
-from and since when, where `revision` is the node's own build and may
+Its `built_from` is the commit of core its system was built from
+and since when, where `revision` is the node's own build and may
 be of another commit: `commit`, its forty letters whole, and `since`,
 the second the switch that first brought that commit ran, in whole
 seconds since 1970 began. Whatever measures the machine reads them
@@ -1943,7 +1943,14 @@ changes no commit holds; where the file names no commit whole, which
 the node's log is told, each such line once an hour; from a node
 built before the word; and where a node hears a word that names no
 commit whole. A reader takes its absence as not known, never as not
-running that commit.
+running that commit. A word a node hears and can't read at all, a
+number past any it counts or one nested deeper than it reads, is
+none said and costs the record nothing else where the record is
+read from its text, as a link's frames and the socket's answers
+are. Where a line is held whole before it is read, as the lines a
+link's own process answers its node with are, such a word fails the
+line before any field of it is asked, and no field's reader mends
+that.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the

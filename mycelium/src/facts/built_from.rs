@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// The commit of the repository a machine's system was built from.
+/// The commit of core a machine's system was built from.
 /// It is the system's and not its node's: a machine's `revision` is
 /// the build of mycelium its node runs, which may be of another
 /// commit.
