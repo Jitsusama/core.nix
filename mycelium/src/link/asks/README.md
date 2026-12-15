@@ -17,8 +17,9 @@ folder for each thing asked.
   long one may be, how many wait on the node, what is said of one
   let go, the giving of each to the node from the node's own
   process, for a link the node keeps, and the count of those the
-  node keeps none of. Its tests are in `biddings/`. No end tells one
-  yet.
+  node keeps none of. What an end tells the other of the biddings
+  its own node keeps is in `biddings/told.rs`, and the tests of both
+  are in `biddings/`.
 - `builds.rs`: a build one machine asks another to take, and an
   update asked of it. How a take is framed and when it is answered
   here instead, why an end is passed no build, how an end weighed as

@@ -85,11 +85,15 @@ let
   realm = config.jitsusama.mycelium.realm or null;
   account = config.jitsusama.google.receptorAccount or null;
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # The summarizer's model: the one the machine makes room for where it
+  # names one (nixos.nix), so the room root makes is this model's.
+  summarizerModel =
+    osConfig.jitsusama.call-transcripts.summarizerModel or (pkgs.callPackage ./summarizer.nix { });
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
     pkgs.callPackage ./barred.nix { }
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer.nix { }}";
+      "${dictation}/bin/call-transcripts ask ${summarizerModel}";
 in
 {
   imports = [
@@ -172,6 +176,10 @@ in
         "CALL_TRANSCRIPTS_VOICES=${voices}"
         "SUMMARIZER_CACHE=%C/call-transcripts/gemma"
         "SUMMARIZER_DEVICE=${toString device}"
+        # Where the machine makes the model's room on request
+        # (nixos.nix); on an account whose machine has no such socket the
+        # summarizer finds none and asks its own groups.
+        "SUMMARIZER_ROOM=/run/summarizer-room.sock"
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

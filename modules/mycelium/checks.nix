@@ -17494,9 +17494,14 @@ onLinux {
         "frame Back"
         # A linked end telling a bidding its machine's node keeps, what
         # the person bid of a post in their name on one change, for
-        # this machine's node to keep beside its own. No end tells one
-        # yet. Each end says `biddings` in its hello (`Realm::hello` of
-        # src/link/membership.rs). One that hears it reads none of it,
+        # this machine's node to keep beside its own. An end its node
+        # keeps tells each that stands, once as it stands, to an end it
+        # tells its carries with or a machine it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/bidding.rs); an end the other machine dialled
+        # tells none. Each end says `biddings` in its hello
+        # (`Realm::hello` of src/link/membership.rs). One that hears it
+        # reads none of it,
         # and gives it to its node only where a key proved the other
         # end and either the two tell each other their carries or that
         # end made this machine: never a worker's, which is passed to

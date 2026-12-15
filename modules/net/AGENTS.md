@@ -292,7 +292,8 @@ opens itself, which never took a proxy.
   carries `app`, the app's id and name; none while it shows an input or
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
-  which keeps the last look for the next and is said once a cause. A TV
+  which keeps the last look for the next and is said once a cause; its
+  `apps` stay those the last look found through such a minute. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -485,7 +486,10 @@ changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set. Without that the
+holds no thermostat there; and a TV's power as set or an app opened or
+closed, made to the TV as served when the act ends rather than as the
+act found it, so a round served while the act ran keeps what it read,
+and a TV a round no longer holds isn't put back. Without that the
 launcher, which holds the row drawn as it will stand for five seconds,
 would put a change that worked back until the next minute's round. Each
 answers `done` or an error whose `said` the row shows, with why where

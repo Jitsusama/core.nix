@@ -99,7 +99,7 @@ let
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh \
         scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-lists-test.sh \
-        scripts/crate-under-kit.sh \
+        scripts/crate-under-kit.sh scripts/writers-gate-held.sh scripts/writers-gate-held-test.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
         scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
@@ -125,6 +125,7 @@ let
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
@@ -140,17 +141,15 @@ let
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
-      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh \
-        nix/counts.sh
-      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh \
-        nix/counts.sh
-      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh \
-        nix/counts.sh
+      for one in merge-gate-{rise,grows,lists}-test.sh; do
+        PATH="$TMPDIR/bwk:$PATH" bash "scripts/$one" scripts/merge-gate.sh nix/counts.sh
+      done
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh
       if ! wait "$under_a_folder"; then

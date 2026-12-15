@@ -75,12 +75,9 @@ fn of_spend_watch() -> Vec<Measure> {
     });
     let collection = serde_json::json!({"findings": [], "rent": rent}).to_string();
     let status = serde_json::json!({"v": 1, "heartbeat": NOW - 30}).to_string();
-    let (collection, status) = (Some(collection.as_str()), Some(status.as_str()));
-    let mut judged = vec![
-        measures::unbilled::unbilled(collection, status, NOW, "OWNER"),
-        measures::unresolved::unresolved(collection, status, NOW, "OWNER"),
-    ];
-    judged.extend(measures::listed::listed(collection, status, NOW, "OWNER"));
+    // The hour's own list of them, so one added or dropped there is
+    // held to the page here (round 000541, F13).
+    let judged = crate::hour::spend_watch_judged(Some(&collection), Some(&status), NOW);
     assert!(
         judged.len() == 3 && judged.iter().all(|m| m.target.is_some()),
         "spend-watch's three measures weren't each made and judged: {judged:?}"

@@ -92,8 +92,8 @@ refused serialized-in-another-file "$status" \
   '1i impl Serialize for crate::standing::Allowance {}' "$hand"
 # Allowance's derive is the one between Total's opening and its own.
 allowance_derive='/^pub struct Total {$/,/^pub struct Allowance {$/'
-refused derive-dropped "$standing" \
-  "$allowance_derive"'s/^#\[derive(\(.*\), Serialize)\]$/#[derive(\1)]/' \
+derive_dropped='s/^#\[derive(\(.*\), Serialize)\]$/#[derive(\1)]/'
+refused derive-dropped "$standing" "$allowance_derive$derive_dropped" \
   "Allowance no longer derives Serialize"
 refused written-elsewhere "$daemon" \
   's/writer\.write(&config\.runtime()?,/writer.write(\&config.runtime()?.join("v2"),/' \
@@ -161,3 +161,20 @@ refused finding-key-renamed "$collection" \
   "Line $gone:     pub key: String,"
 refused measure-reads-another-hold-finding "$listed" \
   's/^const HELD: &str = "held";$/const HELD: &str = "hold";/' "$gone: const HELD"
+# The measure's own reads of the findings and of a finding's key, and
+# the struct a finding is written from (round 000541, F11, F18).
+refused measure-reads-other-findings "$listed" 's/read\.get("findings")/read.get("found")/' \
+  "$gone:     let findings = read.get"
+refused measure-reads-another-finding-key "$listed" 's/one\.get("key")/one.get("id")/' \
+  "$gone:     let finding = |one"
+refused line-derive-dropped "$collection" \
+  '/^\/\/\/ One row, as the launcher draws it\.$/,/^pub struct Line {$/'"$derive_dropped" \
+  "Line no longer derives Serialize"
+refused line-struct-renamed "$collection" \
+  '/^pub struct Line {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+# Whether a hold's config rents.
+refused rents-renamed "$collection" \
+  's/^    pub rents: Option<bool>,$/    pub renting: Option<bool>,/' \
+  "Collection $gone:     pub rents: Option<bool>,"
+refused measure-reads-other-rents "$listed" 's/read\.get("rents")/read.get("renting")/' \
+  "$gone:     held(read) && read.get"
