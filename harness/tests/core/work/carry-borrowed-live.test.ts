@@ -422,9 +422,11 @@ describe("bundling a tree that borrows its history and views a remote", () => {
 		});
 	});
 
-	// The tree's own git is the only other word for it. Stopped too, a
-	// bundle by its views would leave with a need under no branch, to
-	// be refused only where it arrives, once its machine has gone.
+	// The tree's own git is the only other word for it, asked first
+	// which of its views stands at the commit and then which hold it.
+	// Stopped at both, a bundle by its views would leave with a need
+	// under no branch, to be refused only where it arrives, once its
+	// machine has gone.
 	it.each([
 		["with work of its own", false],
 		["with nothing to bundle", true],
@@ -438,7 +440,7 @@ describe("bundling a tree that borrows its history and views a remote", () => {
 			let counts = 0;
 			const neither = (command: string, args: readonly string[]) => {
 				if (args[0] === "-C" && args.includes("--count")) counts += 1;
-				return args.some((arg) => arg.startsWith("--contains"))
+				return args.some((arg) => /^--(contains|points-at)/.test(arg))
 					? Promise.resolve({ ...STOPPED, stderr: "Terminated" })
 					: exec(command, args);
 			};
