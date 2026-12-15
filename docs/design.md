@@ -1200,7 +1200,7 @@ chasing string, dashing around"; the string drawn for that he took for a
 snake, "not a fan of that", so what she chases is a butterfly, which she
 never catches). The dash rests one to three minutes
 before it comes again and the butterfly three to six, so the fastest things
-it does stay rare at the edge of his eye. A hop is three of its cells high, and a leap in a gap no
+it does stay rare at the edge of his eye. A hop is five of its cells high, and a leap in a gap no
 deeper than it is tall still rises, its square over the screen's top as
 far as its leap's drawings are clear in theirs (Joel, 2026-12-14: "the
 cat's jump looks very low"). A move leaps and lands as its walks do, in whole cells, each
@@ -3976,7 +3976,9 @@ What each studio round settled, newest first, with the reason.
   so a jump was a change of drawing and no rise: they keep her whole
   trunk now, tipped nose up, level and nose down, stand low in their
   square, and her square goes over the screen's top as far as her
-  drawing is clear in it, so a hop is three cells high wherever she is.
+  drawing is clear in it, so a hop is five cells high wherever she is:
+  all the gap's height she doesn't fill, her leap's drawings each
+  twenty-one rows of her thirty-two.
   The yarn's loose end was a few pixels drawn on the ball; it's the
   shell's to lay now, from the edge the ball came out from to the ball,
   and the ball turns as a wheel does. The string he'd asked for by name

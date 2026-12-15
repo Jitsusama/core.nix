@@ -787,14 +787,16 @@ Her jump was low because it didn't rise: on his laptop she's as tall as her gap,
 screen held her square to its top, and a hop was a change of drawing, to long flat ones,
 which is the squish. Her leap's three drawings keep her whole trunk, tipped nose up as she
 rises, level at the top with her eyes open, nose down as she comes in; they stand low in
-their square, seven rows or more clear over her ears; and in a leap the screen puts her
+their square, eleven rows clear over her ears; and in a leap the screen puts her
 square over its top as far as her drawing is clear in it, so none of her is cut. In any
 other drawing it's held to the top as it was, and so is a leap that begins or ends over
 the screen's top, which is drawn at the top throughout, so she never snaps up and back as
 its drawings change. A key that ends a play mid-leap finds her in the air over her
 window: she comes down onto it and lands, as the leap would have, and neither grabs at a
-corner nor shakes a fall off. A hop, alone or along
-her window's top, is three cells high, six rows of her, where it was one or two. Her
+corner nor shakes a fall off. A hop where she sits is five cells high, ten rows
+of her and all the gap's height she doesn't fill, and a hop along her window's top
+four, where they were one or two, then three while her rising and falling drawings
+stood taller. Her
 crouch is three rows down from standing, where it was five, and her gallop's drawings keep
 her whole trunk too.
 
@@ -826,21 +828,21 @@ what she catches is her yarn. His "chasing string" is kept as the play it named.
 The stretch he saw was still the one drawing snapped to; the bow she goes into (A Stretch
 She Goes Into and Comes Out Of) reached his laptop after he said this.
 
-- Held by `margin-cat-games.qml`: "three cells up and back where it sat, never along"
-- Held by `margin-cat-games.qml`: "with no room above its square, it still hops three cells"
+- Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
+- Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
 - Held by `margin-cat-games.qml`: "and its leap's drawings are clear that far over its ears,
   and more"
 - Held by `margin-cat-games.qml`: "in no other drawing is its square put over the screen's
   top"
-- Held by `margin-cat-games.qml`: "so the screen draws that hop whole, three cells over its
+- Held by `margin-cat-games.qml`: "so the screen draws that hop whole, five cells over its
   top"
 - Held by `margin-cat-games.qml`: "and a leap from a top over the screen's is drawn at the
   screen's top throughout"
 - Held by `margin-cat-rides.qml`: "cut at the top of a hop, it comes down onto its window
   and lands, then walks"
 - Held by `margin-cat-rides.qml`: "by its window's end too, where a corner is in reach"
-- Held by `margin-cat-chases.qml`: "each rising three cells and landing on the top again"
-- Held by `margin-cat.qml`: "on the top row it rises to three cells over the screen's top and
+- Held by `margin-cat-chases.qml`: "each rising four cells and landing on the top again"
+- Held by `margin-cat.qml`: "on the top row it rises to five cells over the screen's top and
   no further"
 - Held by `margin-cat-games.qml`: "its thread is held at the edge it came out from, whichever
   side that is"
