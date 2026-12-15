@@ -83,16 +83,20 @@ commit=$1
 file=$2
 folder=$(dirname "$file")
 
+mend="name a FILE in a folder this account made for it"
 if [ -L "$folder" ]; then
-  echo "mycelium-system-since: $folder is a link, and the line is kept only in a folder of its own" >&2
+  echo "mycelium-system-since: $folder is a link, and the line is kept only in a" \
+    "folder of its own: $mend" >&2
   exit 1
 fi
 if [ -e "$folder" ] && [ ! -O "$folder" ]; then
-  echo "mycelium-system-since: $folder is another account's, not the one this runs as" >&2
+  echo "mycelium-system-since: $folder is another account's, not the one this" \
+    "runs as: $mend" >&2
   exit 1
 fi
 if [ -k "$folder" ]; then
-  echo "mycelium-system-since: $folder bears a sticky mark, so other accounts write in it" >&2
+  echo "mycelium-system-since: $folder bears a sticky mark, so other accounts" \
+    "write in it: $mend" >&2
   exit 1
 fi
 
