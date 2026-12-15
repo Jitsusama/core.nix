@@ -7,7 +7,7 @@ use crate::host::empty_scan;
 use crate::pace::FakeClock;
 use disk_guard::band::{Band, Space, Thresholds};
 use disk_guard::config::Pacing;
-use disk_guard::giving_way::{Elsewhere, GivingWay, Way, Writer, beside};
+use disk_guard::giving_way::{Elsewhere, GivingWay, Waiting, Way, Writer, beside};
 use disk_guard::host::Reclaim;
 use disk_guard::pace::Pacer;
 use disk_guard::pass::Reclaimer;
@@ -43,29 +43,38 @@ pub(crate) fn space(band: Band) -> Space {
     }
 }
 
-const OTHER: &str = "/other";
+pub(crate) const OTHER: &str = "/other";
 
 /// Another filesystem that read `began` as a pass began, a writer
 /// `frozen` for it or not.
-fn other(began: Band, frozen: bool) -> Elsewhere {
+pub(crate) fn other(began: Band, frozen: bool) -> Elsewhere {
     Elsewhere {
         path: PathBuf::from(OTHER),
         thresholds: BANDS,
         band: began,
-        frozen: frozen.then(writer),
-        also: Vec::new(),
+        frozen: frozen.then(|| waiting(&[])).into_iter().collect(),
+        given: false,
+    }
+}
+
+/// The writer frozen for the other disk, which waits on each disk
+/// of `also` too.
+pub(crate) fn waiting(also: &[&str]) -> Waiting {
+    Waiting {
+        writer: writer(),
+        also: also.iter().map(PathBuf::from).collect(),
     }
 }
 
 /// The writer frozen for the other disk, by its name and its unit.
-fn writer() -> Writer {
+pub(crate) fn writer() -> Writer {
     Writer {
         name: "writer".to_owned(),
         unit: "app.scope".to_owned(),
     }
 }
 
-fn short() -> Way {
+pub(crate) fn short() -> Way {
     Way::Short(PathBuf::from(OTHER))
 }
 
@@ -216,16 +225,19 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
     let watched = ["/", "/builds"].map(|path| (PathBuf::from(path), BANDS, Band::NearlyFull));
     let said: Vec<_> = beside(watched, &[frozen])
         .into_iter()
-        .map(|other| (other.path, other.band, other.frozen))
+        .map(|other| {
+            let writers = other.frozen.into_iter().map(|waiting| waiting.writer);
+            (other.path, other.band, writers.collect::<Vec<_>>())
+        })
         .collect();
     assert_eq!(
         said,
         [
-            (PathBuf::from("/"), Band::NearlyFull, None),
+            (PathBuf::from("/"), Band::NearlyFull, vec![]),
             (
                 PathBuf::from("/builds"),
                 Band::NearlyFull,
-                Some(named.clone())
+                vec![named.clone()]
             )
         ],
         "a writer frozen for one disk was read as frozen for another, or for none, or not \
@@ -339,7 +351,7 @@ fn the_ask_before_each_thing_measures_the_other_disks_every_five_seconds() {
 }
 
 /// Another filesystem at `path`, healthy as a pass began.
-fn at(path: &str, frozen: bool, began: Band) -> Elsewhere {
+pub(crate) fn at(path: &str, frozen: bool, began: Band) -> Elsewhere {
     Elsewhere {
         path: PathBuf::from(path),
         ..other(began, frozen)
@@ -387,48 +399,6 @@ fn every_other_disk_is_looked_at_and_the_first_that_asks_for_way_is_said() {
     );
 }
 
-// A writer taken with no record is thawed only once every disk it
-// has a file open on has room. Given way to as the one disk its
-// record names eased, a pass ended for a thaw its step then refused,
-// once for each disk. A disk that can't be measured, or that nothing
-// has measured and so isn't beside the pass, is one its step holds
-// the writer for.
-#[test]
-fn a_pass_gives_way_to_a_thaw_once_each_disk_its_writer_waits_on_has_room() {
-    let found = |also: &[&str], waited: io::Result<Band>| {
-        let named = Elsewhere {
-            also: also.iter().map(PathBuf::from).collect(),
-            ..at("/thawing", true, Band::NearlyFull)
-        };
-        let beside = vec![named, at("/waited", false, Band::NearlyFull)];
-        let read = move |path: &Path| match (path.to_str(), &waited) {
-            (Some("/waited"), Ok(band)) => Ok(space(*band)),
-            (Some("/waited"), Err(_)) => Err(io::Error::other("unread")),
-            _ => Ok(space(Band::Healthy)),
-        };
-        GivingWay::new(Band::Healthy, beside)
-            .measured_by(Box::new(read))
-            .looks()
-    };
-    let thaws = Some(Way::Thaw {
-        path: PathBuf::from("/thawing"),
-        writer: writer(),
-    });
-    assert_eq!(
-        [
-            found(&["/waited"], Ok(Band::NearlyFull)),
-            found(&["/waited"], Err(io::Error::other("unread"))),
-            found(&["/unmeasured"], Ok(Band::Healthy)),
-            found(&["/waited"], Ok(Band::Filling)),
-            found(&[], Ok(Band::NearlyFull)),
-        ],
-        [None, None, None, thaws.clone(), thaws],
-        "a pass gave way to the thaw of a writer that waits on a disk nearly full \
-         still, one that wouldn't measure or one nothing has measured; or gave none \
-         once the disk it waits on had room, or for a writer that waits on no other"
-    );
-}
-
 // What nothing stands in for: the machine's own measure of a folder's
 // filesystem, by bands every disk is short by and bands none is.
 #[test]
@@ -445,8 +415,8 @@ fn the_other_disks_are_measured_as_the_machine_measures_them() {
                 margin: 0,
             },
             band: Band::Healthy,
-            frozen: None,
-            also: Vec::new(),
+            frozen: Vec::new(),
+            given: false,
         }]
     };
     assert_eq!(

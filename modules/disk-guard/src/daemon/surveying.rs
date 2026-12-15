@@ -3,13 +3,11 @@
 
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
-use super::unrecorded::also_on;
 use super::{Guard, Why, held_off};
-use crate::band::{Band, Thresholds};
+use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
-use crate::giving_way::{Elsewhere, GivingWay, beside};
 use crate::holders::Taken;
 use crate::host::{FRESH, Scan};
 use crate::journal::Line;
@@ -494,60 +492,6 @@ impl Guard {
                 self.memory.unrun_why.remove(source);
             }
         }
-    }
-
-    /// The watched filesystems but `device`'s, as their last measure left
-    /// them and with whether a writer stands frozen for each, for a pass
-    /// there to give way to. One this step couldn't measure is among
-    /// them as last measured, since the pass measures each anew as it
-    /// goes; only one nothing has measured yet, whose size nobody
-    /// knows, is left out. A writer taken with no record waits on
-    /// every disk it has a file open on, read only where a pass in
-    /// `band` could give way to its thaw: each read opens every file
-    /// the writer has open.
-    pub(super) fn elsewhere(&self, device: u64, band: Band) -> Vec<Elsewhere> {
-        let others = self
-            .watched
-            .iter()
-            .filter(|&(&other, _)| other != device)
-            .filter_map(|(_, watched)| {
-                let bands = Thresholds::new(&self.config.bands, watched.known_room()?.total);
-                Some((watched.path.clone(), bands, watched.band))
-            });
-        let mut others = beside(others, &self.memory.frozen);
-        let thaws = |other: &&mut Elsewhere| {
-            band < Band::NearlyFull && other.band >= Band::NearlyFull && other.frozen.is_some()
-        };
-        for other in others.iter_mut().filter(thaws) {
-            let by = (other.path.as_path(), device);
-            other.also = also_on(&self.memory.frozen, &self.processes, &self.watched, by);
-        }
-        others
-    }
-
-    /// What a pass in `band` on `device`, run for `why` from the
-    /// monotonic time `now`, gives way to: another disk grown short of
-    /// room, a thaw, and a writers' hold where one would have kept the
-    /// pass from starting. A clear somebody asked for finishes, resting
-    /// no more: its ask is spent whatever its pass did, and no hold
-    /// keeps it off. Beside another disk and a thaw a pass is as short
-    /// of room as the worse of its aim and its disk: the garbage's own
-    /// aims as upkeep does on a disk of any band, and gives way to
-    /// neither on a nearly full one. A hold it heeds as [`heeds`] says.
-    pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
-        let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
-        let measure = std::sync::Arc::clone(&self.measure);
-        let aimed = band.max(measured);
-        let giving = GivingWay::new(aimed, self.elsewhere(device, aimed))
-            .measured_by(Box::new(move |path| measure(path)));
-        if why == Why::Clear {
-            return giving.finishing();
-        }
-        if !heeds(why, band, measured) {
-            return giving;
-        }
-        let looks = self.looks_for_holds(now);
-        giving.heeding(Box::new(move || looks.held()))
     }
 
     /// Whether a pass, with the system daemon unheard, kept something only

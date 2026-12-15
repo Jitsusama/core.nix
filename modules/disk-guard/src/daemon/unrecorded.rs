@@ -3,7 +3,7 @@
 //! is thawed.
 
 use super::Watched;
-use super::runaways::writes_on;
+use super::runaways::{open_on, writes_on};
 use crate::band::Band;
 use crate::writers::{self, Frozen};
 use std::collections::BTreeMap;
@@ -102,30 +102,27 @@ fn may_hold(frozen: &Frozen, processes: &Path) -> bool {
     frozen.unrecorded && !crate::sys::started(processes, frozen.pid).is_ok_and(anothers)
 }
 
-/// The watched disks the writer frozen for `path` waits on too, for
-/// a pass on the disk `but` that gives way to its thaw: each other
-/// one it has a file open on, where [`holds_on`] would read them.
-/// The pass's own disk is left out, which has room where the pass
-/// gives way to a thaw at all.
+/// The watched disks `frozen` waits on beside the one it is frozen
+/// for, for a pass on the disk `but` that gives way to its thaw:
+/// each other one it has a file open on, where [`holds_on`] would
+/// read them, one nothing has measured among them. The pass's own
+/// disk is left out, which has room where the pass gives way to a
+/// thaw at all. Its files are walked once for all the disks.
 pub(super) fn also_on(
-    frozen: &[Frozen],
+    frozen: &Frozen,
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
-    (path, but): (&Path, u64),
+    but: u64,
 ) -> Vec<PathBuf> {
-    let held = |frozen: &&Frozen| frozen.path == path;
-    let Some(frozen) = frozen
-        .iter()
-        .find(held)
-        .filter(|frozen| may_hold(frozen, processes))
-    else {
+    if !may_hold(frozen, processes) {
         return Vec::new();
-    };
-    let open = |(disk, other): (&u64, &Watched)| {
-        let held = *disk != but && other.path != path && writes_on(processes, frozen.pid, *disk);
+    }
+    let open = open_on(processes, frozen.pid);
+    let held = |(disk, other): (&u64, &Watched)| {
+        let held = *disk != but && other.path != frozen.path && open.contains(disk);
         held.then(|| other.path.clone())
     };
-    watched.iter().filter_map(open).collect()
+    watched.iter().filter_map(held).collect()
 }
 
 /// What the log says of the writer in `unit` held on for `short`:
@@ -402,9 +399,12 @@ mod tests {
         let disks = Disks::in_bands(Some(NearlyFull), Some(Healthy));
         let taken = disks.taken();
         let also = |frozen: &Frozen, but: &str| {
-            let by = (Path::new("/first"), disks.device(but));
-            let frozen = std::slice::from_ref(frozen);
-            also_on(frozen, Path::new("/proc"), &disks.watched, by)
+            also_on(
+                frozen,
+                Path::new("/proc"),
+                &disks.watched,
+                disks.device(but),
+            )
         };
         let recorded = Frozen {
             unrecorded: false,
@@ -414,56 +414,67 @@ mod tests {
             start: taken.start + 1,
             ..taken.clone()
         };
-        let other = Frozen {
-            path: PathBuf::from("/third"),
-            ..taken.clone()
-        };
         assert_eq!(
             [
                 also(&taken, "/third"),
                 also(&taken, "/second"),
                 also(&recorded, "/third"),
                 also(&another, "/third"),
-                also(&other, "/third"),
             ],
-            [
-                vec![PathBuf::from("/second")],
-                vec![],
-                vec![],
-                vec![],
-                vec![]
-            ],
+            [vec![PathBuf::from("/second")], vec![], vec![], vec![]],
             "a writer taken with no record for /first, with a file open on /second and \
              none on /third, isn't said to wait on /second alone; or waits on the disk \
-             of the pass itself, or as one frozen with a record, as one whose pid is \
-             another process's now, or for a disk no writer is frozen for"
+             of the pass itself, or as one frozen with a record, or as one whose pid \
+             is another process's now"
+        );
+        // The step holds a writer for a disk nothing has measured,
+        // which is beside no pass: named all the same, the pass finds
+        // it isn't beside it and gives no way.
+        let unmeasured = Disks::in_bands(Some(NearlyFull), None);
+        let third = unmeasured.device("/third");
+        assert_eq!(
+            also_on(&taken, Path::new("/proc"), &unmeasured.watched, third),
+            vec![PathBuf::from("/second")],
+            "a disk nothing has measured, which the writer has a file open on, isn't \
+             among those it waits on, though its step holds the writer for it"
         );
     }
 
-    // Each read opens every file the writer has open, so the disks
-    // it waits on are read only for a pass that could give way to
-    // its thaw: one under nearly full, beside a disk nearly full as
-    // it began.
+    // The read opens every file a writer has open, so the disks it
+    // waits on are read only for a pass that could give way to its
+    // thaw: one under nearly full, beside a disk nearly full as it
+    // began. Each writer frozen for the disk is read as its own:
+    // read as the first alone, the second waited on the first's
+    // disks, or on none of its own; and as one frozen for that
+    // disk, where the record holds another disk's writer before
+    // it. A disk nothing has measured is waited on and beside no
+    // pass.
     #[test]
     fn the_disks_a_writer_waits_on_are_read_only_for_a_pass_that_could_give_way_to_its_thaw() {
         let home = tempfile::tempdir().unwrap();
         let mut guard = watching(home.path());
         guard.processes = PathBuf::from("/proc");
-        let mut waited = |first: Band, pass: Band| {
-            let disks = Disks::in_bands(Some(first), Some(Healthy));
-            guard.memory.frozen = vec![Frozen {
+        let mut waited = |first: Band, second: Option<Band>, pass: Band| {
+            let disks = Disks::in_bands(Some(first), second);
+            let taken = Frozen {
                 path: PathBuf::from("/first"),
                 ..disks.taken()
-            }];
+            };
+            let recorded = Frozen {
+                unrecorded: false,
+                ..taken.clone()
+            };
+            let anothers = Frozen {
+                path: PathBuf::from("/second"),
+                ..recorded.clone()
+            };
+            guard.memory.frozen = vec![anothers, recorded, taken];
             let third = disks.device("/third");
             guard.watched = disks.watched;
             let beside = guard.elsewhere(third, pass);
             let also = |other: &crate::giving_way::Elsewhere| {
-                (
-                    other.path.clone(),
-                    other.frozen.is_some(),
-                    other.also.clone(),
-                )
+                let also = other.frozen.iter().map(|waiting| waiting.also.clone());
+                (other.path.clone(), also.collect::<Vec<_>>())
             };
             // In the order of their paths: the disks' own is by
             // their numbers, which are the machine's.
@@ -472,25 +483,82 @@ mod tests {
             beside
         };
         let (first, second) = (PathBuf::from("/first"), PathBuf::from("/second"));
-        let beside = |also| vec![(first.clone(), true, also), (second.clone(), false, vec![])];
+        let frozen = |also| (first.clone(), vec![vec![], also]);
+        let beside = |also| vec![frozen(also), (second.clone(), vec![vec![]])];
         assert_eq!(
             [
-                waited(NearlyFull, Filling),
-                waited(NearlyFull, NearlyFull),
-                waited(Filling, Healthy),
+                waited(NearlyFull, Some(Healthy), Filling),
+                waited(NearlyFull, Some(Healthy), NearlyFull),
+                waited(Filling, Some(Healthy), Healthy),
+                waited(NearlyFull, None, Filling),
             ],
-            [beside(vec![second.clone()]), beside(vec![]), beside(vec![])],
-            "a pass under nearly full, beside a nearly full disk a writer taken with no \
-             record is frozen for, isn't told the other disk the writer has a file open \
-             on; or the writer's files were read for a nearly full pass, or beside a \
-             disk with room as the pass began, neither of which gives way to a thaw"
+            [
+                beside(vec![second.clone()]),
+                beside(vec![]),
+                beside(vec![]),
+                vec![frozen(vec![second.clone()])]
+            ],
+            "a pass under nearly full, beside a nearly full disk two writers are frozen \
+             for, isn't told the other disk the one taken with no record has a file \
+             open on, as that writer's alone, whatever the record holds before it; \
+             or the writer's files were read for a \
+             nearly full pass, or beside a disk with room as the pass began, neither \
+             of which gives way to a thaw; or a disk nothing has measured is beside \
+             the pass, or isn't waited on"
+        );
+    }
+
+    // The step after a pass that gave way runs no pass on a disk it
+    // can't measure. Held to have given way only at a step that
+    // couldn't measure it, and until one does: kept of a disk the
+    // step measured, or past its next measure, a disk grown short
+    // again was given no way. The one disk given way to: held of
+    // each the step couldn't measure, none of them was given way
+    // to once.
+    #[test]
+    fn a_disk_is_held_as_given_way_to_only_while_no_step_measures_it() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        let disks = Disks::in_bands(Some(NearlyFull), Some(Healthy));
+        let (first, third) = (disks.device("/first"), disks.device("/third"));
+        let second = disks.device("/second");
+        guard.watched = disks.watched;
+        let short = crate::giving_way::Way::Short(PathBuf::from("/first"));
+        // Given way to, and how many of the disks beside a pass
+        // on the third are held to have been.
+        let given = |guard: &mut super::super::Guard| {
+            guard.gave_way(Some(&short));
+            let beside = guard.elsewhere(third, Filling);
+            beside.iter().filter(|other| other.given).count()
+        };
+        // As a step takes its measure of a disk.
+        let stepped = |guard: &mut super::super::Guard, disk, found: std::io::Result<Space>| {
+            let disk = guard.watched.get_mut(&disk).unwrap();
+            disk.space = disk.measured(&at(0.0), found);
+        };
+        let measured = given(&mut guard);
+        for disk in [first, second] {
+            stepped(&mut guard, disk, Err(std::io::Error::other("unread")));
+        }
+        let unmeasured = given(&mut guard);
+        stepped(&mut guard, first, Ok(ROOM));
+        let read = guard.elsewhere(third, Filling);
+        let read = read.iter().filter(|other| other.given).count();
+        assert_eq!(
+            (measured, unmeasured, read),
+            (0, 1, 0),
+            "a disk its step measured was held as given way to, or one its step \
+             couldn't measure wasn't, alone of the two beside the pass no step could \
+             measure; or it was held so past the step that measured it again"
         );
     }
 
     // The files are read only for a thaw about to be made: read at
     // every step one is put off, each look opened every file the
-    // writer has open. The record unmoved stands for no file read,
-    // as the one function reads and moves.
+    // writer has open. The record unmoved stands for no file read
+    // by the step, whose one function reads and moves. A pass's own
+    // read, of what it gives way to, moves nothing and is no step's:
+    // the case above holds it to a pass that could give way.
     #[test]
     fn a_thaw_put_off_reads_no_file_of_its_writer() {
         let put_off: [fn(&mut Memory); 4] = [

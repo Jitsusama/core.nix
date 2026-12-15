@@ -612,8 +612,8 @@ mod tests {
             free: 300,
             btrfs: None,
         };
-        let mut weighed = |left: Option<Space>| {
-            let mut disk = watched_at("/one", Band::Healthy, None);
+        let mut weighed = |stepped: Option<Space>, left: Option<Space>| {
+            let mut disk = watched_at("/one", Band::Healthy, stepped);
             disk.left = left.map(|room| (room, Band::Healthy));
             guard.watched = std::collections::BTreeMap::from([(7, disk)]);
             (
@@ -621,12 +621,24 @@ mod tests {
                 guard.used().into_iter().collect::<Vec<_>>(),
             )
         };
+        // What a pass of this step left after the step measured.
+        let freed = Space { free: 600, ..room };
         assert_eq!(
-            (weighed(Some(room)), weighed(None)),
-            ((true, vec![(7, 700)]), (false, Vec::new())),
+            (
+                weighed(None, Some(room)),
+                weighed(None, None),
+                weighed(Some(room), Some(freed))
+            ),
+            (
+                (true, vec![(7, 700)]),
+                (false, Vec::new()),
+                (true, vec![(7, 700)])
+            ),
             "a disk its step couldn't measure, last left holding 700 of its 1000 over a \
              budget of half, wasn't owed a measure of what holds the disks, or wasn't \
-             counted as holding what it last did; or one nothing has measured was"
+             counted as holding what it last did; or one nothing has measured was; or \
+             one its step measured was weighed by what a pass of that step left, and \
+             not by the step's own room"
         );
     }
 

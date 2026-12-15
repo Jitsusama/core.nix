@@ -202,20 +202,18 @@ impl Guard {
         let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
             && self.delete_rest.resting(now)
             && !self.pays_through_rest(watched.band, now);
-        if rested || held_off(self.writers_held, watched.band) || watched.space.is_none() {
+        let waits = rested || held_off(self.writers_held, watched.band);
+        let (Some(space), false) = (watched.space, waits) else {
             // Looked at again once the rest is over, or a step measures it.
             self.collect = true;
             return;
-        }
+        };
         // On a filling disk a user daemon speaking for the disk orders what
         // goes, its own caches against the store's garbage; healthy, the
         // garbage is the store's alone.
         if watched.band > Band::Healthy && spoken_for(self.hearing.as_ref(), device) {
             return;
         }
-        let Some(space) = watched.space else {
-            return;
-        };
         let Some(listing) = &self.listing else {
             return;
         };

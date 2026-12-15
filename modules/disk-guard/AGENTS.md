@@ -593,7 +593,11 @@ or launchd, and [`home.nix`][2] the account's.
   shorter of room than it was as the pass began and than the pass's
   own, one its step couldn't measure among them as last measured,
   since the pass measures each anew, and only one nothing has
-  measured left out; for a pass short of nearly full, a writer frozen for a disk
+  measured left out. A pass gives way to a disk its step couldn't
+  measure the once: the step after runs no pass on a disk it can't
+  measure either, and thaws by the band last measured, so until a
+  step measures the disk no pass gives way to it again, and the
+  pass's own disk is cleared meanwhile. For a pass short of nearly full, a writer frozen for a disk
   that was nearly full as the pass began and has room again, which a
   step thaws as it begins, before its surveys and passes; and, for a
   pass a writers' hold keeps from starting, a hold begun since. A
@@ -2588,11 +2592,15 @@ or launchd, and [`home.nix`][2] the account's.
   left behind is such a one, its pid kept and not its disk, and one
   taken before the record said so keeps the one disk guessed. A
   pass gives way to the thaw of such a writer only once each other
-  watched disk it has a file open on, read as the pass begins,
-  measures under nearly full too; one that won't measure, or that
-  nothing has measured, gives none, as its step would hold the
-  writer for it. The pass's own disk is not among them, since a
-  pass gives way to a thaw only short of nearly full. A writer
+  watched disk it has a file open on, read as the pass begins by
+  one walk of its files, measures under nearly full too. One that
+  won't measure is judged by the band it began the pass in, as its
+  step judges it by the band last measured; one nothing has
+  measured gives no way, as its step would hold the writer for it.
+  The pass's own disk is not among them, since a pass gives way to
+  a thaw only short of nearly full. Where more than one writer is
+  frozen for a disk the pass gives way for the first whose disks
+  all have room, as the step thaws each by its own. A writer
   frozen with a record keeps the one disk it was frozen for. To everything else
   a disk nothing has measured is no
   disk yet, and counts as healthy. A beat whose measure fails
@@ -3495,6 +3503,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
+| `src/daemon/beside.rs` | the disks beside a pass: what it gives way to, and what is held of one a pass gave way to |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
 | `src/daemon/counting/lock.rs` | the lock a count reads under, where its machine names one |
 | `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |

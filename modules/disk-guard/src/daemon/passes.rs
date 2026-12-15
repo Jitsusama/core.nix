@@ -621,6 +621,7 @@ impl Guard {
         // stopped there, so its end needs no reading here: one that went
         // on would be journalled, told and answered as having given way.
         let way = giving.ends_for();
+        self.gave_way(way.as_ref());
         debug_assert!(
             way.is_none() || report.end == End::Stopped,
             "a pass that ended {:?} holds what it gave way to: {way:?}",
