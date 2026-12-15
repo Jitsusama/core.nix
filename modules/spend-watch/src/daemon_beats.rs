@@ -159,6 +159,27 @@ impl Lapse {
         }
     }
 
+    /// The silence a start is counted from: the daemon's beginning,
+    /// `began`, or where it held for a newer watch's history, when it
+    /// last said so, `held`. A hold says its status each heartbeat
+    /// for as long as it lasts, so counted from the beginning, the
+    /// first pass after a hold of hours told the journal no status
+    /// had been said for as long (round 000506, F1, F13).
+    pub(super) fn after_start(began: Instant, held: Option<Instant>) -> Self {
+        Self::since(held.unwrap_or(began))
+    }
+
+    /// What a pass that failed hands on: what it made of the silence
+    /// or, had it written, what it was `lent`. Its write is no pass's
+    /// that worked, so the next pass counts from the last that did
+    /// and says so in the words of a pass yet to write. No step after
+    /// a write can fail today; handed on as made, one that came to
+    /// would have had the next pass say it wrote (round 000506, F3,
+    /// F12, F15).
+    pub(super) const fn failed(self, lent: Self) -> Self {
+        if self.wrote { lent } else { self }
+    }
+
     /// The pass at work wrote its own status at `at`, which ends one
     /// silence and begins the count of another: the status is said
     /// again from here, for `FAILING`. Held to once a pass, one that
