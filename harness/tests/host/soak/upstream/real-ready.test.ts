@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts";
 import "../../../../scripts/soak-real.sh";
 import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
@@ -19,6 +19,14 @@ const GATE = fileURLToPath(new URL("./real-ready.mts", import.meta.url));
 const SCRIPT = join(HARNESS, "scripts", "soak-real.sh");
 
 const BASE = "https://models.tideline.example/apis/anthropic";
+
+/** How long a gate may take before it is stopped as hung. */
+const GATE_MS = 20_000;
+
+// Each case starts a node, beside the soak's own hosts where the lane
+// runs them: a case's limit stands past the gate's, so a slow start
+// isn't failed as a case that ran long.
+vi.setConfig({ testTimeout: GATE_MS + 10_000 });
 
 describe("what a real-model slice asks of its machine before it waits", () => {
 	let home = "";
@@ -40,7 +48,22 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			cwd: home,
 			env: { PATH: process.env.PATH, HOME: home, ...env },
 			encoding: "utf8",
+			// A gate that hung would otherwise hold the lane to its own limit.
+			timeout: GATE_MS,
 		});
+		// One stopped at its limit, never started or ended by a signal
+		// says so itself, and isn't read as a refusal whose words
+		// changed.
+		if (ran.error) {
+			throw new Error(
+				`${program} didn't run to its end (${ran.error.message}; its limit is ${GATE_MS} ms): where the limit ended it, see what holds the gate, which asks only the home's config and the environment, and where it never started, see that the program is there`,
+			);
+		}
+		if (ran.signal !== null) {
+			throw new Error(
+				`${program} was ended by ${ran.signal} and so said no refusal of its own: see what on this machine ends a test's processes, then run again`,
+			);
+		}
 		return { status: ran.status, said: ran.stderr, out: ran.stdout };
 	};
 
@@ -93,7 +116,7 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(status).toBe(2);
 	});
 
-	it("refuses where no key is held, without saying one", () => {
+	it("refuses where no key is held", () => {
 		naming(BASE);
 
 		const { status, said } = asked({});
@@ -121,8 +144,9 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 	});
 
 	// The script finds the harness by where it lies itself, and asks
-	// before it waits on the machine's memory or makes its folder.
-	it("stops the slice's script before its wait, from any folder, where the machine names no base", () => {
+	// before it waits on the machine's memory or makes its folder. Only
+	// the folder is held here: a machine under no pressure waits none.
+	it("stops the slice's script before it makes its folder, from any folder, where the machine names no base", () => {
 		const out = join(home, "osprey");
 
 		const { status, said } = run(["bash", SCRIPT, "kestrel", out], {

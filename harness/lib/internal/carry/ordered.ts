@@ -140,27 +140,81 @@ export function carriedBy(by: string, from: string): string | undefined {
 export const PI_CARRY = "pi-carry";
 
 /**
- * Tells the arriving session, through its own steer inbox under `root`,
- * who carried it and why, as the machine's pi-carry rather than the
- * person; answers the steer's file name. A session carried by its own
- * address, or by its quest's where the quest is given, asked the carry
- * itself, so no orchestrator is named for it.
+ * A reason as a node stamps the carry a program asked it for: the unit
+ * that asked and the machine it runs on, then that program's own words
+ * (mycelium's node/asked_carry.rs, `reason`). The node lets a unit's
+ * name hold a space and trims none of the words, so the unit is read up
+ * to the first « on » that a machine's name and a colon follow, and
+ * space before the words is passed over.
  */
-export function tellCarried(root: string, carried: CarriedBy): string {
-	const own = sessionAddress(carried.session);
+const ASKED_BY = /^asked by (\S.*?) on (\S+): \s*(\S[\s\S]*)$/;
+
+/** How a carry is said to the session it carried. */
+interface Said {
+	/** At whose hand, after «carried here from the machine it left». */
+	readonly how: string;
+	/** What it was carried for. */
+	readonly why: string;
+	/** Who did and didn't carry it, in a sentence of its own. */
+	readonly whose: string;
+}
+
+/**
+ * How `carried` is said to the session that goes by `own`. One carried
+ * by its own address, or by its quest's where the quest is given, asked
+ * the carry itself, so no orchestrator is named for it. A node's carry
+ * whose reason opens with the program that asked it is that program's
+ * asking, the node having chosen nothing; any other is the node's own.
+ * The node believes the machine such an ask comes from and takes the
+ * unit's name as the asker's word, so the name is said as given.
+ */
+function saidOf(carried: CarriedBy, own: string): Said {
+	const { why } = carried;
 	const by = carried.by.toUpperCase();
 	const itself =
 		by === own ||
 		(carried.quest !== undefined && by === questAddress(carried.quest));
+	if (itself) {
+		return {
+			how: "at its own asking",
+			why,
+			whose:
+				"The person didn't carry it, and no orchestrator ordered it: this session asked to be carried itself, and the mycelium node checked that it was the one asking.",
+		};
+	}
 	const node = nodeMachine(carried.by);
-	const whose = itself
-		? "The person didn't carry it, and no orchestrator ordered it: this session asked to be carried itself, and the mycelium node checked that it was the one asking."
-		: node === undefined
-			? `The person didn't carry it: ${carried.by}, the orchestrator above its quest, ordered it, and the mycelium node checked that it may.`
-			: `The person didn't carry it, and no orchestrator ordered it: the mycelium node on ${node} chose to, on its own.`;
-	const how = itself ? "at its own asking" : `by ${carried.by}`;
+	if (node === undefined) {
+		return {
+			how: `by ${carried.by}`,
+			why,
+			whose: `The person didn't carry it: ${carried.by}, the orchestrator above its quest, ordered it, and the mycelium node checked that it may.`,
+		};
+	}
+	const [, unit, machine, words] = ASKED_BY.exec(why) ?? [];
+	if (unit === undefined || machine === undefined || words === undefined) {
+		return {
+			how: `by ${carried.by}`,
+			why,
+			whose: `The person didn't carry it, and no orchestrator ordered it: the mycelium node on ${node} chose to, on its own.`,
+		};
+	}
+	return {
+		how: `at the asking of ${unit} on ${machine}`,
+		why: words,
+		whose: `The person didn't carry it, and no orchestrator ordered it: a program on ${machine} that gave its name as ${unit} asked the mycelium node on ${node} to, and the node checked that the ask came from ${machine} and that it may.`,
+	};
+}
+
+/**
+ * Tells the arriving session, through its own steer inbox under `root`,
+ * who carried it and why, as the machine's pi-carry rather than the
+ * person; answers the steer's file name.
+ */
+export function tellCarried(root: string, carried: CarriedBy): string {
+	const own = sessionAddress(carried.session);
+	const { how, why, whose } = saidOf(carried, own);
 	return giveSteer(root, own, {
-		text: `This session was carried here from ${carried.from} ${how}, for ${carried.why}. ${whose} Carry on where you left off.`,
+		text: `This session was carried here from ${carried.from} ${how}, for ${why}. ${whose} Carry on where you left off.`,
 		from: FROM_MACHINE,
 		by: PI_CARRY,
 		at: new Date().toISOString(),

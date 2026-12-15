@@ -429,8 +429,8 @@
   # keys, as the passwords child answers its asks' rows (daemon-kinds.py); and a
   # line's handlers read when it was heard, its spans named by the place its
   # connection watches, and a reader run as a handler sets what the line kept
-  # noting its own part under it (Hearing.js); and a client the shell
-  # lets go with an ask in flight says, as information, that it let the
+  # noting its own part under it (Hearing.js); a name that refuses says so at each try; and a
+  # client the shell lets go with an ask in flight says, as information, that it let the
   # connection go, never that it went, read from the log under the name its own
   # link to the socket gives it.
   # The stand-ins are in modules/quickshell/tests/stand-ins.
@@ -441,6 +441,7 @@
     pkgs.runCommandLocal "the-desktop-holds-a-daemons-records" { } ''
       mkdir -p runtime/daemons && chmod 700 runtime
       ln -s people.sock runtime/daemons/letting-go.sock
+      echo 'a plain file, so a connection to it is refused' > runtime/daemons/refusing.sock
       cat > sources.json <<EOF
       {"sources": [{"name": "slack",
         "command": ["${lib.getExe pkgs.bash}", "${../tests/stand-ins/daemon-source.sh}"]},

@@ -24,8 +24,10 @@ use std::time::{Duration, Instant};
 use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
 use serde_json::{Value, json};
+use standing::a_worker;
 
 mod process;
+mod standing;
 
 /// How long the node has to start, and a link to say or keep what is
 /// waited for.
@@ -75,19 +77,6 @@ fn presences(home: &Path) -> PathBuf {
     let kept = home.join("s/pi/agentic-harness.pi/mesh-workflow/presence");
     fs::create_dir_all(&kept).expect("the folder of presences is made");
     kept
-}
-
-/// Declares `home`'s machine a worker, as a room is: one paid for.
-fn a_worker(home: &Path) {
-    let config = home.join("c").join("mycelium");
-    fs::create_dir_all(&config).expect("its configuration's folder is made");
-    let fence = json!({"builders": [], "forges": [], "secrets": []});
-    let declared = json!({
-        "reach": [], "outlives": [], "costs_money": true, "taints": [],
-        "fence": {"none": fence, "fence": fence, "strict": fence},
-    });
-    fs::write(config.join("declared.json"), declared.to_string())
-        .expect("what it declares is written");
 }
 
 /// A node serving in `home` as kestrel, a worker.

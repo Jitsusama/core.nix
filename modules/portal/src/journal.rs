@@ -23,6 +23,7 @@ use std::path::PathBuf;
 
 use crate::cells::Cell;
 
+mod carried;
 mod hung_up;
 mod outside;
 mod recorded;

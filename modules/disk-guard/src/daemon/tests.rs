@@ -287,6 +287,28 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
     }
 }
 
+/// An account's guard with its state and its status in `home`, which
+/// watches the disk `home` is on through a scratch folder made there.
+pub(super) fn watching(home: &std::path::Path) -> super::Guard {
+    let scratch = home.join("scratch");
+    std::fs::create_dir(&scratch).unwrap();
+    let config = format!(
+        r#"{{ "version": 1, "scope": "user", "status_file": true,
+             "bands": {{ "filling": "0%", "nearly_full": "0%", "critically_full": "0%" }},
+             "sources": {{ "scratch": {{ "kind": "scratch", "path": "{}" }} }} }}"#,
+        scratch.display()
+    );
+    let places = super::Places {
+        boot: None,
+        state: home.join("state"),
+        status: Some(home.join("status.json")),
+        processes: home.join("proc"),
+        system: None,
+        running: Vec::new(),
+    };
+    super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
+}
+
 /// The disk at `path` as a step measured it in `band` with `space`,
 /// with no pass ended on it since.
 pub(super) fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
@@ -440,10 +462,10 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         "a pass after one that eased the disk didn't move from the band that one left, or \
          what the step measured was written over"
     );
-    let read: Vec<_> = watched.values().map(|disk| disk.read.turn).collect();
+    let read: Vec<_> = watched.values().map(|disk| disk.read).collect();
     assert_eq!(
         read,
-        [9, 9, 0],
+        [at(9), at(9), super::Moment::default()],
         "the last measure a pass made isn't kept as the one that read its disk's room, \
          on its own disk alone"
     );

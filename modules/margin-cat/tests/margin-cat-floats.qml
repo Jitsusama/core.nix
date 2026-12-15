@@ -125,10 +125,40 @@ QtObject {
         const climbed = named(climbsOn, "climbs");
         expect("onto one past a leap above, it climbs its side, belly to it, and over",
             [ends(climbed), climbed?.turn, names(climbsOn).includes("over")],
-            [[292, 191, 292, 92], -1, true]);
+            [[292, 187, 292, 92], -1, true]);
         expect("never leaping further up than a leap",
             climbsOn.beats.filter(beat => beat.name === "leaps")
                 .every(beat => beat.from.y - beat.to.y <= 32), true);
+        // She rears to its side out of her walk and comes over its top nose first, then walks
+        // on along it; stopped at its edge she lands facing along it, never crouched on its
+        // top a quarter turn round (Joel, 2026-12-15: "we need to make sure that jumping on
+        // to any surface makes sense too").
+        const turned = (way, name) => {
+            const beat = named(way, name);
+            const runs = [];
+            for (let t = Math.ceil(beat.begins); t < beat.ends; t += 1) {
+                const at = Paths.frame(way, t);
+                const drawn = `${at.pose} ${at.turn}`;
+                if (runs.length > 0 && runs[runs.length - 1][0] === drawn)
+                    runs[runs.length - 1][1] += 1;
+                else
+                    runs.push([drawn, 1]);
+            }
+            return runs.map(([drawn, ms]) => [drawn, ms >= 33]);
+        };
+        expect("onto one she climbs she rears to its side and comes over its top nose first",
+            [turned(climbsOn, "rears"), turned(climbsOn, "over"),
+                names(climbsOn).slice(names(climbsOn).indexOf("over") + 1)],
+            [[["leaping 0", true], ["falling -1", true]],
+                [["falling -1", true], ["leaping 0", true]], ["goes", "settles"]]);
+        expect("sprung up beside one's edge she comes over its corner tucked, then reaching",
+            [turned(leapsOn, "leaps").map(([drawn]) => drawn), turned(leapsOn, "over")],
+            [["leaping 0", "tucked 0"], [["tucked 0", true], ["falling 0", true]]]);
+        const stopsOn = Paths.walk({ x: 100, y: 191 }, { x: 300, y: 91 },
+            world({ cols: Paths.columns(under, 0), floats: [higher] }));
+        expect("and stopped at its edge she lands facing along its top, not a quarter turn round",
+            [names(stopsOn).slice(-2), turned(stopsOn, "lands")],
+            [["over", "lands"], [["pouncing 0", true]]]);
 
         // In front of the gap between two windows, from the floor: up
         // some way round it and onto it, never up the gap behind it,
@@ -179,7 +209,7 @@ QtObject {
         const sideOn = Paths.walk({ x: 100, y: 792 }, { x: 646, y: 411 },
             world({ cols: Paths.columns(narrow, 0), floats: [bridging] }));
         expect("with no ledge over it, it climbs its own side from the floor",
-            ends(named(sideOn, "climbs")), [552, 792, 552, 412]);
+            ends(named(sideOn, "climbs")), [552, 788, 552, 412]);
         expect("never through its face", sideOn.beats.filter(through).map(beat => beat.name),
             []);
 
@@ -758,7 +788,7 @@ QtObject {
         // second on the rig's long way, and more on a short one, ambling
         // and easing to its stop, and longer the deeper it steps, its
         // walk timed by the ground it covers along and down.
-        const shortOff = Paths.walk({ x: 700, y: -3 }, { x: 780, y: 3 }, rig(atEdge));
+        const shortOff = Paths.walk({ x: 700, y: -3 }, { x: 770, y: 3 }, rig(atEdge));
         expect("crossing the corner of its face 3 deep, for a body-length's walk",
             [rigOver, rigBack, shortOff].map(way => corner(way, atEdge)),
             [crossed(3, 300), crossed(3, 300), crossed(3, 500)]);

@@ -1131,7 +1131,12 @@ in
   # so they're its own poses rather than strides of the walk, each
   # covering a bound of ground; and it's her whole trunk that tips, as
   # deep in flight as it is standing (Joel, 2026-12-14: "the cat's
-  # geometry is off, like it is getting squished down").
+  # geometry is off, like it is getting squished down"). Her head keeps
+  # near level through the four, her ears' tips within two rows from one
+  # to the next, as a running cat's does: launched she's low over her
+  # push, and in flight she holds her head up over her reach, where it
+  # fell six rows between the two ("ensure every frame transition looks
+  # beautiful"). Each is drawn whole inside its square.
   runningA = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1245,6 +1250,25 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.scruffed;
   };
+  # Shaking a fall off on her feet, in profile as she landed, the two a
+  # shake goes between (Joel, 2026-12-15: "the self cleaning looks
+  # bizarre", which the one washing drawing she froze in after a fall
+  # still was): her stand, her eyes shut, her head and ears tossed toward
+  # her shoulder in one and away in the other, her tail whipped to the
+  # other side of each and the fur along her back stood up in tufts that
+  # change places. Her feet stay where they are.
+  shakingA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.shakingA;
+  };
+  shakingB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.shakingB;
+  };
   # Crouched to pounce: ears up and eye forward, paws flat, rump raised
   # behind, unlike stretching, whose head is down; three rows down from
   # standing, a gathering rather than a flattening. Its tail is a short
@@ -1266,6 +1290,24 @@ in
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.earFlick;
+  };
+  # Her eye on what lies by her paws, her yarn or a butterfly come down (Joel,
+  # 2026-12-14: "action in every part of her body"): sitting's body and tail,
+  # or tailSwish's in the second, so she never shifts and her tail's tip
+  # twitches as she stares; her face turned toward it and down, her near eye
+  # a pixel over and her far eye, nose and mouth two, each a row lower, where
+  # she stared straight out at Joel past the thing she was about to bat.
+  eyeing = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.eyeing;
+  };
+  eyeingSwish = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.eyeingSwish;
   };
   tailSwish = {
     glyph = nerd "f03e9";

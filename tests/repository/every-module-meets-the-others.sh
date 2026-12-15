@@ -12,16 +12,30 @@
 # since they build a module alone rather than beside the others, and nor
 # does the module's own folder. It searches from the repository's root,
 # since ripgrep reads a glob holding a slash from where it runs.
+#
+# A line that ends "apart" names a module handed what differs at every
+# commit, as the commit itself: a machine built here that took it would be
+# another machine at each, and every check that builds one would read as
+# changed by every change. Such a module is held to the opposite, that no
+# role, hardware model or example names it; its own checks read it beside
+# a bare machine.
 set -euo pipefail
 
 outputs=$(realpath "$2")
 cd "$1"
 
 unbrought=()
-while read -r system name; do
+taken=()
+while read -r system name apart; do
   # A name ends where a character a name can't hold follows, so guide isn't
   # taken as brought where only guide-stick is.
   named="$system\\.$name([^a-z0-9_-]|\$)"
+  if [[ $apart == apart ]]; then
+    if rg --quiet --glob '*.nix' "$named" roles hardware examples; then
+      taken+=("$system.$name")
+    fi
+    continue
+  fi
   if rg --quiet --glob '*.nix' "$named" roles hardware examples ||
     rg --quiet "self\\.$named" flake.nix; then
     continue
@@ -38,5 +52,10 @@ if ((${#unbrought[@]} > 0)); then
   echo "No role, hardware, example or other module brings these, so they meet" >&2
   echo "the rest only on a machine; import each in an example (examples/):" >&2
   printf '  %s\n' "${unbrought[@]}" >&2
-  exit 1
 fi
+if ((${#taken[@]} > 0)); then
+  echo "A role, a hardware model or an example names these, each kept apart" >&2
+  echo "since it would make that machine another at every commit; take it out:" >&2
+  printf '  %s\n' "${taken[@]}" >&2
+fi
+((${#unbrought[@]} + ${#taken[@]} == 0))

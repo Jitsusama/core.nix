@@ -41,9 +41,15 @@ onLinux {
   # the windows as any program does; the refusal reads as a window's of
   # such an ask does and names the process that carries it where that
   # isn't the asker, and the journal says who asked each show passed on
-  # and, paced by its code, each refused. The page's examples of a show
-  # are asked too, each with the windows it says are open and at the
-  # time it says.
+  # and, paced by its kind, each refused. A window that says it let a
+  # show go is passed over as one that ended is, one that took it and
+  # hung up is the only one tried unless its socket says it ended,
+  # which the journal is told, an address past the most letters a
+  # window takes is refused, and a show past as many as are passed on
+  # at once is refused at once. Started carrying a session's name, it
+  # says so to the journal, and how to end that. The page's examples of a show are asked
+  # too, each with the windows it says are open and at the time it
+  # says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # The daemon and an ostiole, each the program that is installed and
   # neither stood in for: the daemon is handed its socket as its unit
@@ -54,13 +60,17 @@ onLinux {
   # his launcher's row would ask it, is passed to that window and
   # answered, the window's line says so, the daemon lists it on the cell
   # and the cell's screen is drawn on its terminal, its first words to
-  # its last (tests/show-in-a-real-ostiole.py). The driver is run as a
-  # pi session's command is, by the name one carries, so an asker or a
-  # daemon it failed to start clear of that name is refused its show on
-  # a builder as under a session. Its output is how long each took in
-  # milliseconds on the builder that ran it and how busy that was, for a
-  # person to read as a baseline: the check holds no step to a time,
-  # since a builder is as loaded as its neighbours make it.
+  # its last (tests/show-in-a-real-ostiole.py). The driver runs as a pi
+  # session's command does, carrying each name one carries, so an asker
+  # that kept one or a daemon whose starter stayed is refused its show
+  # on a builder as under a session, and a show its own process asks is
+  # held to be refused. Twenty more shows follow, each let draw its
+  # whole screen. Its output is how long each step took in milliseconds
+  # on the builder that ran it and how busy that was, for a person to
+  # read as a baseline, and one time is held: the quickest show's
+  # screen is drawn within fifty milliseconds of its ask, stretched by
+  # how busy the builder is, since any one show may wait its turn
+  # behind a builder's neighbours and the quickest is the programs' own.
   ostioles-shows-a-cell-in-an-ostiole-that-runs =
     pkgs.runCommand "ostioles-shows-a-cell-in-an-ostiole-that-runs"
       {
@@ -73,7 +83,7 @@ onLinux {
         mkdir $out shared
         # How long a busy builder is given, which every paced test reads.
         cp ${../../tests/lib/vm_helpers.py} shared/vm_helpers.py
-        PI_BASH_CALL=1 PYTHONPATH=shared python3 ${./tests/show-in-a-real-ostiole.py} \
+        PYTHONPATH=shared python3 ${./tests/show-in-a-real-ostiole.py} \
           ${lib.getExe (pkgs.callPackage ./package.nix { })} \
           ${pkgs.callPackage ../portal/package.nix { }}/bin/ostiole \
           ${../portal/tests/node-standing-in.py} $out/times \
@@ -85,6 +95,8 @@ onLinux {
   # the daemons' socket, held by systemd whether or not the daemon runs,
   # started with the login so the windows open then are held before a
   # press asks for one, and told the folder each window's socket is in.
+  # Its socket's name goes as systemd stops holding it, so a program
+  # finds nothing there rather than a name nothing answers.
   ostioles-runs-beside-the-portal =
     let
       home = account workstation;
@@ -100,5 +112,6 @@ onLinux {
         && builtins.elem "default.target" service.Install.WantedBy
         && home.systemd.user.sockets.ostioles.Socket.ListenStream == "%t/daemons/ostioles.sock"
         && home.systemd.user.sockets.ostioles.Socket.SocketMode == "0600"
+        && (home.systemd.user.sockets.ostioles.Socket.RemoveOnStop or false)
       );
 }

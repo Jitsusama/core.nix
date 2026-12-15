@@ -109,6 +109,7 @@ fn nowhere() -> mycelium::facts::Sources {
         system: mycelium::facts::SystemFiles {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
+            harness: "/nowhere/node-harness".into(),
         },
         busy: false,
     }

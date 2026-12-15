@@ -10,9 +10,25 @@ use super::*;
 /// A day, in seconds.
 const DAY: i64 = 24 * 60 * 60;
 
-/// A login's runtime folder kept in memory, as a worker machine's is.
+/// A folder of these cases within `place`, named for them, so one a
+/// killed case leaves behind says whose it is. A failure names the
+/// path it tried, and so the place.
+fn folder_in(place: &Path) -> io::Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .prefix("lend-kept.")
+        .tempdir_in(place)
+}
+
+/// A login's runtime folder kept in memory, the one of the two kinds
+/// of folder a lend is kept in. Its kind is held here, once, so a case
+/// fails naming `/dev/shm` where that is kept on disk.
 fn in_memory() -> tempfile::TempDir {
-    tempfile::tempdir_in("/dev/shm").expect("a folder kept in memory")
+    let folder = folder_in(Path::new("/dev/shm")).expect("/dev/shm takes a folder");
+    assert!(
+        is_memory(folder.path()),
+        "/dev/shm is kept on disk here, and these cases want a folder kept in memory"
+    );
+    folder
 }
 
 /// Whether the system says `folder` is kept in memory: on a tmpfs or a
@@ -24,37 +40,71 @@ fn is_memory(folder: &Path) -> bool {
     kind == 0x0102_1994 || kind == 0x8584_58f6
 }
 
-/// A folder kept on disk: within `temporary`, or within `across` where
-/// the first is kept in memory. None where `across` takes no folder of
-/// this account's, or is kept in memory too. A `temporary` that takes
-/// no folder is an error and no lack of disk: a case that read it as
-/// one would pass having judged the side kept in memory alone.
-fn disk_within(temporary: &Path, across: &Path) -> io::Result<Option<tempfile::TempDir>> {
-    let folder = tempfile::tempdir_in(temporary)?;
+/// Whether `why` says a place takes no folder of this account's: it is
+/// missing, shut to the account or may not be written. Any other
+/// failure says nothing of where a folder is kept.
+fn takes_none(why: &io::Error) -> bool {
+    matches!(
+        why.kind(),
+        io::ErrorKind::NotFound
+            | io::ErrorKind::PermissionDenied
+            | io::ErrorKind::ReadOnlyFilesystem
+    )
+}
+
+/// A folder kept on disk: within `temporary`, or where that is kept in
+/// memory within the first of `others` that keeps one on disk. None
+/// where each of `others` is kept in memory too or takes no folder of
+/// this account's. A `temporary` that takes no folder is an error and
+/// no lack of disk, as is any other failure of one of `others`: a case
+/// that read either as a lack of disk would pass having judged the
+/// side kept in memory alone.
+fn disk_within(temporary: &Path, others: &[&Path]) -> io::Result<Option<tempfile::TempDir>> {
+    let folder = folder_in(temporary)?;
     if !is_memory(folder.path()) {
         return Ok(Some(folder));
     }
-    Ok(tempfile::tempdir_in(across)
-        .ok()
-        .filter(|folder| !is_memory(folder.path())))
+    for place in others {
+        match folder_in(place) {
+            Ok(folder) if !is_memory(folder.path()) => return Ok(Some(folder)),
+            Ok(_) => {}
+            Err(why) if takes_none(&why) => {}
+            Err(why) => return Err(why),
+        }
+    }
+    Ok(None)
+}
+
+/// The folder the test program stands in: a build's own, so on disk
+/// wherever a build is kept there, and removed with the build.
+fn beside_the_program() -> PathBuf {
+    let program = std::env::current_exe().expect("the test program says where it stands");
+    program
+        .parent()
+        .expect("the test program stands in a folder")
+        .to_owned()
 }
 
 /// A login's runtime folder kept on disk: within the temporary folder,
-/// or within the one kept across a restart where the first is kept in
-/// memory, as [`disk_within`] finds it. A case killed as it runs
-/// leaves its folder behind, and one left in the second place stands
-/// until it is removed by hand or the system's own tidying.
-fn on_disk() -> Option<tempfile::TempDir> {
-    disk_within(&std::env::temp_dir(), Path::new("/var/tmp"))
-        .expect("the temporary folder takes a folder")
-}
-
-/// Says aloud that `case` holds nothing of a folder kept on disk here.
-fn no_disk(case: &str) {
-    eprintln!(
-        "{case} judged nothing of a folder kept on disk: the temporary folder is kept in \
-         memory, and /var/tmp is kept in memory too, is missing or is shut to this account"
-    );
+/// or where that is kept in memory within the folder the test program
+/// stands in, or last within the one kept across a restart, as
+/// [`disk_within`] finds it. A case killed as it runs leaves its
+/// folder behind, and one left in the last place stands until it is
+/// removed by hand or the system's own tidying. Where none of the
+/// three keeps a folder on disk the case fails, since it would else
+/// pass having judged the side kept in memory alone.
+fn on_disk() -> tempfile::TempDir {
+    let (temporary, beside) = (std::env::temp_dir(), beside_the_program());
+    match disk_within(&temporary, &[&beside, Path::new("/var/tmp")]) {
+        Ok(Some(folder)) => folder,
+        Ok(None) => panic!(
+            "no folder is kept on disk here: {}, {} and /var/tmp are each kept in memory, \
+             missing or shut to this account, and these cases want one of them on disk",
+            temporary.display(),
+            beside.display()
+        ),
+        Err(why) => panic!("a place a folder kept on disk is looked for in takes none: {why}"),
+    }
 }
 
 /// The lender a node whose login's runtime folder is `runtime` makes as
@@ -197,47 +247,76 @@ fn a_lend_handed_here_is_held_again_by_a_node_started_after_until_taken_back() {
 }
 
 // A temporary folder that takes no folder fails the cases that want
-// one kept on disk; only the folder kept across a restart may be
-// missing, shut or kept in memory, and leave them the one side.
+// one kept on disk, as does a later place that fails in a way that
+// says nothing of where it is kept; only a later place that is
+// missing, shut or kept in memory is passed over.
 #[test]
 fn a_temporary_folder_that_takes_no_folder_is_no_lack_of_disk() {
     let memory = in_memory();
     let missing = memory.path().join("missing");
-    let Err(why) = disk_within(&missing, memory.path()) else {
+    let Err(why) = disk_within(&missing, &[memory.path()]) else {
         panic!("a temporary folder that isn't there is read as a lack of disk");
     };
     assert_eq!(why.kind(), io::ErrorKind::NotFound, "it says why: {why}");
-    for across in [missing.as_path(), memory.path()] {
-        let found = disk_within(memory.path(), across)
+    assert!(
+        why.to_string().contains(&missing.display().to_string()),
+        "and which place took no folder: {why}"
+    );
+    for later in [missing.as_path(), memory.path()] {
+        let found = disk_within(memory.path(), &[later])
             .expect("a temporary folder kept in memory takes a folder");
         assert!(
             found.is_none(),
             "{} holds no folder kept on disk",
-            across.display()
+            later.display()
         );
     }
+    let file = memory.path().join("file");
+    fs::write(&file, "").expect("a file where a folder is looked for");
+    let Err(why) = disk_within(memory.path(), &[&file]) else {
+        panic!("a later place that is a file is read as a lack of disk");
+    };
+    assert_eq!(
+        why.kind(),
+        io::ErrorKind::NotADirectory,
+        "it says why: {why}"
+    );
+}
+
+// The folder kept on disk is the temporary one where that keeps one
+// on disk, and else the first place after it that does, one missing
+// or kept in memory passed over: so places with one on disk among
+// them never leave a case judging the side kept in memory alone.
+#[test]
+fn a_folder_kept_on_disk_is_found_in_the_first_place_that_keeps_one() {
+    let (disk, memory) = (on_disk(), in_memory());
+    let missing = memory.path().join("missing");
+    let within = |found: io::Result<Option<tempfile::TempDir>>| {
+        found
+            .expect("each place takes a folder or is passed over")
+            .map(|folder| folder.path().parent().map(Path::to_owned))
+    };
+    assert_eq!(
+        within(disk_within(disk.path(), &[&missing])),
+        Some(Some(disk.path().to_owned())),
+        "a temporary folder kept on disk is the one a folder is made in"
+    );
+    assert_eq!(
+        within(disk_within(
+            memory.path(),
+            &[&missing, memory.path(), disk.path()]
+        )),
+        Some(Some(disk.path().to_owned())),
+        "past one missing and one kept in memory, the place kept on disk is found"
+    );
 }
 
 #[test]
 fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
     let (disk, memory) = (on_disk(), in_memory());
-    if disk.is_none() {
-        no_disk("a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory");
-    }
-    // The folder kept on disk was chosen by the same reading, so only
-    // the other's kind is held here.
-    assert!(
-        is_memory(memory.path()),
-        "{} is kept in memory",
-        memory.path().display()
-    );
     let unkept = || said("isn't kept through its node's start").len();
-    let folders = [
-        (Some(memory.path()), true),
-        (disk.as_ref().map(tempfile::TempDir::path), false),
-    ];
+    let folders = [(memory.path(), true), (disk.path(), false)];
     for (runtime, memory) in folders {
-        let Some(runtime) = runtime else { continue };
         let before = unkept();
         handed_and_gone(runtime);
         assert_eq!(
@@ -391,10 +470,7 @@ fn a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread() {
     assert!(is_kept(memory.path()), "and left where it is kept");
     assert_eq!(unkept(), 0, "with nothing said of its folder");
 
-    let Some(disk) = on_disk() else {
-        no_disk("a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread");
-        return;
-    };
+    let disk = on_disk();
     put_in(handed.path(), disk.path());
     assert!(
         !started(disk.path()).lends(),

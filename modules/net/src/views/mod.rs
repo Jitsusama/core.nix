@@ -22,7 +22,7 @@ use carried::carried;
 pub use device::device;
 #[cfg(test)]
 pub use finding::find;
-pub use finding::find_at;
+pub use finding::{find_at, naming};
 #[cfg(target_os = "linux")]
 pub use uplink::uplink;
 
@@ -342,7 +342,8 @@ pub fn devices_json(network: &Network) -> Value {
 }
 
 /// `net devices NAME --json`, as `net.device/1`: the device whole, each
-/// source's detail kept as it said it, and the links it's on.
+/// source's detail kept as it said it, the links it's on, and the line to
+/// its place in the house, null for a device only on the network.
 pub fn device_json(network: &Network, device: &Device) -> Value {
     let links: Vec<&Link> = touching(network, device).collect();
     answered(json!({
@@ -350,6 +351,7 @@ pub fn device_json(network: &Network, device: &Device) -> Value {
         "collected_at": network.collected_at,
         "device": device,
         "links": links,
+        "home": crate::home::line(network, device),
     }))
 }
 
@@ -670,6 +672,19 @@ mod tests {
             answer["links"].as_array().map(Vec::len),
             Some(10),
             "{answer}"
+        );
+        // Present and null, not left out, so a reader tells a device
+        // only on the network from an answer of a net without the field.
+        assert_eq!(
+            answer.get("home"),
+            Some(&Value::Null),
+            "an eero, only on the network, named a place in the house"
+        );
+        let thermostat = find(&network, "thermostat 1").expect("the thermostat");
+        assert_eq!(
+            device_json(&network, thermostat)["home"],
+            "home devices 'thermostat 1'",
+            "the thermostat's answer didn't name the line to its place in the house"
         );
     }
 

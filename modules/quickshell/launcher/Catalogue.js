@@ -361,10 +361,10 @@ function listed(row) {
 // Whether Return does something on a row (Joel, 2026-10-26: every row
 // has a Return act; a row that holds more steps in, a row that only shows
 // a value copies it, and a row that can do neither doesn't belong in the
-// launcher). One still being read, whose value is an ellipsis, isn't held
-// against it, since it copies once it's read.
+// launcher). One still being read, its value an ellipsis or one withheld
+// (`sideWaits`, FirstRead.js), isn't held against it: it copies once read.
 function acts(row) {
-    if (!row || row.gone || row.side === "\u2026") {
+    if (!row || row.gone || row.side === "\u2026" || row.sideWaits === true) {
         return true;
     }
     const steps = !!row.verbs || !!row.targets || !!row.nested || !!row.category

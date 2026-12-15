@@ -7,7 +7,7 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
-use super::{Control, Kind, Place, places};
+use super::{Control, Kind, Place, entry, line, places};
 use crate::model::{Device, Network, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
@@ -231,7 +231,14 @@ fn thermostat_figures(thermostat: &Thermostat) -> Vec<(String, Option<String>)> 
 
 /// `home devices NAME`: its controls first, then what it says now, then
 /// where it is on the network.
-pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -> String {
+pub fn device(
+    network: &Network,
+    place: &Place,
+    device: &Device,
+    now: u64,
+    pen: &Pen,
+    room: Room,
+) -> String {
     let mut blocks = vec![vec![format!(
         "{}{}",
         pen.title(place.name),
@@ -262,14 +269,29 @@ pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -
     let mut block = vec![pen.label("now")];
     block.extend(known(&facts, pen, room));
     blocks.push(block);
-    let entry = format!("net devices {}", shell_word(&device.name));
+    let shown = entry(network, device);
     let address = device.addresses.first().map(String::as_str);
     let mut block = vec![pen.label("network")];
     block.extend(known(
-        &[("address", address), ("its entry", Some(entry.as_str()))],
+        &[("address", address), ("its entry", Some(shown.as_str()))],
         pen,
         room,
     ));
     blocks.push(block);
     layout::joined(blocks)
+}
+
+/// The block a device's page on the network ends its own figures with,
+/// where the device is in the house: the line that shows its place, its
+/// controls first; none for one only on the network.
+pub fn place_block(
+    network: &Network,
+    device: &Device,
+    pen: &Pen,
+    room: Room,
+) -> Option<Vec<String>> {
+    let shown = line(network, device)?;
+    let mut block = vec![pen.label("home")];
+    block.extend(known(&[("its place", Some(shown.as_str()))], pen, room));
+    Some(block)
 }

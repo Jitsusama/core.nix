@@ -1212,7 +1212,9 @@ onLinux {
   # as off here, which no check of one tree can see (round 000446, F17).
   # It holds as well the two keys a stop's last time is read by, which
   # speak of a machine that is off: renamed in mycelium, every stop
-  # would stand over every link, or none would read as off.
+  # would read as saying no time, one whose own row crowds standing
+  # over every link and any other under each link whose time reads,
+  # or none would read as off.
   cadence-knows-a-machine-that-runs-still =
     pkgs.runCommand "cadence-knows-a-machine-that-runs-still" { }
       ''

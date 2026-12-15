@@ -11,31 +11,39 @@ OSTIOLE on a pseudo-terminal of eighty columns by twenty-five rows, on the
 gate. Nothing stands in for the daemon or the window: both are the programs
 as they are installed.
 
-Once the gate's whole screen is on the terminal, so nothing of the gate's is
-left to draw, it asks the daemon for a show of the finder, a cell that asks
-nothing of him and points him at no look, as his launcher's row would. It
-holds that the daemon passed it to that window, that the window answered,
-that its line said the cell came from outside, that the daemon listed the
-window on the finder, which it says as it joins it, and that the cell's own
-words, the first and then the last, reached its terminal. Every cell of the
-stand-in node says the same words, so it is the gate's having finished that
-makes these the finder's. More shows follow, turn about between the gate and
-the finder, each asked by a
+Once the gate's last words are on the terminal, so its first drawing is
+done, it asks the daemon for a show of another cell, one that asks nothing
+of him and points him at no look, as his launcher's row would. It holds that
+the daemon passed it to that window, that the window answered, that its line
+said the cell came from outside, that the daemon listed the window on that
+cell, which it says as it joins it, and that the cell's own words, the first
+and then the last after them, reached its terminal. Every cell of the
+stand-in node says the same words. The window draws a cell it comes to from
+nothing, so words drawn after the ask are the shown cell's, and the gate's
+having finished keeps a late one of its own from being read as theirs. More
+shows follow, turn about between the gate and that cell, each asked by a
 process of its own once the window's record says it is on the cell asked for
-before, each held to have gone to that window, and the daemon's journal is
-held to name that window's process for each.
+before and has drawn its whole screen, each held to have gone to that window
+and to have its cell's screen drawn, and the daemon's journal is held to name
+that window's process for each.
 
 What it measures is written to TIMES and said on standard output, each in
 milliseconds: how long after the window was started the daemon listed it,
 and listed it on its cell; from the first show asked to its answer, to the
 line that says so, to the daemon listing it on the cell, and to the cell's
-screen drawn, its first words to its last; and the least, middle and most of
-the shows that followed. How busy the host was over the minute before is said
-first. No time is held to a bound here, since a
-builder is as loaded as its neighbours make it: the figures are a baseline to
-read, and a bound belongs to a case that paces itself by the host. A show the
-daemon or the window gives up on by a clock of its own still fails this,
-however long the host is given.
+screen drawn, its first words to its last; the least, middle and most of the
+shows that followed; and the least, middle and most of every show's screen
+drawn. How busy the host was over the minute before is said first.
+
+One time is held to a bound: a show's screen drawn, from the ask to its
+cell's last words, which is the wait he would feel at a press. The least of
+them all is held to fifty milliseconds, stretched by how busy the host is as
+the last show ends. It is the least that is held since a builder is as loaded
+as its neighbours make it: any one show may wait its turn behind them, and
+the quickest of twenty-one is what the programs themselves take, so a wait
+added to every show fails this and a busy neighbour doesn't. The rest are a
+baseline to read. A show the daemon or the window gives up on by a clock of
+its own still fails this, however long the host is given.
 
 A show is the person's own press, and the daemon reads who asked from the
 process the kernel names and those that started it. A session runs this as
@@ -43,10 +51,13 @@ often as a builder does, so each show is asked by a process started with none
 of a session's names, by a process that then ends, as the daemon's own cases
 ask theirs. The daemon is started the same way: it is what asks the window
 for each show it passes on, and his is started by systemd, which no session
-started. So that a builder holds this as a session's run does, the walk runs
-only where it was started carrying one of a session's names, which the check
-gives it: an asker that kept the name, or a daemon whose starter stayed, is
-then refused, and the walk fails.
+started. So that a builder holds this as a session's run does, the walk is
+run by a process started carrying each of a session's names, since the
+daemon reads what a process was started with: an asker that kept any of
+them, or a daemon whose starter stayed, is then refused, and the walk fails.
+Last, a show asked by a process the walk starts and stays for, which carries
+them all, is held to be refused as not the person's, so the names are known
+to be ones the daemon as installed refuses.
 """
 
 import contextlib
@@ -90,7 +101,9 @@ PATIENCE = 20.0
 # addresses the stand-in node holds them at. The second asks nothing of
 # him and points him at no look, so the window's line says where it came
 # from once it shows, as it does while it opens.
-GATE, FINDER = "GATE01", "LAUNCH"
+GATE, SHOWN = "GATE01", "LAUNCH"
+# The code a show is refused by where a session's process asked it.
+NOT_HIS = "not-the-persons"
 # What the window's line says of a show, opening and once shown.
 FROM_OUTSIDE = "from outside"
 # Words the stand-in cell writes first as it is joined, and those it
@@ -98,6 +111,9 @@ FROM_OUTSIDE = "from outside"
 CELL_SAYS, CELL_ENDS = "the gate reads the room", "38 cents"
 # How many shows follow the first.
 MORE = 20
+# How long a show's screen may take to draw from its ask, in milliseconds,
+# on an idle host: a wait past it is one he feels at a press.
+FELT = 50.0
 # The most letters the kernel takes in a socket's name.
 LONGEST = 107
 # What a terminal is told that isn't a letter it draws.
@@ -196,6 +212,8 @@ class Watch:
         self.stream.sendall(b'{"id":1,"ask":"watch","kind":"window"}\n')
         # When each record came, its key and the cell it says it shows.
         self.told: list[tuple[float, str, str | None]] = []
+        # When the daemon first said anything here, which is its answer.
+        self.answered: float | None = None
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self) -> None:
@@ -203,6 +221,7 @@ class Watch:
         # A daemon that ends hangs up or is cut off, and either ends the watch.
         with contextlib.suppress(OSError):
             for line in self.stream.makefile():
+                self.answered = self.answered or now()
                 said = json.loads(line)
                 for record in [*said.get("records", []), *said.get("changed", [])]:
                     shows = (record.get("shows") or {}).get("address")
@@ -234,8 +253,9 @@ class Walk:
         self.at = self.runtime / "daemons" / "ostioles.sock"
         self.at.parent.mkdir(parents=True, mode=0o700)
         self.children: list[tuple[str, subprocess.Popen[bytes]]] = []
-        # The daemon, no child of this, held by a descriptor of its process:
-        # its number alone could be another's once it ended.
+        # The daemon, no child of this, held by a descriptor of its process
+        # from when its starter has said its number: the number alone could
+        # be another's once it ended.
         self.daemon: int | None = None
         self.drawn: Drawn | None = None
         self.watch: Watch | None = None
@@ -338,8 +358,8 @@ class Walk:
             )
         try:
             self.daemon = os.pidfd_open(process)
-        except ProcessLookupError:
-            sys.exit(self.failed("the daemon ended as it was started"))
+        except OSError as wrong:
+            sys.exit(self.failed(f"the daemon, process {process}, couldn't be held: {wrong}"))
 
     def opens(self, ostiole: str, node: Path) -> tuple[int, Drawn, float]:
         """Start the window on a pseudo-terminal, on the gate, as he runs it.
@@ -398,6 +418,32 @@ class Walk:
             sys.exit(self.failed(f"a show of {address} went to {window.get('window')}, not {by}"))
         return Show(came["asked"], came["answered"], window["state"])
 
+    def draws(self, address: str, drawn: Drawn, asked: float) -> float:
+        """Give when the screen of the cell at `address`, shown as `asked`, was drawn whole."""
+        began = self.until(
+            f"the first words of {address} drawn", functools.partial(drawn.said, CELL_SAYS, asked)
+        )
+        return self.until(
+            f"the last words of {address} drawn", functools.partial(drawn.said, CELL_ENDS, began)
+        )
+
+    def refuses(self, address: str) -> None:
+        """Hold that a show of `address` is refused a process that carries a session's names."""
+        asking = [sys.executable, __file__, "--asks", str(self.at), address]
+        # Started by this and stayed for, so it and its starter both carry
+        # them; it waits to be left by nothing.
+        carrying = os.environ | {LEFT_BY: "0"}
+        patience = PATIENCE * pace(busyness())
+        try:
+            ran = subprocess.run(
+                asking, stdout=subprocess.PIPE, env=carrying, check=True, timeout=patience
+            )
+            answer = json.loads(ran.stdout)["answer"]
+        except (subprocess.SubprocessError, ValueError) as wrong:
+            sys.exit(self.failed(f"a session's own ask of a show got no answer: {wrong}"))
+        if answer.get("error", {}).get("code") != NOT_HIS:
+            sys.exit(self.failed(f"a session's own ask of a show was answered {answer}"))
+
     def end(self) -> None:
         """End each program the walk started, the last started first."""
         for _, one in reversed(self.children):
@@ -420,6 +466,9 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
     walk.until("the node's socket", lambda: nodes.exists() or None)
     walk.serve(ostioles)
     watch = walk.watch = walk.until("the daemon's socket to listen", lambda: watching(walk.at))
+    # The watch is the first to connect, so its answer is the daemon's on
+    # the socket it was handed, held before any window is there to time.
+    walk.until("the daemon to answer on the socket it was handed", lambda: watch.answered)
 
     process, drawn, started = walk.opens(ostiole, nodes)
     key = f"window:{process}"
@@ -431,29 +480,43 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
     if drawn.said(FROM_OUTSIDE, started) is not None:
         sys.exit(walk.failed("its line spoke of outside before any show"))
 
-    first = walk.shown(FINDER, key)
+    first = walk.shown(SHOWN, key)
     asked = first.asked
     said_so = walk.until("its line to say it came", lambda: drawn.said(FROM_OUTSIDE, asked))
     on_cell = walk.until(
-        "the daemon to list it on the finder", lambda: watch.first(key, FINDER, asked)
+        "the daemon to list it on the cell shown", lambda: watch.first(key, SHOWN, asked)
     )
-    began = walk.until("the finder's first words drawn", lambda: drawn.said(CELL_SAYS, asked))
-    ended = walk.until("the finder's last words drawn", lambda: drawn.said(CELL_ENDS, asked))
-    drew = max(began, ended)
-    on, since, more = FINDER, asked, []
+    drew = walk.draws(SHOWN, drawn, asked)
+    on, since, more, draws = SHOWN, asked, [], [drew - asked]
     for turn in range(MORE):
         walk.until(f"the window on {on}", functools.partial(watch.first, key, on, since))
-        on = (GATE, FINDER)[turn % 2]
+        on = (GATE, SHOWN)[turn % 2]
         more.append(walk.shown(on, key))
         since = more[-1].asked
+        # Its screen is let finish, so no late word of it is the next's.
+        draws.append(walk.draws(on, drawn, since) - since)
     took = sorted(one.took for one in more)
+    draws.sort()
+    if draws[0] > (felt := FELT * pace(now := busyness())):
+        # Said with the rest of what was drawn and how busy the host
+        # read, so a red run is told from a slower daemon on sight.
+        middle = statistics.median(draws)
+        sys.exit(
+            walk.failed(
+                f"no show's screen was drawn in {felt:.1f} ms: {draws[0]:.1f} ms at the least, "
+                f"{middle:.1f} ms in the middle and {draws[-1]:.1f} ms at the most, with "
+                f"{now:.2f} tasks ready to run for each processor"
+            )
+        )
     journal = (walk.home / "journal").read_text()
     passed = len(re.findall(rf'in "{key}", asked of process {process}$', journal, re.MULTILINE))
     if passed != 1 + MORE:
         sys.exit(walk.failed(f"the daemon journalled {passed} shows to {key}, of {1 + MORE} asked"))
     if not walk.journalled:
         sys.exit(walk.failed("the window's journal, told to come here, said nothing here"))
+    walk.refuses(SHOWN)
     spread = f"{took[0]:.1f} ms at the least, {statistics.median(took):.1f} ms in the middle"
+    drawing = f"{draws[0]:.1f} ms at the least, {statistics.median(draws):.1f} ms in the middle"
     return [
         f"over the minute before, the host had {busy:.2f} tasks ready to run for each processor",
         f"the daemon listed the window {listed - started:.1f} ms after it was started",
@@ -463,6 +526,7 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
         f"the daemon listed it on the cell {on_cell - asked:.1f} ms after it was asked",
         f"the cell's screen was drawn, to its last words, {drew - asked:.1f} ms after it was asked",
         f"{MORE} shows more were each answered in {spread} and {took[-1]:.1f} ms at the most",
+        f"each show's screen was drawn in {drawing} and {draws[-1]:.1f} ms at the most",
     ]
 
 
@@ -474,11 +538,6 @@ def main() -> None:
         longest = home / "run" / "portal" / "windows" / "4194304"
         if len(str(longest)) > LONGEST:
             sys.exit(f"{longest} is longer than a socket's name may be: give it a shorter TMPDIR")
-        # Held to be what a session's command is, as the kernel shows it,
-        # so that nothing it starts to ask a show being read as a session's
-        # is proved on a builder too, which runs no session.
-        if not any(name in os.environ for name in A_SESSION_S):
-            sys.exit(f"start this with {A_SESSION_S[0]} set, as a pi session's command is")
         walk = Walk(home)
         try:
             lines = walked(walk, ostioles, ostiole, node, command)
@@ -495,5 +554,12 @@ if __name__ == "__main__":
         asks(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "--leaves":
         leaves(sys.argv[2], sys.argv[3:])
+    elif lacks := {name: "1" for name in A_SESSION_S if name not in os.environ}:
+        # The walk is to be what a session's command is, by every name one
+        # carries, on a builder too, which runs no session: what it starts
+        # to ask a show is then proved clear of each. The daemon reads what
+        # a process was started with, so the walk is one started with them.
+        again = [sys.executable, *sys.argv]
+        sys.exit(subprocess.run(again, env=os.environ | lacks, check=False).returncode)
     else:
         main()

@@ -47,6 +47,7 @@ import Quickshell.Io
 import KeyTimes
 import "Hearing.js" as Hearing
 import "Mending.js" as Mending
+import "Tries.js" as Tries
 
 Scope {
     id: daemon
@@ -643,24 +644,23 @@ Scope {
             onError: failed => {
                 daemon.failedWith = failed;
                 daemon.gone();
-                if (failed !== daemon.serverNotFound || daemon.refusals < daemon.missingTries)
+                if (Tries.again(failed, daemon.refusals))
                     daemon.tryAgain();
+                daemon.unreached(failed);
             }
         }
     }
 
-    // QLocalSocket::ServerNotFoundError: nothing at the socket's path.
+    // QLocalSocket's ServerNotFoundError, nothing at the socket's path,
+    // and its ConnectionRefusedError, a name there nothing listens behind.
     readonly property int serverNotFound: 2
+    readonly property int connectionRefused: 0
 
-    // How many times a socket that isn't there is tried again before only
-    // its appearing is waited for: two, four and eight seconds after, so a
-    // daemon starting again is heard though its socket was made after the
-    // watch on its file last fired. A file watch follows the file, and a
-    // socket taken away and made anew is another file, so the watch alone
-    // missed the machine daemon coming back after a case stood in for it
-    // (Y2YBTS, 2026-11-12), and its places said nothing until the shell
-    // started again.
-    readonly property int missingTries: 3
+    // A try of its link reached nothing, failing with `failed`: said for
+    // every try, since one that fails as the last did changes nothing
+    // failedWith's readers would hear, and one who tried the link afresh
+    // (connectAgain) waits to hear how that try ended.
+    signal unreached(var failed)
 
     // The socket's file, watched and never read, so one made after the
     // last try is tried at once. Watched only while there's no wire, since

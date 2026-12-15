@@ -8,14 +8,14 @@ note behind.
 The page is the house as one outline, in the look accepted for Code: a
 storey a row, then the line in, each row opened in place under itself.
 Where the reader is, what they have open and each step they take are the
-kit's walk (`walk.ts` and `outline.ts` there), as on Code, so the two
-behave alike: the page hands it its drawing, whether rows may be hidden
-and what the address follows. What the kit has none of is the page's own,
-in `site.ts` and `page.ts`: the outline written only where a drawing
-differs by more than its ages, which are told again in place, so neither
-a minute passing nor a round of net that read the same things again
-writes it; a press and the pointer on a row, the list of keys as one stop
-for Tab, and the find, whose rows the walk can't open or shut, so a press
+kit's walk (`walk.ts` and `outline.ts` there, and `pressed.ts` for a press
+and the pointer on a row), as on Code and the home page, so they behave alike:
+the page hands it its drawing, whether rows may be hidden and what the
+address follows. What the kit has none of is the page's own, in `site.ts`
+and `page.ts`: the outline written only where a drawing differs by more
+than its ages, which are told again in place, so neither a minute passing
+nor a round of net that read the same things again writes it; the list of
+keys as one stop for Tab, and the find, whose rows the walk can't open or shut, so a press
 on one goes to where it is and a step out lets go of the name.
 
 It draws only what net tells. Every device in a storey is heard now and
@@ -58,7 +58,7 @@ and gives up nothing.
 | File          | What it holds                                                   |
 | ------------- | --------------------------------------------------------------- |
 | `site.ts`     | the page: its watches, its walk, its presses, keys and find     |
-| `page.ts`     | its parts: the outline written where it differs, presses, keys  |
+| `page.ts`     | its parts: the outline written where it differs, the reader's acts |
 | `arrival.ts`  | where an address lands, and what waits for the house            |
 | `model.ts`    | net's records read back as the network they describe            |
 | `storeys.ts`  | the house: a storey a Wi-Fi point, what it carries, the joins   |

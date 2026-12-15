@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tells groups of a realm's mesh what its machines that cost money carried
-# over the last hour, in the line `mycelium balance --hours 1` says.
+# over the last hour, in the line `mycelium balance --hours 1` says, and
+# how many of them the work needed.
 #
-# Usage: tells-paid.sh MYCELIUM REALM FROM GROUP...
+# Usage: paid.sh MYCELIUM REALM FROM GROUP...
 #
 # MYCELIUM is the program, REALM the realm read and sent in, FROM the name
 # it is sent from, and each GROUP one it goes to, as `mycelium send` names
@@ -12,6 +13,16 @@
 # nothing, or more than its line, is a fault here and sends nothing. The
 # line goes in on standard input, never as a word of a command every
 # process here can read.
+#
+# The hour's line says how much of what is paid for was used and never
+# how many machines would have done, which is how fifty stood where the
+# work filled ten. So it ends with that count: how many were up over the
+# last two hours, how many the work needed and, where it is known, what
+# all that is rented costs a day, as `mycelium-says-needed`, the first of
+# that name on its path, says them (needed.sh). Where that program judges
+# nothing the line says so and is sent all the same, since the hour was
+# read and the telling of too many fails by itself; where it has no count
+# to say, as with no paid machine up, the hour's line goes alone.
 #
 # `mycelium send` ends well whatever the node answers, and prints the
 # answer: only one saying the message was sent counts, so an hour the
@@ -33,9 +44,10 @@ mycelium-tells-paid  tell groups what paid machines carried
 
   Reads the last hour of a realm's machines that cost
   money, as `mycelium balance --hours 1` says it in one
-  line, and sends that line to each GROUP as an fyi from
-  FROM. An hour with nothing to say sends nothing. Its
-  hourly unit runs it.
+  line, ends it with how many machines the work needed,
+  and sends that line to each GROUP as an fyi from FROM.
+  An hour with nothing to say sends nothing. Its hourly
+  unit runs it.
 
 USAGE
   mycelium-tells-paid MYCELIUM REALM FROM GROUP...
@@ -66,6 +78,16 @@ said=$("$mycelium" --realm "$realm" balance --hours 1)
 if [[ -z "$said" || "$said" == *$'\n'* ]]; then
 	echo "tells-paid: the hour was read as other than one line, so nothing is sent" >&2
 	exit 1
+fi
+# What the work needed, to end the line with: the record's own words, or
+# that nothing judged it, which that program has said why on its own.
+if record=$(mycelium-says-needed "$mycelium" "$realm"); then
+	needs=$(jq -r '.needs // empty | gsub("\\p{Cc}"; " ")' <<<"$record")
+else
+	needs="how many machines the work needed wasn't judged"
+fi
+if [[ -n "$needs" ]]; then
+	said+=" · $needs"
 fi
 answer=$("$mycelium" --realm "$realm" send --from "$from" --intent fyi --text - "$@" <<<"$said")
 if ! jq -e '.Ok.Sent' >/dev/null 2>&1 <<<"$answer"; then

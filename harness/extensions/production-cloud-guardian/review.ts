@@ -26,10 +26,16 @@ import {
 	readWithin,
 	type Within,
 } from "../../lib/core/internal/guardian/cloud-read-budget.ts";
+import {
+	type GraveWritten,
+	graveWrittenAt,
+	ofProgramScript,
+} from "../../lib/core/internal/guardian/cloud-script-programs.ts";
 import { MOST_UNREAD } from "../../lib/core/internal/guardian/cloud-script-runs.ts";
 import { runsScripts } from "../../lib/core/internal/guardian/cloud-script-steps.ts";
 import {
 	judgeWithScripts,
+	type ReadScript,
 	type ScriptedFindings,
 } from "../../lib/core/internal/guardian/cloud-scripts.ts";
 import {
@@ -77,6 +83,98 @@ const LINE_SHOWN = 200;
 
 /** How many script files a refusal names. */
 const MOST_NAMED = 3;
+
+/**
+ * How long the person's row is at most: what is left of a launcher's
+ * 120 characters after the 22 it opens the one call held for them
+ * with. Where it holds more calls than one it opens with more, and
+ * cuts the row's end.
+ */
+const ROW_TITLE = 98;
+
+/**
+ * How much of a command the person's row says where no script file's
+ * line is said: what {@link ROW_TITLE} leaves after this guard's own
+ * words and the mark of a cut.
+ */
+const ROW_COMMAND = 72;
+
+/** How much of a path's end the person's row says. */
+const ROW_PATH = 24;
+
+/**
+ * How much of a call's words the person's row says at most; fewer
+ * where the file, its line and its count leave fewer of
+ * {@link ROW_TITLE}.
+ */
+const ROW_WORDS = 36;
+
+/** The opening of `text`, `most` characters of it, marked where it is cut. */
+const opening = (text: string, most: number) =>
+	text.length > most ? `${text.slice(0, most)}…` : text;
+
+/** A path said in the guard's voice only where it is a plain one. */
+const plain = (path: string) =>
+	/^[\w./~+@-]{1,200}$/.test(path) ? path : "a file with no plain name";
+
+/** The program's script grave calls were read in, and where the first stands. */
+interface Tripped extends GraveWritten {
+	readonly path: string;
+}
+
+/**
+ * What tripped the guard where the one grave change `findings` hold is
+ * of one program's script, judged by its text: as `read` fetches that
+ * file now, how many places in it read as a grave call, the line of
+ * the first and the words read there. Nothing where the command holds
+ * a grave change more, in its own words or in another file: a place
+ * of one file said for such a hold would stand for calls it is not. A
+ * script read as a shell runs it is given no line: the person is
+ * shown each of its calls. Nothing either where the file read again
+ * shows no call: a script judged with the words it was run with, or
+ * changed since, shows none as it stands.
+ */
+function trippedIn(
+	findings: ProductionFindings & Partial<ScriptedFindings>,
+	read: ReadScript,
+): Tripped | undefined {
+	// A second file a change was found in brings a second change.
+	const [path] = findings.graveIn ?? [];
+	const [change, ...more] = findings.grave;
+	if (path === undefined || change === undefined) return undefined;
+	if (more.length > 0 || !ofProgramScript(change, path)) return undefined;
+	const text = read(path);
+	if (text === undefined) return undefined;
+	const at = readWithin(MOST_OWN_READING, (budget) =>
+		graveWrittenAt(text, budget),
+	);
+	return "found" in at && at.found !== undefined
+		? { path, ...at.found }
+		: undefined;
+}
+
+/**
+ * What the person's row says of a change held for their Enter, after
+ * the guard's own words and on one line: the command's first words,
+ * or, where a program's script tripped it, the file by the end of its
+ * path, the line of the first place read as a grave call, whether
+ * more places read so, and that call's first words, as many as keep
+ * the row within {@link ROW_TITLE}. The file's part stands in place
+ * of the command, which holds no grave change but that file's.
+ */
+function rowTitle(command: string, tripped?: Tripped): string {
+	if (tripped === undefined)
+		return `${TITLE}: ${opening(command.replace(/\s+/g, " ").trim(), ROW_COMMAND)}`;
+	const path = plain(tripped.path);
+	const file =
+		path === tripped.path && path.length > ROW_PATH
+			? `…${path.slice(-ROW_PATH)}`
+			: path;
+	const more = tripped.places > 1 ? `, first of ${tripped.places}` : "";
+	const before = `${TITLE}: ${file} line ${tripped.line}${more}: `;
+	const left = ROW_TITLE - before.length - 1;
+	return `${before}${opening(tripped.words, Math.min(ROW_WORDS, left))}`;
+}
 
 /**
  * How many calls the person is shown, of however many were found. A
@@ -144,36 +242,50 @@ function heldGrave(command: string, now: CloudJudgement): ScriptedFindings {
  * change was found in a script file the command runs, the line names
  * the files it was found in, or failing those the files read, since
  * the command's own words show no such change. Where a call of the
- * command's isn't read for sure, the line ends by saying which.
+ * command's isn't read for sure, the line ends by saying which. Given
+ * what `tripped` it in a program's script, the line ends with how many
+ * places there read as a grave call, the line and the words of the
+ * first, and why words such a file only writes out are held too. It
+ * names no way to have the file read otherwise, and says nothing of
+ * what the person is shown, since on some roads nobody is: which it
+ * is, is the person's to tell.
  */
 export function refusalLine(
 	findings: ProductionFindings & Partial<ScriptedFindings>,
+	tripped?: Tripped,
 ): string {
 	// A path is a file's own words where a script names it: only a
 	// plain one is said in the guard's voice.
 	const found = findings.graveIn ?? [];
 	const read = found.length === 0 ? (findings.scripts ?? []) : found;
-	const scripts = read.map((path) =>
-		/^[\w./~+@-]{1,200}$/.test(path) ? path : "a file with no plain name",
-	);
+	const scripts = read.map(plain);
 	const more = scripts.length > MOST_NAMED ? " and others" : "";
 	const where =
 		scripts.length === 0
 			? "this"
 			: `this, or a script file it runs (${scripts.slice(0, MOST_NAMED).join(", ")}${more}),`;
 	const doubt = unsure(findings.command);
-	return `Not run: ${where} deletes, or changes access or keys, in production cloud project ${findings.projects.join(", ")} as the person's own account, which only the person may approve, so that nothing there is deleted, and no access or key changed, under their sign-in without their Enter; if you only need to look, use ${READ_EXAMPLE}.${doubt ? ` ${doubt}` : ""}`;
+	return `Not run: ${where} deletes, or changes access or keys, in production cloud project ${findings.projects.join(", ")} as the person's own account, which only the person may approve, so that nothing there is deleted, and no access or key changed, under their sign-in without their Enter; if you only need to look, use ${READ_EXAMPLE}.${doubt ? ` ${doubt}` : ""}${tripped === undefined ? "" : ` ${trippedSaid(tripped)}`}`;
+}
+
+/** What a session is told of where a program's script tripped the guard. */
+function trippedSaid(tripped: Tripped): string {
+	const places =
+		tripped.places === 1 ? "1 place reads" : `${tripped.places} places read`;
+	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so words it only writes out are held as a call it runs is; which of the two this is, is the person's to tell.`;
 }
 
 /**
  * What the person is shown: the projects, the calls that write, as
- * many as {@link MOST_SHOWN} with a count of the rest, the command.
+ * many as {@link MOST_SHOWN} with a count of the rest, where a
+ * program's script `tripped` it, the command.
  * The command's own text goes in fences longer than any run of
  * backticks in it, so a command can't close a fence and draw its own
  * panel.
  */
 export function explain(
 	findings: ProductionFindings & Partial<ScriptedFindings>,
+	tripped?: Tripped,
 ): string {
 	const pointed =
 		findings.pointed.length === 0
@@ -201,6 +313,14 @@ export function explain(
 		...(calls.length > MOST_SHOWN
 			? [`And ${calls.length - MOST_SHOWN} more, not shown.`, ""]
 			: []),
+		...(tripped === undefined
+			? []
+			: [
+					`Read as such a call in ${tripped.places === 1 ? "1 place" : `${tripped.places} places`} of ${plain(tripped.path)}, the first on line ${tripped.line}:`,
+					"",
+					...fenced(tripped.words, ""),
+					"",
+				]),
 		"The whole command:",
 		"",
 		...fenced(findings.command, "bash"),
@@ -368,6 +488,13 @@ export function createProductionCloudGuardian(
 				});
 				return ALLOW;
 			}
+			// Where a program's script tripped it, read again as it stands,
+			// so the row and the session's line say the line and its words.
+			const tripped = trippedIn(
+				parsed,
+				ctx.cwd ? scriptReader(ctx.cwd) : () => undefined,
+			);
+			const why = refusalLine(parsed, tripped);
 			// Enter approves the whole command, so nothing is asked of the
 			// person that holds a call they aren't shown.
 			if (parsed.grave.length > MOST_SHOWN) {
@@ -379,33 +506,32 @@ export function createProductionCloudGuardian(
 				});
 				return {
 					block: true,
-					reason: `${refusalLine(parsed)}\nIt holds ${parsed.grave.length} such calls, more than the ${MOST_SHOWN} a person is shown at once, so the person isn't asked, so that their Enter never approves a call they weren't shown: make them in commands or script files of fewer.`,
+					reason: `${why}\nIt holds ${parsed.grave.length} such calls, more than the ${MOST_SHOWN} a person is shown at once, so the person isn't asked, so that their Enter never approves a call they weren't shown: make them in commands or script files of fewer.`,
 				};
 			}
-			const approval = approvalUnder(GUARDS.productionCloud.name, TITLE, () =>
-				explain(parsed),
+			const approval = approvalUnder(
+				GUARDS.productionCloud.name,
+				rowTitle(parsed.command, tripped),
+				() => explain(parsed, tripped),
 			);
 			if (approval.kind === "go") return ALLOW;
-			const refused: GuardianResult = {
-				block: true,
-				reason: refusalLine(parsed),
-			};
+			const refused: GuardianResult = { block: true, reason: why };
 			if (approval.kind === "held")
 				return {
 					block: true,
-					reason: `${refusalLine(parsed)}\n${approval.reason}\n${typedLacking(typed)}`,
+					reason: `${why}\n${approval.reason}\n${typedLacking(typed)}`,
 				};
 			if (!ctx.hasUI)
 				return {
 					block: true,
-					reason: `${refusalLine(parsed)}\n${typedLacking(typed)}`,
+					reason: `${why}\n${typedLacking(typed)}`,
 				};
 
 			const asked = await approval.asked((closer) =>
 				promptSingle(ctx, {
 					title: TITLE,
 					content: (theme, width) =>
-						renderMarkdown(`⚠ ${explain(parsed)}`, theme, width),
+						renderMarkdown(`⚠ ${explain(parsed, tripped)}`, theme, width),
 					actions: REJECT,
 					closer,
 				}),
@@ -413,7 +539,7 @@ export function createProductionCloudGuardian(
 			if ("takenBack" in asked)
 				return {
 					block: true,
-					reason: `${refusalLine(parsed)}\n${asked.takenBack}`,
+					reason: `${why}\n${asked.takenBack}`,
 				};
 			const result = asked.answer;
 			// Their answer here is newer than anything typed before it: a

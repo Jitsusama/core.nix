@@ -3,6 +3,7 @@
   that window, or the one already on it; where none answers, a new ostiole opens on the cell,
   wherever it runs; one parked here is woken and gets its new ostiole once the node takes the
   wake, none where it refuses; with no Ostiole installed a cell held here opens its own
-  window; and no line of the shell threw while those cases ran, by the guard
+  window; an ostiole raised, one left where it is and one opened are each told to the journal
+  with reports off; and no line of the shell threw while those cases ran, by the guard
   the-wifi-cases-fail-on-a-throw holds
 ''

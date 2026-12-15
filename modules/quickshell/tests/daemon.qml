@@ -49,7 +49,9 @@
 // shell let the connection go itself. A client holding its wire watches
 // neither its socket nor its folder. A socket that refuses is tried again
 // twice as late each time, a minute at most, counted again from its next
-// answer. Each step waits on what the client says, ten seconds unless it
+// answer; a name nothing listens behind says it was refused, and each
+// try of it says it reached nothing, though it failed as the last did.
+// Each step waits on what the client says, ten seconds unless it
 // says it needs longer, and the whole run waits at most 110 s, so a slow
 // run fails naming the step it was on and how long each before it took.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
@@ -114,6 +116,22 @@ ShellRoot {
         kind: "person"
     }
     property bool letGo: false
+    // A link to a name nothing listens behind: the check lays a plain file there.
+    Daemon {
+        id: refusing
+
+        socket: `${root.runtime}/daemons/refusing.sock`
+        kind: "person"
+    }
+    // What each of its tries said it failed with, in the order tried.
+    property var unreachedSaid: []
+    Connections {
+        target: refusing
+
+        function onUnreached(failed) {
+            root.unreachedSaid = root.unreachedSaid.concat([failed]);
+        }
+    }
     // Whether the daemon's starting step has connected the let-go link again.
     property bool relinked: false
     // What its ask in flight was given as it went: undefined until then.
@@ -590,6 +608,29 @@ ShellRoot {
             // its tries fails with Qt's ServerNotFoundError, which Daemon.qml's serverNotFound
             // and its FAIL line's words take as 2.
             holds: () => lettingGo.failedWith === lettingGo.serverNotFound
+        },
+        {
+            what: "a link to a name nothing listens behind says it was refused",
+            // A connection to a plain file fails with Qt's ConnectionRefusedError, which
+            // Daemon.qml's connectionRefused takes as 0.
+            shows: () => `its tries ${root.failure(refusing.failedWith)}`,
+            holds: () => refusing.failedWith === refusing.connectionRefused
+        },
+        {
+            what: "each try of a link says it reached nothing, failing as the last did or not",
+            // The second try comes two seconds after the first and fails the same way, so
+            // what it last failed with doesn't change: only this tells one who waits on a
+            // try that it has ended (Sessions.qml's ostiolesAsked).
+            shows: () => `its tries said ${JSON.stringify(root.unreachedSaid)}`,
+            // Let go once it holds: a link with no wire watches its name's folder, and the
+            // last case here counts the watches the shell holds.
+            holds: () => {
+                const twice = root.unreachedSaid.length >= 2
+                    && root.unreachedSaid.every(failed => failed === refusing.connectionRefused);
+                if (twice)
+                    refusing.connects = false;
+                return twice;
+            }
         },
         {
             what: "a get with no daemon is given none at once",
