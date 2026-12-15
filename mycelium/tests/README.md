@@ -20,7 +20,9 @@ reader.
   goes, as a session is where the node on its machine runs as
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
-  nothing, and an act, and `holds kept`, asked where the worker
+  nothing, but the list of its holds, refused where nothing answers
+  there and none is held, saying the hold it runs in wasn't read;
+  and an act, and `holds kept`, asked where the worker
   socket is the asker's own, or its holder can't be told, each asked
   of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
