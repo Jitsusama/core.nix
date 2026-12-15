@@ -95,16 +95,11 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(doneIn(from).sizes[ARCHIVE], "its own bytes are said").toBe(2560);
 	});
 
-	it("is said nowhere, and no archive written, where the carry names none or it holds nothing", async () => {
-		const none = await carried();
-		const empty = await carried(undefined, {
-			scratch: join(folder(made, "left"), QUEST),
-		});
+	it("is said nowhere, and no archive written, where the carry names none", async () => {
+		const { from } = await carried();
 
-		for (const { from } of [none, empty]) {
-			expect(doneIn(from)).not.toHaveProperty("scratch");
-			expect(existsSync(join(from, ARCHIVE)), "an archive").toBe(false);
-		}
+		expect(doneIn(from)).not.toHaveProperty("scratch");
+		expect(existsSync(join(from, ARCHIVE)), "an archive").toBe(false);
 	});
 
 	it("is said to have held nothing, and no archive written, where the carry names one that is empty or isn't there", async () => {

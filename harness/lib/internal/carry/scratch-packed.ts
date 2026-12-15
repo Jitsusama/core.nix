@@ -61,8 +61,11 @@ import {
 
 /** A done file's word of the scratch its carry packed. */
 export interface ScratchPacked extends StayedSaid {
-	/** The archive's name, beside the done file. */
-	readonly file: string;
+	/**
+	 * The archive's name, beside the done file; left out where the
+	 * scratch held nothing, so none was written.
+	 */
+	readonly file?: string;
 	/** How many files it holds, and their bytes. */
 	readonly files: number;
 	readonly bytes: number;
@@ -91,8 +94,11 @@ export function scratchArchiveOf(session: string): string {
  * Packs the scratch at `scratch` for `session`'s carry into the
  * staging folder `into`, less the trees at `taken`: what its done
  * file says of it, and the archive's name where one was written, for
- * the carry to place. Nothing where no scratch was named or it held
- * nothing.
+ * the carry to place. A scratch that isn't there, or holds nothing
+ * that goes or stays, is said to have held nothing: an arrival that
+ * is told nothing of a scratch can't tell that from a done file an
+ * older harness wrote, and its machine is then never let go. Nothing
+ * where no scratch was named.
  */
 export async function packedBeside(
 	scratch: string | undefined,
@@ -106,7 +112,9 @@ export async function packedBeside(
 	if (scratch === undefined) return undefined;
 	const name = scratchArchiveOf(session);
 	const said = await packScratch({ scratch, into, name, taken });
-	if (said === undefined) return undefined;
+	if (said === undefined) {
+		return { said: { files: 0, bytes: 0, ...saidOf([]) }, placed: [] };
+	}
 	const wrote = await lstat(join(into, name)).catch(() => undefined);
 	return { said, placed: wrote === undefined ? [] : [name] };
 }

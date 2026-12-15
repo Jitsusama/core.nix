@@ -12,7 +12,12 @@ import { aboveIn, layAbove } from "./above.ts";
 import type { Arriving } from "./arrive.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
-import { archiveNamedIn, layScratch, withPacked } from "./scratch-laid.ts";
+import {
+	archiveNamedIn,
+	layScratch,
+	noneToLay,
+	withPacked,
+} from "./scratch-laid.ts";
 
 /**
  * Lays what `handover` brought beside its session: the READMEs above
@@ -32,20 +37,24 @@ export function layBeside(
 /**
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed, here and
- * where it was packed. A done file that names none is told nothing
- * of: an older harness wrote it, or the scratch held nothing. The
+ * where it was packed. A done file that says its scratch held
+ * nothing is told as none to lay; one that says nothing of a scratch
+ * is told nothing of, since an older harness wrote it. The
  * arrival waited for the archive as for any file its done file names
  * and came on without it once that wait passed (crossing.ts), so one
  * that isn't beside it by now is told as not laid.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
-	if (name === undefined) return;
-	const laid = layScratch({
-		archive: join(arriving.from, name),
-		scratch: arriving.scratch,
-		now: arriving.clock.now(),
-	});
+	const laid =
+		name === undefined
+			? noneToLay(handover)
+			: layScratch({
+					archive: join(arriving.from, name),
+					scratch: arriving.scratch,
+					now: arriving.clock.now(),
+				});
+	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));
 }
 

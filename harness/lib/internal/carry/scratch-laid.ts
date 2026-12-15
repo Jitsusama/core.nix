@@ -74,7 +74,10 @@ import {
 
 /** An arrival's word of the scratch its carry brought. */
 export interface ScratchLaid extends StayedSaid {
-	/** Whether the archive was read to its end and laid. */
+	/**
+	 * Whether the archive was read to its end and laid, or its done
+	 * file says there was none to lay ({@link noneToLay}).
+	 */
 	readonly laid: boolean;
 	/** How many files stand as they came, and their bytes. */
 	readonly files: number;
@@ -110,6 +113,20 @@ export function archiveNamedIn(handover: Handover): string | undefined {
 	return scratch.file === scratchArchiveOf(handover.session)
 		? scratch.file
 		: undefined;
+}
+
+/**
+ * What an arrival says of a scratch `handover` says held nothing, so
+ * that it names no archive and no file that went: none to lay, and
+ * nothing stayed here. Nothing where it says nothing of a scratch,
+ * as an older harness's done file and a resting session's do, or
+ * says one in another shape.
+ */
+export function noneToLay(handover: Handover): ScratchLaid | undefined {
+	const { scratch } = handover;
+	if (!isRecord(scratch)) return undefined;
+	if (scratch.file !== undefined || scratch.files !== 0) return undefined;
+	return { laid: true, files: 0, bytes: 0, ...saidOf([]) };
 }
 
 /**
