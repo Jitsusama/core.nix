@@ -85,8 +85,9 @@ impl Place {
 /// would take is the narrowest holding the address, the lowest metric
 /// among those as wide. It's home where that reaches the address directly,
 /// with no gateway between, over a wired or Wi-Fi link, and not as a
-/// default or a refusal: a tunnel's or a modem's routes have no gateway
-/// either. None, as with no network at all, is away.
+/// default, a refusal or a route with no link, as a blackhole's: a
+/// tunnel's or a modem's routes have no gateway either. None, as with no
+/// network at all, is away.
 fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<u32>) -> Place {
     let host = address.split(':').next().unwrap_or(address);
     let Ok(ip) = host.parse::<Ipv4Addr>() else {
@@ -127,6 +128,9 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<u32>) -> Pl
         Some((_, _, _, flags, _)) if flags & REFUSES != 0 => {
             away(format!("the routes refuse {host}"))
         }
+        // The kernel lists a route that sends nowhere, as a blackhole or a
+        // throw does, on no link, as `*`.
+        Some((.., "*")) => away(format!("the routes send what's for {host} nowhere")),
         Some((_, _, gateway, ..)) if gateway != 0 => {
             away(format!("the routes reach {host} through a gateway"))
         }
@@ -268,16 +272,6 @@ impl Spell {
             ..self
         }
     }
-
-    /// What of it a power cut mustn't lose, so it's written durably: all
-    /// that's kept but the half-`GAP` mark of the count, whose loss costs
-    /// at most a restarted count's worth, as a lost file does.
-    fn settled(self) -> Self {
-        Self {
-            quiet_at: None,
-            ..self.kept()
-        }
-    }
 }
 
 /// Gives the report of a round whose pages didn't answer the hardware
@@ -340,12 +334,10 @@ impl Spelled {
             && self.written.map(Spell::kept) != Some(Spell::kept(spell))
         {
             let written = serde_json::to_string(&spell).unwrap_or_default() + "\n";
-            let settled = self.written.map(Spell::settled) == Some(Spell::settled(spell));
-            journal.extend(if settled {
-                file.keep(&written)
-            } else {
-                file.keep_durably(&written)
-            });
+            // Each write replaces the one file, so each goes onto the disk
+            // whole: a power cut just after a plain one could leave it empty,
+            // losing the count, when it began and whether it was told.
+            journal.extend(file.keep_durably(&written));
             self.written = (!file.failing()).then_some(spell);
         }
         journal

@@ -206,6 +206,44 @@ fn a_default_a_refusal_or_an_untold_link_or_address_is_taken_as_said() {
 }
 
 #[test]
+fn a_default_a_refusal_and_a_route_to_nowhere_are_each_said_as_away() {
+    let why = |rows: &[String]| on_link(&table(rows), "10.0.0.30", kind).said().to_owned();
+    for (case, rows, said) in [
+        (
+            "a default with no gateway over a wire",
+            vec![route(
+                "eth0", "00000000", "00000000", "0001", "0", "00000000",
+            )],
+            "the routes reach 10.0.0.30 only by eth0's default",
+        ),
+        (
+            "a refusal listed on a link",
+            with(
+                home(),
+                &[route(
+                    "wlan0", "1E00000A", "00000000", "0201", "0", "FFFFFFFF",
+                )],
+            ),
+            "the routes refuse 10.0.0.30",
+        ),
+        (
+            "a blackhole, on no link",
+            with(
+                home(),
+                &[route("*", "1E00000A", "00000000", "0001", "0", "FFFFFFFF")],
+            ),
+            "the routes send what's for 10.0.0.30 nowhere",
+        ),
+    ] {
+        assert_eq!(
+            why(&rows),
+            format!("rounds don't count toward the switch's silence while {said}"),
+            "{case} wasn't said as away for what it is"
+        );
+    }
+}
+
+#[test]
 fn a_round_read_away_before_or_after_it_is_away() {
     let at = |said: &str| Place::Home(said.into());
     let gone = Place::Away("gone".into());
