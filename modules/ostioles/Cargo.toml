@@ -1,0 +1,34 @@
+# The ostioles daemon: the one address a program asks about ostiole
+# windows, which follows each window's own socket and serves their
+# records over one, in the shell's daemon interface (src/main.rs says
+# how).
+[package]
+name = "ostioles"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# The serving side of the shell's daemon interface, which every daemon
+# serving the shell holds, and the watch by which one daemon follows
+# another's records, as this follows each window's.
+daemon-serve = { path = "../daemon-serve" }
+# The process that listens on a window's socket, as the kernel names it
+# to whoever connects (SO_PEERCRED), which says whether the socket is
+# the window's its name says; and the windows' folder opened as a folder
+# and no link.
+libc = "0.2"
+# inotify, which says when a window's socket is made or goes, so no clock
+# looks for one; the account the daemon runs as, which the windows'
+# folder is held to; and a socket told how long to wait before it is
+# connected, which the standard library's can't be.
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
+serde_json = "1.0"
+# The shape every command of ours takes: its flags, help, errors and exits.
+terminal-kit = { path = "../terminal-kit" }
+
+[dev-dependencies]
+# The daemon started for a test, and its client, as every daemon's tests
+# share them (tests/daemon.rs).
+daemon-client = { path = "../daemon-client" }
