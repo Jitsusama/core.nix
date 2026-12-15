@@ -367,7 +367,7 @@ pub fn run(address: &str) -> Result<(), String> {
     );
     let agent = agent();
     let mut told = None;
-    let mut placed: Option<spell::Place> = None;
+    let mut placed = spell::Placed::default();
     let mut keeping = Keeping::read(std::env::var_os("STATE_DIRECTORY").map(|folder| {
         Record::named(
             PathBuf::from(folder).join(KNOWN),
@@ -408,16 +408,10 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in keeping.after(&said, listed(address)) {
             eprintln!("{said}");
         }
-        // Where rounds are made goes to the journal at the start and at a
-        // change, so a count that doesn't grow at home can be told why.
-        let place = before.either(spell::place(address));
-        if placed.as_ref() != Some(&place) {
-            eprintln!("{}", place.said());
-        }
-        for said in spelled.after(&mut said, place.near()) {
+        let (near, place) = placed.after(before, spell::place(address));
+        for said in place.into_iter().chain(spelled.after(&mut said, near)) {
             eprintln!("{said}");
         }
-        placed = Some(place);
         spell::located(&mut said, keeping.known.as_deref(), address);
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never

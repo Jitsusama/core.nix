@@ -330,3 +330,40 @@ impl Asks {
         ends
     }
 }
+
+/// An ask for a session's entries a stand-in was asked: the session
+/// that asks, where one does, the entries asked, where what the far
+/// reader says goes, and where the link's answer goes.
+pub(crate) type EntriesAsked = (
+    Option<String>,
+    crate::wire::Entries,
+    mpsc::Sender<crate::wire::Entered>,
+    oneshot::Sender<Reply>,
+);
+
+impl Asks {
+    /// Stands in for a link reaching `machine` that is handed each
+    /// ask for a session's entries made of it: what this answers
+    /// yields each, answered or not as the test says, so a test
+    /// reads which session its node said asks. The link stands
+    /// until what this answers is dropped and one more ask comes.
+    pub(crate) fn entries_asked_of(&self, machine: &str) -> mpsc::UnboundedReceiver<EntriesAsked> {
+        let (hand, handed) = mpsc::unbounded_channel();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        tokio::spawn(async move {
+            while let Some(ask) = asked.recv().await {
+                let Asked::Entries(wanted, said) = ask.asked else {
+                    let refused = "only a session's entries are asked here".to_owned();
+                    let _ = ask.answer.send(Err(refused));
+                    continue;
+                };
+                if (hand.send((wanted.asker, wanted.entries, said, ask.answer))).is_err() {
+                    break;
+                }
+            }
+            drop(reaching);
+        });
+        handed
+    }
+}
