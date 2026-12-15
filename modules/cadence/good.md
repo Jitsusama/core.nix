@@ -244,7 +244,9 @@ holding a space, as one broken across two lines does, is counted too.
   said. A look that
   only shows is read by the launcher's time
   too, until a session's clock resolves it and writes its own time over it, so its
-  time can move later between two hours. Any other look's time is a session's clock's and
+  time can move later between two hours; it is then said as resolved as seen by a
+  session's clock, since its file holds no stamp of its opening, which that time follows.
+  Any other look's time is a session's clock's and
   not the launcher's: a minute late
   at most while a session of his runs, and as late as the next one's start where none does,
   so such a look opened just before a change reached him can read as opened after it and
@@ -258,7 +260,9 @@ holding a space, as one broken across two lines does, is counted too.
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
   towards counting. The landing that ends a run by his having seen it is said in the hour's
-  journal, with when it reached his machine and which look saw it. The
+  journal, with when it reached his machine and which look saw it, as the landing its
+  session's run is counted from after, in the words `cadence landed` says it: the session
+  can have landed since and have a row still. The
   card names the runs past the rule, and `cadence landed` lists every run, saying above
   them which of the machine's own records it couldn't read and the looks it passed over,
   and under them each landing a

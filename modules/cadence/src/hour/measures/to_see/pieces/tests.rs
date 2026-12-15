@@ -362,7 +362,7 @@ fn a_landing_on_his_machine_is_seen_once_he_opens_a_look_of_its_sessions() {
 }
 
 #[test]
-fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_by_whose_time() {
+fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_as_its_file_dates_it() {
     let landed = [
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
@@ -374,20 +374,45 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_by_whose_time
     // One the launcher dated is said as marked so, the file's word,
     // and neither as a key of his nor as the launcher's own writing:
     // the launcher dates a walk's Open as it does his press, and a
-    // session can write the file.
-    let mut dated = ended_seen(&landed, &known)[0].clone();
-    dated.look.field = "resolvedAt";
-    assert!(
-        dated.journal().ends_with(&format!(
-            "the look a (opened, by its resolvedAt) was marked as opened in the \
-             launcher after, at {}, each in seconds",
-            at(4)
-        )) && !dated.journal().contains("he opened")
-            && !dated.journal().contains("the launcher's time"),
-        "the hour's journal didn't say a look the launcher dated as marked opened \
-         there, as `cadence landed` says it, or said he opened it, or that the \
-         time was the launcher's: {}",
-        dated.journal()
+    // session can write the file. One that only shows, which a
+    // session's clock resolved as seen, holds no stamp of its opening
+    // and is said by the resolving its time is; one he answered is
+    // said by the stamp of its opening, as one that stands opened is.
+    let said = |state: &str, field: &'static str| {
+        let mut dated = ended_seen(&landed, &known)[0].clone();
+        dated.look.state = state.to_owned();
+        dated.look.field = field;
+        let line = dated.journal();
+        let from = line.find("the look a ").unwrap_or_default();
+        line[from..].to_owned()
+    };
+    assert_eq!(
+        [
+            said("opened", "resolvedAt"),
+            said("resolved", "resolvedAt"),
+            said("resolved", "openedAt"),
+        ],
+        [
+            format!(
+                "the look a (opened, by its resolvedAt) was marked as opened in the \
+                 launcher after, at {}, each in seconds",
+                at(4)
+            ),
+            format!(
+                "the look a (resolved, by its resolvedAt) was resolved as seen after, at \
+                 {}, by a session's clock, which follows its opening and can run late, \
+                 each in seconds",
+                at(4)
+            ),
+            format!(
+                "the look a (resolved, by its openedAt) was stamped as opened after, at \
+                 {}, by a session's clock, which can run late, each in seconds",
+                at(4)
+            ),
+        ],
+        "the hour's journal didn't say a look as its file dates it, in the words \
+         `cadence landed` says it: marked opened in the launcher, resolved as seen by a \
+         session's clock, which is no stamp of its opening, or stamped as opened by one"
     );
     // Of two looks opened after it reached him, the one the launcher
     // dated is the one given, though a session's clock stamped the
@@ -515,9 +540,10 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
     assert_eq!(
         ended[0].journal(),
         format!(
-            "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
-             his machine at {} and the look a (opened, by its openedAt) was stamped as \
-             opened after, at {}, by a session's clock, which can run late, each in seconds",
+            "core.nix#4 by WRITER1 is read as seen, so that session's run is counted from \
+             after it: it reached his machine at {} and the look a (opened, by its \
+             openedAt) was stamped as opened after, at {}, by a session's clock, which can \
+             run late, each in seconds",
             at(3),
             at(4)
         ),

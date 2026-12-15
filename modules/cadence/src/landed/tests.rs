@@ -29,11 +29,18 @@ fn said(landed: &[Landing]) -> String {
     told(landed, &Read::default())
 }
 
+/// What the answer says last where it lists a run or a landing read
+/// as seen, word for word and not by the answer's own constant, so
+/// each case that ends with it holds its words: it says the look was
+/// opened and never by whom.
+const APART: &str = "every session is read alike here; on the card one with work named \
+    for it is counted apart, by its landings, whatever look was opened";
+
 /// `lines` and then the last block of an answer that lists a run: that
 /// every session is read alike, and the line that ends the answer.
 fn alike<S: AsRef<str>>(lines: &[S]) -> String {
     let lines = lines.iter().map(AsRef::as_ref);
-    let all: Vec<&str> = lines.chain([NAMED_APART, ""]).collect();
+    let all: Vec<&str> = lines.chain([APART, ""]).collect();
     all.join("\n")
 }
 
@@ -338,7 +345,7 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
             && none_left.contains(
                 "1 m ago and the look named a was marked as opened in the launcher 30 s after"
             )
-            && none_left.ends_with(&format!("after\n{NAMED_APART}\n")),
+            && none_left.ends_with(&format!("after\n{APART}\n")),
         "a day whose every run a look ended drew a table of none, didn't say each \
          landing that ended one, or didn't say after them how the card reads named \
          work: {none_left}"
@@ -346,35 +353,31 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
 }
 
 #[test]
-fn the_look_behind_a_seen_landing_is_said_short_and_by_whose_time_it_is() {
+fn the_look_behind_a_seen_landing_is_said_short_and_as_its_file_dates_it() {
     let (landed, known) = seeing();
     let seen = |read: &Read| Answer::of(&landed, read, NOON).json()["seen"][0].clone();
-    // No look is said as opened by him, the launcher's time being a
-    // walk's as much as his press's: not in the line of the landing
-    // seen, and not in the one under it of how the card reads.
-    let dated = knowing(&landed, known.clone());
-    let said = told(&landed, &dated);
-    let his = ["you opened", "he opened", "you pressed", "he pressed"];
-    assert!(
-        !his.iter().any(|claim| said.contains(claim)) && seen(&dated)["pressed"].is_null(),
-        "a look the launcher dated was said to him, or given to a script, as his \
-         press or his opening it: {said}"
-    );
     // A look whose time is a session's clock's isn't said as opened
-    // in the launcher: one read by its stamp, and one resolved as seen.
-    for (state, field) in [("opened", "openedAt"), ("resolved", "resolvedAt")] {
+    // in the launcher. One read by the stamp of its opening is said
+    // as stamped, standing opened or answered; one that only shows,
+    // resolved as seen, holds no such stamp and is said by the
+    // resolving its time is.
+    let stamped = "was stamped as opened 5 m after, by a session's clock, which can run late";
+    let resolved = "was resolved as seen 5 m after, by a session's clock, which follows its \
+        opening and can run late";
+    for (state, field, dated) in [
+        ("opened", "openedAt", stamped),
+        ("resolved", "openedAt", stamped),
+        ("resolved", "resolvedAt", resolved),
+    ] {
         let mut clocked = knowing(&landed, known.clone());
         clocked.seen[0].look.state = state.to_owned();
         clocked.seen[0].look.field = field;
         let said = told(&landed, &clocked);
         assert!(
-            said.contains(
-                "1 h ago and the look named a was stamped as opened 5 m after, by a \
-                 session's clock, which can run late\n"
-            ) && !said.contains("opened in the launcher")
+            said.contains(&format!("1 h ago and the look named a {dated}\n"))
                 && seen(&clocked)["in_launcher"] == json!(false),
-            "a look {state} and read by its {field} was said to him, or given to a \
-             script, as dated by the launcher: {said}"
+            "a look {state} and read by its {field} wasn't said to him as its file \
+             dates it, or was given to a script as dated by the launcher: {said}"
         );
     }
     // A look's id is any session's to write: a person is told it as

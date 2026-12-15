@@ -31,7 +31,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::axes::landings::reach;
 use crate::hour::measures::to_see::known::{self, Passed, Read};
-use crate::hour::measures::to_see::pieces::{self, Row, Seen};
+use crate::hour::measures::to_see::pieces::{self, Row, SEEN_SAID, Seen};
 use crate::hour::measures::to_see::{self, IN_A_ROW, Landing, Run};
 use crate::mesh::Mesh;
 use crate::{failed, folders, now_ms, wrongly};
@@ -293,16 +293,18 @@ impl<'a> Answer<'a> {
     /// dated as the launcher dates one, and never as opened by him,
     /// since the launcher dates a walk's Open as it does his press and
     /// the mark is a file's, which a session can write; one a
-    /// session's clock dated is said as stamped by a clock that can
-    /// run late, so he doesn't take the span for when it was opened
-    /// (`Opened::opened_said`, whose words the hour's journal says too).
+    /// session's clock dated is said as stamped, or as resolved as
+    /// seen where the time is that, by a clock that can run late, so
+    /// he doesn't take the span for when it was opened
+    /// (`Opened::opened_said`). The hour's journal says the landing
+    /// and the look's dating in the same words (`SEEN_SAID`).
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
             let after = format!("{} after", lasting(one.look.at - one.reached));
             let (named, opened) = (one.look.named(), one.look.opened_said(&after));
             format!(
-                "{} by {} is read as seen, so that session's run is counted from after \
-                 it: it reached this machine {} ago and the look named {named} {opened}",
+                "{} by {} {SEEN_SAID}: it reached this machine {} ago and the look named \
+                 {named} {opened}",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),
