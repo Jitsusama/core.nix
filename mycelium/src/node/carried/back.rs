@@ -11,7 +11,7 @@ use super::super::{
     BACK_WITHIN, ForWhom, HELD_HERE_WITHIN, JUDGED_WITHIN, Owned, Shared, Vouched, answered,
     begins_again, declaring_at_least, names_a_folder, session_runs_in, stands,
 };
-use super::whys::{HELD_ELSEWHERE, STARTED_FROM, UNSTARTED_HERE, WORD_GONE};
+use super::whys::{HELD_ELSEWHERE, started_from, unstarted, word_gone};
 use crate::carry::{easing, ground, through};
 use crate::hold;
 use crate::hold::start;
@@ -105,8 +105,9 @@ impl<S: Store> Shared<S> {
                 }
                 if !self.judged_anew(JUDGED_WITHIN).await {
                     return Err(format!(
-                        "the sessions here weren't judged again within {} s, so whether it \
-                         runs here can't be told and nothing is started",
+                        "the sessions on {} weren't judged again within {} s, so whether \
+                         it still runs can't be told and nothing is started",
+                        self.machine,
                         JUDGED_WITHIN.as_secs()
                     ));
                 }
@@ -150,7 +151,7 @@ impl<S: Store> Shared<S> {
     /// here, and the word is taken back ([`Self::unsay_failed`]). And
     /// where the word itself is gone, a carry took it once it held
     /// the done file, so nothing is started here either
-    /// ([`WORD_GONE`]).
+    /// ([`word_gone`]).
     ///
     /// A session that runs here again, by this start or its own
     /// holder's, has its done file marked ([`Self::marked_back`]),
@@ -193,8 +194,9 @@ impl<S: Store> Shared<S> {
             }
             (false, Some(hold)) => {
                 let why = format!(
-                    "the hold {hold} here still names it {} s on, so nothing is started; \
+                    "the hold {hold} on {} still names it {} s on, so nothing is started; \
                      `mycelium holds {hold} end` ends that hold",
+                    self.machine,
                     BACK_WITHIN.as_secs()
                 );
                 return Err(why.into());
@@ -206,7 +208,7 @@ impl<S: Store> Shared<S> {
         // was written under, or one asked for now where that wasn't.
         let held = match again(HELD_HERE_WITHIN) {
             Ok(None) if self.left_to_holder(handover, id) => {
-                let why = format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}");
+                let why = format!("{HELD_ELSEWHERE} by now, {}", unstarted(&self.machine));
                 return Err(Self::unsay_failed(handover, id, why));
             }
             Ok(held) => held,
@@ -216,16 +218,21 @@ impl<S: Store> Shared<S> {
             }
         };
         if let Some(machine) = self.runs_on().get(id).filter(|on| **on != self.machine) {
-            let why = format!("it is seen on {machine} by now, so nothing is started here");
+            let here = &self.machine;
+            let why = format!("it is seen on {machine} by now, so nothing is started on {here}");
             return Err(Self::unsay_failed(handover, id, why));
         }
         if !through::unstarted_in(handover).iter().any(|one| one == id) {
-            return Err(Self::unsay_failed(handover, id, STARTED_FROM.to_owned()));
+            return Err(Self::unsay_failed(
+                handover,
+                id,
+                started_from(&self.machine),
+            ));
         }
         if !through::failed_stands(handover, id) {
             return Err(Unbrought {
                 unrun: true,
-                ..WORD_GONE.to_owned().into()
+                ..word_gone(&self.machine).into()
             });
         }
         let start = self.back_start(id);
