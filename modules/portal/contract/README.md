@@ -164,11 +164,11 @@ reason is said once a minute at most, and the next line of it ends with
 how many like it went unsaid since the last. A caller the window hangs
 up on, and a show refused `busy`, are each said there at that pace too.
 Its field `PORTAL_ASKED` holds the address, and is empty where the ask
-named no cell as a cell is named. A window whose own process carries one of those names says so in
-its journal once, as its socket is first served: if he began that
-window, his login's environment holds a session's names, and every show
-asked from that login is refused, his own press too, until a window is
-begun from a login without them.
+named no cell as a cell is named. A window whose own process carries one
+of those names says so in its journal once, as its socket is first
+served: if he began that window, his login's environment holds a
+session's names, and every show asked from that login is refused, his
+own press too, until a window is begun from a login without them.
 
 ## The One Address
 
