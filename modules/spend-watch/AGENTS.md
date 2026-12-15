@@ -220,12 +220,19 @@ feed speaks.
   a rate corrected later doesn't reach hours already kept; hours over
   sixty-two days old go. `collection.json` says `rent` from them: an
   hour now, today, this month, the last twenty hours, and each listed
-  machine's own with who asked for it where its name says. A running
-  machine on a shape the table has no rate for counts its disks
-  alone, and its row says so by `unpriced: true`, a key left out of
-  every other row, so a reader that sums the rows can withhold the
-  sum; it speaks of the last sample and this pass's table, not of
-  the hours already kept. No bill is
+  machine's own with who asked for it where its name says. A machine
+  whose rate is short of something the table has no rate for, the
+  shape it runs on or a kind of disk it holds, says so in its row by
+  `unpriced: true`, a key left out of a row the table prices whole,
+  so a reader that sums the rows can withhold the sum. `rent` says
+  the same key at its top wherever the last sample holds anything
+  the table has no rate for, a loose disk's kind too, since its own
+  `rate`, `loose` and `said.rate` are then short. Both speak of the
+  last sample and this pass's table, not of the hours already kept.
+  A key left out proves a rate whole only in a collection written by
+  a build that holds both keys: before it, the notes' «The table has
+  no rate for» line alone says a rate short. A disk whose size is
+  out of bounds counts as nothing and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
@@ -367,7 +374,8 @@ feed speaks.
   `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what
-  the file is known by. A file not known is read again from its
+  the file is known by; `src/rent_kept/rows.rs` makes each machine's
+  row. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
   counted, which every sample no later than is passed over: under no
   last sample that reads, one kept that is no sample or none kept
