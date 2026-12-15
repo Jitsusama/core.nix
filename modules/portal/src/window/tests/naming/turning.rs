@@ -531,9 +531,19 @@ fn a_session_asked_for_again_that_its_node_refuses_is_said_so_and_the_window_sta
     let ended = opened.window.hear(silent).expect("it hears");
     assert_eq!(ended, None, "a silent node ended the window");
     notes(&opened, &[NEVER, SILENT_AT, REFUSED]);
+    // What comes of an ask once he has asked for another buffer
+    // is said nowhere: the line is that open's, and says its key.
+    runs(&mut opened, "b 2");
+    runs(&mut opened, "b 3");
+    assert_eq!(opened.asked(), ["join ROOMS1", "join NEARBY"], "both asked");
+    let refused = refuses(&opened, "ROOMS1");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a refusal ended the window");
+    notes(&opened, &["opening lanes Are Woven", "Esc leaves it"]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
     // And so is a join that can't start, in the system's words.
     runs(&mut opened, "b 2");
-    assert_eq!(opened.asked(), ["join ROOMS1"], "asked a third time");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "asked once more");
     let rooms = cells::at(&opened.window.held, "ROOMS1").expect("it's held");
     let words = vec!["no-such-program-for-a-portal".to_owned()];
     let unjoined = Told::Reach(Answered::Words(Box::new(rooms), Ok(words)));
