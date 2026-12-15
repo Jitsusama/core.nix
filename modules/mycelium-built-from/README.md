@@ -6,7 +6,7 @@ first ran a system of that commit.
 
 | File            | What it holds                                               |
 | --------------- | ----------------------------------------------------------- |
-| `nixos.nix`     | the module: the commit's file, and the step that keeps when |
+| `nixos.nix`     | the module: the commit's file; a step and a unit keep when  |
 | `since.nix`     | the step's command, one build for the module and its check  |
 | `since.sh`      | that command: one line, written once for each commit        |
 | `since-test.sh` | the cases the command and the step are held to              |
@@ -30,7 +30,9 @@ The flake hands the module the commit it is (`self.rev`) and the second
 that commit was made (`self.lastModified`). A core taken by a path, or
 from a tree with changes, is no one commit, so the module is handed none
 and the machine says nothing. A word that is not forty of 0-9 and a-f
-says nothing either.
+says nothing either, nor does a commit handed with a second that is no
+count above nought: a moment with no floor under it could be one an
+unset clock read.
 
 ## What a Machine Lays
 
@@ -45,22 +47,29 @@ The moment is written after `/etc` is laid. Between the two a node meets
 the new commit with the old commit's line, and reads that as no moment
 said. The line is written beside the file, synced and renamed over it, so
 a reader meets the old line or the new one, whole. Its folder is made for
-any account to read, since a node runs as one. The step runs as a machine
-starts as well as at a switch, and a line it can't keep is said in the
-activation's output and fails nothing.
+any account to read, since a node runs as one, and is the command's own:
+one that is a link, another account's or shared under a sticky mark is
+refused as it stands, since root's write would land where an account
+chose. The step runs as a machine starts as well as at a switch, and a
+line it can't keep is said in the activation's output and fails nothing.
 
 No moment is kept from a clock that reads before the commit was made: a
 boot before anything has set the clock would otherwise keep a wrong one
 for as long as the commit runs. That activation says the line couldn't be
-kept, and the next one, at a switch or a boot with the clock set, keeps
-it. A line the node would refuse, or one from before the commit was made,
-is written again.
+kept. A unit, `mycelium-system-since`, runs the same command once more in
+each boot after `time-sync.target`, so a commit first met by such a boot
+has its moment once the clock is set. Where the clock still reads before
+the commit was made it ends as a failed unit, which stays to be read
+after the boot. A switch doesn't start it again: its activation has run
+the command with the clock set. A line the node would refuse, or one from
+before the commit was made, is written again.
 
 ## What It Doesn't Do
 
 A Mac says nothing: nix-darwin has its own activation, and what a Mac's
 system can keep, and where, is not settled here. No check boots a machine
-with it; the first machine that takes it is where the step is read.
+with it; the first machine that takes it is where the step and the unit
+are read.
 
 A machine whose `/var/lib` is mounted after its system activates at a
 boot, or is emptied at each one, keeps a moment that is lost or covered:
