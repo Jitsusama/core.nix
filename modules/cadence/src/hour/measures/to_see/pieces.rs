@@ -59,7 +59,7 @@
 //! minute late or, with no session of his running, as late as the next
 //! one's start (`known`), so such a look opened just before a change
 //! reached him can read as opened after. So can a look carried from
-//! another machine of his, which comes without the press: what carries
+//! another machine of his, which comes without the launcher's time: what carries
 //! it keeps the clock's stamp alone, or none, and it is then stamped
 //! where it arrives.
 //! A look pointed at again stands unopened, and a look's file
@@ -87,12 +87,13 @@ const CHANGES_NAMED: usize = 2;
 /// How many pieces a run names before counting the rest.
 const PIECES_NAMED: usize = 3;
 
-/// A look a session laid on his list that he opened.
+/// A look a session laid on his list that its file says was opened,
+/// which is read as his opening it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opened {
     /// The address of the session that laid it.
     pub by: String,
-    /// When he opened it, in seconds.
+    /// When its file says it was opened, in seconds.
     pub at: i64,
     /// Which look it is: its id, whole, as its file says it.
     pub look: String,
@@ -409,7 +410,7 @@ pub struct Seen {
     pub by: String,
     /// When it reached his machine, in seconds.
     pub reached: i64,
-    /// The look of that session's he opened after, which saw it.
+    /// The look of that session's opened after, which saw it.
     pub look: Opened,
 }
 
@@ -420,24 +421,28 @@ impl Seen {
     /// field its time is from, so a wrong read can be traced to the
     /// file. The run it ends is the one read back from the session's
     /// newest landing: what that session landed after it still counts.
-    /// Whose time the opening is dated by is said, the launcher's or a
-    /// session's clock's, and never that he opened it: neither is
-    /// proof of a key of his ([`Opened::in_launcher`]).
+    /// How the opening is dated is said in the words `cadence landed`
+    /// gives a person, so the two say one fact alike: marked as opened
+    /// in the launcher, which is the file's word and no more, or
+    /// stamped by a session's clock, and never that he opened it or
+    /// that the launcher wrote the time, since neither is proof of a
+    /// key of his and a session can write either
+    /// ([`Opened::in_launcher`]).
     #[must_use]
     pub fn journal(&self) -> String {
         let Opened {
             state, field, at, ..
         } = &self.look;
         let look = self.look.named();
-        let whose = if self.look.in_launcher() {
-            "the launcher's time"
+        let opened = if self.look.in_launcher() {
+            format!("was marked as opened in the launcher after, at {at}")
         } else {
-            "a session's clock, which can run late"
+            format!("was stamped as opened after, at {at} by a session's clock, which can run late")
         };
         format!(
             "{} by {} is read as seen and ends that session's run: it reached his \
-             machine at {} and the look {look} ({state}, by its {field}) was opened \
-             after, at {at} by {whose}, each in seconds",
+             machine at {} and the look {look} ({state}, by its {field}) {opened}, \
+             each in seconds",
             self.change, self.by, self.reached
         )
     }

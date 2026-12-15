@@ -371,18 +371,22 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_by_whose_time
     // clock stamped a look of its session's opened an hour on.
     let known = reached(Some(2), Some(3), "WRITER1", 4);
     let at = |hours: i64| TEN / 1000 + hours * 3600;
-    // One the launcher dated is said so, and still not as a key of
-    // his: the launcher dates a walk's Open as it does his press.
+    // One the launcher dated is said as marked so, the file's word,
+    // and neither as a key of his nor as the launcher's own writing:
+    // the launcher dates a walk's Open as it does his press, and a
+    // session can write the file.
     let mut dated = ended_seen(&landed, &known)[0].clone();
     dated.look.field = "resolvedAt";
     assert!(
         dated.journal().ends_with(&format!(
-            "the look a (opened, by its resolvedAt) was opened after, at {} by the \
-             launcher's time, each in seconds",
+            "the look a (opened, by its resolvedAt) was marked as opened in the \
+             launcher after, at {}, each in seconds",
             at(4)
-        )) && !dated.journal().contains("he opened"),
-        "the hour's journal didn't say a look the launcher dated as by its time, or \
-         said he opened it: {}",
+        )) && !dated.journal().contains("he opened")
+            && !dated.journal().contains("the launcher's time"),
+        "the hour's journal didn't say a look the launcher dated as marked opened \
+         there, as `cadence landed` says it, or said he opened it, or that the \
+         time was the launcher's: {}",
         dated.journal()
     );
     // Of two looks opened after it reached him, the one the launcher
@@ -512,8 +516,8 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         ended[0].journal(),
         format!(
             "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
-             his machine at {} and the look a (opened, by its openedAt) was opened after, \
-             at {} by a session's clock, which can run late, each in seconds",
+             his machine at {} and the look a (opened, by its openedAt) was stamped as \
+             opened after, at {} by a session's clock, which can run late, each in seconds",
             at(3),
             at(4)
         ),
