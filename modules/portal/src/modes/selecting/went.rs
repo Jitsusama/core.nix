@@ -201,7 +201,7 @@ mod tests {
     use super::*;
     use crate::modes::tests::{letter, normal, noted};
     use crate::modes::{Does, Mode, Motion, Move};
-    use crate::pressed::{CONTROL, NONE, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
 
     /// What the line says of a selection the screen ended.
     const WHY: &str = "the screen changed under what was selected";
@@ -438,6 +438,59 @@ mod tests {
         let anew = again + Duration::from_millis(151);
         let did = heard(&mut modes, &pressed, anew);
         assert_eq!(did, Some(vec![Does::Puts(1)]), "pressed anew, seen");
+    }
+
+    /// Another key pressed ends the chord's hold: heard after it
+    /// as soon as a held key repeats, the chord is pressed anew.
+    #[test]
+    fn another_key_pressed_ends_the_chord_s_hold() {
+        let quiet = TermMode::empty();
+        let chord = key(KeyCode::Char('v'), CONTROL);
+        let (mut modes, took) = shown();
+        let at = |after| took + Duration::from_millis(after);
+        assert_eq!(modes.take(&chord, quiet, at(450)), [], "it put, unseen");
+        modes.take(&letter('j'), quiet, at(480));
+        let did = modes.take(&chord, quiet, at(560));
+        assert_eq!(did, [Does::Puts(1)], "anew after j, once seen");
+    }
+
+    /// The chord is Ctrl+V alone: another letter under Ctrl, and
+    /// `v` under Alt, are keys of their own, and neither is named
+    /// as spent.
+    #[test]
+    fn no_other_chord_is_spent_for_what_went() {
+        let (scrolls, other) = (KeyCode::Char('e'), KeyCode::Char('v'));
+        for other in [key(scrolls, CONTROL), key(other, ALT)] {
+            let (mut modes, went) = gone();
+            modes.take(&other, TermMode::empty(), went);
+            let said = noted(&modes);
+            let spent = said.iter().any(|part| part.ends_with("once more"));
+            assert!(!spent, "{other:?} was spent: {said:?}");
+        }
+    }
+
+    /// One he begins, or the window makes again, can end by no
+    /// key of his, as a note that stands on the cell ends it:
+    /// nothing that went before it is believed to stand after.
+    #[test]
+    fn one_begun_or_made_again_that_ends_by_no_key_leaves_nothing_unseen() {
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        let (mut modes, went) = gone();
+        modes.take(&letter('v'), quiet, went);
+        modes.stand(&[]);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after one he began, ended by a note");
+        let (mut modes, went) = gone();
+        modes.selected_again(Span::Letters);
+        modes.stand(&[]);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after one made again, ended by a note");
+        // A note that isn't the word of why one went stays as one
+        // is made again.
+        let (mut modes, _) = gone();
+        modes.stand(&["2 need you"]);
+        modes.selected_again(Span::Letters);
+        assert_eq!(noted(&modes), ["2 need you"], "another note went");
     }
 
     /// `g v` asks for the last selection again, which the screen
