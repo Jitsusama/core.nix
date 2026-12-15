@@ -242,8 +242,19 @@ kbd {
   fill: var(--tint);
 }
 
-/* One that stopped answering is drawn in outline alone, dashed: last known. */
-.silent .drawing :is(.ring, .glass) {
+.pad :is(.body, .keys) {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+.pad.on .body {
+  fill: color-mix(in oklab, var(--lit) 22%, transparent);
+  stroke: var(--lit);
+}
+
+/* One that stopped answering, or a console away, is drawn in outline
+   alone, dashed: last known, never the alert colour. */
+:is(.silent, .away) .drawing :is(.ring, .glass, .body) {
   stroke-dasharray: 2.5 3;
 }
 

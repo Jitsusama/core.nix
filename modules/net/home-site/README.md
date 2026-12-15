@@ -3,8 +3,10 @@
 Your home, now: each device in the house that net asks itself, a
 thermostat or a TV, drawn as itself at `sites.localhost:8484/home/`, with
 its controls where they stand and the `home devices` line that changes
-each, which a press copies. It reads net's device records over the sites'
-server's `/feed/net`, as the network page does, and changes nothing: no
+each, which a press copies; and each game console, on or away, with no
+control yet. It reads net's device records over the sites' server's
+`/feed/net`, as the network page does, and its records of the consoles
+away, drawn only while that watch stands live, and changes nothing: no
 load, address, key or press of it sets anything. Its sibling is the network
 page (`../site`), which keeps each device's links, addresses and traffic;
 each device here links to its entry there.

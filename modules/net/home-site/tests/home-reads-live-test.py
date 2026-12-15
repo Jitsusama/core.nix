@@ -3,20 +3,22 @@
 The page is the one Nix builds, served by the real local-sites server beside a
 stand-in net daemon (modules/local-sites/tests/stand_in_daemon.py) holding the
 made-up house the node cases read (house.json: a thermostat heating, a TV on
-with an app on screen, an eero and a phone only on the network), its feed
-trimmed to the kinds home.nix declares (NET_KINDS), and its times moved to the
-test's own now. It must say it's live with a row for the thermostat and one for
-the TV and none for the others; open a device in place to its controls, and a
-control to its values, each value showing the line that sets it; copy a value's
-line on a press, or say why the browser kept it from the page, and say a value
-it stands at already sets nothing; offer each device's entry on the network
-page by the network page's own name for it, taken on n with a control open in
-it too; say in the outline's place that net hasn't told the house while it has
-been away from the first; open a device an address names and write the open
-one into the address; and pass the web-design skill's page
-checks and its pixels probes at a phone's width and a desk's in both looks, at
-rest and opened. Anything the page logs fails it. The server, the browser and
-the tab are modules/local-sites/tests/live_page.py's.
+with an app on screen, an eero and a phone only on the network, a game console
+on and one away), its feed trimmed to the kinds home.nix declares (NET_KINDS),
+and its times moved to the test's own now. It must say it's live with a row for
+the thermostat, the TV and each console and none for the others; open a console
+away to when it was last on, with no address and no way to the network; open a
+device in place to its controls, and a control to its values, each value
+showing the line that sets it; copy a value's line on a press, or say why the
+browser kept it from the page, and say a value it stands at already sets
+nothing; offer each device's entry on the network page by the network page's
+own name for it, taken on n with a control open in it too; say in the
+outline's place that net hasn't told the house while it has been away from the
+first; open a device an address names and write the open one into the address;
+and pass the web-design skill's page checks and its pixels probes at a phone's
+width and a desk's in both looks, at rest and opened. Anything the page logs
+fails it. The server, the browser and the tab are
+modules/local-sites/tests/live_page.py's.
 """
 
 import json
@@ -44,6 +46,8 @@ OPEN = re.compile(r"\bopen\b")
 # The house's own, by the ids net gives them in house.json.
 HALL = "mac:02:00:00:00:00:0d"
 LIVING = "mac:02:00:00:00:00:90"
+SWITCH = "mac:02:00:00:00:00:0f"
+DECK = "mac:02:00:00:00:00:18"
 # What the foot says once a value's line is pressed: copied, or kept from the page.
 COPIED = re.compile(
     r"Copied home devices Hall mode cool\.|The browser kept the clipboard from the page"
@@ -64,25 +68,28 @@ WAYS_HELD = """(outline) => {
 OPENED_PROBES = ["rest.js", "floor.js", "words.js", "names.js"]
 
 
-def at_now(house: dict[str, object]) -> list[dict[str, object]]:
-    """Give `house`'s devices, each time in them moved from its made-up now to this one."""
+def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
+    """Give `house`'s records by kind, each time in them moved from its made-up now to this one."""
     made_up = house["now"]
     assert isinstance(made_up, int), "the house says the moment its times are told against"
     delta = int(time.time()) - made_up
-    devices = house["devices"]
+    devices, consoles, away = house["devices"], house["consoles"], house["away"]
     assert isinstance(devices, list), "the house holds its devices as a list"
-    for device in devices:
+    assert isinstance(consoles, list), "the house holds its consoles as a list"
+    assert isinstance(away, list), "the house holds its consoles away as a list"
+    for device in [*devices, *consoles, *away]:
         for told in (device, device.get("thermostat") or {}, device.get("television") or {}):
-            at = told.get("read_at")
-            if isinstance(at, int):
-                told["read_at"] = at + delta
-    return devices
+            for field in ("read_at", "since"):
+                at = told.get(field)
+                if isinstance(at, int):
+                    told[field] = at + delta
+    return {"device": [*devices, *consoles], "away": away}
 
 
 @pytest.fixture
 def net_daemon(tmp_path: Path) -> Iterator[StandIn]:
-    devices = at_now(json.loads((HERE / "house.json").read_text()))
-    stand_in = StandIn(tmp_path / "net.sock", "net", {"device": devices}).start()
+    records = at_now(json.loads((HERE / "house.json").read_text()))
+    stand_in = StandIn(tmp_path / "net.sock", "net", records).start()
     yield stand_in
     stand_in.leave()
 
@@ -121,7 +128,7 @@ def reads_whole(page: Page) -> None:
         "data-state", "live", timeout=PACE_MS
     )
     expect(page.locator("#outline > [role=treeitem]"), "the house wasn't drawn").to_have_count(
-        2, timeout=PACE_MS
+        4, timeout=PACE_MS
     )
     page.evaluate("document.fonts.ready.then(() => true)")
 
@@ -135,13 +142,25 @@ def opened(page: Page, *path: str) -> None:
     page.wait_for_function("() => document.getAnimations().length === 0")
 
 
-def test_the_house_is_drawn_live_a_row_for_each_thermostat_and_tv(home_page: Page) -> None:
-    """At rest the outline is the thermostat and the TV, and nothing only on the network."""
+def test_the_house_is_drawn_live_a_row_for_each_device_in_it(home_page: Page) -> None:
+    """At rest the outline is the thermostat, the TV and each console, and nothing else."""
     ids = home_page.evaluate(
         "() => [...document.querySelectorAll('#outline > [role=treeitem]')]"
         ".map((r) => r.dataset.id)"
     )
-    assert ids == [HALL, LIVING], f"the house drew {ids}"
+    assert ids == [HALL, LIVING, SWITCH, DECK], f"the house drew {ids}"
+    expect(line(row(home_page, DECK)), "the console away wasn't said away").to_contain_text("away")
+
+
+def test_a_console_away_opens_to_when_it_was_last_on_and_nothing_more(home_page: Page) -> None:
+    """Opened, a console away says when it was last on, and offers no address and no way out."""
+    opened(home_page, DECK)
+    deck = row(home_page, DECK)
+    expect(deck.locator("dl.facts"), "it didn't say when it was last on").to_have_text(
+        re.compile(r"Last on\s*3 hours ago")
+    )
+    expect(deck.locator("code"), "a console away gave an address").to_have_count(0)
+    expect(deck.locator("a[data-way]"), "a console away led to the network").to_have_count(0)
 
 
 def test_a_device_opens_to_its_controls_and_a_control_to_the_lines_that_set_it(
@@ -250,7 +269,7 @@ def test_the_home_page_passes_the_skills_checks_at_rest_and_opened(
         tab.passes_the_skills_checks()
         tab.page.reload()
         reads_whole(tab.page)
-        for state in ((HALL, f"{HALL} mode"), (LIVING, f"{LIVING} apps")):
+        for state in ((HALL, f"{HALL} mode"), (LIVING, f"{LIVING} apps"), (DECK,)):
             opened(tab.page, *state)
             for probe in OPENED_PROBES:
                 found = tab.probed(probe)
