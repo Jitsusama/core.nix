@@ -104,6 +104,7 @@ mod parked;
 pub(super) mod rolled;
 mod rousing;
 mod shut;
+mod table;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -1655,27 +1656,24 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Gathers what the cells of this machine sense as their presences
     /// change, at most once a [`GATHERED_EVERY`], until the node ends;
     /// and again each [`GATHERED_EVERY`] while a cell's change waits to
-    /// be taken. The table of open units is read once, as the node
-    /// starts, and why it wasn't taken is said then.
+    /// be taken. The table of open units is read as the node starts,
+    /// and again as its file is rewritten ([`table::Rewritten`]).
     pub(super) async fn gather_senses(self) {
-        let (open, why) = Open::read(self.sensing.file.as_deref(), &self.runs.declarers);
-        if let Some(why) = why {
-            said!("mycelium: {why}");
-        }
-        self.sensing.opened(&open);
-        // A receptor held of a source the table says is served from
-        // here on, and one that isn't held yet once they are judged
-        // again, which the opening has asked for.
-        self.said.receptors_moved();
+        let mut open = self.table_first();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");
         }
         let mut told = self.said.sessions.subscribe();
+        let rewritten = table::Rewritten::watching(self.sensing.file.as_deref());
         let gathering = async {
             loop {
                 let gathered = tokio::time::Instant::now();
                 self.gather_senses_once(&open).await;
-                if !self.sensing.behind() && told.changed().await.is_err() {
+                if !self.sensing.behind()
+                    && !self
+                        .told_or_rewritten(&mut told, &rewritten, &mut open)
+                        .await
+                {
                     return;
                 }
                 tokio::time::sleep_until(gathered + GATHERED_EVERY).await;
