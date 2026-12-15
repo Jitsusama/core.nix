@@ -23,20 +23,27 @@ nothing, so words drawn after the ask are the shown cell's, and the gate's
 having finished keeps a late one of its own from being read as theirs. More
 shows follow, turn about between the gate and that cell, each asked by a
 process of its own once the window's record says it is on the cell asked for
-before, each held to have gone to that window, and the daemon's journal is
-held to name that window's process for each.
+before and has drawn its whole screen, each held to have gone to that window
+and to have its cell's screen drawn, and the daemon's journal is held to name
+that window's process for each.
 
 What it measures is written to TIMES and said on standard output, each in
 milliseconds: how long after the window was started the daemon listed it,
 and listed it on its cell; from the first show asked to its answer, to the
 line that says so, to the daemon listing it on the cell, and to the cell's
-screen drawn, its first words to its last; and the least, middle and most of
-the shows that followed. How busy the host was over the minute before is said
-first. No time is held to a bound here, since a
-builder is as loaded as its neighbours make it: the figures are a baseline to
-read, and a bound belongs to a case that paces itself by the host. A show the
-daemon or the window gives up on by a clock of its own still fails this,
-however long the host is given.
+screen drawn, its first words to its last; the least, middle and most of the
+shows that followed; and the least, middle and most of every show's screen
+drawn. How busy the host was over the minute before is said first.
+
+One time is held to a bound: a show's screen drawn, from the ask to its
+cell's last words, which is the wait he would feel at a press. The least of
+them all is held to fifty milliseconds, stretched by how busy the host is as
+the last show ends. It is the least that is held since a builder is as loaded
+as its neighbours make it: any one show may wait its turn behind them, and
+the quickest of twenty-one is what the programs themselves take, so a wait
+added to every show fails this and a busy neighbour doesn't. The rest are a
+baseline to read. A show the daemon or the window gives up on by a clock of
+its own still fails this, however long the host is given.
 
 A show is the person's own press, and the daemon reads who asked from the
 process the kernel names and those that started it. A session runs this as
@@ -104,6 +111,9 @@ FROM_OUTSIDE = "from outside"
 CELL_SAYS, CELL_ENDS = "the gate reads the room", "38 cents"
 # How many shows follow the first.
 MORE = 20
+# How long a show's screen may take to draw from its ask, in milliseconds,
+# on an idle host: a wait past it is one he feels at a press.
+FELT = 50.0
 # The most letters the kernel takes in a socket's name.
 LONGEST = 107
 # What a terminal is told that isn't a letter it draws.
@@ -408,6 +418,15 @@ class Walk:
             sys.exit(self.failed(f"a show of {address} went to {window.get('window')}, not {by}"))
         return Show(came["asked"], came["answered"], window["state"])
 
+    def draws(self, address: str, drawn: Drawn, asked: float) -> float:
+        """Give when the screen of the cell at `address`, shown as `asked`, was drawn whole."""
+        began = self.until(
+            f"the first words of {address} drawn", functools.partial(drawn.said, CELL_SAYS, asked)
+        )
+        return self.until(
+            f"the last words of {address} drawn", functools.partial(drawn.said, CELL_ENDS, began)
+        )
+
     def refuses(self, address: str) -> None:
         """Hold that a show of `address` is refused a process that carries a session's names."""
         asking = [sys.executable, __file__, "--asks", str(self.at), address]
@@ -467,15 +486,19 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
     on_cell = walk.until(
         "the daemon to list it on the cell shown", lambda: watch.first(key, SHOWN, asked)
     )
-    began = walk.until("the shown cell's first words drawn", lambda: drawn.said(CELL_SAYS, asked))
-    drew = walk.until("the shown cell's last words drawn", lambda: drawn.said(CELL_ENDS, began))
-    on, since, more = SHOWN, asked, []
+    drew = walk.draws(SHOWN, drawn, asked)
+    on, since, more, draws = SHOWN, asked, [], [drew - asked]
     for turn in range(MORE):
         walk.until(f"the window on {on}", functools.partial(watch.first, key, on, since))
         on = (GATE, SHOWN)[turn % 2]
         more.append(walk.shown(on, key))
         since = more[-1].asked
+        # Its screen is let finish, so no late word of it is the next's.
+        draws.append(walk.draws(on, drawn, since) - since)
     took = sorted(one.took for one in more)
+    draws.sort()
+    if draws[0] > (felt := FELT * pace(busyness())):
+        sys.exit(walk.failed(f"no show's screen was drawn in {felt:.1f} ms: {draws[0]:.1f} ms"))
     journal = (walk.home / "journal").read_text()
     passed = len(re.findall(rf'in "{key}", asked of process {process}$', journal, re.MULTILINE))
     if passed != 1 + MORE:
@@ -484,6 +507,7 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
         sys.exit(walk.failed("the window's journal, told to come here, said nothing here"))
     walk.refuses(SHOWN)
     spread = f"{took[0]:.1f} ms at the least, {statistics.median(took):.1f} ms in the middle"
+    drawing = f"{draws[0]:.1f} ms at the least, {statistics.median(draws):.1f} ms in the middle"
     return [
         f"over the minute before, the host had {busy:.2f} tasks ready to run for each processor",
         f"the daemon listed the window {listed - started:.1f} ms after it was started",
@@ -493,6 +517,7 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
         f"the daemon listed it on the cell {on_cell - asked:.1f} ms after it was asked",
         f"the cell's screen was drawn, to its last words, {drew - asked:.1f} ms after it was asked",
         f"{MORE} shows more were each answered in {spread} and {took[-1]:.1f} ms at the most",
+        f"each show's screen was drawn in {drawing} and {draws[-1]:.1f} ms at the most",
     ]
 
 

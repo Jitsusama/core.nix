@@ -41,9 +41,14 @@ onLinux {
   # the windows as any program does; the refusal reads as a window's of
   # such an ask does and names the process that carries it where that
   # isn't the asker, and the journal says who asked each show passed on
-  # and, paced by its code, each refused. The page's examples of a show
-  # are asked too, each with the windows it says are open and at the
-  # time it says.
+  # and, paced by its kind, each refused. A window that says it let a
+  # show go is passed over as one that ended is, one that took it and
+  # hung up is the only one tried, an address past the most letters a
+  # window takes is refused, and a show past as many as are passed on
+  # at once is refused at once. Started carrying a session's name, it
+  # says so to the journal. The page's examples of a show are asked
+  # too, each with the windows it says are open and at the time it
+  # says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # The daemon and an ostiole, each the program that is installed and
   # neither stood in for: the daemon is handed its socket as its unit
@@ -58,10 +63,13 @@ onLinux {
   # session's command does, carrying each name one carries, so an asker
   # that kept one or a daemon whose starter stayed is refused its show
   # on a builder as under a session, and a show its own process asks is
-  # held to be refused. Its output is how long each took in
-  # milliseconds on the builder that ran it and how busy that was, for a
-  # person to read as a baseline: the check holds no step to a time,
-  # since a builder is as loaded as its neighbours make it.
+  # held to be refused. Twenty more shows follow, each let draw its
+  # whole screen. Its output is how long each step took in milliseconds
+  # on the builder that ran it and how busy that was, for a person to
+  # read as a baseline, and one time is held: the quickest show's
+  # screen is drawn within fifty milliseconds of its ask, stretched by
+  # how busy the builder is, since any one show may wait its turn
+  # behind a builder's neighbours and the quickest is the programs' own.
   ostioles-shows-a-cell-in-an-ostiole-that-runs =
     pkgs.runCommand "ostioles-shows-a-cell-in-an-ostiole-that-runs"
       {
