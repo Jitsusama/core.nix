@@ -4,6 +4,8 @@
 # machine, the next is asked only once the one before is read on the
 # landing machine alone and its arrival's file says it came whole, a
 # carry not read back so stops the run at 1 with nothing more asked,
+# a session that says it refused its carry, or a carry the node
+# refuses for a turn it keeps, stops the run short at 75,
 # each is judged again from a list read just before its asking, and no
 # run asks a session a third time inside an hour. Whom it asks and
 # where it lands them is held in empties-a-machine-asks.sh.
@@ -160,6 +162,161 @@ ordered "share Q-ONE carry Q-ONE" "a carry not read back"
 waits=$(wc -l <"$WORK/sleeps")
 ((waits == 4)) || fail "a carry not read back: it waited $waits times five seconds, not four"
 says "left: skiff (Q-ONE): asked at" "a carry not read back"
+
+# What skiff says of its own carry, as its harness lays it in its
+# presence: STATE of a carry to MACHINE, and whatever MORE lays over
+# that.
+carry_said() {
+	jq -nc --arg state "$1" --arg to "${2:-osprey}" --argjson more "${3:-{\}}" '
+		{presence: {carry: ({to: $to, at: "2026-01-02T03:04:05.000Z", state: $state,
+			since: "2026-01-02T03:04:06.000Z"} * $more)}}'
+}
+
+# During the wait a mark counts, the first unless said, the list lays
+# LAYS over skiff.
+during_wait() {
+	later skiff "$1" >"$WORK/lays"
+	cat >"$WORK/laying" <<'EOF'
+jq -c -f "$WORK/lays" "$WORK/sessions" >"$WORK/sessions.next"
+mv "$WORK/sessions.next" "$WORK/sessions"
+EOF
+	if [[ "${2:-first}" == first ]]; then
+		mv "$WORK/laying" "$WORK/on-sleep"
+	else
+		cat >"$WORK/on-sleep" <<'EOF'
+mv "$WORK/laying" "$WORK/on-sleep"
+EOF
+	fi
+}
+
+# During the first wait skiff says STATE of a carry to MACHINE, with
+# MORE laid over that, in a list that holds skiff alone, and the run
+# is asked for every session.
+says_then() {
+	local lays
+	fresh
+	listing "$one"
+	touch "$WORK/carry-lost.Q-ONE"
+	lays=$(carry_said "$@")
+	during_wait "$lays"
+	run --all --within 20
+}
+clock='[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+
+# A session that says it refused the carry asked of it is passed over
+# at the look that reads it, with its own why, and the run stops short
+# at 75: the node keeps the turn of the two machines for that carry,
+# so the session after it is given nothing and asked nothing, and is
+# said left.
+fresh
+listing "$one" "$other"
+touch "$WORK/carry-lost.Q-ONE"
+said=$(carry_said refused osprey '{"why": "it holds a tree with work not pushed"}')
+during_wait "$said"
+run --all --within 20
+ends 75 "a session that refused"
+closes "passes over skiff: it refused its carry to osprey, and nothing moved: it holds a tree \
+with work not pushed" "a session that refused"
+ordered "share Q-ONE carry Q-ONE" "a session that refused"
+waits=$(wc -l <"$WORK/sleeps")
+((waits == 1)) || fail "a session that refused: it waited $waits times, not once"
+grep -qE "stops asking: the node keeps the turn of kestrel and osprey for that carry until \
+about $clock, so no other is asked between them\$" "$WORK/out" ||
+	fail "a session that refused: it never said until when the turn is kept"
+# An hour after the asking, which was within these five seconds.
+hour=$(date -u -d '+3595 seconds' +%H)
+or=$(date -u -d '+3600 seconds' +%H)
+grep -qE "for that carry until about ($hour|$or):" "$WORK/out" ||
+	fail "a session that refused: the turn isn't said kept an hour from the asking"
+closes "left: skiff (Q-ONE): it refused its carry to osprey, and nothing moved: it holds a \
+tree with work not pushed" "a session that refused"
+closes "left: tern (Q-TWO): not asked, the node keeps the turn of kestrel and osprey" \
+	"a session that refused"
+grep -qE "stopped short for a turn the node keeps: ask again after about $clock\$" \
+	"$WORK/out" ||
+	fail "a session that refused: its end never said it stopped short"
+closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
+	"a session that refused"
+
+# It is heard at whichever look reads it, not the first alone.
+fresh
+listing "$one"
+touch "$WORK/carry-lost.Q-ONE"
+during_wait "$said" second
+run --all --within 20
+ends 75 "a session that refused at the second look"
+waits=$(wc -l <"$WORK/sleeps")
+((waits == 2)) || fail "a session that refused at the second look: it waited $waits times"
+
+# One that says no why is said to say no more; a why reaches no
+# terminal with an escape in it, and 400 characters of it at the most.
+says_then refused
+ends 75 "a refusal with no why"
+closes "passes over skiff: it refused its carry to osprey, and nothing moved: it says no more" \
+	"a refusal with no why"
+says_then refused osprey '{"why": "a\u001b[2Jb\nc"}'
+closes "and nothing moved: a [2Jb c" "a refusal with an escape in it"
+long=$(printf 'w%.0s' {1..401})
+says_then refused osprey "{\"why\": \"$long\"}"
+closes "and nothing moved: ${long:0:400}" "a long refusal"
+
+# The landing machine is the one named, in whatever case.
+says_then refused OSPREY
+ends 75 "a refusal naming the machine in capitals"
+
+# What a session says of a carry is not this carry's refusal where it
+# names another machine, says another state, is no object, or stood
+# so before the asking, which is an earlier carry's word: the run
+# waits out its bound and stops at 1 as for any carry not read back.
+# CASE, what the list lays over skiff during the first wait, what
+# skiff said from the start, and what the line of the bound ends on.
+waited_out() {
+	local skiff
+	fresh
+	skiff=$(session skiff kestrel Q-ONE "${3:-{\}}")
+	listing "$skiff" "$other"
+	touch "$WORK/carry-lost.Q-ONE"
+	during_wait "$2"
+	run --all --within 10
+	ends 1 "$1"
+	closes "${4:-the list has it on kestrel}" "$1"
+	ordered "share Q-ONE carry Q-ONE" "$1"
+	waits=$(wc -l <"$WORK/sleeps")
+	((waits == 2)) || fail "$1: it waited $waits times five seconds, not twice"
+}
+lays=$(carry_said refused heron)
+waited_out "a refusal of a carry to another machine" "$lays"
+lays=$(carry_said ended)
+waited_out "a carry said in a state unknown" "$lays"
+waited_out "a carry said in a word" '{"presence": {"carry": "refused"}}'
+waited_out "a carry said in a list" '{"presence": {"carry": ["refused"]}}'
+waited_out "a refusal that stood before the asking" "$said" "$said"
+
+# A refusal that stood before the asking and is said anew, of a later
+# order, is this carry's.
+fresh
+skiff=$(session skiff kestrel Q-ONE "$said")
+listing "$skiff"
+touch "$WORK/carry-lost.Q-ONE"
+lays=$(carry_said refused osprey '{"at": "2026-01-02T04:04:05.000Z"}')
+during_wait "$lays"
+run --all --within 20
+ends 75 "a refusal said anew"
+
+# At its bound the run says what the session says of its carry, where
+# it says it waits to begin or that it is under way, and since when.
+lays=$(carry_said waiting)
+waited_out "a carry said to wait" "$lays" '{}' \
+	"the list has it on kestrel; it says it waits to carry since 2026-01-02T03:04:06.000Z"
+lays=$(carry_said carrying)
+waited_out "a carry said under way" "$lays" '{}' \
+	"the list has it on kestrel; it says its carry is under way since 2026-01-02T03:04:06.000Z"
+lays=$(carry_said carrying osprey '{"since": "a\u001b[2Jb"}')
+waited_out "a carry under way since a word with an escape" "$lays" '{}' \
+	"the list has it on kestrel; it says its carry is under way since a [2Jb"
+lays=$(carry_said carrying osprey '{"since": null}')
+waited_out "a carry under way that says no since" "$lays" '{}' \
+	"the list has it on kestrel; it says its carry is under way"
 
 # One read back whose arrival's file says it didn't come whole, is
 # older than the asking, isn't there or holds no record stops the run
@@ -363,6 +520,32 @@ says "passes over skiff: its carry was refused, and nothing moved: its session h
 ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "a carry refused"
 closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
 	"a carry refused"
+
+# A carry the node refuses because it keeps the turn of the two
+# machines for another stops the run short at 75 as well: the session
+# after it is given nothing and asked nothing, and is said left, and
+# one passed over for a reason of its own is still said with it.
+fresh
+gull=$(session gull kestrel Q-THREE '{"state": "busy"}')
+listing "$one" "$other" "$gull"
+kept="Q-OLD holds the turn of kestrel and osprey since 2026-01-02T03:04:05Z, so Q-ONE's \
+carry isn't asked"
+echo "$kept" >"$WORK/carry-refused.Q-ONE"
+run --all
+ends 75 "a turn the node keeps"
+closes "passes over skiff: its carry was refused, and nothing moved: $kept" \
+	"a turn the node keeps"
+closes "stops asking: the node keeps the turn of kestrel and osprey for another carry, so no \
+other is asked between them" "a turn the node keeps"
+ordered "share Q-ONE carry Q-ONE" "a turn the node keeps"
+closes "left: tern (Q-TWO): not asked, the node keeps the turn of kestrel and osprey" \
+	"a turn the node keeps"
+closes "passes over gull: it is in a turn" "a turn the node keeps"
+closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 2" \
+	"a turn the node keeps"
+closes "stopped short for a turn the node keeps: ask again once the node lets it go, an hour \
+at most after it was taken" "a turn the node keeps"
+[[ ! -s "$WORK/sleeps" ]] || fail "a turn the node keeps: it waited"
 
 # What a refusal says reaches no terminal with an escape in it.
 fresh
