@@ -244,34 +244,52 @@ mod tests {
     }
 
     /// A node that isn't answering is no reason to keep a caller
-    /// waiting: its line is said while the node is asked again.
+    /// waiting: each line is said while the node is asked again,
+    /// those asked before a pause and one asked in it.
     #[test]
     fn a_line_asked_while_its_node_is_silent_is_said_before_the_node_answers() {
         let (tell, told) = mpsc::channel();
-        let (asked, answered) = line("the session you reopened ended at once", Instant::now());
-        tell.send(Told::Outside(asked)).expect("it's heard");
-        let by_then = RefCell::new(Vec::new());
+        let now = Instant::now();
+        let (asked, answered) = line("the session you reopened ended at once", now);
+        let (next, then) = line("and so did the next", now);
+        let (later, after) = line("one asked in the pause", now);
+        for asked in [asked, next] {
+            tell.send(Told::Outside(asked)).expect("it's heard");
+        }
+        let said = RefCell::new(Vec::new());
+        let says = |words: &str| said.borrow_mut().push(words.to_owned());
+        let (later, by_then) = (RefCell::new(Some(later)), RefCell::new(Vec::new()));
+        let pause = || {
+            by_then.borrow_mut().push(said.borrow().len());
+            let later = later.borrow_mut().take().map(Told::Outside);
+            drop(later.map(|later| tell.send(later)));
+        };
         let watched = || {
-            by_then.borrow_mut().push(answered.try_recv());
-            if by_then.borrow().len() < 2 {
+            if later.borrow().is_some() {
                 return Err(Failure::new(Exit::Unavailable, "the node isn't answering"));
             }
+            by_then.borrow_mut().push(said.borrow().len());
             let mut node = Held::default();
             let gate = cell("GATE01", "π - Gate on a Room - core.nix");
             drop(node.took(&json!({"records": [gate]})));
             Ok(node)
         };
-        let said = RefCell::new(Vec::new());
-        let says = |words: &str| said.borrow_mut().push(words.to_owned());
         let named = (true, Some("GATE01"));
-        let ended = held(named, watched, &told, says, || {}, untold(), |_| {});
+        let ended = held(named, watched, &told, says, pause, untold(), |_| {});
         assert!(ended.is_ok(), "its cell came and the wait went on");
         let silent = "the node isn't answering yet: waiting for it · Ctrl+C leaves";
-        let marked = "said from outside · the session you reopened ended at once";
-        assert_eq!(*said.borrow(), [silent, marked], "what the wait said");
-        let unsaid = Err(TryRecvError::Empty);
-        let at_each = [unsaid, Ok(Ok(()))];
-        assert_eq!(*by_then.borrow(), at_each, "its caller at each ask");
+        let lines = [
+            "said from outside · the session you reopened ended at once",
+            "said from outside · and so did the next",
+            "said from outside · one asked in the pause",
+        ];
+        let whole = [silent, lines[0], lines[1], lines[2]];
+        assert_eq!(*said.borrow(), whole, "what the wait said");
+        // Two were said by the pause, and the third by the next ask.
+        assert_eq!(*by_then.borrow(), [3, 4], "how much was said by then");
+        for told in [answered, then, after] {
+            assert_eq!(told.try_recv(), Ok(Ok(())), "what a caller was told");
+        }
     }
 
     /// A line is the wait's own thread's while the wait lasts and
