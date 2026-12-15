@@ -24,26 +24,32 @@ use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
 use serde_json::Value;
 
-/// The longest a pair of machines' turn is held for a carry asked
-/// between them whose session is seen neither where it went nor
-/// again where it left, and doesn't say it refused it.
+/// The longest a turn is held for a carry asked between a pair of
+/// machines whose session is seen neither where it went nor again
+/// where it left, and doesn't say it refused it.
 const TURN_HELD: Duration = Duration::from_secs(60 * 60);
+
+/// The most turns a pair of machines holds at once, each a quest's
+/// own: the fifth quest's carry between them is refused until one
+/// goes.
+const TURNS_A_PAIR: usize = 4;
 
 /// What an answer and the log say of a seat a window here is joined
 /// to: its asker chooses, since this node refuses nothing for it.
 const JOINED: &str = "a window is joined to it";
 
-/// The carries programs here asked between pairs of rooms that may
-/// be under way yet, a pair's one at a time: held in memory, so a
-/// node started again holds none.
+/// The carries programs here asked between pairs of machines that
+/// may be under way yet, a quest's one at a time and a pair's
+/// [`TURNS_A_PAIR`] at the most, the oldest first: held in memory,
+/// so a node started again holds none.
 #[derive(Default)]
 pub(super) struct Turns {
-    held: Mutex<HashMap<(String, String), Turn>>,
+    held: Mutex<HashMap<(String, String), Vec<Turn>>>,
 }
 
-/// One pair's turn: the quest whose carry holds it, since when as
-/// the wall clock said it and as this process counts time, and
-/// which taking of the turn it is.
+/// One quest's turn of a pair: the quest whose carry holds it, since
+/// when as the wall clock said it and as this process counts time,
+/// and which taking of a turn it is.
 struct Turn {
     quest: String,
     since: jiff::Timestamp,
@@ -59,44 +65,62 @@ impl Turns {
         (first.to_owned(), second.to_owned())
     }
 
-    /// Takes `pair`'s turn for a carry of `quest` asked now,
-    /// answering which taking it is.
+    /// Takes a turn of `pair` for a carry of `quest` asked now,
+    /// answering which taking it is. A turn held past [`TURN_HELD`],
+    /// as this process counts time, is held no more.
     ///
     /// # Errors
     ///
-    /// Where a carry asked within [`TURN_HELD`], as this process
-    /// counts time, holds it, saying which quest's and since when.
+    /// Where a carry of `quest` holds a turn of the pair already,
+    /// saying since when; and where [`TURNS_A_PAIR`] other quests'
+    /// do, saying which holds the oldest and since when. Both open
+    /// with the quest that holds the turn, so an asker can tell its
+    /// own carry under way from a pair that holds its most.
     fn take(&self, pair: &(String, String), quest: &str) -> Result<u64, String> {
         static TAKINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(turn) = held.get(pair)
-            && turn.began.elapsed() < TURN_HELD
-        {
-            return Err(format!(
-                "{} holds the turn of {} and {} since {}, an hour at most: ask again once \
-                 its carry ends or the hour has gone",
+        let turns = held.entry(pair.clone()).or_default();
+        turns.retain(|turn| turn.began.elapsed() < TURN_HELD);
+        let holds = |turn: &Turn| {
+            format!(
+                "{} holds the turn of {} and {} since {}",
                 turn.quest.escape_debug(),
                 pair.0,
                 pair.1,
                 turn.since
+            )
+        };
+        if let Some(own) = turns.iter().find(|turn| turn.quest == quest) {
+            return Err(format!(
+                "{}, an hour at most: ask again once its carry ends or the hour has gone",
+                holds(own)
+            ));
+        }
+        if let Some(oldest) = turns.first().filter(|_| turns.len() >= TURNS_A_PAIR) {
+            return Err(format!(
+                "{}, the oldest of {TURNS_A_PAIR}, a pair's most: ask again once one carry \
+                 ends or its hour has gone",
+                holds(oldest)
             ));
         }
         let taking = TAKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let turn = Turn {
+        turns.push(Turn {
             quest: quest.to_owned(),
             since: jiff::Timestamp::now(),
             began: tokio::time::Instant::now(),
             taking,
-        };
-        held.insert(pair.clone(), turn);
+        });
         Ok(taking)
     }
 
-    /// Lets `pair`'s turn go where `taking` still holds it.
+    /// Lets the turn of `pair` go that `taking` still holds.
     fn let_go(&self, pair: &(String, String), taking: u64) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if held.get(pair).is_some_and(|turn| turn.taking == taking) {
-            held.remove(pair);
+        if let Some(turns) = held.get_mut(pair) {
+            turns.retain(|turn| turn.taking != taking);
+            if turns.is_empty() {
+                held.remove(pair);
+            }
         }
     }
 }
@@ -165,9 +189,10 @@ impl<S: Store> Shared<S> {
     /// give: a program's word moves a seat only among rooms made for
     /// agents, and never to or from the machine it runs on.
     ///
-    /// A pair of machines carries one session at a time
-    /// ([`Turns::take`]), and the turn is taken before anything is
-    /// waited for: an ask it refuses is said in the log, once for
+    /// A quest is carried one session at a time between a pair of
+    /// machines, and the pair carries [`TURNS_A_PAIR`] quests' at
+    /// once ([`Turns::take`]): the turn is taken before anything is
+    /// waited for, and an ask it refuses is said in the log, once for
     /// the same words. It goes at once where nothing may be under
     /// way ([`Self::ask_its_machine`]), and otherwise once this node
     /// sees the session where it went or again where it left, or the
@@ -396,7 +421,7 @@ impl<S: Store> Shared<S> {
         ))
     }
 
-    /// Lets `pair`'s turn go, where `taking` still holds it, once
+    /// Lets the turn of `pair` go that `taking` still holds, once
     /// this node sees a session of `quest` living on `to`, or living
     /// on `from` after it saw none of the quest there but ended
     /// ones, or living on `from` and saying it refused a carry to
