@@ -20,12 +20,14 @@ use crate::within;
 
 mod attended;
 mod booted;
+mod built_from;
 mod hardware;
 mod keeps_unattended;
 mod kit;
 mod stopped;
 pub use attended::Attended;
 pub use booted::Booted;
+pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
@@ -654,6 +656,16 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// The commit its system was built from and since when, as the
+    /// system's own files say them ([`BuiltFrom`]). None where they
+    /// name no commit, from a node too old to say, and where the
+    /// word names no commit whole.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "built_from::heard"
+    )]
+    pub built_from: Option<BuiltFrom>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -752,6 +764,8 @@ pub struct Sources {
     /// stand-in, below which a ceiling names the groups its disk pressure
     /// is read from.
     pub cgroups: PathBuf,
+    /// Its system's files of what it was built from.
+    pub system: SystemFiles,
     /// Whether how busy its processors are is counted from what its system
     /// says. Unlike its other facts the count moves with the work beside
     /// it, so a machine measured to stand in for another leaves it unsaid.
@@ -782,6 +796,7 @@ impl Sources {
             taken: crate::take::kept_in(&place::state()),
             procs: "/proc".into(),
             cgroups: "/sys/fs/cgroup".into(),
+            system: SystemFiles::here(),
             busy: true,
         }
     }
@@ -855,6 +870,7 @@ impl Sources {
             taken: "/nowhere".into(),
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
+            system: SystemFiles::nowhere(),
             busy: false,
         }
     }
@@ -1439,6 +1455,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        built_from: BuiltFrom::read(&sources.system),
     }
 }
 
@@ -3408,6 +3425,7 @@ mod tests {
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                system: SystemFiles::nowhere(),
                 busy: true,
             },
         );
@@ -4538,6 +4556,7 @@ mod tests {
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                system: SystemFiles::nowhere(),
                 busy: false,
             },
         );
@@ -4574,6 +4593,7 @@ mod tests {
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            system: SystemFiles::nowhere(),
             busy: false,
         };
         // A charge no machine running these tests reads of itself.
@@ -5024,6 +5044,7 @@ mod tests {
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            system: SystemFiles::nowhere(),
             busy: false,
         };
         assert_eq!(
@@ -5090,6 +5111,7 @@ mod tests {
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            system: SystemFiles::nowhere(),
             busy: false,
         };
         let agents = measure_in("skiff", "work", &sources)

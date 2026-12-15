@@ -9,6 +9,9 @@ What `../facts.rs` keeps apart from itself for its length:
 - `booted.rs`: when a machine booted and what its network has
   carried since, as its kernel says them and as another machine's
   node reads them.
+- `built_from.rs`: the commit a machine's system was built from and
+  since when, as the system's two files say them and as another
+  machine's node reads them.
 - `hardware.rs`: what a machine is made of beyond its processor: its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
