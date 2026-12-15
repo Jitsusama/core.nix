@@ -19,9 +19,10 @@ mod hung_up;
 // What a refusal of the daemon's own says back of the ask.
 mod said_back;
 
-/// What a window standing in does with an ask.
+/// What a window standing in does with an ask, a line's to say as
+/// much as a show's (../say/tests.rs).
 #[derive(Clone)]
-enum Does {
+pub(crate) enum Does {
     /// Answers this, under the ask's id.
     Says(Value),
     /// Hangs up with no answer, and listens on.
@@ -46,7 +47,7 @@ enum Does {
 
 /// A folder of windows' sockets, a case's own: the name is this
 /// file's, so no case of another's in the same process shares it.
-fn sockets(case: &str) -> PathBuf {
+pub(crate) fn sockets(case: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("ostioles-p-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("the windows' folder is made");
@@ -64,10 +65,10 @@ fn connected_to(listener: &UnixListener) {
 }
 
 /// A window standing in at the socket of `process` in `sockets`,
-/// which `does` this with each show; what it's asked to show is heard
-/// on what this answers. It answers a hello, as any window that runs
-/// does.
-fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
+/// which `does` this with each ask but a hello; what it's asked is
+/// heard on what this answers. It answers a hello, as any window that
+/// runs does.
+pub(crate) fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
     let socket = sockets.join(process.to_string());
     let listener = UnixListener::bind(&socket).expect("its socket is made");
     let (tells, asked_of_it) = mpsc::channel();
@@ -227,11 +228,11 @@ fn ended_in(
 
 /// How long a case waits on a show that is to be answered at once,
 /// however busy the host is; only a case that fails waits it out.
-const PATIENCE: Duration = Duration::from_secs(10);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a show answers on a thread of its own, or none where it
 /// hasn't within a case's patience.
-fn answered(show: impl FnOnce() -> Value + Send + 'static) -> Option<Value> {
+pub(crate) fn answered(show: impl FnOnce() -> Value + Send + 'static) -> Option<Value> {
     let (says, said) = mpsc::channel();
     thread::spawn(move || {
         // A case that gave it up hears no answer.
