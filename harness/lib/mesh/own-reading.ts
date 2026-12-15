@@ -134,32 +134,38 @@ function askerSaid(asker: Asker): string {
 	return `This quest's record ${names}.`;
 }
 
+/**
+ * What the quest named and left open, as the second sentence says it:
+ * the four things counted (open-on-quest.ts), named, and whose they
+ * are. A session on
+ * no quest has no plan and no record, so its sentence claims neither.
+ */
+function openSaid(reading: OwnReading): string {
+	const counted =
+		reading.asker.by === "no-quest"
+			? "Open things counted with no quest"
+			: "This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person";
+	return `${counted}: ${whole(reading.open)}.`;
+}
+
 /** The landings the record holds, a kind named only where it counts one. */
 function landingsSaid(reading: OwnReading): string {
 	const { reached, mergedOnly, unknown, all } = landedOf(reading);
 	const since = reading.mission ? " since the mission was stated" : "";
+	const held =
+		reading.asker.by === "no-quest"
+			? "Landings counted with no quest"
+			: `Landings this quest's record holds${since}`;
 	const kinds = [
 		reached > 0 && `reached: ${reached}`,
 		mergedOnly > 0 && `merged and not reached: ${mergedOnly}`,
 		unknown > 0 && `not known as reached: ${unknown}`,
 	].filter((kind) => kind !== false);
-	return `${[`Landings this quest's record holds${since}: ${all}`, ...kinds].join("; ")}.`;
+	return `${[`${held}: ${all}`, ...kinds].join("; ")}.`;
 }
 
-const MONTHS = [
-	"Jan",
-	"Feb",
-	"Mar",
-	"Apr",
-	"May",
-	"Jun",
-	"Jul",
-	"Aug",
-	"Sep",
-	"Oct",
-	"Nov",
-	"Dec",
-] as const;
+/** The months as a day is said with one, January first. */
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
 /** A time's UTC day, as «13 Dec». */
 function dayOf(at: number): string {
@@ -213,7 +219,7 @@ export function ownReadingSaid(
 	const lines = (named: boolean, waits: boolean) =>
 		[
 			automatedHeader(REASON),
-			`${askerSaid(reading.asker)} Named here and open: ${whole(reading.open)}.`,
+			`${askerSaid(reading.asker)} ${openSaid(reading)}`,
 			landingsSaid(reading),
 			missionSaid(reading.mission),
 			questionsSaid(reading, named),
@@ -262,7 +268,14 @@ const COUNTED = [
 	"unanswered",
 ] as const;
 
-/** The line a `reading` said to `said.session` at `said.at` is kept as. */
+/** The latest and earliest time a date holds, in milliseconds. */
+const MOST_TIME = 8.64e15;
+
+/**
+ * The line a `reading` said to `said.session` at `said.at` is kept as,
+ * or no line where `said.at` is a time no date holds, since a line
+ * with no time can be put in no day's file and ordered after none.
+ */
 export function readingLine(
 	reading: OwnReading,
 	said: {
@@ -272,7 +285,10 @@ export function readingLine(
 		readonly at: number;
 		readonly when: ReadingLine["when"];
 	},
-): ReadingLine {
+): ReadingLine | undefined {
+	if (!Number.isFinite(said.at) || Math.abs(said.at) > MOST_TIME) {
+		return undefined;
+	}
 	const { reached, all } = landedOf(reading);
 	const delivered = all > 0 && reached === all;
 	return {
@@ -291,6 +307,79 @@ export function readingLine(
 				? "stated"
 				: "unstated",
 		unanswered: reading.unanswered.length,
+	};
+}
+
+/** A time as a line keeps it: UTC, with its seconds and a «Z». */
+const KEPT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+/** The keys of a line that hold a count. */
+const COUNTS = [
+	"undelivered",
+	"open",
+	"landings",
+	"reached",
+	"merged_only",
+	"unanswered",
+] as const;
+
+/** A count as a line keeps one: a whole number, nought or more. */
+const isCount = (value: unknown): value is number =>
+	typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** A name as a line keeps one: a string that says something. */
+const isName = (value: unknown): value is string =>
+	typeof value === "string" && value !== "";
+
+/**
+ * The line `kept` holds, as a session's log or a day's file gave it
+ * back, with its own keys and no other: nothing where any key is
+ * missing or holds what a line never does, so a torn or foreign
+ * record is read as no reading at all.
+ */
+export function readingLineFrom(kept: unknown): ReadingLine | undefined {
+	if (typeof kept !== "object" || kept === null || Array.isArray(kept)) {
+		return undefined;
+	}
+	const read = (key: string): unknown => Reflect.get(kept, key);
+	const session = read("session");
+	const cell = read("cell");
+	const at = read("at");
+	const when = read("when");
+	const mission = read("mission");
+	const [undelivered, open, landings, reached, mergedOnly, unanswered] =
+		COUNTS.map(read);
+	if (read("kind") !== "reading" || !isName(session) || !isName(cell)) {
+		return undefined;
+	}
+	if (!isName(at) || !KEPT_TIME.test(at) || Number.isNaN(Date.parse(at))) {
+		return undefined;
+	}
+	if (when !== "landing" && when !== "idle") return undefined;
+	if (mission !== "stated" && mission !== "unstated") return undefined;
+	if (
+		!isCount(undelivered) ||
+		!isCount(open) ||
+		!isCount(landings) ||
+		!isCount(reached) ||
+		!isCount(mergedOnly) ||
+		!isCount(unanswered)
+	) {
+		return undefined;
+	}
+	return {
+		kind: "reading",
+		session,
+		cell,
+		at,
+		when,
+		undelivered,
+		open,
+		landings,
+		reached,
+		merged_only: mergedOnly,
+		mission,
+		unanswered,
 	};
 }
 
