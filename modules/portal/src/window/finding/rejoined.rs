@@ -228,6 +228,13 @@ impl Rejoins {
         matches!(&self.waited, Some(waited) if waited.lost && waited.address == address)
     }
 
+    /// Whether a wait he didn't ask for stands for the cell at
+    /// `address`, and then whether it is for a join lost.
+    fn waits_unasked(&self, address: &str) -> Option<bool> {
+        let its = |waited: &&Waited| !waited.asked && waited.address == address;
+        Some(self.waited.as_ref().filter(its)?.lost)
+    }
+
     /// Notes that he said to close `cells`, whose joins then end by
     /// his own word.
     pub(super) fn closes(&mut self, cells: &[Cell]) {
@@ -324,19 +331,9 @@ impl<Out: Write> Window<Out> {
             }
             return ended;
         }
-        let name = cut(&self.cell.name, NAMED);
-        let (says, waits) = if lost {
-            let says = format!("the join to {name} ended");
-            (says, "joining it again".to_owned())
-        } else {
-            let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
-            (format!("{name} ended"), waits)
-        };
-        let alone = !lost && self.other_buffer().is_none();
-        let closes = alone.then(|| self.closed_by());
-        let parts = [Some(says.as_str()), Some(waits.as_str()), closes.as_deref()];
-        self.notes(&parts.into_iter().flatten().collect::<Vec<_>>());
-        let how = format!("{end}: {waits}");
+        let said = self.says_it_waits(lost);
+        self.notes(&said.iter().map(String::as_str).collect::<Vec<_>>());
+        let how = format!("{end}: {}", said[1]);
         self.journal.rejoined(&self.cell, &how);
         self.rejoins.waited = Some(Waited {
             address,
@@ -352,17 +349,41 @@ impl<Out: Write> Window<Out> {
         None
     }
 
-    /// Whether no join runs under the cell shown: its session ended
-    /// under this window, which rests on it, and no join made again
-    /// for it runs.
+    /// What the line says of a wait for the session shown, or for
+    /// its join where that was `lost`: what ended, what is waited
+    /// for and, of a lone window's session, how the window closes.
+    fn says_it_waits(&self, lost: bool) -> Vec<String> {
+        let name = cut(&self.cell.name, NAMED);
+        if lost {
+            let says = format!("the join to {name} ended");
+            return vec![says, "joining it again".to_owned()];
+        }
+        let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
+        let closes = self.other_buffer().is_none().then(|| self.closed_by());
+        let parts = [Some(format!("{name} ended")), Some(waits), closes];
+        parts.into_iter().flatten().collect()
+    }
+
+    /// Whether no join runs under the cell shown: it is waited for
+    /// with no join made again running, or its session ended under
+    /// this window, which rests on it.
     pub(in crate::window) fn joins_nothing(&self) -> bool {
-        let again = matches!(&self.rejoins.waited, Some(waited) if waited.joined);
-        self.rests_on_an_end() && !again
+        match &self.rejoins.waited {
+            Some(waited) if waited.address == self.cell.address => !waited.joined,
+            _ => self.rests_on_an_end(),
+        }
     }
 
     /// Says that what he typed to a session that ended was sent
-    /// nowhere, and how it is asked for again, or that it is being.
+    /// nowhere, and how it is asked for again, or that it is being;
+    /// and of one waited for unasked, what the line says of its wait.
     pub(in crate::window) fn says_it_ended(&mut self) {
+        if let Some(lost) = self.rejoins.waits_unasked(&self.cell.address) {
+            let mut said = self.says_it_waits(lost);
+            said.insert(0, "nothing sent".to_owned());
+            self.modes.note = Some(said);
+            return;
+        }
         let ended = format!("{} ended", cut(&self.cell.name, NAMED));
         let number = self.buffers.number(&self.cell.address);
         let again = match &self.rejoins.waited {
