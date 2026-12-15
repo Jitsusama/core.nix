@@ -286,7 +286,7 @@ mod tests {
     use std::io;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     // Which lookups say a folder is gone and which that it couldn't be
     // looked up is the whole of what keeps a disk watched: gone, it
@@ -429,8 +429,10 @@ mod tests {
     fn a_disk_first_watched_asks_its_image_and_where_its_links_lead_through_the_door() {
         let watched = |linked: bool| {
             let home = tempfile::tempdir().unwrap();
-            let (scratch, led) = (home.path().join("scratch"), home.path().join("led"));
-            let mut guard = crate::daemon::tests::watching(home.path());
+            // A temp folder may itself be reached through a link.
+            let root = fs::canonicalize(home.path()).unwrap();
+            let (scratch, led) = (root.join("scratch"), root.join("led"));
+            let mut guard = crate::daemon::tests::watching(&root);
             if linked {
                 fs::create_dir(&led).unwrap();
                 fs::remove_dir(&scratch).unwrap();
@@ -439,7 +441,13 @@ mod tests {
             let real = fs::canonicalize(&scratch).unwrap();
             let image = PathBuf::from("/images/builds.img");
             let (file, lies) = (image.clone(), image.clone());
-            guard.image_with(Arc::new(move |_| Some(file.clone())));
+            let (imaged, beaten) = (Arc::new(Mutex::new(Vec::new())), Arc::clone(&guard.beaten));
+            let of = Arc::clone(&imaged);
+            guard.image_with(Arc::new(move |folder| {
+                let held = beaten.lock().unwrap().waits();
+                of.lock().unwrap().push((folder.to_owned(), held));
+                Some(file.clone())
+            }));
             let looks =
                 looks_answered(&mut guard, move |path| Ok(if path == lies { 8 } else { 7 }));
             guard.watch(&crate::daemon::put_off::tests::at(0.0));
@@ -451,20 +459,23 @@ mod tests {
                 .get(&7)
                 .map(|disk| (disk.path.clone(), disk.backing));
             let asked = (times(&scratch), times(&image), times(&real));
-            (disk, unheld, asked, scratch == real)
+            let imaged = *imaged.lock().unwrap() == [(scratch.clone(), true)];
+            (disk, unheld, asked, (imaged, scratch == real))
         };
         let root = Some((PathBuf::from("/"), Some(8)));
         assert_eq!(
             [watched(true), watched(false)],
             [
-                (root.clone(), 0, (1, 1, 1), false),
-                (root, 0, (1, 1, 1), true)
+                (root.clone(), 0, (1, 1, 1), (true, false)),
+                (root, 0, (1, 1, 1), (true, true))
             ],
             "a disk first watched through a linked folder, every look answered as on \
              it but its image's, wasn't named by the root and backed by the image's \
              disk; or a look was made with the step held as out by nothing; or its \
              folder, its image and the place its links lead to weren't each asked \
-             once; or through a folder with no link, the folder was asked twice"
+             once; or which image it lives in wasn't asked once, of the folder, with \
+             the step held as out; or through a folder with no link, the folder was \
+             asked twice"
         );
     }
 

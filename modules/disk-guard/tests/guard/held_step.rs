@@ -508,8 +508,14 @@ fn an_image_and_where_links_lead_are_said_by_name_and_for_what_failing_leaves() 
         "an image that couldn't be looked up, or a place a folder's links lead to \
          that couldn't, wasn't said once for what it leaves: {said}"
     );
+    let lookups = said
+        .lines()
+        .filter(|line| line.contains(" lookup "))
+        .count();
     assert!(
-        said_out_and_failed(&of(image), image) && said_out_and_failed(&of(led), led),
+        lookups == 4
+            && said_out_and_failed(&of(image), image)
+            && said_out_and_failed(&of(led), led),
         "an image, or a place a folder's links lead to, found out by two heartbeats \
          and then failing, wasn't warned of once as out and once as having failed \
          its lookup, each by its own name: {said}"

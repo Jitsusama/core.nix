@@ -2847,8 +2847,8 @@ or launchd, and [`home.nix`][2] the account's.
   first watched is mounted, each directory above its folder
   an asking of its own, up to the first on another disk, the
   first that fails, or the root; which image it lives in and
-  where its links lead, one asking of the folder, which no
-  case sees held; the disk that image lies on, asked of the
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the
   image, which a case hands a guard (`Guard::image_with`)
   since none mounts a disk in a file; and the place its
   links lead to, where that isn't the folder itself, asked

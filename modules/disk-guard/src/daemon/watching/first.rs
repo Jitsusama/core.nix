@@ -63,7 +63,7 @@ fn mounted(real: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) 
 /// ends at a name no line says as it is (`crate::sayable`) though
 /// the folder's own can be said: that name is whoever made the
 /// link's to give. A look above that fails ends the walk below
-/// the mount, which is said too.
+/// the mount, which is said too, whichever names the disk.
 pub(super) fn named(
     path: &Path,
     real: io::Result<PathBuf>,
@@ -103,9 +103,12 @@ pub(super) fn named(
         looked
     });
     if crate::sayable(path) && !crate::sayable(&at) {
-        let leads = crate::quoted(&at);
+        let ended = crate::quoted(&at);
+        let failed = failed.take().map(|failed| format!(": {failed}"));
         return by_folder(format!(
-            "its links lead to {leads}, a name no line says as it is"
+            "the walk up from where its links lead ended at {ended}, a name no line says \
+             as it is{}",
+            failed.unwrap_or_default()
         ));
     }
     let line = failed.take().map(|failed| below(&at, failed));
@@ -215,7 +218,11 @@ mod tests {
             answers(look)
         });
         let opens = format!("{}disk-guard: ", crate::WARNING_LEVEL);
-        let line = line.map(|line| line.strip_prefix(&opens).unwrap_or(&line).to_owned());
+        let past = |line: String| match line.strip_prefix(&opens) {
+            Some(past) => past.to_owned(),
+            None => panic!("{line:?} doesn't open as a warning of the guard's"),
+        };
+        let line = line.map(past);
         (at.to_str().unwrap().to_owned(), line, asked.into_inner())
     }
 
@@ -233,7 +240,10 @@ mod tests {
     // places. And the name is judged where the walk ends: judged
     // where it begins, a folder whose links lead through a name
     // no line says, on a disk mounted above it, lost its mount's
-    // name for its own.
+    // name for its own. A folder whose own name no line says has
+    // no better name to fall back to, so its mount names its disk
+    // whatever the mount's name: fallen back all the same, a
+    // folder with no link was said to have links that lead off.
     #[test]
     fn a_disk_is_named_by_its_mount_walked_up_from_where_its_folders_links_lead() {
         let all = |_: &str| Ok(7);
@@ -243,7 +253,8 @@ mod tests {
                 naming("/data/scratch", Some("/data/scratch"), mount),
                 naming("/home/link", Some("/data/led"), mount),
                 naming("/home/link", Some("/data/o\ndd/led"), mount),
-                naming("/data/o\ndd", Some("/data/o\ndd"), all)
+                naming("/data/o\ndd", Some("/data/o\ndd"), all),
+                naming("/da\nta/x", Some("/da\nta/x"), mount)
             ],
             [
                 read("/data", None, &["/data", "/"]),
@@ -253,13 +264,15 @@ mod tests {
                     None,
                     &["/data/o\ndd/led", "/data/o\ndd", "/data", "/"]
                 ),
-                read("/", None, &["/data", "/"])
+                read("/", None, &["/data", "/"]),
+                read("/da\nta", None, &["/da\nta", "/"])
             ],
             "a disk wasn't named by its mount with nothing said: through a folder with \
              no link, asked again or not walked above; through one whose links lead \
-             onto the disk, that place not asked before the walk; or through one \
-             whose links lead through a name holding a line break, below a mount a \
-             line can say"
+             onto the disk, that place not asked before the walk; through one whose \
+             links lead through a name holding a line break, below a mount a line can \
+             say; or through a folder whose own name holds a line break, whether its \
+             mount's does or not"
         );
     }
 
@@ -297,7 +310,8 @@ mod tests {
                     &["/data/led"]
                 ),
                 by_folder(
-                    "its links lead to \"/da\\nta\", a name no line says as it is",
+                    "the walk up from where its links lead ended at \"/da\\nta\", a name no \
+                     line says as it is",
                     &["/da\nta/led", "/da\nta", "/"]
                 )
             ],
@@ -305,6 +319,48 @@ mod tests {
              more than it needed: where its links couldn't be followed, where the \
              place they lead to couldn't be looked up, where that place lies off the \
              disk, or where the walk ended at a name holding a line break"
+        );
+    }
+
+    // Each name a line of a disk's naming says is another's to
+    // give: the folder's by whoever wrote the settings, and where
+    // its links lead by whoever made them. One holding a line
+    // break is quoted wherever it is said: the folder that names
+    // its disk, the place that isn't on it, the place or the
+    // directory that failed its lookup, and where a walk ended.
+    // Said as it is, any of them wrote a line of its own. A look
+    // that fails before a walk ends at such a name is said with
+    // it, since the name alone doesn't tell why the walk ended
+    // there.
+    #[test]
+    fn each_name_a_line_of_a_disks_naming_says_is_quoted_where_it_holds_a_line_break() {
+        let below = "names its disk, whose mount may lie above it:";
+        let stale = |_: &str| Err(io::Error::other("stale"));
+        let ended = |look: &str| match look {
+            "/" => Err(io::Error::other("stale")),
+            _ => Ok(7),
+        };
+        assert_eq!(
+            [
+                naming("/ho\nme/link", None, stale).1,
+                naming("/home/link", Some("/da\nta/led"), |_| Ok(8)).1,
+                naming("/home/link", Some("/da\nta/led"), stale).1,
+                naming("/home/link", Some("/da\nta/led"), ended).1
+            ]
+            .map(Option::unwrap_or_default),
+            [
+                format!("\"/ho\\nme/link\" {below} its links couldn't be followed: looped"),
+                format!("/home/link {below} its links lead to \"/da\\nta/led\", which isn't on it"),
+                format!("/home/link {below} \"/da\\nta/led\" couldn't be looked up: stale"),
+                format!(
+                    "/home/link {below} the walk up from where its links lead ended at \
+                     \"/da\\nta\", a name no line says as it is: / couldn't be looked up: stale"
+                )
+            ],
+            "a name holding a line break was said as it is, or not at all: a folder \
+             that names its own disk, a place its links lead to that isn't on the \
+             disk or that failed its lookup, or where a walk ended; or a look that \
+             failed before a walk ended at such a name went unsaid"
         );
     }
 
