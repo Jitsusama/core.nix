@@ -108,6 +108,96 @@ fn a_buffer_refused_before_the_session_ended_is_asked_for_anew_as_the_window_tur
     shows_the_cell(&opened, "NEARBY");
 }
 
+/// What a window hears of the cell at `address` from a node that
+/// isn't answering: no word of it, and why none came.
+fn unanswered(opened: &Opened, address: &str) -> Told {
+    let cell = cells::at(&opened.window.held, address).expect("it's held");
+    let silent = Failure::new(Exit::Unavailable, SILENT_AT).because(REFUSED);
+    Told::Reach(Answered::Words(Box::new(cell), Err(silent)))
+}
+
+/// What a node that isn't answering is said by, and why.
+const SILENT: &str = "the node isn't answering";
+const SILENT_AT: &str = "the node isn't answering at /run/node.sock";
+const REFUSED: &str = "Connection refused (os error 111)";
+
+// A node that isn't answering refused no buffer, and is as silent
+// for each one after: a turn that struck them all closed the
+// window with every buffer under a node that was back seconds on.
+#[test]
+fn a_node_that_stops_answering_in_a_turn_strikes_no_buffer_and_is_asked_again() {
+    let mut opened = turning_to_the_gate();
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    assert_eq!(opened.asked(), [""; 0], "it struck a buffer unrefused");
+    let opening = "opening Gate on a Room";
+    let closes = "Esc closes the window";
+    let held = [SILENT, opening, closes, SILENT_AT, REFUSED];
+    notes(&opened, &held);
+    // It is asked for again a second on, and not before.
+    let heard = Instant::now();
+    assert_eq!(woken_at(&mut opened, heard), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked again inside a second");
+    let later = heard + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked again");
+    // One ask at a time: none more while that one is unanswered.
+    let later = later + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked over its own ask");
+    // Still silent, it is held as before and asked once more.
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a node still silent ended the window");
+    notes(&opened, &held);
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), ["join GATE01"], "the gate, a third time");
+    // Once the node answers, the gate opens as the turn meant.
+    opened.hears_joined("GATE01", "echo at the gate; sleep 30");
+    let (_, ended) = opened.until("at the gate");
+    assert_eq!(ended, None, "the gate ended the window as it came");
+    shows_the_cell(&opened, "GATE01");
+}
+
+#[test]
+fn a_buffer_refused_once_its_node_answers_again_is_turned_on_from() {
+    let mut opened = turning_to_the_gate();
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), ["join GATE01"], "the gate, asked again");
+    let refused = refuses(&opened, "GATE01");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a refusal ended the window");
+    assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
+    // The gate is refused now, and held for no longer.
+    let later = later + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "a buffer refused was asked again");
+}
+
+// Outside a turn nothing rides on the open, and he asks again
+// himself: it is said as any failure is and asked no more.
+#[test]
+fn a_node_that_stops_answering_outside_a_turn_is_said_and_asked_no_more() {
+    let mut opened = among_turns();
+    buffered(&mut opened, &["ROOMS1"]);
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    let silent = unanswered(&opened, "ROOMS1");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    let cant = "can't open Rooms Link to Rooms";
+    notes(&opened, &[cant, SILENT_AT, REFUSED]);
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked again with no turn held");
+}
+
 // A join that can't start is no join either: the node answered
 // with words to join by, and nothing here runs them.
 #[test]
