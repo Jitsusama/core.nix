@@ -37,11 +37,20 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // what's further off than FAR it covers at her chase's pace (Runs.PACE), four pixels a
 // frame, its trot's drawings turning by the clock as her gallop's do, slowing over
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
+// His laptop's top is 1,280 of her pixels, where no way is over five seconds at
+// that; his monitor's is 3,840 of them, finer ones, and a window across it would
+// keep him eleven. So past FURTHER it bolts, ten pixels a frame, which is under seven
+// of the laptop's to the eye, quickening over QUICKENS: six seconds from the end of
+// that widest top. Known wrong: its trot's drawings skate at these paces, far from
+// the pile as they are, until the theme draws it a run.
 const NEAR = 12;
 const EASE = 16;
 const FAR = 240;
 const SLOWS = 24;
+const FURTHER = 480;
+const QUICKENS = 42;
 const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
+const BOLTS = 10;
 const TURNS = Math.round(Runs.EACH / TICK);
 
 // The steps of a short trot from `from` to `to`, where its drawing begins along the
@@ -89,19 +98,19 @@ function far(from, to, stops) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
     const close = Math.min(span, NEAR);
-    const eased = Math.min(span - close, EASE);
-    const trotted = Math.min(span - close - eased, FAR - NEAR - EASE);
-    const slowed = Math.min(span - close - eased - trotted, SLOWS);
+    const trotted = Math.max(0, Math.min(span, FAR) - NEAR - EASE);
     const gait = Puppy.trot(trotted / MarginCat.FINE);
-    const fast = gait.ms > 0 ? Math.round((trotted / gait.ms) * TICK) : 1;
-    const slows = (RUNS + STEP) / 2;
-    // A frame's ground at each pace from the pile out, and the ground a drawing
-    // covers at it.
+    const fast = gait.ms > 0 ? Math.max(1, Math.round((trotted / gait.ms) * TICK)) : 1;
+    // Each pace from the pile out: how far from where it stops the pace goes `to`,
+    // a frame's ground at it, and the ground a drawing covers at it.
+    const clocked = frame => ({ frame, drawing: frame * TURNS });
     const paces = [
-        { span: eased, frame: 1, drawing: 2 * STEP },
-        { span: trotted, frame: Math.max(1, fast), drawing: gait.stride * MarginCat.FINE },
-        { span: slowed, frame: slows, drawing: slows * TURNS },
-        { span: span - close - eased - trotted - slowed, frame: RUNS, drawing: RUNS * TURNS }
+        { to: NEAR + EASE, frame: 1, drawing: 2 * STEP },
+        { to: FAR, frame: fast, drawing: gait.stride * MarginCat.FINE },
+        Object.assign({ to: FAR + SLOWS }, clocked((RUNS + STEP) / 2)),
+        Object.assign({ to: FURTHER }, clocked(RUNS)),
+        Object.assign({ to: FURTHER + QUICKENS }, clocked((RUNS + BOLTS) / 2)),
+        Object.assign({ to: span }, clocked(BOLTS))
     ];
     // The ground covered frame by frame from the near end out, each with how many
     // drawings off the near end's it is, whichever way it's then walked. A drawing's
@@ -110,10 +119,13 @@ function far(from, to, stops) {
     const ground = [];
     let drawings = 0;
     let share = 0;
+    let gone = close;
     for (const pace of paces) {
-        for (let done = 0; done < pace.span; done += pace.frame) {
-            const size = Math.min(pace.frame, pace.span - done);
+        const till = Math.min(span, pace.to);
+        while (gone < till) {
+            const size = Math.min(pace.frame, till - gone);
             ground.push({ size, drawings });
+            gone += size;
             share += size / pace.drawing;
             if (share > 1 - 1e-9) {
                 drawings += 1;

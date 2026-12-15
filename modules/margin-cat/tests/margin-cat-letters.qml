@@ -457,14 +457,17 @@ QtObject {
         // the side whose end is nearer, 640 off at the most.
         const ways = [1, -1].map(by => [100, 240, 400, 640].map(ends => Posts.shows(packed,
             want(1, false, { enters: by }), { slowdown: 1, ends, back: 1280 - ends }).steps[0].ms));
-        expect("no way in is over five seconds there: he takes her end only within them",
-            [ways.map(by => by.every(ms => ms <= 5000)), ways[1][1] === ways[0][1],
-                ways[1][3] > ways[0][3]], [[true, true], true, true]);
-        const far = Trots.way(694, 54, { gait: Mail.DRAWN.posts, stops: true, slowdown: 1 });
-        const sizes = far.map((step, at) => (at === 0 ? 694 : far[at - 1].x) - step.x);
-        expect("far off he goes at her chase's pace, and within 240 pixels never over two a frame",
-            [Math.max(...sizes), Math.max(...sizes.filter((size, at) => far[at].x - 54 < 240)),
-                far.every(step => Mail.DRAWN.posts.includes(step.pose))], [4, 2, true]);
+        expect("no way in is over five seconds there, by the pile's end or the one she came by",
+            [ways.map(by => by.every(ms => ms <= 5000)), ways[1][0] > ways[0][0]],
+            [[true, true], true]);
+        // His monitor's widest top, 3,840 of her finer pixels: its nearer end
+        // 1,920 off at the most.
+        const far = Trots.way(1920, 54, { gait: Mail.DRAWN.posts, stops: true, slowdown: 1 });
+        const sizes = far.map((step, at) => (at === 0 ? 1920 : far[at - 1].x) - step.x);
+        const within = off => Math.max(...sizes.filter((size, at) => far[at].x - 54 < off));
+        expect("far off he goes at her chase's pace, further off he bolts: no way there over six",
+            [Math.max(...sizes), within(480), within(240), Trots.lasts(far) <= 6000,
+                far.every(step => Mail.DRAWN.posts.includes(step.pose))], [10, 4, 2, true, true]);
         // A drawing's frames, counted as the paces change under it.
         const each = far.reduce((runs, step, at) => {
             const frames = Math.round(step.ms / Trots.TICK);
