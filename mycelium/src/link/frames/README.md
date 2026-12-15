@@ -12,7 +12,8 @@ to the machine that keeps copies, and what is counted of them.
 - `kinds.rs`: every kind of frame one end sends the other, with what
   it carries. The words a frame carries that have a file of their
   own, such as a hello or a start, stay where they are. Whether a
-  presence says its body alone is read here too.
+  presence says its body alone is read here too. Its tests are
+  in `kinds/`, as that folder's note says.
 - `queued.rs`: the other end's frames taken off the link and yet to
   be heard. How many are looked through and heard ahead, what became
   of those held past their turn, and the taking of the next.
@@ -37,10 +38,10 @@ to the machine that keeps copies, and what is counted of them.
   that machine said that is let go, and why it is asked nothing.
   The rule itself, what crosses by kind, is in `copies.rs`.
 
-Only `tally.rs` has tests beside it, in `tally/`, and those are of
-its counting alone: what a running link counts as sent on between
-workers and what it holds back is proved by cases in the folder
-above. `kinds.rs` holds cases in the file: they read and write
+Two files have tests beside them. Those of `tally.rs`, in `tally/`,
+are of its counting alone: what a running link counts as sent on
+between workers and what it holds back is proved by cases in the
+folder above. Those of `kinds.rs`, in `kinds/`, read and write
 `stuck`, `Away` and `Back`, and say how `tally.rs`, `turns.rs` and
 `copies.rs` name, order and cross the two frames; what a running
 end does with one it hears is proved in the folder above.
