@@ -86,6 +86,7 @@ import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { previousSaid } from "./presence-previous.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
@@ -570,10 +571,8 @@ export function localPeer(at: Surroundings): Peer {
 	// A peer carried on from an earlier session is the same peer: it takes
 	// that session's presence as its own, and the presence is forgotten,
 	// so nobody signs with its addresses and this peer keeps them.
-	const carried =
-		at.previous !== undefined && at.previous !== at.session
-			? at.presences.of(at.previous)
-			: undefined;
+	const { previous } = previousSaid(at.previous, at.session);
+	const carried = previous ? at.presences.of(previous) : undefined;
 	if (carried) at.presences.forget(carried.session);
 	const before = at.presences.of(at.session) ?? carried;
 	let joined = [...(before?.joined ?? before?.groups ?? [])].sort();
@@ -989,6 +988,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(moving ? { moving } : {}),
 			...(moveOff ? { moveOff } : {}),
 			...spoke,
+			...(previous ? { previous } : {}),
 			// An ended session takes nothing, a turn or otherwise.
 			...(ownWindow && !ended ? { ownWindow: true as const } : {}),
 			// An ended session is shown in no window.
