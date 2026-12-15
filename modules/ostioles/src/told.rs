@@ -10,7 +10,9 @@
 //! was passed on is a line each time; refusals are paced by their code
 //! (journal.rs), since a command of a session's can ask as often as it
 //! likes, and an asker that couldn't be read apart from those, since
-//! it is seldom there to read its answer.
+//! it is seldom there to read its answer. A session's command that
+//! asks and ends is unread too, so that kind is within its reach: what
+//! is kept apart is the session that asks and waits, as most do.
 
 use serde_json::Value;
 
@@ -48,8 +50,11 @@ pub(crate) fn written(said: &[u8], most: usize) -> String {
 /// why it was refused for who asked, where it was, and `of` the
 /// process of the window it was asked of, where one was.
 #[must_use]
-pub fn paced_as(said: &Value, why: Option<&Refused>, _of: Option<u32>) -> Option<&'static str> {
-    if said.get("shown").is_some() {
+pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<&'static str> {
+    // A window that was asked and didn't answer in time may yet show
+    // the cell, so its line is said as one that did.
+    let may_yet_show = of.is_some() && said["error"]["code"] == "too-slow";
+    if said.get("shown").is_some() || may_yet_show {
         return None;
     }
     if let Some(Refused::Unread(_) | Refused::Unnamed) = why {

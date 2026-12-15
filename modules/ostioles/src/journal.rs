@@ -70,8 +70,9 @@ impl Pace {
     /// What `kind` is paced by at `now`: its own telling, the last
     /// one's where as many are held as are told apart and each was said
     /// within [`EVERY`], and none where it is new. One unsaid for that
-    /// long is let go for a new kind, and with it its count of what
-    /// went unsaid, which nothing of its kind has come to say.
+    /// long is let go for a new kind, the one with the fewest lines
+    /// unsaid first; its count goes with it, which nothing of its kind
+    /// has come to say.
     fn paced_as(&mut self, kind: &str, now: Instant) -> Option<&mut Told> {
         if let Some(own) = self.told.iter().position(|told| told.kind == kind) {
             return self.told.get_mut(own);
@@ -79,7 +80,9 @@ impl Pace {
         if self.told.len() < PACED_MOST {
             return None;
         }
-        let quiet = |told: &Told| now.saturating_duration_since(told.at) >= EVERY;
+        let quiet = |told: &&Told| now.saturating_duration_since(told.at) >= EVERY;
+        let fewest = self.told.iter().filter(quiet).map(|told| told.unsaid).min();
+        let quiet = |told: &Told| quiet(&told) && Some(told.unsaid) == fewest;
         match self.told.iter().position(quiet) {
             Some(quiet) => {
                 self.told.swap_remove(quiet);
@@ -204,7 +207,7 @@ mod tests {
         for kind in 0..PACED_MOST {
             pace.said(&format!("kind-{kind}"), line("one"), began);
         }
-        let nearly = began + EVERY - Duration::from_secs(1);
+        let nearly = began + Duration::from_secs(59);
 
         let said = pace.said("no thread", line("two"), nearly);
 

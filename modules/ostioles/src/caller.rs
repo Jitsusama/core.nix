@@ -63,7 +63,8 @@ pub const PROCESSES: &str = "/proc";
 
 /// How many of the processes that started the asker are read at most,
 /// which is well past how deep a login's run, so a reading that went
-/// round, were a number given out again as it went, still ends.
+/// round, were a number given out again as it went, still ends. One
+/// that ends so is refused: his own starters were left unread.
 const DEEPEST: usize = 64;
 
 /// How much of a program's path the journal is told, in bytes.
@@ -235,13 +236,13 @@ pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused>
             if process == asked {
                 return Err(Refused::Unread(asked));
             }
-            break;
+            return Ok(());
         };
         if stood(processes, parent).is_none_or(|stood| stood.account != account) {
-            break;
+            return Ok(());
         }
         match carries(processes, parent) {
-            Carries::Unread => break,
+            Carries::Unread => return Ok(()),
             Carries::This(mark) => {
                 return Err(Refused::ASessionS {
                     asked,
@@ -252,7 +253,7 @@ pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused>
             Carries::Nothing => process = parent,
         }
     }
-    Ok(())
+    Err(Refused::Unread(asked))
 }
 
 /// The path of the program the process `asked` runs, as `processes`
