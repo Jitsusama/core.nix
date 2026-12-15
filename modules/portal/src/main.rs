@@ -264,9 +264,10 @@ fn process(said: &str) -> Result<u32, Failure> {
 ///
 /// Asked wrongly, 64, where a pi session's command ran it, since
 /// which cell a window of his shows is his to choose, or where the
-/// line names no one address. Refused, 77, where that portal
-/// wouldn't show it, and unavailable, 69, where none answered or
-/// its window was too slow to say, which refuses nothing.
+/// line names no one address, of 64 letters at the most. Refused,
+/// 77, where that portal wouldn't show it, and unavailable, 69,
+/// where none answered or its window didn't say, which refuses
+/// nothing and is said apart from no portal there.
 fn shown_there(
     asked: &Asked,
     to: u32,
@@ -278,11 +279,11 @@ fn shown_there(
         let why = format!("which cell a window of Joel's shows is his to choose: {mark} is set");
         return Err(Failure::new(Exit::Usage, whose).because(why));
     }
-    let address = asked.cell.as_deref().filter(|cell| node::plain(cell));
-    let Some(address) = address else {
+    let named = |cell: &&str| door::names_a_cell(cell);
+    let Some(address) = asked.cell.as_deref().filter(named) else {
+        let takes = "--to takes one cell's address of at most 64 letters".to_owned();
         return Err(
-            Failure::new(Exit::Usage, "--to takes one cell's address".to_owned())
-                .try_this(format!("{} --to {to} U30BT9", called())),
+            Failure::new(Exit::Usage, takes).try_this(format!("{} --to {to} U30BT9", called()))
         );
     };
     let unanswered = format!("no {} of process {to} answered", called());
@@ -296,7 +297,12 @@ fn shown_there(
             let refused = format!("the {} of process {to} didn't show {address}", called());
             Err(Failure::new(Exit::Refused, refused).because(why))
         }
-        Reply::Unanswered(why) => Err(Failure::new(Exit::Unavailable, unanswered).because(why)),
+        Reply::Unanswered(why) => {
+            let whose = format!("the {} of process {to}", called());
+            let unsaid = format!("{whose} didn't say whether it shows {address}");
+            Err(Failure::new(Exit::Unavailable, unsaid).because(why))
+        }
+        Reply::NoDoor(why) => Err(Failure::new(Exit::Unavailable, unanswered).because(why)),
     }
 }
 
