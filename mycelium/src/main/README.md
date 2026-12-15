@@ -8,6 +8,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
+  a node reads a glimpse of.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it

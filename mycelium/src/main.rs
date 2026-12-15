@@ -119,6 +119,10 @@ mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
+#[path = "main/glimpsing.rs"]
+mod glimpsing;
+use glimpsing::{glimpse_said, glimpses_given};
+use mycelium::node::glimpse::Daemon;
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -1875,6 +1879,12 @@ struct Node {
     /// the entries of a session this machine runs is refused.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     entries_with: Option<Words>,
+    /// A daemon on this machine its sessions may glimpse, as
+    /// `NAME:KIND,KIND=PATH`: the name a glimpse asks it by, the kinds
+    /// of record the node reads of it and its socket. Given again for
+    /// each daemon; ungiven, every glimpse is refused.
+    #[arg(long = "glimpse", value_name = "NAME:KIND,KIND=PATH", value_parser = glimpse_said)]
+    glimpses: Vec<Daemon>,
     /// The file this machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not. The node says
     /// the word, and when the file was last written, with its machine
@@ -5078,6 +5088,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
         entries: node.entries_with.unwrap_or_default(),
+        glimpses: glimpses_given(node.glimpses).map_err(asked_wrongly_by)?,
         here_mark: node.here_mark,
         holds_kept,
         after_boot: node::AfterBoot::of(node.after_boot.boot_begins_none),

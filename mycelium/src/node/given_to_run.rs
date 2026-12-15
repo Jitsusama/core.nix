@@ -181,4 +181,8 @@ pub struct Given {
     /// session's log on this machine (`entries`); empty, it runs none
     /// and refuses each ask for them.
     pub entries: Vec<String>,
+    /// The daemons on this machine its sessions may glimpse, each
+    /// with the kinds it reads of it (`glimpse`); empty, it refuses
+    /// every glimpse.
+    pub glimpses: Vec<super::glimpse::Daemon>,
 }

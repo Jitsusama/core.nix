@@ -269,6 +269,7 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
         Ok(Asked::Stands(asked)) => stands::tell(&shared, &asked, writing).await,
+        Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
             let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
         }
@@ -385,6 +386,7 @@ impl<S: Store> Present<'_, S> {
                         | Asked::Cells(_)
                         | Asked::Hyphae(_)
                         | Asked::Wanted(_)
+                        | Asked::Glimpse(_)
                         | Asked::SproutedOwn(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(
@@ -621,6 +623,7 @@ use watch::Watch;
 pub(super) mod carry;
 mod cells;
 mod entries;
+mod glimpse;
 mod hyphae;
 mod leases;
 mod lend;

@@ -140,6 +140,7 @@ pub use formed::Formed;
 pub(crate) mod document;
 mod given;
 mod given_to_run;
+pub mod glimpse;
 pub use given_to_run::Given;
 mod glyph;
 mod holds_kept_in;
@@ -7100,6 +7101,8 @@ struct Shared<S> {
     /// The words this machine's reader is run by to say a session's
     /// entries, none where it is given none (`entries`).
     entries: Arc<[String]>,
+    /// The daemons its sessions may glimpse, and those read now.
+    glimpses: Arc<glimpse::Glimpses>,
     /// The turns of the asks for entries this node answers at once,
     /// each kind's its own.
     entering: entries::Turns,
@@ -10351,6 +10354,7 @@ impl<S: Store> Shared<S> {
             secret_asks,
             recalls,
             entries,
+            glimpses,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let relays = if worker.is_none() {
@@ -10546,6 +10550,7 @@ impl<S: Store> Shared<S> {
             recalls: recalls.into(),
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             entries: entries.into(),
+            glimpses: Arc::new(glimpse::Glimpses::new(glimpses)),
             entering: entries::Turns::default(),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
@@ -27813,6 +27818,7 @@ mod tests {
             secret_asks: Vec::new(),
             recalls: Vec::new(),
             entries: Vec::new(),
+            glimpses: Vec::new(),
         }
     }
 
@@ -28278,6 +28284,7 @@ mod tests {
             secret_asks: asks_secrets_with(socket),
             recalls: recalls_with(socket),
             entries: entries_with(socket),
+            glimpses: Vec::new(),
         }
     }
 

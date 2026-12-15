@@ -14,6 +14,7 @@ use super::super::super::Given;
 use super::super::super::tests::alone_with;
 use super::leases::refuses;
 use super::{Client, said_starting};
+use crate::node::glimpse::{self, Glimpses};
 use crate::node::tests::P4242;
 use crate::store::memory::Memory;
 
@@ -89,7 +90,18 @@ fn node_given(dir: &Path, glimpses: Vec<Daemon>) -> Given {
 /// A node of skiff whose session's process runs below `program`,
 /// given the daemons `glimpses`.
 fn given_within(dir: &Path, program: Option<u32>, glimpses: Vec<Daemon>) -> Given {
-    todo!("{:?} {program:?} {}", dir, glimpses.len())
+    let glimpses = glimpses
+        .into_iter()
+        .map(|(name, kinds, socket)| glimpse::Daemon {
+            name: name.to_owned(),
+            kinds: kinds.iter().map(|kind| (*kind).to_owned()).collect(),
+            socket,
+        })
+        .collect();
+    Given {
+        glimpses,
+        ..super::worker_within(dir, program)
+    }
 }
 
 /// The daemon `name`, read of `kinds` at `socket`.
@@ -100,7 +112,16 @@ fn given<'a>(name: &'a str, kinds: &'a [&'a str], socket: PathBuf) -> Daemon<'a>
 /// Whether a node begins a glimpse for each of `holds` in turn, while
 /// those it began stand.
 fn begun(holds: &[&str]) -> Vec<Result<(), String>> {
-    todo!("{holds:?}")
+    let glimpses = Glimpses::new(Vec::new());
+    let mut out = Vec::new();
+    holds
+        .iter()
+        .map(|held| {
+            (glimpses.begin(held, "skiff"))
+                .map(|one| out.push(one))
+                .map_err(|(_, why)| why)
+        })
+        .collect()
 }
 
 /// What the worker socket at `worker` answers `asked`, each on a
