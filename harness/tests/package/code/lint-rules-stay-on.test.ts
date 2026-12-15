@@ -348,7 +348,7 @@ describe("the lint rules", () => {
 
 		expect(
 			unlisted,
-			`${CONFIG} turns off or lowers a rule tests/package/code/lint-rules-off.txt doesn't name. Turn it back on and fix what it faults:\n${unlisted.join("\n")}`,
+			`${CONFIG} turns off or lowers a rule tests/package/code/lint-rules-off.txt doesn't name. Turn it back on and fix what it faults; the list takes no new line, so one that must come (a rule a newer Biome renames, say) takes a change to scripts/merge-gate.sh first, as this rule's header says:\n${unlisted.join("\n")}`,
 		).toEqual([]);
 		expect(
 			gone,
