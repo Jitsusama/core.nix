@@ -19,7 +19,9 @@
 //! it tells them apart no better than the first did, and the run is
 //! made here, its log left where it was carried: the run made here is
 //! judged by its own lines alone. Which machine takes a run is its
-//! keeper's to say, not the net's.
+//! keeper's to say, not the net's, where the plan pins none; where it
+//! pins, a second run is pinned as any other is, and may go to the
+//! machine that made the first failure.
 
 use std::fs;
 use std::io::Write as _;

@@ -1244,7 +1244,8 @@ count is the round's from its beginning to its end, whatever becomes of the
 file meanwhile, and it holds the round's tests alone: a search, the quick
 look beside a round, a settling run and a pass made again wait for none of
 it, as before. A test that waited for its place is not said to have run the
-longer for it, and one a hold came for while it waited is not begun. `alone`
+longer for it, and one a hold came for while it waited to build is not begun;
+one that waited to have its derivation named goes on to be sent. `alone`
 is a list of one comment line or more. Where the file gives it, a failure that says all a
 pass must is counted, the first of the two that make a test red, and the
 test's second run goes to another machine too, whole, with those lines under
@@ -1253,8 +1254,11 @@ machine that runs nothing else. A second failure there is the red where
 another machine made it than made the first, and a pass there is a pass on a
 second run. A second failure from the machine that made the first tells the
 test's failure from that machine's own no better than the first did: it is
-not counted, and the run is built on the net's machine. Which machine takes
-a run is its keeper's to say; the net names none. A second run not back within its time is
+not counted, its log left where it was carried, and the run is built on the
+net's machine. Which machine takes a run is its keeper's to say; where the
+file pins none the net names none, and where it pins, the second run is
+pinned as any other is, to the first failure's machine too. A second run not
+back within its time is
 built on the net's machine and keeps no other run from being sent, since it
 waited for a machine to stand empty. Without `alone`, a failure counts only
 as made on the net's machine.
