@@ -333,6 +333,38 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     assert_eq!(told_of(&homes[8]), 0, "the ninth is not told: {told:?}");
 }
 
+// A record read from the text a node sends keeps the rest of a
+// machine whose word of what built it can't be read at all: a number
+// past any counted, or a word nested deeper than is read, is none
+// said, as a word in no shape is.
+#[test]
+fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    let kept = |word: &str| {
+        let text = format!("{{\"built_from\":{word},{rest}");
+        let machine: Machine = serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("{word:.60} costs the whole record: {error}"));
+        assert_eq!(machine.name, "tern", "and the rest of its record with it");
+        serde_json::to_value(machine).expect("a record")["built_from"].clone()
+    };
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    assert_eq!(
+        kept(&whole.to_string()),
+        whole,
+        "a word said whole is kept from text too"
+    );
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in [
+        "1e999".to_owned(),
+        format!("{{\"commit\":\"{COMMIT}\",\"since\":1e999}}"),
+        format!("{{\"commit\":\"{COMMIT}\",\"by\":{deep}}}"),
+        deep,
+    ] {
+        assert_eq!(kept(&word), Value::Null, "{word:.60} is none said");
+    }
+}
+
 // A record keeps what another node said a machine's system was built
 // from, and writes no such key where none was said. A moment that
 // counts no seconds is left out alone; a word that names no commit
