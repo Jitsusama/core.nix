@@ -496,6 +496,52 @@ QtObject {
                 Paths.setOffFrom(hung).rounding],
             ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC"], bend.to, -1,
                 -1, true, null, null]);
+        // Set off again while she's set against a corner, back to where she came from or
+        // on to where she was going, she finishes it first, in the drawings left of it and
+        // planted where they were: cut off midway she was shoved out of the window crouched
+        // and snapped onto her way (Joel, 2026-12-15 19:39Z: "i do fine her wrapping around
+        // window corners looking stupid"; 2026-12-14: "things don't ever just pop into view").
+        const midway = { seen: {}, wrong: [] };
+        const cutShort = (tiles, there, ends) => {
+            const route = Paths.walk(ends[0], ends[1], there);
+            const cuts = [];
+            for (const beat of route.beats.filter(one => Paths.frame(route, one.begins).planted))
+                cuts.push([beat, 0.25], [beat, 0.75]);
+            for (const [beat, share] of cuts) {
+                const here = Paths.frame(route, beat.begins + share * (beat.ends - beat.begins));
+                for (const end of ends) {
+                    const on = Paths.walk({ x: here.x, y: here.y }, end, setOffIn(there, here));
+                    const said = `${JSON.stringify(ends)} cut ${share} into ${beat.name} to `
+                        + `${end.x},${end.y}`;
+                    const first = Paths.frame(on, 0);
+                    midway.seen[beat.name] = true;
+                    if (on.beats[0].name !== beat.name || first.drawing !== here.drawing
+                        || first.x !== here.x || first.y !== here.y
+                        || Math.abs(on.beats[0].ends - (beat.ends - beat.begins) * (1 - share))
+                        > 0.01)
+                        midway.wrong.push(`${said} sets off ${on.beats[0].name} in `
+                            + `${first.drawing} at ${first.x},${first.y}, not ${here.drawing}, `
+                            + `for ${on.beats[0].ends} ms`);
+                    if (on.beats.some(one => ["shoved", "grabs", "falls"].includes(one.name)))
+                        midway.wrong.push(`${said} goes ${on.beats.map(one => one.name)}`);
+                    check(on, tiles, said, end, here);
+                }
+            }
+        };
+        cutShort(three, world, [seatOf(three[2]), seatOf(three[1])]);
+        cutShort(three, world, [seatOf(three[1]), seatOf(three[0])]);
+        cutShort(close, apart, [seatOf(close[1]), seatOf(close[2])]);
+        cutShort(snug, flush, [back(snug[2], 20), back(snug[1], 1)]);
+        expect("set off again midway round a corner she finishes it, planted, then goes her way",
+            [Object.keys(midway.seen).sort(), midway.wrong.slice(0, 5)],
+            [["hops", "mantles", "over"], []]);
+        // Its window closed under her, or moved from under the corner, she's shoved clear or
+        // falls as she did: there's nothing left to go round.
+        const gone = Paths.walk({ x: halfway.x, y: halfway.y }, seatOf(close[0]),
+            Object.assign(setOffIn(apart, halfway), { cols: Paths.columns(close.slice(0, 1), 0) }));
+        expect("but not where the window's gone from under the corner: she falls as she did",
+            [gone.beats[0].name === "over", gone.beats.some(beat => beat.kind === "falls")],
+            [false, true]);
         expect("turned back partway up a side she turns about there, half round, then climbs down",
             [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
                 [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],

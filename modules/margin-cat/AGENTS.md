@@ -1443,15 +1443,30 @@ goes out and comes upright before she goes up, so nothing of her crosses the cor
 window over her, and walked up to in her stride it's at her pace. Only a gap no taller
 than she is, as his laptop has, is taken so.
 
+Set off again while she was set against a corner, as when he moves the keys on before
+she's round it, she was taken for a cat a window had grown into: shoved out of it crouched,
+slid and snapped onto her new way, which goes against "things don't ever just pop into
+view" (2026-12-14) as much as his words above. A frame of hers set against a corner now
+says what's left of it (`Posed.remains`), and a walk set off from there finishes it first
+(`Falls.finishes`): the drawings left, planted where they were, each for as long as it
+had left, under half a second in all. Then she goes her new way from where the corner
+ends, turning about there if it's back the way she came. A corner bent over, a step down
+and a reach up are all finished so. Where the window under her closed or moved from under
+the corner, she's still shoved clear, grabs or falls as before.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
   its top, she keeps her pace"
 - Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
   on, no leap past a run"
-- Owed since 2026-12-15: a floating window's sides, a corner she's set off again from
-  midway round, a corner grabbed as she falls and a top's end with less than her length of
-  side under it are still gone round in the old turned drawings.
+- Held by `margin-cat-journeys.qml`: "set off again midway round a corner she finishes it,
+  planted, then goes her way"
+- Held by `margin-cat-journeys.qml`: "but not where the window's gone from under the
+  corner: she falls as she did"
+- Owed since 2026-12-15: a floating window's sides, a corner grabbed as she falls and a
+  top's end with less than her length of side under it are still gone round in the old
+  turned drawings.
 - Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
   it, planted, at her pace"
 - Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches
