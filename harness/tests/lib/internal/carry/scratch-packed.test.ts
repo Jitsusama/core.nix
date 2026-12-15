@@ -1,0 +1,274 @@
+/**
+ * The archive a carry packs of its quest's scratch
+ * (lib/internal/carry/scratch-packed.ts), from real folders: what
+ * goes in it, and what stays and is named with why.
+ */
+
+import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	packScratch,
+	scratchArchiveOf,
+} from "../../../../lib/internal/carry/scratch-packed.ts";
+import { folder, removeAll } from "./support/machines.ts";
+import { heldIn, wrote } from "./support/scratch-archive.ts";
+
+const SESSION = "0199aaaa-0000-7000-8000-00000000000a";
+const NAME = `${SESSION}.scratch.tar`;
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
+
+/** A quest's scratch, and the folder its archive is written in. */
+function places(): { readonly scratch: string; readonly into: string } {
+	const at = folder(made, "scratch");
+	const scratch = join(at, "QEST-20261215-SCRTCH");
+	mkdirSync(scratch);
+	const into = join(at, "staging");
+	mkdirSync(into);
+	return { scratch, into };
+}
+
+/** Packs the scratch at `scratch` into `into` under the session's name. */
+const packed = (
+	at: { readonly scratch: string; readonly into: string },
+	more: { taken?: readonly string[]; bounds?: Bounds } = {},
+) => packScratch({ ...at, name: NAME, taken: more.taken ?? [], ...more });
+
+interface Bounds {
+	readonly archiveBytes: number;
+	readonly fileBytes: number;
+	readonly entries: number;
+}
+
+const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
+
+describe("the archive a carry packs of its quest's scratch", () => {
+	it("is named for its session, beside the done file", () => {
+		expect(scratchArchiveOf(SESSION)).toBe(NAME);
+	});
+
+	it("holds each plain file and each folder, an empty one too", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		wrote(at.scratch, "labs/run/out.txt", "ran\n");
+		mkdirSync(join(at.scratch, "labs/empty"));
+
+		expect(await packed(at)).toEqual({
+			file: NAME,
+			files: 2,
+			bytes: 18,
+			stayed: [],
+		});
+		expect(heldIn(join(at.into, NAME))).toEqual({
+			labs: "/",
+			"labs/empty": "/",
+			"labs/run": "/",
+			"labs/run/out.txt": "ran\n",
+			"notes.md": "what was read\n",
+		});
+	});
+
+	it("names once, at its top, what stays by its name", async () => {
+		const at = places();
+		wrote(at.scratch, "tmp/scratchpad.txt");
+		wrote(at.scratch, "labs/tmp/kept.txt", "kept\n");
+		wrote(at.scratch, "labs/target/debug/big.o");
+		wrote(at.scratch, "labs/node_modules/a/index.js");
+		wrote(at.scratch, "labs/result-bin/x");
+		wrote(at.scratch, "labs/results.txt", "read\n");
+		wrote(at.scratch, ".scripts/one.py");
+		wrote(at.scratch, "labs/.env");
+
+		expect(await packed(at)).toMatchObject({
+			files: 2,
+			stayed: [
+				{ path: ".scripts/", why: "a hidden name" },
+				{ path: "labs/.env", why: "a hidden name" },
+				{ path: "labs/node_modules/", why: "build output" },
+				{ path: "labs/result-bin/", why: "build output" },
+				{ path: "labs/target/", why: "build output" },
+				{ path: "tmp/", why: "the quest's temporary folder" },
+			],
+		});
+		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
+			"labs",
+			"labs/results.txt",
+			"labs/tmp",
+			"labs/tmp/kept.txt",
+		]);
+	});
+
+	it("names a git checkout and a link as staying, and follows neither", async () => {
+		const at = places();
+		const outside = wrote(folder(made, "outside"), "secret.txt", "s\n");
+		wrote(at.scratch, "clone/.git/HEAD", "ref: refs/heads/main\n");
+		wrote(at.scratch, "clone/src/main.rs");
+		symlinkSync(outside, join(at.scratch, "to-a-file"));
+		symlinkSync(join(outside, ".."), join(at.scratch, "to-a-folder"));
+		wrote(at.scratch, "notes.md");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: "clone/", why: "a git checkout" },
+				{ path: "to-a-file", why: "a link" },
+				{ path: "to-a-folder", why: "a link" },
+			],
+		});
+		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "x\n" });
+	});
+
+	it("neither takes nor names what the harness keeps there, or a tree the carry takes, and takes what lies beside that tree", async () => {
+		const at = places();
+		wrote(at.scratch, "handover/skiff/one.done.json");
+		wrote(at.scratch, "arrivals/one.json");
+		wrote(at.scratch, "cache/go/x");
+		wrote(at.scratch, "outbox.from-skiff/one.arrival.json");
+		wrote(at.scratch, "outside-writes.jsonl");
+		wrote(at.scratch, "trees/mine/.git/HEAD");
+		wrote(at.scratch, "trees/beside.md");
+		wrote(at.scratch, "notes.md");
+
+		expect(
+			await packed(at, { taken: [join(at.scratch, "trees", "mine")] }),
+		).toEqual({ file: NAME, files: 2, bytes: 4, stayed: [] });
+		expect(heldIn(join(at.into, NAME))).toEqual({
+			"notes.md": "x\n",
+			trees: "/",
+			"trees/beside.md": "x\n",
+		});
+	});
+
+	it("names what has one of the harness's names and is not what the harness keeps", async () => {
+		const at = places();
+		wrote(at.scratch, "arrivals");
+		wrote(at.scratch, "outside-writes.jsonl/mine.txt");
+		wrote(at.scratch, "notes.md");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: "arrivals", why: "a name the harness keeps" },
+				{ path: "outside-writes.jsonl/", why: "a name the harness keeps" },
+			],
+		});
+	});
+
+	it("names no temporary folder that holds only the cache the harness compiles into", async () => {
+		const at = places();
+		wrote(at.scratch, "tmp/jiti/compiled.cjs");
+		wrote(at.scratch, "notes.md");
+
+		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
+	});
+
+	// Root reads a folder whatever its mode says.
+	it.skipIf(process.getuid?.() === 0)(
+		"names a folder it can't read as staying, and takes the rest",
+		async () => {
+			const at = places();
+			wrote(at.scratch, "locked/inside.txt");
+			wrote(at.scratch, "notes.md");
+			chmodSync(join(at.scratch, "locked"), 0o000);
+			try {
+				expect(await packed(at)).toMatchObject({
+					files: 1,
+					stayed: [{ path: "locked/", why: "it couldn't be read (EACCES)" }],
+				});
+				expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "x\n" });
+			} finally {
+				chmodSync(join(at.scratch, "locked"), 0o755);
+			}
+		},
+	);
+
+	it("leaves out a file past the largest, and past the archive's bytes the largest first", async () => {
+		const at = places();
+		wrote(at.scratch, "huge.bin", "h".repeat(5000));
+		wrote(at.scratch, "large.bin", "l".repeat(3000));
+		wrote(at.scratch, "mid.bin", "m".repeat(2000));
+		wrote(at.scratch, "small.txt", "s".repeat(10));
+		// Each file takes a header's block and its own, filled to a block:
+		// mid and small take 2560 and 1024, and the end two blocks more.
+		const bounds = { archiveBytes: 5120, fileBytes: 4096, entries: 64 };
+
+		expect(await packed(at, { bounds })).toEqual({
+			file: NAME,
+			files: 2,
+			bytes: 2010,
+			stayed: [
+				{ path: "huge.bin", why: "larger than 4096 bytes" },
+				{ path: "large.bin", why: "past 5120 bytes in all" },
+			],
+		});
+		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
+			"mid.bin",
+			"small.txt",
+		]);
+	});
+
+	it("leaves whole an entry right in it that would pass its count of entries", async () => {
+		const at = places();
+		wrote(at.scratch, "a-few/one.txt");
+		wrote(at.scratch, "many/1.txt");
+		wrote(at.scratch, "many/2.txt");
+		wrote(at.scratch, "many/3.txt");
+		wrote(at.scratch, "z-last.txt");
+
+		expect(await packed(at, { bounds: { ...WIDE, entries: 4 } })).toMatchObject(
+			{
+				files: 2,
+				stayed: [{ path: "many/", why: "past 4 entries in all" }],
+			},
+		);
+		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
+			"a-few",
+			"a-few/one.txt",
+			"z-last.txt",
+		]);
+	});
+
+	it("names the first sixty-four that stayed and counts the rest", async () => {
+		const at = places();
+		for (let n = 0; n < 70; n += 1) {
+			wrote(at.scratch, `.hidden-${String(n).padStart(2, "0")}`);
+		}
+
+		const said = await packed(at);
+
+		expect(said?.stayed).toHaveLength(64);
+		expect(said?.stayed[0]).toEqual({
+			path: ".hidden-00",
+			why: "a hidden name",
+		});
+		expect(said).toMatchObject({ files: 0, bytes: 0, more: 6 });
+		expect(heldIn(join(at.into, NAME))).toEqual({});
+	});
+
+	it("answers nothing, and writes none, where nothing goes or stays", async () => {
+		const at = places();
+		wrote(at.scratch, "handover/skiff/one.done.json");
+
+		expect(await packed(at)).toBeUndefined();
+		expect(
+			await packed({ ...at, scratch: join(at.scratch, "none") }),
+		).toBeUndefined();
+		expect(existsSync(join(at.into, NAME)), "an archive").toBe(false);
+	});
+
+	it("says it holds nothing, and why, where the archive can't be written", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md");
+
+		const said = await packed({ ...at, into: join(at.into, "none") });
+
+		expect(said).toMatchObject({ file: NAME, files: 0, bytes: 0 });
+		expect(said?.stayed).toHaveLength(1);
+		expect(said?.stayed[0]?.path).toBe("./");
+		expect(said?.stayed[0]?.why).toMatch(
+			/^the archive couldn't be written \(.*ENOENT/,
+		);
+	});
+});

@@ -108,7 +108,10 @@ export function arrivals(made: string[]) {
 	 */
 	async function carried(
 		ranIn?: string,
-		moved: Pick<Carrying, "fence" | "notes" | "largestFile" | "above"> = {},
+		moved: Pick<
+			Carrying,
+			"fence" | "notes" | "largestFile" | "above" | "scratch"
+		> = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
 		const origin = await bareOrigin(made);
@@ -192,6 +195,7 @@ export function arrivals(made: string[]) {
 				| "wantsInto"
 				| "wantsLeft"
 				| "looksInto"
+				| "scratchLaid"
 			>
 		> = {},
 		through: Exec = exec,

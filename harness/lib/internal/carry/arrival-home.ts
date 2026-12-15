@@ -69,6 +69,12 @@ type ArrivalHome =
 			 * chain of the quest's parents before sharing it.
 			 */
 			readonly copied?: readonly string[];
+			/**
+			 * What of its quest's scratch was laid and what stayed, where
+			 * its done file named an archive: the program that moved it
+			 * holds the machine it left where this says it wasn't laid.
+			 */
+			readonly scratch?: ArrivalRecord["scratch"];
 	  }
 	| ArrivalLeft;
 
@@ -127,7 +133,7 @@ export function sayArrivalHome(
 	session: string,
 	arrival: Pick<
 		ArrivalRecord,
-		"at" | "whole" | "said" | "again" | "unlaid" | "copied"
+		"at" | "whole" | "said" | "again" | "unlaid" | "copied" | "scratch"
 	>,
 	lacking: readonly string[],
 ): void {
@@ -145,6 +151,9 @@ export function sayArrivalHome(
 					...(arrival.copied === undefined || arrival.copied.length === 0
 						? {}
 						: { copied: arrival.copied }),
+					...(arrival.scratch === undefined
+						? {}
+						: { scratch: arrival.scratch }),
 				}
 			: leftOf(session, arrival, lacking),
 	);
