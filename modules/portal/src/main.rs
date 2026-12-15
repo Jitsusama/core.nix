@@ -61,17 +61,13 @@ use portal::theme::Theme;
 use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
+// What a pi session's command carries, as every show's asker is read
+// by: it tells a session's command from his own act, and is no proof
+// against one that unsets it.
+use who_asked::A_SESSION_S;
 
 /// The options it takes, beside the ones every command does.
 const OPTIONS: [&str; 5] = ["--hold", "--realm", "--socket", "--to", "--wait"];
-
-/// What a command a pi session ran carries in its environment, as
-/// does everything that command starts: the harness sets the first
-/// for each command of a session's own and the others for all a
-/// subagent runs. Joel's own shell, a terminal his launcher opens
-/// and the launcher's row carry none. It tells a session's command
-/// from his own act, and is no proof against one that unsets it.
-const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
 
 /// What `portal --help` says, of the program by the name it was
 /// started by (called.rs).

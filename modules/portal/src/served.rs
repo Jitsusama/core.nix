@@ -44,6 +44,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use serde_json::{Value, json};
+use who_asked::Asker;
 
 use crate::door::{self, Asked};
 use crate::journal::{self, Journal};
@@ -190,6 +191,21 @@ impl Served {
     /// as it answers its door's.
     #[must_use]
     pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Self {
+        self.taking_by(tell, who_asked::asker)
+    }
+
+    /// Takes a show as [`Served::taking`] does, who asked each read
+    /// by `whose`. That is handed in here and set by nothing a
+    /// program that runs can reach, no name in its environment, file
+    /// or word of an ask: the window hands the one reading every
+    /// show is read by, and a case hands one standing in, since a
+    /// session runs these cases as often as a builder does and the
+    /// case's own process then carries what a session's command does.
+    fn taking_by(
+        self,
+        tell: impl Fn(Asked) + Send + Sync + 'static,
+        whose: fn(&UnixStream) -> Asker,
+    ) -> Self {
         if let Some(shared) = &self.shared {
             let window = show::Window {
                 terminal: self.terminal,
@@ -198,7 +214,8 @@ impl Served {
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);
             let answer = move |said: &Value, caller: &UnixStream| {
-                Some(show::answer(said, caller, window, &tell))
+                let by = whose(caller).caller.map(|caller| caller.process);
+                Some(show::answer(said, by, window, &tell))
             };
             shared.peered(show::ASKS, Box::new(answer));
         }

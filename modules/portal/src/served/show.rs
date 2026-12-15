@@ -6,13 +6,13 @@
 //! program reads beside words for whoever reads the answer.
 //!
 //! The window is told as its door tells it, the same thing heard
-//! with the process the kernel names as having asked, so what the
-//! window does, says on its line and writes to its journal is one
-//! thing whichever socket the ask came by. Each show is answered
-//! on a thread of its own, so one that waits on a busy window
-//! holds up no other ask of its caller's.
+//! with the process the kernel names as having asked, which
+//! served.rs reads by the one reading every show's asker is read
+//! by. So what the window does, says on its line and writes to its
+//! journal is one thing whichever socket the ask came by. Each
+//! show is answered on a thread of its own, so one that waits on a
+//! busy window holds up no other ask of its caller's.
 
-use std::os::unix::net::UnixStream;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -20,7 +20,7 @@ use daemon_serve::asks::error;
 use serde_json::{Value, json};
 
 use super::KIND;
-use crate::door::{self, Asked, Came, Code};
+use crate::door::{Asked, Came, Code};
 use crate::node;
 
 /// The most letters of an address a refusal says back: a cell's
@@ -72,15 +72,10 @@ pub(super) fn words(code: Code, address: &str) -> String {
     }
 }
 
-/// What `said`, a show `caller` asked, is answered, without its
-/// id: the window is told of it through `tell` where it names one
-/// cell's address, and what the window says came of it is said.
-pub(super) fn answer(
-    said: &Value,
-    caller: &UnixStream,
-    window: Window,
-    tell: &dyn Fn(Asked),
-) -> Value {
+/// What `said`, a show the process `by` asked, is answered, without
+/// its id: the window is told of it through `tell` where it names
+/// one cell's address, and what the window says came of it is said.
+pub(super) fn answer(said: &Value, by: Option<u32>, window: Window, tell: &dyn Fn(Asked)) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
     let named = said["address"].as_str();
     let Some(address) = named.filter(|address| node::plain(address)) else {
@@ -89,7 +84,7 @@ pub(super) fn answer(
     let (answer, answered) = mpsc::channel();
     tell(Asked {
         address: address.to_owned(),
-        by: door::peer(caller),
+        by,
         at: Instant::now(),
         answer,
     });

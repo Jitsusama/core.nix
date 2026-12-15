@@ -4,7 +4,6 @@
 //! socket's own that stay short however long the address; and that
 //! a show waiting on the window holds up nothing else.
 
-use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
@@ -163,7 +162,6 @@ fn a_show_the_window_is_slow_to_answer_holds_up_no_other_ask_of_its_caller_s() {
 
 #[test]
 fn a_window_that_says_nothing_in_time_is_said_as_too_slow_and_shows_nothing_for_it_after() {
-    let (caller, _other) = UnixStream::pair().expect("a connection");
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
     let window = Window {
@@ -172,7 +170,7 @@ fn a_window_that_says_nothing_in_time_is_said_as_too_slow_and_shows_nothing_for_
     };
     let began = Instant::now();
     let said = json!({"ask": "show", "address": "MIRROR"});
-    let answer = answer(&said, &caller, window, &tell);
+    let answer = answer(&said, None, window, &tell);
     let waited = began.elapsed() >= window.patience;
     assert!(waited, "it gave the window no time: {answer}");
     let (code, words) = refusal(&answer);

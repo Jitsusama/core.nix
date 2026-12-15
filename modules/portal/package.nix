@@ -6,8 +6,9 @@
 # a cell that is a shell. It follows the node's cells through the serving
 # side every daemon shares (../daemon-serve) and takes its shape from the
 # terminal kit (../terminal-kit), and its tests bound their waits by how
-# busy the host is (../test-pace), so the source is cut from the modules
-# folder holding them, and built from this one. Its tests read a theme as
+# busy the host is (../test-pace), and it reads who asked a show as the
+# ostioles daemon does (../who-asked), so the source is cut from the
+# modules folder holding them, and built from this one. Its tests read a theme as
 # the kit's own do, from the kit's file, so none spells a colour. Its
 # waits are the key language's (../keys/language.toml), read as it builds
 # (src/language.rs), and its own keys are the ones the key map lists
@@ -52,6 +53,8 @@ let
       ../terminal-kit/tests/osaka-jade.json
       ../test-pace/Cargo.toml
       ../test-pace/src
+      ../who-asked/Cargo.toml
+      ../who-asked/src
     ];
   };
 in
