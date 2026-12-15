@@ -132,10 +132,12 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// from outside the launcher, which it settles alike
 /// (`Opened::in_launcher`). The harness's each-minute clock then
 /// stamps an `openedAt` on a look that waits on his answer, keeping
-/// the launcher's time beside it (`stampOpenedLooks`, held to that by
-/// the harness's own case of it), so a look that stands opened is
-/// read by the earlier of the two: the launcher's where it opened the
-/// look, the stamp where a session did. A look that only shows the
+/// the launcher's time beside it (`stampOpenedLooks`, which spreads
+/// the record it read; only a case of the harness's can hold it to
+/// that, and cadence has none that could), so a look that stands
+/// opened is read by the earlier of the two: the launcher's where it
+/// opened the look, the stamp where a session did. A look that only
+/// shows the
 /// clock resolves as seen first, writing its own time over the
 /// launcher's, so it never gets an `openedAt` (`leaveSeenLooks`, then
 /// `stampOpenedLooks`) and is read by when it was resolved; until the
