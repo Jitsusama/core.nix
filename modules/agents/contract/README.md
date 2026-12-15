@@ -284,8 +284,9 @@ and its folder's name), the door finds no row of Code's.
   where its page's Today says one, read by one function, and ends
   with nothing where that says "none" or "…", so a file with no cut
   by session, or a hold's, says no amount on a row either. Its
-  drawer's Spent Today reads the day's book by a rule of its own
-  still, and says an amount over such a file. In the costliest lens
+  drawer's Spent Today is read by that function too: the same
+  amount, what went on its councils and fleets beside it, and no
+  fact at all where the row says none. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what

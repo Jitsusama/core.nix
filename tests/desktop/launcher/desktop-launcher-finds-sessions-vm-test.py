@@ -80,6 +80,8 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     spent = {
         "v": 2,
         "sessions": {"01a1face-test": "$12.50"},
+        # Its cut by span, which it always writes: a file without one reads as a day not read.
+        "sessionsOver": {},
         "helpers": {"01a1face-test": [{"on": "councils", "spent": "$4.00"}]},
     }
     desktop.as_account(
