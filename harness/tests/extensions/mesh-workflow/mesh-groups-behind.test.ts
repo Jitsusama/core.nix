@@ -1,0 +1,169 @@
+/**
+ * A session asked who it works for reads the harness's own answer in
+ * what mesh_groups lists: whether a person is behind it, and what says
+ * so. With nothing to read it reasoned one from its node's list of
+ * sessions or from how it was started, and said no person where the
+ * harness, asked the same of a review to post in their name, says
+ * there is one.
+ */
+
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
+import { TYPED_IN } from "../../support/fake-pi.ts";
+import {
+	dir,
+	type Node,
+	node,
+	useStandInNode,
+} from "../../support/worker-node.ts";
+import { startSession } from "./support/mesh.ts";
+
+const HASH = "a".repeat(64);
+const AT = 1_796_763_809_000;
+
+/** How many times `at` was asked who asked this process's start. */
+const asks = (at: Node): number =>
+	at.connections.filter((on) => JSON.stringify(on.said).includes("StartedOwn"))
+		.length;
+
+/** Point this process at a node that says `start` of its start. */
+async function nodeSaying(start: object): Promise<Node> {
+	const at = await node(() => [
+		JSON.stringify({ Ok: { StartedOwn: { held: "hold-7", ...start } } }),
+	]);
+	vi.stubEnv(WORKER_SOCKET_VARIABLE, join(dir, "worker.sock"));
+	return at;
+}
+
+/** A start its node counted and kept a line of, saying `more` of it. */
+const kept = (more: object = {}) => ({ by: "unknown", at: AT + 40, ...more });
+
+/**
+ * What mesh_groups lists last to a session of its own whose log holds
+ * `entries`, its node saying `start` of its start where any is given,
+ * and how often that node was asked. The node is there only once the
+ * session is on the mesh, since it stands in for the one ask.
+ */
+let sessions = 0;
+async function listed(
+	entries: readonly unknown[] = [],
+	start?: object,
+): Promise<{ whole: string; last: string; asked: number }> {
+	sessions += 1;
+	// What a node said of a start is kept for the process: none here,
+	// so no case reads another's.
+	delete (globalThis as Record<symbol, unknown>)[
+		Symbol.for("pi:person-behind")
+	];
+	const id = `groups-behind-${sessions}`;
+	const { tools } = await startSession();
+	const at = start === undefined ? undefined : await nodeSaying(start);
+	const answer = await tools
+		.get("mesh_groups")
+		?.execute("call-1", {}, undefined, undefined, {
+			sessionManager: { getSessionId: () => id, getEntries: () => entries },
+		});
+	const whole = answer?.content[0]?.text ?? "";
+	return {
+		whole,
+		last: whole.slice(whole.lastIndexOf("\n") + 1),
+		asked: at === undefined ? 0 : asks(at),
+	};
+}
+
+/** What every yes ends on: what the reading is worth. */
+const WORTH =
+	" This is the harness's reading, one thing it judges an act in their name by: no proof of who asked, and no word of what they asked for.";
+
+/** What it says where nobody is behind, whichever way that was read. */
+const NONE =
+	"Person behind: none, as the harness reads it now. It finds no line of theirs in this session's log and no word of its node that they asked its start, or it runs for another session, or its node says its start has no person. A node not asked, or one that gave no answer, reads the same, and a later call may read otherwise.";
+
+describe("what mesh_groups lists last, of who is behind its session", () => {
+	useStandInNode();
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("says a person is, where its log holds a line of theirs", async () => {
+		const { last, asked } = await listed(TYPED_IN, kept());
+
+		expect(last).toBe(
+			`Person behind: yes. This session's log, or the one it rolled from, holds a line of theirs.${WORTH}`,
+		);
+		expect(asked, "asks of its node").toBe(0);
+	});
+
+	it("says a person is, by its node's word that they asked its start", async () => {
+		const { last } = await listed(
+			[],
+			kept({ asked: { by: "person", at: AT, words: HASH, from: "home" } }),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes. The node of home says they asked this session's start.${WORTH}`,
+		);
+	});
+
+	it("names the program of theirs that asked, where the node proved one", async () => {
+		const { last } = await listed(
+			[],
+			kept({
+				asked: { by: "person", at: AT, words: HASH, surface: "launcher" },
+			}),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes. The node of this machine says they asked this session's start, from their launcher.${WORTH}`,
+		);
+	});
+
+	// The word of the session that asked its start, which goes one
+	// start and no further (sprout-hands-on.test.ts).
+	it("says a person is by one start alone, where only its starter's word says so", async () => {
+		const { last } = await listed(
+			[],
+			kept({
+				asked_of: { address: "CELL42", at: AT, words: HASH, joined: 1 },
+				behind: true,
+			}),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes, by one start alone. The node of this machine says the cell CELL42 said they were behind it as it asked this session's start. That word goes no further: a session this one starts is not theirs by it.${WORTH}`,
+		);
+	});
+
+	it("says no person is, where its log holds no line of theirs and its node names nobody", async () => {
+		const { last, asked } = await listed([], kept());
+
+		expect(last).toBe(NONE);
+		expect(asked, "asks of its node").toBe(1);
+	});
+
+	// A hold its node keeps no line of answers as a start still going,
+	// for good. A session's first reads wait one out; a listing asks
+	// once, or each would cost three seconds and some fifteen asks.
+	it("asks its node once, where the node keeps no line of its start", async () => {
+		const { last, asked } = await listed([], { by: "unknown" });
+
+		expect(last).toBe(NONE);
+		expect(asked, "asks of its node").toBe(1);
+	});
+
+	it("says the same no, where it has no node to ask", async () => {
+		const { last } = await listed([]);
+
+		expect(last).toBe(NONE);
+	});
+
+	it("lists the groups above it, as before", async () => {
+		const { whole, last } = await listed(TYPED_IN);
+
+		expect(whole.indexOf("#machine"), "the groups").toBeGreaterThan(-1);
+		expect(whole.indexOf(last), "below the groups").toBeGreaterThan(
+			whole.indexOf("#machine"),
+		);
+	});
+});
