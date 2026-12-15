@@ -19086,19 +19086,6 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// The carries kept here within a day of `now`, or why they can't be
-    /// read.
-    async fn carried_lately(&self, now: jiff::Timestamp) -> Result<Vec<kept::Kept>, String> {
-        let carries = self.carries.clone();
-        tokio::task::spawn_blocking(move || kept::read(&carries, now - ease::PIN))
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|read| read.map_err(|error| error.to_string()))
-            .map_err(|error| {
-                format!("the carries kept here can't be read ({error}), so what moved lately can't be told")
-            })
-    }
-
     /// The fence each of `here` runs in, as a carry would judge it, so a
     /// look never chooses one the carry refuses for its fence: one
     /// claiming none, or looser than it was seen in, has none.

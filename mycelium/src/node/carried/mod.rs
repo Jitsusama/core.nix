@@ -24,7 +24,7 @@
 //! - `whys.rs`: why a session whose carry failed isn't started again,
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
-//!   settling looks, read off its record.
+//!   settling looks, and those of the last day, read off its record.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts.
 
