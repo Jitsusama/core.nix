@@ -5666,8 +5666,7 @@ ShellRoot {
         Sessions.unheardReply = null;
         gone.verbs()[1].run();
         expect("an answer nothing was there to keep is said not kept",
-            theLauncher.said[0][0]
-                === "your answer wasn't kept, as nothing answered \u00b7 try again in a moment"
+            theLauncher.said[0][0] === "your answer wasn't kept \u00b7 try again in a moment"
                 && theLauncher.saidLoose === true, JSON.stringify(theLauncher.said));
         Sessions.unheardAnswered = [];
         Sessions.unheardReply = { kept: "" };

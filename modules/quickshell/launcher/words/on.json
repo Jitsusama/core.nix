@@ -472,7 +472,7 @@
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
         "sessionUnheard": "its session isn't heard just now",
         "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
-        "answerNotKept": "your answer wasn't kept, as nothing answered \u00b7 try again in a moment",
+        "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
