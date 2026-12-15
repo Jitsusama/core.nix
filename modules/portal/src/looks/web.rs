@@ -18,9 +18,25 @@ use super::Kind;
 /// alone.
 const SITES: &str = "http://sites.localhost:8484/";
 
+/// Whether `letter` is one that hides or sets how text runs, or a
+/// control: an address that holds one reads on his row otherwise
+/// than the one his browser is sent (the launcher's `unseen`).
+fn unseen(letter: char) -> bool {
+    let hides = matches!(
+        letter,
+        '\u{ad}'
+            | '\u{61c}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{feff}'
+    );
+    hides || letter.is_control()
+}
+
 /// Whether `target` is a page of this machine's own sites. It names
 /// no account and holds no backslash, as a page on the web is held
-/// to, and its path holds no step with nothing in it: a browser may
+/// to, nothing unseen, and its path holds no step with nothing in it: a browser may
 /// ask for one as a path begun by two slashes, which the sites may
 /// answer by sending it on to the host named after them. What
 /// follows a question mark or a hash is no part of that path.
@@ -29,9 +45,7 @@ fn site(target: &str) -> bool {
         return false;
     };
     let path = rest.split(['?', '#']).next().unwrap_or(rest);
-    let odd = |letter: char| {
-        letter.is_whitespace() || letter.is_control() || matches!(letter, '\\' | '@' | '\u{feff}')
-    };
+    let odd = |letter: char| letter.is_whitespace() || unseen(letter) || "\\@".contains(letter);
     !rest.contains(odd) && !path.starts_with('/') && !path.contains("//")
 }
 
