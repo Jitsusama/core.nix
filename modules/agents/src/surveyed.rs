@@ -1006,6 +1006,14 @@ mod tests {
             "and with none counted all is well, its follower begun and its socket not \
              there: a source not on this machine holds nothing back"
         );
+        let stood = inputs.stood.take();
+        assert_eq!(
+            fact(&inputs),
+            json!("\u{2026}"),
+            "the node no longer saying how its starts stand, a stop is not ruled out, \
+             and nothing ill is not all well"
+        );
+        inputs.stood = stood;
         inputs
             .measured
             .hear(Told::Shows(shown, true), Instant::now());
