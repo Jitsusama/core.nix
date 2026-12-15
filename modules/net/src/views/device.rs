@@ -1,8 +1,9 @@
 //! `net devices NAME`: one device in layers. What every device can say,
 //! its ports, radios and links, a role's own figures (a modem's channels
 //! and log, a receiver's volume and what it's doing, a printer's ink, a
-//! television's power, a thermostat's figures in thermostat.rs),
-//! then what each source says that none of those held, in the source's own words.
+//! television's power, a thermostat's figures in thermostat.rs), the
+//! line to its place in the house where it has one (../home), then what
+//! each source says that none of those held, in the source's own words.
 
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
@@ -113,6 +114,7 @@ pub fn device(network: &Network, device: &Device, now: u64, pen: &Pen, room: Roo
     if let Some(thermostat) = &device.thermostat {
         blocks.push(super::thermostat::block(thermostat, now, pen, room));
     }
+    blocks.extend(crate::home::place_block(device, pen, room));
     blocks.extend(said::sections(device, pen, room));
     layout::joined(blocks)
 }
@@ -411,6 +413,30 @@ mod tests {
             // already said.
             assert!(!text.contains("location"), "{text}");
             assert!(text.contains("Hall"), "the link to Hall is missing: {text}");
+            assert!(
+                !text.contains("home devices"),
+                "an eero, only on the network, names a place in the house: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_device_in_the_house_names_its_place_there() {
+        let network = network();
+        for (name, place) in [
+            ("thermostat 1", "its place home devices 'thermostat 1'"),
+            ("Living Room", "its place home devices 'Living Room'"),
+        ] {
+            let found = find(&network, name).expect("a device in the house");
+            for room in ROOMS {
+                let text = device(&network, found, now(), &Pen::plain(), room);
+                assert_eq!(layout::overrun(&text, room), None);
+                let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert!(
+                    text.contains("HOME") && words.contains(place),
+                    "{name}'s page doesn't lead to its place in the house: {text}"
+                );
+            }
         }
     }
 
