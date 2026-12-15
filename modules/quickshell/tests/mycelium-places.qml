@@ -385,10 +385,14 @@ ShellRoot {
             walk();
         }
 
+        // Whether a walk stops on its trail's end, short of the row it
+        // names as its end, as one whose page has gone does.
+        property bool stopsShort: false
+
         function walkTo(spot) {
             walked = spot;
             held = spot.trail.map(id => ({ row: { key: id } }));
-            if (spot.onto)
+            if (spot.onto && !stopsShort)
                 enter(spot.onto);
         }
 
@@ -773,8 +777,10 @@ ShellRoot {
         theLauncher.walking = false;
         root.network = network;
         root.waiting = "the door's rows";
-        network.run();
+        root.went = network.run();
     }
+    // What the door's own run answered: whether it went.
+    property var went: null
 
     // Through a door: the walk is to that thing's part of the top, its
     // page entered there and offered by the part while it's held, and the
@@ -786,9 +792,11 @@ ShellRoot {
         Expect.same("a door lands under its thing's part of the top", theLauncher.walked?.trail,
             ["collection:agents", "row:mycelium:networks"]);
         Expect.same("the walk ends in the page itself, so the launcher goes on from the steps "
-            + "he stands on and lists no part on the way; and the door says it lands, so "
-            + "nothing is shown again for it", [theLauncher.walked?.onto === page,
-                root.network.lands], [true, true]);
+            + "he stands on and lists no part on the way; and the door answers that it "
+            + "went, where one whose row is served no more answers that it stayed",
+            [theLauncher.walked?.onto === page, root.went,
+                places.door({ served: () => null }, "row:gone", "network/gone", false)],
+            [true, true, false]);
         Expect.same("its page is watched, and the place left is not", watching(),
             ["row+head of mycelium", "row+head of network/ties.reef02",
             "summary of mycelium"]);
@@ -914,7 +922,20 @@ ShellRoot {
         const wreck = named(places.search("reef").rows, "Reef Wreck");
         theLauncher.walked = null;
         theLauncher.left = { typed: "reef" };
-        wreck.run();
+        // A walk that stops short of the page: it stands on a step of the
+        // trail, which a walk that kept his steps shares with the way back.
+        theLauncher.stopsShort = true;
+        const stayed = wreck.run();
+        const short = theLauncher.held[theLauncher.held.length - 1];
+        theLauncher.held = [];
+        Expect.same("a walk that stops short of its page answers that it stayed and marks no "
+            + "step with where he came from; and once its part is left, the part offers "
+            + "the page he never reached no more",
+            [stayed, short?.row.key, short?.came,
+                places.rowsOf("cells").some(row => row.key === wreck.key)],
+            [false, "row:mycelium:cells", undefined, false]);
+        theLauncher.stopsShort = false;
+        Expect.same("and one that reaches it answers that it went", wreck.run(), true);
         const landed = theLauncher.held[theLauncher.held.length - 1];
         Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",
             [theLauncher.walked?.trail, landed?.row.key,
