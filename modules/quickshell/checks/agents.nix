@@ -466,6 +466,31 @@
       touch $out
     '';
 
+  # A press says a key of Joel's made it only where his own did, never
+  # for a walk from outside, and only a press says it, the asks that are
+  # one held to the agents daemon's own list, as
+  # modules/quickshell/tests/pressed.qml holds launcher/Pressed.js to it in
+  # Qt's own engine.
+  a-press-says-a-key-made-it-only-where-his-did =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-press-says-a-key-made-it-only-where-his-did" { } ''
+      cp ${../tests/pressed.qml} pressed.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../../agents/src/acts.rs} acts.txt
+      ${copied [
+        "launcher/Pressed.js"
+        "launcher/Sprouting.js"
+      ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml pressed.qml
+      touch $out
+    '';
+
   # Carry Back asks the realm's node only a carry of a quest to a machine,
   # rebuilt from the act's parts, refusing on its row an ask that is none, and
   # says how it ended in the node's own words, on the row keyed as ReadyRows

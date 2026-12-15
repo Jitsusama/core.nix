@@ -1681,6 +1681,53 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
         left_the_node("s-drowsy")
 
 
+def test_a_press_says_a_key_of_his_made_it_only_where_one_did(shell: Shell) -> None:
+    """A cell's Park his own Return sends says a key made it, and a Pause a walk asks says none.
+
+    The agents daemon tells the node the launcher pressed a steer only where the shell says
+    a key of his made the press (modules/agents/src/peered.rs), and the shell sends a
+    walk's acts on the same connection, so only its own word tells the two apart
+    (launcher/Pressed.js). The shell's report says what each press went as, which is read
+    here since the daemon, taking this shell for none of a login's, marks neither. The cell
+    is laid here and taken away after, since one parked stands dormant for every case after.
+    """
+    lay("KEYED1", "Keyed Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "KEYED1"
+    try:
+        since = shell.mark()
+        asked = json.dumps({"steps": ["Agents", "Cells", "Keyed Quest", "Pause"], "sure": True})
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+        assert did.get("done"), f"a Pause walked from outside wasn't answered done: {did}"
+        journal_says(shell, since, "report[pressed pause unkeyed]")
+        walked = launcher_on_niri.logged_since(shell, since)
+        assert "report[pressed pause keyed]" not in walked, (
+            f"a Pause a walk asked said a key of his made it:\n{walked}"
+        )
+        since = shell.mark()
+        into_page(shell, "Keyed Quest")
+        shell.down_to("Park")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["mode"] == "normal"
+                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 park"]
+                and not shown["landedFresh"]
+            )
+        )
+        shell.send_key("ret")
+        journal_says(shell, since, "report[pressed park keyed]")
+        pressed = launcher_on_niri.logged_since(shell, since)
+        assert "report[pressed park unkeyed]" not in pressed, (
+            f"a Park his own Return sent said no key of his made it:\n{pressed}"
+        )
+    finally:
+        for one in inbox.glob("*.json"):
+            one.unlink()
+        (PRESENCE / "keyed1.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-keyed1")
+
+
 def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
     shell: Shell,
 ) -> None:

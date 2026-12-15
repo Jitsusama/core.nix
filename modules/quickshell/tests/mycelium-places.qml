@@ -578,6 +578,10 @@ ShellRoot {
         const pause = named(rows, "Pause");
         pause.run();
         pause.run();
+        // Stop, as a walk from outside asks it: sent as served, saying no key of his.
+        theLauncher.walking = true;
+        named(rows, "Stop").run();
+        theLauncher.walking = false;
         root.network = network;
         root.waiting = "the door's rows";
         network.run();
@@ -939,6 +943,11 @@ ShellRoot {
         // more on the page, its row served as it was, sent no third.
         Expect.same("an act asked is asked once while its row stands as it was served",
             said.filter(one => one.ask === "pause" && one.address === "TIDE01").length, 2);
+        Expect.same("a press his own Return sent says a key of his made it, and one a"
+            + " walk asked says none",
+            [said.filter(one => one.ask === "pause").map(one => one.keyed),
+                said.filter(one => one.ask === "stop").map(one => "keyed" in one)],
+            [[true, true], [false]]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }
