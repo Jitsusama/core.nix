@@ -13,16 +13,19 @@ use super::super::again::C1;
 use super::super::carry::{heard, keep};
 use super::super::{Machine, machine, plan, scratch};
 use super::C2;
-use super::{look, look_under, room_failed};
+use super::{look, look_under, room_failed, two_realms};
 
 /// The line told of `why`, the `nth` of its path within the hour, as
 /// the journal keeps it: under a scratch folder with a long enough
 /// path a line loses its middle, as any does past the most a line
-/// keeps of one path's words, and no case here turns on how long
+/// keeps of one path's words, and one case here turns on how long
 /// that path is: under such a folder a case compares what is left
-/// of a line. That each is said whole at a state folder of real
-/// length, and its words whole wherever the cases run, is held
-/// beside the lines (src/pause/carry/unseen/tests.rs).
+/// of a line, but the one of a note amiss another way wants its
+/// two reasons within what a line keeps of its start, as they are
+/// under a scratch folder of fewer than some 250 characters. That
+/// each is said whole at a state folder of real length, and its
+/// words whole wherever the cases run, is held beside the lines
+/// (src/pause/carry/unseen/tests.rs).
 fn unseen(nth: usize, why: &str) -> String {
     format!(
         "<4>couldn't go by what is noted of the stops other machines were given, told again \
@@ -663,5 +666,27 @@ fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_s
             );
             let _ = fs::remove_dir_all(&state);
         }
+    }
+    // As the journal's line shows a machine in a realm, its name
+    // and its realm in quotes, with no stamp: the note of the two
+    // given the stop written over by hand, naming the one.
+    let realms = two_realms();
+    for (name, becomes, given_it) in rows {
+        let state = scratch(&format!("look-unseen-holds-{name}-realmed"));
+        keep(&state, C1, &heard("slack:C1:1.000000"));
+        let (mut looking, mut here) = (Looking::default(), machine());
+        look_under(&realms, &mut looking, &state, 0, &mut here);
+        let note = state.join(format!("carried/{C1}.json"));
+        let kept = r#"{"machines": [{"machine": "builder", "realm": "personal"}]}"#;
+        fs::write(&note, kept).expect("a note written by hand");
+        becomes(&state, &note);
+        let told = look_under(&realms, &mut looking, &state, 10, &mut here);
+        assert_eq!(
+            told,
+            [format!("gave builder (in personal) {given_it} {C1}")],
+            "{name}, in a realm: a machine a note names in a realm is given what it \
+             is owed there though the note says nothing of what it holds"
+        );
+        let _ = fs::remove_dir_all(&state);
     }
 }
