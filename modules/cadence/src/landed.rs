@@ -11,14 +11,16 @@
 //! machine knows of them as the hour reads it, but that the hour reads
 //! it only of sessions with no work named for them: this look isn't
 //! told the file that names work, so it reads every session alike and
-//! says so beside a landing it reads as seen. What of the machine it
-//! couldn't read it says above its rows, and each landing that ended a
-//! run by his having seen it under them, or in its JSON's `unread` and
-//! `seen`. Both are answer and not a note on the way: with a source
-//! unread the rows count more than the card would, and a run a look
-//! ended is in no row, so whoever reads the answer, a pipe too, needs
-//! them to read it right. Journalctl's own complaints it drops: its
-//! stderr holds only its own words.
+//! says so under its rows wherever it lists a run or a landing read as
+//! seen, and in its JSON's `named_work_read`. What of the machine it
+//! couldn't read it says above its rows, and each landing a session's
+//! run is counted from by his having seen it under them, or in its
+//! JSON's `unread` and `seen`. Both are answer and not a note on the
+//! way: with a source unread the rows count more than they would with
+//! it read, and the landings a look cut from a run are in no row, so
+//! whoever reads the answer, a pipe too, needs them to read it right.
+//! Journalctl's own complaints it drops: its stderr holds only its own
+//! words.
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -99,11 +101,12 @@ struct Answer<'a> {
     now: i64,
 }
 
-/// What a landing read as seen is said with, since this look can't
-/// tell a session with work named for it, whose run the hour counts by
-/// landings and ends by words alone.
-const NAMED_APART: &str = "on the card a session with work named for it is counted by its \
-    landings, and no look ends its run";
+/// What is said under the rows wherever there is a run or a landing
+/// read as seen, since this look can't tell a session with work named
+/// for it, whose run the hour counts apart, by landings, and cuts by
+/// words alone: its row here is one the card's line doesn't hold.
+const NAMED_APART: &str = "every session is read alike here; on the card one with work named \
+    for it is counted apart, by its landings, whatever look you opened";
 
 /// How long so many seconds are, as a person reads it; a span that
 /// would run backwards, as between two clocks a little apart, is none.
@@ -112,11 +115,12 @@ fn lasting(seconds: i64) -> String {
 }
 
 /// Each of `words` as lines for a person: held to one line, wrapped to
-/// the room and inked by `ink`.
+/// the room with its further lines hung, so where one entry ends and
+/// the next begins reads at a glance, and inked by `ink`.
 fn lines(words: &[String], room: Room, ink: impl Fn(&str) -> String) -> Vec<String> {
     words
         .iter()
-        .flat_map(|words| layout::paragraph(words, 0, room))
+        .flat_map(|words| layout::hanging(words, 0, room))
         .map(|line| ink(&line))
         .collect()
 }
@@ -154,20 +158,26 @@ impl<'a> Answer<'a> {
     /// landing with when the note that landed it was sent, each run, and
     /// each session's landings that didn't say, which are in no run.
     /// A run's `pieces` are what the rule counts, and its `changes` are
-    /// every landing of them, newest first. The schema is its second:
+    /// every landing of them, newest first. The schema is its third:
     /// under the first a run was landings in a row, each counted, and
-    /// a script that counted a run's `changes` now counts its `pieces`.
+    /// a script that counted a run's `changes` now counts its `pieces`;
+    /// under the second `seen` held sentences, not records.
     /// A landing's `gave` is null both where it gave him nothing and
     /// where no line says, which `said` tells apart. `unread` says why
     /// each source of the machine's own knowledge didn't read, where
     /// one didn't: with core's merges unread every landing is a piece
     /// of its own, which a script couldn't else tell from real pieces.
-    /// `seen` holds each landing that ended a run by his having seen it
-    /// (`pieces::ended_seen`), which is in no run: its change, whose it
-    /// was, when it reached this machine, the look he opened after,
-    /// when he opened it and the field of the look's file that says
-    /// so. It is this look's read of every session: the hour reads
-    /// none of a session with work named for it.
+    /// `seen` holds each landing a session's run is counted from by his
+    /// having seen it (`pieces::ended_seen`), which is in no run: its
+    /// change, whose it was, when it reached this machine, the look he
+    /// opened after by its id, whole, as its file is named, the state
+    /// that file says, when he opened it and the field of the file
+    /// that says so. Only a look whose `state` is `opened` and whose
+    /// `opened_from` is `resolvedAt` is dated by his press; any other
+    /// is dated by a session's clock, which can run late. It is this
+    /// look's read of every session: the hour reads none of a session
+    /// with work named for it, so `named_work_read` is false, always,
+    /// and a run here may be of a session the card counts apart.
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
@@ -208,11 +218,12 @@ impl<'a> Answer<'a> {
             .map(|one| {
                 json!({"change": one.change, "by": one.by,
                     "reached": stamp(one.reached * 1000), "look": one.look.look,
-                    "opened": stamp(one.look.at * 1000), "opened_from": one.look.field})
+                    "state": one.look.state, "opened": stamp(one.look.at * 1000),
+                    "opened_from": one.look.field})
             })
             .collect();
         json!({
-            "schema": "cadence.landed/2",
+            "schema": "cadence.landed/3",
             "at": stamp(self.now * 1000),
             "since_s": to_see::SINCE,
             "in_a_row_at_most": IN_A_ROW,
@@ -221,6 +232,7 @@ impl<'a> Answer<'a> {
             "unsaid": unsaid,
             "unread": self.unread,
             "seen": seen,
+            "named_work_read": false,
         })
     }
 
@@ -233,24 +245,27 @@ impl<'a> Answer<'a> {
             .unwrap_or_default()
     }
 
-    /// Each landing read as seen as a person is told it: whose run it
-    /// ended, how long ago it reached this machine, and the look he
-    /// opened how long after; then, where there is one, that the card
-    /// reads a session with work named for it another way.
-    fn seen_said(&self) -> Vec<String> {
+    /// What is said under the rows: each landing read as seen as a
+    /// person is told it, whose run is counted from after it, how long
+    /// ago it reached this machine, and the look he opened how long
+    /// after; then, where there is such a landing or a run, that the
+    /// card reads a session with work named for it another way. The
+    /// session may have a row still, of what it landed after.
+    fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
             format!(
-                "{} by {} is read as seen, which ends that session's run: it reached this \
-                 machine {} ago and you opened the look named {} {} after",
+                "{} by {} is read as seen, so that session's run is counted from after \
+                 it: it reached this machine {} ago and you opened the look named {} {} \
+                 after",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),
-                one.look.look,
+                one.look.named(),
                 lasting(one.look.at - one.reached),
             )
         });
-        let apart = (!self.seen.is_empty()).then(|| NAMED_APART.to_owned());
-        said.chain(apart).collect()
+        let alike = !(self.runs.is_empty() && self.seen.is_empty());
+        said.chain(alike.then(|| NAMED_APART.to_owned())).collect()
     }
 
     /// The answer for a person: how many landed and how many gave him
@@ -258,11 +273,12 @@ impl<'a> Answer<'a> {
     /// the rows under it are to be read by; those that gave him
     /// something, newest first, each with what it gave; then each run
     /// of one or more pieces that gave him nothing; then each session's
-    /// that didn't say, which are in no run; then each landing that
-    /// ended a run by his having seen it, which is in none either. A
-    /// line of either kind is held to one line and wrapped to the room,
-    /// as the rows are, since what didn't read is said with another
-    /// program's words.
+    /// that didn't say, which are in no run; then each landing a run is
+    /// counted from by his having seen it, which is in none either, and
+    /// that named work is read no other way here ([`Answer::under`]).
+    /// A line of either kind is held to one line and wrapped to the
+    /// room, as the rows are, since what didn't read is said with
+    /// another program's words.
     fn said(&self, pen: &Pen, room: Room) -> String {
         let title = pen.title("Landed in the last day");
         if self.landed.is_empty() {
@@ -316,7 +332,7 @@ impl<'a> Answer<'a> {
             layout::table_in(&columns, &gave, pen, room, &[2, 1])
         };
         let unread = lines(self.unread, room, |line| pen.role("warning", line));
-        let was_seen = lines(&self.seen_said(), room, |line| pen.voice(line));
+        let under = lines(&self.under(), room, |line| pen.voice(line));
         let by_session = |rows: Vec<Vec<String>>, counted: &'static str, of: &'static str| {
             if rows.is_empty() {
                 return Vec::new();
@@ -350,7 +366,7 @@ impl<'a> Answer<'a> {
             seen,
             by_session(runs, "In a row", "Pieces"),
             by_session(unsaid, "Didn't say", "Changes"),
-            was_seen,
+            under,
         ])
     }
 }

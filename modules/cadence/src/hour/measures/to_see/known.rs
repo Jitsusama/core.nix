@@ -118,17 +118,13 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
     })
 }
 
-/// When he opened `look` on his own screen, in seconds, as its file
-/// says it, and the field that says it; none where he didn't, or it
-/// says no time that reads.
+/// When `look` was opened on a screen, in seconds, as its file says
+/// it, and the field that says it, whoever it says opened it; none
+/// where it wasn't, or it says no time that reads.
 /// Only a look that stands opened,
 /// or that left his list by his opening or answering it, is one: any
 /// session can write the folder, and a look cleared, expired or taken
-/// back with a time on it never showed him anything. A look opened by
-/// word from away says he read of it, not that he saw the piece on his
-/// machine, so it is none either: the harness names who opened a look
-/// only for such a word, so a look that names anyone is none, whatever
-/// the name.
+/// back with a time on it never showed him anything.
 ///
 /// The launcher marks a look he opens there opened, with the time of
 /// his press as its `resolvedAt` and no `openedAt` (`settle_look` in
@@ -145,22 +141,23 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// next session's first tick where none does, as across a restart. A
 /// look of those two kinds he pressed before a change reached him can
 /// so read as opened after it, and see it: a known wrong, left until
-/// the launcher's record of his presses is read.
+/// the launcher's record of his presses is read. A look carried from
+/// another machine of his is a third kind: what carries it keeps its
+/// `openedAt` and not its `resolvedAt` (`ownRecord` in the harness's
+/// `carry/looks-along.ts`), so it arrives with the clock's stamp or,
+/// pressed and not yet stamped, with no time, and is stamped here.
 ///
 /// A look he answered is one only where it says when he opened it. A
 /// pick sent from away, by a reader of his list on another machine,
 /// resolves it as answered with no such time and nothing that tells it
 /// from a pick on his screen, so it is none; nor then is one he picks
 /// on his screen within the minute before the clock has stamped it.
-fn opened_at(look: &Value) -> Option<(&'static str, i64)> {
+fn shown_at(look: &Value) -> Option<(&'static str, i64)> {
     let word = |name: &str| look.get(name).and_then(Value::as_str);
     let time = |name: &'static str| {
         let at: Timestamp = word(name)?.parse().ok()?;
         Some((name, at.as_second()))
     };
-    if look.get("openedBy").is_some() {
-        return None;
-    }
     match (word("state")?, word("how")) {
         ("opened", _) => [time("resolvedAt"), time("openedAt")]
             .into_iter()
@@ -172,57 +169,61 @@ fn opened_at(look: &Value) -> Option<(&'static str, i64)> {
     }
 }
 
+/// When he opened `look` on his own screen, in seconds, and the field
+/// of its file that says so ([`shown_at`]); none of a look opened by
+/// word from away, which says he read of it, not that he saw the piece
+/// on his machine. The harness names who opened a look only for such a
+/// word, so a look that names anyone is none, whatever the name.
+fn opened_at(look: &Value) -> Option<(&'static str, i64)> {
+    if look.get("openedBy").is_some() {
+        return None;
+    }
+    shown_at(look)
+}
+
 /// Whether `look` says who opened it with anything but the one name
 /// this cadence knows, the harness's `word` for a word from away: a
 /// look a later harness wrote another way, one that holds the field
 /// with no name in it, or one a session forged. Each is passed over
-/// ([`opened_at`]), and counted so the hour can say so: were a later
-/// harness to name his own press there, every look would be passed
-/// over and no landing seen, with nothing else to show for it.
+/// ([`opened_at`]), and counted where it would else have been a look
+/// he opened, so the hour can say so: were a later harness to name his
+/// own press there, every look would be passed over and no landing
+/// seen, with nothing else to show for it.
 fn opener_unknown(look: &Value) -> bool {
     look.get("openedBy")
         .is_some_and(|by| by.as_str() != Some("word"))
 }
 
-/// A look's `id` as the hour's journal may say it: its first letters,
-/// digits, dashes, dots and lines under, [`ID_SAID`] at most with
-/// [`CUT`] after where it held more, each other character a `?`. The
-/// folder's reader hands over only a look whose id is its file's name,
-/// of letters, digits, dashes and lines under (`looks::own`), so from
-/// the folder this holds only the id's length; the letters are held
-/// here too for a look's text read another way.
-fn named(id: &str) -> String {
-    let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
-    let said: String = id
-        .chars()
-        .take(ID_SAID)
-        .map(|c| if plain(c) { c } else { '?' })
-        .collect();
-    if id.chars().nth(ID_SAID).is_some() {
-        said + CUT
-    } else {
-        said
-    }
+/// `look` as one opened at `when`, a time in seconds and the field of
+/// its file that says it: none unless that is in the days read to
+/// `now`, in seconds, since an older one sees no landing of them and
+/// one dated ahead is no record of his, nor one that doesn't say whose
+/// it is, nor one with no id, which the folder's reader hands over
+/// none of.
+fn kept(look: &Value, when: Option<(&'static str, i64)>, now: i64) -> Option<Opened> {
+    let word = |name: &str| look.get(name).and_then(Value::as_str);
+    let (by, id) = (word("address")?, word("id")?);
+    let (field, at) = when?;
+    (now - READ - SLACK..=now).contains(&at).then(|| Opened {
+        by: by.to_owned(),
+        at,
+        look: id.to_owned(),
+        state: word("state").unwrap_or_default().to_owned(),
+        field,
+    })
 }
-
-/// What follows an id said short of its whole, so the word isn't taken
-/// for the file's name.
-const CUT: &str = "...";
-
-/// How many characters of a look's id the hour's journal says.
-const ID_SAID: usize = 64;
 
 /// The looks he opened himself ([`opened_at`]) among `texts`, each a
 /// look's file as it reads, that one of `sessions` laid, with when he
-/// opened each: those opened in the days read to `now`, in seconds,
-/// since an older one sees no landing of them, and one dated ahead is
-/// no record of his. One whose time doesn't read is none, nor one with
-/// no id, which the folder's reader hands over none of. Each is kept
-/// with its id, its state and the field its time came from, so the
-/// look behind a landing read as seen can be named; the id as a short
-/// word of one line ([`named`]). With them, how many
-/// looks of those sessions were passed over for naming an opener this
-/// cadence doesn't know ([`opener_unknown`]).
+/// opened each, those opened in the days read to `now`, in seconds
+/// ([`kept`]). Each is kept with its id, its state and the field its
+/// time came from, so the look behind a landing read as seen can be
+/// named. With them, how many looks of those sessions would have been
+/// among them but were passed over for naming an opener this cadence
+/// doesn't know ([`opener_unknown`]): one cleared, never opened or
+/// from before the days read saw no landing whoever it names, so it
+/// isn't counted, or the count would stay up on a file that changes
+/// nothing.
 fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, usize) {
     let looks: Vec<Value> = texts
         .iter()
@@ -232,21 +233,13 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>
             by.is_some_and(|by| sessions.contains(by))
         })
         .collect();
-    let unknown = looks.iter().filter(|look| opener_unknown(look)).count();
+    let unknown = looks
+        .iter()
+        .filter(|look| opener_unknown(look) && kept(look, shown_at(look), now).is_some())
+        .count();
     let opened = looks
         .iter()
-        .filter_map(|look| {
-            let word = |name: &str| look.get(name).and_then(Value::as_str);
-            let (by, id) = (word("address")?, word("id")?);
-            let (field, at) = opened_at(look)?;
-            (now - READ - SLACK..=now).contains(&at).then(|| Opened {
-                by: by.to_owned(),
-                at,
-                look: named(id),
-                state: word("state").unwrap_or_default().to_owned(),
-                field,
-            })
-        })
+        .filter_map(|look| kept(look, opened_at(look), now))
         .collect();
     (opened, unknown)
 }

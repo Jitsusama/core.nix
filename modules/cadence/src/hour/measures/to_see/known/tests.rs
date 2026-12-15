@@ -187,6 +187,17 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         a_look("WRITER1", &format!(r#"{stands},"openedBy":"him""#)),
         a_look("WRITER1", &format!(r#"{stands},"openedBy":null"#)),
         a_look("OTHER01", &format!(r#"{stands},"openedBy":"him""#)),
+        // Ones that would be none whoever they name: cleared, never
+        // opened, and opened before the days read.
+        a_look(
+            "WRITER1",
+            &format!(r#","state":"cleared"{at_ten},"openedBy":"him""#),
+        ),
+        a_look("WRITER1", r#","state":"waiting","openedBy":"him""#),
+        a_look(
+            "WRITER1",
+            r#","state":"opened","openedAt":"2026-11-29T10:00:00.000Z","openedBy":"him""#,
+        ),
         a_look("WRITER1", at_ten),
         r#"{"address":"WRITER1","state":"opened","openedAt":"2026-12-06T10:00:00Z"}"#.to_owned(),
         "not a look".to_owned(),
@@ -199,7 +210,8 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         "only the look he opened himself, of a session asked of, that stands opened \
          with a time that reads, an id and no word of who opened it, is one; or the \
          looks of that session passed over for an opener other than the word from \
-         away, a null among them, weren't counted, or another session's was"
+         away, a null among them, weren't counted, or another session's was, or one \
+         that was cleared, never opened or opened before the days read"
     );
     // A look's file is any session's to write, and its id is said in
     // the hour's journal.
@@ -207,17 +219,32 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         r#"{{"id":"a\ncadence: b {}","address":"WRITER1"{stands}}}"#,
         "c".repeat(80)
     );
+    let forged = &opened(&[forged], &sessions, ten(1)).0[0];
     assert_eq!(
-        opened(&[forged], &sessions, ten(1)).0[0].look,
-        format!("a?cadence??b?{}...", "c".repeat(51)),
-        "a look's id wasn't said as one short word of one line, marked where it was cut"
+        (forged.look.len(), forged.named()),
+        (93, format!("a?cadence??b?{}...", "c".repeat(51))),
+        "a look's id wasn't kept whole, or wasn't said as one short word of one line, \
+         marked where it was cut"
     );
+    let said = |letters: usize| {
+        let look = "c".repeat(letters);
+        let named = Opened {
+            look,
+            ..forged.clone()
+        }
+        .named();
+        named.len()
+    };
     assert_eq!(
-        [named(&"c".repeat(64)).len(), named(&"c".repeat(65)).len()],
+        [said(64), said(65)],
         [64, 67],
         "an id said whole was marked as cut, or one a letter longer wasn't"
     );
-    let within = |now: i64| opened(&texts, &sessions, now).0.len();
+    // His own and those naming an opener unknown, as each hour reads.
+    let within = |now: i64| {
+        let (opened, unknown) = opened(&texts, &sessions, now);
+        (opened.len(), unknown)
+    };
     assert_eq!(
         [
             within(ten(0)),
@@ -225,8 +252,9 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
             within(ten(0) + READ + SLACK),
             within(ten(0) + READ + SLACK + 1),
         ],
-        [1, 0, 1, 0],
-        "a look dated ahead of the hour was his, or one from before the days read was"
+        [(1, 2), (0, 0), (1, 2), (0, 0)],
+        "a look dated ahead of the hour was his, or one from before the days read was, \
+         or one of either naming an opener unknown was counted as passed over"
     );
 }
 

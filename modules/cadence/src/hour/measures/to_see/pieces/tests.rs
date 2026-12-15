@@ -429,6 +429,16 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         "the hour's journal didn't say a landing read as seen with each time as the \
          journals it was read from give it"
     );
+    // A look's id is any session's to write, and the journal's line is
+    // one line.
+    let mut forged = ended[0].clone();
+    forged.look.look = "b\ncadence: c".to_owned();
+    assert!(
+        forged.journal().contains("the look b?cadence??c (opened"),
+        "the hour's journal said a look's id as its file gives it, not as one short \
+         word of one line: {}",
+        forged.journal()
+    );
     // A page that said what it gave him, on his machine before the look.
     let mut worded = landed.to_vec();
     worded.push(landing(302, "WRITER1", "core.nix#7", Some("a page")));

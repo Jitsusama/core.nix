@@ -29,6 +29,14 @@ fn said(landed: &[Landing]) -> String {
     told(landed, &Read::default())
 }
 
+/// `lines` and then the last block of an answer that lists a run: that
+/// every session is read alike, and the line that ends the answer.
+fn alike<S: AsRef<str>>(lines: &[S]) -> String {
+    let lines = lines.iter().map(AsRef::as_ref);
+    let all: Vec<&str> = lines.chain([NAMED_APART, ""]).collect();
+    all.join("\n")
+}
+
 #[test]
 fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() {
     let landed = [
@@ -56,10 +64,11 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     ];
     assert_eq!(
         said(&landed),
-        lines.join("\n"),
+        alike(&lines),
         "the look didn't say how many landed and gave him something, list those newest \
          first with what each gave and how long ago, or name each run that gave him \
-         nothing and no session without one"
+         nothing and no session without one, or say under a run that every session is \
+         read alike"
     );
     // Where the machine knows the two moved one file, they are one piece.
     let one_place = pieces::Known {
@@ -75,7 +84,7 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     );
     assert_eq!(
         told(&landed, &knowing(&landed, one_place)),
-        as_one.join("\n"),
+        alike(&as_one),
         "two landings in a row that moved one file weren't said as one piece, with how \
          many landings it is and when it began"
     );
@@ -97,7 +106,7 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     ]);
     assert_eq!(
         said(&quiet),
-        with_quiet.join("\n"),
+        alike(&with_quiet),
         "a landing that didn't say what it gave him wasn't counted apart, or was put in \
          a run, or wasn't named under the session it was landed by"
     );
@@ -127,7 +136,7 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
     ];
     assert_eq!(
         said(&one),
-        lines.join("\n"),
+        alike(&lines),
         "a day whose landings gave him nothing wasn't said as one, or its run not named"
     );
     // A day none of whose landings say isn't one that gave him nothing.
@@ -148,7 +157,8 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
         said(&quiet),
         lines.join("\n"),
         "a day none of whose landings said what it gave him was said to have given him \
-         nothing, or its landings weren't named"
+         nothing, or its landings weren't named, or a day with no run and no landing \
+         read as seen said how the card reads named work"
     );
     // Nor is a day where some said nothing and the rest didn't say.
     let mixed = [one[0].clone(), unsaid(118, "GATE01", "core.nix#1")];
@@ -169,7 +179,7 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
     ];
     assert_eq!(
         said(&mixed),
-        lines.join("\n"),
+        alike(&lines),
         "a day where one landing said nothing and one didn't say was said as one where \
          none gave him anything"
     );
@@ -195,7 +205,7 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
     assert_eq!(
         Answer::of(&landed, &knowing(&landed, known), NOON).json(),
         json!({
-            "schema": "cadence.landed/2",
+            "schema": "cadence.landed/3",
             "at": "2026-12-06T12:00:00Z",
             "since_s": 86_400,
             "in_a_row_at_most": 2,
@@ -223,12 +233,14 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
             "unsaid": [{"by": "OTHER1", "changes": ["harness#10"]}],
             "unread": [],
             "seen": [],
+            "named_work_read": false,
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
          of one, didn't tell a landing that gave him nothing from one that didn't say, \
          gave a run to a session whose newest landing to say gave him something, didn't \
          say a run's pieces newest first with each one's changes and when its newest \
-         and oldest landed, or left out each session's that didn't say"
+         and oldest landed, left out each session's that didn't say, or didn't say that \
+         it read no named work"
     );
 }
 
@@ -273,15 +285,13 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
         "SESSION  IN A ROW  PIECES",
         "OTHER1          1  1 landing 70 min ago (core.nix#3)",
         "",
-        "core.nix#2 by GATE01 is read as seen, which ends that session's run: it reached \
-         this machine 1 h ago and you opened the look named a 5 m after",
-        "on the card a session with work named for it is counted by its landings, and no \
-         look ends its run",
-        "",
+        "core.nix#2 by GATE01 is read as seen, so that session's run is counted from \
+         after it: it reached this machine 1 h ago and you opened the look named a 5 m \
+         after",
     ];
     assert_eq!(
         told(&landed, &read),
-        lines.join("\n"),
+        alike(&lines),
         "a session whose newest quiet landing he has seen still had a row, or the \
          landing that ended its run wasn't said under the rows, to him, with how long \
          ago it reached this machine, the look he opened and how long after, and that \
@@ -298,12 +308,24 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
             &json!("OTHER1"),
             true,
             &json!([{"change": "core.nix#2", "by": "GATE01",
-                "reached": "2026-12-06T11:00:00Z", "look": "a",
+                "reached": "2026-12-06T11:00:00Z", "look": "a", "state": "opened",
                 "opened": "2026-12-06T11:05:00Z", "opened_from": "resolvedAt"}])
         ),
         "the JSON form gave a run to a session whose newest quiet landing he has seen, \
          or didn't give that landing as a record of facts: its change, whose it was, \
-         when it reached this machine, the look, when he opened it and by which field"
+         when it reached this machine, the look and its state, when he opened it and \
+         by which field"
+    );
+    // A look's id is any session's to write: a person is told it as
+    // one short word, and a script is given it whole.
+    let long = format!("b\n{}", "c".repeat(80));
+    let mut forged = knowing(&landed, read.known.clone());
+    forged.seen[0].look.look.clone_from(&long);
+    assert!(
+        told(&landed, &forged).contains(&format!("the look named b?{}... 5 m", "c".repeat(62)))
+            && Answer::of(&landed, &forged, NOON).json()["seen"][0]["look"] == json!(long),
+        "a look's id wasn't said to him as one short word, marked where it was cut, or \
+         a script wasn't given it whole"
     );
     // The other session's reached him too, with a look opened after:
     // no run is left, and both are said.
@@ -321,9 +343,48 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
         !none_left.contains("IN A ROW")
             && none_left.contains("\n\nnone of them gave you something to see\n\ncore.nix#")
             && none_left.contains("core.nix#3 by OTHER1 is read as seen")
-            && none_left.contains("machine 1 m ago and you opened the look named a 30 s after"),
-        "a day whose every run a look ended drew a table of none, or didn't say each \
-         landing that ended one: {none_left}"
+            && none_left.contains("machine 1 m ago and you opened the look named a 30 s after")
+            && none_left.ends_with(&format!("after\n{NAMED_APART}\n")),
+        "a day whose every run a look ended drew a table of none, didn't say each \
+         landing that ended one, or didn't say after them how the card reads named \
+         work: {none_left}"
+    );
+}
+
+#[test]
+fn a_session_that_landed_after_one_he_saw_has_a_row_and_its_seen_landing_said() {
+    let (landed, known) = seeing();
+    // The gate lands once more, elsewhere, after the one he has seen.
+    let mut after = landed.to_vec();
+    after.push(landing(55, "GATE01", "core.nix#4", None));
+    let read = knowing(&after, known);
+    let said = told(&after, &read);
+    assert!(
+        said.contains("\nGATE01          1  1 landing 65 min ago (core.nix#4)\n")
+            && said.contains("\nOTHER1          1  1 landing 70 min ago (core.nix#3)\n")
+            && said.contains(
+                "\ncore.nix#2 by GATE01 is read as seen, so that session's run is counted \
+                 from after it: "
+            )
+            && !said.contains("ends"),
+        "a session that landed again after a landing he has seen lost its row, or the \
+         landing its run is counted from wasn't said, or was said to have ended a run \
+         the row above it shows: {said}"
+    );
+    let json = Answer::of(&after, &read, NOON).json();
+    assert_eq!(
+        (
+            &json["runs"][0]["changes"],
+            &json["seen"][0]["change"],
+            &json["seen"][0]["by"]
+        ),
+        (
+            &json!(["core.nix#4"]),
+            &json!("core.nix#2"),
+            &json!("GATE01")
+        ),
+        "the JSON form didn't give such a session both its run and the landing it is \
+         counted from"
     );
 }
 
@@ -331,7 +392,7 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
 fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of() {
     let (landed, known) = seeing();
     let mut read = knowing(&landed, known);
-    read.unread = vec!["a journal wasn't read:\nits own\twords".to_owned()];
+    read.unread = vec!["a journal wasn't read:\nits\u{1b} own\twords".to_owned()];
     let said = told(&landed, &read);
     assert!(
         said.starts_with(
@@ -339,23 +400,28 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
              pieces in a row may give you none\n\na journal wasn't read: its own words\n\nnone \
              of them"
         ),
-        "what didn't read wasn't said above the rows, as one line whatever the words of \
-         another program it holds: {said}"
+        "what didn't read wasn't said above the rows, as one line with no escape of a \
+         terminal's, whatever the words of another program it holds: {said}"
     );
     assert_eq!(
         Answer::of(&landed, &read, NOON).json()["unread"],
-        json!(["a journal wasn't read:\nits own\twords"]),
+        json!(["a journal wasn't read:\nits\u{1b} own\twords"]),
         "the JSON form left out a source that didn't read, or didn't give its words whole"
     );
-    // In a room of forty cells each line of the two wraps at whole words.
+    // In a room of forty cells each entry wraps at whole words, its
+    // further lines hung, so the next entry is told from it.
     read.unread = vec!["a journal wasn't read, so no landing is read as seen".to_owned()];
     let narrow = Answer::of(&landed, &read, NOON).said(&Pen::plain(), Room::Cells(40));
     let under = narrow.rsplit("\n\n").next().unwrap_or_default();
     assert!(
         under.lines().all(|line| line.chars().count() <= 40)
-            && under.starts_with("core.nix#2 by GATE01 is read as seen,\nwhich ends")
-            && narrow.contains("\n\na journal wasn't read, so no landing is\nread as seen\n\n"),
-        "a line under or above the rows ran past the room, or wasn't wrapped at whole \
-         words: {narrow}"
+            && under.starts_with(
+                "core.nix#2 by GATE01 is read as seen, so\n  that session's run is counted from\n"
+            )
+            && under.contains("\n  5 m after\nevery session is read alike here; on the\n  card ")
+            && narrow.contains("\n\na journal wasn't read, so no landing is\n  read as seen\n\n"),
+        "a line under or above the rows ran past the room, wasn't wrapped at whole \
+         words, or its further lines weren't hung so the next entry is told from it: \
+         {narrow}"
     );
 }
