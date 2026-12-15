@@ -1107,6 +1107,19 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.halfTurned;
   };
+  # The margin's cat sat facing him with her tail swung behind her, in the
+  # middle of her square: what she's drawn as for a moment between sitting
+  # turned one way and turned the other, so her tail is carried round her
+  # rather than jumping from one side to the other, and she shifts over in
+  # two short steps rather than one (Joel, 2026-12-14: "I want to make sure
+  # that things don't ever just pop into view"; 2026-12-15: "i want to make
+  # sure all motions are smooth and look right").
+  turnedAbout = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.turnedAbout;
+  };
   # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
   # "dashing around", "chasing string"), only for what it chases: gathered,
   # its back arched and its feet bunched under it (A); launched, its hind
