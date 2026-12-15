@@ -139,8 +139,10 @@ WITH_A_T = 5
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
 # The quiet line of game consoles off the network, its watch, drawing and sheet, brought the
 # kilobytes to 495.5 (507,398 bytes) on 14 December 2026, before the few hundred more that draw
-# it only while its feed is live, so they're held at 497, about a kilobyte of room again.
-BUDGET = Budget(files=38, kilobytes=497, elements=187)
+# it only while its feed is live, so they're held at 497, about a kilobyte of room again. The
+# list of keys' row for c, to a thermostat's or a TV's place on the home page, is four elements
+# more on 15 December 2026, and about 90 bytes.
+BUDGET = Budget(files=38, kilobytes=497, elements=191)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
@@ -1393,12 +1395,18 @@ def test_a_machines_way_out_is_the_mycelium_map_and_m_takes_it(network_page: Pag
     """Only the row open deepest shows its ways out, each worn by its key, which follows it."""
     opened_to(network_page, "deep")
     expect(network_page.locator("#outline .ways"), "ways out stood on two rows").to_have_count(1)
-    taken = ways_taken(network_page, "m", "o")
+    taken = ways_taken(network_page, "c", "m", "o")
     assert taken == [["m", "../mycelium/#machine=kestrel"]], f"the keys took {taken}"
-    # A device that is no machine of the mycelium has no way out to show.
+    # The thermostat is no machine of the mycelium, so its one way out is its place at home.
     line(device(network_page, OFFICE)).click()
     expect(device(network_page, OFFICE)).to_have_class(OPEN)
-    expect(network_page.locator("#outline .ways"), "a way out led nowhere").to_have_count(0)
+    # The ways already held are told afresh, rather than held twice by a second listener.
+    network_page.evaluate("() => { globalThis.taken = []; }")
+    network_page.locator("#outline").focus()
+    for key in ("c", "m"):
+        network_page.keyboard.press(key)
+    taken = network_page.evaluate("() => globalThis.taken")
+    assert taken == [["c", "../home/#device=office"]], f"the keys took {taken}"
 
 
 def test_a_key_pressed_with_the_list_of_keys_up_puts_it_away_and_acts(network_page: Page) -> None:

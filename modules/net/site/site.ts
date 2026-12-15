@@ -309,6 +309,7 @@ const actions: Actions = {
   "-": minus([seeking, letGo], [() => walk.path.length > 0, () => walk.stepOut()]),
   ArrowLeft: stepOut,
   Escape: stepOut,
+  c: () => walk.way("c"),
   m: () => walk.way("m"),
   o: () => walk.way("o"),
   "/": startFinding,

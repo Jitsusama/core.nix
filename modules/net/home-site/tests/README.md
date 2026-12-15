@@ -1,7 +1,8 @@
 # The Home Page's Tests
 
 What proves the home page, each in the cheapest tier that can show it: node,
-with no browser, run by `home-site-holds` as the page builds.
+with no browser, run by `home-site-holds` as the page builds, and one test
+in a browser, `home-site-reads-live`, for what only a browser shows.
 
 | File              | Proves                                                     |
 | ----------------- | ---------------------------------------------------------- |
@@ -10,6 +11,7 @@ with no browser, run by `home-site-holds` as the page builds.
 | `outline.test.ts` | each row's phrase, and each control's values and lines     |
 | `draw.test.ts`    | the outline's markup opened in place, and the drawings     |
 | `house.ts`        | the made-up house as the cases read it                     |
+| `home-reads-live-test.py` | the page live in Chromium beside a stand-in net, at two widths in both looks |
 | `house.json`      | the made-up house, record for record as net serves it      |
 
 The house in `house.json` is a thermostat heating, a TV on with an app on
