@@ -230,6 +230,8 @@ pub struct Shared {
     saying: Saying,
     /// What begins each thread, when a case says; the system otherwise.
     start: OnceLock<threads::Start>,
+    /// How lately a caller was said to be refused a thread.
+    refused: threads::Refused,
 }
 
 fn lock(shared: &Shared) -> MutexGuard<'_, Held> {
@@ -273,6 +275,7 @@ impl Shared {
             said: OnceLock::new(),
             saying,
             start: OnceLock::new(),
+            refused: threads::Refused::default(),
         })
     }
 

@@ -6,8 +6,8 @@
 //! is no reason for a daemon, or the window a person types in, to end.
 
 use std::os::unix::net::UnixListener;
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use super::hang_up::{Peer, pid_of};
 use super::{ACCEPT_BACKOFF, Shared, serve};
@@ -18,6 +18,32 @@ pub(super) type Work = Box<dyn FnOnce() + Send>;
 /// What begins a thread of this name to do that work, or says that the
 /// system refused one. A case gives its own, to refuse where it likes.
 pub(super) type Start = Box<dyn Fn(&'static str, Work) -> std::io::Result<()> + Send + Sync>;
+
+/// How long after a hang-up for want of a thread is said before another
+/// is. An account at its limit refuses every caller, and one that asks
+/// again is refused as often as the loop takes it: the journal is told
+/// the one fact once a minute, and then how many more there were.
+const EVERY: Duration = Duration::from_secs(60);
+
+/// When a hang-up for want of a thread was last said, and how many
+/// have gone unsaid since.
+#[derive(Default)]
+pub(super) struct Refused(Mutex<(Option<Instant>, u64)>);
+
+impl Refused {
+    /// How many went unsaid since the last that was said, where one is
+    /// due at `now`; where none is, this one is counted unsaid.
+    fn due(&self, now: Instant) -> Option<u64> {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (last, unsaid) = &mut *held;
+        if last.is_some_and(|last| now.saturating_duration_since(last) < EVERY) {
+            *unsaid += 1;
+            return None;
+        }
+        *last = Some(now);
+        Some(std::mem::take(unsaid))
+    }
+}
 
 impl Shared {
     /// Begins a thread called `name` to do `work`, or says that the
@@ -38,9 +64,12 @@ impl Shared {
     }
 
     /// Says, as things stand at `now`, that `peer` was hung up on since
-    /// the system refused a thread it needed.
-    pub(super) fn threadless(&self, peer: &Peer, _now: Instant) {
-        self.say_threadless(peer);
+    /// the system refused a thread it needed: once a minute at most,
+    /// and then how many like it went unsaid since the last.
+    pub(super) fn threadless(&self, peer: &Peer, now: Instant) {
+        if let Some(unsaid) = self.refused.due(now) {
+            self.say_threadless(peer, unsaid);
+        }
     }
 
     /// Begins each thread through `start` from then on, as a case that

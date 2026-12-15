@@ -201,9 +201,15 @@ impl Shared {
     }
 
     /// Says that `peer` was hung up on since the system refused a thread
-    /// it needed, unless its hang-up was said already.
-    pub(super) fn say_threadless(&self, peer: &Peer) {
-        self.say(peer, "for which no thread could be had");
+    /// it needed, unless its hang-up was said already, and how many like
+    /// it went `unsaid` since the last where some did.
+    pub(super) fn say_threadless(&self, peer: &Peer, unsaid: u64) {
+        let why = "for which no thread could be had";
+        if unsaid == 0 {
+            return self.say(peer, why);
+        }
+        let counted = format!("{why}; {unsaid} more like it went unsaid since the last");
+        self.say(peer, &counted);
     }
 
     /// Says that `peer` was hung up on, `why`, once a connection.
