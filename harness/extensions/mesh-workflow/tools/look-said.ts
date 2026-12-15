@@ -28,7 +28,7 @@ export interface ShowPersonParams {
  * left off and the session is told why.
  */
 export const NOTICE_KIND_LEFT_OFF =
-	"Its noticeKind was left off: a look with choices needs them, which is worked out from what it is and never said.";
+	"Its noticeKind was left off: a look with choices needs the person, which is read from what it is and never said.";
 
 /** Whether `params` say a kind of notice the look can't keep. */
 export function noticeKindLeftOff(params: ShowPersonParams): boolean {

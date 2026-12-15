@@ -40,8 +40,9 @@ export function isSaidNoticeKind(value: unknown): value is SaidNoticeKind {
  * When a session may say each kind, in the words its tools teach by.
  * Important is kept narrow, since the page's one unknown is whether
  * sessions call too much of their own news important: it is what the
- * person will meet today unasked and would be surprised by, and a
+ * person will meet today without looking for it and would be
+ * surprised by, and a
  * thing they may try when they like is not that.
  */
 export const NOTICE_KIND_WORDS =
-	"important only where they will meet it today without asking and would otherwise be surprised: a change to what every session runs on, or to how their machine or their sessions behave; interest for a result to look at or a thing they may try when they like; none for a report of finished work";
+	"important only where they will meet it today without looking for it and would otherwise be surprised: a change to what every session runs on, or to how their machines or their sessions behave; interest for a result to look at or a thing they may try when they like; none for a report of finished work";

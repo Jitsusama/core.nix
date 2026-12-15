@@ -56,7 +56,7 @@ describe("a look's kind of notice", () => {
 
 	// A look with choices waits on him, which is needs by what it is
 	// and never a session's to say, so a kind said with it is dropped.
-	it("is left off a look with choices, which needs them by what it is", () => {
+	it("is left off a look with choices, which needs the person by what it is", () => {
 		const look = pointAt(
 			dir,
 			{

@@ -66,10 +66,10 @@ field counts as asking. A look with no choices may say which of
 the person's kinds of notice it is, as `noticeKind`: `important`,
 `interest` or `none` (`lib/internal/session/notice-kind.ts`),
 named apart from `kind`, which is what the look opens. Important
-is only what they will meet today without asking and would
-otherwise be surprised by; a thing they may try when they like is
+is only what they will meet today without looking for it and
+would otherwise be surprised by; a thing they may try when they like is
 interest. One that says none is read as interest. A look with
-choices needs them, which is worked out from what it is and never
+choices needs the person, which is read from what it is and never
 said, so a kind said with choices is left off and the answer says
 so. Each names its `cell`, its session's own
 address, which no other session on its quest shares, for the

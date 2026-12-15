@@ -49,7 +49,9 @@ export interface Landing {
 	 * Which of the person's kinds of notice its session says it is
 	 * (notice-kind.ts). None on a landing its session marked nothing
 	 * on, which a reader takes as no reaction, and on an approval or a
-	 * post, which no session marks.
+	 * post, which no session marks. A landing is a fact and its mark is
+	 * not, so one whose mark this version doesn't know is still a
+	 * landing, heard as unmarked ({@link onLanded}).
 	 */
 	readonly noticeKind?: SaidNoticeKind;
 	/**
@@ -206,7 +208,10 @@ export function isLanding(data: unknown): data is Landing {
 		ref !== "" &&
 		typeof what === "string" &&
 		(person === undefined || typeof person === "string") &&
-		(noticeKind === undefined || isSaidNoticeKind(noticeKind)) &&
+		// Whatever word it holds: a record a later harness wrote with a
+		// kind this one doesn't know would otherwise fall out of every
+		// count of what landed.
+		(noticeKind === undefined || typeof noticeKind === "string") &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -366,8 +371,16 @@ export function onLanded(
 	listener: (landing: Landing) => void,
 ): () => void {
 	return bus.on(SESSION_LANDED, (data) => {
-		if (isLanding(data)) listener(data);
+		if (isLanding(data)) listener(unmarkedWhereUnknown(data));
 	});
+}
+
+/** `landing` as heard: without a kind of notice this version doesn't know. */
+function unmarkedWhereUnknown(landing: Landing): Landing {
+	if (landing.noticeKind === undefined || isSaidNoticeKind(landing.noticeKind))
+		return landing;
+	const { noticeKind: _unknown, ...unmarked } = landing;
+	return unmarked;
 }
 
 /**

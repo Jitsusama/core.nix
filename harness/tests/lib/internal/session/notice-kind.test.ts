@@ -15,6 +15,7 @@ import {
 	isLanding,
 	type Landing,
 	onLanded,
+	SESSION_LANDED,
 	sayLanded,
 } from "../../../../lib/internal/session/landings.ts";
 import {
@@ -55,12 +56,12 @@ describe("the kinds a session may say", () => {
 });
 
 describe("the words that teach when each kind is said", () => {
-	// The surprise is important: what he will meet today unasked, as a
-	// change to what every session runs on or to how his machine or
-	// his sessions behave.
-	it("keep important to what they meet today unasked and would be surprised by", () => {
+	// The surprise is important: what he will meet today without
+	// looking for it, as a change to what every session runs on or to
+	// how his machines or his sessions behave.
+	it("keep important to what they meet today unlooked for and would be surprised by", () => {
 		expect(NOTICE_KIND_WORDS).toContain(
-			"important only where they will meet it today without asking and would otherwise be surprised: a change to what every session runs on, or to how their machine or their sessions behave;",
+			"important only where they will meet it today without looking for it and would otherwise be surprised: a change to what every session runs on, or to how their machines or their sessions behave;",
 		);
 	});
 
@@ -120,12 +121,30 @@ describe("a landing's kind of notice", () => {
 		expect(heard[0]).not.toHaveProperty("noticeKind");
 	});
 
-	it("is read as a landing with each kind a session may say, and not with needs", () => {
+	// A landing is a fact and its mark is not: a record a later harness
+	// wrote with a kind this one doesn't know is still something that
+	// landed, and would otherwise fall out of every count of them.
+	it("is still a landing with a kind this version doesn't know, heard as unmarked", () => {
 		const landing = { at: new Date(noon).toISOString(), ref: "a#1", what: "x" };
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
 
 		for (const noticeKind of SAID_NOTICE_KINDS)
 			expect(isLanding({ ...landing, noticeKind }), noticeKind).toBe(true);
-		expect(isLanding({ ...landing, noticeKind: "needs" }), "needs").toBe(false);
 		expect(isLanding(landing), "unmarked").toBe(true);
+		expect(isLanding({ ...landing, noticeKind: "urgent" }), "urgent").toBe(
+			true,
+		);
+
+		events.emit(SESSION_LANDED, { ...landing, noticeKind: "urgent" });
+		events.emit(SESSION_LANDED, { ...landing, noticeKind: "needs" });
+		events.emit(SESSION_LANDED, { ...landing, noticeKind: "interest" });
+
+		expect(heard).toEqual([
+			landing,
+			landing,
+			{ ...landing, noticeKind: "interest" },
+		]);
 	});
 });

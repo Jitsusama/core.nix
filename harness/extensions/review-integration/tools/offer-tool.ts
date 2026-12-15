@@ -131,7 +131,7 @@ const OFFER_PARAMETERS = Type.Object({
 	),
 	noticeKind: Type.Optional(
 		StringEnum([...SAID_NOTICE_KINDS], {
-			description: `For merge: which of the person's kinds of notice the landing is: ${NOTICE_KIND_WORDS}. Left out, it reads as none. One said important is refused without person saying what changes for them.`,
+			description: `For merge: which of the person's kinds of notice the landing is: ${NOTICE_KIND_WORDS}. Left out, it reads as none. One said important is refused unless \`person\` says what changes for them.`,
 		}),
 	),
 	reviewers: Type.Optional(

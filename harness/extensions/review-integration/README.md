@@ -946,9 +946,10 @@ A merge may say which of the person's kinds of notice its landing
 is, as `noticeKind`: `important`, `interest` or `none`
 (`lib/internal/session/notice-kind.ts`), kept on the landing and,
 for a queued change, with its note until it lands. Important is
-only what they will meet today without asking and would otherwise
-be surprised by, as a change to what every session runs on or to
-how their machine or their sessions behave; a thing they may try
+only what they will meet today without looking for it and would
+otherwise be surprised by, as a change to what every session runs
+on or to how their machines or their sessions behave; a thing they
+may try
 when they like is interest, and a report of finished work is none.
 A merge that says important without `person`, the one sentence of
 what changes for them, is refused before anything merges, so

@@ -540,7 +540,7 @@ export function registerTools(
 			),
 			noticeKind: Type.Optional(
 				StringEnum([...SAID_NOTICE_KINDS], {
-					description: `For a look that asks nothing back, which of the person's kinds of notice it is: ${NOTICE_KIND_WORDS}. Left out, it reads as interest. Never on a look with choices, which needs them by what it is`,
+					description: `For a look that asks nothing back, which of the person's kinds of notice it is: ${NOTICE_KIND_WORDS}. Left out, it reads as interest. Never on a look with choices: that one needs the person, by what it is`,
 				}),
 			),
 			withdraw: Type.Optional(

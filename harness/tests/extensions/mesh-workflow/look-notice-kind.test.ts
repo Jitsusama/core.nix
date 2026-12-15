@@ -59,7 +59,7 @@ describe("the kind of notice a look is said as", () => {
 			true,
 		);
 		expect(NOTICE_KIND_LEFT_OFF).toBe(
-			"Its noticeKind was left off: a look with choices needs them, which is worked out from what it is and never said.",
+			"Its noticeKind was left off: a look with choices needs the person, which is read from what it is and never said.",
 		);
 	});
 });
