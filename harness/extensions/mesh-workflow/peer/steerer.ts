@@ -134,10 +134,12 @@ function answersLook(
 		const wants = sessionWants();
 		// Wants kept by a copy of wants.ts from before `saidNow` are
 		// taken as saying no look, where look-want.ts takes them as
-		// saying one: there a look unlisted is lost, and here a gate's
-		// answer read as a look's ends a question nobody answered. So a
-		// true pick goes unsaid, and its question stands, until the
-		// session starts again.
+		// saying one: there the word only tells the agent where its
+		// look stands, and here a gate's answer read as a look's ends
+		// a question nobody answered. So until the session starts
+		// again a true pick goes unsaid, and a question asked beside
+		// its look stands as unanswered while the turn the pick
+		// started runs.
 		return raisedOn(wants).some((look) => wants.saidNow?.(look.lower) ?? false);
 	});
 }
