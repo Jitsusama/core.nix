@@ -25,7 +25,8 @@ mod tests {
 
     #[test]
     fn what_a_window_left_unsaid_is_an_entry_that_counts_it() {
-        let (heard, journal, folder) = listening("unsaid");
+        // A folder no other case of the crate listens in or removes.
+        let (heard, journal, folder) = listening("left-unsaid");
         journal.unsaid(12);
         let entry = next(&heard).expect("an entry for what went unsaid");
         let said = "MESSAGE=this window ended with 12 lines unsaid, of shows it refused or \
