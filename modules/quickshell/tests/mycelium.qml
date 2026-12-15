@@ -66,6 +66,20 @@ QtObject {
         Expect.same("a place of the daemon's is none of the launcher's",
             Mycelium.ours("cells"), null);
         Expect.same("nor is a quest with no id", Mycelium.ours("quest/"), null);
+        Expect.same("every collection a place of the launcher's is held by, each once",
+            Mycelium.lenders().slice().sort(),
+            ["asked", "code", "jobs", "quests", "receptors", "spend"]);
+        // Rows made lines for want of the launcher's own, by place and key: those it now
+        // holds a row for are named by place, and a place with none is left out.
+        const wanting = {
+            health: { budgets: { ours: "plan" }, spec: { ours: "spec" } },
+            "cell/TIDE01": { quest: { ours: "quest" } },
+            mycelium: {}
+        };
+        Expect.same("the rows whose own has come since, by place, and no place with none",
+            [Mycelium.came(wanting, one => one.ours === "spec" ? null : one.ours),
+                Mycelium.came(wanting, () => null), Mycelium.came({}, () => true)],
+            [[["health", ["budgets"]], ["cell/TIDE01", ["quest"]]], [], []]);
         // A kind a newer daemon serves is no place this shell knows, whatever it is called:
         // by a name every object has, as these, one read as a page, a list and a place of
         // the launcher's, and a watch was looked for where a function stood.
