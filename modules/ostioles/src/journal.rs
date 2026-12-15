@@ -198,6 +198,40 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_said_within_the_minute_keeps_its_place() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        let nearly = began + EVERY - Duration::from_secs(1);
+
+        let said = pace.said("no thread", line("two"), nearly);
+
+        assert_eq!(said, None, "a seventeenth line was said within the minute");
+    }
+
+    #[test]
+    fn a_kind_with_lines_unsaid_is_let_go_after_one_with_none() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        pace.said("kind-0", line("two"), began + Duration::from_secs(1));
+        let later = began + EVERY;
+        pace.said("no thread", line("three"), later);
+
+        let said = pace.said("kind-0", line("four"), later);
+
+        assert_eq!(
+            said.as_deref(),
+            Some("four; 1 more like it went unsaid since the last"),
+            "a kind lost its count where another had none to lose"
+        );
+    }
+
+    #[test]
     fn however_many_kinds_are_sent_no_more_than_sixteen_lines_are_said_in_a_minute() {
         let mut pace = Pace::default();
         let began = Instant::now();

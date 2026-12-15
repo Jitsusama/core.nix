@@ -512,12 +512,16 @@ mod tests {
     }
 
     #[test]
-    fn a_reading_that_goes_round_ends() {
+    fn a_reading_that_goes_round_ends_and_is_refused() {
         let processes = Processes::new("round");
         processes.holds(4312, HIS, 900, &["HOME=/home/joel"]);
         processes.holds(900, HIS, 4312, &["HOME=/home/joel"]);
 
-        assert_eq!(processes.judged(), Ok(()));
+        assert_eq!(
+            processes.judged(),
+            Err(Refused::Unread(4312)),
+            "a reading cut short of who began it passed, though his own starters were unread"
+        );
     }
 
     /// A descriptor of the process `process`, which this account runs.

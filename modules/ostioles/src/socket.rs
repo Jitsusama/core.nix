@@ -189,11 +189,37 @@ pub fn line(lines: &mut BufReader<&UnixStream>, by: Option<Instant>) -> Line {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn a_line_past_what_a_socket_holds_is_written_whole() {
+        let (ours, mut theirs) = connected("whole");
+        let line = vec![b'x'; 4 << 20];
+        let written = line.clone();
+        let by = Instant::now() + Duration::from_secs(20);
+        let writes = std::thread::spawn(move || sent(&ours, &written, by));
+        let mut read = Vec::new();
+
+        theirs
+            .read_to_end(&mut read)
+            .expect("what was sent is read");
+
+        let wrote = writes.join().expect("the writing ends");
+        assert!(
+            wrote.is_ok(),
+            "a line its reader took wasn't written: {wrote:?}"
+        );
+        assert!(
+            read == line,
+            "{} bytes were read of the {} sent",
+            read.len(),
+            line.len()
+        );
+    }
 
     /// Both ends of a connection this process makes to itself, the one
     /// that connected first.

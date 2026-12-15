@@ -1284,6 +1284,13 @@ fn a_show_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
             "asked by a process that carries {mark}: {said}"
         );
     }
+    let no_address = running
+        .asker(&Whose::ASessionS("PI_BASH_CALL"))
+        .asks(&json!({"id": 1, "ask": "show"}));
+    assert_eq!(
+        no_address["error"]["code"], "not-the-persons",
+        "who asked is said before what the ask got wrong: {no_address}"
+    );
     assert_eq!(
         [earlier.shows(), later.shows()],
         [json!("K7QF2M"), json!("B3QV1X")],

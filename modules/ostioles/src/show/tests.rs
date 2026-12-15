@@ -349,10 +349,18 @@ fn a_show_naming_no_address_is_refused_and_no_window_asked() {
         json!({"ask": "show"}),
         json!({"ask": "show", "address": ""}),
         json!({"ask": "show", "address": 7}),
+        json!({"ask": "show", "address": "not an address"}),
+        json!({"ask": "show", "address": "K7/QF2M"}),
     ] {
         let said = shown(&sockets, &[on(11, "B3QV1X")], &asked, WAITS);
 
         assert_eq!(code_of(&said), "bad-address", "{asked} was answered {said}");
+        let none_open = shown(&sockets, &[], &asked, WAITS);
+        assert_eq!(
+            code_of(&none_open),
+            "bad-address",
+            "{asked}: what the ask got wrong is said before that no window is open"
+        );
     }
     assert!(open.try_recv().is_err(), "a window was asked all the same");
 }
@@ -371,8 +379,10 @@ fn a_socket_another_process_listens_on_takes_no_show() {
         of, None,
         "no window was asked, and one is said to have been"
     );
+    // Long enough for what stands in to say it was asked, were it.
+    let heard = posing.recv_timeout(Duration::from_millis(200));
     assert!(
-        posing.try_recv().is_err(),
+        heard.is_err(),
         "a socket its window's process doesn't listen on was asked to show a cell"
     );
 }
@@ -381,12 +391,13 @@ fn a_socket_another_process_listens_on_takes_no_show() {
 fn a_socket_its_own_process_listens_on_takes_the_show() {
     let own = std::process::id();
     let sockets = sockets("its-own");
-    let _window = window(&sockets, own, took(own));
+    // It answers as another window, which is its word to say.
+    let _window = window(&sockets, own, took(77));
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let (said, of) = super::shown(&sockets, &[on(own, "B3QV1X")], &asked, WAITS);
 
-    assert_eq!(window_of(&said), &json!(format!("window:{own}")), "{said}");
+    assert_eq!(window_of(&said), "window:77", "{said}");
     assert_eq!(
         of,
         Some(own),
@@ -461,20 +472,27 @@ fn a_socket_that_takes_no_connection_is_too_slow() {
     let _waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
-    let said = answered(move || {
+    let answer = answered(move || {
         let waits = Duration::from_millis(50);
-        shown(&sockets, &[on(11, "B3QV1X")], &asked, waits)
+        let (said, of) = passing(&sockets, &[on(11, "B3QV1X")], &asked, waits, &|_, _| true);
+        json!({"said": said, "of": of})
     });
 
+    let said = answer.as_ref().map(|answer| &answer["said"]);
     assert_eq!(
-        said.as_ref().map(code_of),
+        said.map(code_of),
         Some(&json!("too-slow")),
         "a socket whose queue is full was waited on for ever: {said:?}"
     );
-    let words = said.as_ref().map(words_of).unwrap_or_default();
+    let words = said.map(words_of).unwrap_or_default();
     assert!(
         words.contains("window:11 didn't take the show of K7QF2M"),
         "a window that took no connection is said to have taken the show: {words}"
+    );
+    assert_eq!(
+        answer.as_ref().map(|answer| &answer["of"]),
+        Some(&Value::Null),
+        "a process is said to have been asked, and the kernel named none"
     );
 }
 
@@ -504,6 +522,11 @@ fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
         said.as_ref().map(code_of),
         Some(&json!("too-slow")),
         "the ask was written past the show's one wait: {said:?}"
+    );
+    let words = said.as_ref().map(words_of).unwrap_or_default();
+    assert!(
+        words.contains("didn't take the show"),
+        "an ask cut short was taken as written whole: {words}"
     );
 }
 

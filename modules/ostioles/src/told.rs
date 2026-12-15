@@ -26,7 +26,7 @@ const INFO: u8 = 6;
 pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Option<u32>) {
     let why = by.refused.as_ref();
     let line = journalled(by.caller.as_ref(), asked, said, why, of);
-    match paced_as(said, why) {
+    match paced_as(said, why, of) {
         Some(kind) => journal.say(INFO, kind, line),
         None => journal.tell(INFO, &line),
     }
@@ -45,9 +45,10 @@ pub(crate) fn written(said: &[u8], most: usize) -> String {
 
 /// The kind of line the journal is told of a show answered as `said`,
 /// which the line is paced by, or none where each is said; `why` is
-/// why it was refused for who asked, where it was.
+/// why it was refused for who asked, where it was, and `of` the
+/// process of the window it was asked of, where one was.
 #[must_use]
-pub fn paced_as(said: &Value, why: Option<&Refused>) -> Option<&'static str> {
+pub fn paced_as(said: &Value, why: Option<&Refused>, _of: Option<u32>) -> Option<&'static str> {
     if said.get("shown").is_some() {
         return None;
     }
@@ -138,23 +139,51 @@ mod tests {
     fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {
         let refused_as = |code: &str| json!({"error": {"code": code, "message": "words"}});
 
-        assert_eq!(paced_as(&json!({"shown": {"state": "shown"}}), None), None);
         assert_eq!(
-            paced_as(&refused_as("not-the-persons"), None),
-            Some("a show refused as not-the-persons")
+            paced_as(&json!({"shown": {"state": "shown"}}), None, Some(77)),
+            None
         );
+        for code in [
+            "not-the-persons",
+            "no-window",
+            "bad-address",
+            "no-cell",
+            "node-silent",
+            "too-slow",
+        ] {
+            assert_eq!(
+                paced_as(&refused_as(code), None, None),
+                Some(format!("a show refused as {code}").as_str())
+            );
+        }
         assert_eq!(
-            paced_as(&refused_as("no-window"), None),
-            Some("a show refused as no-window")
-        );
-        assert_eq!(
-            paced_as(&refused_as("a code of a window's own making"), None),
+            paced_as(
+                &refused_as("a code of a window's own making"),
+                None,
+                Some(77)
+            ),
             Some("a show refused otherwise"),
             "a code any window can say is a kind of its own"
         );
         assert_eq!(
-            paced_as(&json!({"neither": true}), None),
+            paced_as(&json!({"neither": true}), None, Some(77)),
             Some("a show refused otherwise")
+        );
+    }
+
+    #[test]
+    fn a_show_a_window_took_and_may_yet_show_is_said_each_time() {
+        let slow = json!({"error": {"code": "too-slow", "message": "words"}});
+
+        assert_eq!(
+            paced_as(&slow, None, Some(77)),
+            None,
+            "a window that was asked may yet move, and its line was paced"
+        );
+        assert_eq!(
+            paced_as(&slow, None, None),
+            Some("a show refused as too-slow"),
+            "no window was asked, so none moves"
         );
     }
 
@@ -168,13 +197,13 @@ mod tests {
 
         for unread in [Refused::Unread(4312), Refused::Unnamed] {
             assert_eq!(
-                paced_as(&refusal(&unread), Some(&unread)),
+                paced_as(&refusal(&unread), Some(&unread), None),
                 Some("a show refused of an asker unread"),
                 "a session's command, which asks as often as it likes, holds it back"
             );
         }
         assert_eq!(
-            paced_as(&refusal(&a_sessions), Some(&a_sessions)),
+            paced_as(&refusal(&a_sessions), Some(&a_sessions), None),
             Some("a show refused as not-the-persons")
         );
     }
