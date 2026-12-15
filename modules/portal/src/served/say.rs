@@ -152,12 +152,31 @@ pub(super) fn refused(
     who_asked::line::refusal(why)
 }
 
+/// Why a line was turned away with the window told nothing of it,
+/// where who asked it was the person's own.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Turned {
+    /// Its words are no one line a row takes.
+    Words,
+    /// The window took all the lines it takes in a minute.
+    Often,
+}
+
 /// Says in the journal that a line the process `by` asked for was
-/// turned away by a window that took all it takes in a minute;
-/// once a minute at most, by `pace` as it stands at `now`.
-pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: Instant) {
-    if let Some(unsaid) = pace.due(Kind::Often, now) {
-        journal.say_refused(by, &counted(OFTEN, unsaid));
+/// turned away, and `why`; once a minute at most for each reason,
+/// by `pace` as it stands at `now`, and never the line's words.
+pub(super) fn turned_away(
+    journal: &Journal,
+    pace: &Pace,
+    by: Option<u32>,
+    why: Turned,
+    now: Instant,
+) {
+    let (kind, why) = match why {
+        Turned::Words | Turned::Often => (Kind::Often, OFTEN),
+    };
+    if let Some(unsaid) = pace.due(kind, now) {
+        journal.say_refused(by, &counted(why, unsaid));
     }
 }
 
@@ -165,7 +184,7 @@ pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: 
 /// answered, without its id: the window is told of it through
 /// `tell` where its words are a line and the window, by `rate`,
 /// takes one more, and is given `patience` to say what came of
-/// it. Where it takes no more, `often` is told.
+/// it. Where it is turned away first, `turned` is told why.
 pub(super) fn answer(
     said: &Value,
     by: Option<u32>,
@@ -173,7 +192,7 @@ pub(super) fn answer(
     patience: Duration,
     rate: &Rate,
     tell: &dyn Fn(Outside),
-    often: &dyn Fn(),
+    turned: &dyn Fn(Turned),
 ) -> Value {
     let refused = |code: &str, why: &str| error(&Value::Null, code, why);
     let words = said["words"].as_str();
@@ -181,7 +200,7 @@ pub(super) fn answer(
         return refused(BAD_WORDS, NO_LINE);
     };
     if !rate.room(now) {
-        often();
+        turned(Turned::Often);
         return refused(BUSY, TOO_OFTEN);
     }
     let (answer, answered) = mpsc::channel();
@@ -251,8 +270,16 @@ mod tests {
             ("\u{5d1}\u{5b0}", "a point under a Hebrew letter"),
             ("\u{628}\u{64b}", "a mark over an Arabic letter"),
             ("\u{627}\u{653}", "a mark that stacks on an Arabic letter"),
+            ("a\u{115f}b", "a filler that begins a Hangul syllable"),
+            ("a\u{1160}b", "a filler in the middle of one"),
             ("a\u{3164}b", "a filler that draws as nothing"),
+            ("a\u{ffa0}b", "a filler of half width"),
             ("a\u{1f44d}b", "a picture"),
+            ("a\u{1f170}b", "a squared letter that draws as a picture"),
+            ("a\u{1f150}b", "a letter in a black circle"),
+            ("a\u{24c2}b", "a circled letter that draws as a picture"),
+            ("a\u{2460}b", "a circled figure"),
+            ("a\u{2139}b", "a letter that draws as a sign"),
         ];
         for (words, what) in refused {
             assert!(!sayable(words), "{what} was taken");
