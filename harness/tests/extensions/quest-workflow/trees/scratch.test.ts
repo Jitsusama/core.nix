@@ -426,6 +426,29 @@ describe("a quest's name under the cache's own workspaces", () => {
 		expect(readdirSync(join(workspaces, QUEST))).toContain("tmp");
 	});
 
+	it("leaves a scratch that is itself a link, where scratches lie under the cache", () => {
+		const kept = join(root, "kept-elsewhere");
+		mkdirSync(kept);
+		mkdirSync(workspaces, { recursive: true });
+		symlinkSync(kept, join(workspaces, QUEST));
+
+		named(workspaces, QUEST, links, workspaces);
+
+		expect(readlinkSync(join(workspaces, QUEST))).toBe(kept);
+		expect(readdirSync(kept)).toContain("tmp");
+	});
+
+	it("leaves a link there that leads elsewhere", () => {
+		const elsewhere = join(root, "elsewhere");
+		mkdirSync(elsewhere);
+		mkdirSync(cache);
+		symlinkSync(elsewhere, join(cache, QUEST));
+
+		named(workspaces, QUEST, links, cache);
+
+		expect(readlinkSync(join(cache, QUEST))).toBe(elsewhere);
+	});
+
 	it("is taken away once the scratch folder is gone, and only where it led there", () => {
 		const other = "QEST-20260101-OTHERS";
 		mkdirSync(cache);

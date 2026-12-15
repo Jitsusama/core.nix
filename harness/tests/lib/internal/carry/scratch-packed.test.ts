@@ -457,6 +457,26 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		});
 	});
 
+	it("names what lies in that folder under one of the harness's names as staying, and needed", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
+		wrote(apart, "Cache/built.bin");
+		wrote(apart, "handover/kept.json");
+		wrote(apart, "outside-writes.jsonl");
+		const kept = "a name the harness keeps";
+
+		expect(await packed({ ...at, apart })).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: `${apart}/Cache/`, why: kept, needed: true },
+				{ path: `${apart}/handover/`, why: kept, needed: true },
+				{ path: `${apart}/outside-writes.jsonl`, why: kept, needed: true },
+			],
+			stayedNeeded: 3,
+		});
+	});
+
 	it("holds that folder's entries to the bounds the scratch's own left room in", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md", "what was read\n");
