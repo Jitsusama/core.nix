@@ -7532,7 +7532,7 @@
         "facts": [
           {
             "name": "Carried",
-            "said": "carries another machine's node kept are not counted yet"
+            "said": "carries kept by another machine's node are not counted yet"
           }
         ],
         "title": "Carried"

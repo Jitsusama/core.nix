@@ -1217,14 +1217,14 @@ mod tests {
             check(&place(&survey), "carries").clone()
         };
         let short = json!({"title": "Carried", "facts": [{"name": "Carried",
-            "said": "carries another machine's node kept are not counted yet"}]});
+            "said": "carries kept by another machine's node are not counted yet"}]});
         let peek = json!({"key": "verb:details", "step": "drawer"});
         for (carries, said) in [(&[][..], "none from here today"), (&stuck[..], "1 stuck")] {
             let read = row(Some(carries));
             assert_eq!(
                 [&read["side"][0]["said"], &read["drawer"], &read["acts"][1]],
                 [&json!(said), &short, &peek],
-                "read, well or ill, its drawer says a carry another machine's node kept \
+                "read, well or ill, its drawer says a carry kept by another machine's node \
                  is in no list read here"
             );
         }

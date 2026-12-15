@@ -1245,7 +1245,7 @@
       "said": {
         "good": "none from here today",
         "here": "{count} from here today",
-        "others": "carries another machine's node kept are not counted yet"
+        "others": "carries kept by another machine's node are not counted yet"
       }
     },
     {

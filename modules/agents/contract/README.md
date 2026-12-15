@@ -1245,8 +1245,8 @@ over ten minutes. Its list is the carries this machine's node kept, and
 a machine that node made tells it of none of its own, so a cell carried
 between two such machines is in no list read here: a good row says its
 count as "3 from here today" or "none from here today", and whenever
-the list is read its drawer says in one fact that carries another
-machine's node kept are not counted yet. Both go once the node serves
+the list is read its drawer says in one fact that carries kept by
+another machine's node are not counted yet. Both go once the node serves
 them.
 
 While starts are stopped, and only then, one row more stands straight
