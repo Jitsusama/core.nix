@@ -252,6 +252,11 @@ fn agents_download_cap_is_said_as_it_stands() {
         "the cap switched off"
     );
     assert_eq!(
+        said_of(Some(false), Some(Uncapped::NoCall)),
+        ["  agents' downloads go uncapped while no call is on, and are held to 13.3 Mb/s in one"],
+        "the cap off outside a call"
+    );
+    assert_eq!(
         said_of(Some(false), Some(Uncapped::Failed)),
         [
             "  agents' downloads go uncapped: the cap couldn't be put on here, and is tried again \

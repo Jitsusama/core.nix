@@ -443,6 +443,11 @@
 # the smaller's program is told of no room root makes, the larger's by
 # its size, shows there too, and that a call waiting out a rest is
 # summed up once: by 9 more, to 49651.
+# Agents' download cap holds only while a call may be on, which shows
+# only with calls-heard's stand-in and a real download: its test gains
+# a case with no call on, and the network suite's four checks of where
+# agents' downloads land raise the call's flag around themselves: VM
+# tests' lines rose by 49, and what is held by as many, to 49700.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -463,7 +468,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49651;
+    vm-test-lines = 49700;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
