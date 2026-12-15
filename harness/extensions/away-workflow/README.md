@@ -379,14 +379,14 @@ yours, your answer to that look, or the session's own word that
 nothing is left ends it, as each ends any question. Where the look
 goes unanswered, the question is listed: at once while the session
 rests, and else as the run under way ends, unless that run took it
-back. Listed as before: a line while a question already stands by
-itself, a reply that answers a line of yours, and a line beside a
-look laid in an earlier run, raised again as the session started, or
-said again in place. A session carried to another machine lists the
-question there beside the look. Nothing tells whether a line and a
-look ask one thing, so a run that lays a look and ends on a line
-asking something else lists that line only once the look is gone
-unanswered (`here.ts`).
+back or asked anew. Listed as before: a line while a question already
+stands by itself, a reply that answers a line of yours, and a line
+beside a look laid in an earlier run, raised again as the session
+started, or said again in place. A session carried to another
+machine lists the question there beside the look. Nothing tells
+whether a line and a look ask one thing, so a run that lays a look
+and ends on a line asking something else lists that line only once
+the look is gone unanswered (`here.ts`).
 
 Your words from the launcher take these back as a typed line does,
 unless they were written before the want first stood.

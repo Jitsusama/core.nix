@@ -340,10 +340,15 @@ export function createSteerer(m: MeshState) {
 		// clock's next tick, so no reader lists an answered look on.
 		// Whether the answer was taken or not: one that came for a look
 		// already gone finds its want as stale as one just answered. The
-		// look this answer was taken for is lowered as answered, so the
-		// question it asked ends with it; any other goes as left.
+		// look their own answer was taken for is lowered as answered, so
+		// the question it asked ends with it; any other goes as left, as
+		// does one a peer or the machine answered, or they only saw.
 		sayEndedLooks(m.peer, m.paths.looks, answering, (kind, target, showing) => {
-			const answered = taken && named?.kind === kind && named.target === target;
+			const answered =
+				taken &&
+				isOwnAnswer(one) &&
+				named?.kind === kind &&
+				named.target === target;
 			withSession(own, () =>
 				lowerLook(kind, target, undefined, showing, answered),
 			);

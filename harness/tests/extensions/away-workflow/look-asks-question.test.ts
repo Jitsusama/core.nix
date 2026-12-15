@@ -74,6 +74,7 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 		onWants(bus, (want) => heard.push(want));
 		let file: readonly KeptWant[] = [];
 		let writable = true;
+		let read = true;
 		let runs = false;
 		const ctx = {
 			sessionManager: { getSessionId: () => key },
@@ -85,7 +86,7 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 			const wants = sessionWants();
 			wants.bind(bus);
 			const kept = keptWants(createOwnWants(wants), {
-				session: () => (known ? name : undefined),
+				session: () => (known && read ? name : undefined),
 				load: () => file,
 				taken: () => undefined,
 				save: (_session, standing) => {
@@ -149,16 +150,19 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 					vi.setSystemTime(at);
 					now = { ...now, here: hereWants(now.kept) };
 				},
-				wakes: (at, dated) => {
+				wakes: (at, dated, early = false) => {
 					vi.setSystemTime(at);
 					now.wants.unbind(bus);
 					runs = false;
 					now = started();
-					const { wants, kept } = now;
-					kept.restore((kind) => wants.stands?.(kind) ?? false);
 					// A start raises those of its looks that stand: here one or none.
 					const stand = dated === undefined ? [] : [look(dated, PAGE, {})];
-					raiseStanding(stand, () => undefined, wants);
+					const raises = () => raiseStanding(stand, () => undefined, now.wants);
+					read = !early;
+					if (early) raises();
+					read = true;
+					now.here.restore();
+					if (!early) raises();
 				},
 				picks: (label) => {
 					const said = heard.filter((one) => one.kind === "approval").at(-1);
@@ -217,9 +221,10 @@ interface Session {
 	/**
 	 * The session parks and wakes at `at` in a process of its own: what
 	 * its file keeps is said again, and its looks that stand are raised
-	 * again: one, where its record still stands dated `dated`.
+	 * again: one, where its record still stands dated `dated`. `early`
+	 * has them raised before anything says which session's file to read.
 	 */
-	wakes(at: number, dated?: number): void;
+	wakes(at: number, dated?: number, early?: boolean): void;
 	/** He picks `label` on the look that stands. */
 	picks(label: string): boolean | undefined;
 	/** Whether the session is told a question of its own still stands. */
@@ -431,6 +436,16 @@ describe("a question a look asks", () => {
 			lays(second(38));
 			ends(ASKED, second(67));
 			wakes(second(600));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said as it wakes though its looks were raised before its file was read", () => {
+		session("parked-gone-early", ({ lays, ends, wakes, rang }) => {
+			lays(second(38));
+			ends(ASKED, second(67));
+			wakes(second(600), undefined, true);
 
 			expect(rang()).toEqual([LOOK, ask(PICK)]);
 		});

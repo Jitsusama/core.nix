@@ -174,7 +174,9 @@ export interface KeptWants extends OwnWants {
 	 * file and is said by nothing, since the look's own want is the
 	 * ask. A say of it is what says it once that look asks no more.
 	 * Answers whether it is kept so: where no session is known to keep
-	 * it for, nothing is, and the question is the caller's to say.
+	 * it for, or its file can't be written, nothing is, and the
+	 * question is the caller's to say. A line a look asks already keeps
+	 * the words that first said it.
 	 */
 	sayByLook(said: string, asked: string, look: KeptLook, now?: Date): boolean;
 	/** What stands of this kind, as far as its file and this copy know. */
@@ -341,13 +343,16 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		heldFor = now;
 		return now;
 	};
-	const save = () => {
+	/** Write what is held. Whether it was written. */
+	const save = (): boolean => {
 		const now = session();
-		if (now === undefined) return;
+		if (now === undefined) return false;
 		try {
 			store.save(now, [...held.values()], taken);
+			return true;
 		} catch {
 			// Unwritten, it stands until this process ends, as it always did.
+			return false;
 		}
 	};
 	const keep = (
@@ -357,6 +362,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		asked: string | undefined,
 		answered: boolean,
 		look?: KeptLook,
+		writes = true,
 	) => {
 		if (!isKept(kind) || session() === undefined) return;
 		const before = held.get(kind);
@@ -385,7 +391,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			return;
 		}
 		held.set(kind, next);
-		save();
+		if (writes) save();
 	};
 	const end = (kind: WantKind) => {
 		wants.settle(kind);
@@ -448,8 +454,20 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		},
 		sayByLook(said, asked, look, now = new Date()) {
 			session();
-			keep("question", said, now, asked, false, look);
-			return held.get("question")?.look !== undefined;
+			const before = held.get("question");
+			// A line a look asks already keeps the words that first said it.
+			const again =
+				before?.look !== undefined && before.said === keptLine(said);
+			const same =
+				again &&
+				before.look.kind === look.kind &&
+				before.look.target === look.target;
+			if (same) return true;
+			if (again) held.set("question", { ...before, look });
+			else keep("question", said, now, asked, false, look, false);
+			// Unwritten, a reload would lose it: the caller's to say, and
+			// its say keeps the question as one said.
+			return held.get("question")?.look !== undefined && save();
 		},
 		settle(kind) {
 			session();

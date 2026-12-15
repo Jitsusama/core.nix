@@ -129,7 +129,7 @@ function lowerings(): string[] {
 	const told: string[] = [];
 	withSession(SESSION, () =>
 		onLookLeft(sessionWants(), (look, answered) => {
-			told.push(`${look.target}: ${answered ? "answered" : "left"}`);
+			told.push(`${look?.target}: ${answered ? "answered" : "left"}`);
 		}),
 	);
 	return told;

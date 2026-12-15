@@ -57,9 +57,12 @@
  * as any question does, through a reload, a park, a stopped run and
  * every reply that ends unmarked, and is ended as any question is,
  * by a line of theirs or the session's own word. Their answer to
- * that look ends it too. Once the look asks no more, unanswered, the
- * question is said: at once where the session rests, and else as the
- * run under way ends, unless that run took it back or asked anew.
+ * that look ends it too, and their answer to another look leaves it
+ * to its own. Once the look asks no more, unanswered, the question
+ * is said: at once where the session rests, and else as the run
+ * under way ends, unless that run took it back or asked anew. A look
+ * that went while the session was down is known gone once its start
+ * has raised the looks that stand, and the question is said then.
  *
  * Nothing tells whether the line and the look ask one thing, so the
  * look is taken for the ask only where that costs least. A look
@@ -89,6 +92,7 @@ import { sessionWants } from "../../lib/internal/session/wants.ts";
 import {
 	type Asking,
 	looksAsking,
+	looksStood,
 	onLookLeft,
 } from "../../lib/mesh/looks/raised.ts";
 import {
@@ -111,9 +115,11 @@ export interface HereWants {
 	 * answered. Answers with the kinds it ended, which leaves out one
 	 * that first stood after their words were written. `awaited` is
 	 * whether they wait on the reply as on a typed line's: a pick's
-	 * reply answers no line of theirs, and is listed as none.
+	 * reply answers no line of theirs, and is listed as none. `toLook`
+	 * is whether the words are their answer to a look: a question that
+	 * another look still asks is left for that look's own answer.
 	 */
-	wrote(at: number, awaited?: boolean): readonly KeptKind[];
+	wrote(at: number, awaited?: boolean, toLook?: boolean): readonly KeptKind[];
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
@@ -211,9 +217,10 @@ export function hereWants(
 	): KeptLook | undefined => {
 		const by = standing?.look;
 		if (standing !== undefined && by === undefined) return undefined;
-		const raised = asking().find(
-			(one) => one.at !== undefined && one.at > since,
-		);
+		// The newest raised is the one their list shows.
+		const raised = asking()
+			.filter((one) => one.at !== undefined && one.at > since)
+			.at(-1);
 		if (raised !== undefined) {
 			return { kind: raised.look.kind, target: raised.look.target };
 		}
@@ -222,12 +229,13 @@ export function hereWants(
 	};
 	/**
 	 * Say the question a look asked, where that look asks no more: the
-	 * question then asks by itself, with the words it was kept with.
+	 * question then asks by itself, with the words it was kept with and
+	 * from when it was, so its file and its want say one start.
 	 */
 	const unasked = () => {
 		const kept = wanting.standing("question");
 		if (kept?.look === undefined || asks(kept.look)) return;
-		wanting.say("question", kept.said, undefined, kept.asked);
+		wanting.say("question", kept.said, new Date(kept.since), kept.asked);
 	};
 	// Their answer to the look that asks the question ends it, as a
 	// line of theirs would. Any other look lowered may be that one gone
@@ -237,7 +245,7 @@ export function hereWants(
 	left(sessionWants(), (look, answered) => {
 		const by = wanting.standing("question")?.look;
 		const theirs =
-			answered && by?.kind === look.kind && by.target === look.target;
+			answered && by?.kind === look?.kind && by?.target === look?.target;
 		if (theirs) wanting.settle("question");
 		else if (resting()) unasked();
 	});
@@ -310,7 +318,7 @@ export function hereWants(
 		if (unread) wanting.settle("question");
 	};
 	return {
-		wrote(at, awaited = true) {
+		wrote(at, awaited = true, toLook = false) {
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
@@ -318,7 +326,15 @@ export function hereWants(
 				const raised = wanting.raised(kind);
 				return raised === undefined || raised <= at;
 			};
-			const answered = KEPT_KINDS.filter(answers);
+			// The look that asks the question is not the one they answered,
+			// or its leaving would have ended it: it is that look's to end.
+			const anothers = (kind: KeptKind) => {
+				const look = toLook ? wanting.standing(kind)?.look : undefined;
+				return look !== undefined && asks(look);
+			};
+			const answered = KEPT_KINDS.filter(
+				(kind) => answers(kind) && !anothers(kind),
+			);
 			for (const kind of answered) wanting.settle(kind);
 			if (awaited) heard(answering, at);
 			return answered;
@@ -353,6 +369,9 @@ export function hereWants(
 		},
 		restore() {
 			wanting.restore((kind) => sessionWants().stands?.(kind) ?? false);
+			// A start that raised its looks before this file was read: a
+			// question whose look is not among them is said now.
+			if (looksStood(sessionWants())) unasked();
 			// After its own file is read and written again, which keeps it.
 			sweepKept(Date.now());
 		},

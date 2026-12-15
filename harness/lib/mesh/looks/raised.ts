@@ -85,8 +85,15 @@ export function looksAsking(wants: Wants): Asking[] {
 	});
 }
 
-/** What hears of a look's want lowered: which, and whether they answered it. */
-type Left = (look: Pick<Raised, "kind" | "target">, answered: boolean) => void;
+/**
+ * What hears of a look's want lowered: which, and whether they
+ * answered it. No look is named where a start has raised again those
+ * that still stand: one not among them left while no load ran.
+ */
+type Left = (
+	look: Pick<Raised, "kind" | "target"> | undefined,
+	answered: boolean,
+) => void;
 
 /** The session cell keeping what each session's wants tell of a look gone. */
 const LEFT = "agentic-harness.mesh-look-left";
@@ -107,15 +114,40 @@ export function onLookLeft(wants: Wants, heard: Left): void {
 	byWants.set(wants, heard);
 }
 
+/** The session cell keeping the wants a start has raised its looks on. */
+const STOOD = "agentic-harness.mesh-looks-stood";
+
+/**
+ * Say that a start has raised again the looks that stand on `wants`,
+ * and tell whoever asked: a look not among them left while no load
+ * ran, so what it asked is said now and not at whichever run ends
+ * next.
+ */
+export function looksStoodAgain(wants: Wants): void {
+	const cell = sessionCell<WeakSet<Wants>>(STOOD);
+	cell.set((cell.get() ?? new WeakSet<Wants>()).add(wants));
+	lookLeft(wants, undefined, false);
+}
+
+/**
+ * Whether a start has raised again the looks that stand on `wants`:
+ * what reads a session's kept question after that knows a look not
+ * standing is gone.
+ */
+export function looksStood(wants: Wants): boolean {
+	return sessionCell<WeakSet<Wants>>(STOOD).get()?.has(wants) ?? false;
+}
+
 /**
  * Tell whoever asked that `look`'s want on `wants` is lowered, and
- * whether the person's answer lowered it. What hears it may throw, as
+ * whether the person's answer lowered it; with no look, that a start
+ * has raised those that stand. What hears it may throw, as
  * a context a reload replaced does: the look is lowered all the same,
  * and a question it asked is said at the next run's end.
  */
 export function lookLeft(
 	wants: Wants,
-	look: Pick<Raised, "kind" | "target">,
+	look: Pick<Raised, "kind" | "target"> | undefined,
 	answered: boolean,
 ): void {
 	try {

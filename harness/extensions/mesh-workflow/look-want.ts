@@ -49,6 +49,7 @@ import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import type { Look } from "../../lib/mesh/looks/looks.ts";
 import {
 	lookLeft,
+	looksStoodAgain,
 	type Raised,
 	raisedOn,
 } from "../../lib/mesh/looks/raised.ts";
@@ -544,7 +545,9 @@ function raisedAnew(
 				// the want standing to be answered again.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
 				live(pickedText(now, given));
-				lowerWhere(wants, (one) => one.lower === lower, true);
+				// Word that he only saw it answers nothing a look asked.
+				const saw = "value" in given && given.value === SEEN;
+				lowerWhere(wants, (one) => one.lower === lower, !saw);
 				lower();
 				// The want was his row for the look, so the look's own record
 				// ends with it, or a reader of presences lists it as waiting.
@@ -618,6 +621,7 @@ export function raiseStanding(
 			// A record no pi can raise: the rest are raised all the same.
 		}
 	}
+	looksStoodAgain(wants);
 }
 
 /**
