@@ -281,6 +281,24 @@ function alights(way, clung, inStride) {
     inStride ? Math.hypot(dx, dy) : 0);
 }
 
+// How far across and how far up her reach off a ledge's end onto the side over it she's
+// planted in each drawing of it: stretched out past the end, reared to the side, and on it
+// head up. She goes out before she goes up, clear of the corner of the window over her.
+const BOARDS = [[0.45, 0], [0.9, 0.15], [1, 0.6]];
+
+// The leg `way` was last given is her reach off the end of a ledge up onto the side over
+// it, which she's set to climb (Ways.clings): she stretches out past the end, rears to the
+// side and is on it in her climb's first stride, planted in each drawing and never slid
+// in one, and `inStride` at her pace over the ground between, as she steps down (alights).
+function boards(way, inStride) {
+    const { from, to } = way.legs[way.legs.length - 1];
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const on = { pose: "walkingD", facing: way.facing, turn: way.turn };
+    planted(way, rounds(dx, way, true).concat([on]).map((one, i) => Object.assign(one,
+        { x: from.x + dx * BOARDS[i][0], y: from.y + dy * BOARDS[i][1] })),
+    inStride ? Math.hypot(dx, dy) : 0);
+}
+
 // The leg `way` was last given is off a side she `clung` to in the drawings that round its
 // corner (rounds()), and reaching once more where she `leapt` off it head up; a leap flows.
 function leaves(way, clung, leapt, down) {

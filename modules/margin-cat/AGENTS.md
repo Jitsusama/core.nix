@@ -1409,6 +1409,13 @@ dives off the side, reaches for the ledge with her forepaws and lands on it crou
 Climbed down to in her stride, it takes her as long as that much ground at her pace and
 she walks on; from a stand she lands first.
 
+The same way taken up was as stiff: off the end of a ledge in a gap she slid out level
+through the air, snapped upright beside the gap with nothing to cling to and climbed from
+there. She now reaches up onto the side over the ledge in three drawings she had, each
+planted (`Posed.boards`): stretched out past the ledge's end, reared to the side, then on
+it her own height up, in a stride of her climb. She goes out before she goes up, clear of
+the corner of the window over her, and walked up to in her stride it's at her pace.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
@@ -1420,9 +1427,12 @@ she walks on; from a stand she lands first.
   side under it are still gone round in the old turned drawings.
 - Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
   it, planted, at her pace"
+- Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches
+  up, planted, at her pace"
 - Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
-  to from a crouch on it, and going up a side to a ledge in a gap she still climbs the air
-  beside the gap. Whether her step down looks right to him he says on his laptop.
+  to from a crouch on it, and a side with less than her height of it over a ledge she still
+  leaps onto level. Whether her step down and her reach up look right to him he says on
+  his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
   puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she
