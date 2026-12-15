@@ -181,8 +181,8 @@ fn what_a_record_read_late_held_rides_each_keep_until_a_link_reads_it_whole() {
 
 // A record read short of one day's folder answers what it names
 // and what was listed of the rest, says how many those are and
-// which folder wasn't listed, and stands: the next read answers
-// the one of that folder too.
+// which folder wasn't listed, and leaves it as written: with the
+// folder listed, the next read answers the one of that folder too.
 #[test]
 fn a_record_read_short_of_one_folder_answers_what_it_names_and_what_was_listed() {
     if rustix::process::geteuid().is_root() {
@@ -399,13 +399,14 @@ fn a_record_of_neither_shape_is_said_by_what_is_wrong_with_it() {
     );
 }
 
-// The file of what is older than the hour stands as its record
-// does where it can't be opened, as under a mode that may lift:
-// the read answers the hour's and says that what is older stands,
-// and a keep made meanwhile is kept, writing nothing over that
-// file and naming what its link holds beside what the record
-// held. Once it opens a keep is kept, and the next read answers
-// the hour's, what is older and what the link held since.
+// The file of what is older than the hour stands with its record
+// where it can't be opened, as under a mode that may lift: the
+// read answers the hour's and says that its record stands until
+// what is older is read, and a keep made meanwhile is kept,
+// writing nothing over that file and naming what its link holds
+// beside what the record held. Once it opens a keep is kept, and
+// the next read answers the hour's, what is older and what the
+// link held since.
 #[test]
 fn a_file_of_what_is_older_that_cant_be_opened_stands_with_its_record() {
     if rustix::process::geteuid().is_root() {
@@ -506,11 +507,11 @@ async fn a_keep_whose_listing_fails_says_so_once_until_a_keep_lists_again() {
     );
 }
 
-// A node taken back to a build from before the hour's record and
-// forward again holds a list of ids, with a file of what is older
-// left beside it. A pin: the list is the whole of the record, the
-// file beside it is read by none, and the next keep writes that
-// file over.
+// A list of ids with a file of what is older left beside it, as
+// a node taken back to a build from before the hour's record and
+// forward again would hold. A pin: the list is the whole of the
+// record, the file beside it is read by none, and the next keep
+// writes that file over.
 #[test]
 fn a_file_of_what_is_older_left_beside_an_older_builds_list_is_read_by_none() {
     let (_dir, store, claims, _messages) = kept();

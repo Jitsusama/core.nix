@@ -1,8 +1,10 @@
 //! Edges of the close: a copy kept where nothing renames without
 //! replacing, a copy another process kept first, each bound of a stamp
 //! to the millisecond, what a cause refused within the hour, a copy
-//! that can't be read this once, and a copy under a name no tidy reads
-//! the stamp of.
+//! that can't be read this once, a copy under a name no tidy reads the
+//! stamp of, a copy that goes by a message standing once the folder
+//! is the account's alone, a copy cut short as it was written, and a
+//! put where something stands under its day's name or its own.
 
 use std::io;
 use std::sync::Arc;

@@ -97,11 +97,10 @@ fn a_record_reached_again_says_no_maker_until_its_node_says_it_again() {
     assert_eq!(made_by(&store), kestrel, "its node's next word stands");
 }
 
-/// Putting a record back says no line of the words it drops: its
-/// link is only then let in, before its node can say anything, and
-/// were a line said then every link made again with a current node
-/// would say it. The link says it, once it knows its node stays
-/// silent.
+/// As a machine marked out of reach is reached again, no line is
+/// said that it is back in reach: its link is only then let in,
+/// before its node can say anything, and were a line said then
+/// every link made again with a current node would say it.
 #[test]
 fn a_record_put_back_says_no_line_of_the_words_it_drops() {
     let store = memory::Memory::default();

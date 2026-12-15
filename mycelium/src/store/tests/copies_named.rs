@@ -40,8 +40,7 @@ fn says(store: &impl Store) -> Option<String> {
 // A link that comes in asks its node where it keeps its folders
 // before it can say hello, so the node says the name with them and
 // each process's store holds it. Nothing of it is written beside
-// the claims: a file there would have no reader, and could be
-// spoiled, swapped or taken away.
+// the claims.
 #[test]
 fn a_name_for_copies_is_held_by_the_store_over_folders_and_written_nowhere() {
     let (_dir, store, claims) = told(Some("tern"));
