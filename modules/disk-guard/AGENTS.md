@@ -2564,19 +2564,20 @@ or launchd, and [`home.nix`][2] the account's.
   once, a beat with the fill and forecasts a failed beat set aside,
   unless the disk answers with another size or the failure is older
   than the two hours a fill is taken over. A step's write and the
-  beats' are weighed by when each read its room and when its measure
-  last failed, and the newer word stands: a beat's failure after the
-  step's room was read is kept, as at a step whose pass ends hours
-  after it measured, while a pass's own last measure, read after
-  that failure, stands as measured; a step's failure gives way to a
-  beat that read after it. Its `since` is the first failure, a
-  beat's or a step's, after the last measure of either that read,
-  and its `why` the last failure's; the room said is the one read
-  last, whoever read it. A measure a pass makes of its own disk
-  moves the room said and ends no outage a step found, which the
-  next step's or beat's measure does. The times weighed are the
-  clock's, kept in no file, so a clock set back misorders the two
-  until the next measure; and the journal dates a step's outage by
+  beats' are weighed by the order of the guard's measures, each
+  numbered as it ends, whether a step, a beat or a pass made it,
+  and the newer word stands: a beat's failure after the measure
+  that read the step's room is kept, as at a step whose pass ends
+  hours after it measured, while a pass's own last measure, read
+  after that failure, stands as measured; a step's failure gives
+  way to a beat that read after it. Its `since` is the first
+  failure, a beat's or a step's, after the last measure of either
+  that read, and its `why` the last failure's; the room said is the
+  one read last, whoever read it. A measure a pass makes of its own
+  disk moves the room said and ends no outage a step found, which
+  the next step's or beat's measure does. The numbers are kept in
+  no file and no clock is weighed, so a clock set back misorders
+  nothing; and the journal dates a step's outage by
   the steps alone, so its line may say an earlier beginning than
   the status does. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured

@@ -7,17 +7,43 @@ use crate::WARNING_LEVEL;
 use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// A moment a status row keeps to weigh a step's word against a
-/// beat's, in wall seconds: when its room was read, or when its last
-/// measure failed. It moves at every step and at every beat and is
-/// never news, so two rows that differ in it alone are equal.
+/// A measure the guard made of a disk, a step's, a beat's or a
+/// pass's: its place among all the guard has made, and when by the
+/// wall. A status row keeps the one that read its room, and an
+/// outage its first and its last that failed, and a step's word is
+/// weighed against the beats' by their places and not by clocks: a
+/// step's clock is its tick's and a beat's the wall's, and a pass
+/// measures hours after its step's tick. It moves at every step and
+/// at every beat and is never news, so two rows that differ in it
+/// alone are equal.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Moment(pub f64);
+pub struct Moment {
+    pub turn: u64,
+    pub wall: f64,
+}
 
 impl PartialEq for Moment {
     fn eq(&self, _: &Moment) -> bool {
         true
+    }
+}
+
+/// How many measures this process has made, for the next one's place.
+static MEASURES: AtomicU64 = AtomicU64::new(0);
+
+impl Moment {
+    /// The moment of a measure that just ended, at `wall`: after
+    /// every one that ended before it, on whichever thread.
+    pub(super) fn now(wall: f64) -> Moment {
+        let turn = MEASURES.fetch_add(1, Ordering::SeqCst) + 1;
+        Moment { turn, wall }
+    }
+
+    /// Whether it came after `other`.
+    pub(super) fn after(self, other: Moment) -> bool {
+        self.turn > other.turn
     }
 }
 
@@ -34,7 +60,10 @@ pub struct Unmeasured {
     /// sets any aside: each works its own out afresh.
     #[serde(skip)]
     pub aside: Option<Aside>,
-    /// When its last measure failed, which a read since outlives.
+    /// Its first measure that failed and its last, which a read
+    /// since either outlives.
+    #[serde(skip)]
+    pub began: Moment,
     #[serde(skip)]
     pub last: Moment,
 }
@@ -93,14 +122,15 @@ impl Watched {
         if let Some((_, band)) = self.left {
             self.band = band;
         }
-        let why = error.to_string();
+        let (why, last) = (error.to_string(), Moment::now(tick.wall));
         let said = self.unmeasured.said.take();
-        let since = said.map_or(tick.wall, |said| said.since);
+        let (since, began) = said.map_or((tick.wall, last), |said| (said.since, said.began));
         self.unmeasured.said = Some(Unmeasured {
             since,
             why: why.clone(),
             aside: None,
-            last: Moment(tick.wall),
+            began,
+            last,
         });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has
@@ -126,7 +156,7 @@ impl Watched {
     /// Takes a step's measure of it that read at `tick`, and says so
     /// once it has read on for a minute after one that failed.
     fn measures(&mut self, tick: &Tick) {
-        self.read = tick.wall;
+        self.read = Moment::now(tick.wall);
         self.unmeasured.said = None;
         if let Some(over) = self.unmeasured.outage.read(tick) {
             say!(

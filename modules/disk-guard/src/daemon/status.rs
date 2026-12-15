@@ -3,7 +3,6 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
-use super::unmeasured::Moment;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -154,7 +153,7 @@ pub struct Passing {
 impl Status {
     /// Takes what the beats since the last step's write left in
     /// `beaten` of each disk this one says, as
-    /// [`FilesystemStatus::heeds`] does for a step that measured at
+    /// [`FilesystemStatus::heeds`] does for a step that began at
     /// `stepped`, and answers whether any differs on whether it can be
     /// measured. The machine's sentence follows its disks'.
     fn heeds(&mut self, beaten: &Status, stepped: f64, home: Option<&Path>) -> bool {
@@ -497,7 +496,7 @@ impl Guard {
                     held: self.writers_held && self.unpassed(&watched.path),
                     waiting: false,
                     unmeasured: None,
-                    read: Moment(watched.read),
+                    read: watched.read,
                 };
                 if let Some(unmeasured) = unmeasured {
                     status.last_seen(unmeasured);

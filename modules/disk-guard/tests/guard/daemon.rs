@@ -4018,6 +4018,13 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     );
     let drifted = status(disk(Some(508_357.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(!news(&written, &drifted, now), "half a percent is no news");
+    // Every step's measure is a later one than the last.
+    let mut again = status(disk(Some(507_791.0), 205_352_626.0, 9_000_000.0, said), now);
+    again.filesystems[0].read = disk_guard::daemon::Moment { turn: 7, wall: now };
+    assert!(
+        !news(&written, &again, now),
+        "a later measure that read the same room is news"
+    );
     let moved = status(disk(Some(400_000.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(
         news(&written, &moved, now),
@@ -4398,7 +4405,8 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
             since: 1800.0,
             why: "no room read".to_owned(),
             aside: None,
-            last: disk_guard::daemon::Moment(1800.0),
+            began: disk_guard::daemon::Moment::default(),
+            last: disk_guard::daemon::Moment::default(),
         }),
         ..filling_disk()
     };

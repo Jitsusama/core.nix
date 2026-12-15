@@ -2,7 +2,7 @@
 //! ends what one that failed told, apart from `status` and `passes`,
 //! which are each near 800 lines.
 
-use super::super::Watched;
+use super::super::{Moment, Watched};
 use crate::band::{Band, Space, Thresholds};
 use crate::config::Bands;
 use crate::giving_way::Way;
@@ -140,7 +140,7 @@ impl LastPass {
         &self,
         watched: &mut BTreeMap<u64, Watched>,
         bands: &Bands,
-        left: Option<(Space, f64)>,
+        left: Option<(Space, Moment)>,
     ) {
         for disk in watched.values_mut().filter(|disk| disk.path == self.path) {
             disk.measured_since = false;

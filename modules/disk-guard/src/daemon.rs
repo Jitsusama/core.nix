@@ -105,10 +105,10 @@ struct Watched {
     /// as short of room as it was before the pass, and the status
     /// says the disk as last measured, and not nothing.
     left: Option<(Space, Band)>,
-    /// When its room was last read, by a step's measure or by the
-    /// last one a pass made, in wall seconds: what the status says
-    /// of it is weighed by this against what a beat found since.
-    read: f64,
+    /// The measure that last read its room, a step's or the last
+    /// one a pass made: what the status says of it is weighed by
+    /// this against what a beat found since.
+    read: Moment,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: unmeasured::Failing,
     /// The folders found on it at the last step, or held then to lie
