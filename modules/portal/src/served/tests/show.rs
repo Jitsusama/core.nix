@@ -41,13 +41,6 @@ fn window(state: &State) -> (Served, Receiver<(String, Option<u32>)>) {
     (served, asks)
 }
 
-/// The code and the words `said` refuses by.
-fn refusal(said: &Value) -> (&str, &str) {
-    assert_eq!(said["shown"], Value::Null, "it was shown: {said}");
-    let of = |part: &str| said["error"][part].as_str().unwrap_or_default();
-    (of("code"), of("message"))
-}
-
 #[test]
 fn a_show_is_said_to_the_window_with_who_asked_and_answered_as_the_window_says_came_of_it() {
     let state = State::of("sh-a");

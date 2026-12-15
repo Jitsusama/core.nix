@@ -25,13 +25,6 @@ fn window(state: &State, tell: impl Fn(Asked) + Send + Sync + 'static) -> Served
     quiet(Some(&state.0), None).taking_by(tell, whose::his, door::PATIENCE)
 }
 
-/// The code and the words `said` refuses by.
-fn refusal(said: &Value) -> (&str, &str) {
-    assert_eq!(said["shown"], Value::Null, "it was shown: {said}");
-    let of = |part: &str| said["error"][part].as_str().unwrap_or_default();
-    (of("code"), of("message"))
-}
-
 #[test]
 fn an_address_longer_than_a_cell_s_is_refused_and_the_window_told_nothing_of_it() {
     let state = State::of("bd-a");

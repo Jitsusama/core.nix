@@ -71,6 +71,13 @@ fn on_the_gate() -> Stood<'static> {
     }
 }
 
+/// The code and the words `said`, a show's answer, refuses by.
+fn refusal(said: &Value) -> (&str, &str) {
+    assert_eq!(said["shown"], Value::Null, "it was shown: {said}");
+    let of = |part: &str| said["error"][part].as_str().unwrap_or_default();
+    (of("code"), of("message"))
+}
+
 /// Now, in milliseconds since 1970.
 fn now() -> u64 {
     let since = UNIX_EPOCH.elapsed().expect("a clock past 1970");
