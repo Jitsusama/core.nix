@@ -4,7 +4,7 @@ showed ROWSLOW in the ostiole in window 51 and left it where it is, for its row'
 showed ROWREFUSED in no ostiole, for its row's Reopen: the ostiole of process 9002 said no-cell
 showed ROWERROR in no ostiole, for its row's Reopen: those open were not listed, the address saying unknown-kind
 showed ROWMUTE in no ostiole, for its row's Reopen: those open were never listed
-s-late, begun by its row's Reopen, is shown in no ostiole: its pi didn't say it runs in time
+s-late, begun by its row's Reopen, is shown in no ostiole: its pi said it runs too late to show it unasked
 began one with no window for its row's Reopen, to show it in an ostiole once it runs: s-one
 began one with no window for his start of a session, to show it in an ostiole once it runs: ...
 began one with no window for his words to a new session, to show it in an ostiole once it runs: ...
