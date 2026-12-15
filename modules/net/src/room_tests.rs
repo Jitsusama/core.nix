@@ -549,6 +549,7 @@ fn silent_switch(network: &mut Network) {
         status: None,
         answered_at: None,
         since: Some(now - switch::SILENT_FOR),
+        silent_for: Some(switch::SILENT_FOR),
         hardware: None,
         address: None,
     };

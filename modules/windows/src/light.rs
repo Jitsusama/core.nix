@@ -10,7 +10,7 @@
 //! shell does once a screen is selected or stepped into (main.rs's
 //! `follow_light`); the drawer says it only then.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -23,6 +23,11 @@ pub const KINDS: [&str; 4] = ["backlight", "light", "brightness", "warmth"];
 
 /// How long the light may go unread before the drawer says so.
 pub const WAITED: Duration = Duration::from_secs(1);
+
+/// What a row says of a value still on its way, in a look's first
+/// second: the launcher takes a row saying it as one still being read,
+/// which Return does nothing on yet (launcher/Catalogue.js's acts).
+pub const UNSAID: &str = "\u{2026}";
 
 /// The id the light is watched by on the machine daemon's socket.
 const WATCH: &str = "light";
@@ -78,6 +83,16 @@ pub struct Held {
     /// look's.
     looks: u64,
     pub reading: Reading,
+    /// Whether the look that stands is in its first second, or the
+    /// first of a connection made again inside it, where what the
+    /// machine daemon leaves unsaid may still be on its way: a watch's
+    /// first answer says no lux (its main.rs's unheard), which follows
+    /// in a change. Past it, what is unsaid is said as it is.
+    pub early: bool,
+    /// The sensors held that the last whole answer didn't name, by key,
+    /// kept until a change names one or the first second ends
+    /// ([`Held::answered`]).
+    unnamed: BTreeSet<String>,
     /// The connection to the machine daemon while it's watched, hung up
     /// on once nothing looks.
     pub stream: Option<UnixStream>,
@@ -90,6 +105,8 @@ impl Default for Held {
             looking: false,
             looks: 0,
             reading: Reading::Waiting,
+            early: false,
+            unnamed: BTreeSet::new(),
             stream: None,
         }
     }
@@ -123,6 +140,7 @@ impl Held {
             return false;
         }
         self.looking = looking;
+        self.early = looking;
         if looking {
             self.looks += 1;
             self.reading = Reading::Waiting;
@@ -147,21 +165,29 @@ impl Held {
     /// answered; with nothing looking any more it is let go and none is.
     /// Numbered here, as it is attached: read ahead of the connection,
     /// the number was the look before's where one had turned over while
-    /// the thread connected (a review, 2026-12-14).
+    /// the thread connected (a review, 2026-12-14). Its first second
+    /// begins here, so one made again after the machine daemon hung up
+    /// has its own.
     pub fn attached(&mut self, stream: UnixStream) -> Option<Look> {
         if !self.looking {
             return None;
         }
+        self.early = true;
         self.stream = Some(stream);
         Some(Look(self.looks))
     }
 
-    /// The first second of the connection made for `look` passed with
-    /// nothing heard on it: the light is said not read yet while that
-    /// look still stands, and nothing is said of a newer one, whose own
-    /// first second has only begun.
+    /// The first second of the connection made for `look` passed: while
+    /// that look still stands, a light nothing was heard of is said not
+    /// read yet, what an answer left unsaid is said as it is from here,
+    /// and a sensor no answer or change named in it is gone. Nothing is
+    /// said of a newer look, whose own first second has only begun.
     pub fn late(&mut self, look: Look) {
         if self.looking && self.looks == look.0 {
+            self.early = false;
+            for key in std::mem::take(&mut self.unnamed) {
+                self.records.remove(&key);
+            }
             self.lapsed(false);
         }
     }
@@ -194,18 +220,20 @@ impl Held {
         self.stream = None;
         let stands = self.looking && self.looks == look.0;
         if stands {
+            self.early = false;
             self.lapsed(true);
         }
         stands
     }
 
     /// How long a connection may hear nothing before the drawer is said
-    /// again: the rest of the light's first second while it's unread, or
-    /// until the night light's next turn; none where nothing waits.
-    /// `heard` is how long the connection has been heard, `now` the time.
+    /// again: the rest of its first second, read or not, since what is
+    /// still unsaid as that ends is said then, or until the night
+    /// light's next turn; none where nothing waits. `heard` is how long
+    /// the connection has been heard, `now` the time.
     #[must_use]
     pub fn wait(&self, heard: Duration, now: u64) -> Option<Duration> {
-        let waited = (self.reading == Reading::Waiting).then(|| WAITED.saturating_sub(heard));
+        let waited = self.early.then(|| WAITED.saturating_sub(heard));
         let turned = self
             .light()
             .next_turn(now)
@@ -218,9 +246,31 @@ impl Held {
             .map(|wait| wait.max(Duration::from_millis(1)))
     }
 
+    /// A whole answer's records replace what's held, but for a sensor
+    /// held that it doesn't name, which is kept with what it heard let
+    /// go. The machine daemon begins with no sensor listed and reads
+    /// them only once a watch is held (its main.rs's `light_loop`), so its
+    /// first answer after it starts names none and the sensor follows
+    /// in a change: replaced outright, the Room Light left its screen
+    /// then and came back last in it. One still unnamed as the first
+    /// second ends is gone ([`Held::late`]).
+    fn answered(&mut self, named: BTreeMap<String, Value>) {
+        let held = std::mem::replace(&mut self.records, named);
+        self.unnamed.clear();
+        for (key, mut record) in held {
+            if record["kind"] == "light" && !self.records.contains_key(&key) {
+                record["lux"] = Value::Null;
+                record["raw"] = Value::Null;
+                self.unnamed.insert(key.clone());
+                self.records.insert(key, record);
+            }
+        }
+    }
+
     /// One line of the machine daemon's: a whole answer replaces what's
-    /// held, and a change replaces its records and takes out those gone;
-    /// either way the light is read now. Whether it was the light's.
+    /// held, a sensor it doesn't name apart ([`Held::answered`]), and a
+    /// change replaces its records and takes out those gone; either way
+    /// the light is read now. Whether it was the light's.
     pub fn heard(&mut self, line: &str) -> bool {
         let Ok(said) = serde_json::from_str::<Value>(line) else {
             eprintln!("<4>the machine daemon said what isn't JSON: {line}");
@@ -235,13 +285,15 @@ impl Held {
         }
         let keyed = |record: &Value| record["key"].as_str().map(str::to_owned);
         if let Some(records) = said["records"].as_array() {
-            self.records = records
+            let named = records
                 .iter()
                 .filter_map(|record| Some((keyed(record)?, record.clone())))
                 .collect();
+            self.answered(named);
         }
         for record in said["changed"].as_array().into_iter().flatten() {
             let Some(key) = keyed(record) else { continue };
+            self.unnamed.remove(&key);
             if record["gone"] == true {
                 self.records.remove(&key);
             } else {
@@ -250,114 +302,12 @@ impl Held {
         }
         for key in said["gone"].as_array().into_iter().flatten() {
             if let Some(key) = key.as_str() {
+                self.unnamed.remove(key);
                 self.records.remove(key);
             }
         }
         self.reading = Reading::Read;
         true
-    }
-}
-
-/// The words the light is said in, from the launcher's vocabulary.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Words {
-    /// Screens' own words (`displays`'s said), by key.
-    said: BTreeMap<String, String>,
-    /// Warmth's (`displays:warmth`'s said), by key.
-    warmth: BTreeMap<String, String>,
-    /// The mark of each of Warmth's switches, by its id after `displays:`.
-    glyphs: BTreeMap<&'static str, String>,
-    /// What the Room Light's bar runs between (`displays:room`'s said).
-    room: String,
-    /// What sets the Brightness (`displays:brightness`'s said), by key.
-    brightness: BTreeMap<String, String>,
-    /// A level's name, its share filled in for `{n}`.
-    level: String,
-    /// What the level the screen is at says beside it.
-    chosen: String,
-    /// How a switch stands, as Variable Refresh's says it.
-    on: String,
-    off: String,
-}
-
-/// The words of Screens' the light says, each said as its key where the
-/// vocabulary lacks it.
-const SAID: [&str; 7] = [
-    "steps",
-    "unread",
-    "the-room",
-    "on-its-way",
-    "no-light",
-    "at",
-    "perCount",
-];
-
-/// The words of Warmth's the light says.
-const WARMTH: [&str; 7] = [
-    "until",
-    "from",
-    "waits",
-    "following",
-    "own",
-    "via",
-    "screen",
-];
-
-/// Warmth's switches, by their id after `displays:`.
-const SWITCHES: [&str; 2] = ["night-light", "follow-room"];
-
-/// The words of Brightness's that say what sets it.
-const BRIGHTNESS: [&str; 3] = ["followsRoom", "followsRoomUnread", "everyFollows"];
-
-impl Words {
-    /// The light's words, `word` looking one up by its thing's id and
-    /// path, as screens.rs's Words does, and `screens` Screens' own said,
-    /// which also holds how each backlight is stepped and driven.
-    #[must_use]
-    pub fn read(word: &dyn Fn(&str, &[&str], &str) -> String, screens: &Value) -> Words {
-        let mut said: BTreeMap<String, String> = screens
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter(|(key, _)| key.starts_with("stepping-") || key.starts_with("driven-"))
-            .filter_map(|(key, value)| Some((key.clone(), value.as_str()?.to_owned())))
-            .collect();
-        for key in SAID {
-            said.insert(key.to_owned(), word("displays", &["said", key], key));
-        }
-        let warmth = WARMTH
-            .iter()
-            .map(|key| {
-                let said = word("displays:warmth", &["said", key], key);
-                ((*key).to_owned(), said)
-            })
-            .collect();
-        let glyphs = SWITCHES
-            .iter()
-            .map(|id| (*id, word(&format!("displays:{id}"), &["glyph"], "")))
-            .collect();
-        let brightness = BRIGHTNESS
-            .iter()
-            .map(|key| {
-                let said = word("displays:brightness", &["said", key], key);
-                ((*key).to_owned(), said)
-            })
-            .collect();
-        Words {
-            said,
-            warmth,
-            glyphs,
-            room: word("displays:room", &["said", "hears"], "hears"),
-            brightness,
-            level: word(brightness::LEVEL, &["name"], "{n}%"),
-            chosen: word("displays", &["said", "chosen"], "chosen"),
-            on: word("displays:variable", &["said", "on"], "on"),
-            off: word("displays:variable", &["said", "off"], "off"),
-        }
-    }
-
-    fn said(&self, key: &str) -> &str {
-        self.said.get(key).map_or("", String::as_str)
     }
 }
 
@@ -637,10 +587,12 @@ fn warmth(warmth: &Warmth, name: &str, now: u64, words: &Words, numbers: &Number
 /// warmth's night light is said by, and whether a screen is looked at,
 /// which its drawer says the light only while it is. The Warmth's rows
 /// are served from what's held whether or not one is, so they keep their
-/// place as screens are selected.
+/// place as screens are selected. `early` is the look's first second
+/// ([`Held::early`]).
 pub struct Seen<'a> {
     pub light: &'a Light,
     pub reading: Reading,
+    pub early: bool,
     pub now: u64,
     pub looked: bool,
 }
@@ -781,6 +733,9 @@ pub struct Inside<'a> {
 pub mod brightness;
 pub mod room;
 pub mod warmth;
+pub mod words;
+
+pub use words::Words;
 
 // Its warmth record is the screens' cases' too.
 #[cfg(test)]
