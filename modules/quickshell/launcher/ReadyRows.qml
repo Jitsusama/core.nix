@@ -182,6 +182,14 @@ Scope {
             ahead: ready.live && ready.drawersToo && ready.drawersAhead.length > 0
                 ? ready.ahead.concat(ready.drawersAhead) : ready.ahead
             onHeard: (changed, gone) => ready.took(changed, gone)
+            // A watch's whole answer is its first whether or not it changed a row. Heard only
+            // as a change, the wait for a first figure began at the first change after an
+            // answer that changed nothing, so a row gone unread long after it kept its count
+            // for the wait rather than saying so at once (a council, 2026-12-15).
+            onAnsweredThisWatchChanged: {
+                if (answeredThisWatch)
+                    FirstRead.heard(ready.firstRead, KeyTimes.now());
+            }
         }
     }
 
