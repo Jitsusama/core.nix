@@ -25,6 +25,7 @@ import {
 	readlinkSync,
 	realpathSync,
 	renameSync,
+	rmdirSync,
 	symlinkSync,
 	unlinkSync,
 } from "node:fs";
@@ -168,6 +169,33 @@ function linkTo(link: string, target: string): string | undefined {
 	return link;
 }
 
+/**
+ * Make the quest's name under `cacheRoot`, the cache's own
+ * workspaces, a link to its workspace at `dir`, where workspaces lie
+ * under another root. A session is told its scratch is under the
+ * cache, and a path it keeps by that name must hold on whichever
+ * machine it is carried to: written through the link, its files land
+ * in the scratch, which a carry takes. An empty folder there is taken
+ * away first. A folder that holds anything is left, since a carry
+ * takes what it holds as the scratch's own
+ * (lib/internal/carry/scratch-packed.ts), and so is anything else
+ * that is not this account's link.
+ */
+function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
+	const named = path.join(cacheRoot, questId);
+	try {
+		mkdirSync(cacheRoot, { recursive: true });
+		const stat = lstatSync(named, { throwIfNoEntry: false });
+		// The workspace itself, where it lies under the cache, holds its
+		// `tmp` by now, so it is left as any folder that holds something.
+		if (stat?.isDirectory()) rmdirSync(named);
+		linkTo(named, dir);
+	} catch {
+		// A folder that holds something, or a cache that can't be
+		// written: the name stays as it is.
+	}
+}
+
 /** The variable that names the quest a command's work is for. */
 const QUEST_ENV = "PI_QUEST";
 
@@ -179,12 +207,15 @@ const QUEST_ENV = "PI_QUEST";
  * held 6.4 GB that no quest owned. Cargo's needs no variable: its build
  * folder is in the project, so a tree's goes with the tree. The id
  * stays when the temp folder can't be made, since a command that keeps
- * its files elsewhere still does the quest's work.
+ * its files elsewhere still does the quest's work. Where `cacheRoot`
+ * names the cache's own workspaces, the quest is named there too
+ * ({@link nameUnderCache}).
  */
 export function questCommandEnvironment(
 	workspaceRoot: string,
 	questId: string | null,
 	linkRoot: string = shortLinkRoot(),
+	cacheRoot?: string,
 ): Record<string, string> | undefined {
 	if (!questId) return undefined;
 	let tmp: string | undefined;
@@ -196,6 +227,7 @@ export function questCommandEnvironment(
 	// Go's caches only beside a TMPDIR: a workspace that could not be
 	// made for one could not hold them either.
 	const dir = tmp ? workspaceDirOf(workspaceRoot, questId) : undefined;
+	if (dir && cacheRoot) nameUnderCache(dir, questId, cacheRoot);
 	return {
 		[QUEST_ENV]: questId,
 		...(tmp ? { TMPDIR: tmp } : {}),
@@ -211,18 +243,22 @@ export function questCommandEnvironment(
 /**
  * Take away a quest's short links once its workspace is gone, when each
  * is still ours and points there: where links go now, and in the system
- * temp directory, where they went before.
+ * temp directory, where they went before. Its name under `cacheRoot`,
+ * the cache's own workspaces, goes the same way where one is named.
  */
 export function dropTempLink(
 	questId: string,
 	linkRoots: readonly string[] = [shortLinkRoot(), systemTemp()],
+	cacheRoot?: string,
 ): void {
-	for (const root of new Set(linkRoots)) dropLinkIn(root, questId);
+	for (const root of new Set(linkRoots)) {
+		dropLink(path.join(root, `${TEMP_LINK_PREFIX}${questId}`), questId);
+	}
+	if (cacheRoot) dropLink(path.join(cacheRoot, questId), questId);
 }
 
-/** Take away the quest's link in `linkRoot`, when it is ours and points there. */
-function dropLinkIn(linkRoot: string, questId: string): void {
-	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
+/** Take away the quest's link at `link`, when it is ours and points there. */
+function dropLink(link: string, questId: string): void {
 	try {
 		const stat = lstatSync(link);
 		if (!stat.isSymbolicLink()) return;
