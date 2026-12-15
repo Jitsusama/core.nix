@@ -574,10 +574,13 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
-`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
-was heard taking it or saying standby, which a wake to a TV with no
-address, or a TV in standby answering nothing, can't be) under
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`, by
+the TV's own page, giving its hardware address, saying on) and
+`net.powered/1` (`device`, `power`, `sent`, `heard`: its own page saying
+on after a wake or standby where nothing was pressed, or answering on
+the connection its key went over, which says it answered, not that it
+took the key; a wake to a TV with no address, or a TV in standby
+answering nothing, can't be heard) under
 `--json`. Power sets where the power key only toggles: on is a wake,
 and standby presses the key only while the TV's own page, asked now
 and again once where unanswered, gives its hardware address and says
