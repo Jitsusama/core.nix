@@ -47,3 +47,52 @@ pub(super) fn plain(target: &str) -> bool {
     let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
     !host.contains('@') && !target.contains('\\')
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // His launcher opens a page of this machine's own sites in his
+    // browser, whatever its session called it and whichever machine
+    // the session is on. Read as anything else here, its look led
+    // to its cell and was told seen with the page unopened.
+    #[test]
+    fn a_page_of_this_machines_own_sites_is_a_page_whatever_it_is_called() {
+        let site = "http://sites.localhost:8484/tern/";
+        for said in ["page", "", "pr", "file", "terminal"] {
+            assert_eq!(on_the_web(said, site), Some(Kind::Page), "called {said:?}");
+        }
+        for page in [
+            "http://sites.localhost:8484/",
+            "http://sites.localhost:8484/tern/pull/12",
+            "http://sites.localhost:8484/tern/../nest/?by=//a#b//c",
+        ] {
+            assert_eq!(on_the_web("page", page), Some(Kind::Page), "{page}");
+        }
+    }
+
+    // Only that host and port over a path with no step left empty,
+    // which a browser may ask for as a path begun by two slashes
+    // and the sites may answer by sending it on to another host;
+    // and it names no account and holds no backslash, as a page on
+    // the web is held to.
+    #[test]
+    fn an_address_that_only_looks_like_one_of_the_sites_is_no_page() {
+        for (target, why) in [
+            ("http://sites.localhost:8484", "no path"),
+            ("http://sites.localhost:8485/tern/", "another port"),
+            ("http://sites.localhost.example:8484/tern/", "another host"),
+            ("http://tern.example/plan", "a page sent in the clear"),
+            ("http://sites.localhost:8484//tern.example/", "two slashes"),
+            ("http://sites.localhost:8484/tern//nest", "an empty step"),
+            ("http://sites.localhost:8484/tern@nest", "an at"),
+            ("http://sites.localhost:8484/tern?by=a@b", "an at later"),
+            ("http://sites.localhost:8484/tern\\nest", "a backslash"),
+            ("http://sites.localhost:8484/tern#a\\b", "a backslash later"),
+            ("http://sites.localhost:8484/a b", "a space"),
+            ("http://sites.localhost:8484/a\u{7}b", "a control"),
+        ] {
+            assert_eq!(on_the_web("page", target), None, "{why}: {target:?}");
+        }
+    }
+}

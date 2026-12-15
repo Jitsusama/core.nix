@@ -61,6 +61,40 @@ fn a_look_return_told_and_wanted_seen_again_is_said_as_he_comes_and_told_by_the_
     assert_eq!(told(&opened), 1, "the pair told nobody, or twice");
 }
 
+// His launcher opens a page of his machine's own sites in his
+// browser, and the look he met on 15 December 2026 pointed at
+// one: the ostiole took it for something read in its cell and told
+// its session he saw it as he came, the page unopened.
+#[test]
+fn a_page_of_his_own_sites_is_said_as_he_comes_and_told_once_g_x_has_opened_it() {
+    const SITE: &str = "http://sites.localhost:8484/tern/";
+    let (mut opened, at) = on_a_desk();
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let look = json!({"title": "Its page", "kind": "page", "target": SITE});
+    let wants = json!({"kind": "look", "since": "2026-12-08T11:00:00Z",
+        "ask": {"look": look, "choices": [{"value": "seen"}], "raised": 1}});
+    let session = json!({"key": "session:s2", "wants": wants});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    assert_eq!(
+        told(&opened),
+        0,
+        "its session was told he saw a page that hadn't opened"
+    );
+    notes(&opened, &["Look: Its page", &format!("g x opens {SITE}")]);
+    pair(&mut opened, at + Duration::from_secs(60));
+    assert_eq!(
+        opened_for_him(&opened),
+        [SITE],
+        "the pair handed his opener no page"
+    );
+    let ended = page_ended(SITE, Ok(()), None, None);
+    opened.window.hear(ended).expect("it hears");
+    assert_eq!(told(&opened), 1, "the page opened and nobody was told");
+}
+
 // A page that didn't open was seen by nobody: its session is told
 // nothing, and the pair pressed again tells it once it has opened.
 #[test]
