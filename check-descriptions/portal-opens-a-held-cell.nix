@@ -43,6 +43,9 @@
   show named none, says once as it starts that its own process carries a session's name
   where it does, hears no caller until it takes shows, journals a show it refuses for
   being full at that pace, holds no record once it ends and tells each watch so,
+  hands its window a line to say that such a process asked there, refuses one a session's
+  command asked before its words are read, one whose words are no one line a row takes and
+  a seventh in a minute, and journals each it refuses once a minute a kind, never its words,
   and refuses a name no cell or several answer to,
   a node that isn't answering or says nothing, and a line with no terminal
 ''
