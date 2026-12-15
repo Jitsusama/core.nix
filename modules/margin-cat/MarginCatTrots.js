@@ -10,6 +10,7 @@
 .pragma library
 .import "MarginCat.js" as MarginCat
 .import "MarginCatPuppy.js" as Puppy
+.import "MarginCatRuns.js" as Runs
 
 // One clock for everything on the ledge: a display's frame at sixty to the second, in
 // ms. Every drawing is held a whole number of them, so none is shown a frame short
@@ -28,12 +29,20 @@ const STOOD = Puppy.TROTS.indexOf(Puppy.STOOD);
 const ARRIVES = (STOOD + STRIDES - 1) % STRIDES;
 const LEAVES = (STOOD + 1) % STRIDES;
 // Its way in and out, in drawing pixels: the last NEAR of it stepped as beside the
-// pile, the EASE before that at the cat's amble, a pixel a frame, and all before that
-// at the gait its visit at play has (Puppy.trot), which is her amble or, on a long
-// way, her trot, two pixels a frame. The page's step alone would take half a minute
-// from the end of a wide window's top.
+// pile, the EASE before that at the cat's amble, a pixel a frame, and before that, to
+// FAR from where it stops, at the gait its visit at play has (Puppy.trot), which is
+// her amble or, on a long way, her trot, two pixels a frame. The page's step alone
+// would take half a minute from the end of a wide window's top, and her trot a
+// quarter of one from the end of the widest, with no letter shown until it's in: so
+// what's further off than FAR it covers at her chase's pace (Runs.PACE), four pixels a
+// frame, its trot's drawings turning by the clock as her gallop's do, slowing over
+// SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
 const NEAR = 12;
 const EASE = 16;
+const FAR = 240;
+const SLOWS = 24;
+const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
+const TURNS = Math.round(Runs.EACH / TICK);
 
 // The steps of a short trot from `from` to `to`, where its drawing begins along the
 // ledge in drawing pixels: each { x, stride, frames }, the stride one of the trot's
@@ -81,12 +90,16 @@ function far(from, to, stops) {
     const span = Math.abs(to - from);
     const close = Math.min(span, NEAR);
     const eased = Math.min(span - close, EASE);
-    const gait = Puppy.trot((span - close - eased) / MarginCat.FINE);
-    const fast = gait.ms > 0 ? Math.round(((span - close - eased) / gait.ms) * TICK) : 1;
+    const trotted = Math.min(span - close - eased, FAR - NEAR - EASE);
+    const slowed = Math.min(span - close - eased - trotted, SLOWS);
+    const gait = Puppy.trot(trotted / MarginCat.FINE);
+    const fast = gait.ms > 0 ? Math.round((trotted / gait.ms) * TICK) : 1;
+    const slows = (RUNS + STEP) / 2;
     // A frame's ground at each pace, and the ground a drawing covers at it.
     const paces = [
-        { span: span - close - eased, frame: Math.max(1, fast),
-            drawing: gait.stride * MarginCat.FINE },
+        { span: span - close - eased - trotted - slowed, frame: RUNS, drawing: RUNS * TURNS },
+        { span: slowed, frame: slows, drawing: slows * TURNS },
+        { span: trotted, frame: Math.max(1, fast), drawing: gait.stride * MarginCat.FINE },
         { span: eased, frame: 1, drawing: 2 * STEP }
     ];
     // The ground covered frame by frame from the far end, each with how many

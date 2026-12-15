@@ -1549,9 +1549,10 @@ PanelWindow {
     function play(asked: var): void {
         if (asked === null || holding || carry !== null)
             return;
-        // The puppy's visit waits while the puppy is on duty beside her,
-        // since there is one puppy (MarginCatLedge.qml).
-        if (asked.kind === "puppy" && MarginSays.waited) {
+        // The puppy's visit waits while the puppy is beside her with the
+        // mail, which is whenever a letter lies, since there is one puppy
+        // (MarginCatLedge.qml).
+        if (asked.kind === "puppy" && MarginSays.letters > 0) {
             turnedDown(asked.kind, "on duty");
             return;
         }
@@ -2053,8 +2054,8 @@ PanelWindow {
     }
 
     // What lies on the ledge beside it (MarginCatLedge.qml): a letter for
-    // each thing that's for Joel, and the puppy on duty while somebody
-    // waits on his answer to one, where it sits on this screen. It says
+    // each thing that's for Joel, and the puppy that brings them with its
+    // bag, there for as long as one lies, where it sits on this screen. It says
     // the corner the made things stand in, which its seat keeps off
     // (seat), and what it keeps off as it plays (playsFrom, stroll).
     MarginCatLedge {
@@ -2069,7 +2070,6 @@ PanelWindow {
         pixel: window.pixel
         ratio: window.ratio
         wide: window.size
-        air: window.air
         across: window.present?.width ?? 0
         // Her seat on her window, or on the floor of an empty workspace.
         // Whether it's emptied is read before where she is: as a screen
@@ -2107,10 +2107,10 @@ PanelWindow {
                 window.goes(yarnFades);
         }
     }
-    // The puppy called to its duty mid-visit ends the visit as a key
-    // does, asleep or not, and the scene moves on: it fades where it
-    // played, and comes up beside her with the letter.
-    readonly property bool dutyCalls: MarginSays.waited
+    // The puppy called to its duty mid-visit, by a letter for him, ends the
+    // visit as a key does, asleep or not, and the scene moves on: it fades
+    // where it played, and trots in along her top with the mail.
+    readonly property bool dutyCalls: MarginSays.letters > 0
     onDutyCallsChanged: {
         if (!dutyCalls || going?.kind !== "puppy")
             return;
@@ -2339,7 +2339,8 @@ PanelWindow {
             // theme's cells, not only placed.
             puppyLit: window.puppyDrawn.join("").split("#").length - 1,
             // What lies beside it: how many letters, where, and the puppy
-            // on duty's pose (Letters.said).
+            // with the mail, its pose and whether it offers him one
+            // (Letters.said).
             ledge: ledge.says(),
             walk: going === null || stepped === null ? null : {
                 t: walkClock(),

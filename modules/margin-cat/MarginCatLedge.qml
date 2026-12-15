@@ -70,6 +70,13 @@ Item {
     // gone, so it goes from where it lay.
     property var laidAt: null
     property var drawnAt: null
+    // The way she was last going across the screen (Letters.trails), the
+    // side she came to her seat from, and the side she left the ledge's top
+    // by, null while she's on it yet: the puppy comes in by the one end and
+    // goes out by the other, after her.
+    property var trail: ({ x: 0, way: 0 })
+    property int came: 0
+    property var left: null
     // How the ledge stands (Mail.bare), whole for what's planned from it,
     // and by its parts for what's drawn, each set only as it changes, so
     // a puppy stepping lays no letter out again.
@@ -99,7 +106,7 @@ Item {
     // The stretch of the screen it's drawn within, and within that the
     // stretch lying letters are, on her side of the bag's lip as they go
     // under it.
-    readonly property var within: lies ? Letters.within(lies) : { from: 0, to: 0 }
+    readonly property var within: lies?.top ?? { from: 0, to: 0 }
     readonly property real lip: lies && shut >= 0
         ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
 
@@ -147,9 +154,9 @@ Item {
     }
 
     // What the theme's motion gives a showing, and how far out her top
-    // ends where it's drawn.
+    // ends where it's drawn, on the pile's side and on her other.
     function paced(): var {
-        return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0 };
+        return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0 };
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -160,16 +167,25 @@ Item {
     // was going.
     function settle(): void {
         const now = Object.assign({ home }, doing);
+        trail = Letters.trails(trail, now);
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
-        if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt))
+        if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
+            // Sat at a seat that's new, she came to it from behind her.
+            if (lay.laid !== null)
+                came = -trail.way;
             laidAt = lay.laid;
+        }
         if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
             drawnAt = lay.drawn;
+        if (lay.here || !up)
+            left = null;
+        else if (left === null && Letters.off(lies, now, wide))
+            left = trail.way;
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
-        const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now) },
-            { held: lies, free });
+        const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now),
+            left, came }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;
@@ -263,9 +279,9 @@ Item {
         return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.within.from) : 0;
     }
 
-    // Drawn no further out than her top goes, so the puppy comes along it
-    // from behind its end and goes out behind it, never appearing in open
-    // space.
+    // Drawn no further than her top goes either way, so the puppy comes
+    // along it from behind an end and goes out behind one, never appearing
+    // in open space.
     Item {
         x: ledge.snapped(ledge.within.from)
         y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0

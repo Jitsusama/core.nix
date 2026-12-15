@@ -93,9 +93,13 @@ const TURNS = 4;
 const REACHES = 23;
 // A push of its nose is two pixels, and how many bring a letter home: the
 // first letter is set down six pixels out and nudged to her side, and each
-// after it a clear pixel off the pile and nudged under until a sliver shows.
+// after it a clear pixel off the pile and nudged under until a sliver
+// shows, or as far out as it lies clear of the bag's mouth (CLEARS, where
+// its drawing then begins) where the pile has grown toward the bag: one
+// nudge at least.
 const PUSH = 2;
 const PUSHES = { first: 3, under: 7 };
+const CLEARS = Letters.LIP - 1 - Letters.INK.right;
 // How long each drawing holds, in frames (Trots.TICK), as on the page he
 // saw: lowering in two drawings and the stand after letting go; the stand
 // before it crouches and each drawing of the crouch; the nudge, gathering
@@ -113,7 +117,7 @@ const HELD = {
 // lying letters aren't drawn, as they go under the bag's lip (`shut`), or
 // null; the `puppy`, its `pose`, where its drawing begins (`x`), the way it
 // `faces` (-1 toward her, 1 away) and how it's `set` ("afoot", "sat",
-// "offering" or "nosing"), or null; the letter in its jaws (`held`: where
+// "offering", "nosing" or, its bag on, "laden"), or null; the letter in its jaws (`held`: where
 // it begins, its rows off the ground and whether it's laid `over` the
 // puppy), or null; where the `bag` lies, or null as it's worn or away;
 // whether it `offers` him a letter; and how many letters it has packed
@@ -143,11 +147,13 @@ function count(stands) {
 
 // A script begun from how the ledge `stands`, for the gestures to add
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
-// and how far out her top `ends` (Letters.laid). A step is how the ledge
-// stands for its `ms`, with the gesture's name as its `beat`; one it may
-// stop at, the puppy at rest, says `rest`.
+// and how far out her top `ends` on the pile's side and how far `back` on
+// her other (Letters.laid). A step is how the ledge stands for its `ms`,
+// with the gesture's name as its `beat`; one it may stop at, the puppy at
+// rest, says `rest`.
 function script(from, at) {
-    return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends };
+    return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
+        back: at.back ?? 0 };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.
@@ -302,7 +308,8 @@ function lays(to) {
     rises(to, "carries");
     const under = to.now.lie.length;
     const home = under === 0 ? Letters.FIRST : to.now.lie[under - 1] + Letters.FAN;
-    const nudges = under === 0 ? PUSHES.first : PUSHES.under;
+    const room = Math.max(1, Math.floor((CLEARS - home) / PUSH));
+    const nudges = under === 0 ? PUSHES.first : Math.min(PUSHES.under, room);
     const nose = home + PUSH * (nudges - 1) + REACHES;
     const stop = nose - BACKS;
     walks(to, stop, "carries");

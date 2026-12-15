@@ -1122,11 +1122,11 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
-        puppy_stands = ledge_holds(1, "puppyWaiting")
+        puppy_stands = ledge_holds(1, True)
         desktop.reported("sits cat ", puppy_stands, asked)
         if desktop.values["shots"]:
-            # The cat goes to its seat anew at each scale and the row comes up beside it
-            # again, so each shot waits for the puppy to stand, then for all of it to rest.
+            # The cat goes to its seat anew at each scale and the puppy brings the mail to it
+            # again, so each shot waits for it to hold the letter out, then for all to rest.
             shot_at_joels_scales(
                 desktop,
                 "ledge-puppy-on-duty",
@@ -1185,7 +1185,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-    # Nobody waits any more, so the puppy bows and goes, and its letter with it.
+    # Nobody waits any more, so the puppy puts its letter in its bag and goes with it.
     desktop.reported("sits cat ", ledge_holds(0, None), stood)
 
 
