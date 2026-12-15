@@ -333,6 +333,11 @@ fn ran_as(words: &[&str], json: bool) -> Result<String, Refusal> {
     if ending.exit == Exit::Done {
         return Ok(ending.stdout);
     }
+    // The row and the act's journal line keep only what failed and why;
+    // the kit's whole text has the line to try too, as a wake or the
+    // removal of what a TV allowed that can't be opened, so it goes to
+    // the daemon's stderr, which is its journal.
+    eprint!("{}", ending.stderr);
     // A refusal the kit made itself, before the body ran, is said by its
     // own first line.
     Err(refused.unwrap_or_else(|| {

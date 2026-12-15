@@ -537,7 +537,8 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal. A key goes to the TV's first IPv4
+in the daemon's journal rather than at a terminal, as is a failed act's
+whole text, its try line with it. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
