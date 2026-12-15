@@ -2,13 +2,17 @@ pragma ComponentBehavior: Bound
 // Drives the launcher's Home (modules/quickshell/launcher/Home.qml)
 // through Quickshell itself, over a stand-in for net's daemon serving the
 // house's rows ready, as modules/net's src/home/rows.rs makes them: a
-// thermostat with its Mode inside it and Mode's values inside that, and a
-// television. Home watches the place home on net's socket, lists each
-// device in the daemon's order saying what it does, steps from the
-// thermostat into its Mode and from Mode into its values, finds a value
-// by its control's name, and asks the daemon the change a value's Return
-// serves, then draws the change the daemon tells. It exits 0 once every
-// case holds, and otherwise 1, saying which didn't.
+// thermostat with its Mode and its Heat To inside it, Mode's values and
+// two of Heat To's levels inside those, and a television not answering.
+// Home watches the place home on net's socket, lists each device in the
+// daemon's order saying what it does, steps from the thermostat into its
+// controls and from Mode into its values, and finds a value by its
+// control's name. Then a value's act is run as its Return runs it, though
+// no Return is pressed, since Launcher.qml isn't here: first refused, its
+// Mode drawn as it would stand and put back with the daemon's words; then
+// done, its Mode drawn at once, before the daemon tells the change, and
+// then as told. It exits 0 once every case holds, and otherwise 1, saying
+// which didn't.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -21,7 +25,8 @@ ShellRoot {
 
     property string waiting: "the house served"
 
-    // The launcher as Home reads it: open, nothing typed.
+    // The launcher as Home reads it: open, nothing typed, and each row an
+    // act draws as it becomes, and each it takes back, kept by its key.
     QtObject {
         id: theLauncher
 
@@ -32,15 +37,29 @@ ShellRoot {
         property var matches: []
         property var placed: []
         readonly property var sources: []
+        property var becoming: ({})
+        property var takenBack: null
 
         // No frame is drawn here, so what waits on one runs at once.
         function afterFrame(then) {
             then();
         }
+        function becomesAll(provider, holds, how) {
+            const now = Object.assign({}, becoming);
+            for (const one of holds)
+                now[one.key] = one.row;
+            becoming = now;
+        }
+        function becameNot(key, why) {
+            takenBack = { key: key, why: why };
+        }
     }
 
-    readonly property string thermostat: "row:home:mac:02:00:00:00:00:0d"
+    readonly property string device: "mac:02:00:00:00:00:0d"
+    readonly property string thermostat: `row:home:${device}`
     readonly property string mode: `${thermostat}:mode`
+    readonly property string heat: `${thermostat}:heat`
+    readonly property string refusal: "thermostat 1 refused the change"
 
     // A row as net's daemon serves it, in the ready-rows crate's wrap.
     function served(key, fields) {
@@ -48,8 +67,8 @@ ShellRoot {
                 hue: "machine", depth: 0, side: [], acts: [] }, fields) };
     }
 
-    // The thermostat set to `standing`, heating to 22.0 °C.
-    function device(standing) {
+    // The thermostat in the mode `standing`, heating to 22.0 °C.
+    function thermostatRow(standing) {
         return served(thermostat, {
             thing: "home:thermostat",
             kind: "thermostat",
@@ -60,60 +79,72 @@ ShellRoot {
                 { said: standing === "cool" ? "set to 25.0 \u00b0C" : "set to 22.0 \u00b0C" }],
             drawer: { title: "thermostat 1",
                 facts: [{ label: "Humidity", value: "47% humidity" }] },
-            held: { device: "mac:02:00:00:00:00:0d" },
+            held: { device: device },
             acts: [{ key: "verb:more", step: "rows" }, { key: "verb:details", step: "drawer" }]
         });
     }
-    function control(standing) {
-        return served(mode, {
-            thing: "home:mode",
+    function control(key, name, order, said) {
+        return served(key, {
+            thing: key === mode ? "home:mode" : "home:heat",
             kind: "control",
-            order: 2048,
-            name: "Mode",
+            order: order,
+            name: name,
             parent: thermostat,
             depth: 1,
-            side: [{ said: standing === "cool" ? "Cool" : "Heat" }],
+            side: [{ said: said }],
             acts: [{ key: "verb:more", step: "rows" }]
         });
     }
-    function value(to, order, standing) {
-        return served(`${mode}:${to}`, {
-            thing: `home:mode:${to}`,
+    function modeRow(standing) {
+        return control(mode, "Mode", 2048, standing === "cool" ? "Cool" : "Heat");
+    }
+    // A value of `parent`, its act setting `name` to `to`.
+    function value(parent, name, to, order, said, chosen, becomes) {
+        return served(`${parent}:${to}`, {
+            thing: parent === mode ? `home:mode:${to}` : "verb:home-set",
             kind: "choice",
             order: order,
-            name: to === "cool" ? "Cool" : "Heat",
+            name: said,
             hue: "action",
-            parent: mode,
+            parent: parent,
             depth: 2,
-            side: standing === to ? [{ said: "chosen" }] : [],
-            held: { keywords: `mode ${to}`, fill: { control: "mode", value: to } },
+            side: chosen ? [{ said: "chosen" }] : [],
+            held: { keywords: `${name} ${to}`, fill: { control: name, value: to } },
             acts: [{ key: "verb:home-set", ask: { ask: "home", do: "set",
-                        device: "mac:02:00:00:00:00:0d", control: "mode", to: to },
-                    becomes: control(to).row }]
+                        device: device, control: name, to: to },
+                    becomes: becomes }]
         });
     }
     readonly property var television: served("row:home:mac:02:00:00:00:00:90", {
             thing: "home:television",
             kind: "television",
-            order: 4096,
+            order: 8192,
             name: "Living Room",
             glyph: "television",
-            side: [{ said: "on" }],
+            side: [{ said: "not answering", hue: "warning" }, { said: "on" }],
             acts: [{ key: "verb:details", step: "drawer" }]
         })
     function house(standing) {
-        return [device(standing), control(standing), value("heat", 3072, standing),
-            value("cool", 3584, standing)];
+        const heatAt = said => control(heat, "Heat To", 4096, said);
+        return [thermostatRow(standing), modeRow(standing),
+            value(mode, "mode", "heat", 3072, "Heat", standing === "heat", modeRow("heat").row),
+            value(mode, "mode", "cool", 3584, "Cool", standing === "cool", modeRow("cool").row),
+            heatAt("22.0 \u00b0C"),
+            value(heat, "heat", "21.0", 5120, "21.0 \u00b0C", false, heatAt("21.0 \u00b0C").row),
+            value(heat, "heat", "22.0", 5632, "22.0 \u00b0C", true, heatAt("22.0 \u00b0C").row)];
     }
 
-    // The shell's watch, what it watched, and the changes it asked.
+    // The shell's watch, what it watched, the changes it asked, whether
+    // the next is refused, and the mode a done change is held to tell.
     property var watch: null
     property var watched: null
     property var asked: []
+    property bool refuseNext: false
+    property string toTell: ""
 
     // A stand-in for net's daemon: hello, a watch of the place home
-    // answered whole, and a change done, then told as the thermostat now
-    // stands, as the daemon's next round tells it.
+    // answered whole, and a change refused in the daemon's words, or done
+    // and told a step later, as the daemon's next round tells it.
     SocketServer {
         active: true
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/net.sock`
@@ -131,16 +162,20 @@ ShellRoot {
                         root.watched = ask;
                         answer = { id: ask.id,
                             records: root.house("heat").concat([root.television]) };
+                    } else if (ask.ask === "home" && root.refuseNext) {
+                        root.asked = root.asked.concat([ask]);
+                        root.refuseNext = false;
+                        answer = { id: ask.id, error: { code: "refused",
+                                message: root.refusal, said: root.refusal } };
                     } else if (ask.ask === "home") {
                         root.asked = root.asked.concat([ask]);
+                        root.toTell = ask.to;
                         answer = { id: ask.id, done: true };
                     } else {
                         answer = { id: ask.id, ok: true };
                     }
                     socket.write(`${JSON.stringify(answer)}\n`);
                     socket.flush();
-                    if (ask.ask === "home")
-                        Watch.tell(root.watch, { changed: root.house(ask.to) });
                 }
             }
         }
@@ -162,6 +197,10 @@ ShellRoot {
             try {
                 if (root.waiting === "the house served")
                     root.listed();
+                else if (root.waiting === "the refusal taken back")
+                    root.takenBack();
+                else if (root.waiting === "the change drawn")
+                    root.drawn();
                 else if (root.waiting === "the change told")
                     root.changed();
             } catch (error) {
@@ -178,14 +217,31 @@ ShellRoot {
         onTriggered: Expect.fail(`never came: ${root.waiting}`)
     }
 
+    // The rows of the thermostat's controls, each by its name and side.
+    function sides(rows) {
+        return rows.map(row => `${row.name} ${row.side}`).join(", ");
+    }
+    // Mode's Cool, as the thermostat's rows stand now.
+    function cool() {
+        return home.everything()[0].verbs()[0].verbs()[1];
+    }
+    // Each row an act drew, by its name and side.
+    function drawnRows() {
+        return Object.values(theLauncher.becoming).map(row => `${row?.name} ${row?.side}`);
+    }
+    // Whether a row an act drew reads Mode at `said`.
+    function drawnAt(said) {
+        return drawnRows().includes(`Mode ${said}`);
+    }
+
     // Each device in the daemon's order, saying what it does; the
-    // thermostat holding Mode a step in, Mode its values; a value found
-    // by its control's name; then Cool's Return asks its change.
+    // thermostat holding its controls a step in, Mode its values; values
+    // found by their control's name; then Cool's act, which is refused.
     function listed() {
         const devices = home.everything();
         if (devices.length < 2)
             return;
-        root.waiting = "the change told";
+        root.waiting = "the refusal taken back";
         Expect.expect("the place home watched on net's socket", root.watched.place === "home"
             && [].concat(root.watched.kind).includes("row"), JSON.stringify(root.watched));
         Expect.expect("each device, in the daemon's order", devices.map(row => row.name)
@@ -193,30 +249,67 @@ ShellRoot {
         Expect.expect("the thermostat says what it does and what it's set to",
             devices[0].side === "21.9 \u00b0C \u00b7 heating \u00b7 set to 22.0 \u00b0C",
             devices[0].side);
+        Expect.expect("a television not answering says so first",
+            devices[1].side === "not answering \u00b7 on", devices[1].side);
         const controls = devices[0].verbs();
-        Expect.expect("the thermostat holds its Mode a step in, saying where it stands",
-            controls.map(row => `${row.name} ${row.side}`).join() === "Mode Heat",
-            controls.map(row => `${row.name} ${row.side}`));
-        const values = controls[0].verbs();
+        Expect.expect("the thermostat holds its controls a step in, saying where each stands",
+            sides(controls) === "Mode Heat, Heat To 22.0 \u00b0C", sides(controls));
         Expect.expect("Mode holds its values, the chosen one saying so",
-            values.map(row => `${row.name} ${row.side}`).join(", ") === "Heat chosen, Cool ",
-            values.map(row => `${row.name} ${row.side}`));
+            sides(controls[0].verbs()) === "Heat chosen, Cool ", sides(controls[0].verbs()));
         const found = home.search("mode cool").rows;
         Expect.expect("\"mode cool\" finds Cool", found[0]?.name === "Cool",
             found.map(row => row.name));
-        values[1].run();
+        const level = home.search("heat 21").rows;
+        Expect.expect("\"heat 21\" finds Heat To's 21.0 \u00b0C with no step in",
+            level[0]?.name === "21.0 \u00b0C", level.map(row => row.name));
+        root.refuseNext = true;
+        root.cool().run();
     }
 
-    // The daemon asked Cool's change and told the thermostat cooling to
-    // 25.0 °C: its row and its Mode say so.
+    // The daemon refused Cool's change: its Mode was drawn at Cool while
+    // asked, then taken back with the daemon's words, and stands at Heat.
+    function takenBack() {
+        if (theLauncher.takenBack === null)
+            return;
+        root.waiting = "the change drawn";
+        Expect.expect("Cool's act drew its Mode at Cool while it was asked", root.drawnAt("Cool"),
+            root.drawnRows());
+        Expect.expect("the refusal was handed on in the daemon's words",
+            String(theLauncher.takenBack.why).includes("refused the change"),
+            theLauncher.takenBack.why);
+        Expect.expect("the refused Mode still stands at Heat",
+            home.everything()[0].verbs()[0]?.side === "Heat",
+            home.everything()[0].verbs()[0]?.side);
+        theLauncher.becoming = {};
+        root.cool().run();
+    }
+
+    // The daemon did Cool's change and hasn't told it yet: its Mode is
+    // drawn at Cool all the same, as the act's own row says it becomes.
+    // Then the daemon tells the thermostat cooling to 25.0 °C.
+    function drawn() {
+        if (root.toTell === "")
+            return;
+        root.waiting = "the change told";
+        Expect.expect("Cool's act drew its Mode at Cool before the daemon told it",
+            root.drawnAt("Cool"), root.drawnRows());
+        Expect.expect("the house wasn't told before its Mode was drawn",
+            home.everything()[0].verbs()[0]?.side === "Heat",
+            home.everything()[0].verbs()[0]?.side);
+        Watch.tell(root.watch, { changed: root.house(root.toTell) });
+    }
+
+    // The daemon told the thermostat cooling to 25.0 °C: its row and its
+    // Mode say so, after the two asks, the refused and the done.
     function changed() {
         const devices = home.everything();
         if (!devices[0]?.side.includes("25.0"))
             return;
         root.waiting = "the end";
-        Expect.expect("Cool's Return asked net's daemon to set the mode to cool",
+        Expect.expect("Cool's act asked net's daemon to set the mode to cool, twice",
             JSON.stringify(root.asked.map(ask => [ask.do, ask.device, ask.control, ask.to]))
-            === '[["set","mac:02:00:00:00:00:0d","mode","cool"]]', JSON.stringify(root.asked));
+            === JSON.stringify([["set", device, "mode", "cool"], ["set", device, "mode", "cool"]]),
+            JSON.stringify(root.asked));
         Expect.expect("the thermostat's Mode now stands at Cool",
             devices[0].verbs()[0]?.side === "Cool", devices[0].verbs()[0]?.side);
         Qt.callLater(() => Qt.exit(0));

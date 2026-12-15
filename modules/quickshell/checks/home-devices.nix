@@ -8,16 +8,20 @@
   noFonts,
   pkgs,
   qs,
+  ranJudged,
   shellFolderLint,
   singleton,
+  verdict,
   ...
 }:
 {
   # The launcher's Home lists each device as net's daemon serves it ready, steps
-  # from the thermostat into its Mode and from Mode into its values, finds a
-  # value by its control's name, and asks the daemon the change a value's Return
-  # serves (modules/quickshell/tests/home-devices.qml), over a stand-in for the
-  # daemon, with niri stood in.
+  # from the thermostat into its controls and from Mode into its values, finds a
+  # value by its control's name, and runs a value's act as its Return would, no
+  # Return pressed: drawn at once, put back with the daemon's words when refused,
+  # and drawn before the change is told (modules/quickshell/tests/home-devices.qml),
+  # over a stand-in for the daemon, with niri stood in. It runs under the throw
+  # guard, so a handler that throws fails it.
   home-lists-the-house-and-sets-it =
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs them with.
@@ -42,7 +46,8 @@
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      ${ranJudged qs}
+      ${verdict}
       touch $out
     '';
 }
