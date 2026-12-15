@@ -162,7 +162,7 @@ fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried(
     // The one code under which a window may yet move.
     assert_eq!(code_of(&said), "too-slow", "{said}");
     assert!(
-        words_of(&said).contains("window:11 took the show of K7QF2M and hung up"),
+        words_of(&said).contains("window:11 was passed the show of K7QF2M and hung up"),
         "{said}"
     );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
@@ -233,6 +233,12 @@ fn a_window_that_hung_up_and_says_nothing_to_a_hello_is_taken_to_run_on() {
     assert!(
         words_of(&said).contains("and hung up with no answer"),
         "the show's wait ran out before the window hung up, so no hello was asked: {said}"
+    );
+    // A window that hangs up may have read none of what it was sent.
+    assert!(
+        words_of(&said).contains("was passed the show of")
+            && !words_of(&said).contains("took the show"),
+        "a window that hung up is said to have taken a show it may never have read: {said}"
     );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
     assert!(
