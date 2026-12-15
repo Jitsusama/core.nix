@@ -8,8 +8,8 @@ use crate::record::arrangement::{Arrangement, Mode, State};
 /// An arrangement to post for wren's requests under two folders of a
 /// repository, made by a press at a launcher, as a node writes one.
 fn arranged() -> Value {
-    json!({"person": "joel", "host": "harbour.example", "author": "wren",
-        "repository": "harbour/tide", "paths": ["docs/", "src/net/"],
+    json!({"person": "person", "host": "harbour.example", "author": "wren",
+        "repository": "harbour/tide", "paths": ["docs", "src/net"],
         "mode": "post", "state": "stands", "by": "press", "surface": "launcher",
         "at": "2026-12-14T15:00:00Z"})
 }
@@ -62,7 +62,7 @@ fn an_arrangement_is_kept_by_its_person_and_its_hosts_names_whatever_their_case(
     assert_eq!(
         small.key(),
         (
-            key("joel"),
+            key("person"),
             key("harbour.example"),
             key("wren"),
             key("harbour/tide")
@@ -154,14 +154,15 @@ fn an_arrangement_no_surface_was_proved_for_is_none() {
 
 #[test]
 fn a_name_of_an_arrangement_past_its_bound_is_none_and_is_never_cut() {
-    // Letters, not bytes: a name in another script is held to the same count.
-    let of = |letters: usize| "é".repeat(letters);
-    for (key, most) in [
-        ("person", 100),
-        ("host", 100),
-        ("author", 100),
-        ("repository", 200),
+    // Letters, not bytes: a person in another script is held to the same
+    // count. A name on a host is ASCII, where the two are one.
+    for (key, letter, most) in [
+        ("person", "é", 100),
+        ("host", "e", 100),
+        ("author", "e", 100),
+        ("repository", "e", 200),
     ] {
+        let of = |letters: usize| letter.repeat(letters);
         let whole = taken(&arranging(key, json!(of(most)))).expect("one at its bound reads");
         assert_eq!(
             serde_json::to_value(&whole).expect("it writes")[key],
@@ -199,13 +200,7 @@ fn an_arrangement_with_no_paths_covers_its_repository_and_reads() {
 
 #[test]
 fn an_arrangements_paths_are_few_and_each_lies_inside_its_repository() {
-    let many = |count: usize| {
-        json!(
-            (0..count)
-                .map(|at| format!("src/{at}/"))
-                .collect::<Vec<_>>()
-        )
-    };
+    let many = |count: usize| json!((0..count).map(|at| format!("src/{at}")).collect::<Vec<_>>());
     assert_eq!(
         taken(&arranging("paths", many(32))).map(|read| read.paths.len()),
         Some(32),
@@ -216,7 +211,7 @@ fn an_arrangements_paths_are_few_and_each_lies_inside_its_repository() {
         None,
         "a path past the most was read"
     );
-    for inside in ["docs/a..b.md", "src/...", "a/./b", &"é".repeat(300)] {
+    for inside in ["docs/a..b.md", "src/...", &"é".repeat(300)] {
         assert!(
             taken(&arranging("paths", json!([inside]))).is_some(),
             "`{inside}` lies inside a repository and is not read"
@@ -231,13 +226,13 @@ fn an_arrangements_paths_are_few_and_each_lies_inside_its_repository() {
         &"é".repeat(301),
     ] {
         assert_eq!(
-            taken(&arranging("paths", json!(["docs/", outside]))),
+            taken(&arranging("paths", json!(["docs", outside]))),
             None,
             "`{outside}` was read as a path from a repository's top"
         );
     }
     assert_eq!(
-        taken(&arranging("paths", json!(["docs/", 7]))),
+        taken(&arranging("paths", json!(["docs", 7]))),
         None,
         "a path that is no word"
     );
@@ -323,7 +318,7 @@ fn of_two_arrangements_made_at_one_instant_the_same_one_stands_whichever_is_hear
         with(&[("author", json!("Wren"))]),
         with(&[("repository", json!("Harbour/tide"))]),
         with(&[]),
-        with(&[("paths", json!(["docs/", "src/oars/"]))]),
+        with(&[("paths", json!(["docs", "src/oars"]))]),
         with(&[("surface", json!("portal"))]),
         with(&[("by", json!("saying"))]),
         with(&[("mode", json!("show"))]),
@@ -338,5 +333,169 @@ fn of_two_arrangements_made_at_one_instant_the_same_one_stands_whichever_is_hear
                  whichever a node hears first"
             );
         }
+    }
+}
+
+#[test]
+fn a_host_an_author_and_a_repository_are_ascii_letters_that_show() {
+    for key in ["host", "author", "repository"] {
+        for said in ["wr en", "wr\u{e9}n", "wren\n", "wre\u{7f}n", "wren\u{200b}"] {
+            assert_eq!(
+                taken(&arranging(key, json!(said))),
+                None,
+                "a {key} said as {said:?} was read: its key folds ASCII case alone"
+            );
+        }
+        assert!(
+            taken(&arranging(key, json!("Wren-2/tide_x.y"))).is_some(),
+            "a {key} of ASCII letters that show is not read"
+        );
+    }
+    assert_eq!(
+        taken(&arranging("host", json!("harbour.example."))),
+        None,
+        "a host that ends with a dot was read, keyed apart from itself"
+    );
+    assert!(
+        taken(&arranging("repository", json!("harbour/tide."))).is_some(),
+        "a repository may end with a dot"
+    );
+}
+
+#[test]
+fn a_path_is_whole_steps_none_empty_a_dot_or_begun_by_a_dash_or_a_colon() {
+    for inside in [
+        "docs",
+        ".github/workflows",
+        "docs/a-b",
+        "a:b",
+        "docs/my guide.md",
+    ] {
+        assert!(
+            taken(&arranging("paths", json!([inside]))).is_some(),
+            "`{inside}` is steps from a repository's top and is not read"
+        );
+    }
+    for outside in [
+        "docs/",
+        "docs//guide",
+        "a/./b",
+        ".",
+        "-rf",
+        "docs/-x",
+        ":top",
+        "docs/:x",
+        "docs/\u{200b}x",
+        "docs\n",
+    ] {
+        assert_eq!(
+            taken(&arranging("paths", json!(["docs", outside]))),
+            None,
+            "{outside:?} was read as a path of whole steps"
+        );
+    }
+}
+
+/// Why `said` reads as no arrangement, the place in its text taken off.
+fn refused(said: &Value) -> String {
+    let why = serde_json::from_str::<Arrangement>(&said.to_string());
+    let why = why.expect_err("wanted no arrangement").to_string();
+    let (why, _) = why.split_once(" at line ").expect("a place in the text");
+    why.to_owned()
+}
+
+#[test]
+fn what_an_arrangement_refuses_names_its_field_or_a_path_by_its_place() {
+    let top = "isn't said from its repository's top: a path is steps a slash parts, none of \
+               them empty, `.` or `..` and none begun by `-` or `:`";
+    let names = "holds a letter no name on a host does; a name is ASCII letters that show";
+    let many: Vec<String> = (0..33).map(|nth| format!("src/{nth}")).collect();
+    let long = "\u{e9}".repeat(301);
+    for (key, word, wrong) in [
+        ("host", json!("harbour example"), format!("`host` {names}")),
+        ("author", json!("wr\u{e9}n"), format!("`author` {names}")),
+        (
+            "repository",
+            json!("tide\n"),
+            format!("`repository` {names}"),
+        ),
+        (
+            "host",
+            json!("harbour.example."),
+            "`host` ends with a dot".to_owned(),
+        ),
+        (
+            "paths",
+            json!(many),
+            "`paths` are 32 at the most".to_owned(),
+        ),
+        (
+            "paths",
+            json!(["docs", long]),
+            "path 2 of `paths` is 1 to 300 letters".to_owned(),
+        ),
+        (
+            "paths",
+            json!([""]),
+            "path 1 of `paths` is 1 to 300 letters".to_owned(),
+        ),
+        (
+            "paths",
+            json!(["a", "b", "/etc"]),
+            format!("path 3 of `paths` {top}"),
+        ),
+        (
+            "paths",
+            json!(["a/../b"]),
+            format!("path 1 of `paths` {top}"),
+        ),
+        (
+            "paths",
+            json!(["a", "b\u{200b}"]),
+            "path 2 of `paths` holds a letter that draws nothing".to_owned(),
+        ),
+    ] {
+        let why = refused(&arranging(key, word.clone()));
+        assert_eq!(why, wrong, "of {key} said as {word}");
+        assert!(
+            "no arrangement is kept: ".len() + why.len() < 240,
+            "a refusal that opens as the node's does runs long: {why}"
+        );
+    }
+}
+
+#[test]
+fn of_two_made_at_one_instant_the_narrowed_one_stands_over_the_whole_repositorys() {
+    let whole = with(&[
+        ("paths", json!([])),
+        ("by", json!("zz")),
+        ("surface", json!("zz")),
+    ]);
+    let narrowed = with(&[("paths", json!(["docs"])), ("by", json!("aa"))]);
+    assert!(
+        narrowed.replaces(&whole),
+        "the whole repository's stood over the one that holds more back"
+    );
+    assert!(
+        !whole.replaces(&narrowed),
+        "the whole repository's took the narrowed one's place"
+    );
+    let shown = with(&[("paths", json!([])), ("mode", json!("show"))]);
+    assert!(
+        shown.replaces(&narrowed) && !narrowed.replaces(&shown),
+        "a show doesn't stand over a post, narrowed or not"
+    );
+}
+
+#[test]
+fn an_arrangement_posts_only_where_it_stands_and_bids_a_post() {
+    for (mode, state, posts) in [
+        ("post", "stands", true),
+        ("show", "stands", false),
+        ("post", "ended", false),
+        ("show", "ended", false),
+    ] {
+        let one = with(&[("mode", json!(mode)), ("state", json!(state))]);
+        assert_eq!(one.posts(), posts, "of one that says {mode}, {state}");
     }
 }

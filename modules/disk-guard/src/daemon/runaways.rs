@@ -51,7 +51,8 @@ fn journaled(journal: &mut Journal, line: &Line) {
     }
 }
 
-/// Thaws each frozen process whose disk has room again, and lets go of one
+/// Thaws each frozen process whose disk has room again, one taken with
+/// no record only once every disk it writes on has, and lets go of one
 /// somebody thawed already, journaling either; the rest stay frozen.
 pub(super) fn thaw(
     freeze: &mut dyn crate::freeze::Freeze,
@@ -383,7 +384,8 @@ impl Guard {
         self.own_scopes.due = Some((tick.monotonic + wait, wait));
     }
 
-    /// Thaws what was frozen once its disk has room again, or lets it go
+    /// Thaws what was frozen once its disk has room again, one taken
+    /// with no record once every disk it writes on has, or lets it go
     /// when somebody thawed it by hand: as a step begins, on the bands
     /// it has just read, so a frozen writer waits on none of the step's
     /// surveys and passes. A pass that finds a disk with room again for
@@ -412,8 +414,8 @@ impl Guard {
     }
 
     /// Freezes what's filling a critically full disk with nothing left to
-    /// take, and takes as frozen what a freeze left behind, which the
-    /// next step thaws once its disk has room. Only the account's own
+    /// take, and takes as frozen what a freeze left behind, which a
+    /// later step thaws once its disks have room. Only the account's own
     /// processes, outside its sessions, and never the guard.
     pub(super) fn runaways(&mut self, tick: &Tick) {
         // Who writes is sampled while any disk is short, freezing or not,

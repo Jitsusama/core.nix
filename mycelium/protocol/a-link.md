@@ -45,7 +45,7 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
-   "watched", "entries_as"}}`,
+   "watched", "entries_as", "away"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -191,6 +191,11 @@ The lines are:
    than it passes over the key, and its node answers the ask as the
    person's own, so no ask that names one is sent to an end that
    doesn't say it.
+   `away` says it reads that the other end's node answers that end
+   no more (`Away`, frame 34) and that it answers again (`Back`,
+   frame 35); an end older than it skips both, as frames it can't
+   read, so neither is sent to an end that doesn't say it. No end
+   says it yet: each says `"away": false`, so none is sent either.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -966,8 +971,8 @@ The lines are:
    again. The node keeps the words of 64 such ends, of 4,096 lines
    each, and takes 1,024 lines of a word; an end past those is
    refused, and a line past them is judged as one no word named.
-4. `{"Presence": {"session", "body", "leases", "held", "started_by",
-   "held_before", "returning"}}`:
+4. `{"Presence": {"session", "body", "leases", "held", "stuck",
+   "started_by", "held_before", "returning"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
@@ -1438,6 +1443,15 @@ The lines are:
    worker. An end whose own machine is so held tells and keeps as one
    yet to learn what its machine declares: every session whole, to a
    worker and of one, for as long as its node gives no answer.
+   `stuck` is what the sending end's node says the session is stuck
+   on, whole as that node says it in the session's record (`why`,
+   `since`, `by`, `of`; The Daemon Interface), and left out where
+   it says none. It is the node's word and never the session's, so
+   it goes beside the body and is no field of it. No end says it
+   yet, and an end that hears one keeps nothing of it and weighs
+   nothing by it, a worker's word of a session elsewhere standing
+   with it as without; an end older than the key passes over it, as
+   over any it doesn't know. A `Patch` bears no such key.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each
@@ -1506,8 +1520,9 @@ The lines are:
    says the machine whole. It takes every other frame in the order it
    came, but that one waiting only behind `Share` and `Machine` frames
    goes ahead of them where it reads nothing a share brings. That is a
-   `Message`, `Presence`, `Patch`, `Ended`, `Replies`, `Ran`, `Taken`,
-   `FeedTaken`, `Lent` or `Started`, which are what the sending end says of its
+   `Message`, `Presence`, `Patch`, `Ended`, `Away`, `Back`, `Replies`,
+   `Ran`, `Taken`, `FeedTaken`, `Lent` or `Started`, which are what
+   the sending end says of its
    sessions and its answers; a `Follow`, a `Carries` or a `Ways`; and
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
@@ -3524,6 +3539,31 @@ The lines are:
     node, is handed the ask and hands back each piece on the
     connection that carries that node's asks (`Carry`, The Socket);
     until 11 December 2026 its node handed it none.
+34. `{"Away": {"since", "sessions"}}`: the sending end's node
+    answers it no more, and the end, which runs apart from that
+    node, stands. `since` is when the end first found its node
+    gone, by its own clock, in milliseconds since the epoch, and
+    `sessions` the ids of those whose presence that node's own
+    process kept, which the end can say neither living nor ended
+    until its node answers; they have no most of their own, as no
+    line after the first has one yet. It is sent only to an end
+    whose hello says `away`, and no end says that yet, so none is
+    sent. An end that hears one all the same lets it go, holds no
+    session out of reach for it, and says so in its log once a
+    link, as `OTHER sent a frame Away, which says its node answers
+    it no more, and HERE's hello said it reads no such frame`, with
+    what is let go and what mends it: OTHER's end taking a build
+    that sends neither to an end whose hello says no `away`. Over a
+    link with the machine that keeps copies it is let go ahead of
+    that, as each kind that doesn't cross there is, by that link's
+    own line.
+35. `{"Back": {"at"}}`: the sending end's node answers it again,
+    after an `Away`; `at` is when, by the end's own clock, in
+    milliseconds since the epoch. It is sent and heard as an
+    `Away` is: to no end yet, and let go where one comes. The log
+    has one line a link for the two kinds, so it says of a `Back`,
+    `which says its node answers it again`, only where one comes
+    with no `Away` let go on its link before it.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

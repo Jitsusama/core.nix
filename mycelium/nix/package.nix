@@ -12,7 +12,7 @@
   git,
   openssh,
   util-linux,
-  # Whether it is built from its tests read, all but the two that read
+  # Whether it is built from its tests read, all but those that read
   # the pages, and runs them as it builds, as the gate's `mycelium`
   # check, the static build's tests and the dev shell ask, and a
   # machine's package, static or not, never does. The gate's checks
@@ -20,8 +20,8 @@
   # none as they build (nix/checks.nix).
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
-  # Whether its source holds the pages and the two tests that read them
-  # against the code. Alone it gives the code, those two and the pages,
+  # Whether its source holds the pages and the tests that read them
+  # against the code. Alone it gives the code, those tests and the pages,
   # which the one check that runs them is built from (nix/checks.nix);
   # no test runs as it builds. With `gateTests` it gives every test and
   # the pages.
@@ -40,6 +40,7 @@ let
   pageReaders = lib.fileset.unions [
     ../tests/written.rs
     ../tests/mission_written.rs
+    ../tests/idle_written.rs
   ];
 in
 rustPlatform.buildRustPackage {

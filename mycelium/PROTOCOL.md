@@ -25,6 +25,7 @@ Its pages, one for each subject, read in this order:
   - [Forages](protocol/the-socket/forages.md)
   - [Hyphae](protocol/the-socket/hyphae.md)
   - [Biddings](protocol/the-socket/biddings.md)
+  - [Arrangements](protocol/the-socket/arrangements.md)
 - [A Held Session](protocol/a-held-session.md)
 - [Coming Next](protocol/coming-next.md)
   - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)

@@ -16,7 +16,7 @@
 //! its end is [`RECENT`] old too and both move. It is ended by a
 //! message answering or replacing it that says `endsHold` or is from
 //! its holder, judged by who said it, never by the process that wrote
-//! it: a room's sessions number theirs within their own holds. A hold
+//! it: a worker's sessions number theirs within their own holds. A hold
 //! whose end was moved away before it is found ended among its
 //! holder's own files in the day folders.
 //!
@@ -51,7 +51,7 @@
 //! What was left beside the messages goes with them. A read marker
 //! holds the id of the last message its session read, and goes once
 //! that message is [`KEPT`] old, so older than any message kept: a
-//! room's sessions each leave one, and none of them comes back for
+//! worker's sessions each leave one, and none of them comes back for
 //! it. One that holds no id can't be judged, so it is left, and said
 //! once, [`UNREAD_MOST`] more of them each tidy. A write staged and never renamed into place, which only a
 //! writer that died leaves, goes once it was last touched [`KEPT`]

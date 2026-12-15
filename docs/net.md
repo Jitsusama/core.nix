@@ -179,7 +179,7 @@ Such a head is also told which of three roads it is on where main moved
 under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
 none of the files it moves under `mycelium/`: a gate and a second step
 that passed stand and nothing is run again. Main moved pages alone,
-`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the two
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
 programs that read the pages, the pages' own cases
 (`mycelium/scripts/protocol-pages-test.sh`) and rumdl are still to run on
 the merge's tree, and the library's tests with them where the head touches the
@@ -1126,6 +1126,64 @@ again. A test that runs fifteen minutes or more runs behind its round the
 same way: the round ends on its other tests and says which go on behind it,
 and what such a test comes to is settled as the round's own are, a failure by
 a search and a flake by a list handed on in its place.
+
+A round's pass is said of the tests it ran, and a round runs only what its
+head moved, so a round that leaves tests behind it says its head isn't said
+green before they end there, and what a head is reaches back past its own
+round. A head is green once four things hold:
+
+- its round passed;
+- each test handed to run behind that round passed there, on a first run or a
+  second, or failed twice where main keeps it out, which the line names apart
+  from those that passed;
+- each test still running behind an earlier round, which this head's round
+  didn't run, has passed there;
+- no test is broken that this head's round didn't run: one that failed or
+  stalled twice at a head, or no longer evaluates there, and hasn't passed at
+  that head or a later one since; one of which nothing was heard, below; or
+  one a hold stands on. A held test runs again only where a head moves what
+  it is built from, so a round can pass at a head as broken as the one
+  before.
+
+The net says a head green then, once, in one line, and keeps it in
+`~/.local/state/net/green.json` with what it still waits on and what is
+broken; `merge-net status` prints it as `green`. A head that can't become
+green is said not to be, once, with why, and a green never moves back to an
+older head. What the net can't know it leaves unsaid: a run behind a round
+that a later round took to its own head, because that head moves the test,
+is never heard of at its first head, so that head is never said green, and a
+later one whose round didn't run the test waits until it is heard at a head
+between the two. A run behind a round that no builder took is run again at
+its own head as the next round begins, and its head is said green once it
+passes there. Only the newest eight heads are waited on: a head let go with
+a test still unheard takes with it each head after it up to the first that
+ran the test, which is said, and where no head since has the test's result
+it is kept as broken until it passes or runs in a round that does, as is a
+test no builder took in a round that failed, which the next round doesn't
+run again. A round that fails with a folder's gate unpassed keeps its base,
+so the next head is compared with that base and builds its tests: what
+passed at the failed head mends no break and frees no later head. Only a
+pass mends: a test that fails twice where main's list keeps it out leaves a
+break standing until a round passes at a head whose own list names the test.
+
+A net that finds no file, as the first build that keeps one does, or one it
+can't read, which is said, begins from the runs behind rounds the settler
+still keeps, each waited on at its head, and from the failures it still
+searches for and the tests a hold stands on, each kept as broken at the head
+it failed at or, where a hold names none, at the merge it blames. The rest of what had broken
+with no hold made is forgotten with the file: a stall, a test kept as
+unheard, and a check that no longer evaluates. So the first green after the
+net begins so, which only an unread file has a line for, is of what ran
+since. What can't be written is kept in the net's memory until a write
+lands, and a green isn't said before it; a net stopped in that stretch
+begins from the older file. Nothing
+reads the file to decide anything. The `passed` that `status` prints is the
+head the next round compares with, which a round that failed sets too.
+
+The net's green is of the net's own round and what ran behind it. It is not
+the ref `refs/mycelium/green`, which mycelium's own checks at main move and
+which may stand at another head the same minute: a lock or a node takes
+mycelium at that ref alone.
 
 How long a test runs is the middle of its newest five passes whose runs built
 something, the longer middle where they are four. A run of a test that passed

@@ -22,6 +22,27 @@ const NONE_KEPT: &str = "no bidding is kept";
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
 
+/// How the refusals of an ask the person alone makes at a surface name
+/// it: a bid here, and whatever else is kept as their proved say.
+pub(super) struct Asks {
+    /// How every refusal of it opens, as `no bidding is kept`.
+    pub none_kept: &'static str,
+    /// What its asker would do, as `bid on a change`.
+    pub does: &'static str,
+    /// What is kept of it, as `a bidding`.
+    pub one: &'static str,
+    /// What names the surface that asks, as `a bid`.
+    pub ask: &'static str,
+}
+
+/// How a bid's refusals name it.
+const BID: Asks = Asks {
+    none_kept: NONE_KEPT,
+    does: "bid on a change",
+    one: "a bidding",
+    ask: "a bid",
+};
+
 impl<S: Store> Shared<S> {
     /// Keeps what the person bids on a change as `asked` says it, and
     /// answers the bidding as kept. Refused, nothing kept, where the
@@ -29,14 +50,29 @@ impl<S: Store> Shared<S> {
     /// isn't proved to ask it, where a field isn't as a bidding holds
     /// it, and where the node's file can't take it.
     pub(super) async fn bid_asked(&self, asked: Bid) -> Reply {
+        let surface = self.surface_proved(asked.surface.clone(), &BID).await?;
+        let now = jiff::Timestamp::now();
+        let bid = bidding(&asked, &surface, now)?;
+        let kept = self.biddings.bid_here(bid, now);
+        kept.map(Response::Bidding)
+            .map_err(|why| format!("{NONE_KEPT}: {why}"))
+    }
+
+    /// The surface `said` names, where the person's own login asks
+    /// and the node proves that surface asks it; or the refusal, in
+    /// the words `asks` names the ask by.
+    pub(super) async fn surface_proved(
+        &self,
+        said: String,
+        asks: &'static Asks,
+    ) -> Result<String, String> {
         let (by, _) = self.judged().await?;
         let peer = (self.client, self.client_started);
         let (processes, declared_at) = (self.processes.clone(), self.declared.clone());
-        let said = asked.surface.clone();
         // What's declared is read off the node's serving thread, as a
-        // sprout's is, so a read that hangs holds up only this bid.
+        // sprout's is, so a read that hangs holds up only this ask.
         let read = tokio::task::spawn_blocking(move || {
-            asker::persons_own(peer.0, &processes, "bid on a change")?;
+            asker::persons_own(peer.0, &processes, asks.does)?;
             let known = crate::declared::known(&declared_at);
             Ok::<_, String>(asker::surface::read(
                 Some(said),
@@ -48,27 +84,21 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))??;
-        let surface = match read {
-            Some(Read::Proved { surface, .. }) => surface,
-            Some(Read::Dropped { surface, why }) => {
-                return Err(format!(
-                    "{NONE_KEPT}: the surface {surface} isn't proved: {why}; a bidding is kept \
-                     only of a press at a surface this node proves"
-                ));
-            }
-            Some(Read::Misnamed) | None => {
-                return Err(format!(
-                    "{NONE_KEPT}: a bid names the surface that asks it in one word of lowercase \
-                     letters, {} at most",
-                    Sprout::SURFACE_LONGEST
-                ));
-            }
-        };
-        let now = jiff::Timestamp::now();
-        let bid = bidding(&asked, &surface, now)?;
-        let kept = self.biddings.bid_here(bid, now);
-        kept.map(Response::Bidding)
-            .map_err(|why| format!("{NONE_KEPT}: {why}"))
+        match read {
+            Some(Read::Proved { surface, .. }) => Ok(surface),
+            Some(Read::Dropped { surface, why }) => Err(format!(
+                "{}: the surface {surface} isn't proved: {why}; {} is kept only of a press at \
+                 a surface this node proves",
+                asks.none_kept, asks.one
+            )),
+            Some(Read::Misnamed) | None => Err(format!(
+                "{}: {} names the surface that asks it in one word of lowercase letters, {} at \
+                 most",
+                asks.none_kept,
+                asks.ask,
+                Sprout::SURFACE_LONGEST
+            )),
+        }
     }
 }
 

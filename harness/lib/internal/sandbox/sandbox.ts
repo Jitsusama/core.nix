@@ -463,7 +463,10 @@ const CLOUD_COUNTED: Readonly<Record<string, string>> = {
 };
 
 /** Delta's names a fenced command may be handed, counted the same way. */
-const DELTA_COUNTED: Readonly<Record<string, string>> = deltaVariables("x");
+const DELTA_COUNTED: Readonly<Record<string, string>> = deltaVariables({
+	token: "x",
+	host: "x",
+});
 
 /**
  * What the agent fence hands a command for gcloud, whatever the session

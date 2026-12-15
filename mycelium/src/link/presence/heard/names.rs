@@ -257,15 +257,17 @@ impl<S: Store> End<S> {
     /// Says `why` `frame`, a worker's presence, is kept by its id without
     /// a name, and keeps it as it said it where a name another session
     /// holds was taken off it, to judge again as the sessions here move
-    /// ([`Self::names_back`]).
-    pub(in crate::link) fn keep_renamed(&mut self, frame: Frame, why: &str) {
+    /// ([`Self::names_back`]). What it said its node holds the session
+    /// stuck on is let go first, as an end keeps nothing of one.
+    pub(in crate::link) fn keep_renamed(&mut self, mut frame: Frame, why: &str) {
         said!(
             "{}",
             refusal_said(why, "so it is kept by its id without it")
         );
-        if let Frame::Presence { session, .. } = &frame
-            && self.stripped.contains_key(session)
+        if let Frame::Presence { session, stuck, .. } = &mut frame
+            && self.stripped.contains_key(&session[..])
         {
+            *stuck = None;
             let session = session.clone();
             self.renamed.insert(session, frame);
         }

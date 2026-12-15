@@ -7,7 +7,7 @@
 //! Nothing here reads a quest store. On a machine the quests listed are
 //! the node's records of the kind [`KIND`], as the daemon interface
 //! lists them, and a quest or a document of it is the node's answer to
-//! [`Request::Hypha`]. A session on a room has no node's socket, so
+//! [`Request::Hypha`]. A session on a worker has no node's socket, so
 //! each is asked of the worker socket its node named to it, as a
 //! connection's first and only ask (`Hyphae`), which answers the index
 //! a page at a time. What a node refuses is said in its words. What it
@@ -18,11 +18,11 @@
 //! though not each byte, since an answer is read and written again
 //! and its keys come out in the order of their letters.
 //!
-//! One thing a machine's list can't say that a room's does: the
+//! One thing a machine's list can't say that a worker's does: the
 //! daemon interface lists what the node holds and not how it read its
 //! store, so a node whose first look is still under way after the
 //! five seconds it waits on one lists no quest, and one whose store
-//! can't be read lists what it last found, where a room's is refused
+//! can't be read lists what it last found, where a worker's is refused
 //! and told to ask again. That closes in the node, where its list
 //! says which, and this reads it through unchanged.
 
@@ -53,7 +53,7 @@ pub const KIND: &str = "hypha";
 /// runs, which no page bounds.
 pub const WITHIN: Duration = Duration::from_secs(30);
 
-/// How long a room's node has to answer for one quest, or for a
+/// How long a worker's node has to answer for one quest, or for a
 /// document of one. A quest its own index doesn't hold it asks of the
 /// machine it hangs from: past the five seconds it waits on a look at
 /// its store, the ten it waits for a turn to ask and the ninety it
@@ -65,7 +65,7 @@ pub const FAR_WITHIN: Duration = Duration::from_secs(110);
 
 /// How long the node asked `through` has to answer, for the index
 /// or, where `quest`, for one quest or a document of it: [`WITHIN`],
-/// and [`FAR_WITHIN`] where a room's node may ask another machine,
+/// and [`FAR_WITHIN`] where a worker's node may ask another machine,
 /// which no command can tell beforehand that it will.
 const fn waits(through: Through<'_>, quest: bool) -> Duration {
     match through {
@@ -75,7 +75,7 @@ const fn waits(through: Through<'_>, quest: bool) -> Duration {
 }
 
 /// The most bytes of one answer that are read: past a first page of
-/// a room's index, 1 MiB of the records it holds and about 1 MiB
+/// a worker's index, 1 MiB of the records it holds and about 1 MiB
 /// more of the 64 it may have read from other machines, 16 KiB
 /// each, and past a document of 256 KiB with each byte of it
 /// escaped as JSON escapes a control, six for one. A node that
@@ -88,19 +88,19 @@ const LONGEST: u64 = 4 * 1024 * 1024;
 pub enum Through<'a> {
     /// A machine's node, at its own socket.
     Node(&'a Path),
-    /// The node that holds a room's session, at the worker socket it
+    /// The node that holds a worker's session, at the worker socket it
     /// named to it.
     Worker(&'a Path),
 }
 
 /// A page of the quests a node holds, from the first or from after the
 /// quest `after`: `{"records", "more"}`, each record as the node holds
-/// it, and `more` how many it holds past the page; a room's first
+/// it, and `more` how many it holds past the page; a worker's first
 /// page says with them `elsewhere` where its node read any, each
 /// quest it read from another machine as `{"from", "record"}`. A machine's node
 /// lists every record it holds in one answer, so its page is whole,
 /// `more` is nought, and those after `after` are picked out of it
-/// here, by the rule a room's node picks them: from after a quest's
+/// here, by the rule a worker's node picks them: from after a quest's
 /// id and nothing else, in the order of their ids.
 ///
 /// # Errors
@@ -111,7 +111,7 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
     match through {
         Through::Node(socket) => {
             if after.is_some_and(|after| !is_quest_id(after)) {
-                // A room's node refuses it in these words.
+                // A worker's node refuses it in these words.
                 let no_id = "the index is listed from after a quest's id";
                 return Err(io::Error::other(no_id));
             }
@@ -132,7 +132,7 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
     }
 }
 
-/// What the room's node at `socket` is asked for a page of its
+/// What the worker's node at `socket` is asked for a page of its
 /// index, from after `after`, and how long it has to answer.
 fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
     let named = after.map_or_else(|| json!({}), |after| json!({"after": after}));
@@ -143,7 +143,7 @@ fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
 /// The quest `quest` as its node answers for it: `{"record"}`, and
 /// with a `document` named, by the name the record lists it under,
 /// `{"record", "document"}`, the document said whole or kept and why.
-/// A room's node that had it of another machine says `from` with
+/// A worker's node that had it of another machine says `from` with
 /// either, that machine's name ([`read_from`]). A document its node
 /// says is too long for one answer is read a piece an ask and given
 /// whole, in the shape one sent whole is ([`whole::read`]).
