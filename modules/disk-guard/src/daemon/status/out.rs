@@ -224,9 +224,10 @@ impl Out {
     /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
     /// of a step held beside it. A writer's open file is under no
-    /// disk by its name, so all the files of a walk share a plain
-    /// line and a warning, each naming the first asked then: the
-    /// last word may name a file that answered.
+    /// disk by its name, so every writer's file asked while this
+    /// is out shares a plain line and a warning, each naming the
+    /// first asked then: the last word may name a file that
+    /// answered, or another writer's.
     pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let warns = now - self.since >= MET;
         let onto = match asking {
@@ -753,6 +754,8 @@ mod tests {
         let asked = || Out::asked(odd, 100.0, By::Step).of(Asking::Place);
         let twice = |out: &mut Out| [out.unanswered(110.0), out.unanswered(140.0)];
         let (mut out, mut failed, mut run) = (asked(), asked(), asked());
+        let mut open = asked().of(Asking::Open);
+        let opened = twice(&mut open)[1].take();
         let unanswered = twice(&mut out)[1].take();
         let _ = twice(&mut failed);
         let _ = run.unanswered(110.0);
@@ -768,6 +771,8 @@ mod tests {
             kept.back(150.0),
             silent.followed((Path::new("/home"), Asking::Room), 103.0),
             beside.followed((odd, Asking::Place), 103.0),
+            opened,
+            open.answered(150.0, None),
         ];
         let whole = |line: &Option<String>| {
             let line = line.as_deref().unwrap_or_default();
@@ -775,12 +780,13 @@ mod tests {
         };
         assert_eq!(
             lines.each_ref().map(whole),
-            [true; 7],
+            [true; 9],
             "a folder whose name holds a line break was named as it is, or not at \
              all: by the second beat to find it out, by a beat that names a run, as \
              it answered, as it failed, as the heartbeat's thread came back from a \
              write there, or by a step that went out behind a measure of it or \
-             looking it up: {lines:?}"
+             looking it up; or a writer's open file so named was, by the second \
+             beat or as it answered: {lines:?}"
         );
     }
 }
