@@ -127,6 +127,12 @@ pub struct Pack {
     /// build can't read what one said.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "or_none")]
     pub held: Option<VerdictHeld>,
+    /// What that watch would do by what it holds
+    /// ([`super::would::Packs::hold`]): none where it would do
+    /// nothing yet, where no watch looked, or where this build can't
+    /// read what one said. Nothing is done by it.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "or_none")]
+    pub would: Option<super::Would>,
 }
 
 impl Pack {

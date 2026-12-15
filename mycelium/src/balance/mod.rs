@@ -50,12 +50,14 @@ mod moves;
 mod pack;
 mod paid;
 mod shown;
+mod would;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
 pub use moves::WouldMove;
 pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
+pub use would::{Act, Would};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
