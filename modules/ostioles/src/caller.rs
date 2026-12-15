@@ -120,15 +120,27 @@ pub fn asker(stream: &UnixStream) -> Asker {
         .and_then(Pid::from_raw)
         .and_then(|process| pidfd_open(process, PidfdFlags::empty()).ok());
     let program = program(processes, process);
-    let refused = match &held {
-        None => Some(Refused::Unread(process)),
-        Some(held) => judged(processes, getuid().as_raw(), process)
-            .err()
-            .or_else(|| ended(held).then_some(Refused::Unread(process))),
-    };
+    // Judged first and asked whether it ended after, so what was read
+    // was read while it ran.
+    let read = held.as_ref().map(|held| {
+        let judged = judged(processes, getuid().as_raw(), process);
+        (judged, ended(held))
+    });
     Asker {
         caller: Some(Caller { process, program }),
-        refused,
+        refused: unheld(process, read),
+    }
+}
+
+/// Why a show `process` asked is refused, from what was `read` of it
+/// while it was held: how it was judged and whether it had ended by
+/// then. One that couldn't be held, and one that ended, is unread,
+/// since what was read may be another's given its number.
+fn unheld(process: u32, read: Option<(Result<(), Refused>, bool)>) -> Option<Refused> {
+    match read {
+        None | Some((Ok(()), true)) => Some(Refused::Unread(process)),
+        Some((Ok(()), false)) => None,
+        Some((Err(why), _)) => Some(why),
     }
 }
 
@@ -540,6 +552,40 @@ mod tests {
         processes.holds(700, HIS, 1, &["PI_BASH_CALL=1"]);
 
         assert_eq!(processes.judged(), Ok(()));
+    }
+
+    #[test]
+    fn an_asker_that_couldnt_be_held_or_ended_as_it_was_read_is_refused() {
+        let a_sessions = Refused::ASessionS {
+            asked: 7,
+            mark: "PI_BASH_CALL",
+            carrier: 7,
+        };
+
+        assert_eq!(
+            unheld(7, Some((Ok(()), false))),
+            None,
+            "his own, and it runs"
+        );
+        assert_eq!(
+            unheld(7, None),
+            Some(Refused::Unread(7)),
+            "an asker no descriptor could be had of is taken as read"
+        );
+        assert_eq!(
+            unheld(7, Some((Ok(()), true))),
+            Some(Refused::Unread(7)),
+            "an asker that ended as it was read is taken as read"
+        );
+        assert_eq!(
+            unheld(7, Some((Err(a_sessions), true))),
+            Some(Refused::ASessionS {
+                asked: 7,
+                mark: "PI_BASH_CALL",
+                carrier: 7,
+            }),
+            "what it was refused for is said, though it ended since"
+        );
     }
 
     #[test]
