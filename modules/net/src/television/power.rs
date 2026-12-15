@@ -109,6 +109,35 @@ pub fn power(
     device: &Device,
     to: &str,
 ) -> Result<(), Failure> {
+    let came = set(context, network, device, to)?;
+    said(
+        context,
+        &powered_answer(device, to, came.sent, came.heard),
+        &came.line,
+    )
+}
+
+/// What a power set came to.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Set {
+    /// Whether anything was sent the TV: its wake, or its power key.
+    pub sent: bool,
+    /// Whether the TV was heard: taking what was sent, or, where nothing
+    /// was, saying it's in standby.
+    pub heard: bool,
+    /// The line saying so, as the command says it at a terminal.
+    pub line: String,
+}
+
+/// Sets the TV's power to `to`, as `power` does, answering what it came
+/// to rather than saying it: for net's daemon, whose row reads it as it
+/// is, where the kit keeps no answer a command writes.
+pub fn set(
+    context: &Context,
+    network: &Network,
+    device: &Device,
+    to: &str,
+) -> Result<Set, Failure> {
     let (power, mac) = asked(device, to, allowed_before)?;
     let name = terminal_kit::layout::spaced(&device.name);
     let (sent, heard, line) = match power {
@@ -122,7 +151,11 @@ pub fn power(
                     "eero gives {name} no address now, so it isn't on the network to be on; \
                      nothing was pressed.\n"
                 );
-                return said(context, &powered_answer(device, to, false, false), &line);
+                return Ok(Set {
+                    sent: false,
+                    heard: false,
+                    line,
+                });
             };
             if off_home_now(network) {
                 return Err(away(format!(
@@ -155,7 +188,7 @@ pub fn power(
             }
         }
     };
-    said(context, &powered_answer(device, to, sent, heard), &line)
+    Ok(Set { sent, heard, line })
 }
 
 /// The power `to` names and the hardware address of the TV it's set on,
