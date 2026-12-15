@@ -4,14 +4,33 @@
 //!
 //! What the ask or a window said is written between quotes, each letter
 //! that isn't plain as its escape and a quote in it escaped, so nothing
-//! said breaks a line or reads as the journal's own words. A show that
+//! said breaks a line or reads as the journal's own words. The window
+//! a show came up in is its taker's word, so beside it the line says
+//! the process the daemon asked, which the kernel named. A show that
 //! was passed on is a line each time; refusals are paced by their code
 //! (journal.rs), since a command of a session's can ask as often as it
-//! likes.
+//! likes, and an asker that couldn't be read apart from those, since
+//! it is seldom there to read its answer.
 
 use serde_json::Value;
 
-use crate::caller::{Caller, NOT_THE_PERSONS, Refused};
+use crate::caller::{Asker, Caller, NOT_THE_PERSONS, Refused};
+use crate::journal::Journal;
+
+/// The journal's priority for what went as it should, as syslog
+/// numbers it.
+const INFO: u8 = 6;
+
+/// Tells `journal` of one show `asked` by `by`, answered as `said` by
+/// the window of the process `of`, where one was asked.
+pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Option<u32>) {
+    let why = by.refused.as_ref();
+    let line = journalled(by.caller.as_ref(), asked, said, why, of);
+    match paced_as(said, why) {
+        Some(kind) => journal.say(INFO, kind, line),
+        None => journal.tell(INFO, &line),
+    }
+}
 
 /// How much of a word an ask or a window said the journal is told, in
 /// bytes.
@@ -28,9 +47,12 @@ pub(crate) fn written(said: &[u8], most: usize) -> String {
 /// which the line is paced by, or none where each is said; `why` is
 /// why it was refused for who asked, where it was.
 #[must_use]
-pub fn paced_as(said: &Value, _why: Option<&Refused>) -> Option<&'static str> {
+pub fn paced_as(said: &Value, why: Option<&Refused>) -> Option<&'static str> {
     if said.get("shown").is_some() {
         return None;
+    }
+    if let Some(Refused::Unread(_) | Refused::Unnamed) = why {
+        return Some("a show refused of an asker unread");
     }
     // A window refuses in a code of its own, which is any words it
     // likes: the codes the page names are each a kind, and all others
@@ -56,7 +78,7 @@ pub fn journalled(
     asked: &Value,
     said: &Value,
     why: Option<&Refused>,
-    _of: Option<u32>,
+    of: Option<u32>,
 ) -> String {
     // What was said is between quotes, and what wasn't is the journal's
     // own words for it.
@@ -95,7 +117,8 @@ pub fn journalled(
             format!(": process {carrier}, which started it, carries {mark}")
         }
     };
-    format!("a show of {cell} asked by {by} was {how}{since}")
+    let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
+    format!("a show of {cell} asked by {by} was {how}{of}{since}")
 }
 
 /// What was `written` between quotes: a quote in it is written as its

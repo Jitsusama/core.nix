@@ -26,7 +26,8 @@
 //! and the kernel waits on that as long as a write may take, which is
 //! for ever unless it's told otherwise. And a line is waited on to its
 //! end by one clock, however its letters come: a wait told to the
-//! stream alone starts afresh at each letter.
+//! stream alone starts afresh at each letter. A line written is held
+//! to one clock the same way.
 
 use std::io::{self, BufRead, BufReader, ErrorKind};
 use std::os::fd::AsRawFd;
@@ -34,8 +35,12 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::Errno;
 use rustix::net::sockopt::{Timeout, set_socket_timeout};
-use rustix::net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, connect, socket_with};
+use rustix::net::{
+    AddressFamily, SendFlags, SocketAddrUnix, SocketFlags, SocketType, connect, send, socket_with,
+};
 
 /// The longest line taken from a window, in bytes: a record with every
 /// field it has is a few hundred.
@@ -62,6 +67,40 @@ pub fn reached(socket: &Path, within: Duration) -> io::Result<UnixStream> {
     set_socket_timeout(&ours, Timeout::Send, Some(within))?;
     connect(&ours, &SocketAddrUnix::new(socket)?)?;
     Ok(UnixStream::from(ours))
+}
+
+/// Writes `line` whole to `stream` by `by`, however slowly its other
+/// end takes it. The wait a connection was made with is each write's
+/// anew, so a reader that takes a little within each would keep one
+/// line being written for as long as it liked. Here the socket is
+/// waited on for room by one clock, and written only as far as it has
+/// room.
+///
+/// # Errors
+///
+/// The line wasn't taken whole by then, which reads as a wait that ran
+/// out, or the other end hung up.
+pub fn sent(stream: &UnixStream, mut line: &[u8], by: Instant) -> io::Result<()> {
+    while !line.is_empty() {
+        let left = by.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        let left = Timespec::try_from(left).map_err(|_| ErrorKind::InvalidInput)?;
+        let mut room = [PollFd::new(stream, PollFlags::OUT)];
+        match poll(&mut room, Some(&left)) {
+            // Waited on again, by what the clock then says is left.
+            Ok(_) | Err(Errno::INTR) => {}
+            Err(why) => return Err(why.into()),
+        }
+        match send(stream, line, SendFlags::DONTWAIT | SendFlags::NOSIGNAL) {
+            Ok(taken) => line = &line[taken..],
+            // No room yet, which the next wait is for.
+            Err(Errno::AGAIN | Errno::INTR) => {}
+            Err(why) => return Err(why.into()),
+        }
+    }
+    Ok(())
 }
 
 /// The process at the other end of `stream`, as the kernel took it when

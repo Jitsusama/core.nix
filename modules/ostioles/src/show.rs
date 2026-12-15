@@ -24,14 +24,17 @@
 //! answer, so a socket that takes no connection ends it the same way.
 //!
 //! A show is asked by a process that waits on its own connection for
-//! the answer. One that hangs up first has its show passed on all the
-//! same, and reads what came of it in the window's record.
+//! the answer. One that hangs up first and runs on has its show passed
+//! on all the same, and reads what came of it in the window's record.
+//! One that has ended by the time it is read is refused, since who it
+//! was can no longer be read (caller.rs): an asker that writes its
+//! show and ends is passed on or refused as the two fall out.
 //!
 //! What a refusal of the daemon's own says back of the ask is only what
 //! reads as an address or a key, so no words asked in their place are
 //! said as the daemon's.
 
-use std::io::{self, BufReader, ErrorKind, Write};
+use std::io::{self, BufReader, ErrorKind};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -44,9 +47,10 @@ use crate::socket::{self, Line};
 /// The ask that shows a cell, as the daemon takes it and as a window does.
 pub const SHOW: &str = "show";
 
-/// How long a show waits on the windows it tries: a second past the
-/// five a window allows a cell itself, so its own refusal is heard
-/// before this one is said.
+/// How long a show waits on the windows it tries, in all: a second past
+/// the five a window allows a cell itself, so the first one tried has
+/// its own refusal heard before this one is said. One tried after
+/// another ended has what the first left.
 pub const WAITS: Duration = Duration::from_secs(6);
 
 /// How much of an address or a window's key a refusal says back, which
@@ -66,7 +70,7 @@ pub fn shown(
     waits: Duration,
 ) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    (passing(sockets, windows, asked, waits, &its), None)
+    passing(sockets, windows, asked, waits, &its)
 }
 
 /// Answers a show as [`shown`] does, a window's socket taken as that
@@ -78,16 +82,14 @@ fn passing(
     asked: &Value,
     waits: Duration,
     its: &dyn Fn(&UnixStream, u32) -> bool,
-) -> Value {
+) -> (Value, Option<u32>) {
     let Some(address) = asked["address"]
         .as_str()
         .filter(|address| !address.is_empty())
     else {
-        return refused(
-            "bad-address",
-            "a show names the cell to show by its address, as {\"ask\":\"show\",\
-             \"address\":\"K7QF2M\"}, and this one named none: ask again with the cell's address",
-        );
+        let none = "a show names the cell to show by its address, as {\"ask\":\"show\",\
+             \"address\":\"K7QF2M\"}, and this one named none: ask again with the cell's address";
+        return (refused("bad-address", none), None);
     };
     let named = asked.get("window").filter(|named| !named.is_null());
     let by = Instant::now() + waits;
@@ -105,7 +107,7 @@ fn passing(
             by,
             its,
         ) {
-            Passed::Answered(answer) => return answer,
+            Passed::Answered(answer) => return (answer, Some(process)),
             Passed::Gone => continue,
             Passed::Silent => format!(
                 "{key} took the show of {cell} and said nothing for {} s, so the cell may \
@@ -119,7 +121,7 @@ fn passing(
                 waits.as_secs()
             ),
         };
-        return refused("too-slow", &message);
+        return (refused("too-slow", &message), Some(process));
     }
     let message = match (named, said_back(address)) {
         (Some(named), _) => format!(
@@ -139,7 +141,7 @@ fn passing(
              open"
             .to_owned(),
     };
-    refused("no-window", &message)
+    (refused("no-window", &message), None)
 }
 
 /// The windows a show of `address` is tried on, the first to take it
@@ -186,7 +188,7 @@ fn passed(
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> Passed {
     let left = by.saturating_duration_since(Instant::now());
-    let mut stream = match socket::reached(socket, left) {
+    let stream = match socket::reached(socket, left) {
         Ok(stream) => stream,
         Err(why) if ran_out(&why) => return Passed::Untaken,
         Err(_) => return Passed::Gone,
@@ -195,7 +197,7 @@ fn passed(
         return Passed::Gone;
     }
     let ask = json!({"id": 1, "ask": SHOW, "address": address});
-    match writeln!(stream, "{ask}") {
+    match socket::sent(&stream, format!("{ask}\n").as_bytes(), by) {
         Ok(()) => {}
         Err(why) if ran_out(&why) => return Passed::Untaken,
         Err(_) => return Passed::Gone,

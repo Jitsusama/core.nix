@@ -19,10 +19,11 @@ use std::time::{Duration, Instant};
 /// How long after one line of a kind the next of that kind is said.
 const EVERY: Duration = Duration::from_secs(60);
 
-/// How many kinds are paced apart, the first said. The daemon's own are
-/// fewer; a kind past as many shares the last one's pace, so however
-/// its kinds come to be named no more lines than this are said in
-/// [`EVERY`].
+/// How many kinds are paced apart at once. The daemon's own are fewer,
+/// and some are named by what a program caused; a kind past as many
+/// takes the place of one unsaid for [`EVERY`], and where each was
+/// said since shares the last one's pace, so however its kinds come to
+/// be named no more lines than this are said in [`EVERY`].
 const PACED_MOST: usize = 16;
 
 /// One kind of line the journal was told: when, and how many more of it
@@ -45,7 +46,7 @@ impl Pace {
     /// many more of its kind went unsaid since one was last said; or
     /// none, counted, where one was said less than [`EVERY`] ago.
     pub fn said(&mut self, kind: &str, line: String, now: Instant) -> Option<String> {
-        let Some(told) = self.paced_as(kind) else {
+        let Some(told) = self.paced_as(kind, now) else {
             self.told.push(Told {
                 kind: kind.to_owned(),
                 at: now,
@@ -66,12 +67,26 @@ impl Pace {
         })
     }
 
-    /// What `kind` is paced by: its own telling, the last one's where as
-    /// many are held as are told apart, and none where it is new.
-    fn paced_as(&mut self, kind: &str) -> Option<&mut Told> {
-        let own = self.told.iter().position(|told| told.kind == kind);
-        let at = own.or((self.told.len() >= PACED_MOST).then_some(PACED_MOST - 1))?;
-        self.told.get_mut(at)
+    /// What `kind` is paced by at `now`: its own telling, the last
+    /// one's where as many are held as are told apart and each was said
+    /// within [`EVERY`], and none where it is new. One unsaid for that
+    /// long is let go for a new kind, and with it its count of what
+    /// went unsaid, which nothing of its kind has come to say.
+    fn paced_as(&mut self, kind: &str, now: Instant) -> Option<&mut Told> {
+        if let Some(own) = self.told.iter().position(|told| told.kind == kind) {
+            return self.told.get_mut(own);
+        }
+        if self.told.len() < PACED_MOST {
+            return None;
+        }
+        let quiet = |told: &Told| now.saturating_duration_since(told.at) >= EVERY;
+        match self.told.iter().position(quiet) {
+            Some(quiet) => {
+                self.told.swap_remove(quiet);
+                None
+            }
+            None => self.told.last_mut(),
+        }
     }
 }
 

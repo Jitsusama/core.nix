@@ -109,7 +109,7 @@ fn words_of(answer: &Value) -> &str {
 /// windows standing in here are threads of this one process, which
 /// the kernel names for each of their sockets.
 fn shown(sockets: &Path, windows: &[Value], asked: &Value, waits: Duration) -> Value {
-    passing(sockets, windows, asked, waits, &|_, _| true)
+    passing(sockets, windows, asked, waits, &|_, _| true).0
 }
 
 /// How long a case waits on a show that is to be answered at once,

@@ -80,7 +80,6 @@ use terminal_kit::{Exit, Failure, Help};
 /// them off a line's start.
 const ERROR: u8 = 3;
 const WARNING: u8 = 4;
-const INFO: u8 = 6;
 
 /// What `ostioles --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
@@ -399,12 +398,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .clone();
                 show::shown(&sockets, &windows, asked, show::WAITS)
             };
-            let why = by.refused.as_ref();
-            let line = told::journalled(by.caller.as_ref(), asked, &said, why, of);
-            match told::paced_as(&said, why) {
-                Some(kind) => journal.say(INFO, kind, line),
-                None => journal.tell(INFO, &line),
-            }
+            told::tell(&journal, &by, asked, &said, of);
             Some(said)
         })
     };
