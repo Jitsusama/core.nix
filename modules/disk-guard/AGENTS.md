@@ -2771,8 +2771,9 @@ or launchd, and [`home.nix`][2] the account's.
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
   reaching neither its status nor a beat of a pass between
-  them, are named as a run, with how many of the beats found
-  it so, over how long, and what the step is out on then,
+  them, are named as a run, with how many of the beats since
+  its last line found it so, how long the step's thread has
+  reached neither, and what the step is out on then,
   though the beat before found another: a step whose folders
   took seconds each to look up
   reached its status at none of them, with no line of any.
@@ -2785,10 +2786,14 @@ or launchd, and [`home.nix`][2] the account's.
   first beat, from the second to find the step out, that finds
   an asking the beat before didn't; and after a line is said
   of it, from two such beats on, then four, each gap twice the
-  last. The line is a warning where at least half the run's
-  beats found the step out, and plain where fewer did: a guard
-  at work in a long survey reaches no status either, and two
-  of its beats that each met an asking are no guard held. An
+  last. The line is a warning where at least half the beats
+  since the run's last line found the step out, and plain
+  where fewer did: a guard at work in a long survey reaches no
+  status either, and two of its beats that each met an asking
+  are no guard held; weighed over the whole run, the crawl
+  behind such a survey was said plainly for as long as the
+  survey had lasted. A crawl that finds the step out at fewer
+  than half its beats is said plainly however long it lasts. An
   asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as

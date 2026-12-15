@@ -448,15 +448,15 @@ mod tests {
     // another: it reached its status at none, and no line named a
     // folder. Beats that find the step out, its thread reaching
     // neither its status nor a beat of a pass between them, are
-    // named as a run, at the second and at each that doubles
-    // it, with what the step is out on then. An asking
+    // named as a run, at the second and then two such beats
+    // on, then four, with what the step is out on then and how
+    // many beats since its last line found it so. An asking
     // named only so isn't said to have answered, which read as
     // the run over; one out still at the beat after is named as
     // itself, and answers as any. A named run's end is said by
     // the beat that finds the step's thread reached its status,
     // though the step is out on the next asking. One that finds
-    // the step in says nothing and ends no count: the run is
-    // named next at twice the beats that found the step out.
+    // the step in says nothing and is counted among the beats.
     #[test]
     fn a_step_found_out_at_beats_that_reached_no_status_between_is_named_as_a_run() {
         let (_home, guard) = of_two_disks();
@@ -510,9 +510,9 @@ mod tests {
         let run = |(out, beats): (u32, u32), over: &str, folder: &str| {
             vec![format!(
                 "{warns}disk-guard: the heartbeat's thread found the step out at {out} of \
-                 its last {beats} beats, over {over}, the step's thread reaching neither \
-                 its status nor a beat of a pass between them: it is out now on a lookup \
-                 of {folder}, for 9 s"
+                 its last {beats} beats, the step's thread having reached neither its \
+                 status nor a beat of a pass for {over}: it is out now on a lookup of \
+                 {folder}, for 9 s"
             )]
         };
         let ended = |lasted: &str| {
@@ -523,15 +523,15 @@ mod tests {
             )]
         };
         let quiet = Vec::new;
-        let (second, fourth) = (run((2, 2), "30 s", "/1"), run((4, 4), "1 m 30 s", "/3"));
+        let (second, fourth) = (run((2, 2), "30 s", "/1"), run((2, 2), "1 m 30 s", "/3"));
         let running = [second, quiet(), fourth, quiet(), quiet(), quiet()];
         let alone = [ended("4 m"), quiet(), quiet(), quiet()];
-        let after = run((4, 5), "2 m", "/10");
+        let after = run((2, 3), "2 m", "/10");
         let last = [run((2, 2), "30 s", "/9"), quiet(), quiet(), after, quiet()];
         let expected = [
             &[quiet()][..],
             &running[..],
-            &[run((8, 8), "3 m 30 s", "/7")][..],
+            &[run((4, 4), "3 m 30 s", "/7")][..],
             &alone[..],
             &[quiet()][..],
             &last[..],
@@ -546,7 +546,7 @@ mod tests {
              to have answered; or the run's end wasn't said, once, by a beat that found \
              the status reached, with the step out again or in; or a beat that found \
              the step in said a thing, or the first to find it out after wasn't named \
-             as the fourth of five; or one asking out through four beats wasn't named \
+             as two of the three since; or one asking out through four beats wasn't named \
              as itself at the \
              second, or was named as a run too, or had the end of a run said after it; \
              or an asking a run named, out still at the beat after, wasn't named as \

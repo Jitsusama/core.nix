@@ -106,15 +106,15 @@ impl Out {
     }
 
     /// What a beat of the heartbeat's that names a run (`Run`),
-    /// `out` of whose `beats` found the step out since `since`,
-    /// says at `now`, where this asking is another than the beat
-    /// before found: each asking is out
+    /// begun at `since`, `out` of whose `beats` since its last
+    /// line found the step out, says at `now`, where this asking
+    /// is another than the beat before found: each asking is out
     /// by itself, and a step whose folders took seconds each to
     /// look up was found out at every beat on another, its
     /// status reached at none and no line of any. Said of the run
     /// and not of this asking, whose answer ends nothing: said to
     /// have answered, the run read as over with the step out
-    /// still. A warning where at least half the beats found the
+    /// still. A warning where at least half those beats found the
     /// step out, and a plain line where fewer did: a guard at
     /// work in a survey reaches no status for minutes, and two
     /// beats of many that each met an asking of its, warned of,
@@ -129,8 +129,8 @@ impl Out {
         let level = ["", WARNING_LEVEL][usize::from(out.saturating_mul(2) >= beats)];
         Some(format!(
             "{level}disk-guard: the heartbeat's thread found the step out at \
-             {out} of its last {beats} beats, over {}, the step's thread reaching \
-             neither its status nor a beat of a pass between them: it is out now on a \
+             {out} of its last {beats} beats, the step's thread having reached \
+             neither its status nor a beat of a pass for {}: it is out now on a \
              {asked} {path}, for {lasted}",
             span(now - since)
         ))
@@ -537,8 +537,9 @@ mod tests {
         );
     }
 
-    // A run is warned of where at least half its beats found the
-    // step out, and said plainly where fewer did. A guard at work
+    // A run is warned of where at least half the beats since its
+    // last line found the step out, and said plainly where fewer
+    // did. A guard at work
     // in a survey reaches no status for minutes: two of its beats
     // that each met an asking, warned of, read as a guard held.
     #[test]
@@ -549,8 +550,8 @@ mod tests {
         let line = |level: &str, beats: u32, over: &str| {
             Some(format!(
                 "{level}disk-guard: the heartbeat's thread found the step out at 2 of its \
-                 last {beats} beats, over {over}, the step's thread reaching neither its \
-                 status nor a beat of a pass between them: it is out now on a lookup of \
+                 last {beats} beats, the step's thread having reached neither its \
+                 status nor a beat of a pass for {over}: it is out now on a lookup of \
                  /a, for 9 s"
             ))
         };

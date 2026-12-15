@@ -127,8 +127,8 @@ fn a_step_found_out_at_two_beats_with_its_status_reached_between_is_a_guard_at_w
     said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
     let named = format!(
         "{}disk-guard: the heartbeat's thread found the step out at 2 of its last 2 \
-         beats, over 30 s, the step's thread reaching neither its status nor a beat \
-         of a pass between them: it is out now on a lookup of /d, for 9 s",
+         beats, the step's thread having reached neither its status nor a beat of a \
+         pass for 30 s: it is out now on a lookup of /d, for 9 s",
         crate::WARNING_LEVEL
     );
     assert_eq!(
@@ -666,5 +666,69 @@ fn a_heartbeat_that_unwinds_is_followed_by_the_next() {
         made.load(Ordering::Relaxed),
         2,
         "a beat that unwound took the heartbeat's thread with it, and none was made after"
+    );
+}
+
+// A run's line weighs the beats since its last line, and its
+// next naming is a gap on from that line. Weighed over the whole
+// run, the crawl behind a survey's quiet beats was said plainly
+// for as long as the survey had lasted; and named next at twice
+// the beats so far, the crawl behind a folder that held the step
+// through four beats was named at its first beat and not again
+// until its sixth.
+#[test]
+fn a_crawl_is_warned_of_two_beats_in_whatever_its_run_held_before_it() {
+    let (_home, guard) = of_two_disks();
+    let beaten = || guard.beaten.lock().unwrap();
+    // The beat numbered `at`, thirty seconds after the one before,
+    // which finds the step out on a folder of its own where `out`,
+    // and what it says that isn't of one asking.
+    let beat = |at: u32, out: bool| {
+        let (folder, now) = (PathBuf::from(format!("/{at}")), f64::from(at) * 30.0);
+        if out {
+            beaten().steps((&folder, Asking::Place), now);
+        }
+        let mut said = beaten().asks(now + 9.0, By::Heartbeat).1;
+        if out {
+            beaten().returned(&folder, By::Step).unwrap();
+        }
+        said.retain(|line| !line.contains(" hasn't answered "));
+        said.into_iter().map(move |line| (at, line))
+    };
+    let held = Path::new("/held");
+    beaten().steps((held, Asking::Place), 0.0);
+    let mut said: Vec<(u32, String)> = (0..4).flat_map(|at| beat(at, false)).collect();
+    beaten().returned(held, By::Step).unwrap();
+    said.extend((4..11).flat_map(|at| beat(at, true)));
+    drop(Beaten::stepped(&guard.beaten));
+    said.extend((11..35).flat_map(|at| beat(at, !(12..32).contains(&at))));
+    let run = |level: &str, (out, beats): (u32, u32), lasted: &str, at: u32| {
+        let line = format!(
+            "{level}disk-guard: the heartbeat's thread found the step out at {out} of \
+             its last {beats} beats, the step's thread having reached neither its \
+             status nor a beat of a pass for {lasted}: it is out now on a lookup of \
+             /{at}, for 9 s"
+        );
+        (at, line)
+    };
+    let ended = "disk-guard: the heartbeat's thread finds the step's thread reached its \
+                 status or a beat of a pass again, 5 m 30 s after it first found the \
+                 step out";
+    let warns = crate::WARNING_LEVEL;
+    let expected = vec![
+        run(warns, (5, 5), "2 m", 4),
+        run(warns, (2, 2), "3 m", 6),
+        run(warns, (4, 4), "5 m", 10),
+        (11, ended.to_owned()),
+        run("", (2, 22), "10 m 30 s", 32),
+        run(warns, (2, 2), "11 m 30 s", 34),
+    ];
+    assert_eq!(
+        said, expected,
+        "the crawl behind a folder that held the step through four beats wasn't \
+         named at its first beat, two beats on and four beats on from that, each \
+         line counting the beats since the last; or a run's end wasn't said; or two \
+         beats of twenty-two that each met an asking weren't said plainly; or the \
+         crawl behind them wasn't warned of at its second beat, as two of two"
     );
 }

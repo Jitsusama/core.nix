@@ -10,6 +10,7 @@ use crate::words::span;
 /// pass since: how many found it out, how many there were, when
 /// the first was, how many are to have found it out before a run
 /// is named next and how many more before the naming after,
+/// how many of each the last line said of it had counted,
 /// whether a beat has named one, and how many times that thread
 /// has reached either, with how many it had by the first beat.
 /// It reaches its status as
@@ -25,11 +26,13 @@ use crate::words::span;
 /// warned of at two beats every minute and a half where such a
 /// beat began the run anew, and once in all where the beats that
 /// found it out had to run on to be named again. So a line says
-/// how many of the beats found the step out, and not that they
-/// ran, and warns only where at least half did: two beats
-/// minutes apart that each met an asking of a guard at work, in
-/// a survey that reaches no status for as long, are two of
-/// many, and said so plainly. Nor is any of it counted by the
+/// how many of the beats since the last found the step out, and
+/// not that they ran, and warns only where at least half did:
+/// two beats minutes apart that each met an asking of a guard
+/// at work, in a survey that reaches no status for as long, are
+/// two of many, and said so plainly; weighed over the whole
+/// run, the crawl behind such a stretch was said plainly for as
+/// long as the stretch had lasted. Nor is any of it counted by the
 /// status's stamp: a step with no news stamps none for half a
 /// minute, so two beats that each met an asking of a working
 /// guard had none between them; and the heartbeat's own measure
@@ -43,6 +46,7 @@ pub(super) struct Run {
     first: f64,
     next: u32,
     gap: u32,
+    said: (u32, u32),
     named: bool,
     ended: u64,
     seen: u64,
@@ -51,8 +55,9 @@ pub(super) struct Run {
 impl Run {
     /// Takes a beat of the heartbeat's made at `now`, which found
     /// the step `out` or in, and answers the run where this beat
-    /// may name it (`Out::found_in_run`): how many beats found
-    /// the step out, of how many, and since when; and what is
+    /// may name it (`Out::found_in_run`): how many beats since
+    /// its last line found the step out, of how many, and when
+    /// its first did; and what is
     /// said of a named run this beat finds over. A run may be
     /// named from the second beat to find the step out, and
     /// after a line is said of it, from two such beats on, then
@@ -95,11 +100,18 @@ impl Run {
         }
         self.out = self.out.saturating_add(1);
         let names = self.out >= self.next;
-        (names.then_some((self.out, self.beats, self.first)), ended)
+        let (out, beats) = self.said;
+        let since = (
+            self.out.saturating_sub(out),
+            self.beats.saturating_sub(beats),
+            self.first,
+        );
+        (names.then_some(since), ended)
     }
 
-    /// Holds the run as named, so that its end is said, and its
-    /// next naming a gap of beats that find the step out on,
+    /// Holds the run as named, so that its end is said, its next
+    /// line counting the beats from this one, and its next naming
+    /// a gap of beats that find the step out on,
     /// which doubles. Counted from a line said and not from a
     /// beat that could have said one: an asking out through
     /// eight beats is named as itself, and with each of them
@@ -110,6 +122,7 @@ impl Run {
     /// it was named once and then not for two hours more.
     pub(super) fn named(&mut self) {
         self.named = true;
+        self.said = (self.out, self.beats);
         self.next = self.out.saturating_add(self.gap);
         self.gap = self.gap.saturating_mul(2);
     }
@@ -134,6 +147,7 @@ mod tests {
     // beat that could have named it and said no line, or to
     // twice the beats so far, the crawl behind a folder that
     // held the step went unnamed for as long as the folder had.
+    // Each naming counts the beats since the last line said.
     #[test]
     fn a_run_is_named_a_doubling_gap_of_beats_after_a_line_was_last_said() {
         let (out, said, none) = ((true, false), (true, true), (false, false));
@@ -149,7 +163,7 @@ mod tests {
             }
             named
         });
-        let expected = [(4, (2, 4)), (5, (3, 5)), (8, (5, 8)), (12, (9, 12))];
+        let expected = [(4, (2, 4)), (5, (3, 5)), (8, (2, 3)), (12, (4, 4))];
         let mut unnamed = [None; 13];
         for (beat, (out, beats)) in expected {
             unnamed[beat] = Some((out, beats, 60.0));
@@ -159,8 +173,9 @@ mod tests {
             "a beat that found the step in began a run, or ended one's count; or a \
              run wasn't held out to be named at each beat from the second to find \
              the step out until a line was said, at the third of five; or wasn't \
-             next two such beats on, at the fifth of eight, and then four, at the \
-             ninth of twelve; or wasn't timed from the first that found the step out"
+             next two such beats on, two of the three since that line, and then \
+             four, all four since; or wasn't timed from the first that found the \
+             step out"
         );
     }
 }
