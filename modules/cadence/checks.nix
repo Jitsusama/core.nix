@@ -1215,7 +1215,8 @@ onLinux {
       ''
         bash ${./runs-still-catches.sh} ${./runs-still.sh} ${./src/elsewhere.rs} \
           ${../../mycelium/src/link/membership/held_off.rs} \
-          ${../../mycelium/src/link/at_rest.rs} ${../../mycelium/src/facts.rs}
+          ${../../mycelium/src/link/at_rest.rs} \
+          ${../../mycelium/src/facts/stopped.rs}
         touch "$out"
       '';
   # cadence-spec's tests run as it builds: a watch of Spec is served the
