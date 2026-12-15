@@ -40,7 +40,8 @@ Scope {
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
     // The launcher's collection of a name, `(name)` to the one that says its things
-    // `changed`, else null: each a place of the launcher's is held by is heard (lentCame).
+    // `changed` and whose `served` rows say each change `heard`, else null: each a place of
+    // the launcher's is held by is heard (lentCame).
     property var lenderOf: null
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
@@ -500,7 +501,7 @@ Scope {
             // What a place lent, and each row it made a line for want of one, held the
             // served row after the place went, read at every change of a collection.
             delete lentOut[left];
-            delete lentNone[left];
+            delete lentAs[left];
             delete bare[left];
         }
     }
@@ -667,7 +668,7 @@ Scope {
         const actless = ready.actsOf(row).length === 0;
         const line = actless && more.none();
         if (actless && ready.held?.[key] !== undefined) {
-            bare[ready.place] = bare[ready.place] ?? {};
+            bare[ready.place] = bare[ready.place] ?? Object.create(null);
             bare[ready.place][key] = { row: row, line: line };
         } else if (bare[ready.place]) {
             delete bare[ready.place][key];
@@ -714,8 +715,13 @@ Scope {
             return null;
         const to = Mycelium.stepTo(ready.actsOf(said))?.to ?? "";
         const how = to === "" ? "" : Mycelium.taken(ready.place, said.thing, to);
+        // How it stood on the launcher's own is forgotten as it's made, and kept anew only
+        // if it stands on it still (lentRow): one served again with another step was
+        // asked after at every collection's change (a council, 2026-12-15).
+        if (lentAs[ready.place])
+            delete lentAs[ready.place][key];
         if (how === "ours") {
-            lentOut[ready.place] = lentOut[ready.place] ?? {};
+            lentOut[ready.place] = lentOut[ready.place] ?? Object.create(null);
             lentOut[ready.place][key] = true;
             return lentRow(ready, said, key, Mycelium.ours(to));
         }
@@ -898,18 +904,17 @@ Scope {
         // drawer still shows beside it. The word is said of now: a place the launcher
         // holds no row for yet, or keeps back while the screen is shared, reads the same.
         if (own === null) {
-            lentNone[ready.place] = lentNone[ready.place] ?? {};
-            lentNone[ready.place][key] = { ours: ours, row: row };
+            lentKept(ready.place, key, { ours: ours, row: row, line: true });
             const left = ready.actsOf(row).filter(one => one.step !== "rows");
             return ready.thing(Object.assign({}, row, { acts: left }), key,
                 lineOf(left[0] ?? null, {}));
         }
-        if (lentNone[ready.place])
-            delete lentNone[ready.place][key];
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
-        // moves, a quest's session parking, which this place isn't told.
+        // moves, a quest's session parking, which this place isn't told. Kept as a step,
+        // so it's made a line once that collection holds its thing no more (lentCame).
         if (Mycelium.oneOf(ours)) {
+            lentKept(ready.place, key, { ours: ours, row: row, line: false });
             const inside = () => lend()?.verbs?.() ?? [];
             return ready.thing(row, key, { verbs: inside, targets: inside });
         }
@@ -949,8 +954,8 @@ Scope {
         const lent = Object.keys(lentOut).map(place => [place, Object.keys(lentOut[place])]);
         for (const [place] of lent)
             delete lentOut[place];
-        for (const place of Object.keys(lentNone))
-            delete lentNone[place];
+        for (const place of Object.keys(lentAs))
+            delete lentAs[place];
         for (const [place, keys] of lent) {
             const ready = place === top.place ? top : watched[place];
             gone += ready?.letGo(keys) ?? 0;
@@ -963,32 +968,66 @@ Scope {
     // of the launcher's own (lentRow) was made once and stood: Health's Budgets, made while
     // the screen was shared and AI Spend held no budget, still held still and said there
     // was nothing more once the share ended and Spend held it (a council, 2026-12-15).
-    // Those the launcher now holds a row for are made again, and no other row lent, so a
-    // collection that changes each minute lets go nothing where none was wanting. Each is
-    // forgotten before it's let go, as lentMoved forgets. Says how many it let go.
+    // So did a step into a collection's one thing whose thing then went, a step into
+    // nothing. Each such row is kept by place and key with whether it was made a `line`,
+    // in maps that inherit nothing, a key being the daemon's to choose. Those whose
+    // making no longer says whether the launcher holds their own are made again, and no
+    // other row lent, so a collection that changes each minute lets go nothing where none
+    // turned. Each is forgotten before it's let go, as lentMoved forgets, with each its
+    // place serves no more. Says how many it let go.
     // Each collection a place is held by is heard here, a turn after it says so: Spend says
     // it as a share ends, from the same change its own place turns on, and asked inside
     // that change it may still be read as the shared one, holding no budget (a council,
     // 2026-12-15). A turn on, several saying so at once are one reading.
-    readonly property var lentNone: ({})
+    readonly property var lentAs: ({})
+    function lentKept(place, key, how) {
+        lentAs[place] = lentAs[place] ?? Object.create(null);
+        lentAs[place][key] = how;
+    }
+    function lender(name) {
+        return typeof lenderOf === "function" ? lenderOf(name) ?? null : null;
+    }
     Instantiator {
         model: Mycelium.lenders()
 
         Connections {
             required property string modelData
-            target: typeof places.lenderOf === "function" ? places.lenderOf(modelData) : null
+            target: places.lender(modelData)
 
             function onChanged() {
                 Qt.callLater(places.lentCame);
             }
         }
     }
+    // A collection's served rows say each change they hear, which is when a thing named by
+    // its id comes or goes. Its own `changed` says less: Code says it for no repository
+    // arriving, and Quests only while its own rows are wanted, so a cell's Repository or
+    // Quest made a line before the launcher held its thing stood so once it came (a
+    // council, 2026-12-15).
+    Instantiator {
+        model: Mycelium.lenders()
+
+        Connections {
+            required property string modelData
+            target: places.lender(modelData)?.served ?? null
+
+            function onHeard(changed, gone) {
+                Qt.callLater(places.lentCame);
+            }
+        }
+    }
+    // Whether the launcher holds no row for what a kept row stands on, or null where its
+    // place serves that row no more, which is forgotten.
+    function lentGone(one, place, key) {
+        if (!serves(place, key))
+            return null;
+        return (typeof lent === "function" ? lent(one.ours, one.row) ?? null : null) === null;
+    }
     function lentCame() {
-        const lends = one => typeof lent === "function" ? lent(one.ours, one.row) ?? null : null;
-        const come = Mycelium.came(lentNone, lends);
+        const come = Mycelium.turned(lentAs, (one, place, key) => places.lentGone(one, place, key));
         let gone = 0;
         for (const [place, keys] of come)
-            keys.forEach(key => delete lentNone[place][key]);
+            keys.forEach(key => delete lentAs[place][key]);
         for (const [place, keys] of come) {
             const ready = place === top.place ? top : watched[place];
             gone += ready?.letGo(keys) ?? 0;
