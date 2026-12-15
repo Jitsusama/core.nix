@@ -8,11 +8,12 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use serde_json::{Value, json};
 
 use super::{look_at, looks_in};
 use crate::balance;
-use crate::carry::ease::tests::{a_made, ago, cell, now, short_realm};
+use crate::carry::ease::tests::{a_made, ago, cell, measured, now, short_realm};
 use crate::carry::ease::{Busy, Cell, DAILY, Failed, Here, Moved};
 use crate::carry::easing::Easing;
 use crate::carry::{Arose, START_UNSENT};
@@ -26,6 +27,7 @@ mod ended;
 mod kept;
 mod nearly_full;
 mod set_apart;
+mod settles;
 
 /// A worker as a node that holds it lent knows it, at processor
 /// pressure `cpu`: saying it takes carries and that a carried session
@@ -67,18 +69,23 @@ fn short_realm_emptying() -> Vec<Machine> {
 /// The line `easing`, skiff's, gives of a look at `cells` in the realm
 /// of `machines`, where it gives one.
 fn look(easing: &mut Easing, machines: &[Machine], cells: &[Cell]) -> Option<Value> {
+    look_when(easing, machines, cells, now())
+}
+
+/// As [`look`], `at` a time, each of `machines` measured as long
+/// before it as it is before the cases' present.
+fn look_when(
+    easing: &mut Easing,
+    machines: &[Machine],
+    cells: &[Cell],
+    at: Timestamp,
+) -> Option<Value> {
+    let machines = &measured(machines, at);
     let workers = ["osprey".to_owned(), "tern".to_owned()].into();
     let (loads, guarded) = (Loads::new(), Guarded::of(&[]));
     let here = Here::of("skiff", machines, &loads, &workers, &guarded);
-    let reading = balance::read(machines, &[], now());
-    easing.look(
-        &here,
-        reading,
-        cells.to_vec(),
-        &BTreeMap::new(),
-        Ok(0),
-        now(),
-    )
+    let reading = balance::read(machines, &[], at);
+    easing.look(&here, reading, cells.to_vec(), &BTreeMap::new(), Ok(0), at)
 }
 
 /// The line a first look at `cells` gives.
