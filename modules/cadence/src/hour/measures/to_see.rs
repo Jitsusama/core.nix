@@ -368,8 +368,23 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
 /// When the mesh's messages can't be listed or one can't be read, said
 /// why, so a mesh unread is never a day with no landings.
 pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
+    read_back(mesh, now, SINCE)
+}
+
+/// The changes landed in the `back` seconds before `now`, read as
+/// [`read`] reads a day's: from the mesh's messages of then and of the
+/// day before it, so a longer `back` opens as many more messages. Whose
+/// a change behind a median is (`written`) is asked of changes older
+/// than a day.
+///
+/// # Errors
+///
+/// When the mesh's messages can't be listed or one can't be read, said
+/// why, so a mesh unread is never a span with no landings.
+pub fn read_back(mesh: &Mesh, now: i64, back: i64) -> Result<Vec<Landing>, String> {
     let speaks = |m: &crate::mesh::Message| m.text.contains(" landed ");
-    let (sent, _) = mesh.sent_as_named((now - READ) * 1000, (now + AHEAD) * 1000, speaks)?;
+    let from = (now - back - SINCE) * 1000;
+    let (sent, _) = mesh.sent_as_named(from, (now + AHEAD) * 1000, speaks)?;
     let notes = sent.iter().filter_map(|m| {
         Some(Note {
             at: stamped_at(&m.id)?,
@@ -377,7 +392,7 @@ pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
             text: &m.text,
         })
     });
-    Ok(landings(notes, (now - SINCE) * 1000))
+    Ok(landings(notes, (now - back) * 1000))
 }
 
 /// Some of what one session landed, newest first: its run since the last
