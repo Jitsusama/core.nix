@@ -5,7 +5,7 @@
  * the mission, and what of the mesh is put to the session itself.
  */
 
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -26,7 +26,11 @@ import {
 	putHereUnanswered,
 	waitsNamed,
 } from "../../../lib/mesh/own-record.ts";
-import { addWaiting, type WaitingItem } from "../../../lib/mesh/waiting.ts";
+import {
+	addWaiting,
+	type WaitingItem,
+	waitingFile,
+} from "../../../lib/mesh/waiting.ts";
 import type { QuestStatus } from "../../../lib/quest/index.ts";
 import {
 	seedDocument,
@@ -191,7 +195,7 @@ describe("a session's own record, counted", () => {
 		expect(ownRecordCounted(places(), id, QUIET).open).toBe(2 + 2 + 2 + 2);
 	});
 
-	it("counts no plan item where the quest names no primary plan or its file is gone", () => {
+	it("counts no plan item where the quest names no primary plan, and one thing open where the plan it names is gone", () => {
 		const bare = quest("QEST-20261215-ABC123");
 		const lost = quest(
 			"QEST-20261215-DEF456",
@@ -201,7 +205,40 @@ describe("a session's own record, counted", () => {
 
 		expect(
 			[bare, lost].map((id) => ownRecordCounted(places(), id, QUIET).open),
-		).toEqual([0, 0]);
+		).toEqual([0, 1]);
+	});
+
+	// One who may read anything reads it all the same.
+	it.skipIf(process.getuid?.() === 0)(
+		"counts one thing open where the folder of quests is there and can't be read, since the quests under it are not known",
+		() => {
+			const id = quest("QEST-20261215-ABC123", { asker: "ZZZ999" });
+			const root = questState().questsRoot;
+			chmodSync(root, 0o000);
+			try {
+				const read = ownRecordCounted(places(), id, QUIET);
+
+				expect([read.asker, read.open]).toEqual([{ by: "nobody" }, 1]);
+			} finally {
+				chmodSync(root, 0o700);
+			}
+		},
+	);
+
+	it("counts nothing open where there is no folder of quests at all", () => {
+		const nowhere = { ...places(), quests: join(folder, "no-quests") };
+
+		const read = ownRecordCounted(nowhere, "QEST-20261215-ABC123", QUIET);
+
+		expect([read.asker, read.open]).toEqual([{ by: "nobody" }, 0]);
+	});
+
+	it("counts one thing open where what the quest has waiting on the person can't be read", () => {
+		const id = quest("QEST-20261215-ABC123");
+		addWaiting(places().waiting, waits(id, "a"));
+		writeFileSync(waitingFile(places().waiting, id), "{ torn");
+
+		expect(ownRecordCounted(places(), id, QUIET).open).toBe(1);
 	});
 
 	it("counts as landed the quest's own changes its record says are on trunk since the mission was stated, none of them as reached or not", () => {
