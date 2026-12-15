@@ -45,8 +45,7 @@ impl Guard {
         let state = &places.state;
         let memory_path = state.join(crate::state::MEMORY);
         let kept = kept(&memory_path, state, &config)?;
-        let listing_path = state.join("garbage.json");
-        let listing = listing_kept(&listing_path);
+        let (listing, listing_path) = listing_kept(state);
         let ((uses, uses_kept), (answers, answers_path)) = (uses_read(state), answers_read(state));
         Ok(Guard {
             // Read before the config moves in.
@@ -120,6 +119,7 @@ impl Guard {
             freeze: None,
             measure: Arc::new(crate::sys::space),
             lookup: Arc::new(crate::pool::pool),
+            image: Arc::new(crate::pool::image_of),
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
@@ -229,6 +229,14 @@ impl Guard {
     /// the machine itself.
     pub fn lookup_with(&mut self, lookup: crate::pool::Lookup) {
         self.lookup = lookup;
+    }
+
+    /// Finds the file a disk first watched lives in with `image`,
+    /// in place of the machine's mounts: what a case hands a guard
+    /// to see that file asked after by its own name, and what is
+    /// said where it can't be looked up.
+    pub fn image_with(&mut self, image: crate::pool::Image) {
+        self.image = image;
     }
 
     /// The guard's measure as its step makes it, held as out for as
@@ -694,11 +702,16 @@ fn uses_read(state: &Path) -> (Uses, crate::uses_kept::Kept) {
     (uses, kept)
 }
 
-/// The listing of Nix's garbage the last guard kept at `path`, or none.
-fn listing_kept(path: &Path) -> Option<Listing> {
+/// The listing of Nix's garbage the last guard kept in `state`, or
+/// none, with where it is kept.
+fn listing_kept(state: &Path) -> (Option<Listing>, PathBuf) {
+    let path = state.join("garbage.json");
     // One that can't be read is listed afresh.
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    let kept = fs::read(&path).ok();
+    (
+        kept.and_then(|bytes| serde_json::from_slice(&bytes).ok()),
+        path,
+    )
 }
 
 /// The targets the marks' walks found, as the last guard saved them in

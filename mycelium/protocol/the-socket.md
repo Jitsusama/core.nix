@@ -1920,7 +1920,9 @@ when it last looked, by its own clock; no node holds it against a
 clock: which node acts is judged by whether it changed inside 180 s
 as the judging node saw it, and of those it heard change, the first
 by name acts, names held byte against byte, itself among them; while
-it has met one it has not yet seen change, it acts on nothing. A
+it has met one it has not yet seen change, it acts on nothing, as
+it does for 180 s from its own first look, when a link may not yet
+have spoken of a machine that looks. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
 stood since it was first met, and said again changed it is heard. A
@@ -2019,14 +2021,18 @@ profile was pointed at that build, in whole seconds since 1970
 began. It says what the next session on that machine starts under,
 never what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
-reads them then, the commit from `share/agentic-harness/commit` in
-the build the profile `node-harness` names, forty of 0-9 and a-f
-and no more than a line's end after them, and the second from the
-profile's own time, the link's and never its build's. `since` is
-absent where the link's time can't be read. `starts_under` itself
-is absent where no profile stands, where its build is gone, and
-where its build names no commit, as every build does until what
-packages the harness writes that file; where the file names no
+reads them then of one link: the link its node was told its
+sessions' harness stands at (`--harness-link`), and that link
+alone; or, told of none, the profile `node-harness` its takes of
+the harness move. The commit is read from
+`share/agentic-harness/commit` in the build that link names where
+that file stands, forty of 0-9 and a-f and no more than a line's
+end after them, and otherwise from the last part of that build's
+own name where it is such a forty; the second is the link's own
+time, never its build's. `since` is absent where the link's time
+can't be read. `starts_under` itself is absent where no such link
+stands, where its build is gone, and where its build names no
+commit by its file or by its name; where the file names no
 commit whole, which the node's log is told as it is of the system's
 files; from a node built before the word; and where a node hears a
 word that names no commit whole. A reader takes its absence as not

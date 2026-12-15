@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	askedOnlyByClosing,
 	askIn,
 	needsNothing,
 	needsYouLine,
@@ -303,6 +304,16 @@ describe("a reply marked as needing its person", () => {
 	});
 });
 
+/** Replies that end on a question, or on choices under one, unmarked. */
+const CLOSING_QUESTIONS = [
+	"Built it.\n\nShall I merge it?\n",
+	"Ready.\n\nOr should I save each as a draft (for you to send)?",
+	"Built it.\n\n**Deploy tonight?**",
+	"Which do you want?\n\n1. Deploy tonight\n2. Wait for the window",
+	"Two ways on:\n1. Deploy tonight?\n2. Or wait for the window.",
+	"1. Deploy tonight?\n\n2. Or wait for the window.",
+];
+
 describe("the line of a reply that asks", () => {
 	it("is what its mark says, though no question mark is in it", () => {
 		const reply =
@@ -317,30 +328,12 @@ describe("the line of a reply that asks", () => {
 		).toBe("a yes on the merge.");
 	});
 
-	it("is the question it ends on", () => {
-		expect(askIn("Built it.\n\nShall I merge it?\n")).toBe("Shall I merge it?");
-		expect(
-			askIn("Ready.\n\nOr should I save each as a draft (for you to send)?"),
-			"a bracket inside it",
-		).toBe("Or should I save each as a draft (for you to send)?");
-		expect(askIn("Built it.\n\n**Deploy tonight?**"), "in bold").toBe(
-			"**Deploy tonight?**",
-		);
-	});
-
-	it("is the question its closing list of choices stands under", () => {
-		expect(
-			askIn("Which do you want?\n\n1. Deploy tonight\n2. Wait for the window"),
-			"a blank line between",
-		).toBe("Which do you want?");
-		expect(
-			askIn("Two ways on:\n1. Deploy tonight?\n2. Or wait for the window."),
-			"an item that asks, over one that doesn't",
-		).toBe("1. Deploy tonight?");
-		expect(
-			askIn("1. Deploy tonight?\n\n2. Or wait for the window."),
-			"a loose list",
-		).toBe("1. Deploy tonight?");
+	// 15 December: each of these listed its session and rang for its
+	// person, with nothing stuck until they answered.
+	it("is none for a reply that merely ends on a question", () => {
+		for (const reply of CLOSING_QUESTIONS) {
+			expect(askIn(reply), reply).toBeUndefined();
+		}
 	});
 
 	// 4 December, as they were sent: what a deploy's go was put to Joel in.
@@ -417,6 +410,49 @@ describe("the line of a reply that asks", () => {
 				askIn(`Needs you: a yes.\n\nWhich one?\n${ending}: is that right?`),
 				ending,
 			).toBe(undefined);
+		}
+	});
+});
+
+// What a question kept from before 15 December is known by, for a
+// start to drop it: the reply it was kept with asked by its closing
+// question alone.
+describe("a reply that asked only by the question it ends on", () => {
+	it("is one that ends on a question, or on choices under one", () => {
+		for (const reply of CLOSING_QUESTIONS) {
+			expect(askedOnlyByClosing(reply), reply).toBe(true);
+		}
+	});
+
+	it("is none that a mark asks in, whatever it ends on", () => {
+		for (const reply of [
+			"Shall I?\n\nNeeds you: a yes on the merge.",
+			"Needs you: a yes on the merge.\n\nShall I?",
+			"Two ways on.\n\nNeeds you: which of the two?",
+			"Needs you:\n- pick A or B?",
+		]) {
+			expect(askedOnlyByClosing(reply), reply).toBe(false);
+		}
+	});
+
+	it("is one whose mark says nothing, over the question it ends on", () => {
+		expect(
+			askedOnlyByClosing("Needs you: nothing yet.\n\nShall I go on?"),
+			"a mark that asks nothing leaves the closing question the only ask",
+		).toBe(true);
+	});
+
+	it("is none that ends on no question, or says how it ended", () => {
+		for (const reply of [
+			"Step 3 of 5, tests green.",
+			"Is it live? Yes, I checked the health page.",
+			"Fixed.\n\n## What changed?\n\n- the token\n- the guard",
+			"Step 3 of 5.\n\n> where are we at?",
+			"Waiting: 09:00, then ask whether B opens or waits?",
+			"Blocked: which of the two?",
+			"",
+		]) {
+			expect(askedOnlyByClosing(reply), reply).toBe(false);
 		}
 	});
 });

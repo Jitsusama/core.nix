@@ -11,6 +11,7 @@ import {
 	answerWant,
 	createOwnWants,
 	createWants,
+	cutShows,
 	forgetWants,
 	type GivenAnswer,
 	givenFrom,
@@ -231,6 +232,10 @@ describe("a want's whole ask", () => {
 			head.length + Number(count) + tail.length,
 			"the cut says how much went",
 		).toBe(long.length);
+		expect(cutShows(asked), "and the cut shows").toBe(true);
+		expect(cutShows("What I did.\n\n1. Keep the cache?"), "none cut").toBe(
+			false,
+		);
 	});
 
 	it("never splits a character at its cut", () => {

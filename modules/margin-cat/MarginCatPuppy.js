@@ -1,9 +1,13 @@
 // The margin's puppy, visiting the cat once Joel has left the keys (Joel,
 // 2026-11-12: "bat balls of yarn and stuff? And maybe throw in a little
 // puppy too?"): it trots in from behind the edge of the cat's room, stands
-// a moment as the cat notices it, bows to play as the cat eyes it, sits
-// as the cat answers with a hop where it sits and flicks an ear, then
-// turns and trots back behind the edge as the cat watches it go. The cat
+// a moment as the cat notices it, goes down into a bow to play, its tail
+// wagging, as the cat eyes it, gets up and sits as the cat answers with a
+// hop where it sits, looks up after her as she's in the air and wags as
+// she flicks an ear, then gets up, turns about and trots back behind the
+// edge as the cat watches it go. No pose of it is one drawing held, and
+// none is swapped for the next: it's brought from each into the next
+// (Joel, 2026-12-15 19:39Z: "i want more attention on the dog"). The cat
 // never leaves its seat. Its beats are the cat's way (MarginCatWays.js),
 // so they keep the rules every play keeps, and the puppy is on a track of
 // its own beside them, as the yarn is (MarginCatGames.js), drawn only
@@ -34,11 +38,25 @@ const NEAR = 2;
 const TROTS = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"].map(on => "puppyTrotting" + on);
 const STANDS = "puppyStanding";
 const STOOD = "puppyTrottingB";
-// Its bow to her, its own drawing: the ledge's puppy bows in another.
+// Its bow to her, its own drawing: the ledge's puppy bows in another. It goes down into it
+// through DOWN and wags in it, its tail swung between the two of WAGS_BOWED.
 const BOWING = "puppyPlayBowing";
+const DOWN = ["puppyCrouchingA", "puppyCrouchingB"];
+const WAGS_BOWED = [BOWING, "puppyPlayBowingWag"];
 // Its sit by her, turned three quarters her way and never square on to Joel (Joel,
-// 2026-12-15 19:39Z: "he just starees at me").
+// 2026-12-15 19:39Z: "he just starees at me"); its head up after her as she hops; and its
+// tail wagging as she looks at it, swung between the two of WAGS_SAT.
 const SITS = "puppySettling";
+const LOOKS_UP = "puppyLookingUp";
+const WAGS_SAT = ["puppySettlingWag", SITS];
+// Turned about on the spot to go, drawn facing the way it came and then the way it goes.
+const TURNING = "puppyTurning";
+// How long it shows each drawing between two poses, how long it stands before it turns,
+// and each swing of its tail, in ms at the theme's pace: none under two frames at 60 Hz,
+// and a wag about four swings a second.
+const SHIFTS = 70;
+const RISES = 100;
+const WAGS = 130;
 
 // Its trot over `cells` of the cat's: at the pace the cat walks a way that
 // long (MarginCat.js), so a short way is an amble and a long one never
@@ -78,29 +96,56 @@ function visit(at) {
     const gone = past(far);
     const near = past(NEAR);
     const trots = trot(far - NEAR);
-    const still = pose => ({ from: near, to: near, pose, facing: -dir });
-    const sits = still(SITS);
+    const still = (more, ms) => Object.assign({ from: near, to: near, facing: -dir, ms }, more);
+    const eyed = BOWS + (at.pause ?? 0);
+    const leaves = [[STANDS, RISES, -dir], [TURNING, SHIFTS, -dir], [TURNING, SHIFTS, dir]];
+    const parts = trots.ms + RISES + 2 * SHIFTS;
     const puppy = {
         within: { left: x - spare.left, right: x + at.wide + spare.right },
         stride: trots.stride,
         near,
         tracks: {
-            waits: { from: gone, to: near, facing: -dir }, notices: still(STANDS),
-            eyes: still(BOWING), crouches: sits, hops: sits, lands: sits, looks: sits,
-            watches: { from: near, to: gone, facing: dir }
+            waits: { from: gone, to: near, facing: -dir }, notices: still({ pose: STANDS }),
+            eyes: still({ first: DOWN.map(pose => [pose, SHIFTS]), wags: WAGS_BOWED }, eyed),
+            crouches: still({ first: [[DOWN[1], SHIFTS], [STANDS, SHIFTS]], pose: SITS },
+                Games.HOP.crouches),
+            hops: still({ pose: LOOKS_UP }), lands: still({ pose: SITS }),
+            looks: still({ wags: WAGS_SAT }, Games.LOOKS),
+            watches: { from: near, to: gone, facing: dir, first: leaves, ms: parts }
         }
     };
     const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", trots.ms);
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
-    Ways.holds(way, "eyes", BOWS + (at.pause ?? 0));
+    Ways.holds(way, "eyes", eyed);
     Ways.holds(way, "crouches", Games.HOP.crouches);
     Ways.leap(way, at.seat, Games.HOP.rises, "hops");
     Ways.holds(way, "lands", Games.HOP.lands);
     Ways.holds(way, "looks", Games.LOOKS);
-    Ways.holds(way, "watches", trots.ms);
+    Ways.holds(way, "watches", parts);
     return Object.assign(Ways.timed(way), { kind: "puppy", way: dir, yarn: null, puppy });
+}
+
+// What a `track` shows `since` ms into its beat, at the theme's pace: each of its `first`
+// drawings for as long as it says, facing as it says, then its `wags` in turn, the time
+// left shared evenly among whole swings so none is cut short, or else its one `pose`;
+// null where it has neither, and trots on.
+function held(track, since) {
+    let left = since;
+    for (const [pose, ms, facing] of track.first ?? []) {
+        if (left < ms) {
+            return { pose, facing: facing ?? track.facing, left: 0 };
+        }
+        left -= ms;
+    }
+    if (track.wags) {
+        const rest = track.ms - (since - left);
+        const swing = rest / Math.max(1, Math.round(rest / WAGS));
+        const pose = track.wags[Math.floor(left / swing + 1e-9) % track.wags.length];
+        return { pose, facing: track.facing, left };
+    }
+    return { pose: track.pose ?? null, facing: track.facing, left };
 }
 
 // Where a play has the puppy `t` ms in: its left `x` and `y`, its drawing
@@ -122,7 +167,9 @@ function frame(playing, t) {
         return null;
     }
     const c = playing.cell;
-    const p = (t - beat.begins) / (beat.ends - beat.begins);
+    const share = (t - beat.begins) / (beat.ends - beat.begins);
+    const shown = held(track, track.ms ? share * track.ms : 0);
+    const p = track.ms ? shown.left / (track.ms - (share * track.ms - shown.left)) : share;
     const on = track.from + (track.to - track.from) * p;
     const x = Posed.onCells(on, track.from, track.to, playing.grain ?? c);
     const near = playing.puppy.near;
@@ -135,8 +182,8 @@ function frame(playing, t) {
     return {
         x,
         y: playing.from.y,
-        pose: track.pose ?? TROTS[taken % TROTS.length],
-        facing: track.facing,
+        pose: shown.pose ?? TROTS[taken % TROTS.length],
+        facing: shown.facing,
         within: playing.puppy.within
     };
 }

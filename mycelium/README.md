@@ -379,15 +379,22 @@ The harness mesh's messages and presence, carried between machines:
   "acts": true}`, with the `would` of its own watch where it holds
   one and, under `unknown`, the machines that kept it from being
   the one, eight at the most and the rest counted under
-  `unknown_more`. It judges one record of each name, and of another
-  machine only one a link spoke of since the node began. It asks no
-  machine and no provider anything. No folder, no file and any
-  other word are off, and so is a file another user owns or that
-  its group or anyone may write; the word taken away ends its looks
+  `unknown_more`. A line whose `acts` is false says why beside it:
+  `"listening": true` for the three minutes after a node's first
+  look, when it has met no machine a link hasn't spoken of yet and
+  is the one to act on nothing, or `yields_to` with the machine it
+  stood down to, the first by name among those that look. It judges
+  one record of each name, and of another machine only one a link
+  spoke of since the node began; of its own it judges nothing. It
+  asks no machine and no provider anything. No folder, no file and
+  any other word are off, and so is a file or a folder another user
+  owns or that its group or anyone may write, and a link where
+  either goes; the word taken away ends its looks
   at the next with no restart, and a word that can't be read at a
   look costs that look and nothing the node held. Its log says, once
-  at each change, that it looks, that it looks no more, and why a
-  word isn't taken or wasn't read; and the looks it stood back at
+  at each change, that it looks, that it looks no more, why a
+  word isn't taken or wasn't read, and that a word not read is read
+  again; and the looks it stood back at
   with the machines unknown at them, once in ten minutes at the
   most. Nothing in mycelium lays the word and nothing passes it
   between machines: whoever can write the node's state folder can,

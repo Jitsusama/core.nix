@@ -454,7 +454,7 @@ describe("a question the session took back and asks again", () => {
 		writeFileSync(
 			join(dir, "sess-1.json"),
 			JSON.stringify({
-				wants: [{ kind: "question", said: "Which room?", since }],
+				wants: [{ kind: "question", said: "say which room.", since }],
 				taken: { said: ASK, since, at: TOOK.toISOString() },
 			}),
 		);

@@ -55,6 +55,11 @@ pub struct Given {
     pub counted: bool,
     /// Where the harness's unit is asked, and the profiles it moves.
     pub harness: harness::Places,
+    /// The link whose target is the harness this machine's sessions
+    /// start under, where the node was told one: what it says they
+    /// start under is then read of that link alone, and of the
+    /// harness's profile where it was told none.
+    pub starts_under: Option<PathBuf>,
     /// How the node is restarted on a build it took.
     pub restart: Restart,
     /// Held by the take under way, so a second waits its turn.
@@ -95,6 +100,7 @@ impl Given {
             own: None,
             counted: false,
             harness: harness::Places::here(),
+            starts_under: None,
             restart,
             busy: Arc::default(),
             taking: Arc::default(),

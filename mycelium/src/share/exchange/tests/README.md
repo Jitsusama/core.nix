@@ -46,9 +46,10 @@ an area, each a module of that `tests` that shares its helpers:
   with a second name, a look changes no mode. A file that lacks
   its group's bits and is left, for a second name or because its
   account can't open it, is said in the same line with why, and so
-  is a walk that gives none. Where a system refuses the bit that
-  passes a folder's group on, or shuts no file to its account, a
-  case that needs it says that it judged nothing.
+  is a walk that gives none. A named folder of the scratch that is
+  a link is said once, by its name. Where a system refuses the bit
+  that passes a folder's group on, or shuts no file to its account,
+  a case that needs it says that it judged nothing.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what

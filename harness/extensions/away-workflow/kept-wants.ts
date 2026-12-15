@@ -24,6 +24,15 @@
  * What is kept is scrubbed as what goes to the session's presence is,
  * and only its owner may read it: a reply can quote a credential.
  *
+ * A question kept before 15 December 2026 may be one only a reply's
+ * closing question raised, which lists nothing since (asking.ts). A
+ * start drops it, raised again by nothing, where its file tells it
+ * from one a `Needs you:` line asked ({@link onlyClosingAsked}); one
+ * it can't tell stands, and ends as any question does. A file nothing
+ * wrote to is swept in thirty days and a roll carries none older, so
+ * once every machine has run this for thirty days none from before is
+ * left, and the drop and what reads a closing question can go.
+ *
  * Only these two are kept. A call held for the person is restored
  * with the absence that held it (lifecycle.ts), and an open panel is
  * gone with the process that drew it.
@@ -57,12 +66,14 @@ import {
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
 import {
+	cutShows,
 	type OwnWants,
 	oneLine,
 	type WantKind,
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
 import { clearWriting } from "../../lib/internal/write-whole.ts";
+import { askedOnlyByClosing } from "./asking.ts";
 
 /** How long a write may take before what it staged is taken for left behind. */
 const STAGED_FOR_MS = 60 * 1000;
@@ -139,6 +150,21 @@ export function carriedKept(
 	return keptIn(rolled.carried[WANTS_CARRY]).filter(
 		(kept) => now - Date.parse(kept.since) < KEPT_FOR_MS,
 	);
+}
+
+/**
+ * Whether a kept question is one only a reply's closing question
+ * raised, as its file tells it: the reply it was kept with, or its
+ * line where the reply said no more, is marked nowhere and ends on a
+ * question. A reply's whole is kept with its mark in it, so one a
+ * `Needs you:` line asked is never this. Nor is an answer kept to be
+ * read, a `Blocked:`, or a reply whose middle was cut, where a mark
+ * may have gone with it: what can't be told stands.
+ */
+export function onlyClosingAsked(kept: KeptWant): boolean {
+	if (kept.kind !== "question" || kept.answered === true) return false;
+	const reply = kept.asked ?? kept.said;
+	return !cutShows(reply) && askedOnlyByClosing(reply);
 }
 
 /** A want's line as it is kept: with no credential in it. */
@@ -322,6 +348,16 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 	const again = new Map<KeptKind, number>();
 	let taken: TakenAsk | undefined;
 	let heldFor: string | undefined;
+	/** Write what is held as `whose`. Whether it was written. */
+	const write = (whose: string): boolean => {
+		try {
+			store.save(whose, [...held.values()], taken);
+			return true;
+		} catch {
+			// Unwritten, it stands until this process ends, as it always did.
+			return false;
+		}
+	};
 	/** The session, its file taken up the first time it is known. */
 	const session = (): string | undefined => {
 		const now = store.session();
@@ -334,26 +370,30 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		held.clear();
 		again.clear();
 		taken = undefined;
+		let dropped = false;
 		try {
-			for (const kept of store.load(now)) held.set(kept.kind, kept);
+			for (const kept of store.load(now)) {
+				// One only a closing question raised is taken up by nothing.
+				if (onlyClosingAsked(kept)) dropped = true;
+				else held.set(kept.kind, kept);
+			}
 			taken = store.taken(now);
 		} catch {
 			// Unread, nothing is known to stand: what is said from here is.
 		}
 		heldFor = now;
+		if (dropped) {
+			// A reload holds what the copy before it said: that ends too,
+			// and the file says so, or a later start would read it again.
+			wants.settle("question");
+			write(now);
+		}
 		return now;
 	};
 	/** Write what is held. Whether it was written. */
 	const save = (): boolean => {
 		const now = session();
-		if (now === undefined) return false;
-		try {
-			store.save(now, [...held.values()], taken);
-			return true;
-		} catch {
-			// Unwritten, it stands until this process ends, as it always did.
-			return false;
-		}
+		return now !== undefined && write(now);
 	};
 	const keep = (
 		kind: WantKind,
