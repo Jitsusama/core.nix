@@ -218,6 +218,28 @@ function unpacks(to, more) {
     to.steps[to.steps.length - 1].rest = true;
 }
 
+// `more` letters come out of the bag while it sits holding one out, which
+// it keeps doing: somebody waiting is the one thing that's never long off
+// the ledge, so it doesn't put that letter down to bring another. They
+// leave the bag's mouth as they do when it lays them out, two pixels a
+// drawing, and slide under the pile's outer edge by themselves, the one
+// time a letter moves with no nose on it or on the flap. The pile may not
+// have closed up yet (clears()), so they go under it where it lies.
+function slips(to, more) {
+    if (more <= 0) {
+        return;
+    }
+    const lain = to.now.lie;
+    const first = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
+    const places = Array.from({ length: more }, (_, under) => first + under * Letters.FAN);
+    const out = stows(places).slice(0, -1).reverse().concat([places]);
+    out.forEach((lie, at) => {
+        Mail.show(to, Mail.HELD.slides, "slips",
+            { lie: lain.concat(lie), shut: at === out.length - 1 ? null : Letters.LIP });
+    });
+    to.steps[to.steps.length - 1].rest = true;
+}
+
 // The ledge brought to `letters` on it, one held out where somebody is
 // `waited` on: what he's dealt with gone at once, the one in the puppy's
 // jaws first where nobody waits any more and then the pile's top; the
@@ -226,15 +248,22 @@ function unpacks(to, more) {
 // from the bag by itself, to hold out or to lay and nudge under the pile,
 // and the rest are laid out of the bag in one go, so no coming is a
 // ceremony for every letter; and where he has seen them all laid
-// already, at her last seat, none is.
+// already, at her last seat, none is. Holding one out already, it keeps
+// holding it, and the new ones come out of the bag by themselves
+// (slips()).
 function tends(to, letters, waited) {
     const { now } = to;
     clears(to, letters, waited);
     const more = letters - Mail.count(now);
-    const singly = more > 0 && (waited || now.seen < more) ? 1 : 0;
+    const holds = waited && now.held !== null;
+    const singly = more > 0 && !holds && (waited || now.seen < more) ? 1 : 0;
     // Said before the drawing it may stop at, as loads() says its own.
     now.seen = 0;
-    unpacks(to, more - singly);
+    if (holds) {
+        slips(to, more);
+    } else {
+        unpacks(to, more - singly);
+    }
     if (singly > 0) {
         Mail.takes(to);
         if (!waited) {
@@ -249,8 +278,8 @@ function tends(to, letters, waited) {
 
 // What he's dealt with goes from a ledge that's to hold `letters`, and
 // the letter in the puppy's jaws is laid where nobody is `waited` on any
-// more, or where it's no longer the last. The pile closes up once its
-// jaws are free, and not before: it holds the letter out until then.
+// more. The pile closes up once its jaws are free, and not before: it
+// holds the letter out until then.
 function clears(to, letters, waited) {
     const { now } = to;
     let fewer = Mail.count(now) - letters;
@@ -261,7 +290,7 @@ function clears(to, letters, waited) {
     if (fewer > 0) {
         now.lie = now.lie.slice(fewer);
     }
-    if (now.held !== null && !(waited && Mail.count(now) === letters)) {
+    if (now.held !== null && !waited) {
         Mail.lays(to);
     }
     if (now.held === null && now.lie.length > 0) {

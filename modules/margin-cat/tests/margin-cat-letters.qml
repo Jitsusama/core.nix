@@ -307,8 +307,9 @@ QtObject {
     function bar(expect) {
         const away = want(0, false, { laid: false, leaves: -1 });
         const round = [want(2, false), want(3, false), want(3, true), away, want(3, true),
-            want(2, false), want(1, false), want(4, false), want(4, true), want(2, true), away,
-            want(4, false, { enters: -1 }), want(1, true), want(1, false), want(0, false)];
+            want(2, false), want(1, false), want(4, false), want(4, true), want(2, true),
+            want(3, true), away, want(4, false, { enters: -1 }), want(1, true), want(1, false),
+            want(0, false)];
         const square = [Mail.DRAWN.fronts, Mail.DRAWN.offers];
         const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.bagNoses[2]];
         const broken = [];
@@ -341,7 +342,8 @@ QtObject {
                     const slid = now.lie.map((out, at) => Math.abs(out - was.lie[at]));
                     if (slid.some(by => by > 2))
                         broken.push(`${told}: a letter slides ${slid}`);
-                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose))
+                    // But out of the bag as he holds one out (waits()).
+                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose) && !now.offers)
                         broken.push(`${told}: a letter moves with no nose on it or on the flap`);
                 }
                 // From the pile to his jaws or back, it's where it was.
@@ -408,6 +410,15 @@ QtObject {
         expect("coming to somebody waiting, he lays two out and holds the last, with no ceremony",
             [beats(straight), straight.done.lie, straight.done.offers],
             [["comes", "unloads", "unpacks", "takes", "sits", "offers"], [14, 19], true]);
+        const joined = plan(waiting.done, 4, true);
+        const slipping = drawn(joined);
+        expect("one more as he holds one out: he keeps holding it, and it slides out to the pile",
+            [beats(joined), slipping.every(on => on.stands.offers && on.stands.held.over
+                && on.stands.puppy.set === "offering"), slipping[0].stands.lie,
+                slipping.slice(0, -1).every(on => on.stands.shut === Letters.LIP), joined.done.lie,
+                joined.done.shut, joined.steps[joined.steps.length - 1].rest,
+                plan(plan(waiting.done, 2, true).done, 3, true).done.lie],
+            [["slips"], true, [14, 19, 48], true, [14, 19, 24], null, true, [19, 24]]);
         // At ease he's never still for long, and never busy (ruling 3).
         const idle = (from, roll) => posed(drawn(Posts.idles(from, roll, pace)));
         expect("sat, he wags or pricks his ears now and then; holding a letter out, he wags",

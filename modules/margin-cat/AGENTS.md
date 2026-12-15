@@ -1225,7 +1225,11 @@ it sat square to him only while somebody waited, which he saw as a stare
 (2026-12-15, below). Now it sits at ease by its mail, wagging or pricking
 its ears every few seconds, and while somebody waits on his answer to a
 letter it sits up holding that letter out in its jaws, the pile's
-outermost, until he answers or sends it off. The pile lies on the side of
+outermost, until he answers or sends it off. It never puts that letter
+down to bring another: one that comes meanwhile leaves the bag's mouth by
+itself and slides under the pile's outer edge, two pixels a drawing, the
+one time a letter moves with no nose on it, since somebody waiting is the
+one thing that's never long off the ledge. The pile lies on the side of
 her whose end of her window's top is nearer, so the puppy's way to it is
 short, on the other where only that side has room for pile, bag and puppy,
 and with something on it it keeps its side. Where the corner's things cut
@@ -1269,6 +1273,8 @@ since that file hears his keys for her play. Super+O is not the cat's.
   no end of her top"
 - Held by `margin-cat-letters.qml`: "on a top too short for the puppy the letters lie, and
   none is held out unseen"
+- Held by `margin-cat-letters.qml`: "one more as he holds one out: he keeps holding it, and
+  it slides out to the pile"
 - Held by `margin-cat.qml`: "its room ends before the corner: a seat that would reach it is
   just short"
 - Held by `margin-cat.qml`: "across the top's middle it only walks, with nothing there to hop"
@@ -1364,7 +1370,8 @@ pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
 pixels from one frame to the next, its trot's drawing turning every three
 or four frames, and a letter moves only in its jaws, by its nose, or as its nose
-holds the bag's flap up. Further off than that it goes at her
+holds the bag's flap up, but for one that comes out of the bag while it
+holds another out. Further off than that it goes at her
 chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
 in is over five seconds on his laptop's top, or six across his monitor's.
 Known wrong, 2026-12-15: at those two paces its trot's drawings skate,
@@ -1460,6 +1467,11 @@ Whether the trot looks right now, his eye says on his own screen.
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
   crosses; it goes and comes by the ends of her tops, behind the one read its way is
   given through (`MarginCatPosts.js`'s `way`).
+- Owed since 2026-12-15: known wrong, a change of window takes what's for him off the
+  ledge for about ten seconds, the letter held out included, while it packs, goes out,
+  comes in and lays out again. Next: where her seat only moves along the same top it walks
+  along it with its bag on, with no way out and in; and with somebody waiting it comes in
+  with that letter in its jaws already.
 - Owed since 2026-12-15: the sit it holds a letter out in and that sit's wag, which are
   the theme's to draw; the drawing it turns through with a letter stands in for both,
   and `MarginCatMail.js`'s `AWAITED` says so.
@@ -1604,9 +1616,9 @@ the corner, she's still shoved clear, grabs or falls as before.
   up look right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
-  puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she
-  goes, with things of his own to do while he waits. The letters' half of it is under
-  Letters Beside the Kitty, the Puppy for What Waits.
+  puppy now trots in wearing his mailbag, sets it down, and packs it and follows her when
+  she goes, which The Puppy Brings the Letters, and Her Play Stays holds. What's left is
+  things of his own to do while he waits beyond a wag and pricked ears.
 - Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 [design]: ../../docs/design.md

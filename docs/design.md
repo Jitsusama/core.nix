@@ -3928,9 +3928,14 @@ What each studio round settled, newest first, with the reason.
   ground to cover. A count come all at once would be half a minute of
   ceremony before he could read it, so all but the last slide out of the
   bag together and only the last is carried and nudged: once the puppy
-  is in, a laying stays under seven seconds. The letter held out is the pile's outermost, the
-  one nearest the puppy, so it never reaches over the pile, and while it
-  holds one the pile closes up only once its jaws are free. Following
+  is in, a laying stays under seven seconds. The letter held out is the
+  pile's outermost, the one nearest the puppy, so it never reaches over
+  the pile, and while it holds one the pile closes up only once its jaws
+  are free. It never puts that letter down to bring another, since
+  somebody waiting is the one thing that must never be long off the
+  ledge: a letter that comes meanwhile slides out of the bag's mouth and
+  under the pile by itself, the one time a letter moves with no nose on
+  it. Following
   her, it waits with the bag on until she's off its top, since a puppy
   that passed her would lead and not follow, goes by the end on the side
   she left by and comes by the end she came from, so its way reads as
@@ -3948,8 +3953,13 @@ What each studio round settled, newest first, with the reason.
   short their clear line is no end of it, so the pile lies on her other
   side and the puppy never comes from behind that line; and on a top too
   short for the puppy the letter somebody waits on stays on the pile,
-  since held out past the top's end he wouldn't see it. Its idles
-  are a wag and pricked ears for now; more are to be drawn.
+  since held out past the top's end he wouldn't see it. Known wrong: a
+  change of window takes what's for him off the ledge for about ten
+  seconds, the letter held out included, while the puppy packs, goes out,
+  comes in and lays out again; next, where her seat only moves along the
+  same top it walks along it with its bag on, and with somebody waiting
+  it comes in with that letter in its jaws already. Its idles are a wag
+  and pricked ears for now; more are to be drawn.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
