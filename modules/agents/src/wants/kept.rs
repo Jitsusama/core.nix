@@ -17,6 +17,12 @@
 //! without it. Only what a record serves is kept, so no line the
 //! daemon holds back and no secret's ask is in the file.
 //!
+//! His answer is held in this daemon's memory alone, never in the
+//! file: a program he runs may write there, and an answer read from
+//! it would be handed to a session as his with no press of his. So a
+//! daemon started again holds each ask and no answer, and one he had
+//! answered whose session is still unheard is his to answer again.
+//!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
 //! table, and each row of it has a case.
@@ -232,8 +238,6 @@ impl Kept {
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
-                    "answer": one.answer,
-                    "taken": one.taken,
                 })
             })
             .collect();
@@ -563,8 +567,8 @@ impl Kept {
 }
 
 /// One entry of the file as an ask kept, or none where it says no
-/// address or no record. An answer handed before the daemon stopped
-/// is handed again, nothing here knowing whether the node took it.
+/// address or no record. It is read with no answer of his, whatever
+/// the entry says of one: the file is no word of what he pressed.
 fn entry(said: &Value) -> Option<Stood> {
     let address = said["address"].as_str().filter(|one| !one.is_empty())?;
     let record = said["record"].as_object()?;
@@ -573,8 +577,8 @@ fn entry(said: &Value) -> Option<Stood> {
         record: Value::Object(record.clone()),
         unheard: said["unheard"] == true,
         back_at: said["backAt"].as_i64(),
-        answer: said["answer"].as_object().cloned().map(Value::Object),
-        taken: said["taken"] == true,
+        answer: None,
+        taken: false,
         tried_at: None,
         missed: false,
     })
