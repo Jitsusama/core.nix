@@ -250,6 +250,24 @@ fn an_ask_with_letters_a_terminal_may_join_is_cut_by_the_squares_it_is_written_i
     assert_eq!(said, row, "an ask that ends in a family, in 74 columns");
 }
 
+/// The words before a cut are counted so too: counted as a
+/// terminal may join them, an ask that opens on a family kept a
+/// word more than had room, or shortened the word after it into
+/// four squares more than stood empty, and the key was given up.
+#[test]
+fn the_words_an_ask_keeps_are_counted_by_the_squares_they_are_written_in() {
+    let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+    let key = "i types to the cell";
+    let asks = format!("{family} aaaa bbbb cccc dddd eeee");
+    let row = format!("{family} aaaa bbbb cccc\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(45, &asks));
+    assert_eq!(said, row, "whole words after a family, in 45 columns");
+    let asks = format!("{family} a-word-of-forty-squares-that-has-no-room dddd");
+    let row = format!("{family} a-word-of\u{2026}as-no-room\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(50, &asks));
+    assert_eq!(said, row, "a long word after a family, in 50 columns");
+}
+
 /// Any note is measured so: one of two parts whose first holds
 /// such letters gives up its second where the two have no room
 /// as written, and the second was said with its end cut off.
