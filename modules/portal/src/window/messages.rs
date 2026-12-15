@@ -189,6 +189,15 @@ impl<Out: Write> Window<Out> {
         self.modes.drawn(Instant::now());
     }
 
+    /// Hears that his terminal took the frame last drawn, or how
+    /// writing it failed: what that frame drew is before him from
+    /// now, a selection the screen ended among it (modes/selecting/
+    /// went.rs).
+    pub(super) fn took(&mut self, wrote: io::Result<()>) -> io::Result<()> {
+        self.modes.took(Instant::now());
+        wrote
+    }
+
     /// Shows what the window told him as a page in the place of the
     /// cell shown, or of the record over it, or forgets it all
     /// where that is what `:messages clear` asked. A count before

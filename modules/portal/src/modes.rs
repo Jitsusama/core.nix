@@ -608,6 +608,8 @@ pub struct Modes {
     /// The note a frame last drew, and when a frame first drew it:
     /// none while the line says none.
     read: Option<(Vec<String>, Instant)>,
+    /// A selection the screen ended that he hasn't seen go yet.
+    went: Option<selecting::Went>,
     /// Whether the note says how many need him, and so is old once
     /// what the line would say in its place changes.
     counts: bool,
@@ -702,6 +704,7 @@ impl Default for Modes {
             mode: Mode::Cell,
             note: None,
             read: None,
+            went: None,
             counts: false,
             held: Vec::new(),
             gave: None,
@@ -1233,15 +1236,6 @@ impl Modes {
         sent
     }
 
-    /// Hears that a frame was drawn with the note as it stands now:
-    /// one the frame before didn't show is first read from `now`.
-    pub fn drawn(&mut self, now: Instant) {
-        let same = |(drawn, _): &(Vec<String>, Instant)| self.note.as_ref() == Some(drawn);
-        if !self.read.as_ref().is_some_and(same) {
-            self.read = self.note.clone().map(|note| (note, now));
-        }
-    }
-
     /// Normal's six keys of a search: `/` and `?` begin one to be
     /// typed, on from the cursor or back, `n` and `N` go on with the
     /// last, the way it was sought or the other, and `*` and `#` seek
@@ -1403,7 +1397,9 @@ impl Modes {
     }
 
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
-        let unseen = self.lets_the_note_go(now);
+        if self.spent_on_what_went(key, now) {
+            return vec![];
+        }
         self.counts = false;
         // A key ends the leader's wait and the naming of its verbs,
         // but for the leader itself, held or pressed again.
@@ -1450,8 +1446,7 @@ impl Modes {
             // His editor's key that draws its window again, whole.
             (None, KeyCode::Char('l')) if controlled(key) => redrawn::again(self.selects.is_some()),
             // Every key of Vim's that begins typing on a line types here
-            // (`types`), but one pressed for a selection not seen to go.
-            _ if unseen && self.types(first, key) => self.spent_on_what_went(),
+            // (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
