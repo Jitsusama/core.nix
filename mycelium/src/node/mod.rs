@@ -7128,6 +7128,8 @@ struct Shared<S> {
     biddings: Arc<bidding::Biddings>,
     /// What the person arranged with each author, kept across restarts.
     arrangements: Arc<arrangements::Arrangements>,
+    /// The sessions a link let go, as its last look listed them.
+    let_gone: Arc<ended::gone::LetGone>,
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
@@ -7629,6 +7631,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             wanted,
             hyphae,
             ends,
+            gone,
         ] = HOLDS.map(str::to_owned);
         BTreeMap::from([
             (
@@ -7689,6 +7692,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (wanted, Vec::new()),
             (hyphae, hyphae::LIVE.to_vec()),
             (ends, ended::every::LIVE.to_vec()),
+            (gone, ended::gone::LIVE.to_vec()),
         ])
         .into_iter()
         .chain(served)
@@ -7779,6 +7783,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             tie::KIND => return Some(self.tie_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
+            ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
@@ -7840,6 +7845,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND | ended::every::KIND => Some(self.said.ended.subscribe()),
+            // The gone move as a look at what the store let go finds.
+            ended::gone::KIND => Some(self.let_gone.told()),
             // A receptor's record changes with its file, with the table's
             // reading, and with what cells want of its source.
             receptor::KIND => Some(self.said.served.subscribe()),
@@ -10615,6 +10622,7 @@ impl<S: Store> Shared<S> {
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
             arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
+            let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
@@ -12279,15 +12287,16 @@ impl<S: Store> Shared<S> {
     /// ([`ended::lost::Telling::stood_on`]). A lane held elsewhere
     /// is told only once the node of its machine was asked how its
     /// session stands, where a link reaches it
-    /// ([`Self::lanes_asked_there`]).
+    /// ([`Self::lanes_asked_there`]). What the store let go is read
+    /// once, and listed for the `gone` kind as it is ([`ended::gone`]).
     fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::lost;
         self.lost.stood_on(sessions, &self.machine, now);
-        let gone = self.store.gone();
-        let gone: Vec<Session> = gone
-            .iter()
-            .filter_map(|one| mesh::session(one, &self.machine))
+        let let_go = self.store.gone_when();
+        let gone: Vec<Session> = (let_go.iter())
+            .filter_map(|one| mesh::session(&one.presence, &self.machine))
             .collect();
+        self.let_gone.look(let_go, sessions);
         let Ok(away) = self.carried_away() else {
             self.lost.known_gone(&gone);
             // Which session a hold ran isn't taken in while the

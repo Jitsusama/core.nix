@@ -12,7 +12,7 @@ use super::{
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 25] = [
+pub const HOLDS: [&str; 26] = [
     "session",
     "machine",
     "message",
@@ -38,4 +38,5 @@ pub const HOLDS: [&str; 25] = [
     sensing::KIND,
     hyphae::KIND,
     ended::every::KIND,
+    ended::gone::KIND,
 ];
