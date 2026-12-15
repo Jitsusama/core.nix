@@ -339,6 +339,13 @@ ShellRoot {
         Expect.same("nothing heard of his keys reads as keys in use since before the press",
             [6400, 6600].map(now => Ostioles.touchedSince({ inUse: false, came: 0, went: 0 },
                 5000, now)), [false, true]);
+        Expect.same("a raise's line says the word of his keys it went by, beside its press",
+            [{ inUse: false, came: 4000, went: 4500 }, { inUse: true, came: 5800, went: 4500 },
+                { inUse: false, came: 0, went: 0 }]
+                .map(touch => Ostioles.touchSaid(touch, 5000, 9000)),
+            ["his keys still since 500 ms before the press",
+                "his keys in use since 800 ms after the press",
+                "nothing heard of his keys, 4000 ms after the press"]);
         Expect.same("a stretch of use is told by when it began, and ended a second before said",
             [Ostioles.touched({ inUse: false, came: 1, went: 2 }, true, 7000),
                 Ostioles.touched({ inUse: true, came: 7000, went: 2 }, false, 9000)],
