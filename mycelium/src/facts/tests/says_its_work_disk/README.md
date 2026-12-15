@@ -13,3 +13,10 @@ module of it:
   answer is none said and nothing out. A disk that doesn't answer
   is stood in for by a way to open the data home that waits, since
   no folder a test can lay holds a read.
+- `paced.rs`: how often the log is told that a read of a disk wasn't
+  done in time. A read of a folder that isn't done in time sooner
+  than ten minutes after one told is untold, and so is its end; at
+  ten minutes the next is told with how many went untold between,
+  its end told too, and both are counted anew from that line; and
+  each folder's lines are held apart from another's. The time each
+  read is asked at is made by its case, so none waits.
