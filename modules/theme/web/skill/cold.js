@@ -154,7 +154,7 @@
   // Each as a file the browser saves, a blank line between the whole
   // page's blocks so a reader sees where one ends.
   const steps = location.pathname.split("/").filter((step) => step !== "");
-  const last = steps.filter((step) => !step.startsWith("index.")).at(-1) ?? "home";
+  const last = steps.filter((step) => !step.startsWith("index.")).pop() ?? "home";
   const [stem] = last.split(".");
   const here = stem.replace(/[^\w-]+/gu, "-");
   const saved = [];
