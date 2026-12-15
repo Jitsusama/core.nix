@@ -47,7 +47,9 @@ it("opens a device in place to its controls, its facts and its entry on the netw
   holds(html, 'class="node place thermostat heating open deepest"');
   holds(html, "<dt>Humidity</dt><dd>47\u00a0%</dd>");
   holds(html, "<dt>Kitchen</dt><dd>22.4\u00a0\u00b0C, someone there</dd>");
-  holds(html, '<dt>Read</dt><dd>from the thermostat itself, <span class="age"');
+  // When it was read its row says, once.
+  holds(html, "<dt>Read</dt><dd>from the thermostat itself</dd>");
+  holds(html, 'class="node control"');
   holds(html, 'href="../network/#device=hall" data-way="n"');
 });
 
@@ -61,6 +63,20 @@ it("opens a control to its values, each with the line that sets it shown and car
   const standing = STANDING.exec(html)?.[0] ?? "";
   assert.ok(!standing.includes("data-line"), "the mode it's in sets nothing");
   holds(html, 'role="img" aria-label="where it stands"');
+});
+
+it("says where a control stands once: on its own line shut, by the value marked open", () => {
+  const standing = '<span class="says"><span translate="no">22.0\u00a0\u00b0C</span></span>';
+  holds(drawn([HALL]), standing);
+  const html = drawn([HALL, `${HALL} heat`]);
+  assert.ok(!html.includes(standing), "the open set point said where it stands twice");
+  holds(html, '<span class="what"><span translate="no">22.0\u00a0\u00b0C</span></span>');
+});
+
+it("counts a TV's apps once, on its Apps control", () => {
+  const html = drawn([LIVING]);
+  assert.equal(count(html, "3 it has"), 1);
+  assert.ok(!html.includes("<dt>Apps</dt>"));
 });
 
 it("carries a line with quotes in it whole, made safe in its attribute", () => {

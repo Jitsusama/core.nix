@@ -100,6 +100,7 @@ later.
 | -, left arrow  | Step out: shut what is open deepest                     |
 | /              | Find a device by name, address or maker                 |
 | Escape         | Step out, or let go of what was found                   |
+| c              | Open a thermostat's or TV's controls on the home page   |
 | m              | Open a machine on the mycelium map                      |
 | o              | Open the modem's own page                               |
 | ? or F1        | List every key                                          |
