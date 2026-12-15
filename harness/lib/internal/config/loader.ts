@@ -272,12 +272,13 @@ function errorMessage(error: unknown): string {
 
 /**
  * What a config that isn't JSON is told where its parser names no
- * place: who finds it and how, since the parser's own words, which
- * would show it, quote the file. It names the person, as the words
- * are read by a model too, which would run the reader itself.
+ * place: who finds it, and why not another, since a reader's own
+ * words, which would show it, quote the file. It says the finding
+ * is the person's, as the words are read by a model too, which
+ * would run the reader itself.
  */
 const NO_PLACE =
-	", at a place its parser doesn't name; the person finds it with a JSON reader, whose own words quote the file";
+	", at a place its parser doesn't name; a JSON reader's words would quote the file, so finding it is for the person to do";
 
 /**
  * What V8's parser says, whole, of a file that ends where a value
