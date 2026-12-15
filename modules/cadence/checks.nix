@@ -26,6 +26,8 @@ let
     "${../spend-watch/src/config.rs}"
     "${../spend-watch/src/daemon.rs}"
     "${./src/main.rs}"
+    "${./src/hour/measures/listed.rs}"
+    "${../spend-watch/src/rent_kept.rs}"
   ];
   runs = import ../home-manager/timed.nix { inherit lib; };
   # cadence's options, read from its module evaluated alone, since a
@@ -1021,7 +1023,9 @@ onLinux {
   # cadence's budget measures match spend-watch's findings by keys copied
   # from it, and its budget alarm reads budgets.json by spend-watch's field
   # names, so one renamed there would read as no budget unbilled, missed or
-  # near its allowance rather than as an error: reads-the-keys.sh finds
+  # near its allowance rather than as an error, and its measure of the
+  # machines' list reads rent's keys, so one renamed would read as no rent
+  # kept: reads-the-keys.sh finds
   # each copy on both sides. It passes only by finding each line, so one
   # whose parser broke would pass while proving nothing:
   # reads-the-keys-catches.sh runs it on the files as they are, then on

@@ -163,6 +163,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::wifi::video(None, &TimeZone::UTC),
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),
         measures::unresolved::unresolved(None, None, NOW, "OWNER"),
+        measures::listed::listed(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
         world_here(),
         heavy_runs(),
