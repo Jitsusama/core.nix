@@ -577,7 +577,10 @@ pub fn heard(state: &State, head: &str, test: &str, came: Came) {
         // Before the head's round ends nothing tells whether the next
         // compares with it; the round's end mends by what was heard.
         // A head let go is mended of what was kept as unheard there.
+        // Only a pass mends: of a failure main keeps out, the list at
+        // the next head whose round passes is asked.
         match kept.waits.iter().find(|wait| wait.head == head) {
+            _ if came != Came::Passed => {}
             Some(wait) if wait.chain => kept.forget(head, &|broken| broken == test),
             Some(_) => {}
             None => kept.broken.retain(|broken| {

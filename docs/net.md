@@ -1162,7 +1162,9 @@ it is kept as broken until it passes or runs in a round that does, as is a
 test no builder took in a round that failed, which the next round doesn't
 run again. A round that fails with a folder's gate unpassed keeps its base,
 so the next head is compared with that base and builds its tests: what
-passed at the failed head mends no break and frees no later head.
+passed at the failed head mends no break and frees no later head. Only a
+pass mends: a test that fails twice where main's list keeps it out leaves a
+break standing until a round passes at a head whose own list names the test.
 
 A net that finds no file, as the first build that keeps one does, or one it
 can't read, which is said, begins from the runs behind rounds the settler
