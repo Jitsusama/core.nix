@@ -69,7 +69,7 @@ EOF
 waited() {
 	local waits
 	waits=$(wc -l <"$WORK/sleeps")
-	((waits == $1)) || fail "$2: it waited $waits times five seconds, not $1"
+	((waits == $1)) || fail "$2: it waited $waits times, not $1"
 }
 
 # An arrival under way is waited for past the bound the run was
@@ -88,13 +88,16 @@ said=$(grep -c "waits for skiff" "$WORK/out")
 ((said == 1)) || fail "$case: it said it waits $said times, not once"
 
 # One that never ends is waited for an hour from its asking and no
-# longer: the run stops at 1 there, says it is still arriving, and
-# keeps its scratch as one that may be needed, all of it.
+# longer, looked for each second for two minutes and each five
+# seconds after: the run stops at 1 there, says it is still arriving,
+# and keeps its scratch as one that may be needed, all of it.
 case="an arrival under way for the hour"
 slow
 run --only skiff --within 10
 ends 1 "$case"
-waited 720 "$case"
+waited 816 "$case"
+ones=$(grep -cx 1 "$WORK/sleeps") || ones=0
+((ones == 120)) || fail "$case: it waited a second $ones times, not for two minutes"
 says "STOPS: skiff is still arriving on osprey after" "$case"
 says "s: $under 2" "$case"
 closes "; the list has it on kestrel" "$case"
@@ -111,7 +114,7 @@ case="an arrival under way and a bound past the hour"
 slow
 run --only skiff --within 3610
 ends 1 "$case"
-waited 722 "$case"
+waited 818 "$case"
 if grep -qF "waits for skiff" "$WORK/out"; then
 	fail "$case: it said it waits an hour, under a bound that is longer"
 fi
@@ -138,7 +141,7 @@ ended=0
 bash "$empties" --from kestrel --to osprey --state "$WORK/state" --only skiff --within 10 \
 	>"$WORK/out" 2>"$WORK/err" || ended=$?
 ends 1 "$case"
-waited 2 "$case"
+waited 10 "$case"
 says "STOPS: skiff isn't read on osprey alone after" "$case"
 
 # A session that stands where it went, its file still the one its
