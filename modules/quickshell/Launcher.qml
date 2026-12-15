@@ -2721,15 +2721,14 @@ Scope {
     // the terminal asks again for its figures; another's reading never
     // holds it up. A row is the provider's when it's live from it, as
     // Machine's are, or is the collection it opens, as Wi-Fi is for its
-    // networks.
+    // networks. A row whose side waits for its first figure is still
+    // being read too (Showing.js's stillRead).
     function seenByTerminal(trail, listed, namesOnly) {
         if (!namesOnly) {
             terminalSees = { walked: trail, listed: listed };
             terminalSeeing.restart();
         }
-        const seen = trail.concat(listed);
-        return sources.some(source => source.stillReading === true
-            && seen.some(one => one?.live === source || one?.from === source));
+        return Showing.stillRead(sources, trail.concat(listed));
     }
 
     // What typing `letters` at the top finds, for `launcher find` in a

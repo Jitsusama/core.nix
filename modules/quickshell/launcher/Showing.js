@@ -436,6 +436,19 @@ function awaited(sources, letters) {
             || source.settings?.name || ""))));
 }
 
+// Whether what a terminal's show walked and listed, `seen`, is still being
+// read, so the terminal asks again for its figures: a provider of a row
+// among them says it is still reading (`stillReading`), the row being the
+// provider's when it's live from it or is the collection it opens; or a
+// row's side waits for its first figure of a watch (`sideWaits`,
+// FirstRead.js) and shows the figure of the watch before, which one ask
+// would take for the figure read.
+function stillRead(sources, seen) {
+    return seen.some(one => one?.sideWaits === true)
+        || sources.some(source => source.stillReading === true
+            && seen.some(one => one?.live === source || one?.from === source));
+}
+
 // Styled text's words, its tags taken away and its entities read.
 function unstyled(text) {
     return text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
