@@ -20,7 +20,7 @@ What `../facts.rs` keeps apart from itself for its length:
 - `known_here.rs`: a machine's state, whom it is held for and its
   accelerators, each read as the nearest this build can act on where
   it is said in a word this build doesn't know, one past reading or
-  one in another shape.
+  one in another shape; and how such a word is shown to the log.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `talked.rs`: how much a machine's cells talked, as another
