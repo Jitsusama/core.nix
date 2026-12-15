@@ -623,13 +623,7 @@ in
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1
       ''
-      # A window left where it opened, told to the journal with reports
-      # off: one that came too late, one after his keys moved.
-      [
-        "Go To's window 63 left where it opened: it took"
-        "Go To's window 64 left where it opened: the focus moved"
-        "Go To's window 67 left where it opened: the focus moved"
-      ];
+      (import ./go-to-ends.nix).window;
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
   # else in a new ostiole on the cell, one parked here as its wake is taken
@@ -640,21 +634,6 @@ in
       # What the Ostiole's entry runs, asked to turn a window to a cell: it
       # ends as the cell's name says a window answered.
       ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
-      # An end of each kind, as the journal is told it with reports off,
-      # each line whole.
-      moved = "the focus moved since the press";
-      wrote = [
-        "Go To raised the ostiole turned to TURNSHOWN, window 51"
-        "Go To asked nothing more of TURNSHOWN: an ostiole is still being asked to show it"
-        "Go To raised the ostiole already on LATELYSHOWN, window 50"
-        "Go To left the ostiole already on LATELYSHOWN where it is, window 50: ${moved}"
-        "Go To opened an ostiole on NAPMOVED, held here, left where it opened: ${moved}"
-        "Go To left the viewer of SEENREFUSED where it is, window 62: ${moved}"
-        "Go To opened an ostiole on HOSTREFUSED, held here"
-        "Go To raised the ostiole opened on HOSTREFUSED, window 61"
-        "Go To opened an ostiole on AWAYNONE, on elsewhere"
-        "Go To left the ostiole opened on NAPLISTED where it is, window 62: ${moved}"
-      ];
     in
     goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
@@ -675,7 +654,7 @@ in
       echo "700 LATELYSHOWN" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
       export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
-    '' wrote;
+    '' (import ./go-to-ends.nix).ostiole;
 
   # The ostiole his Reopen Them All ends in is one the one address lists,
   # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),
