@@ -10,6 +10,7 @@
   noFonts,
   pkgs,
   self,
+  shellFolderLint,
   ...
 }:
 let
@@ -88,6 +89,7 @@ in
         ${copied [ "launcher/Mycelium.js" ]}
         export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
         export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+        ${shellFolderLint}
         QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml lenders-on.qml
         touch $out
       '';

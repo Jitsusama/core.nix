@@ -29,7 +29,11 @@ QtObject {
         const heard = Mycelium.lenders();
         Expect.expect("the launcher has places on, and Agents hears some of them",
             on.length > 0 && heard.length > 0, `${on.length} on, ${heard.length} heard`);
-        Expect.same("each collection Agents hears is a place on by that name",
+        // Either a collection named in Mycelium.js's OURS or OURS_BY is named other than
+        // its provider under jitsusama.quickshell.launcher.providers, or the check's
+        // machine (checks/turned-on.nix) lacks the module that turns that provider on.
+        Expect.same("each collection launcher/Mycelium.js has Agents hear is a place on, by"
+            + " the name its provider is turned on under; these are none",
             heard.filter(name => !on.includes(name)), []);
     }
 }

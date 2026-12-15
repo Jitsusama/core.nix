@@ -176,12 +176,13 @@ function came(none, lends) {
 // Of the rows served no act that hold only what Agents lists under them,
 // `bare` by place and then key, each saying whether it was made a `line`:
 // those whose making no longer says what is under them, `nothing`
-// answering of one whether nothing is now. Each place with any, beside
-// their keys.
+// answering of one, its place and its key whether nothing is now, or null
+// where its place serves it no more, which is named with them to be
+// forgotten. Each place with any, beside their keys.
 function turned(bare, nothing) {
     return Object.keys(bare)
-        .map(place => [place, Object.keys(bare[place])
-            .filter(key => nothing(bare[place][key]) !== bare[place][key].line)])
+        .map(place => [place, Object.keys(bare[place]).filter(
+            key => nothing(bare[place][key], place, key) !== bare[place][key].line)])
         .filter(one => one[1].length > 0);
 }
 

@@ -197,14 +197,15 @@ Provider {
     }
     // What a closed orchestrator holds beyond its act: its talks, as Talk's field lists
     // them on a cell's page, each read whole in its drawer, so what he said to one and
-    // what it answered is read without reopening it (B3QV1X, 3eb1d1e1). Null for any
-    // other row, which holds what the daemon serves it.
+    // what it answered is read without reopening it (B3QV1X, 3eb1d1e1), and whether it
+    // has none, which one served no act is a line by. Null for any other row, which
+    // holds what the daemon serves it.
     function placeUnder(row) {
         const closed = row?.held?.closed;
         if (!closed)
             return null;
         const said = talking(closed.address, row.name ?? "");
-        return acts => acts.concat(said.rows());
+        return { rows: acts => acts.concat(said.rows()), none: () => !said.any() };
     }
     function placeClosed(ready, key, one, row) {
         const closed = row?.held?.closed;
@@ -1404,6 +1405,8 @@ Provider {
         });
         return {
             talks: () => served().map(spoken),
+            // Whether there is any, said without wording or making one.
+            any: () => served().length > 0,
             // Each talk shown as a row, in the order they're shown.
             rows: () => served().map(row),
             // The talk `at` in those shown as the row selected while it's picked under the

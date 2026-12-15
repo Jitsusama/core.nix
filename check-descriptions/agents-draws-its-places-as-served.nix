@@ -23,7 +23,8 @@
   is kept and the unread row's only with the mark, each read as Agents hears its place, while a
   row made apart from the list says the mark as served; a closed orchestrator served no act
   and its drawer in the row, with no talk under it, keeps the drawer and is a line, made
-  again, it alone, as a talk comes under it, stepping into its talks, and as its last goes;
+  again, it alone, as a talk comes under it, stepping into its talks, and as its last goes,
+  read again inside the letting go or not, and forgotten once its place serves it no more;
   and a lift of his stop the daemon
   refuses is taken back on its row with the daemon's own line as why, or the launcher's where
   the daemon gives none; and a row made a line while the launcher's collection held no row

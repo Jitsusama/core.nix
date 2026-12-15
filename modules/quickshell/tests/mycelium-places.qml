@@ -589,7 +589,8 @@ ShellRoot {
                 : ours.budget === "plan" ? root.budget : null;
         }
         lenderOf: name => name === "spend" ? theSpend : null
-        under: row => row.held?.closed ? acts => acts.concat(root.talks) : null
+        under: row => row.held?.closed ? { rows: acts => acts.concat(root.talks),
+                none: () => root.talks.length === 0 } : null
         leads: row => row.held?.act === root.reopensAll
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
@@ -668,6 +669,8 @@ ShellRoot {
             budgetCame();
         else if (waiting === "a closed orchestrator with nothing under it")
             mooredBare();
+        else if (waiting === "a closed orchestrator served no more")
+            mooredGone();
         else if (waiting === "a lift refused")
             liftRefused();
     }
@@ -1597,6 +1600,11 @@ ShellRoot {
             return;
         const beside = named(places.rowsOf("health"), "Budgets");
         const none = places.underMoved();
+        // The launcher reads a place's rows again as they're let go, inside that call, and
+        // the row made there is kept anew: forgotten after the call it was lost, and stood
+        // a step into nothing once its last talk went.
+        const read = () => places.rowsOf("health");
+        places.watched.health.placingsChanged.connect(read);
         root.talks = [theAgents.thing({ key: "talk:MOOR01:1", name: "Haul the nets in" })];
         const came = places.underMoved();
         const held = named(places.rowsOf("health"), "Moorings");
@@ -1609,10 +1617,26 @@ ShellRoot {
                 ["Haul the nets in"], true, 0]);
         root.talks = [];
         const went = places.underMoved();
+        places.watched.health.placingsChanged.disconnect(read);
         const left = named(places.rowsOf("health"), "Moorings");
         Expect.same("and is a line again once its last talk is gone",
             [went, left?.still, typeof left?.verbs === "function", places.underMoved()],
             [1, true, false, 0]);
+        linesBy.health.write(`${JSON.stringify({ changed: [], gone: [moorings.key] })}\n`);
+        linesBy.health.flush();
+        root.waiting = "a closed orchestrator served no more";
+    }
+
+    // One its place serves no more is forgotten as what is under rows next moves: kept, it
+    // was asked after at every talk moved for as long as the shell ran.
+    function mooredGone() {
+        if (named(places.rowsOf("health"), "Moorings"))
+            return;
+        const kept = Object.keys(places.bare.health ?? {});
+        Expect.same("a closed orchestrator its place serves no more is forgotten as what is"
+            + " under rows next moves, and lets nothing go",
+            [kept, places.underMoved(), Object.keys(places.bare.health ?? {})],
+            [[moorings.key], 0, []]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }
