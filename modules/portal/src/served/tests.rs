@@ -26,6 +26,12 @@ fn socket(state: &State) -> PathBuf {
     state.0.join("portal/windows").join(named)
 }
 
+/// How long a window is given to answer a show where a case
+/// holds its shows itself: far longer than any step is allowed,
+/// so one it holds is held until the case answers it or ends, on
+/// a builder however slow.
+const HELD: Duration = Duration::from_secs(600);
+
 /// A window served as [`Served::open`] serves one, that journals
 /// nowhere: a case run on a machine with a journal writes nothing
 /// a reader of it would take for a window's.

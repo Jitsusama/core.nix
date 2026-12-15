@@ -237,9 +237,9 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
             prose,
             long,
         ] {
-            let asked = json!({"id": 4, "ask": "show", "address": none});
+            let show = json!({"id": 4, "ask": "show", "address": none});
             let first = Pace::default();
-            let _ = refused(&again, &first, &asked, &asker, why_not, Instant::now());
+            let _ = refused(&again, &first, &show, &asker, why_not, Instant::now());
             let entry = next(&heard).unwrap_or_default();
             let said = format!("{by} no cell: refused, {why}\n");
             assert!(entry.contains(&said), "{name}: {said:?} unsaid: {entry:?}");
