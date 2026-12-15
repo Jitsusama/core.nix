@@ -39,10 +39,27 @@ fn at(minutes: i64) -> String {
 /// noon.
 fn said(lines: &[Pack]) -> Vec<Option<Would>> {
     let mut unbroken = Unbroken::default();
-    let minutes = 0..i64::try_from(lines.len()).unwrap_or(0);
-    (lines.iter().zip(minutes))
+    (lines.iter().zip(0_i64..))
         .map(|(pack, minute)| unbroken.take(Some(pack), &at(minute)))
         .collect()
+}
+
+/// What a watch says after a line holding `pack` read at each of
+/// `minutes` after noon, in their order.
+fn said_at(pack: &Pack, minutes: impl IntoIterator<Item = i64>) -> Vec<Option<Would>> {
+    let mut unbroken = Unbroken::default();
+    (minutes.into_iter())
+        .map(|minute| unbroken.take(Some(pack), &at(minute)))
+        .collect()
+}
+
+/// `machine` holding no session, with `taken` of its cores in hand.
+fn working(machine: &str, taken: f64) -> Pack {
+    let mut pack = fewer(machine, 0);
+    if let Some(emptiest) = pack.emptiest.as_mut() {
+        emptiest.cores_taken = taken;
+    }
+    pack
 }
 
 fn fewer(machine: &str, sessions: usize) -> Pack {
@@ -119,6 +136,80 @@ fn a_line_that_reads_sessions_wrongly_for_a_minute_stops_nothing() {
     );
 }
 
+// A machine that gains a session is no longer one to stop, and the
+// minutes it held none say nothing of how long it has held one.
+#[test]
+fn a_machine_that_gains_a_session_begins_the_count_again() {
+    let mut lines = vec![fewer("skiff", 0); 15];
+    lines.extend(vec![fewer("skiff", 1); 21]);
+    let said = said(&lines);
+    assert!(
+        said[..35].iter().all(Option::is_none),
+        "a machine that gained a session inside the count is said on the minutes before it"
+    );
+    assert_eq!(
+        said[35],
+        Some(would(Act::Empty, Some("skiff"), 15)),
+        "twenty minutes after it gained a session, it isn't said to be emptied from then"
+    );
+}
+
+// A machine with no session may still be at work: a run lent to it
+// takes its cores and is no session. One with a core or more in hand
+// is not one to stop, and the count waits until its work is done.
+#[test]
+fn a_machine_with_no_session_and_work_in_hand_isnt_said_to_stop() {
+    let at_work = vec![working("skiff", 32.0); 25];
+    assert!(
+        said(&at_work).iter().all(Option::is_none),
+        "a machine with 32 cores in hand and no session is said to stop"
+    );
+    let idle = vec![working("skiff", 0.9); 21];
+    assert_eq!(
+        said(&idle)[20],
+        Some(would(Act::Stop, Some("skiff"), 0)),
+        "a machine with under a core taken, as one that only keeps itself, is read as \
+         at work"
+    );
+    let mut lines = vec![fewer("skiff", 0); 10];
+    lines.push(working("skiff", 1.0));
+    lines.extend(vec![fewer("skiff", 0); 21]);
+    let said = said(&lines);
+    assert!(
+        said[..31].iter().all(Option::is_none),
+        "the count ran on through a minute the machine had a core in hand"
+    );
+    assert_eq!(
+        said[31],
+        Some(would(Act::Stop, Some("skiff"), 11)),
+        "twenty minutes after its work was done, it isn't said to stop from then"
+    );
+}
+
+// The count is of lines read, so minutes no line was read in are
+// minutes nobody saw the machine: two and a half minutes without a
+// line, more than one missed, begins it again.
+#[test]
+fn minutes_no_line_was_read_in_begin_the_count_again() {
+    let skiff = fewer("skiff", 0);
+    let missed_one = said_at(&skiff, (0..=10).chain(12..=20));
+    assert_eq!(
+        missed_one.last(),
+        Some(&Some(would(Act::Stop, Some("skiff"), 0))),
+        "one line missed of twenty began the count again"
+    );
+    let missed_two = said_at(&skiff, (0..=10).chain(13..=33));
+    assert!(
+        missed_two[..31].iter().all(Option::is_none),
+        "the count ran on over three minutes no line was read in"
+    );
+    assert_eq!(
+        missed_two[31],
+        Some(would(Act::Stop, Some("skiff"), 13)),
+        "twenty minutes after lines were read again, it isn't said from then"
+    );
+}
+
 #[test]
 fn one_more_held_would_start_one_at_once() {
     let lines = [pack(Some(Verdict::OneMore), None, 0)];
@@ -189,33 +280,50 @@ fn a_line_read_at_no_time_or_an_earlier_one_begins_the_count_again() {
         None,
         "a line read at no time it says is counted"
     );
-    assert_eq!(
-        unbroken.take(Some(&skiff), &at(30)),
-        None,
+    let mut take = |minute| unbroken.take(Some(&skiff), &at(minute));
+    assert!(
+        (1..=20).all(|minute| take(minute).is_none()),
         "the count ran on through a line read at no time"
     );
     assert_eq!(
-        unbroken.take(Some(&skiff), &at(10)),
+        take(21),
+        Some(would(Act::Stop, Some("skiff"), 1)),
+        "twenty minutes after the line read at no time, it isn't said from there"
+    );
+    // Set back to after the count began and before the line it
+    // follows: only the last line's time says it went back.
+    assert_eq!(
+        take(15),
         None,
         "a line read before the one it follows, as by a clock set back, is counted on"
     );
+    assert!(
+        (16..=34).all(|minute| take(minute).is_none()),
+        "the count ran on from before the clock was set back"
+    );
     assert_eq!(
-        unbroken.take(Some(&skiff), &at(30)),
-        Some(would(Act::Stop, Some("skiff"), 10)),
+        take(35),
+        Some(would(Act::Stop, Some("skiff"), 15)),
         "twenty minutes after the clock was set back, it isn't said from there"
     );
 }
 
 #[test]
-fn an_emptiest_that_isnt_the_machine_held_says_nothing() {
-    let mut lines = vec![fewer("skiff", 0); 21];
-    if let Some(emptiest) = lines[20].emptiest.as_mut() {
+fn an_emptiest_that_isnt_the_machine_held_says_nothing_and_breaks_the_count() {
+    let mut lines = vec![fewer("skiff", 0); 37];
+    if let Some(emptiest) = lines[15].emptiest.as_mut() {
         emptiest.machine = "tern".to_owned();
     }
+    let said = said(&lines);
+    assert!(
+        said[..36].iter().all(Option::is_none),
+        "another machine's sessions were read as the held machine's, or the count ran on \
+         through a line that said nothing of them"
+    );
     assert_eq!(
-        said(&lines)[20],
-        None,
-        "another machine's sessions were read as the held machine's"
+        said[36],
+        Some(would(Act::Stop, Some("skiff"), 16)),
+        "twenty minutes after its sessions were said again, it isn't said from then"
     );
 }
 
@@ -225,20 +333,21 @@ fn a_line_says_what_it_would_do_and_that_nothing_is_done() {
     let said = |act, machine| would(act, machine, 5).said(named);
     assert_eq!(
         said(Act::Stop, Some("skiff")),
-        "; by that it would stop SKIFF, which holds no session, held unbroken since \
-         12:05Z, and nothing is done by this",
-        "a stop isn't said with the machine as a line draws it and the minute it began"
+        "; by that it would stop SKIFF, which holds no session, as held unbroken since \
+         15 Dec 12:05Z, and nothing is done by this",
+        "a stop isn't said with the machine as a line draws it and the day and minute \
+         it began"
     );
     assert_eq!(
         said(Act::Empty, Some("skiff")),
-        "; by that it would empty SKIFF and then stop it, held unbroken since 12:05Z, \
-         and nothing is done by this",
+        "; by that it would empty SKIFF and then stop it, held unbroken since 15 Dec \
+         12:05Z, and nothing is done by this",
         "an emptying isn't said as one"
     );
     assert_eq!(
         said(Act::Start, None),
-        "; by that it would start one more, held unbroken since 12:05Z, and nothing is \
-         done by this",
+        "; by that it would start one more, held unbroken since 15 Dec 12:05Z, and \
+         nothing is done by this",
         "a start isn't said as one"
     );
     assert_eq!(
@@ -272,25 +381,44 @@ fn reading(pack: Pack, minute: i64) -> Reading {
     }
 }
 
+/// What one watch writes into each of `lines`, a minute apart from
+/// noon, as what it would do: a line is the pack a reading made, or
+/// none where the reading had no pack.
+fn written(lines: &[Option<Pack>]) -> Vec<Option<Would>> {
+    let mut watch = Watch::default();
+    (lines.iter().zip(0_i64..))
+        .map(|(pack, minute)| {
+            let mut line = reading(Pack::default(), minute);
+            line.pack = pack.clone().map(Box::new);
+            watch.hold(&mut line);
+            line.pack.and_then(|pack| pack.would)
+        })
+        .collect()
+}
+
+/// The pack a reading makes of two machines whose work fits on one
+/// fewer, `skiff` to go first and holding no session: nothing held
+/// in it, as before a watch looks.
+fn read_fewer() -> Pack {
+    Pack {
+        machines: 2,
+        held: None,
+        ..fewer("skiff", 0)
+    }
+}
+
 // What a watch would do is judged beside what it holds, so the watch
 // that holds a line writes both into the line's pack, where a
 // follower keeps them: a verdict said in eight lines is held, and one
 // more is said as soon as it is.
 #[test]
 fn a_watch_writes_what_it_would_do_into_the_line_it_holds() {
-    let mut watch = Watch::default();
-    let written: Vec<Option<Would>> = (0..8)
-        .map(|minute| {
-            let said = Pack {
-                machines: 2,
-                verdict: Some(Verdict::OneMore),
-                ..Pack::default()
-            };
-            let mut line = reading(said, minute);
-            watch.hold(&mut line);
-            line.pack.and_then(|pack| pack.would)
-        })
-        .collect();
+    let more = Pack {
+        machines: 2,
+        verdict: Some(Verdict::OneMore),
+        ..Pack::default()
+    };
+    let written = written(&vec![Some(more); 8]);
     assert_eq!(
         written.last(),
         Some(&Some(would(Act::Start, None, 7))),
@@ -300,6 +428,81 @@ fn a_watch_writes_what_it_would_do_into_the_line_it_holds() {
         written.get(6),
         Some(&None),
         "a start is written before the verdict is held"
+    );
+}
+
+// A stop goes the same road: the watch holds one fewer of a machine
+// from its tenth line, since it names none on fewer of its own, and
+// twenty minutes of lines on writes the stop, begun at that tenth.
+#[test]
+fn a_watch_that_holds_one_fewer_twenty_minutes_writes_the_stop() {
+    let written = written(&vec![Some(read_fewer()); 31]);
+    assert!(
+        written[..29].iter().all(Option::is_none),
+        "a stop is written before one fewer was held of the machine twenty minutes"
+    );
+    assert_eq!(
+        written[29],
+        Some(would(Act::Stop, Some("skiff"), 9)),
+        "twenty minutes after the watch first held it, the stop isn't written"
+    );
+}
+
+// A reading with no pack, as where no machine that costs money
+// answered, holds nothing: the watch counts it as a line and begins
+// again, though the verdict is held anew by the line after.
+#[test]
+fn a_line_with_no_pack_begins_the_count_again() {
+    let mut lines = vec![Some(read_fewer()); 37];
+    lines[15] = None;
+    let written = written(&lines);
+    assert!(
+        written[..36].iter().all(Option::is_none),
+        "the count ran on through a line that had no pack"
+    );
+    assert_eq!(
+        written[36],
+        Some(would(Act::Stop, Some("skiff"), 16)),
+        "twenty minutes after the line that held it again, the stop isn't written"
+    );
+}
+
+// The line a follower keeps is the dry run's whole product, so it is
+// held to its words: the three keys, a start naming no machine, and
+// read back as it was said. One whose `would` a later build wrote
+// more into costs the pack only that, what is held beside it read.
+#[test]
+fn a_kept_line_says_it_and_one_it_cant_read_costs_the_pack_only_that() {
+    let kept = Pack {
+        would: Some(would(Act::Stop, Some("skiff"), 0)),
+        ..fewer("skiff", 0)
+    };
+    let mut line = serde_json::to_value(&kept).unwrap_or_default();
+    assert_eq!(
+        line["would"],
+        serde_json::json!({
+            "act": "stop", "machine": "skiff", "since": "2026-12-15T12:00:00Z",
+        }),
+        "a stop isn't kept by its three keys"
+    );
+    assert_eq!(
+        serde_json::to_value(would(Act::Start, None, 0)).ok(),
+        Some(serde_json::json!({"act": "start", "since": "2026-12-15T12:00:00Z"})),
+        "a start is kept naming a machine"
+    );
+    assert_eq!(
+        serde_json::from_value::<Pack>(line.clone()).ok(),
+        Some(kept.clone()),
+        "a line this build kept isn't read back as it was said"
+    );
+    line["would"]["by"] = serde_json::json!("tern");
+    assert_eq!(
+        serde_json::from_value::<Pack>(line).ok(),
+        Some(Pack {
+            would: None,
+            ..kept
+        }),
+        "a `would` a later build wrote more into is read, or cost the pack more than it"
     );
 }
 
@@ -316,8 +519,8 @@ fn the_reading_a_person_looks_at_says_what_would_be_done() {
     let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         shown.contains(
-            "; by that it would start one more, held unbroken since 12:05Z, and nothing is \
-             done by this"
+            "; by that it would start one more, held unbroken since 15 Dec 12:05Z, and \
+             nothing is done by this"
         ),
         "what the watch would do isn't said under the table: {shown}"
     );
