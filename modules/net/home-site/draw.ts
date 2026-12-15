@@ -191,22 +191,36 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 }
 
 /**
- * A device in the house: its drawing, name, what it's doing and when it was read. A console
- * away has no entry on the network to lead to, so it offers no way there, and one never seen
- * on holds nothing at all, so its row says nothing of opening.
+ * What a device holds once open: its controls, its facts and its way to the network, where a
+ * console away has no entry to lead to. One never seen on holds nothing at all.
  */
-function placeNode(place: Place, drawing: Drawing): string {
-  const said = placeSaid(place);
-  const drawn = drawingOf(place, said);
+function placeHeld(place: Place, drawing: Drawing): string {
   const away = place.is.kind === "console" && !place.is.on;
-  const empty = away && place.is.kind === "console" && place.is.lastOn === undefined;
-  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
-  const inside = (): string =>
+  return (
     controlsOf(drawing.house, place)
       .map((each) => controlNode(each, drawing.shown))
       .join("") +
     placeFacts(place, drawing.now) +
-    (away ? "" : ways(drawing.house, place));
+    (away ? "" : ways(drawing.house, place))
+  );
+}
+
+/** Whether the device `place` holds anything to open, in `house` at `now`. */
+function opens(house: House, place: Place, now: number): boolean {
+  return placeHeld(place, { house, now, shown: { path: [] } }) !== "";
+}
+
+/**
+ * A device in the house: its drawing, name, what it's doing and when it was read. One that
+ * holds nothing says nothing of opening.
+ */
+function placeNode(place: Place, drawing: Drawing): string {
+  const said = placeSaid(place);
+  const drawn = drawingOf(place, said);
+  const held = placeHeld(place, drawing);
+  const empty = held === "";
+  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
+  const inside = (): string => held;
   return node(
     {
       id: place.id,
@@ -237,4 +251,4 @@ function outline(drawing: Drawing): string {
 }
 
 export type { Drawing, Shown };
-export { outline, UNTOLD };
+export { opens, outline, UNTOLD };
