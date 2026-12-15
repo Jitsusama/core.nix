@@ -387,13 +387,14 @@ ShellRoot {
         { path: "one more start is begun, which a host of pi's takes up",
             does: () => Sessions.start("QEST-HOST", root.folder, false, "Host"),
             meant: root.meant(["Host: heldBegun"], { started: 1, due: 1 }) },
-        // A session a host runs is never said held, its process being
-        // the host's: held to its start's hold, it was never shown.
-        { path: "one a host runs, said to sit in no hold, is taken by when its pi began",
+        // A session a host runs never sits in its start's hold, its
+        // process being the host's: it is listed in none, or in the
+        // hold whose command joins it. Held to its start's, never shown.
+        { path: "one a host runs, listed in the hold that joins it, is taken by when its pi began",
             does: () => {
                 const one = root.told(root.minted[10], "HOSTED");
                 one.presence.hosted = { openedAt: Sessions.rowsDue[root.minted[10]].at };
-                delete one.held;
+                one.held = "h-joins";
                 node.tell({ changed: [one] });
             },
             meant: root.meant([], { raised: [51], due: 0 }) },
