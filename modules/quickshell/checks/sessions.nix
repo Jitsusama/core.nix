@@ -691,6 +691,15 @@ in
     goToCaseHeard "a-rows-reopen-is-shown-in-an-ostiole" ../tests/sessions-row-reopen-shows.qml ""
       (wroteIn ../tests/sessions-row-reopen-ends.txt);
 
+  # A start begun with no window shows nothing until its pi runs, so each
+  # end of the press is told the launcher's foot, and the same start
+  # pressed while the first is due begins nothing
+  # (modules/quickshell/tests/sessions-start-says-its-end.qml), with niri,
+  # the node and the one address stood in.
+  a-start-with-no-window-says-how-it-ends =
+    goToCaseHeard "a-start-with-no-window-says-how-it-ends" ../tests/sessions-start-says-its-end.qml ""
+      (wroteIn ../tests/sessions-start-ends.txt);
+
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
   # niri and the decider stood in.

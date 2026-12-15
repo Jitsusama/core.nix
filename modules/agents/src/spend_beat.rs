@@ -3,26 +3,27 @@
 //! written only when its text differs, so one a stopped watch left
 //! behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
-//! heartbeat moves at each write: at the end of each pass, and every
-//! half minute between passes (spend-watch's guide, Rent).
+//! heartbeat moves at each write: as a pass begins, as each of its
+//! steps ends half a minute after the last beat, and every half minute
+//! between passes (spend-watch's guide, Rent).
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
 //! the read that heard it: a suspend stops that clock as it stops the
 //! watch, so waking gives the watch as long again, and a step of the
 //! wall's clock moves nothing. The shell's piece weighs every stamp
-//! against the wall's clock instead, so after a long pass, whose
-//! status is stamped as it began, the two can say otherwise until the
-//! next heartbeat. Here the stamp is weighed against the wall's clock
-//! only while no heartbeat is held and no look has found the status
-//! absent: such a status may have lain there since before this daemon
-//! started. One that lands after a look found none was written since,
-//! and counts from its read whatever its stamp says. A pass writes no
-//! status until it ends, and the heartbeat before it may be most of a
-//! minute old as it begins, so a pass of much over a minute can read
-//! as a stop until it ends; so does a watch that is starting, which
-//! writes none until its first pass. A watch whose passes fail goes on
-//! beating for eleven minutes, and is vouched for as long as it does.
+//! against the wall's clock instead, so after a step of that clock
+//! the two can say otherwise until the next heartbeat. Here the stamp
+//! is weighed against the wall's clock only while no heartbeat is held
+//! and no look has found the status absent: such a status may have
+//! lain there since before this daemon started. One that lands after
+//! a look found none was written since, and counts from its read
+//! whatever its stamp says. Nothing beats
+//! inside a step of a pass, so one step of over two minutes reads as
+//! a stop until it ends; so does a watch that is starting, until its
+//! first status. A watch whose passes fail, or whose pass is still at
+//! work eleven minutes after the last that worked, beats no more, and
+//! is vouched for as long as it does.
 //!
 //! The journal is told as the watch is judged stopped and as it is
 //! judged running again, once each.
@@ -276,8 +277,8 @@ mod tests {
             !watch.show(&mut shown, after(1)) && shown.is_none(),
             "a status read again as it lay is no word that the watch runs"
         );
-        // A pass's status is stamped as the pass began: this one took
-        // four minutes, and the wall's clock was stepped an hour on.
+        // A status stamped four minutes back, as a build that stamped a
+        // pass as it began wrote one, the wall's clock stepped an hour on.
         watch.beat(Some(&status(-240.0)), true, (after(2), NOON + 3_600_000));
         let moved = watch.show(&mut shown, after(2));
         assert_eq!(

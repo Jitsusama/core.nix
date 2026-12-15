@@ -149,9 +149,12 @@
   no rate on the row or the page of a machine rent saw stopped that the node
   reaches, as Idle says none over it, nor of one the node says is stopped that
   rent saw running before the daemon heard of the stop, rent's rate said again
-  once it has sampled since,
+  once it has sampled since, a stop's hearing lowered to a clock gone back and
+  forgotten once the machine is out of reach,
   the idle's summed over those still running and said as unread short of a lent
-  one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
+  one rent doesn't list or any it lists as stopped, unpriced or running at a rate
+  too small to say, which its own row and page say as unread too beside a day
+  that is said, and of a lent one
   or one rent last listed or any at all where rent says nothing of which are rented,
   a stale list of none still ruling out his own, rent that says no moment it was
   sampled listing nothing, a machine's own page saying its
