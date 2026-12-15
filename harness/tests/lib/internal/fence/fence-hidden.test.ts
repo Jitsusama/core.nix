@@ -20,10 +20,10 @@ import {
 	FENCE_HIDDEN,
 	HiddenUntold,
 	hiddenHome,
-	type LinkReader,
 	type MachineAsk,
 	machineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
+import type { LinkReader } from "../../../../lib/internal/workplace/config-links.ts";
 import { whyUnhidden } from "../../../../lib/internal/workplace/hidden.ts";
 import {
 	configOf,
