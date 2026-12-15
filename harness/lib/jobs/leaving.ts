@@ -65,7 +65,8 @@ function isLeftEnd(value: unknown): value is LeftEnd {
  * Ask on `bus` that `session`'s log holds `ends` and each result not
  * yet said, for its start on another machine to say. Returns how to
  * take that back, for a carry that then doesn't go; nothing where
- * nobody wrote anything.
+ * nobody wrote anything. It acts once: a carry that fails and is then
+ * found never to have left asks twice, and takes one record back.
  */
 export function leaveEnds(
 	bus: Pick<EventBus, "emit">,
@@ -74,7 +75,13 @@ export function leaveEnds(
 ): (() => void) | undefined {
 	const ask: LeaveAsk = { session, ends };
 	bus.emit(JOBS_LEAVE, ask);
-	return typeof ask.back === "function" ? ask.back : undefined;
+	const { back } = ask;
+	if (typeof back !== "function") return undefined;
+	let taken = false;
+	return () => {
+		if (!taken) back();
+		taken = true;
+	};
 }
 
 /**
