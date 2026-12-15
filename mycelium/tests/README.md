@@ -344,6 +344,11 @@ reader.
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
   `unanswered.rs` share
+- `receptor_reading/`: a reading receptor's say with its standing
+  words, and what a say refused as a wrong ask printed, that
+  `authored.rs` shares
+- `receptor_say/`: `mycelium receptors say` run as a receptor runs
+  it, that `authored.rs`, `receptors.rs` and `reviewed.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and
