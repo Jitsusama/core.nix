@@ -1363,7 +1363,8 @@ fn to_search(
     Ok(merges)
 }
 
-/// Tell the owner of `head` of any check that no longer evaluates there.
+/// Tell the owner of `head` of any check that no longer evaluates there:
+/// the round runs none of them, so the head isn't green (`green.rs`).
 fn find_broken(
     world: &dyn World,
     state: &State,
@@ -1374,6 +1375,7 @@ fn find_broken(
     if changed.broken.is_empty() {
         return Ok(());
     }
+    crate::green::unread(state, head, &changed.broken);
     state.find(&json!({
         "kind": "broken",
         "test": changed.broken.join(" "),
@@ -1612,7 +1614,7 @@ pub fn round_beside(
     let gate = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
     let mut failed = gate == folded::Gate::Refused;
     let mut unfinished = false;
-    for (test, outcome) in ran.iter().zip(outcomes) {
+    for (test, &outcome) in ran.iter().zip(&outcomes) {
         let listed_here = quarantined.contains(test) || listed.contains(test);
         match outcome {
             Outcome::Passed => {
@@ -1671,7 +1673,7 @@ pub fn round_beside(
         // But one that left a folder's gate unpassed: the base stays the
         // last good main, whose list judges the next (`folded.rs`).
         state.set_heads(gate.base_after(&base, &head), &head)?;
-        crate::green::failed_round(state, &head);
+        trailing::failed_round(state, &head, (&ran, &outcomes));
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
@@ -6478,6 +6480,71 @@ mod tests {
             (json!("h"), true),
             "a head whose round passed with no test behind it wasn't kept and said as \
              green: {log}"
+        );
+    }
+
+    #[test]
+    fn a_head_where_a_check_no_longer_evaluates_isnt_green() {
+        // Such a check is a finding and the round passes on the rest.
+        let state = state("green-unevaluated");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: Changed {
+                moved: names("vm-a"),
+                broken: names("vm-b"),
+            },
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                round,
+                green(&state),
+                log.contains("h isn't green: vm-b no longer evaluates there")
+            ),
+            (Ok(Round::Passed("h".into())), serde_json::Value::Null, true),
+            "a head where a check no longer evaluates was kept as green: {log}"
+        );
+    }
+
+    #[test]
+    fn a_test_mended_in_a_round_another_test_fails_is_broken_no_more() {
+        // A stall makes no hold, so the next round leaves the test be
+        // unless its head moves it: g does, and mends it, in a round
+        // another test stalls in; m mends that one.
+        let state = state("green-mended-in-failed");
+        let at = |head: &str, moved: &str| Stand {
+            head: head.into(),
+            merges: names(head),
+            changed: changed(moved),
+            ..Stand::default()
+        };
+        let world = at("f", "vm-t").exits("f", "vm-t", &[STALL, STALL]);
+        let settler = Settler::new(&world, &state);
+        let first = round_beside(&world, &state, "s", &settler);
+        settled(&settler);
+        let world = at("g", "vm-t vm-x").exits("g", "vm-x", &[STALL, STALL]);
+        let settler = Settler::new(&world, &state);
+        let second = round_beside(&world, &state, "f", &settler);
+        settled(&settler);
+        let world = at("m", "vm-x");
+        let settler = Settler::new(&world, &state);
+        let third = round_beside(&world, &state, "g", &settler);
+        let log = said(&state);
+        assert_eq!(
+            ((first, second, third), green(&state)),
+            (
+                (
+                    Ok(Round::Failed("f".into())),
+                    Ok(Round::Failed("g".into())),
+                    Ok(Round::Passed("m".into()))
+                ),
+                json!("m")
+            ),
+            "a test that passed in a round another test failed in stayed broken: {log}"
         );
     }
 

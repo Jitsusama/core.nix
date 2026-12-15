@@ -171,7 +171,7 @@ fn a_test_that_breaks_in_a_round_is_said_once_and_kept_past_it() {
     let state = Scratch::named("green-broke-in-round");
     begins(&state, "h", "");
     broke(&state, "h", "vm-a", Broke::Stalled);
-    failed_round(&state, "h");
+    failed_round(&state, "h", (&[], &[]));
     let log = said(&state);
     assert_eq!(
         (
@@ -200,8 +200,8 @@ fn a_test_that_breaks_in_a_round_is_said_once_and_kept_past_it() {
 fn a_round_that_fails_leaves_its_head_unsaid_whatever_passes_behind_it() {
     let state = Scratch::named("green-failed-round");
     begins(&state, "h", "vm-long");
-    failed_round(&state, "h");
-    failed_round(&state, "h");
+    failed_round(&state, "h", (&[], &[]));
+    failed_round(&state, "h", (&[], &[]));
     heard(&state, "h", "vm-long", Came::Passed);
     let log = said(&state);
     assert_eq!(
@@ -266,23 +266,59 @@ fn a_pass_at_an_older_head_mends_no_break_at_a_newer_one() {
 }
 
 #[test]
-fn a_break_at_mains_newest_head_counts_unless_the_round_ran_the_test() {
-    let state = Scratch::named("green-newest-broke");
-    begins(&state, "h", "");
-    // The quick look at main's newest head, past the round's.
-    broke(&state, "n", "vm-a", Broke::Failed);
-    passes(&state, "h", "", "vm-a");
-    assert_eq!(newest(&state).as_deref(), Some("h"), "{}", said(&state));
-    round(&state, "k", "", "vm-b");
+fn a_test_that_passes_in_a_round_that_fails_is_broken_no_more() {
+    // A stall makes no hold, so only a head that moves the test runs
+    // it again: g mends it, in a round another test fails.
+    let state = Scratch::named("green-mended-in-failed");
+    begins(&state, "f", "");
+    broke(&state, "f", "vm-t", Broke::Stalled);
+    begins(&state, "g", "");
+    failed_round(&state, "g", (&names("vm-t"), &[]));
+    round(&state, "m", "", "vm-b");
+    assert_eq!(newest(&state).as_deref(), Some("m"), "{}", said(&state));
+}
+
+#[test]
+fn a_test_no_builder_took_in_a_round_that_failed_is_kept_as_unheard() {
+    // The next round compares with g, so nothing runs vm-b again
+    // until a head moves it.
+    let state = Scratch::named("green-unsent-in-failed");
+    begins(&state, "g", "");
+    failed_round(&state, "g", (&[], &names("vm-b")));
+    round(&state, "k", "", "vm-a");
     let log = said(&state);
+    let line = "k isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-b (nothing was heard of it at g)";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(line)),
+        (None, true),
+        "a test no builder took in a round that failed was forgotten: {log}"
+    );
+    round(&state, "m", "", "vm-b");
+    assert_eq!(newest(&state).as_deref(), Some("m"), "{}", said(&state));
+}
+
+#[test]
+fn a_check_that_no_longer_evaluates_keeps_its_head_from_green() {
+    let state = Scratch::named("green-unread-check");
+    unread(&state, "h", &names("vm-b"));
+    round(&state, "h", "", "vm-a");
+    round(&state, "k", "", "vm-c");
+    let log = said(&state);
+    let line = "k isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-b (no longer evaluates at h)";
     assert_eq!(
         (
             newest(&state).as_deref(),
-            log.contains("vm-a (failed twice at n)")
+            log.contains("h isn't green: vm-b no longer evaluates there"),
+            log.contains(line)
         ),
-        (Some("h"), true),
-        "a round's pass at an older head mended a break at main's newest: {log}"
+        (None, true, true),
+        "a head where a check no longer evaluates was green, or the next was: {log}"
     );
+    // Mended, it is moved, and the round that runs it forgets it.
+    round(&state, "m", "", "vm-b");
+    assert_eq!(newest(&state).as_deref(), Some("m"), "{}", said(&state));
 }
 
 #[test]
@@ -487,7 +523,7 @@ fn a_test_heard_at_a_later_head_isnt_waited_on_at_an_earlier_one() {
     let state = Scratch::named("green-heard-later");
     round(&state, "g", "vm-long", "vm-a");
     begins(&state, "j", "vm-long");
-    failed_round(&state, "j");
+    failed_round(&state, "j", (&[], &[]));
     heard(&state, "j", "vm-long", Came::Passed);
     round(&state, "k", "", "vm-b");
     assert_eq!(newest(&state).as_deref(), Some("k"), "{}", said(&state));

@@ -151,6 +151,20 @@ pub fn passed_round(
     crate::green::passed_round(state, head, (behind, ran), &gone);
 }
 
+/// Tell `green.rs` that the round at `head` failed, with the tests of
+/// `ran` that passed there, on a first run or a second, and those no
+/// builder took.
+pub fn failed_round(state: &State, head: &str, (ran, outcomes): (&[String], &[Outcome])) {
+    let came = |as_one: &dyn Fn(Outcome) -> bool| -> Vec<String> {
+        let tests = ran.iter().zip(outcomes);
+        let tests = tests.filter(|(_, outcome)| as_one(**outcome));
+        tests.map(|(test, _)| test.clone()).collect()
+    };
+    let passed = came(&|outcome| matches!(outcome, Outcome::Passed | Outcome::Flaky));
+    let unsent = came(&|outcome| outcome == Outcome::Unsent);
+    crate::green::failed_round(state, head, (&passed, &unsent));
+}
+
 /// What a round that passed at `head` says, naming each test that goes
 /// on behind it, and each of `elsewhere`, its tests with a pass counted
 /// from another machine, with the machine (`elsewhere.rs`). With tests
