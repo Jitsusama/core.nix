@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 
-use super::{PERMISSIONS, Quest};
+use super::Quest;
 
 /// The bits of a folder's mode that say its group writes in it and
 /// that what is made in it is that group's too.
@@ -208,11 +208,16 @@ enum Gave {
     Unchanged(io::Error),
 }
 
+/// Every bit of a file's mode a change of it sets: who may read,
+/// write and run it, and the three bits above those.
+const SET_WHOLE: u32 = 0o7777;
+
 /// The mode a plain file `held` so would stand at, given what it
-/// lacks in a folder whose mode is `folder`; none where it lacks
-/// nothing or is no plain file.
+/// lacks in a folder whose mode is `folder`: its own, every bit of
+/// it, with its group's gained, so the change takes no bit away.
+/// None where it lacks nothing or is no plain file.
 fn lacked(held: &fs::Metadata, folder: u32) -> Option<u32> {
-    let mode = held.permissions().mode() & PERMISSIONS;
+    let mode = held.permissions().mode() & SET_WHOLE;
     let wanted = laid_in(folder, mode);
     (held.is_file() && wanted != mode).then_some(wanted)
 }
