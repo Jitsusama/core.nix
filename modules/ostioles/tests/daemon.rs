@@ -94,12 +94,14 @@ const SAYS: &str = "OSTIOLES_TEST_SAYS";
 /// for, where that is to be another's than its own.
 const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
 
-/// Names the refusal a window standing in answers every show with, its
-/// code and its words as JSON; one told none takes each show.
+/// Names the refusal a window standing in answers every show and every
+/// line to say with, its code and its words as JSON; one told none
+/// takes each.
 const REFUSES: &str = "OSTIOLES_TEST_REFUSES";
 
-/// Set for a window standing in that takes each show and says nothing
-/// to it, ever: it says of itself, as `holds`, how many it took so.
+/// Set for a window standing in that takes each show and each line to
+/// say and says nothing to it, ever: it says of itself, as `holds`,
+/// how many it took so.
 const SAYS_NOTHING: &str = "OSTIOLES_TEST_SAYS_NOTHING";
 
 /// A window as its own socket's hello names it.
@@ -164,6 +166,25 @@ fn a_window_standing_in() {
                     let shown = took(&mut record, &said["address"]);
                     serving.get()?.change(vec![record.clone()], json!({}));
                     json!({"shown": shown})
+                }
+                "say" => {
+                    if let Some(refusal) = &refuses {
+                        return Some(json!({"error": refusal}));
+                    }
+                    if says_nothing {
+                        loop {
+                            std::thread::park();
+                        }
+                    }
+                    // The ask whole but its id, which is the
+                    // daemon's own, so a case reads what it was
+                    // passed and nothing it wasn't.
+                    let mut passed = said.clone();
+                    passed.as_object_mut()?.remove("id");
+                    let mut record = record.lock().expect("its record is held");
+                    laid_over(&mut record, &json!({"said": passed}));
+                    serving.get()?.change(vec![record.clone()], json!({}));
+                    json!({"said": {"window": record["key"]}})
                 }
                 _ => return None,
             };
@@ -348,6 +369,14 @@ impl Window {
         said["records"][0]["shows"]["address"].clone()
     }
 
+    /// The line it was last passed to say, as it was asked it, read at
+    /// its own socket; null where it was passed none.
+    fn said(&self) -> Value {
+        let said =
+            Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        said["records"][0]["said"].clone()
+    }
+
     /// How many shows it says it holds unanswered, asked at its own
     /// socket.
     fn holds(&self) -> Value {
@@ -465,6 +494,16 @@ impl Running {
     /// window `named` where one is, asked as his own press.
     fn shows(&self, address: &str, named: Option<&str>) -> Value {
         let mut asked = json!({"id": 1, "ask": "show", "address": address});
+        if let Some(named) = named {
+            asked["window"] = json!(named);
+        }
+        self.asker(&Whose::His).asks(&asked)
+    }
+
+    /// The daemon's answer to a line of `words` to say in the window
+    /// `named`, where one is, asked as his own program's.
+    fn says(&self, words: &str, named: Option<&str>) -> Value {
+        let mut asked = json!({"id": 1, "ask": "say", "words": words});
         if let Some(named) = named {
             asked["window"] = json!(named);
         }
@@ -993,10 +1032,12 @@ impl Exampled {
                     record["process"] = process.clone();
                 }
             }
-            if let Some(shown) = answer.pointer_mut("/shown/window")
-                && *shown == own
-            {
-                *shown = key.clone();
+            for took in ["/shown/window", "/said/window"] {
+                if let Some(named) = answer.pointer_mut(took)
+                    && *named == own
+                {
+                    *named = key.clone();
+                }
             }
             let key = key.as_str().expect("a key is a string");
             if let Some(message) = answer.pointer_mut("/error/message") {
@@ -1056,7 +1097,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
             Some("hello" | "list") => running.daemon.client().ask(&asked),
             // Where its window says nothing, this waits the daemon's
             // whole wait on one, which is what the example reads.
-            Some("show") => running.asker(&whose).asks(&asked),
+            Some("show" | "say") => running.asker(&whose).asks(&asked),
             ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
         };
         if asked["ask"] == "hello" {
@@ -1070,7 +1111,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
     }
     assert_eq!(
         Vec::from_iter(asked_were),
-        ["hello", "list", "show"],
+        ["hello", "list", "say", "show"],
         "the asks the examples of the one address made"
     );
 }
@@ -1322,6 +1363,149 @@ fn a_show_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
         running.told("was refused as"),
         1,
         "three refused alike in a moment are three lines of the journal"
+    );
+}
+
+/// A line a launcher says of a press that brought no cell.
+const A_LINE: &str = "Reopen brought no cell: its pi ended at once";
+
+#[test]
+fn a_line_goes_to_the_window_named_and_is_passed_its_words_alone() {
+    let running = Running::start("say-named");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, Some(&earlier.key()));
+
+    assert_eq!(
+        said,
+        json!({"id": 1, "said": {"window": earlier.key()}}),
+        "what the window named answered, whole"
+    );
+    assert_eq!(
+        earlier.said(),
+        json!({"ask": "say", "words": A_LINE}),
+        "the window named is passed the words, and no name of a window"
+    );
+    assert_eq!(
+        later.said(),
+        Value::Null,
+        "the window touched last was passed a line that named another"
+    );
+    let (key, process) = (earlier.key(), earlier.key().replace("window:", ""));
+    assert_eq!(
+        running.told(&format!("a line for \"{key}\" asked by process")),
+        1,
+        "a line passed on is a line of the journal, which names its window"
+    );
+    assert_eq!(
+        running.told(&format!(
+            "was said in \"{key}\", asked of process {process}"
+        )),
+        1,
+        "the journal says the window that said it and the process that was asked"
+    );
+    assert_eq!(
+        running.told("Reopen brought no cell"),
+        0,
+        "the journal holds the words of a line, which are its asker's to choose"
+    );
+}
+
+#[test]
+fn a_line_that_names_no_window_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-unnamed");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, None);
+
+    assert_eq!(
+        said["error"]["code"], "no-window",
+        "the one address chooses no window for a line: {said}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that named none"
+    );
+}
+
+#[test]
+fn a_line_naming_a_window_not_open_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-named-not-open");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, Some("window:1"));
+
+    assert_eq!(
+        said["error"]["code"], "no-window",
+        "two windows are open, and neither is the one named: {said}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that named another, not open"
+    );
+}
+
+#[test]
+fn what_a_window_refuses_of_a_line_is_said_in_its_own_words() {
+    let running = Running::start("say-refused");
+    let refusal = json!({"code": "bad-words", "message": "say takes one line"});
+    let window = Window::refusing(&running.windows(), &on("K7QF2M", 5000), &refusal);
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+
+    let said = running.says("two\nlines", Some(&window.key()));
+
+    assert_eq!(said["error"], refusal, "the window's own refusal: {said}");
+    assert_eq!(
+        running.told("was refused as \"bad-words\", asked of process"),
+        1,
+        "the journal says how the window refused it"
+    );
+}
+
+#[test]
+fn a_line_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-a-sessions");
+    let (earlier, later) = running.with_two_windows();
+    let say = json!({"id": 1, "ask": "say", "window": later.key(), "words": A_LINE});
+
+    for mark in A_SESSION_S {
+        let said = running.asker(&Whose::ASessionS(mark)).asks(&say);
+
+        assert_eq!(
+            said["error"]["code"], "not-the-persons",
+            "asked by a process that carries {mark}: {said}"
+        );
+        let words = said["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            words.starts_with("a line on a window's row is the person's own programs' to say"),
+            "a session that asked for a line is told of a line: {said}"
+        );
+    }
+    let no_window = running
+        .asker(&Whose::ASessionS("PI_BASH_CALL"))
+        .asks(&json!({"id": 1, "ask": "say", "words": A_LINE}));
+    assert_eq!(
+        no_window["error"]["code"], "not-the-persons",
+        "who asked is said before what the ask got wrong: {no_window}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that was refused"
+    );
+    assert_eq!(
+        running.told("was refused as \"not-the-persons\": it carries PI_BASH_CALL"),
+        1,
+        "the journal says who asked the first and what it carries"
+    );
+    assert_eq!(
+        running.told("Reopen brought no cell"),
+        0,
+        "the journal holds the words a session chose"
     );
 }
 
