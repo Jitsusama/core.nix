@@ -144,7 +144,7 @@ ShellRoot {
             GoToCases.held(here, "s-held", "HELDNONE"),
             GoToCases.held(here, "s-moved-none", "MOVEDNONE"),
             GoToCases.hosted(here, "s-moved-refused", "MOVEDREFUSED"),
-            GoToCases.hosted(here, "s-viewed-refused", "VIEWEDREFUSED"),
+            GoToCases.hosted(here, "s-seen-refused", "SEENREFUSED"),
             GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
             GoToCases.away(here, "s-away", "AWAYNONE"),
             GoToCases.held(here, "s-hung", "HUNGNEVER"),
@@ -333,16 +333,16 @@ ShellRoot {
                 && root.behind(spawned, named)
                 && root.journal("MOVEDREFUSED") === "opened an ostiole on MOVEDREFUSED, held "
                 + "here, left where it opened: the focus moved since the press" },
-        { address: "VIEWEDREFUSED",
+        { address: "SEENREFUSED",
             path: "a cell pi's host runs here that the ostiole refused, its own viewer "
                 + "listed and the focus moved before that",
             then: () => {
                 root.keys(52, 52);
-                root.lists(62, Sessions.viewerOf(root.find("VIEWEDREFUSED").presence));
+                root.lists(62, Sessions.viewerOf(root.find("SEENREFUSED").presence));
             },
             clears: () => root.keys(null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
-                && Report.said.includes("left the viewer of VIEWEDREFUSED where it is, "
+                && Report.said.includes("left the viewer of SEENREFUSED where it is, "
                 + "window 62: the focus moved since the press") },
         { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
             ends: (raised, spawned, named) =>
