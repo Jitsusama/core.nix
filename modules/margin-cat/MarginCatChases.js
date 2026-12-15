@@ -111,7 +111,7 @@ function butterfly(at, dir, ahead, within) {
     }
     const past = cells => (dir > 0 ? x + at.wide + cells * c : x - at.wide - cells * c);
     const far = Math.floor(ahead / c) + 1;
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     const last = () => way.legs[way.legs.length - 1];
     let lain = past(BUTTERFLY.near);
     Ways.holds(way, "waits", Games.rolls(far - BUTTERFLY.near, BUTTERFLY.comes));

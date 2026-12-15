@@ -21,17 +21,16 @@ pragma ComponentBehavior: Bound
 // whose window niri no longer lists its ostiole; a wake answered too
 // late, or after the focus moved, opens its ostiole without the focus,
 // said to the journal, or leaves one already on the cell unraised, while
-// a layer giving the keys back to the window they were in moves nothing
-// and one taking them since the press does, as he types in it;
+// a layer giving the keys back to the window they were in moves nothing,
+// nor one that has them still, and one taking them since the press
+// does, as he types in it, on an empty workspace and after another too;
 // one the node tells of running before it answers still opens no window
 // of its own; one refused opens none and keeps the window asked
 // for before; a press on a cell that wakes another going by its address
 // shows the one pressed; one whose Ostiole went between the press and the
 // answer opens its own window, never its address as a program; and one
 // pressed with no wake of the press's gets its new ostiole at once, the
-// one used last not asked. And the ostiole his Reopen Them All ends in
-// (Sessions.qml's ostioleForAll) is the one used last, raised, though
-// another is on no cell. It exits 0 once that holds, and otherwise 1,
+// one used last not asked. It exits 0 once that holds, and otherwise 1,
 // saying what didn't.
 import qs
 import Quickshell
@@ -119,12 +118,6 @@ ShellRoot {
         workspace: 41, column: 1, down: 1, order: 2 })
     // How long a Go To's window is waited for, as the shell began with.
     property int patience: 0
-    // Where niri's stand-in says his keys are: the window focused, none
-    // while a layer has them, and the window they were in.
-    function keys(focused, current) {
-        Niri.focused = focused;
-        Niri.current = current;
-    }
     // A window niri lists, opened under `named`.
     function lists(id, named) {
         const window = { id, pid: 800, workspace_id: 41, opened: named,
@@ -141,6 +134,9 @@ ShellRoot {
             GoToCases.away(here, "s-lately", "LATELYSHOWN"),
             GoToCases.held(here, "s-stale", "STALENONE"),
             GoToCases.held(here, "s-held", "HELDNONE"),
+            GoToCases.held(here, "s-moved-none", "MOVEDNONE"),
+            GoToCases.hosted(here, "s-moved-refused", "MOVEDREFUSED"),
+            GoToCases.hosted(here, "s-seen-refused", "SEENREFUSED"),
             GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
             GoToCases.away(here, "s-away", "AWAYNONE"),
             GoToCases.held(here, "s-hung", "HUNGNEVER"),
@@ -162,6 +158,9 @@ ShellRoot {
                     state: "parked" } }),
             GoToCases.napping(here, "s-layer", "NAPLAYER"),
             GoToCases.napping(here, "s-typing", "NAPTYPING"),
+            GoToCases.napping(here, "s-both", "NAPBOTH"),
+            GoToCases.napping(here, "s-empty", "NAPEMPTY"),
+            GoToCases.napping(here, "s-next", "NAPNEXT"),
             GoToCases.napping(here, "s-listed", "NAPLISTED"),
             GoToCases.napping(here, "s-early", "NAPEARLY"),
             GoToCases.napping(here, "s-nap-own", "NAPOWN"),
@@ -203,6 +202,19 @@ ShellRoot {
             path: "a cell an ostiole is on already, though not the one used last",
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
+        { address: "LATELYSHOWN",
+            path: "that cell again, the focus moved before its ostiole answered",
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && root.journal("LATELYSHOWN").endsWith("|left the ostiole already on LATELYSHOWN "
+                + "where it is, window 50: the focus moved since the press") },
+        { address: "LATELYSHOWN",
+            path: "that cell once more, pressed again from the window he went to",
+            twice: true,
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
             sets: () => {
                 root.slept("s-napped");
@@ -257,8 +269,8 @@ ShellRoot {
             sets: () => {
                 node.after = { NAPMOVED: root.again("s-moved", "NAPMOVED") };
             },
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPMOVED", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPMOVED")?.presence?.title === "again"
@@ -296,6 +308,34 @@ ShellRoot {
             refused: "unhosted UNVIEWED hosted" },
         { address: "HELDNONE", path: "a cell held here that no ostiole answered for",
             ends: (raised, spawned, named) => root.opened("HELDNONE", raised, spawned, named) },
+        { address: "MOVEDNONE",
+            path: "a cell held here that no ostiole answered for, the focus moved before that",
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned, named) => root.opened("MOVEDNONE", raised, spawned, named)
+                && root.behind(spawned, named)
+                && root.journal("MOVEDNONE") === "opened an ostiole on MOVEDNONE, held here, "
+                + "left where it opened: the focus moved since the press" },
+        { address: "MOVEDREFUSED",
+            path: "a cell pi's host runs here that the ostiole refused, the focus moved "
+                + "before that",
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned, named) => root.opened("MOVEDREFUSED", raised, spawned, named)
+                && root.behind(spawned, named)
+                && root.journal("MOVEDREFUSED") === "opened an ostiole on MOVEDREFUSED, held "
+                + "here, left where it opened: the focus moved since the press" },
+        { address: "SEENREFUSED",
+            path: "a cell pi's host runs here that the ostiole refused, its own viewer "
+                + "listed and the focus moved before that",
+            then: () => {
+                GoToCases.keys(Niri, 52, 52);
+                root.lists(62, Sessions.viewerOf(root.find("SEENREFUSED").presence));
+            },
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && Report.said.includes("left the viewer of SEENREFUSED where it is, "
+                + "window 62: the focus moved since the press") },
         { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
             ends: (raised, spawned, named) =>
                 root.opened("HOSTREFUSED", raised, spawned, named) },
@@ -367,11 +407,11 @@ ShellRoot {
             path: "a cell parked here, pressed while a layer had the keys it then gave back",
             wakes: true,
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 node.after = { NAPLAYER: root.again("s-layer", "NAPLAYER") };
             },
-            then: () => root.keys(90, 90),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 90, 90),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPLAYER", raised, spawned, named)
                 && !root.behind(spawned, named)
                 && Sessions.parkedAs("NAPLAYER")?.presence?.title === "again"
@@ -383,8 +423,8 @@ ShellRoot {
                 root.lists(62, Sessions.portalNamed("NAPLISTED"));
                 node.after = { NAPLISTED: root.again("s-listed", "NAPLISTED") };
             },
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && Sessions.parkedAs("NAPLISTED")?.presence?.title === "again"
                 && root.journal("NAPLISTED") === "left the ostiole opened on NAPLISTED where "
@@ -409,26 +449,68 @@ ShellRoot {
             path: "a cell parked here, a layer taking the keys before its wake was answered",
             wakes: true,
             sets: () => {
-                root.keys(90, 90);
+                GoToCases.keys(Niri, 90, 90);
                 node.after = { NAPTYPING: root.again("s-typing", "NAPTYPING") };
             },
-            then: () => root.keys(null, 90),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, null, 90),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPTYPING", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPTYPING")?.presence?.title === "again"
                 && root.journal("NAPTYPING") === "opened an ostiole on NAPTYPING, held here, "
                 + "left where it opened: the focus moved since the press"
                 && node.steers.length === 13 && node.steers[12] === "NAPTYPING wake" },
-        { address: "", reopens: true,
-            path: "his Reopen Them All's ostiole, one open on no cell and another used after it",
+        { address: "NAPBOTH",
+            path: "a cell parked here, pressed from a layer that has the keys still at the answer",
+            wakes: true,
             sets: () => {
-                Sessions.portalWords = root.entry;
-                // 50's, on a cell, is now used after 51's, which is on none.
-                root.keep(root.terminals.map(one => one.id === 50 ? root.desk(50, 500, 30)
-                    : one));
+                GoToCases.keys(Niri, null, 90);
+                node.after = { NAPBOTH: root.again("s-both", "NAPBOTH") };
             },
-            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 }
+            clears: () => GoToCases.keys(Niri, null, null),
+            ends: (raised, spawned, named) => root.opened("NAPBOTH", raised, spawned, named)
+                && !root.behind(spawned, named)
+                && Sessions.parkedAs("NAPBOTH")?.presence?.title === "again"
+                && node.steers.length === 14 && node.steers[13] === "NAPBOTH wake" },
+        { address: "NAPEMPTY",
+            path: "a cell parked here, pressed on an empty workspace, a layer of the shell's "
+                + "taking the keys before the answer",
+            wakes: true,
+            sets: () => {
+                GoToCases.keys(Niri, null, null);
+                node.after = { NAPEMPTY: root.again("s-empty", "NAPEMPTY") };
+            },
+            then: () => Sessions.layerTook("the launcher"),
+            clears: () => Sessions.layerLeft("the launcher"),
+            ends: (raised, spawned, named) => root.opened("NAPEMPTY", raised, spawned, named)
+                && root.behind(spawned, named)
+                && Sessions.parkedAs("NAPEMPTY")?.presence?.title === "again"
+                && root.journal("NAPEMPTY") === "opened an ostiole on NAPEMPTY, held here, "
+                + "left where it opened: the focus moved since the press"
+                && node.steers.length === 15 && node.steers[14] === "NAPEMPTY wake" },
+        { address: "NAPNEXT",
+            path: "a cell parked here, pressed from a layer, another of the shell's taking "
+                + "the keys before the answer",
+            wakes: true,
+            sets: () => {
+                GoToCases.keys(Niri, null, 90);
+                Sessions.layerTook("the talk line");
+                node.after = { NAPNEXT: root.again("s-next", "NAPNEXT") };
+            },
+            then: () => {
+                Sessions.layerLeft("the talk line");
+                Sessions.layerTook("the launcher");
+            },
+            clears: () => {
+                Sessions.layerLeft("the launcher");
+                GoToCases.keys(Niri, null, null);
+            },
+            ends: (raised, spawned, named) => root.opened("NAPNEXT", raised, spawned, named)
+                && root.behind(spawned, named)
+                && Sessions.parkedAs("NAPNEXT")?.presence?.title === "again"
+                && root.journal("NAPNEXT") === "opened an ostiole on NAPNEXT, held here, "
+                + "left where it opened: the focus moved since the press"
+                && node.steers.length === 16 && node.steers[15] === "NAPNEXT wake" }
     ]
     property int step: -1
     // How much niri had been asked as the step's Go To was pressed, and
@@ -483,11 +565,6 @@ ShellRoot {
             asked: asked.length, told: told.length };
         if (one.unpressed === true)
             return;
-        if (one.reopens === true) {
-            // The ostiole his Reopen Them All ends in, asked as its press asks.
-            Sessions.ostioleForAll();
-            return;
-        }
         const napped = one.wakes === true ? Sessions.parkedAs(one.address) : null;
         const went = napped ? Sessions.wakeToGo(napped, find(one.address) ?? napped)
             : Sessions.goTo(find(one.address) ?? Sessions.parkedAs(one.address));

@@ -219,6 +219,12 @@ QtObject {
         Expect.same("an answered ask's side says how it stands and when it came",
             Ready.sideItems([{ said: "released", keep: 2 }, { at: morning, as: "came", keep: 1 }],
                 now, said), [{ said: "released", keep: 2 }, { said: "09:05", keep: 1 }]);
+        // A folder said among other words, as a closed orchestrator's gone one, names its
+        // path, so a narrow row folds the path from its middle (Reading.js's itemWays) and
+        // keeps the words about it, where a cut from the right lost "is gone" first.
+        const gone = { said: "~/src/lamp-room is gone", keep: 4, path: "~/src/lamp-room" };
+        Expect.same("a side item's path passes through with what it keeps",
+            Ready.sideItems([gone], now, said), [gone]);
         Expect.same("a time worded into its words",
             Ready.itemSaid({ at: morning, as: "moment", said: "since {time}" }, now, said),
             "since 09:05");
@@ -642,6 +648,10 @@ QtObject {
             { key: "verb:open", open: "https://example.org", also: reads },
             { key: "verb:copy", copy: "hi", also: reads }].map(Ready.alsoOf),
             [reads, reads, reads]);
+        Expect.same("and one served saying a key made it is sent saying none, as no key did",
+            Ready.alsoOf({ key: "verb:copy", copy: "hi",
+                also: { ask: "pause", address: "TIDE01", keyed: true } }),
+            { ask: "pause", address: "TIDE01" });
         Expect.same("an ask, a step or an act with none sends nothing besides", [
             { key: "verb:a", ask: { ask: "act" }, also: reads },
             { key: "verb:more", step: "rows", also: reads },
@@ -986,6 +996,23 @@ QtObject {
             [true, true]);
         Expect.same("a found row served whole with no order, or a drawer, leaves it standing",
             Found.reranks(["a"], ["a"], ["far", "drawer:taken:a"]), false);
+        Expect.same("a headline's stamp unlike the one held says what's found among changed, "
+            + "an earlier one as a later",
+            [Found.stamped(5000, 5001), Found.stamped(5000, 4000)], [true, true]);
+        Expect.same("the same stamp, none said and the first one heard say nothing moved",
+            [Found.stamped(5000, 5000), Found.stamped(5000, undefined),
+                Found.stamped(5000, null), Found.stamped(null, 5000)],
+            [false, false, false, false]);
+        // Home lists one row of a place's find, so it's told which to make: the one picked
+        // most for what's typed, by the key its row is made with, else the best found.
+        const as = key => `made:${key}`;
+        const picks = (b, c) => ({ "made:b": { weight: b }, "made:c": { weight: c } });
+        Expect.same("home's one row is the best found, the one picked most before it, the "
+            + "first of those picked alike, and none where nothing was found",
+            [Found.best(["a", "b", "c"], {}, as),
+                Found.best(["a", "b", "c"], picks(1, 2), as),
+                Found.best(["a", "b", "c"], picks(2, 2), as),
+                Found.best([], picks(2, 2), as)], ["a", "c", "b", null]);
         // A search that finds among more than its watch's rows is asked again as they
         // move, and its answer is drawn only where it found something else.
         const cell = side => ({ keys: ["c"], rows: { c: { name: "Cell", side: side } } });

@@ -15,9 +15,11 @@ it:
   keeps asked over a link no key proved, by a machine not said to
   have made this one, or by a session's process is refused in the
   one fixed line; one that runs elsewhere is refused naming where.
-  A follow asked so takes a follow's turn and no read's, and a
-  fifth read is refused saying the count. No reader hears of a
-  refusal; the refusal is held at the lengths ids come in; the kept
-  text's refusal is the one of a session given no hold; and an
-  ask in no ask's shape is refused first, in that shape's own
-  words.
+  A follow asked so takes a follow's turn and no read's. Asks made
+  as sessions take turns of their own: four reads and eight follows
+  asked so are answered beside as many made for the person, and
+  the next of either kind is refused in its own kind's words. No
+  reader hears of a refusal; the refusal is held at the lengths ids
+  come in; the kept text's refusal is the one of a session given
+  no hold; and an ask in no ask's shape is refused first, in that
+  shape's own words.

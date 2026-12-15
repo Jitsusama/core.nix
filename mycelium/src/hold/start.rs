@@ -13,7 +13,7 @@ pub use super::kit::Kit;
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 
 /// How soon after its holder holds it a held program's end is one that
-/// ended as it started: a room's bar refusing it, or its holder unable
+/// ended as it started: a worker's bar refusing it, or its holder unable
 /// to enter its folder, ends it well within this, and pi, once running,
 /// never does. No start waits on it (WCJQSG afd44ca0): a start answers
 /// the moment its holder holds, and such an end is said after. A node
@@ -257,7 +257,7 @@ fn says_early(
 /// The line a node says of the hold `id` that failed `how`
 /// ([`failed_early`]), `after` its start: as ended at once within
 /// [`ENDS_AT_ONCE`], and with the whole seconds it ran otherwise, so a
-/// room's bar refusing it reads apart from a program that began and
+/// worker's bar refusing it reads apart from a program that began and
 /// fell over.
 fn ended_early(id: &str, how: &str, after: Duration) -> String {
     if after < ENDS_AT_ONCE {
@@ -742,7 +742,7 @@ fn in_its_realm(
 
 /// The words that run a command in `realm` as [`login_run`] does, but
 /// through `/bin/sh`, which run so reads no profile, for a run whose
-/// home another may have written: the person's run sent to a room an
+/// home another may have written: the person's run sent to a worker an
 /// agent's make booked, whose profile that agent could make shadow the
 /// command or fake its end. It has the environment its launcher gives
 /// it, but with no folder of `home`, the home it runs in, nor of the

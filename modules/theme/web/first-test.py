@@ -56,6 +56,8 @@ WORDS = f'<h2 id="why">Why</h2><p>{"The first words this page says, set at its m
 # The column a case narrows those words to, and the least its lines may draw of it.
 COLUMN = 600
 MOST_OF_IT = 500
+# More than two short lines broken by hand draw, and far less than a column.
+TWO_SHORT_LINES = 300
 STOPS = (
     '<ol class="row contents"><li><a href="#why">01 why</a> <a href="#how">02 how</a> '
     '<a href="#cost">03 what it costs</a></li></ol>'
@@ -544,6 +546,24 @@ def test_words_that_wrap_are_measured_by_the_box_they_fill(desk: Page) -> None:
     found = probed(desk, body, style="main p { width: 700px; margin: 0 auto; }")
     assert len(found) == 1, found
     assert found[0].startswith("the page's widest part is 700 px in a 1440 px window"), found
+
+
+def test_short_lines_broken_by_hand_draw_only_themselves(desk: Page) -> None:
+    """Two rows that reach nowhere near their box's far edge haven't wrapped to fill it."""
+    broken = "<h2>Why</h2><p>One short line of it.<br>And a second.</p>"
+    found = probed(desk, f'<header>{HEAD}</header><main id="main">{broken}</main>')
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is "), found
+    drawn = int(found[0].split()[5])
+    assert drawn < TWO_SHORT_LINES, f"two short lines measured {drawn} px"
+
+
+def test_words_that_wrap_are_measured_inside_their_boxs_padding(desk: Page) -> None:
+    """A column made narrow by its own padding is as narrow as the words it sets."""
+    body = f'<header>{HEAD}</header><main id="main">{WORDS}</main>'
+    found = probed(desk, body, style="main p { padding-inline: 420px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is 600 px in a 1440 px window"), found
 
 
 def test_a_window_wider_than_a_desks_asks_no_wider_column(tab: Page) -> None:

@@ -17,7 +17,7 @@ impl Folders {
     /// copies wrote it, at the top or in its day's folder, nor where a
     /// file there with no copy says these very words: that one is
     /// kept as its copy, the words vouched for now by whoever put
-    /// them, so a message a room held before its folder was closed,
+    /// them, so a message a machine held before its folder was closed,
     /// sent again by a far end, wakes nobody a second time, one whose
     /// file says a `session` at its top besides among them. Where the
     /// close is at its strictest and that file is one of this

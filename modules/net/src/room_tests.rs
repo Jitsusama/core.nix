@@ -6,7 +6,8 @@ use super::*;
 
 use crate::history::{Moment, recall};
 
-use crate::model::{ConcernKind, Device, End, Internet, Link, Medium};
+use crate::model::{ConcernKind, Device, End, Internet, Link, Medium, SourceState};
+use crate::sources::switch;
 
 const RECORD: &str = include_str!("../tests/network.json");
 
@@ -469,6 +470,7 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
     let mut bare = network();
     busy(&mut bare, "eero:2003", 64);
     slow_cable(&mut bare);
+    silent_switch(&mut bare);
     // A day recalled as the daemon does each minute, so the busiest share
     // is said in minutes and the recent loss in hours.
     let mut recalled = bare.clone();
@@ -486,6 +488,7 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
         ConcernKind::Ceiling,
         ConcernKind::Fills,
         ConcernKind::Lost,
+        ConcernKind::Unanswered,
     ];
     for kind in every {
         match kind {
@@ -494,7 +497,8 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
             | ConcernKind::Slow
             | ConcernKind::Ceiling
             | ConcernKind::Fills
-            | ConcernKind::Lost => {}
+            | ConcernKind::Lost
+            | ConcernKind::Unanswered => {}
         }
     }
     let mut spliced = Vec::new();
@@ -531,6 +535,25 @@ fn every_concern_is_one_whole_sentence_ending_in_a_stop() {
         [0, 2],
         "a recalled day splices in the busiest share and the recent loss"
     );
+}
+
+/// What collecting `network` says where the switch's reader says its
+/// pages haven't answered for `switch::SILENT_FOR`, at home.
+fn silent_switch(network: &mut Network) {
+    let now = network.collected_at;
+    let report = switch::Report {
+        schema: switch::SCHEMA.into(),
+        read_at: now,
+        state: SourceState::Unreachable,
+        reason: Some(format!("its System Info page {}", switch::NO_ANSWER)),
+        status: None,
+        answered_at: None,
+        since: Some(now - switch::SILENT_FOR),
+        silent_for: Some(switch::SILENT_FOR),
+        hardware: None,
+        address: None,
+    };
+    (network.concerns).extend(switch::unanswered(Some(&report), true, &[], now));
 }
 
 #[test]

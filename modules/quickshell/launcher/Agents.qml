@@ -57,6 +57,7 @@ import "Mycelium.js" as Mycelium
 import "Numbers.js" as Numbers
 import "Openings.js" as Openings
 import "Order.js" as Order
+import "Pressed.js" as Pressed
 import "ReopenTally.js" as ReopenTally
 import "SessionDrawer.js" as SessionDrawer
 import "SessionRow.js" as SessionRow
@@ -100,6 +101,7 @@ Provider {
         under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
         read: address => provider.heard(address)
+        pressSaid: line => Report.say(line)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
@@ -113,7 +115,7 @@ Provider {
     // Here and Update It, and Pause All Agents, each done as it is today;
     // and those the top's rows had before.
     function placeAct(ready, key, one, row) {
-        return placeAnswer(one, row) ?? placeWake(one) ?? placeReopen(one, row)
+        return placeAnswer(ready, key, one, row) ?? placeWake(one) ?? placeReopen(one, row)
             ?? placeClosed(ready, key, one, row) ?? placeMachine(one) ?? placePauseAll(one)
             ?? topTalk(ready, key, one, row) ?? topGoTo(one)
             ?? topCarryBack(ready, key, one, row) ?? topLetStart(ready, key, one);
@@ -268,12 +270,26 @@ Provider {
         return one.key === "agents:pause-all"
             ? provider.launcher?.resolved?.(one.key) ?? null : null;
     }
-    function placeAnswer(one, row) {
+    // A cell's Answer is the shell's to make, and never sent as served: the daemon serves
+    // it as a step into the cell's page, which answers nothing. While the shell's own
+    // record of its session hasn't come, as in the shell's first moments, where the row is
+    // the daemon's and listed ahead of it, Return goes to the cell by its address: a Go To
+    // that finds its session as it's pressed and says so where none has come (topGoTo),
+    // which is all a Return can do of a session it knows nothing of. Left as served until
+    // then, the foot said Answer and a Return stepped into its page (B3QV1X's ruling,
+    // 2026-12-14). The row is owed its Return anew for when its session comes
+    // (answersCome).
+    function placeAnswer(ready, key, one, row) {
         if (one.key !== "verb:agent:answer")
             return null;
-        const asking = sessionAt(String(row?.held?.address ?? ""));
-        if (!asking)
-            return null;
+        const address = String(row?.held?.address ?? "");
+        const asking = sessionAt(address);
+        if (!asking) {
+            answersOwed[address] = answersOwed[address] ?? {};
+            answersOwed[address][ready.place] = answersOwed[address][ready.place] ?? {};
+            answersOwed[address][ready.place][key] = true;
+            return sessionAct({ address: address, unheard: true }, "switch");
+        }
         // One whose ask his words here can't answer, a question with no choices to pick,
         // is gone to, where it asks, its question in sight on its row: one Return answers a
         // session however it asks (Joel, 19 November), and a step into its page answers none.
@@ -282,12 +298,40 @@ Provider {
     }
     // The served act Return does on a cell that leads with its answer and is gone to instead,
     // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
-    // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14).
+    // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14). One whose
+    // session hasn't come is gone to as well, so its line says Go To until it has.
     function placeReturns(row, acts) {
         if (acts[0]?.key !== "verb:agent:answer")
             return "";
         const asking = sessionAt(String(row?.held?.address ?? ""));
-        return asking && !answerable(asking) ? "verb:agent:switch" : "";
+        return asking && answerable(asking) ? "" : "verb:agent:switch";
+    }
+    // The rows whose Return was made a Go To for want of their session (placeAnswer), by
+    // the session's address, then the place and the key each was made at.
+    readonly property var answersOwed: ({})
+    // A session come since has those rows let go with their acts, so each is made again as
+    // it's next read, its Return what the session asks of him and its drawer's line the
+    // same: the sessions' first hearing lets every row go (onHeardChanged), but a session
+    // heard after the rest came to a row nothing made again. One whose row is no longer
+    // served is owed nothing, so a cell that ended unheard is held for no longer than its
+    // row is.
+    function answersCome() {
+        for (const address of Object.keys(answersOwed)) {
+            const owed = answersOwed[address];
+            const come = sessionAt(address) !== null;
+            for (const place of Object.keys(owed)) {
+                const keys = Object.keys(owed[place]);
+                if (come)
+                    places.remadeAt(place, keys);
+                else
+                    for (const key of keys.filter(each => !places.serves(place, each)))
+                        delete owed[place][key];
+                if (come || Object.keys(owed[place]).length === 0)
+                    delete owed[place];
+            }
+            if (Object.keys(owed).length === 0)
+                delete answersOwed[address];
+        }
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")
@@ -354,9 +398,18 @@ Provider {
     // (the round on #9124). As the sessions are first heard, the rows made
     // by then are let go, so each is made again with its session known as
     // it's next read. Its Go To needs none of this, finding its session as
-    // it's pressed (topGoTo).
+    // it's pressed (topGoTo). A session that comes later than the rest has the
+    // rows owed its answer made again as it comes (answersCome).
     Connections {
         target: Sessions
+
+        function onRunningChanged() {
+            provider.answersCome();
+        }
+
+        function onParkedChanged() {
+            provider.answersCome();
+        }
 
         function onHeardChanged() {
             if (!Sessions.heard)
@@ -1443,7 +1496,7 @@ Provider {
     // where they never went while their ask stands, the foot saying why. Words naming none of
     // the choices it takes only are let go, the foot saying what it takes, so they're never
     // given back to answer a later ask.
-    function answerIn(session, text, answers) {
+    function answerIn(session, text, answers, his) {
         const to = String(session.address).toUpperCase();
         const said = Words.of("verb:agent:talk").said ?? {};
         const answer = TalkAnswers.answerOf(text, answers);
@@ -1483,7 +1536,7 @@ Provider {
                 told = TalkAnswers.filled(said.unheardWhy ?? "", { name: session.title });
             else if (!put && (why ?? "") !== "")
                 told = why;
-        });
+        }, his);
     }
 
     // Who hears a line said from anywhere (TalkLine.qml), `{ to, name }`: the one standing at
@@ -1540,6 +1593,8 @@ Provider {
 
     // Says `text` to whom a line goes, as a talk does. The talk line says it went and what
     // came back inside itself, never on a card elsewhere (VKCF3Z, 2026-11-13 [092d52ca]).
+    // The line is no press in the launcher, so what it says bears no word of a key
+    // (Pressed.js), as what Take It Back tells the void bears none (talkTo).
     // Said `now`, it goes into the run under way after its tool rather than waiting for the
     // turn to end (modules/agents/src/acts.rs).
     function say(heard, text, now) {
@@ -1823,6 +1878,7 @@ Provider {
     // parked no more, however it comes back, listening or at work.
     function wakeNow(session) {
         const key = `agent:${session.address}`;
+        const his = Pressed.his(provider.launcher);
         // One already waking is waited for, a pi taking seconds to start: a Return more on
         // Wake, which stands on its page until the daemon tells it again, asks no second.
         if (provider.launcher?.becoming?.[key])
@@ -1876,7 +1932,7 @@ Provider {
             Sessions.wake(session);
         } else {
             provider.actOn(session, "wake", null,
-                answer => Sessions.reopensUnwoken(session, answer));
+                answer => Sessions.reopensUnwoken(session, answer), his);
         }
     }
 
@@ -1886,12 +1942,15 @@ Provider {
     // acts.rs), so the shell steers none itself. The answer is said as a
     // steer's is, a refusal by Sessions' unsteered.
     // `took`, where given, may take the answer as its own, saying true,
-    // before it's said as the steer's.
-    function actOn(session, id, fields, took) {
+    // before it's said as the steer's. `his` is whether a key of his made
+    // it in the launcher (Pressed.his), which its caller reads as its act
+    // starts: only true says so to the daemon, so one that reads nothing,
+    // or acts in a later turn, says no key made it.
+    function actOn(session, id, fields, took, his) {
         const acts = rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts ?? [];
         const ask = acts.find(one => one.key === `verb:agent:${id}`)?.ask
             ?? { ask: id, address: session.address };
-        const said = Object.assign({}, ask, fields ?? {});
+        const said = Pressed.sent(Object.assign({}, ask, fields ?? {}), his);
         // An act of his on a session is his being at it (Sessions.qml's
         // visit), as one the shell steers itself says.
         Sessions.visit(session.address);
@@ -1899,8 +1958,17 @@ Provider {
             Sessions.steered(session.address, null, id);
             return;
         }
+        provider.pressSaid(said);
         rowsKind.ask(said, answer => took?.(answer)
             || Sessions.steered(session.address, answer, id));
+    }
+
+    // Says in the shell's report what a press goes as, as it's sent
+    // (Pressed.reported), for a check that watches a key and a walk.
+    function pressSaid(said) {
+        const line = Pressed.reported(said);
+        if (line !== "")
+            Report.say(line);
     }
 
     // Reopens a closed orchestrator, its row reading as quiet, as a cell
@@ -1950,7 +2018,8 @@ Provider {
             glyph: Words.glyph(as ?? `verb:agent:${id}`),
             hue: "action"
         }, fields));
-        const steered = what => () => provider.actOn(current(), what);
+        const steered = what => () => provider.actOn(current(), what, null, null,
+            Pressed.his(provider.launcher));
         const talked = () => {
             const talk = provider.talking(session.address, session.title);
             const talkWords = Words.of("verb:agent:talk");
@@ -1980,9 +2049,10 @@ Provider {
                     // the one held, else what it asks now. An answer goes as Joel's, so only
                     // his own Return gives one: a walk from outside, which any program of his
                     // may ask, is refused (TalkAnswers.onReturn).
+                    const his = Pressed.his(provider.launcher);
                     const ret = TalkAnswers.onReturn(TalkAnswers.answering(
                         provider.launcher?.asking?.draft, draft, provider.answersShown, asks()),
-                        Sprouting.fromJoel(provider.launcher));
+                        his);
                     if (ret.act === "refused") {
                         provider.told = TalkAnswers.filled(talkWords.said?.answerWalked ?? "",
                             { name: session.title });
@@ -1990,10 +2060,10 @@ Provider {
                         return;
                     }
                     if (ret.act === "answer") {
-                        provider.answerIn(current(), text, ret.answers);
+                        provider.answerIn(current(), text, ret.answers, his);
                         return;
                     }
-                    provider.actOn(session, "talk", { text });
+                    provider.actOn(session, "talk", { text }, null, his);
                     talk.said(text);
                     provider.told = (Words.of("orchestrators").said ?? {}).sent
                         ?.replace("{name}", session.title) ?? "";
@@ -2142,8 +2212,8 @@ Provider {
         return sessionActs(session).concat(facts, talks);
     }
 
-    function search(typed) {
-        return places.search(typed);
+    function search(typed, learned) {
+        return places.search(typed, learned);
     }
 
     // A cell is found from home by the daemon's search of Cells, which the
@@ -2158,8 +2228,12 @@ Provider {
     // the letters (MyceliumPlaces.qml's search), which only stand for it: an answer come
     // late takes their place rather than coming in under them. Taken in place, «lat 4999»
     // typed among 5,000 cells stood on the fifty «lat 49» found for as long as it stayed
-    // typed, the one cell asked for never listed (a hand run, 2026-12-14).
-    standsForItsAnswer: true
+    // typed, the one cell asked for never listed (a hand run, 2026-12-14). Only while they
+    // stand, though: an answer to words already answered, as one asked again when a found
+    // cell changes or a found cell's drawer comes, is said in place, where taken afresh
+    // the cells found were listed again in the daemon's order under his cursor with no key
+    // pressed (a council, 2026-12-14).
+    standsForItsAnswer: places.stoodIn
 
     // Starting a session on a quest, Start New Work's second row (Joel,
     // 2026-10-28: "i'm also not able to start an orchestrator agent
@@ -3439,7 +3513,8 @@ Provider {
     // Landed.js's (journalled, named).
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
-        const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
+        const his = Pressed.his(launcher);
+        const doing = Landed.withdrawal(one, his,
             Words.of("verb:agents:landed:withdraw").said?.outside);
         if (doing === null)
             return;
@@ -3462,7 +3537,10 @@ Provider {
             told(false, null);
             return;
         }
-        rowsKind.ask(doing.ask, answer => told(true, answer));
+        // Sent, it is his own Return's (Landed.withdrawal), and says so.
+        const ask = Pressed.sent(doing.ask, his);
+        provider.pressSaid(ask);
+        rowsKind.ask(ask, answer => told(true, answer));
     }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps
@@ -3504,9 +3582,11 @@ Provider {
     // steers it there, and `then(put)` hears whether the node put it in
     // the session's inbox, which Sessions says as it does any act's. Not
     // `answer`, which the launcher asks of every source for what's typed.
-    // Only answerKept sends one, having refused a walk or a second answer first.
-    function answerWant(address, fields, then) {
-        const said = Object.assign({ ask: "answer", address: String(address) }, fields);
+    // Only answerKept sends one, having refused a walk or a second answer first, and
+    // says as `his` whether a key of his made it (Pressed.his).
+    function answerWant(address, fields, his, then) {
+        const said = Pressed.sent(
+            Object.assign({ ask: "answer", address: String(address) }, fields), his);
         Sessions.visit(address);
         if (!rowsKind) {
             then(Sessions.steered(address, null));
@@ -3517,6 +3597,7 @@ Provider {
         // daemon wasn't there to send to is not delivered. An unheard one isn't Sessions'
         // steered, whose refusal would put "not told" on the foot beside "may not have it".
         const sent = rowsKind.wire !== null;
+        provider.pressSaid(said);
         rowsKind.ask(said, reply => {
             const why = String(reply?.error?.message ?? "");
             if (!TalkAnswers.unheard(sent, reply)) {
@@ -3537,7 +3618,11 @@ Provider {
     // nothing of it, with why: a sentence for the foot, naming the session, since the
     // Talk's short why said there alone names nobody. Refused, `put` is true only of one
     // the node put and its session then refused, so its giver knows it went.
-    function answerKept(address, fields, chose, then) {
+    // `his` says whether a key of his made it, read by its giver as its act
+    // starts (Pressed.his) and true for nothing else: one sent in a later
+    // turn, as Now sends a look's kept answer once its machine is back,
+    // goes as his answer still and says no key made it.
+    function answerKept(address, fields, chose, then, his) {
         const to = String(address).toUpperCase();
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
         // (Sprouting.fromJoel), and only his first to an ask, For You's choices too. Refused,
@@ -3585,7 +3670,7 @@ Provider {
             { talk: AnswerIds.minted(Date.now(), answersNamed) });
         keep(sent);
         const named = Object.assign({}, fields, { talk: sent.talk });
-        answerWant(address, named, (put, why, unheard) => {
+        answerWant(address, named, fromJoel && his === true, (put, why, unheard) => {
             // Its session may have said of it before the node did: what it said stands,
             // the node's word laid in its place or not, and where it said it took it,
             // `then` hears it answered, and refused where it said it took nothing of it

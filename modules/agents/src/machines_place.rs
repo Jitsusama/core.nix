@@ -226,7 +226,11 @@ fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
     let Some(rent) = survey.rent else {
         let listed = |name: &str| survey.rent_listed.contains(&name);
         let rented = |one: &Stood| lent(one) || listed(survey::name_of(one.machine));
-        let unread = survey.rent_lapsed.is_some() && idle.iter().any(rented);
+        // A watch on hold, or one whose hours don't sum, writes rent
+        // with no machine in it: which of these is rented is then not
+        // known, and none of them is ruled out.
+        let unlisted = survey.rent_listed.is_empty() && !idle.is_empty();
+        let unread = survey.rent_lapsed.is_some() && (unlisted || idle.iter().any(rented));
         return if unread {
             IdleRate::Short
         } else {
@@ -745,6 +749,27 @@ mod tests {
             "rent that can't be read leaves unread the cost of a lent machine, and of one \
              it last listed that the node doesn't flag, not none to say; of his own alone \
              there is none"
+        );
+        // As a watch on hold writes it: unread, and no machine listed.
+        let mut held = read.spend().clone();
+        held["rent"] = json!({"unread": true, "machines": {}, "seen": "",
+            "notes": ["spend-watch is on hold, so the machines' rent isn't read."]});
+        let on_hold = Survey {
+            machines: vec![&unflagged, &own],
+            rent: Rent::read(Some(&held), fixture::NOW),
+            rent_lapsed: Rent::lapsed(Some(&held), fixture::NOW),
+            rent_listed: rent::listed(Some(&held)),
+            ..read.survey()
+        };
+        assert_eq!(
+            (
+                on_hold.rent.is_none() && on_hold.rent_lapsed.is_some(),
+                on_hold.rent_listed.len(),
+                said_by(&on_hold, "row:machines:fold:idle")[2].clone(),
+            ),
+            (true, 0, json!({"said": "\u{2026}", "keep": 0})),
+            "rent unread that lists no machine rules none of them out: the amount is \
+             unread over any of them, his own too"
         );
     }
 

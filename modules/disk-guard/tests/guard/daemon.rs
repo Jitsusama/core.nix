@@ -3879,6 +3879,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             waiting: false,
             held: false,
             unmeasured: None,
+            read: disk_guard::daemon::Moment::default(),
             path: disk.clone(),
             band: Band::Filling,
             free: 200,
@@ -3985,12 +3986,13 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
 /// move far, or come or go.
 #[test]
 fn a_status_whose_estimates_only_drift_is_no_news() {
-    use disk_guard::daemon::{FilesystemStatus, Status, news};
+    use disk_guard::daemon::{FilesystemStatus, Moment, Status, news};
     let now = 1_000_000.0;
     let disk = |forecast: Option<f64>, fill: f64, full_in: f64, says: &str| FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4017,6 +4019,47 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     );
     let drifted = status(disk(Some(508_357.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(!news(&written, &drifted, now), "half a percent is no news");
+    // Every step's measure is a later one than the last.
+    let mut again = status(disk(Some(507_791.0), 205_352_626.0, 9_000_000.0, said), now);
+    again.filesystems[0].read = disk_guard::daemon::Moment { turn: 7, wall: now };
+    assert!(
+        !news(&written, &again, now),
+        "a later measure that read the same room is news"
+    );
+    // So is every failed measure of an outage that stands: which
+    // found it first and last is news to nobody, and why is.
+    let unread = |began: u64, last: u64, why: &str| {
+        let mut one = status(disk(None, 205_352_626.0, 9_000_000.0, said), now);
+        let (began, last) = (
+            Moment {
+                turn: began,
+                wall: now,
+            },
+            Moment {
+                turn: last,
+                wall: now,
+            },
+        );
+        one.filesystems[0].unmeasured = Some(disk_guard::daemon::Unmeasured {
+            since: now - 60.0,
+            why: why.to_owned(),
+            aside: None,
+            began,
+            last,
+        });
+        one
+    };
+    let found = unread(3, 3, "no room read");
+    assert_eq!(
+        [
+            news(&found, &unread(5, 3, "no room read"), now),
+            news(&found, &unread(3, 9, "no room read"), now),
+            news(&found, &unread(3, 3, "gone"), now),
+        ],
+        [false, false, true],
+        "a later failed measure of an outage that stands is news, by which measure found \
+         it first or which last, or another reason it fails is none"
+    );
     let moved = status(disk(Some(400_000.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(
         news(&written, &moved, now),
@@ -4330,6 +4373,7 @@ fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Filling,
         free: 200,
@@ -4346,6 +4390,16 @@ fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
     }
 }
 
+/// The bands a fresh measure is judged by here, as shares of the disk.
+fn shares() -> disk_guard::config::Bands {
+    disk_guard::config::Bands {
+        filling: Size::Percent(25.0),
+        nearly_full: Size::Percent(10.0),
+        critically_full: Size::Percent(4.0),
+        target: Size::Percent(35.0),
+    }
+}
+
 /// A healthy disk as a status says it, above the floor Nix keeps
 /// and forecast to reach it a minute after 1900.
 fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
@@ -4353,6 +4407,7 @@ fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4372,13 +4427,7 @@ fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
 #[test]
 fn a_fresh_measure_moves_the_band_a_status_shows() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
@@ -4391,6 +4440,8 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
             since: 1800.0,
             why: "no room read".to_owned(),
             aside: None,
+            began: disk_guard::daemon::Moment::default(),
+            last: disk_guard::daemon::Moment::default(),
         }),
         ..filling_disk()
     };
@@ -4458,13 +4509,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
 #[test]
 fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let mut status = filling_disk();
     let space = Space {
         total: 1000,
@@ -4515,19 +4560,52 @@ fn a_beat_that_cant_measure_a_disk_says_no_time_to_nixs_floor() {
     );
 }
 
+// What a failed beat set aside of a disk's fill is said again by the
+// beat that reads, for as long as the fill is taken over: two hours.
+// Held from above alone, a bound of minutes passed; a second failed
+// beat carries what the first set aside.
+#[test]
+fn a_fill_set_aside_is_said_again_within_two_hours_and_not_past_them() {
+    use disk_guard::band::Space;
+    let bands = shares();
+    let room = Space {
+        total: 1000,
+        free: 490,
+        btrfs: None,
+    };
+    let failed = || std::io::Error::other("no room read");
+    let again = |lasted: f64, twice: bool| {
+        let mut status = above_nixs_floor();
+        status.floor_at = Some(90_000.0);
+        status.unread(&failed(), 1900.0, None);
+        if twice {
+            status.unread(&failed(), 1930.0, None);
+        }
+        let aside = (status.fill_per_hour, status.floor_at);
+        status.measured(&room, &bands, 1900.0 + lasted, None);
+        (aside, status.fill_per_hour, status.floor_at)
+    };
+    let said = ((None, None), Some(36_000.0), Some(90_000.0));
+    assert_eq!(
+        [
+            again(7199.0, false),
+            again(7199.0, true),
+            again(7201.0, false)
+        ],
+        [said, said, ((None, None), None, None)],
+        "a beat that read a second short of two hours after the first that couldn't \
+         didn't say the fill and the time to Nix's floor set aside, after one failed \
+         beat or two, or one a second past them did"
+    );
+}
+
 /// Above the free space Nix keeps, Nix collects before the disk fills, so
 /// a fresh measure says when it reaches that floor; one at or under it
 /// has reached it, and when it's full wasn't worked out.
 #[test]
 fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
@@ -4572,15 +4650,9 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
 #[test]
 fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
     use disk_guard::daemon::FilesystemStatus;
     use disk_guard::words::machine;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
@@ -5953,7 +6025,9 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     drop(froze_a_writer(&home, &manager));
     // Measured first, so nothing saves the memory but the freeze. What's
     // left is older: a failed freeze of another writer with its pid.
+    let (told, mut made) = (home.status()["frozen"][0].clone(), serde_json::Value::Null);
     memory_rewritten(&home, |saved| {
+        made = saved["frozen"][0].clone();
         saved["frozen"] = serde_json::json!([]);
         saved["unfrozen"] = serde_json::json!([[700, 1, 0.0]]);
     });
@@ -5980,6 +6054,28 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(pids, [700], "took one with no writer, or running: {frozen}");
     let taken = &home.memory()["frozen"];
     assert_eq!(taken[0]["pid"], 700, "taken, and unsaved: {taken}");
+    // Which disk it was frozen for is a guess, and both say so; of
+    // a freeze the guard made itself neither says anything, the
+    // mark left out as it is of a record an older guard saved.
+    let unmarked = |record: &serde_json::Value| {
+        (record["pid"] == 700).then(|| record.get("unrecorded").cloned())
+    };
+    assert_eq!(
+        (
+            &taken[0]["unrecorded"],
+            &frozen[0]["unrecorded"],
+            unmarked(&made),
+            unmarked(&told)
+        ),
+        (
+            &serde_json::json!(true),
+            &serde_json::json!(true),
+            Some(None),
+            Some(None)
+        ),
+        "a writer taken as frozen isn't saved and told as taken with no record, or one \
+         the guard froze is, or wasn't saved and told at all: {taken} {frozen} {made} {told}"
+    );
     drop(guard);
     thawed_with_room(&home, &manager);
 }
@@ -6783,6 +6879,71 @@ fn a_writer_held_for_a_disk_watched_no_longer_is_thawed_and_journalled_as_on_a_h
         [(Some("healthy"), true)],
         "a writer held for a disk the guard watches no longer isn't thawed once by the \
          guard, journalled as on a healthy disk: {journal:?}"
+    );
+}
+
+// A writer taken with no record waits for every disk it has a file
+// open on, so one whose record names a disk watched no longer is
+// held on for the unmeasured disk its file is on, the record read
+// back as saved. Thawed by hand meanwhile, as its owner may thaw one
+// wrongly held, it is let go once, journalled as on the disk the
+// record moved to, and spared a freeze after. The start its record
+// keeps is the one a freeze sampled, and the one read back before
+// its files are: no other case holds the two readers together.
+#[test]
+fn a_writer_taken_with_no_record_and_thawed_by_hand_is_let_go_as_on_the_disk_that_held_it() {
+    let (home, journal) = let_go_unmeasured(taken_for_a_disk_watched_no_longer);
+    let memory = home.memory();
+    assert_eq!(
+        (
+            thawed_in(&journal),
+            memory["frozen"].as_array().map(Vec::len),
+            memory["spared"][0][0].as_u64()
+        ),
+        (vec![(Some("critically-full"), false)], Some(0), Some(700)),
+        "a writer taken with no record, with a file open on a disk nothing has measured, \
+         was thawed by the guard as its record's disk had room; or thawed by hand it \
+         isn't let go once, journalled as on the disk that held it, and spared: \
+         {journal:?} {memory}"
+    );
+}
+
+/// Marks the writer `saved` holds frozen as taken with no record, for
+/// a disk watched no longer.
+fn taken_for_a_disk_watched_no_longer(saved: &mut serde_json::Value) {
+    saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
+    saved["frozen"][0]["unrecorded"] = serde_json::json!(true);
+}
+
+const HELD_ON_SAID: &str = "DISK_GUARD_TEST_HELD_ON_SAID";
+
+// The log's line is the one thing that tells the owner of a writer
+// held on why. It is said once, as the record moves, and of a disk
+// nothing has measured it says the thaw waits for a measure: said to
+// wait for room, a disk with room sent its owner looking for none.
+#[test]
+fn a_writer_held_on_for_a_disk_nothing_has_measured_is_said_once_to_wait_for_its_measure() {
+    if std::env::var(HELD_ON_SAID).is_ok() {
+        let_go_unmeasured(taken_for_a_disk_watched_no_longer);
+        return;
+    }
+    let case = "daemon::a_writer_held_on_for_a_disk_nothing_has_measured_is_said_once_to_wait_for_\
+                its_measure";
+    let said = crate::said_in(case, HELD_ON_SAID, "1");
+    let held = |line: &str| {
+        let (unit, held) = line.split_once(", taken as frozen with no record, ")?;
+        let (_, waits) = held.strip_prefix("isn't thawed until /")?.split_once(' ')?;
+        Some((unit.to_owned(), waits.to_owned()))
+    };
+    let held: Vec<_> = said.lines().filter_map(held).collect();
+    let unit = "disk-guard-freeze-700.scope";
+    let waits =
+        format!("is measured and has room; `systemctl --user thaw {unit}` thaws it by hand");
+    assert_eq!(
+        held,
+        [(format!("disk-guard: {unit}"), waits)],
+        "a writer taken with no record and held on for a disk nothing has measured isn't \
+         said so once, as waiting for the disk's measure, with how to thaw it by hand: {said}"
     );
 }
 

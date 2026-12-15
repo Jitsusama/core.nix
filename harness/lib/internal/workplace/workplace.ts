@@ -9,14 +9,18 @@
  *     "sections": { "workplace": {
  *       "ownMachine": "SHORT-NAME",
  *       "timedProjects": ["WORD"],
- *       "hidden": [{ "home": "PATH/FROM/HOME/", "route": "ONE LINE" }]
+ *       "hidden": [{ "home": "PATH/FROM/HOME/", "route": "ONE LINE" }],
+ *       "changeHost": "HOST",
+ *       "tokenCommand": ["PROGRAM", "WORD"]
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a
  * module loads. The first two keys are settled here; the places a
  * machine hides from fenced commands are settled by `hidden.ts`, at
  * once, since the fence is laid in one step, by this file's rule for a
- * key. Each machine that asks needs it in its own config: a
+ * key; the host its changes live on by `change-host.ts` and its
+ * launcher's command for the gateway key by `token-command.ts`, by the
+ * same rule. Each machine that asks needs it in its own config: a
  * spawn reads the config of the machine it is asked on. A machine told
  * nothing does without: a sentence that would name the machine says
  * its role instead, never an empty name, and that the config names
@@ -219,7 +223,7 @@ export function placesOf(
 }
 
 /** One key as a config settles it: told, untold, or unread and how. */
-type SettledKey<T> =
+export type SettledKey<T> =
 	| { readonly value?: T; readonly unread?: undefined }
 	| { readonly value?: undefined; readonly unread: KeyUnread };
 
@@ -247,6 +251,18 @@ export function settledKey<T>(
 		if (beside.ok && beside.value === undefined) return {};
 	}
 	return { unread: section === undefined ? "beside" : "second" };
+}
+
+/**
+ * One key of the section as `loaded` settles it by `read`, for a key
+ * settled in a file of its own beside this one: a config that didn't
+ * load leaves it unread, and the rest is {@link settledKey}'s rule.
+ */
+export function settledOne<T>(
+	loaded: ConfigLoadResult,
+	read: (section: Record<string, unknown>) => KeyRead<T>,
+): SettledKey<T> {
+	return loaded.ok ? settledKey(placesOf(loaded), read) : { unread: "config" };
 }
 
 /** The place of its keys as each was settled. */
@@ -333,6 +349,22 @@ export function whyUnread(
 		case "second":
 			return `a second ${WORKPLACE_SECTION} is written beside "sections" in ${config}, where nothing reads it`;
 	}
+}
+
+/**
+ * Why the config left `key` unread, for a key settled in a file of its
+ * own: {@link whyUnread}'s fixed words, with the key's own shape, `rule`
+ * in words, where it was out of shape.
+ */
+export function whyKeyUnread(
+	how: KeyUnread,
+	key: string,
+	rule: string,
+	config: string = OWN_CONFIG,
+): string {
+	return how === "shape"
+		? `the ${WORKPLACE_SECTION} section of ${config} isn't in the shape read, where ${key}, spelt so, is ${rule}`
+		: whyUnread(how, [], config);
 }
 
 /** The shape each of `keys` is read in, as one clause. */

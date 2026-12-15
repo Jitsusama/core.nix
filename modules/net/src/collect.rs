@@ -49,6 +49,11 @@ pub fn network(said: Said, now: u64) -> Network {
     let wired_holds = said.eero.as_ref().is_ok_and(eero::wired_holds);
     let mut eero = eero::read(said.eero, now, said.eero_age);
     let (modem_source, modem) = modem::read(said.modem, now);
+    // Only the reader's own word, in a report net takes, says it silent.
+    let reported = (said.switch.as_ref().ok())
+        .filter(|report| switch::refused(report, said.switch_age).is_none());
+    let home = modem_source.state == SourceState::Answering;
+    let silent = switch::unanswered(reported, home, &eero.devices, now);
     let (mut switch_source, switch) = switch::read(said.switch, now, said.switch_age);
     // A switch whose pages are silent still forwards while its cables
     // hold, so it's said as carrying rather than as an outage.
@@ -98,7 +103,7 @@ pub fn network(said: Said, now: u64) -> Network {
             .collect(),
         links: eero.links,
         internet: eero.internet,
-        concerns: Vec::new(),
+        concerns: silent.into_iter().collect(),
         offline: eero.offline,
     };
     room::work_out(&mut network);
@@ -199,6 +204,10 @@ fn reach_the_switch(links: &mut [crate::model::Link], switch: &Device) {
 }
 
 #[cfg(test)]
+#[path = "collect_silent_tests.rs"]
+mod silent_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -209,11 +218,11 @@ mod tests {
 
     /// When the golden record was collected: five seconds after the
     /// contract's modem read its clock, so its log is placed in UTC.
-    const NOW: u64 = 1_794_702_033;
+    pub(super) const NOW: u64 = 1_794_702_033;
 
     /// The contract: eero's golden record with the stereo in it, a real
     /// modem's and switch's pages, and a real receiver's answers.
-    fn contract() -> Said {
+    pub(super) fn contract() -> Said {
         let mut eero: Value = serde_json::from_str(include_str!("../../eero/home-network.json"))
             .expect("eero's golden record reads");
         // eero's golden record was read a week before the modem's, so it's
@@ -259,6 +268,11 @@ mod tests {
                 state: SourceState::Answering,
                 reason: None,
                 status: Some(status),
+                answered_at: Some(NOW - 3),
+                since: None,
+                silent_for: None,
+                hardware: Some("02:00:00:00:00:30".into()),
+                address: Some("10.0.0.30".into()),
             }),
             receivers: vec![(sony::tests::MAC.into(), Ok(sony::tests::answers()))],
             printers: vec![(hp::tests::MAC.into(), Ok(hp::tests::answers()))],

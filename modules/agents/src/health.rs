@@ -132,8 +132,9 @@ pub struct Signs<'a> {
     /// Whether a well is unsure though no ill is read: cadence is on
     /// this machine and its headlines aren't both read, awaited or
     /// past its wait (measured.rs); or a half of Asked For is here
-    /// and unread with no count over none beside it (signs.rs). No
-    /// ill is ruled out then.
+    /// and unread with no count over none beside it (signs.rs); or
+    /// the node's watch of its receptors has yet to answer
+    /// (surveyed.rs). No ill is ruled out then.
     pub unsure: bool,
 }
 
@@ -274,9 +275,13 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
-/// The checks that judge what the node itself lists, which is on this
-/// machine wherever Health is: all well is said only of all three.
-const NODES: [&str; 3] = ["machines", "cells", "carries"];
+/// The checks all well waits on, each read wherever the node answers:
+/// its three lists and how starts stand by its own answer. Receptors
+/// is the node's too and can't stand here, since a node that says no
+/// receptor leaves it unread for good: its watch's first answer is
+/// waited on apart (`Signs::unsure`). Queue reads the machines'
+/// records, and is unread for good where no machine says a queue.
+const NODES: [&str; 4] = ["machines", "cells", "carries", "starts"];
 
 /// `unsure` says a well can't be said though no ill is read
 /// (`Signs::unsure`). An ill that is read leads all the same.
@@ -1093,10 +1098,12 @@ mod tests {
         let read = Read::new();
         let survey = read.survey();
         let machines: Vec<&Value> = vec![survey.machine("lighthouse").expect("it is listed")];
-        // The node has answered its three lists, and no other source has.
+        // The node has answered its three lists and how starts stand,
+        // and no other source has.
         let answered = Signs {
             cells_read: true,
             carries: Some(&[]),
+            starts_stopped: Some(false),
             ..UNREAD_SIGNS.clone()
         };
         let survey = Survey {
@@ -1109,11 +1116,18 @@ mod tests {
         assert_eq!(
             glance.head(),
             json!({"said": "all well"}),
-            "with the node's machines, cells and carries read and well, the checks whose \
-             sources are silent here hold nothing back, and there is no strip to draw"
+            "with the node's machines, cells, carries and starts read and well, the checks \
+             whose sources are silent here hold nothing back, and there is no strip to draw"
         );
-        let short = [(false, Some(&[][..])), (true, None)].map(|(cells_read, carries)| {
+        let none = Some(&[][..]);
+        let asked = [
+            (false, none, Some(false)),
+            (true, None, Some(false)),
+            (true, none, None),
+        ];
+        let short = asked.map(|(cells_read, carries, starts_stopped)| {
             let signs = Signs {
+                starts_stopped,
                 cells_read,
                 carries,
                 ..UNREAD_SIGNS.clone()
@@ -1130,9 +1144,10 @@ mod tests {
         let unread = (json!({"said": "\u{2026}"}), Some("muted"));
         assert_eq!(
             short,
-            [unread.clone(), unread],
-            "its machines read and its cells or its carries yet to answer, a stuck cell or \
-             a carry refused is not ruled out, and nothing ill is not all well"
+            [unread.clone(), unread.clone(), unread],
+            "its machines read and its cells, its carries or how its starts stand yet to \
+             answer, a stuck cell, a carry refused or a stop is not ruled out, and nothing \
+             ill is not all well"
         );
         assert_eq!(
             glance_of(survey.spoken, &[], false).head(),
