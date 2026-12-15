@@ -8,7 +8,7 @@ use super::*;
 use daemon_serve::asks::Ask;
 
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
-use crate::model::Thermostat;
+use crate::model::{ScreenApp, Thermostat};
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -286,23 +286,77 @@ fn a_done_tv_change_is_served_at_once() {
         .iter()
         .find(|device| device.television.is_some())
         .expect("the golden record holds a TV");
-    let mut standby = television.television.clone().expect("its figures");
-    standby.power = Some("standby".to_owned());
-    served.mended(&television.id, Mend::Television(standby));
-    let power = served
-        .house()
-        .and_then(|now| {
-            now.devices
-                .into_iter()
-                .find(|device| device.id == television.id)
-        })
-        .and_then(|device| device.television)
-        .and_then(|said| said.power);
+    served.mended(&television.id, Mend::Television(Box::new(to_standby)));
+    let power = television_now(&served, &television.id).and_then(|said| said.power);
     assert_eq!(
         power.as_deref(),
         Some("standby"),
         "the TV wasn't served in standby"
     );
+}
+
+#[test]
+fn a_tv_change_keeps_what_a_round_served_while_its_act_ran() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    // The minute's round lands while the act runs, and finds an app on
+    // screen the house the act began on didn't hold.
+    let mut round = golden();
+    let id = with_television(&mut round, |said| {
+        said.app = Some(ScreenApp {
+            id: "111299001912".to_owned(),
+            name: "YouTube".to_owned(),
+        });
+    });
+    served.network(&round);
+    served.mended(&id, Mend::Television(Box::new(to_standby)));
+    let now = television_now(&served, &id).expect("the TV is served");
+    assert_eq!(
+        (now.power.as_deref(), now.app.map(|app| app.name)),
+        (Some("standby"), Some("YouTube".to_owned())),
+        "the act's change put back the house it began on over the round since"
+    );
+}
+
+#[test]
+fn a_tv_change_done_after_a_round_lost_its_tv_puts_no_tv_back() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let mut round = golden();
+    let id = with_television(&mut round, |_| {});
+    for device in &mut round.devices {
+        device.television = None;
+    }
+    served.network(&round);
+    served.mended(&id, Mend::Television(Box::new(to_standby)));
+    assert!(
+        television_now(&served, &id).is_none(),
+        "an act that finished after a round lost the TV put it back"
+    );
+}
+
+/// A TV's figures once its power was set to standby.
+fn to_standby(said: &mut Television) {
+    said.power = Some("standby".to_owned());
+}
+
+/// The id of `network`'s TV, its figures changed by `change`.
+fn with_television(network: &mut Network, change: impl FnOnce(&mut Television)) -> String {
+    let device = network
+        .devices
+        .iter_mut()
+        .find(|device| device.television.is_some())
+        .expect("the golden record holds a TV");
+    change(device.television.as_mut().expect("its figures"));
+    device.id.clone()
+}
+
+/// The TV `id` as served now, where it's served.
+fn television_now(served: &Served, id: &str) -> Option<Television> {
+    served
+        .house()
+        .and_then(|now| now.devices.into_iter().find(|device| device.id == id))
+        .and_then(|device| device.television)
 }
 
 /// The house page's made-up house (home-site/tests/house.json) holds its
