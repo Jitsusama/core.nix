@@ -221,6 +221,19 @@ it("opens a console on to its model, address and way, and one away to when it wa
   assert.ok(!away.includes('data-way="n"'), "a console away led to an entry it has none of");
 });
 
+it("says no line reaches an app on screen whose id net wouldn't take, not where it stands", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "..", name: "Dots" },
+      apps: [{ id: "..", name: "Dots" }],
+    }),
+  );
+  const html = drawn([LIVING, `${LIVING} apps`], read);
+  holds(html, "no line is sure to reach it now");
+  assert.ok(!html.includes("where it stands"), "an app no line closes said nothing was left");
+  assert.ok(!html.includes("data-line"), "an app net wouldn't take gave a line");
+});
+
 it("draws a TV's standby light only while it waits in standby", () => {
   holds(screen("standby"), 'class="light"');
   assert.ok(!screen("on").includes('class="light"'));

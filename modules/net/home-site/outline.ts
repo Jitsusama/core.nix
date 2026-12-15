@@ -236,20 +236,23 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
 const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._]*$/u;
 
 /**
- * An app as a line names it: its name where that finds it alone, else its id, or none. A name
- * another app of the TV's shares, one that is another app's id (net's finder takes an id
- * first), one that reads as an option and one that doesn't draw as written (a control inside
- * quotes is a key to a terminal that doesn't bracket a paste) are none of them safe, so each
- * is named by its id; an id net wouldn't take gives no line at all.
+ * An app as a line names it: none where net wouldn't take its id, since net asks the TV only
+ * after the apps its ids name and so holds no other by any word; else its name where that
+ * finds it alone, else its id. A name another app of the TV's shares, one that is another
+ * app's id (net's finder takes an id first), one that reads as an option and one that doesn't
+ * draw as written (a control inside quotes is a key to a terminal that doesn't bracket a
+ * paste) are none of them safe, so each is named by its id. The id is quoted as any word is,
+ * though every id net takes is plain, so a slip in the rule above gives a quoted word and
+ * never a command.
  */
 function appWord(apps: readonly App[], app: App): string | undefined {
+  if (!APP_ID.test(app.id)) {
+    return undefined;
+  }
   const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
   const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
   const named = sharing.length === 1 && !anothers && !app.name.startsWith("-") && drawn(app.name);
-  if (named) {
-    return shellWord(app.name);
-  }
-  return APP_ID.test(app.id) ? app.id : undefined;
+  return shellWord(named ? app.name : app.id);
 }
 
 /**
@@ -294,13 +297,16 @@ function televisionControls(place: Place, television: Television, word: string):
       name: "Apps",
       standing: onScreen?.name,
       takes: `${television.apps.length} it has`,
+      // The app on screen is marked where a line closes it. One no line names isn't, so its
+      // row says no line reaches it rather than that nothing is left to do; the control's own
+      // row still says it's on screen.
       values: television.apps.map((app) => {
         const shown = app.id === onScreen?.id;
         const called = appWord(television.apps, app);
         return {
           id: idOf(place, "apps", app.id),
           name: app.name,
-          chosen: shown,
+          chosen: shown && called !== undefined,
           line: called === undefined ? undefined : line("apps", shown ? "close" : "open", called),
         };
       }),
