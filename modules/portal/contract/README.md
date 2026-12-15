@@ -99,18 +99,20 @@ journal says which process asked.
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
 isn't made. Its record says so before the ask is answered, so a caller
-that lists it next reads what it was just told. A window asked for the
+that lists it next reads what it was just told. A window that still waits
+for that very cell to come to its node says `opening` too, and opens it
+then; its record names no cell until it does. A window asked for the
 cell it shows while it opens another leaves that one unopened: the cell
 asked for last is the one shown. An ask is answered within five seconds
-or refused as `too-slow`. A `show` may be the first line on its connection: no `hello`
-is owed before it.
+or refused as `too-slow`. A `show` may be the first line on its
+connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
 more `busy` at once. An ask the window lets go unheard, as one that is
-ending does, or one whose wait for its cell ended with nothing to open,
-is refused `no-answer` at once, and never after five seconds as a slow
-one is.
+ending does, or one that still waits for another cell than the ask
+names, is refused `no-answer` at once, and never after five seconds as a
+slow one is.
 
 A refusal is the interface's error, a `code` and a `message`. Nothing is
 moved by an ask that is refused, but one refused `too-slow`: the window
@@ -127,7 +129,7 @@ lets the ask go and `too-slow` where it says nothing.
 | `busy`            | the window holds eight shows unanswered already, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
-| `no-answer`       | the window let the ask go unheard, as one that is ending does: nothing is moved |
+| `no-answer`       | the window let the ask go unheard, as one that is ending or still waits for another cell does: nothing is moved |
 | `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
 | `no-window`       | from the one address alone: no window is open, or the one named isn't |
@@ -196,12 +198,16 @@ where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
 it can't connect to, one whose socket another process listens on, one
-that hangs up with no answer and listens no more, and one that answers
+that hangs up with no answer and has ended, and one that answers
 `no-answer`, having moved nothing, are each passed over for the next; a
 `no-answer` is said back, the first window's, only where no other
 window took the show. One that takes the ask and says nothing, or hangs
-up while its socket listens on, is `too-slow`, and no other is tried,
-since the cell may yet come up in that one. One that takes no
+up and runs on, is `too-slow`, and no other is tried, since the cell
+may yet come up in that one. Which of the two a window that hung up
+is, the daemon asks it: a `hello` on a connection of its own, which a
+window that runs answers. One that hangs up on it, takes no connection
+or is another process's by then has ended; one that says nothing in
+what is left of the wait is taken to run on. One that takes no
 connection, or not the ask, in time is `too-slow` as well, with nothing
 shown. The daemon waits six seconds in all, however many windows it
 tries.
@@ -218,8 +224,11 @@ Four codes are the daemon's own to say: `no-window`, at once, where
 none is open or the one named isn't, and it opens none, opening a
 window being the caller's; `bad-address` where the ask says no one
 address of at most 64 letters; `busy`, at once and with no window
-asked, where it passes on sixteen shows already; and `too-slow`. It
-checks its own caller as a window does before it asks any.
+asked, where it passes on sixteen shows already, whoever asked them;
+and `too-slow`. It counts a show among the sixteen before it tries any
+window, so where each window it lists has gone one past sixteen is
+told `busy` and not `no-window`. It checks its own caller as a window
+does before it asks any.
 
 A window whose socket stands and that answers no watch through thirty
 seconds of being asked is followed no longer, until its socket is made
@@ -250,18 +259,22 @@ is answered one:
 - `refused:`, a space and why, where the window wouldn't show the cell:
   its node holds none there, isn't answering, or can no longer be asked
 - `unanswered:`, a space and why, where the window said nothing in five
-  seconds, or let the ask go unheard as one that is ending does, which
-  the door says at once
+  seconds, or let the ask go unheard as one that is ending or still
+  waits for another cell does, which the door says at once
 
 An address is 64 letters at the most; a longer one is refused as a line
 that asks nothing the door takes, and no window hears of it.
 
 An ostiole started before its cell is there waits for it with this door
-and its socket open, and keeps each show asked at either. Its window
-hears them as it opens, the first asked first, and answers each then; a
-caller that has waited its five seconds by then was told the window said
-nothing, and nothing is shown for it. A wait that ends with nothing to
-open lets them go, and each caller is told so at once.
+and its socket open, and answers each show asked at either as it hears
+it, keeping none. A show of the very address it waits for is told
+`opening`, `shown` at this door, however long the wait and whether or not
+the cell ever comes. Any other is let go unheard at once, so its caller
+asks another window or opens one: a show of another cell, any show asked
+of an ostiole that waits for whichever session comes first, and any asked
+of one started on a cell's name and not its address. While its node isn't
+answering, it hears a show between its asks of the node, two seconds
+apart.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
