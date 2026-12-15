@@ -27,8 +27,11 @@
  *
  * Origin is asked for its branches alone, by prefix: asked for every
  * ref, World sends each tag and pull ref too, a very large listing to
- * read within its minute. Its trunk is asked only where the branches
- * come one at a time, since git asks HEAD of origin with no prefix.
+ * read within its minute. Its trunk is asked apart, once it has listed
+ * them, and the tree keeps origin's own word of it: git 2.56.1 had that
+ * answer from an origin of 867,750 branches in 141 ms (15 Dec 2026),
+ * where the list of them took 1,628 ms. A git that asks HEAD of origin
+ * with no prefix has every ref listed for it.
  */
 
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -155,8 +158,9 @@ export async function takeView(
  * commit is here, and otherwise steps aside under `ASIDE`, as does every
  * branch when origin can't be listed, so the tree claims nothing of
  * origin it can't show yet keeps its haves. Those set aside then come
- * from origin, where it answers. Answers why not, or why the tree claims
- * less of origin than origin holds, or nothing.
+ * from origin, where it answers, and an origin that listed its branches
+ * is asked its trunk too ({@link nameTrunk}). Answers why not, or why
+ * the tree claims less of origin than origin holds, or nothing.
  */
 export async function holdToOrigin(git: ViewGit): Promise<Held> {
 	const ours = await refsOf(git, REMOTE);
@@ -201,12 +205,37 @@ export async function holdToOrigin(git: ViewGit): Promise<Held> {
 			unsure: `Origin couldn't be listed, so its branches wait under ${ASIDE}: ${saidOf(listed)}`,
 		};
 	}
-	return takeAside(
+	// Asked of an origin that has just answered, and never after one
+	// that stopped answering its fetches.
+	const trunk = await trunkOf(git, LISTING);
+	const held = await takeAside(
 		git,
 		set.flatMap(([ref]) =>
 			ref.startsWith(ASIDE) ? [ref.slice(ASIDE.length)] : [],
 		),
+		trunk,
 	);
+	if (held.why === undefined) await nameTrunk(git, trunk);
+	return held;
+}
+
+/**
+ * Names `trunk`, origin's own word of its trunk, in the tree, where the
+ * tree holds that branch. A carry on from the tree names what it needs
+ * by the trunk, and with no such word walks every branch the tree
+ * views. The word is origin's, not the twin's, which anything that
+ * writes the twin could set. Where origin didn't say, or named a
+ * branch the tree doesn't hold, or git can't write it, the tree
+ * stands without the word.
+ */
+async function nameTrunk(
+	git: ViewGit,
+	trunk: string | undefined,
+): Promise<void> {
+	if (trunk === undefined) return;
+	const branch = `${REMOTE}${trunk}`;
+	if (!(await git.ok("show-ref", "--verify", "--quiet", branch))) return;
+	await git.run("symbolic-ref", `${REMOTE}HEAD`, branch);
 }
 
 /**
@@ -214,12 +243,13 @@ export async function holdToOrigin(git: ViewGit): Promise<Held> {
  * origin branches, the twin's commits under `ASIDE` sent as haves, and
  * those that came then dropped from aside. All come in one fetch where
  * they can; where origin lacks one it listed, each on its own, origin's
- * trunk first, while the time all told is left and origin answers.
+ * `trunk` first, while the time all told is left and origin answers.
  * Answers which wait aside still, and why, or nothing.
  */
 async function takeAside(
 	git: ViewGit,
 	names: readonly string[],
+	trunk: string | undefined,
 ): Promise<Held> {
 	if (names.length === 0) return {};
 	const ends = Date.now() + FETCHING * 1000;
@@ -229,7 +259,6 @@ async function takeAside(
 	if (!MISSING.test(all.stderr)) {
 		return dropAside(git, [], [{ names, why: saidOf(all) }]);
 	}
-	const trunk = await trunkOf(git, Math.min(LISTING, left()));
 	const order =
 		trunk !== undefined && names.includes(trunk)
 			? [trunk, ...names.filter((name) => name !== trunk)]
@@ -496,9 +525,7 @@ export async function timed(
 
 /**
  * The branch origin's HEAD names, asked within `seconds`; or nothing
- * where it names none, or origin doesn't say, which loses only the
- * trunk's place first. git sends this ask with no prefix, so origin
- * lists every ref for it, and it is made only where needed.
+ * where it names none, or origin doesn't say.
  */
 async function trunkOf(
 	git: ViewGit,

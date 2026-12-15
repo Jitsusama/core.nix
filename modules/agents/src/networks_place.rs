@@ -394,6 +394,7 @@ pub fn rested(words: &Said, spoken: &Spoken, place: &str, record: &Value) -> Val
     .marked(spoken.glyph("agents:cells").unwrap_or_default(), "muted")
     .with_some("note", title.map(Value::from))
     .side(closed_row::side(words, spoken, record))
+    .with_some("drawer", closed_row::drawer(spoken, record))
     .acts(Vec::new())
     .with("held", json!({"address": address, "closed": one}))
     .made()

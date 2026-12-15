@@ -555,7 +555,7 @@ fn filed_by_kind(
 /// The most of a line behind a figure an ask quotes, in characters, so
 /// one long line can't grow every ask that names it: on 10 December one
 /// line of the crowded machines ran to 1,969.
-const LINE_MOST: usize = 300;
+pub(super) const LINE_MOST: usize = 300;
 
 /// What's behind a measure's figure, for an ask of the whole measure:
 /// its first three lines and how many more, quoted, since what was read
@@ -981,8 +981,9 @@ fn routed(m: &Measure) -> bool {
 
 /// Code-health's two medians of the merges, by the last part of a clean
 /// measure's key: those of its `merges::MEASURES` whose lines are
-/// changes.
-const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
+/// changes. Each of those is its writer's where a landing names one
+/// (`measures::written`).
+pub(super) const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
 
 /// How the ask about an owner's changes behind a median closes.
 const CHANGES_CLOSE: &str =

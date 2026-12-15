@@ -196,10 +196,11 @@ pub fn named(ids: &[String]) -> Vec<ScreenApp> {
         .collect()
 }
 
-/// Whether an app's id is one a URL's path carries as it is: Samsung's
-/// are digits, or letters and dots.
+/// Whether a URL's path carries an app's id as an app, not a step (`..`):
+/// ASCII letters, digits, dots and underscores, opening with a letter or a
+/// digit, as Samsung's are (digits, or letters and dots).
 pub fn plain_id(id: &str) -> bool {
-    !id.is_empty()
+    id.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric())
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_')

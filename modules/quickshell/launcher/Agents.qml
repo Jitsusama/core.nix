@@ -96,6 +96,7 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
+        lenderOf: name => provider.source(name)
         leads: row => provider.placeLeads(row)
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
@@ -1753,6 +1754,19 @@ Provider {
             name: name,
             glyph: Theme.glyph.computer,
             hue: "machine"
+        });
+    }
+    // The place that lists the cells drawing on the budget named `name`,
+    // and the walk to it, under Cells as every lens of them stands, its
+    // row saying `label` until the place's head is read.
+    function budgetLens(name) {
+        return `lens/budget/${Mycelium.part(name)}`;
+    }
+    function budgetCellsWalk(name, label) {
+        return places.pageWalk("cells", budgetLens(name), {
+            key: `lens:budget:${name}`,
+            name: label || name,
+            glyph: Words.glyph("agents:cells")
         });
     }
     function networkCellsWalk(name) {
@@ -4187,7 +4201,11 @@ Provider {
             glyph: spent.glyph,
             hue: spent.hue
         }, spent.verbs), {
-            ask: "which?"
+            ask: "which?",
+            // It says it is Budgets as AI Spend's own row does, so the
+            // doors watch each budget's cells inside it here too
+            // (Doors.qml's budgetSteps).
+            doorBudget: spent.doorBudget
         });
     }
 

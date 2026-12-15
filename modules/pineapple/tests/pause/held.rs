@@ -298,11 +298,15 @@ fn an_end_that_cant_be_noted_isnt_given_again_while_it_cant_be() {
     }
 
     fs::remove_dir(&blocked).expect("the way cleared");
-    carrier.carry(&named, &state, "here", 10 + AGAIN_MS + 5_000, &mut here);
+    let (written, _) = carrier.carry(&named, &state, "here", 10 + AGAIN_MS + 5_000, &mut here);
     let note = fs::read_to_string(state.join(format!("carried/{C1}.json"))).unwrap_or_default();
     assert!(
-        note.contains("\"far\"") && !note.contains("\"mac\""),
-        "once it can be, the note names only the machine still holding it: {note}"
+        note.contains("\"far\"")
+            && !note.contains("\"mac\"")
+            && written.contains(&minded_no_longer(C1, Gift::Removal, Noted::Written)),
+        "once it can be, the note names only the machine still holding it, and is \
+         said as written, though at an end, since a machine is left to name: {note} \
+         {written:?}"
     );
     assert_eq!(
         runs_on_mac(&here),

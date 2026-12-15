@@ -81,6 +81,7 @@ import {
 	type RoomTrees,
 	wholeOrNotRun,
 } from "./room-git.ts";
+import { storeHolding } from "./room-store.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
@@ -739,7 +740,9 @@ async function carryTreeAway(
 	const sparse = await sparseOf(ask);
 	if (sparse !== undefined && "why" in sparse) return no(sparse.why);
 	const name = nameFor(path, owner);
-	const bundled = await bundleTree(exec, path, into, name, store);
+	// A store of another repository holds nothing of this tree's.
+	const holding = await storeHolding(exec, store, origin);
+	const bundled = await bundleTree(exec, path, into, name, holding);
 	if (bundled.kind === "refused") return no(bundled.reason);
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
 	const patched = await patchChanges(exec, path, into, name);

@@ -21,3 +21,28 @@ it:
   another machine takes none of this machine's reader's. An ask
   in no ask's shape, and one whose process took its asker's
   number, are refused a session as they are the person.
+- `at_worker.rs`: a session's entries asked at this node's worker
+  socket. The one session the node lists in the hold its asker
+  runs in, kept alone there by the node's own record, is read the
+  entries of a session it started, a strict hold too, and the log
+  says which hold asked for whose. A session another started, one
+  its own start brought back or says arrived, and one in a hold the
+  book keeps no start of are each refused in the line the node's
+  own socket refuses a session by, and the log names the hold
+  alone of the asks refused, in one line. A hold that lists no
+  session or two, and a session the record doesn't keep alone in
+  its hold, are refused before any judge and counted by the hold
+  as well; an asker in no hold is counted by nothing. Entries
+  asked on the connection a session is held by are refused one of
+  their own.
+- `refused.rs`: the asks a worker socket refused, as the node
+  counts them for its log, at instants each case names. A hold is
+  said once and its asks within the minute counted beside its next
+  line, an ask counted at an instant before that line among them.
+  A hold that asks no more has its count said as another hold's ask
+  is refused, the hold said longest ago first. Sixteen lines are
+  said in a minute and the asks past them summed; a count let go
+  while no line may be said joins the sum, its hold counted once.
+  Sixty-four holds are remembered, and one pushed out has its count
+  let go. A hold whose id is in no id's shape is counted by
+  nothing. Every copy of a node's turns counts into the one memory.

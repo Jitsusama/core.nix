@@ -564,6 +564,27 @@ describe("saying what a session waits on", () => {
 		expect(said.at(-1), "nothing runs").toEqual(["s1", []]);
 	});
 
+	it("says a wait again as one a carry loses nothing of, once its work can be handed on", () => {
+		let work: CarriedShell | undefined;
+		// Begun when its work says it began, so the note reads the same.
+		const waiting = job("j1", () => work, "shell", 1);
+		const entries = [
+			{ ...waiting, spec: { ...waiting.spec, label: "sleep 600" } },
+		];
+		const { recording, said } = saying(entries);
+		recording.changed();
+		expect(said.at(-1)?.[1][0], "nothing to hand on yet").not.toHaveProperty(
+			"laidAgain",
+		);
+
+		work = shell("m1");
+		recording.changed();
+		expect(said, "said again, though the note names the same job").toHaveLength(
+			2,
+		);
+		expect(said.at(-1)?.[1][0]).toMatchObject({ job: "j1", laidAgain: true });
+	});
+
 	it("says none for the session it left at a rollover, a hand-off and a close", () => {
 		const at = { session: "s1" };
 		const entries = [job("j1", () => shell("m1"))];

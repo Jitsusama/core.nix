@@ -6,8 +6,8 @@
 // copy and run. Nothing here touches the page, so every case is proven in
 // node; draw.ts makes the markup.
 
-import type { App, House, Place, Television, Thermostat } from "./model.ts";
-import { degrees, naming, shellWord, typedDegrees } from "./words.ts";
+import type { App, Console, House, Place, Television, Thermostat } from "./model.ts";
+import { degrees, drawn, naming, shellWord, typedDegrees } from "./words.ts";
 
 /** A thermostat's modes, in the order its own screen offers them. */
 const MODES = ["off", "heat", "cool", "auto"] as const;
@@ -27,7 +27,7 @@ const KEYS = [
 ] as const;
 
 /** What a device's drawing shows of what it's doing. */
-type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent";
+type Doing = "heating" | "cooling" | "idle" | "off" | "on" | "standby" | "silent" | "away";
 
 /** What a device's own row says: what it's doing, one phrase, and what its drawing shows. */
 interface PlaceSaid {
@@ -45,9 +45,18 @@ interface PlaceSaid {
 interface Value {
   readonly id: string;
   readonly name: string;
+  /** Whether the device said it stands there. */
   readonly chosen: boolean;
-  /** The line that sets it, whole; none where it stands already and nothing would change. */
+  /**
+   * The line that sets it, whole; none where it stands already, or where no line is sure to
+   * reach it from what the device said, as a TV's standby while it doesn't say it's on.
+   */
   readonly line: string | undefined;
+  /**
+   * Set where no line can ever name it, as an app whose id net won't take: unlike a TV that
+   * doesn't say it's on, nothing the device says later mends it.
+   */
+  readonly unnamed?: true;
 }
 
 /** What a control is, which its mark shows. */
@@ -141,13 +150,31 @@ function televisionSaid(television: Television): PlaceSaid {
     temperatureC: undefined,
     points: [],
     says: parts.filter(Boolean).join(" \u00b7 "),
-    readAt: television.readAt,
+    // A TV that isn't answering carries eero's moment, not a reading of its own.
+    readAt: television.answering ? television.readAt : undefined,
   };
+}
+
+/**
+ * A game console's row: one light word, on or away. One on is never asked, so on is only what
+ * eero last said of it, and its row tells how old that reading is, as every row telling a state
+ * read tells it; when one away was last on is its opened part's.
+ */
+function consoleSaid(console: Console): PlaceSaid {
+  const doing: Doing = console.on ? "on" : "away";
+  return { doing, temperatureC: undefined, points: [], says: doing, readAt: console.readAt };
 }
 
 /** What `place`'s own row says. */
 function placeSaid(place: Place): PlaceSaid {
-  return place.is.kind === "thermostat" ? thermostatSaid(place.is) : televisionSaid(place.is);
+  switch (place.is.kind) {
+    case "thermostat":
+      return thermostatSaid(place.is);
+    case "television":
+      return televisionSaid(place.is);
+    default:
+      return consoleSaid(place.is);
+  }
 }
 
 /** The set points offered either side of `now`, on its steps and inside its bounds. */
@@ -208,16 +235,38 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
   ];
 }
 
-/** An app as a line names it: its name where no other app of the TV's shares it, else its id. */
-function appWord(apps: readonly App[], app: App): string {
+/**
+ * An app's id as net takes one (modules/net's src/television/apps.rs, `plain_id`): letters,
+ * digits, dots and underscores, as Samsung's are, opening with a letter or a digit.
+ */
+const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._]*$/u;
+
+/**
+ * An app as a line names it: none where net wouldn't take its id, since net asks the TV only
+ * after the apps its ids name and so holds no other by any word; else its name where that
+ * finds it alone, else its id. A name another app of the TV's shares, one that is another
+ * app's id (net's finder takes an id first), one that reads as an option and one that doesn't
+ * draw as written (a control inside quotes is a key to a terminal that doesn't bracket a
+ * paste) are none of them safe, so each is named by its id. The rule above is all that keeps
+ * an id safe: every id it takes is plain, so quoting one changes nothing, and no case can
+ * reach the quoting. It is kept so a slip in the rule leaves shell syntax inert, though a
+ * control would still be a key.
+ */
+function appWord(apps: readonly App[], app: App): string | undefined {
+  if (!APP_ID.test(app.id)) {
+    return undefined;
+  }
   const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
-  return shellWord(sharing.length === 1 ? app.name : app.id);
+  const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
+  const named = sharing.length === 1 && !anothers && !app.name.startsWith("-") && drawn(app.name);
+  return shellWord(named ? app.name : app.id);
 }
 
 /**
  * A TV's controls. Its power comes on by its wake and goes to standby by its power key, which
  * turns it either way, so the line to standby is offered only while it says it's on. Its apps
- * and keys reach it only while it answers.
+ * and keys reach it only while it's on (net refuses an app opened in standby), so those
+ * controls are drawn only then.
  */
 function televisionControls(place: Place, television: Television, word: string): Control[] {
   const line = (...words: readonly string[]) => `home devices ${word} ${words.join(" ")}`;
@@ -243,10 +292,10 @@ function televisionControls(place: Place, television: Television, word: string):
       },
     ],
   };
-  if (!television.answering) {
+  if (standing !== "on") {
     return [power];
   }
-  const onScreen = television.power === "on" ? television.app : undefined;
+  const onScreen = television.app;
   const controls = [power];
   if (television.apps.length > 0) {
     controls.push({
@@ -255,13 +304,17 @@ function televisionControls(place: Place, television: Television, word: string):
       name: "Apps",
       standing: onScreen?.name,
       takes: `${television.apps.length} it has`,
+      // An app no line names is said so, the one on screen still marked, so its row says why
+      // there's no line rather than that nothing is left to do.
       values: television.apps.map((app) => {
         const shown = app.id === onScreen?.id;
+        const called = appWord(television.apps, app);
         return {
           id: idOf(place, "apps", app.id),
           name: app.name,
           chosen: shown,
-          line: line("apps", shown ? "close" : "open", appWord(television.apps, app)),
+          line: called === undefined ? undefined : line("apps", shown ? "close" : "open", called),
+          ...(called === undefined ? { unnamed: true as const } : {}),
         };
       }),
     });
@@ -282,12 +335,20 @@ function televisionControls(place: Place, television: Television, word: string):
   return controls;
 }
 
-/** `place`'s controls, each value with the line that sets it, naming it so it alone is found. */
+/**
+ * `place`'s controls, each value with the line that sets it, naming it so it alone is found; a
+ * game console holds none yet.
+ */
 function controlsOf(house: House, place: Place): readonly Control[] {
   const word = naming(house, place);
-  return place.is.kind === "thermostat"
-    ? thermostatControls(place, place.is, word)
-    : televisionControls(place, place.is, word);
+  switch (place.is.kind) {
+    case "thermostat":
+      return thermostatControls(place, place.is, word);
+    case "television":
+      return televisionControls(place, place.is, word);
+    default:
+      return [];
+  }
 }
 
 export type { Control, ControlKind, Doing, PlaceSaid, Value };

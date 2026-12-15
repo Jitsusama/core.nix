@@ -33,9 +33,10 @@ impl Attended {
     ///
     /// # Errors
     ///
-    /// Fails only where what was said can't be read as a value at all.
+    /// Fails only where the reader that hands the word does, as on
+    /// text that is no JSON.
     pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Ok(match serde_json::Value::deserialize(said)? {
+        Ok(match crate::heard::word(said)? {
             serde_json::Value::Bool(by_a_person) => by_a_person.into(),
             _ => Self::Untold,
         })

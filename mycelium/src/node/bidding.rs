@@ -5,7 +5,12 @@
 //! whose surface the node proves ([`super::asker::surface`]); any other
 //! is refused and nothing is kept. The node names its person and stamps
 //! the instant itself, so no asker says either.
+//!
+//! One bid at another of the person's machines is kept as a link's end
+//! hands it over ([`heard`]), with the person and the instant that
+//! machine's node wrote.
 
+mod heard;
 mod kept;
 
 pub(super) use kept::{Biddings, KIND};
@@ -18,6 +23,10 @@ use crate::wire::{Bid, Reply, Response, Sprout};
 
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
+
+/// What answers a bid and an arranging, which the node's plain answers
+/// never reach.
+pub(super) const ANSWERED_BY: &str = "answered by `bid_asked` or `arrange_asked`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";

@@ -7,20 +7,33 @@ what stands side by side there. Each case is what a council's round on
 the probe found it misread, from 15 December 2026 on: a link drawn as a
 button taken for a block, a framed note passed as a chip, a button whose
 label sits in a box of its own, a control set to a width, a chip's mark
-and its least width, buttons that wrap one to a line, and the page not
-left as it was found once the probe had asked how wide a box would be
-left to itself. The page each case opens comes from column_page.py, and
-its browser and tab from probe_browser.py, loaded as a plugin.
+and its least width, buttons that wrap one to a line, a ring drawn at
+rest passed as no frame, and the page not left as it was found once the
+probe had asked how wide a box would be left to itself. The page each
+case opens comes from column_page.py, and its browser and tab from
+probe_browser.py, loaded as a plugin.
 """
 
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from column_page import CARD, WORDS, drawing, read
+from column_page import CARD, STYLE, WORDS, drawing, read
+from probe_browser import answered
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 BUTTON = "gap: 8px; padding: 8px 16px; border: 1px solid"
+
+
+def test_the_probe_run_without_seen_js_says_so_and_measures_nothing(desk: Page) -> None:
+    """The probe asks seen.js where each box is laid: run alone it names what it lacks."""
+    alone = (Path(os.environ["WEB_SKILL"]) / "column.js").read_text()
+    found = answered(desk, alone, STYLE, f"<main><p>{WORDS}</p></main>", "")
+    assert found == [
+        "this probe run after seen.js, which measures each box for it: nothing was measured"
+    ], found
 
 
 def test_a_button_or_a_chip_set_in_a_line_is_no_block_of_the_page(desk: Page) -> None:
@@ -117,17 +130,41 @@ def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
     assert seen == [[None, 0], ["background-color: #eee; inline-size: 300px", 2], [None, 0]], seen
 
 
-def test_a_button_drawn_by_a_picture_is_read_by_its_box_and_an_outline_is_none(desk: Page) -> None:
-    """A gradient draws a button's frame as a colour does; a ring kept for focus draws none."""
+def test_a_button_drawn_by_a_picture_is_read_by_its_box_and_an_unseen_ring_is_none(
+    desk: Page,
+) -> None:
+    """A gradient draws a button's frame as a colour does; a ring that draws nothing is none."""
     button = '<a href="/next" style="padding: 8px 16px; background-image: {}">Read on</a>'
     for where in ("flex-start", "center", "flex-end"):
         drawn = button.format("linear-gradient(#eee, #ddd)")
         row = f'<div style="display: flex; justify-content: {where}">{drawn}</div>'
         assert read(desk, f"<p>{WORDS}</p>{row}") == [], where
     over = "display: block; margin-inline: -8px; padding-inline: 8px"
-    for ring in ("2px solid transparent", "0 solid", "2px solid"):
+    for ring in ("2px solid transparent", "0 solid", "2px none"):
         link = f'<div><a href="/next" style="{over}; outline: {ring}">Read on.</a></div>'
         assert read(desk, f"<p>{WORDS}</p>{link}") == [], ring
+
+
+def test_a_ring_or_a_shadow_a_control_draws_at_rest_is_its_frame(desk: Page) -> None:
+    """A link ringed whatever holds focus is read by its box: 8 px past the column it is named."""
+    over = "display: block; margin-inline: -8px; padding-inline: 8px"
+    for ring in ("outline: 2px solid", "box-shadow: 0 0 0 1px"):
+        link = f'<div><a href="/next" style="{over}; {ring}">Read on.</a></div>'
+        found = read(desk, f"<p>{WORDS}</p>{link}")
+        assert len(found) == 1, (ring, found)
+        assert found[0].startswith('a frame ("Read on.") is 736 px wide, 352 px in'), (ring, found)
+
+
+def test_a_ring_or_a_shadow_a_control_holds_focus_under_is_no_frame(desk: Page) -> None:
+    """One drawn under focus may be kept for focus alone: the link is read by its words."""
+    over = "display: block; margin-inline: -8px; padding-inline: 8px"
+    focus = "<script>document.querySelector('main a').focus()</script>"
+    link = f'<div><a href="/next" style="{over}">Read on.</a></div>{focus}'
+    for ring in ("outline: 2px solid", "box-shadow: 0 0 0 1px"):
+        assert read(desk, f"<p>{WORDS}</p>{link}", f" a:focus {{ {ring}; }}") == [], ring
+        held = "getComputedStyle(document.activeElement)"
+        seen = desk.evaluate(f"[{held}.outlineStyle, {held}.boxShadow]")
+        assert seen != ["none", "none"], f"{ring}: the link held no focus, so no ring was drawn"
 
 
 def test_a_button_alone_under_a_pair_is_a_line_on_an_edge_of_theirs(desk: Page) -> None:
@@ -153,6 +190,43 @@ def test_a_button_alone_under_a_pair_is_a_line_on_an_edge_of_theirs(desk: Page) 
     assert [each[:17] for each in found] == ['words ("A line.")'], found
 
 
+def test_a_chip_or_a_bare_control_under_a_pair_is_a_line_on_their_edge(desk: Page) -> None:
+    """A chip, a link and a label with no frame may each begin where the second cell does."""
+    pair = f"<p>{CARD}</p><p>{CARD}</p>"
+    placed = "grid-column: 2; justify-self: start"
+    chip = f'<div style="{placed}; background: #eee; padding: 4px 12px{{}}">Draft</div>'
+    lone = (
+        chip.format(""),
+        f'<a href="/next" style="{placed}">Read on</a>',
+        f'<label style="{placed}">Read on</label>',
+    )
+    for line in lone:
+        assert read(desk, f'<p>{WORDS}</p><div class="cards">{pair}{line}</div>') == [], line
+    # Set 40 px into its track the chip begins where nothing does, and is named.
+    astray = chip.format("; margin-inline-start: 40px")
+    found = read(desk, f'<p>{WORDS}</p><div class="cards">{pair}{astray}</div>')
+    assert [line[:17] for line in found] == ['a frame ("Draft")'], found
+
+
+def test_a_width_the_page_sets_as_important_is_still_asked_free(desk: Page) -> None:
+    """A sheet's important width yields to the probe's ask: a wide note is still a frame."""
+    note = " .note { background: #eee; padding: 8px; inline-size: 480px !important; }"
+    found = read(desk, f'<p>{WORDS}</p><div><div class="note">A short note.</div></div>', note)
+    assert [line[:24] for line in found] == ['a frame ("A short note."'], found
+    chip = " .chip { background: #eee; padding: 4px 12px; inline-size: fit-content !important; }"
+    assert read(desk, f'<p>{WORDS}</p><div><div class="chip">Draft</div></div>', chip) == []
+
+
+def test_a_frame_with_no_style_to_write_on_is_measured_as_it_stands(desk: Page) -> None:
+    """An element of a kind a script named has no style to ask through: it is a frame."""
+    made = "const note = document.createElementNS('urn:example', 'note');"
+    put = "note.textContent = 'A short note.'; document.querySelector('main div').append(note);"
+    sheet = " note { display: block; background: #eee; inline-size: 480px; }"
+    found = read(desk, f"<p>{WORDS}</p><div></div><script>{made} {put}</script>", sheet)
+    assert [line[:24] for line in found] == ['a frame ("A short note."'], found
+    assert desk.evaluate("document.querySelector('note').style === undefined") is True
+
+
 def test_a_least_width_that_moves_is_asked_and_left_at_rest(desk: Page) -> None:
     """A box whose least width moves by a transition is put back with no motion begun."""
     note = "background: #eee; inline-size: fit-content; padding: 4px 12px; min-inline-size: 160px"
@@ -169,3 +243,5 @@ def test_a_style_left_open_swallows_nothing_the_probe_asks(desk: Page) -> None:
     note = "background: #eee; max-inline-size: 480px; padding: 8px; --kept: ("
     found = read(desk, f'<p>{WORDS}</p><div style="{note}">A short note.</div>')
     assert [line[:24] for line in found] == ['a frame ("A short note."'], found
+    kept = desk.evaluate("document.querySelector('main div').getAttribute('style')")
+    assert kept == note, f"the note's own style was left as {kept!r}"

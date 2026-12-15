@@ -3173,10 +3173,8 @@ impl Spawners {
             return if *said == asked {
                 Ok(())
             } else {
-                Err(format!(
-                    "process {} serves {} already",
-                    spawner.0, said.session
-                ))
+                let serves = host::named(&said.session);
+                Err(format!("process {} serves {serves} already", spawner.0))
             };
         }
         if kept.len() >= self.room {

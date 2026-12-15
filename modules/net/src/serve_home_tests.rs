@@ -7,7 +7,8 @@ use super::*;
 
 use daemon_serve::asks::Ask;
 
-use crate::homekit::thermostat::{Mode, Running, Sensor, Thermostat, Writes};
+use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
+use crate::model::Thermostat;
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -42,7 +43,7 @@ fn row_of(records: &[Value], key: &str) -> Value {
 /// The thermostat as `HomeKit` would say it just after its heat was set
 /// to `heat` at `read_at`.
 fn heat_set(heat: f64, read_at: u64) -> Reading {
-    let thermostat = Thermostat {
+    let thermostat = thermostat::Thermostat {
         name: Some("thermostat 1".to_owned()),
         temperature_c: Some(21.9),
         humidity: Some(47.0),
@@ -135,7 +136,10 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     served.network(&golden());
     let heat = format!("row:home:{THERMOSTAT}:heat");
     let drawn = row_of(&served_now(&served), &format!("{heat}:21.5"))["acts"][0]["becomes"].clone();
-    served.mended(THERMOSTAT, Mend::Thermostat(heat_set(21.5, READ_AT + 10)));
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
     let mended = row_of(&served_now(&served), &heat);
     assert_eq!(
         (&mended["key"], &mended["side"]),
@@ -163,6 +167,113 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     );
     let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(held.set.is_empty(), "the change was kept past a later read");
+}
+
+/// The golden record with each of its thermostats as `change` leaves it,
+/// or taken away where it gives none back.
+fn golden_with(change: impl Fn(Thermostat) -> Option<Thermostat>) -> Network {
+    let mut network = golden();
+    for device in &mut network.devices {
+        device.thermostat = device.thermostat.take().and_then(&change);
+    }
+    network
+}
+
+/// Whether the served thermostat answers, and the heat it's said to hold.
+fn thermostat_now(served: &Served) -> Option<(bool, Option<f64>)> {
+    served
+        .house()
+        .and_then(|now| {
+            now.devices
+                .into_iter()
+                .find(|device| device.id == THERMOSTAT)
+        })
+        .and_then(|device| device.thermostat)
+        .map(|said| (said.answering, said.target_c))
+}
+
+#[test]
+fn a_change_is_kept_over_a_round_in_its_own_second_as_that_round_answers() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT))),
+    );
+    served.network(&golden());
+    assert_eq!(
+        thermostat_now(&served),
+        Some((true, Some(21.5))),
+        "a round in the change's own second served the old heat, or as not answering"
+    );
+}
+
+#[test]
+fn a_change_is_kept_said_not_answering_while_the_thermostat_stays_silent() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
+    // A silent round carries the last reading it had, from before the act.
+    let silent = golden_with(|said| {
+        Some(Thermostat {
+            answering: false,
+            ..said
+        })
+    });
+    for round in ["first", "second"] {
+        served.network(&silent);
+        assert_eq!(
+            thermostat_now(&served),
+            Some((false, Some(21.5))),
+            "the {round} silent round wasn't said, or lost the change"
+        );
+    }
+}
+
+#[test]
+fn a_change_is_given_up_once_its_thermostat_is_forgotten() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
+    served.network(&golden_with(|_| None));
+    assert_eq!(
+        thermostat_now(&served),
+        None,
+        "a thermostat no longer paired was put back"
+    );
+    served.network(&golden());
+    assert_eq!(
+        thermostat_now(&served),
+        Some((true, Some(22.0))),
+        "a change given up came back with its pairing"
+    );
+}
+
+#[test]
+fn a_change_done_after_its_pairing_was_forgotten_puts_no_thermostat_back() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden_with(|_| None));
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
+    assert_eq!(
+        thermostat_now(&served),
+        None,
+        "an act that finished after a forget put the thermostat back"
+    );
+    served.network(&golden());
+    assert_eq!(
+        thermostat_now(&served),
+        Some((true, Some(22.0))),
+        "an act on a forgotten pairing was kept for when it's paired again"
+    );
 }
 
 #[test]

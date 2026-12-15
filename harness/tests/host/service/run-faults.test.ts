@@ -260,4 +260,48 @@ describe("the journal", () => {
 			),
 		);
 	});
+
+	const FAILED =
+		"Gateway key could not be resolved: the launcher's command said: ";
+	const KEPT_BACK =
+		"(a line of the launcher's own, which this journal never holds: run the command by hand, as the host's user, to see it)";
+	const written = (reported: unknown): string => {
+		const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		reportToJournal(reported);
+		const wrote = write.mock.calls.map(([words]) => String(words)).join("");
+		write.mockRestore();
+		return wrote;
+	};
+
+	// A failure that caused the one reported is said on a line of its
+	// own, under the stack: each line is cut by itself and the rest kept.
+	it("cuts a launcher's own line from what caused an error, and keeps each stack", () => {
+		const cause = new Error(`${FAILED}shoal says tern`);
+
+		const wrote = written(new Error("Conversation a threw", { cause }));
+
+		expect(wrote).not.toContain("shoal says");
+		expect(wrote).toMatch(/^pi-host: Error: Conversation a threw\n {4}at /);
+		expect(wrote).toContain(
+			`\nCaused by: Error: ${FAILED}${KEPT_BACK}\n    at `,
+		);
+	});
+
+	// A folder or a file may be named in the words a failure opens a
+	// launcher's line with: no failure's line, so none of it is cut.
+	it("writes whole a line that holds the opening words and no failed key", () => {
+		const line =
+			'A conversation opening in "/tideline/saying last: kestrel": its open failed: "no such folder"';
+
+		expect(written(line)).toBe(`pi-host: ${line}\n`);
+	});
+
+	// Such a name ahead of a real failure moves the cut no earlier.
+	it("cuts from the failure's own opening where the opening words stand before it too", () => {
+		const names = 'Opening in "/tideline/saying last: kestrel" failed: ';
+
+		expect(written(`${names}${FAILED}shoal says tern`)).toBe(
+			`pi-host: ${names}${FAILED}${KEPT_BACK}\n`,
+		);
+	});
 });

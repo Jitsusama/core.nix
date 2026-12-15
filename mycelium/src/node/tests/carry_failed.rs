@@ -393,7 +393,7 @@ async fn a_session_a_hold_still_names_is_started_by_nobody_and_its_orderer_hears
     };
     for words in [
         "Nothing was started on tern, and HARBOR doesn't run again on skiff: the hold \
-         5e551011 here still names it",
+         5e551011 on skiff still names it",
         "so nothing is started; `mycelium holds 5e551011 end` ends that hold.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
@@ -676,8 +676,8 @@ async fn a_session_no_judgement_tells_of_is_started_by_nobody_and_its_orderer_he
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");
     };
-    let words = "HARBOR doesn't run again on skiff: the sessions here weren't judged \
-                 again within 60 s, so whether it runs here can't be told and nothing is started";
+    let words = "HARBOR doesn't run again on skiff: the sessions on skiff weren't judged again \
+                 within 60 s, so whether it still runs can't be told and nothing is started";
     assert!(told.text.contains(words), "{words}: {}", told.text);
     assert_eq!(
         told.text.matches("doesn't run again on skiff").count(),
@@ -779,25 +779,6 @@ pub(super) async fn given_and_held(
     (given, let_go)
 }
 
-/// Runs `failing` until skiff's node has left the word for HARBOR's
-/// session in its handover, as it does before it waits on the hold
-/// that names it.
-async fn word_seen(skiff: &Shared<Memory>, failing: &mut (impl Future<Output = ()> + Unpin)) {
-    tokio::time::timeout(PATIENCE, async {
-        loop {
-            tokio::select! {
-                () = &mut *failing => panic!("it ended before the word was seen"),
-                () = tokio::time::sleep(Duration::from_millis(10)) => {}
-            }
-            if word_left(skiff, "s-harbour").is_some() {
-                break;
-            }
-        }
-    })
-    .await
-    .expect("the word is left");
-}
-
 /// What skiff's node told WCJQSG, who ordered the carry, once: the
 /// words after how the carry ended.
 pub(super) fn told_orderer(skiff: &Shared<Memory>) -> String {
@@ -840,7 +821,7 @@ async fn a_session_seen_where_its_carry_went_is_started_by_nobody_and_has_no_wor
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: it is seen on tern, so nothing is \
-                 started here.";
+                 started on skiff.";
     assert!(told.contains(words), "{words}: {told}");
     assert!(
         said_to(&skiff, "HARBOR").is_empty(),
@@ -874,7 +855,7 @@ async fn a_session_started_from_as_the_node_waits_is_started_by_nobody_and_its_w
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: its done file has been started \
                  from, or is gone, so it may run where that start went, and nothing is started \
-                 here.";
+                 on skiff.";
     assert!(told.contains(words), "{words}: {told}");
     assert_eq!(
         word_left(&skiff, "s-harbour"),
@@ -915,7 +896,7 @@ async fn a_session_seen_elsewhere_as_the_node_waits_is_started_by_nobody_and_its
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: it is seen on tern by now, so \
-                 nothing is started here.";
+                 nothing is started on skiff.";
     assert!(told.contains(words), "{words}: {told}");
     assert_eq!(
         word_left(&skiff, "s-harbour"),
@@ -1181,7 +1162,7 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: the word that its carry failed is \
                  gone from its handover, which a carry takes once it holds its done file, so \
-                 it may be started where that carry goes, and nothing is started here.";
+                 it may be started where that carry goes, and nothing is started on skiff.";
     assert!(told.contains(words), "{words}: {told}");
 }
 
@@ -1226,7 +1207,7 @@ async fn a_failure_is_kept_against_the_carry_that_failed_and_not_one_ordered_sin
         "and no word says nothing of it started"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again on skiff: its newest carry from here isn't \
+    let words = "HARBOR doesn't run again on skiff: its newest carry from skiff isn't \
                  kept as failed, so it may be on its way yet.";
     assert!(told.contains(words), "{words}: {told}");
 }
@@ -1252,15 +1233,15 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
     );
     assert_eq!(word_left(&skiff, "s-harbour"), None, "and no word is left");
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again on skiff: this node's record of its carries \
-                 couldn't be read, so whether one of it is on its way can't be told: ";
+    let words = "HARBOR doesn't run again on skiff: the carries kept on skiff couldn't be read \
+                 (Is a directory (os error 21)), so whether one of it is on its way can't be told.";
     assert!(told.contains(words), "{words}: {told}");
 }
 
 /// Holds HARBOR's quest's done file of `session` on skiff as a carry
 /// that gathered it does, until what it answers is dropped; none
 /// where another holds it.
-fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
+pub(super) fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
     let handover = through::handover(scratch, QUEST, &skiff.hostname);
     through::held(&handover, session, through::HELD_ASKED).expect("its hold is asked")
@@ -1293,7 +1274,7 @@ async fn a_session_whose_done_file_another_carry_holds_has_no_word_left_and_is_s
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: another carry holds its done file, \
-                 so it may start it where it goes, and nothing is started here.";
+                 so it may start it where it goes, and nothing is started on skiff.";
     assert!(told.contains(words), "{words}: {told}");
 }
 
@@ -1332,7 +1313,7 @@ async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_st
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again on skiff: another carry holds its done file \
-                 by now, so it may start it where it goes, and nothing is started here.";
+                 by now, so it may start it where it goes, and nothing is started on skiff.";
     assert!(told.contains(words), "{words}: {told}");
 }
 
@@ -2387,7 +2368,7 @@ pub(super) async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response,
 /// harness believes a failed carry's word at each of `steps`, as the
 /// node keeps on a carry's line what the session's presence said of
 /// that while it ran.
-fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
+pub(super) fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
     let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
     let mut lines: Vec<Value> = (kept.lines())
         .map(|line| serde_json::from_str(line).expect("a line of its record"))
@@ -2412,10 +2393,10 @@ const NOWHERE: &str = "nowhere: the realm knows no machine \"tern\"";
 /// start never left skiff and its harness never said it opens a log
 /// on the word of that.
 const UNOPENED: &str = " Nothing was started on tern, and HARBOR doesn't run again on \
-                        skiff: the harness it last ran under here never said it opens a log \
-                        on the word of a start that never left this machine, so starting it \
-                        would only be refused; the word stays in its handover for a harness \
-                        that knows it.";
+                        skiff: the harness it last ran under never said it opens a log on \
+                        the word of a start that never left skiff, so starting it would \
+                        only be refused; the word stays in its handover for a harness that \
+                        knows it.";
 
 // A room stopped after a carry's share and before its start's answer
 // (a reader's read of 9 December 2026): the sending node's own
@@ -3271,7 +3252,7 @@ async fn left_held(
 /// orderer told.
 const LEFT_TO_A_CARRY: &str = "HARBOR doesn't run again on skiff: another carry holds its \
                                done file, so it may start it where it goes, and nothing is \
-                               started here.";
+                               started on skiff.";
 
 // A security reader's row of 9 December 2026 on the hold: whoever
 // can read the file a done file is held by can keep it locked, and
@@ -3658,7 +3639,7 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
          fails saying so, or by skiff's node as it brings that session back, so this \
          carry goes no further",
         "HARBOR doesn't run again on skiff: another carry holds its done file, so it \
-         may start it where it goes, and nothing is started here.",
+         may start it where it goes, and nothing is started on skiff.",
     ] {
         assert!(told.contains(words), "{words}: {told}");
     }
@@ -4448,3 +4429,6 @@ async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
 mod both;
 // And the node every case here begins on, its carry's lines laid.
 mod begun;
+// And what a case waits on as its node fails a carry.
+mod waits;
+pub(super) use waits::word_seen;

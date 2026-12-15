@@ -254,10 +254,10 @@ function itemWays(item) {
         return item.ways;
     }
     if (item.path) {
-        return pathTries(item.path, true).map(way => item.said.replace(item.path, way));
+        return pathTries(item.path, true).map(way => item.said.replace(item.path, () => way));
     }
     if (item.file) {
-        return fileTries(item.file).map(way => item.said.replace(item.file, way));
+        return fileTries(item.file).map(way => item.said.replace(item.file, () => way));
     }
     // A title gives way from its end by whole words, behind an ellipsis as
     // a cut sentence does (VKCF3Z, bd5cb965: Now's first thing waiting).

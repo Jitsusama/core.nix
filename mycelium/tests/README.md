@@ -28,7 +28,11 @@ reader.
   and a run in a shape that socket doesn't take refused naming the
   one call it takes; `said` refused saying where the person's
   words are read, and `holds kept` where a node's kept holds are;
-  each refusal ending 77 with nothing printed
+  each refusal ending 77 with nothing printed; and a session's
+  entries asked of the worker socket it was told and printed, said
+  of a node from before it read them, a refusal that only quotes
+  the parser's words said as that socket said it, and refused
+  nothing where another account holds that socket
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -44,9 +48,18 @@ reader.
   an older node does, that of the commands that read calling a
   machine a machine or a worker machine, that of what is asked of a
   machine this one made calling it a machine, as does that of a
-  sprout, a start, an attach, the receptors and a node's flags, and a
-  run's own failure still 1 with its line, marked where stderr is the
-  journal's
+  sprout, a start, an attach, the receptors and a node's flags, that
+  of `entries` saying a held session is answered for a session it
+  started, and a run's own failure still 1 with its line, marked
+  where stderr is the journal's
+- `asked_directly_or_through.rs`: `mycelium receptors say github`
+  keeping how each review was asked of its person, directly or
+  through a team, and the cell told it in its words, one said in no
+  way keeping none; a way that is neither, of a change none of the
+  items names, or one change said in two ways ending 64 on the two
+  ways with the items as they stood; Slack's and the reviews
+  receptor saying a way ending 64; and a file holding a way no
+  receptor writes read as unsound
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
@@ -188,6 +201,9 @@ reader.
   ending by who is told of it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `held_unread.rs`: `mycelium holds` asked where the realm's folder of
+  holds is there and can't be read, listing nothing, saying so and
+  ending as refused
 - `homes/`: a temporary home short enough for the sockets a test's
   processes bind under it, that `entered_as.rs` makes its own with
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
@@ -298,6 +314,10 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `library-readers.txt`: how many times each file hands a word
+  another program said to `serde_json`'s own reader of a value, a
+  path, a count and the keeper who owes its going a line, each held
+  to its file by `sources/heard.rs`, so a count only falls
 - `old-words.txt`: how many words that hold «room» or «seat» each
   Rust file may hold outside its prose, a path and a count a line,
   each held to its file by `sources/old.rs` and their sum, which only
@@ -344,6 +364,11 @@ reader.
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
   `unanswered.rs` share
+- `receptor_reading/`: a reading receptor's say with its standing
+  words, and what a say refused as a wrong ask printed, that
+  `authored.rs` shares
+- `receptor_say/`: `mycelium receptors say` run as a receptor runs
+  it, that `authored.rs`, `receptors.rs` and `reviewed.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and

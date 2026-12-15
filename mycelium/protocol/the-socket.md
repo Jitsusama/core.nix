@@ -62,12 +62,14 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
+| `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
+| `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
@@ -1882,16 +1884,38 @@ how full that disk is as the machine's disk guard bands it (`healthy`,
 `filling`, `nearly-full` or `critically-full`, from the guard's
 `status.json` while its heartbeat is under two minutes old, and absent
 otherwise; the guard's earlier `pressure`, `urgent` and `critical` are
-read as those three, and a band a node doesn't know is read as absent;
+read as those three, and a band a node doesn't know, or one said in
+no text, is read as absent;
 a disk the guard calls critically full is `nearly-full` where the
 guard says all three of its `free` bytes above its `nix_floor` and
 `exhausted` false, since the guard may band it so by forecast hours
 before it fills, and `critically-full` otherwise, a guard saying less,
 or a figure in another shape, being taken at its word; no other band
-is changed),
+is changed), `work_disk`, the disk its node's data home is on, the
+one it looks in, under `mycelium`, for a queue's record another
+account keeps, whether it is told of a record elsewhere or not:
+`size` and `free`, what its node's account may still write, in
+bytes. It is said only where the system numbers that disk another
+than the one holding its account's home, as on a worker machine,
+whose node and worker share that data home; two volumes that share
+one pool's room are numbered so too. It is absent, never `null` and
+never a disk of no size, where one disk holds both, where either
+can't be read, as while a disk mounted above the data home isn't
+mounted, and from a node built before 15 December 2026; a node or
+a program older than that leaves it out of a record it passes on.
+So a reader that holds a machine to how full its work disk is takes
+none said as not known, never as one disk, wherever it knows the
+machine to have one. A data home that is itself where a disk
+mounts is read, while that disk isn't mounted, as the disk beneath.
+It says nothing of where a session's tree lies, which the node
+isn't told: a machine whose sessions work on a third disk says
+nothing of that one. A reader takes a `work_disk` in another shape,
+of no size, or with more free than its size, as none said, and its
+log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
-out of what it reads), and `power`: `on_battery`, true only with a
+out of what it reads, and a list in any other shape is read as
+`null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
 can't be read is `null`, never a guess. Its `booted` is when it booted
@@ -1937,22 +1961,33 @@ seconds since 1970 began. Whatever measures the machine reads them
 then, the commit from `/etc/mycelium/system.json` and the second from
 `/var/lib/mycelium-system/since`, since a node outlives the switch
 that brings a new system. `since` is absent where the second file
-stands for no commit or another's. `built_from` itself is absent
+stands for no commit or another's, or counts a moment later than a
+calendar holds; of a second file that stands and is not read as this
+commit's moment the node's log is told. `built_from` itself is absent
 where the system lays no commit, as one built from a tree with
-changes no commit holds; where the file names no commit whole, which
-the node's log is told, each such line once an hour; from a node
-built before the word; and where a node hears a word that names no
-commit whole. A reader takes its absence as not known, never as not
-running that commit. A word a node hears and can't read at all, a
+changes no commit holds; where the file names no commit whole, holds
+more than 4096 bytes or is a link that leads to no file, which the
+node's log is told, each such line once an hour and eight of them an
+hour at the most; from a node built before the word; and where a node
+hears a word that names no commit whole. A `since` a node hears that
+counts no seconds, or more than a calendar holds, is left out alone.
+A reader takes its absence as not known, never as not running that
+commit. A word a node hears and can't read at all, a
 number past any it counts or one nested deeper than it reads, is
 none said and costs the record nothing else where the record is
 read from its text, as a link's frames and the socket's answers
 are. Where a line is held whole before it is read, as the lines a
 link's own process answers its node with are, such a word fails the
 line before any field of it is asked, and no field's reader mends
-that. `built_from` is the machine's own word of itself, read from
-files a session with root there can write: a reader shows it as what
-the machine says, and never takes it as proof of what it runs.
+that. A word that is an object keyed by
+`$serde_json::private::RawValue`, the name one library keeps for a
+word's own text, is read as the plain object it looks like under
+either kind of reader, and costs no record. Under `updated` and
+`taken`, which a record says again as they were said, a word that is
+or holds such an object is read as none said, so it is passed on to
+no reader. `built_from` is the machine's own word of itself, read
+from files a session with root there can write: a reader shows it as
+what the machine says, and never takes it as proof of what it runs.
 
 Its `starts_under` is the commit of core the harness the next
 session on it starts under was built from, and since when: `commit`,
@@ -1988,7 +2023,8 @@ moves only when a word does, and holds under a kilobyte. A key the
 daemon lets go (`summary`, or `part:NAME`) is let go too. The health is
 absent, not `null`, while no daemon is given or answers, before one has
 said the whole, and from a node too old to say, and absent reads as
-unknown. A daemon that goes away having said the whole is asked again
+unknown. A health a link carries in no shape of one is read as
+absent. A daemon that goes away having said the whole is asked again
 after two seconds, and one that never said it after twice as long each
 time, up to a minute. A line past 64 KiB ends the watch, as a daemon
 going away does. A word moving is said at once: the node keeps it in
@@ -5518,7 +5554,8 @@ program's flags: the hash holds the seed's `words` and `link` alone.
 It is never an asker's word: the node that
 counts a start drops whatever `asked` a client or a worker's session
 handed it and says its own. It says none where the start was relayed
-to it, where an agent's start has no cell, where its command has no
+to it, but for one it takes as an agent's, below, where an agent's
+start has no cell, where its command has no
 such word or more than one, where that word's value is no JSON object
 whose `v` is 1 or 2 (the seed of a sprout that names its quest, hashed
 as the first is and holding nothing of that quest), or where `words`
@@ -5533,9 +5570,10 @@ must speak for a link, as no session or fenced process there does, and
 the node's own record, laid as the machine was made, must name that
 machine its maker; where one of the three fails of a start it took as
 its maker's, its log says why once. Of every other relay
-it drops it: one a worker machine beside relayed, one over a link no key
-proved, a carry's arrival where no person works, and any on a machine
-that keeps no maker. An `asked` that isn't this shape, or says one of
+it drops it, keeping at most which session asked, below: one a worker
+machine beside relayed, one over a link no key proved, a carry's
+arrival where no person works, and any on a machine that keeps no
+maker. An `asked` that isn't this shape, or says one of
 its three keys twice, is read as none, as a `made_by` is, and a key it
 doesn't know is passed over. One that says no `words` is read as
 none too, unless it is a cell's that says `joined` once, as a count,
@@ -5579,6 +5617,27 @@ it is said only where that session answers to the cell the start
 counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
+
+A node a start is relayed to keeps that key of a start it takes as an
+agent's too, and nothing else the relaying node said. Where the link's
+key proved the relay, the asker that relayed it is that link's own
+end, and the start's `made_by` names a cell, its line says an `asked`
+of its own: `by` that cell, `at` when this node counted the start,
+`words` as it hashes the seed it was handed, or, of a sprout's own
+command that hands none, the first words that command tells its lane,
+hashed as a seed of those words and no link is, and `asker` as the
+relaying node said it, in the letters above or left out. So a lane a
+worker machine's session sprouts on a machine beside is known there by
+the session that asked for it. The node goes by the relaying node's
+word for which of its sessions asked and proves none of it; it keeps
+nothing of how the asking hold stood; and where the start names no
+cell, or its command hands its session neither one seed nor, as a
+sprout's own, its first words, it says no `asked`. An `asked` so said
+that names no session is kept on no line, as a node keeps none it
+counts that says who asked alone. None so kept is told to the session
+its start begins, and no node reads it yet: it is kept for a build
+that answers which session began a lane beside, and that build says
+so here.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
@@ -7789,11 +7848,14 @@ passed over whole as a torn line is; two runs that began in the
 same millisecond read as one; but a session
 gathering that carry still, or one a
 command told and waits on by itself, which outlives the node, may
-then be told a second carry while the first is gathered); and a
-`to` that the machine that
-made this one
-didn't say was given the quest (`siblings/<machine>/<quest>/given`),
-which that machine and this one never are; a quest a person took
+then be told a second carry while the first is gathered); a `to`
+that is this machine, the machine that made it or no machine's
+name, none of which the record of what that machine gave
+(`siblings/<machine>/<quest>/given`) keeps; a `to` that record
+doesn't keep as given the quest where it keeps 32 machines as
+given it, the most it keeps of one quest; a `to` whose mark there
+can't be read or written, which the log alone says why; a quest a
+person took
 back from `to` on this machine and gave there by hand no more
 since, or stopped sharing here, or of which that can't be told,
 since a carry's share step would give it again; a `to` this
@@ -7801,6 +7863,22 @@ node counts as holding the most sessions it holds; and, asked
 last, a session that ran here again after three failed carries of an
 agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
+
+Any other `to` that the record doesn't keep as given the quest is
+kept there as given it, by this asking. The machine that made this
+one asks a carry only to a machine it gave the quest (The Daemon
+Interface, `carry` said with `why`), and what it says of every
+machine it gave its quests comes at its link's own pace, which may
+be a quarter of a second after its asking. The mark is the one
+that word writes, the log
+says `MACHINE keeps TO as given QUEST on the asking of the machine
+that made it, which asks a carry there and hadn't said so here`,
+and what that machine says next is kept whole over it, so a `to`
+it doesn't name then is taken out. So kept, `to` reads as a worker
+machine beside this one and is asked first whether it lets the
+session's arrival, as any is: a `to` the record names for no quest
+reads as none beside, which is why the word is kept and not only
+believed.
 
 Otherwise the node tells the session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of

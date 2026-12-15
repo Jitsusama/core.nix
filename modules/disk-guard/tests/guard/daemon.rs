@@ -5984,6 +5984,11 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
     let frozen = &home.status()["frozen"];
     assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
     assert_eq!(frozen[0]["name"], "dd", "{frozen}");
+    assert_eq!(
+        frozen[0]["unrecorded"], true,
+        "a writer a freeze cut short left behind isn't marked as taken with no record, \
+         so it would thaw by the one disk guessed: {frozen}"
+    );
     assert_eq!(home.memory()["unfrozen"], serde_json::json!([]));
     let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
     assert_eq!(manager.calls(), asked, "asked again, or thawed");
@@ -6966,8 +6971,12 @@ fn a_writer_held_on_for_a_disk_nothing_has_measured_is_said_once_to_wait_for_its
     let said = crate::said_in(case, HELD_ON_SAID, "1");
     let held = |line: &str| {
         let (unit, held) = line.split_once(", taken as frozen with no record, ")?;
-        let (_, waits) = held.strip_prefix("isn't thawed until /")?.split_once(' ')?;
-        Some((unit.to_owned(), waits.to_owned()))
+        // Cut at what the line says after the disk's path, which
+        // is the run's scratch folder and may hold a space.
+        let held = held.strip_prefix("isn't thawed until /")?;
+        let waits = " is measured and has room; ";
+        let waits = held.find(waits).or_else(|| held.find(" has room; "))?;
+        Some((unit.to_owned(), held[waits + 1..].to_owned()))
     };
     let held: Vec<_> = said.lines().filter_map(held).collect();
     let unit = "disk-guard-freeze-700.scope";

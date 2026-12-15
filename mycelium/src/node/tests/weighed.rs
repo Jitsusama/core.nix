@@ -155,7 +155,7 @@ async fn asked_of(end: &Shared<Memory>) -> Answer {
 
 /// What opens each refusal of a carry the room beside didn't say yes
 /// to.
-const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs here: tern was asked first \
+const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs on skiff: tern was asked first \
                       whether it would let its arrival, and didn't say it would: ";
 
 #[tokio::test]
@@ -432,6 +432,10 @@ async fn a_yes_lets_no_carry_but_the_one_its_worker_machine_was_asked_of() {
         let why = machine.let_first(other.clone(), &mut first);
         let why = why.expect_err("and no other");
         assert!(
+            why.contains(", and still runs on skiff: "),
+            "wanted the machine it still runs on said by its name ({other:?}): {why}"
+        );
+        assert!(
             why.contains("was another than the one it was asked of, so its yes isn't taken"),
             "a carry that differs is refused ({other:?}): {why}"
         );
@@ -689,7 +693,7 @@ async fn a_machine_that_cant_read_its_machines_beside_lets_no_carry_go_unasked()
             .await;
         let why = weighed.expect_err("a carry it can't tell the room of is refused");
         assert!(
-            why.starts_with("7WRKR1 isn't carried to tern, and still runs here: ")
+            why.starts_with("7WRKR1 isn't carried to tern, and still runs on skiff: ")
                 && why.contains(&unread("tern"))
                 && why.contains(record),
             "saying its seat still runs and which record didn't read ({fault}): {why}"

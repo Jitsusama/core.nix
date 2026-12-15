@@ -45,7 +45,7 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         let now = jiff::Timestamp::now();
         match self.carry_returns.again(session, now) {
-            Some(again) => Err(paced::refusal(asks, address, again)),
+            Some(again) => Err(paced::refusal(asks, (&self.machine, address), again)),
             None => Ok(()),
         }
     }
@@ -105,7 +105,7 @@ impl<S: Store> Shared<S> {
         };
         let sessions = self.lock().state.sessions();
         let address = self.address_of(&sessions, session);
-        Err(paced::refusal(asks, address, again))
+        Err(paced::refusal(asks, (&self.machine, address), again))
     }
 
     /// Tells `target`, one of `sessions` standing here by `address` in

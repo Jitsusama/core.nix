@@ -184,7 +184,7 @@ impl<S: Store> End<S> {
                 self.other
             );
         } else {
-            drop(self.handed_on.send_replace(Some(handed)));
+            drop(self.handed_on.hands.send_replace(Some(handed)));
         }
     }
 

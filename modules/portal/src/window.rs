@@ -134,8 +134,8 @@ pub enum Told {
     /// What the clipboard here held when he pressed Ctrl+V over a
     /// cell on another machine.
     Pasted(clipboard::Read),
-    /// A caller at the portal's door asked that a cell be shown.
-    Outside(door::Asked),
+    /// What a caller at the portal's door or its socket asked of it.
+    Outside(door::Outside),
 }
 
 /// What a window opens on.
@@ -260,10 +260,10 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
-    /// How the join shown ended by itself, kept while another buffer
-    /// is asked for in its place, with what the line says of it once
-    /// that one is shown: the window ends so only where none opens.
-    gone: Option<(Ended, Vec<String>)>,
+    /// How the join shown ended by itself, kept while a buffer is
+    /// asked for in its place, with what the line says of it once one
+    /// is shown and those that couldn't be: it ends so where none can.
+    gone: Option<(Ended, Vec<String>, Vec<String>)>,
     /// The buffers whose joins ended so under this window, and the
     /// wait for the session shown to begin again where its join
     /// ended as a session's end does (finding/rejoined.rs).
@@ -659,7 +659,7 @@ impl<Out: Write> Window<Out> {
         // all where the buffer asked for in its place didn't open:
         // the node refused it, its join failed or Escape left it.
         let ended = match ended {
-            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
+            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, ..)| went)),
             ended => ended,
         };
         // A newer portal takes this one's place while he is away.

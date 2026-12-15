@@ -15,6 +15,7 @@ use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -1559,6 +1560,59 @@ fn a_store_s_garbage_that_gave_way_before_its_first_batch_rests_none() {
         !old.exists(),
         "garbage a pass left before any batch rested as if the pass had judged it: {:?}",
         store.passes()
+    );
+}
+
+// A step that can't measure the store's disk runs no pass there, and
+// forgot that the garbage was owed one: heard at such a step, a
+// listing's garbage waited for the next, as late as six hours on. The
+// disk stops answering once the listing is out and answers again
+// once the listing is kept: a listing is heard only inside a later
+// step, so none lies between its beginning and the disk's silence.
+// A listing heard at a step that can't measure the disk names no
+// batch, so it makes no upkeep due, and what goes is taken by the
+// garbage's own pass; a busy machine keeps the store's linking off.
+#[test]
+fn garbage_listed_at_a_step_that_couldnt_measure_its_disk_goes_once_a_step_can() {
+    let store = Store::new();
+    let old = store.dead("aaa-old", 10.0 * DAY, 4096);
+    let mut guard = store.guard(store.config("0%", "0%"));
+    let unread = Arc::new(AtomicBool::new(false));
+    let fails = Arc::clone(&unread);
+    guard.measure_with(Arc::new(move |path| {
+        if fails.load(Ordering::Relaxed) {
+            return Err(std::io::Error::other("unread"));
+        }
+        disk_guard::sys::space(path)
+    }));
+    let first = Tick {
+        wall: later(0.0),
+        ..tick()
+    };
+    guard.step(&first, &BUSY).unwrap();
+    let listing = guard.lists_garbage();
+    let before = store.passes().len();
+    unread.store(true, Ordering::Relaxed);
+    listed_later(&store, &mut guard, 0.0, &BUSY);
+    step_later(&mut guard, 1.0, &BUSY);
+    let unmeasured = fs::read_to_string(store.root.join("status.json")).unwrap_or_default();
+    let kept = (listing, old.exists(), store.passes().len() - before);
+    unread.store(false, Ordering::Relaxed);
+    step_later(&mut guard, 2.0, &BUSY);
+    let passes = store.passes().split_off(before);
+    let whys: Vec<_> = passes.iter().map(|pass| pass["why"].as_str()).collect();
+    assert_eq!(
+        (
+            kept,
+            unmeasured.contains("\"unmeasured\""),
+            old.exists(),
+            whys.first(),
+        ),
+        ((true, true, 0), true, false, Some(&Some("garbage"))),
+        "the first step began no listing, or a pass ran on a disk its step couldn't \
+         measure, or the disk wasn't said unmeasured as its listing was heard; or \
+         garbage listed then wasn't taken by the garbage's own pass, the first once \
+         a step measured the disk: {passes:?}"
     );
 }
 

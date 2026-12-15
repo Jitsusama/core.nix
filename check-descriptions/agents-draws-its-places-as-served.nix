@@ -3,17 +3,29 @@
   (launcher/MyceliumPlaces.qml), run in Quickshell over a stand-in daemon serving the seam's own
   rows: the top is its eight parts in the daemon's order, with Home's record beside it and
   nothing else watched; a part of the launcher's own stands as the row Agents lends, saying what
-  the daemon serves of it, and one the launcher holds no row for steps nowhere; a place is
+  the daemon serves of it, and one the launcher holds no row for steps nowhere, a line whose
+  Return holds still where the step was its only act; a place is
   watched only once its step is held, and its rows fill the step as they come; a cell's Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which
-  lands under that thing's part of the top by a walk that ends in its page, says it lands,
-  and keeps where Return was pressed; the place left is
+  lands under that thing's part of the top by a walk that ends in its page, answers
+  whether it went, and keeps where Return was pressed, one whose row is served no more
+  or whose walk moves him nowhere answering that it stayed, and a walk that stops short
+  of its page marking no step, keeping its way back where it moved him and leaving its
+  part's door as it stood before the press; the place left is
   watched no more though its rows are kept; a search is the daemon's, a cell no watch serves
   among what it found; a shut launcher watches Home's one record, paced; and Health at the
-  top as the launcher opens again, and Spec in Health stepped into again, each first answered
-  unread, keep the count last drawn until the count comes, the unread mark never drawn, or
-  with none come draw the mark no sooner than 100 ms on, each read as Agents hears its place,
-  while a row made apart from the list says the mark as served
+  top as the launcher opens again, and Spec in Health stepped into again, as served and then
+  as the launcher's own row lent, each first answered unread, keep the count last drawn until
+  the count comes, the unread mark never drawn, or with none come draw the mark no sooner
+  than 100 ms on, each wearing the mark, hue, graph and note it wore for as long as its count
+  is kept and the unread row's only with the mark, each read as Agents hears its place, while a
+  row made apart from the list says the mark as served; a closed orchestrator served no act
+  and its drawer in the row keeps the drawer and is a line; and a lift of his stop the daemon
+  refuses is taken back on its row with the daemon's own line as why, or the launcher's where
+  the daemon gives none; and a row made a line while the launcher's collection held no row
+  for it is made again, it alone, once that collection holds one, heard a turn after that
+  collection itself says its things changed; and a row gone unread long
+  after a watch's answer that changed no row says its mark at once
 ''

@@ -53,8 +53,9 @@ fn pointed_at(home: &Path, name: &str, commit: Option<&str>) -> PathBuf {
 /// What a machine whose profile is the one under `home` says its
 /// sessions start under, as its record holds it, null where it says
 /// nothing; and each line its log was told that names a file under
-/// `home`. It is measured on a thread of its own, which has told its
-/// log nothing yet, as a process just begun.
+/// `home` or says anything of a harness, so a line that names no
+/// path is seen too. It is measured on a thread of its own, which
+/// has told its log nothing yet, as a process just begun.
 fn measured(home: &Path) -> (Value, Vec<String>) {
     let sources = a_machine_whose_profile_is(&profile(home));
     let under = home.display().to_string();
@@ -66,7 +67,7 @@ fn measured(home: &Path) -> (Value, Vec<String>) {
             (
                 says,
                 told.into_iter()
-                    .filter(|line| line.contains(&under))
+                    .filter(|line| line.contains(&under) || line.contains("harness"))
                     .collect(),
             )
         });
@@ -190,6 +191,42 @@ fn a_builds_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why()
             "{laid:.50?}"
         );
     }
+}
+
+// A fault of the build's file is told to the log once, however often
+// the machine is measured within the hour: a node measures its
+// machine each time one is asked of it.
+#[test]
+fn a_fault_of_the_builds_file_is_told_to_the_log_once_however_often_it_is_measured() {
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), "build", Some("89abcdef\n"));
+    let sources = a_machine_whose_profile_is(&profile(home.path()));
+    let told = std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            for _ in 0..5 {
+                let machine = serde_json::to_value(measure("tern", &sources));
+                let machine = machine.expect("a machine's record");
+                assert_eq!(
+                    machine.get("starts_under"),
+                    None,
+                    "a short commit names none, so no such key is said"
+                );
+            }
+            crate::lines::said()
+        });
+        measuring.join().expect("the measuring ended")
+    });
+    let file = profile(home.path()).join("share/agentic-harness/commit");
+    let line = format!(
+        "{} names no commit of forty of 0-9 and a-f alone, so this machine says nothing of \
+         the commit its harness was built from",
+        file.display()
+    );
+    let of_the_harness: Vec<_> = told
+        .iter()
+        .filter(|line| line.contains("harness"))
+        .collect();
+    assert_eq!(of_the_harness, [&line], "one line for five measures");
 }
 
 // A record keeps what another node said a machine's sessions start

@@ -33,6 +33,8 @@
 //! - [`fence`]: the fence its node says it started a hold in
 //! - [`kept_path`]: which folders of a plain run's path it keeps
 //! - [`kit`]: the realm's kit as a node carries it
+//! - [`listed`]: what `mycelium holds` lists, and says of a folder of
+//!   holds it can't read
 //! - [`modes`]: what the program asked of its terminal, for one joining
 //! - [`title`]: the window title the program set last, for one joining
 //! - [`environment`]: the person's environment now, given to each start
@@ -62,6 +64,7 @@ pub mod joins;
 pub mod journal;
 pub mod kept_path;
 pub mod kit;
+pub mod listed;
 pub mod modes;
 pub mod named;
 pub mod outcome;

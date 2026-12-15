@@ -20,12 +20,15 @@ refusals.
 
 ## What Stands
 
-Not all of this is served yet. Each head that serves a part takes its
-line off this list.
+All of this is served, and what a part still owes is said where the
+part is.
 
-- Served today: the line door (below), and the two files beside it.
-- Served today: the one address, `ostioles`: its records, its watch and
-  its health, and `show`, which it passes on to a window.
+- Served: the line door (below), and the two files beside it. It holds
+  no session's ask out, and won't until it reads who asked as a window's
+  socket does.
+- Served: the one address, `ostioles`: its records, its watch and its
+  health, and `show`, which it refuses `not-the-persons` to a session's
+  own ask as a window does, and else passes on to a window.
 - Served: a window's own socket and its record.
 - Served: `show` there, refused `not-the-persons` to a session's own
   ask: the window reads who asked (Who May Ask, which says what that
@@ -45,13 +48,20 @@ holds no record, and each watch of it is sent that its key is gone. A
 window may end before a watch has read that, and one that is killed
 sends nothing. A watch whose connection ends has not been told its
 window is gone either: a window that runs hangs up on a watch that stops
-reading. It asks again at the window's socket, where a window that runs
-answers and one that is gone takes no connection.
+reading. It asks again at the window's socket: a window that runs
+answers; one that takes no connection, or whose socket is another
+process's by then, is gone; one that hangs up unanswered or says nothing
+is taken to run on, and is to be asked again.
 
 A window begun before the update that brought the socket keeps only its
-line door until it begins again. The one address then says `no-window`
-of a window plainly open: a caller that reads one at `portal/open/PID`
-and is told none asks its door, as before. A window begun before the
+line door until it begins again, and the one address neither lists it
+nor asks it. Where it is the only window open the one address says
+`no-window` of a window plainly open; where another is open, a show that
+names no window turns that other one, though the older shows the cell
+already. A caller that would reach the older window reads it at
+`portal/open/PID` and asks its door. One that takes the one address's
+word alone opens a second window beside it, as his launcher does. A
+window begun before the
 update that brought the refusal of a session's `show` still takes such a
 show until it begins again. How many such windows an update leaves is
 not measured.
@@ -66,7 +76,7 @@ not measured.
 | `process`  | the window's process id, a number                         |
 | `terminal` | its terminal's process id as the terminal says it, a number; null where it says none |
 | `shows`    | the cell it shows: `address`, `session`, `name`, and `machine`, null where the window wasn't told one; the whole null only from when the window begins until the first thing it hears |
-| `opening`  | the address of a cell it is opening and doesn't show yet, else null |
+| `opening`  | the address of a cell it is opening and doesn't show yet, the one its portal was begun on where that reads as an address, until the first thing the window hears, else null |
 | `typing`   | `window` while his keys are the window's, `cell` while they go to the cell |
 | `focused`  | whether its terminal has the focus, as the terminal last said; a window begun in a terminal that never had it says true until it is focused and left once |
 | `touched`  | when a key, press or paste of his last came there, in milliseconds since 1970, floored to the second; when it began, until one does |
@@ -99,22 +109,31 @@ then has nothing to bring forward by.
 The keys are the window's once the cell shows, whoever had them, so no key
 he presses next goes to a cell a program chose. Its line says "asked from
 outside" as it opens and "shown from outside" once it shows, and its
-journal says which process asked.
+journal says which process asked. Where the cell comes as the window
+turns from a session that ended, the line says which ended first and
+"shown from outside" after it.
 
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
 isn't made. Its record says so before the ask is answered, so a caller
-that lists it next reads what it was just told. A window that still waits
-for that very cell to come to its node says `opening` too, and opens it
-then; its record names no cell until it does. A window asked for the
+that lists it next reads what it was just told, and its journal says the
+same word of the ask in the field `PORTAL_ASKED_CAME`. A window that still
+waits for that very cell to come to its node says `opening` too, and opens
+it then; its record says that address as `opening` for as long as it
+waits.
+A window asked for a cell it is opening already says `opening` and asks
+its node nothing anew, whoever began that open, and the open stays whose
+it was: a cell his own key began to open comes as his, with no word of an
+ask on its line. A window asked for the
 cell it shows while it opens another that an ask began leaves that one
 unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session
 that ended alike: the window says `shown` and opens that cell when it
 comes. So does any open, an ask's too, while the session shown has ended
-and that open is all that keeps the window. An ask is answered within
-five seconds or refused as `too-slow`. A `show` may be the first line on
-its connection: no `hello` is owed before it.
+and that open is all that keeps the window; a cell asked for then that
+can't be joined ends no window that has another buffer to turn to. An ask
+is answered within five seconds or refused as `too-slow`. A `show` may be
+the first line on its connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
@@ -125,12 +144,14 @@ slow one is.
 
 A refusal is the interface's error, a `code` and a `message`. Nothing is
 moved by an ask that is refused, but one refused `too-slow`: the window
-took it and said nothing, so the cell may yet come up there. Where more
-than one refusal fits an ask, the first of these is said:
-`not-the-persons`, so that a session's ask learns nothing of what is
-open; `bad-address`; `no-window`; `busy`; then what the window asked
-finds of the cell, `no-cell` or `node-silent`, or `no-answer` where it
-lets the ask go and `too-slow` where it says nothing.
+was passed it and said nothing, so it may have read it and the cell may
+yet come up there. Where more than one refusal fits an ask, the first of
+these is said: `not-the-persons`, so that a refused ask is told nothing
+of what is open, though a read stays open to any program of his account
+that reaches the folder; `bad-address`; `no-window`; `busy`; then what
+the window asked finds of the cell, `no-cell` or `node-silent`, or
+`no-answer` where it lets the ask go and `too-slow` where it says
+nothing.
 
 | Code              | When                                                  |
 | ----------------- | ----------------------------------------------------- |
@@ -178,9 +199,11 @@ field `PORTAL_ASKED` holds the address, and is empty where the ask named
 no cell as a cell is named. Each reason is said once a minute at most,
 and the next line of it ends with how many like it went unsaid since the
 last. A caller the window hangs up on, and a show refused `busy`, are
-each said there at that pace too. A window whose own process carries one
-of those names says so in its journal once, as its socket is first
-served: if he began that window, his login's environment holds a
+each said there at that pace too. A window that ends with some still
+unsaid says how many, once, unless it is killed; its field
+`PORTAL_ASKED_UNSAID` holds the count. A window whose own process
+carries one of those names says so in its journal once, as its socket is
+first served: if he began that window, his login's environment holds a
 session's names, and every show asked from that login is refused, his
 own press too, until what asks is begun from a login without them.
 
@@ -210,7 +233,7 @@ it can't connect to, one whose socket another process listens on, one
 that hangs up with no answer and has ended, and one that answers
 `no-answer`, having moved nothing, are each passed over for the next; a
 `no-answer` is said back, the first window's, only where no other
-window took the show. One that takes the ask and says nothing, or hangs
+window took the show. One that is passed the ask and says nothing, or hangs
 up and runs on, is `too-slow`, and no other is tried, since the cell
 may yet come up in that one. Which of the two a window that hung up
 is, the daemon asks it: a `hello` on a connection of its own, which a
@@ -283,18 +306,31 @@ it, keeping none. A show of the very address it waits for is told
 the cell ever comes. Any other is let go unheard at once, so its caller
 asks another window or opens one: a show of another cell, any show asked
 of an ostiole that waits for whichever session comes first, and any asked
-of one started on a cell's name and not its address. While its node isn't
-answering, it hears a show between its asks of the node, two seconds
-apart.
+of one started on a cell's name and not its address. Each is answered as
+it is asked, whatever its node does: one that isn't answering, or that
+takes a connection and says nothing, holds no caller. The wait lasts until
+its window runs, so a show asked while the ostiole asks its node how the
+cell that came is joined is answered the same way. Each show it answers
+so it says in the login's journal, with the process that asked, the cell
+and what its caller heard: one a minute of those told `opening` and one a
+minute of those let go, a later one saying how many like it went unsaid
+before it, and the wait's end how many it never came to say, its count
+in `PORTAL_WAITED_UNSAID`. An ostiole begun on what
+reads as an address, one plain word of 64 letters at the most, waiting or
+not, says it in its record as `opening`, in capitals, from before any
+caller is heard, so a caller that picks a window by its record picks this
+one for that cell. One begun on a name of one such word says that word too,
+which is no cell's address unless a cell has it; one begun on any other
+name, or on none, says null there.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
 that door or the one there didn't say, and 64 where the line names no one
 address, of 64 letters at the most, or a pi session's command ran it. Its
 words tell the two 69s apart: that no ostiole of that process answered,
-or that the one there didn't say whether it shows the cell. A caller takes any word it doesn't know
-as no answer, never as a refusal, so a window that is busy is never taken
-for a cell that can't be shown.
+or that the one there didn't say whether it shows the cell. A caller
+takes any word it doesn't know as no answer, never as a refusal, so a
+window that is busy is never taken for a cell that can't be shown.
 
 Nothing at the door holds a session's ask out. It is `ostiole --to` that
 refuses to ask for a pi session's command; the door reads who asked only
@@ -349,7 +385,7 @@ doesn't:
 | ----------------- | ----------------------------------------------------- |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | the window's node isn't answering                      |
-| `window-slow`     | the window takes the ask and says nothing in time      |
+| `window-slow`     | the window is passed the ask and says nothing in time  |
 | `window-unheard`  | the window lets the ask go unheard                     |
 | `window-busy`     | the window holds as many shows as it takes at once     |
 | `asker-a-session` | the asking process carries a pi session's mark         |
@@ -363,8 +399,11 @@ What binds in an answer is its shape and the names of its fields, the
 given windows `window` and `terminal` are. The numbers, addresses, names
 and times are made up. A refusal's `message` is for a person to read: a
 client matches on no word of it, and it runs to 240 characters at the
-most. A replay that meets an `of`, a key or a `when` it doesn't know
-fails, rather than pass a case it didn't run.
+most where a window or the one address words it. The interface's own
+`unknown-ask` and `unknown-kind` are held to no such bound: each says
+back whole the name it doesn't know, however long, and cutting that is
+daemon-serve's, owed there. A replay that meets an `of`, a key or a
+`when` it doesn't know fails, rather than pass a case it didn't run.
 
 ## Left Out, and Why
 

@@ -410,6 +410,20 @@
 # what that daemon's clock could bring in the frozen turns' seconds, which
 # only a desktop with the real daemon under a held arrow shows: VM tests'
 # lines rose by 15, and what is held by as many, to 49125.
+# Let Them Start, the act of his that lifts his stop on agents' starts, was
+# pressed to a lifted stop by no test: the agents daemon lifts it only for
+# the shell's own process in the shell's own unit, which only a machine
+# running the shell as its unit beside a real node has: VM tests' lines
+# rose by 33, a line of its area's opening among them, and what is held by
+# as many, to 49158.
+# Go To the Session under a landing was pressed by no test anywhere: Landed
+# lists it only where the cell that landed has a window to go to, which
+# only a machine gives a cell: VM tests' lines rose by 33, a line of its
+# area's opening among them, and what is held by as many, to 49191.
+# On 15 December a node keeping a rolled session's senses gave each cell
+# it keeps a field more, which lengthened the tests' refused cells built
+# by hand into repeats; they take one helper now, and a rolled session's
+# asserts another: repeated lines fell to the 37726 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -424,12 +438,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37748;
+    duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49125;
+    vm-test-lines = 49191;
   };
   setOn = {
-    duplicated-lines = "2026-12-14";
+    duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
     vm-test-lines = "2026-12-14";
   };

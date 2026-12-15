@@ -7,7 +7,7 @@ use crate::host::empty_scan;
 use crate::pace::FakeClock;
 use disk_guard::band::{Band, Space, Thresholds};
 use disk_guard::config::Pacing;
-use disk_guard::giving_way::{Elsewhere, GivingWay, Way, Writer, beside};
+use disk_guard::giving_way::{Elsewhere, GivingWay, Waiting, Way, Writer, beside};
 use disk_guard::host::Reclaim;
 use disk_guard::pace::Pacer;
 use disk_guard::pass::Reclaimer;
@@ -43,28 +43,38 @@ pub(crate) fn space(band: Band) -> Space {
     }
 }
 
-const OTHER: &str = "/other";
+pub(crate) const OTHER: &str = "/other";
 
 /// Another filesystem that read `began` as a pass began, a writer
 /// `frozen` for it or not.
-fn other(began: Band, frozen: bool) -> Elsewhere {
+pub(crate) fn other(began: Band, frozen: bool) -> Elsewhere {
     Elsewhere {
         path: PathBuf::from(OTHER),
         thresholds: BANDS,
         band: began,
-        frozen: frozen.then(writer),
+        frozen: frozen.then(|| waiting(&[])).into_iter().collect(),
+        given: false,
+    }
+}
+
+/// The writer frozen for the other disk, which waits on each disk
+/// of `also` too.
+pub(crate) fn waiting(also: &[&str]) -> Waiting {
+    Waiting {
+        writer: writer(),
+        also: also.iter().map(PathBuf::from).collect(),
     }
 }
 
 /// The writer frozen for the other disk, by its name and its unit.
-fn writer() -> Writer {
+pub(crate) fn writer() -> Writer {
     Writer {
         name: "writer".to_owned(),
         unit: "app.scope".to_owned(),
     }
 }
 
-fn short() -> Way {
+pub(crate) fn short() -> Way {
     Way::Short(PathBuf::from(OTHER))
 }
 
@@ -215,16 +225,19 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
     let watched = ["/", "/builds"].map(|path| (PathBuf::from(path), BANDS, Band::NearlyFull));
     let said: Vec<_> = beside(watched, &[frozen])
         .into_iter()
-        .map(|other| (other.path, other.band, other.frozen))
+        .map(|other| {
+            let writers = other.frozen.into_iter().map(|waiting| waiting.writer);
+            (other.path, other.band, writers.collect::<Vec<_>>())
+        })
         .collect();
     assert_eq!(
         said,
         [
-            (PathBuf::from("/"), Band::NearlyFull, None),
+            (PathBuf::from("/"), Band::NearlyFull, vec![]),
             (
                 PathBuf::from("/builds"),
                 Band::NearlyFull,
-                Some(named.clone())
+                vec![named.clone()]
             )
         ],
         "a writer frozen for one disk was read as frozen for another, or for none, or not \
@@ -338,7 +351,7 @@ fn the_ask_before_each_thing_measures_the_other_disks_every_five_seconds() {
 }
 
 /// Another filesystem at `path`, healthy as a pass began.
-fn at(path: &str, frozen: bool, began: Band) -> Elsewhere {
+pub(crate) fn at(path: &str, frozen: bool, began: Band) -> Elsewhere {
     Elsewhere {
         path: PathBuf::from(path),
         ..other(began, frozen)
@@ -402,7 +415,8 @@ fn the_other_disks_are_measured_as_the_machine_measures_them() {
                 margin: 0,
             },
             band: Band::Healthy,
-            frozen: None,
+            frozen: Vec::new(),
+            given: false,
         }]
     };
     assert_eq!(

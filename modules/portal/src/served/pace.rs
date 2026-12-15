@@ -8,7 +8,8 @@
 //! too many in a while. So a line of one kind is
 //! said once a minute at most, and the next of that kind says how
 //! many like it went unsaid meanwhile. Kinds are paced apart, so
-//! a flood of one never holds back the first of another.
+//! a flood of one never holds back the first of another. A window
+//! that ends says how many of every kind it never came to say.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -66,6 +67,16 @@ impl Pace {
         told.at = Some(now);
         Some(std::mem::take(&mut told.unsaid))
     }
+
+    /// How many lines of every kind went unsaid since the last said
+    /// of each: what a window that ends would never come to say.
+    /// They are counted here once: a line said after, by a thread
+    /// that outlives the window, counts none of them again.
+    pub(super) fn unsaid(&self) -> u64 {
+        let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let each = told.iter_mut();
+        each.map(|told| std::mem::take(&mut told.unsaid)).sum()
+    }
 }
 
 /// `line` as the journal is told it after `unsaid` more of its
@@ -120,6 +131,27 @@ mod tests {
             let second = pace.due(kind, now);
             assert_eq!(second, None, "a second that was {kind:?}");
         }
+    }
+
+    #[test]
+    fn what_went_unsaid_is_summed_over_every_kind_and_counted_once() {
+        let pace = Pace::default();
+        let now = Instant::now();
+        assert_eq!(pace.unsaid(), 0, "with nothing said yet");
+        // The first of each is said; two more of one kind and one
+        // more of another are held back.
+        for kind in [Kind::Carries, Kind::Carries, Kind::Carries] {
+            let _ = pace.due(kind, now);
+        }
+        for kind in [Kind::HungUp, Kind::HungUp] {
+            let _ = pace.due(kind, now);
+        }
+        assert_eq!(pace.unsaid(), 3, "what two kinds held back together");
+        // A line said after the count was must not say it again.
+        assert_eq!(pace.unsaid(), 0, "what was counted, asked again");
+        let later = now + EVERY;
+        let next = pace.due(Kind::Carries, later);
+        assert_eq!(next, Some(0), "the next line of a kind counted");
     }
 
     #[test]

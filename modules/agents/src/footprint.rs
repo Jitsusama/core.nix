@@ -8,8 +8,9 @@
 //! (`footprint/machines`, `footprint/disk`) and By Cell is a lens,
 //! another module's.
 //!
-//! Traffic has no source yet, and neither has what holds a disk beyond
-//! how full it is: each says "…" and holds its place. Disk says last
+//! Traffic is what the machines that say any carry in a day together
+//! (traffic.rs). What holds a disk beyond how full it is has no source
+//! yet: it says "…" and holds its place. Disk says last
 //! what the disks no machine uses cost an hour, where spend-watch's
 //! rent says they cost anything (rent.rs): they hold nothing of his
 //! and are paid for all the same.
@@ -22,6 +23,7 @@ use crate::ready::{self, Made};
 use crate::rent;
 use crate::spoken::Spoken;
 use crate::survey::{self, Survey, share};
+use crate::traffic;
 
 /// The place Footprint is.
 pub const PLACE: &str = "footprint";
@@ -44,6 +46,8 @@ struct Whole<'a> {
     held: Option<u64>,
     short: usize,
     in_hand: Option<(u64, u64)>,
+    /// The bytes a day the machines that say any carry together.
+    traffic: Option<u64>,
     idle: Vec<&'a Value>,
 }
 
@@ -75,6 +79,7 @@ impl<'a> Whole<'a> {
             held: sum(survey::disk).map(|(held, _)| held),
             short: reached.iter().filter(|machine| disk_short(machine)).count(),
             in_hand: survey::in_hand_among(reached.iter().copied()),
+            traffic: traffic::among(reached.iter().copied()),
             idle,
             reached,
         }
@@ -108,8 +113,8 @@ fn disk_short(machine: &Value) -> bool {
 }
 
 /// Footprint at a glance, as Agents' top says it: the cores busy and
-/// the disk held, with the busy share's last readings. Traffic a day
-/// joins them once something measures it.
+/// the disk held, with the busy share's last readings, and the traffic
+/// a day last, where a machine says any.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
     glance_of(survey, &Whole::of(survey))
@@ -121,8 +126,14 @@ fn glance_of(survey: &Survey, whole: &Whole) -> Glance {
         || spoken.unread(),
         |(busy, ..)| spoken.say("agents:footprint/cores", &[("count", &spoken.figure(busy))]),
     );
+    let carried = whole
+        .traffic
+        .map(|a_day| kept(traffic::said(spoken, Some(a_day)), 1));
     Glance {
-        side: vec![kept(cores, 3), kept(whole.held_said(spoken), 2)],
+        side: [kept(cores, 3), kept(whole.held_said(spoken), 2)]
+            .into_iter()
+            .chain(carried)
+            .collect(),
         // No line of readings from before beside a figure unread now.
         graph: whole.busy.and_then(|_| spark(survey.busy_shares)),
         hue: None,
@@ -343,9 +354,9 @@ fn rest(survey: &Survey, whole: &Whole) -> Vec<Row> {
     let machines = ready::named(&[PLACE, "machines"]);
     let holds = ready::named(&[PLACE, "disk"]);
     vec![
-        // Nothing stands under a part nothing measures, so it steps nowhere.
+        // Nothing stands under it, so it steps nowhere.
         named(spoken, "traffic")
-            .side(vec![said(spoken.unread())])
+            .side(vec![said(traffic::said(spoken, whole.traffic))])
             .acts(Vec::new()),
         named(spoken, "queue")
             .side(in_hand)

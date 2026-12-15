@@ -12,10 +12,13 @@
 //! Nothing is drawn while it waits and no key is read: the line it
 //! says is written where the portal was typed, and Ctrl+C ends it as
 //! it ends any program there. Its doors are open all the while, and
-//! a show asked at one is answered as the wait hears it and never
+//! a show asked at one is answered where it is heard and never
 //! kept: one of the very address waited for is told its cell is
 //! opening here, and any other is let go, so its caller asks
-//! elsewhere. A portal not asked to wait ends as it always has.
+//! elsewhere. The thread that took the show answers it ([`Wait`]),
+//! since the wait's own may sit in an ask of its node for as long
+//! as a caller waits. A portal not asked to wait ends as it always
+//! has.
 //!
 //! A cell named whose session ended for good is never coming, and a
 //! portal kept from before a boot is opened again on its cell
@@ -38,6 +41,7 @@
 //! isn't seen until something does.
 
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use daemon_serve::watch::Held;
@@ -49,9 +53,103 @@ use crate::door::{Asked, Came};
 use crate::node::Heard;
 use crate::window::Told;
 
+mod outside;
+mod said;
+
+pub use said::Said;
+
 /// How long a node that isn't answering is left before it's asked
 /// again: as long as a watch its node hung up waits to open again.
 pub const AGAIN: Duration = Duration::from_secs(2);
+
+/// What a portal started before its cell is there does with a show
+/// asked of it from outside: while the wait lasts each is answered
+/// here, on the thread that heard it, so neither an ask of the node
+/// nor the pause between two holds its caller; once it is over, as
+/// in a portal that never waited, each is its window's.
+#[derive(Clone)]
+pub struct Wait(Arc<Mutex<Lasts>>, said::Tells);
+
+/// Whether a wait lasts, and for what.
+enum Lasts {
+    /// For the cell the line named, or whichever session comes,
+    /// with what it has told of the shows it answered.
+    For(Option<String>, said::Paced),
+    Over,
+}
+
+impl Wait {
+    /// The wait of a line that `waits`, for the cell it `named`; one
+    /// that doesn't is over as it begins.
+    #[must_use]
+    pub fn begun(waits: bool, named: Option<&str>) -> Self {
+        Self::telling(waits, named, |_| {})
+    }
+
+    /// A wait as [`Wait::begun`] makes it, which `tells` what it
+    /// did with each show it answered itself.
+    #[must_use]
+    pub fn telling(
+        waits: bool,
+        named: Option<&str>,
+        tells: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Self {
+        let lasts = if waits {
+            Lasts::For(named.map(str::to_owned), said::Paced::default())
+        } else {
+            Lasts::Over
+        };
+        Self(Arc::new(Mutex::new(lasts)), Arc::new(tells))
+    }
+
+    /// Answers `asked` where the wait lasts. A show of the very
+    /// address it waits for is told its cell is opening here,
+    /// whether or not it ever comes; any other is let go, its
+    /// answer dropped unsaid, which its caller hears at once and
+    /// asks elsewhere. A wait for whichever session comes names
+    /// none. Where the wait is over the show is handed back, its
+    /// window's to answer.
+    #[must_use]
+    pub fn hears(&self, asked: Asked) -> Option<Asked> {
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Lasts::For(named, paced) = &mut *lasts else {
+            return Some(asked);
+        };
+        let Asked {
+            address,
+            by,
+            at,
+            answer,
+        } = asked;
+        let waited_for = |named: &String| named.eq_ignore_ascii_case(&address);
+        let opening = named.as_ref().is_some_and(waited_for);
+        if opening {
+            // A caller that has gone hears nothing.
+            drop(answer.send(Ok(Came::Opening)));
+        }
+        let told = paced.show(address, by, opening, at);
+        // Its caller has its answer, or none, before anything is
+        // told of it, and the next show is heard meanwhile.
+        drop(answer);
+        drop(lasts);
+        if let Some(told) = told {
+            (self.1)(told);
+        }
+        None
+    }
+
+    /// Ends it: every show heard from here is its window's. What
+    /// it answered and never told is told now, as one count.
+    pub fn over(&self) {
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let was = std::mem::replace(&mut *lasts, Lasts::Over);
+        drop(lasts);
+        let Lasts::For(_, paced) = was else { return };
+        if let Some(left) = paced.left() {
+            (self.1)(left);
+        }
+    }
+}
 
 /// Whether what the line asks for is among the cells `held`: the
 /// cell it names, or any session's where it names none. A name that
@@ -144,9 +242,9 @@ fn coming(
 /// too, and `sessions` lists the node's sessions, as the wait
 /// begins, as an end is said, and as a cell moves while `coming`
 /// says a session of the name may be refused. A show asked of it
-/// from outside in that wait is answered by `answer` as it is
-/// heard, and before each `pause` while the node isn't answering,
-/// so none is kept and no caller is held as long as the wait.
+/// from outside in that wait is none of this thread's: [`Wait`]
+/// answers it where it is heard. Anything else asked of it from
+/// outside is, and `tells` hears what came of it (outside.rs).
 ///
 /// # Errors
 ///
@@ -163,6 +261,7 @@ pub fn held(
         impl FnOnce() -> Option<Held>,
         impl Fn() -> Option<Vec<Value>>,
     ),
+    tells: impl Fn(Said),
 ) -> Result<Held, Failure> {
     if !waits {
         return watched();
@@ -173,12 +272,6 @@ pub fn held(
             Err(why) if why.exit == Exit::Unavailable => {
                 if std::mem::take(&mut unsaid) {
                     says("the node isn't answering yet: waiting for it · Ctrl+C leaves");
-                }
-                // Nothing else is told of yet: no watch is held.
-                for heard in told.try_iter() {
-                    if let Told::Outside(asked) = heard {
-                        answer(named, asked);
-                    }
                 }
                 pause();
             }
@@ -200,10 +293,6 @@ pub fn held(
         // Each watch says every change, and nothing ends either
         // while the portal runs.
         let ended = match told.recv() {
-            Ok(Told::Outside(asked)) => {
-                answer(named, asked);
-                continue;
-            }
             Ok(Told::Node(Heard::Answer(answer))) => {
                 drop(held.took(&answer));
                 false
@@ -211,6 +300,10 @@ pub fn held(
             Ok(Told::Node(Heard::Ends(answer))) => {
                 drop(ends.as_mut().map(|ends| ends.took(&answer)));
                 true
+            }
+            Ok(Told::Outside(asked)) => {
+                outside::heard(asked, &mut says, &tells);
+                continue;
             }
             Ok(_) => continue,
             Err(_) => break,
@@ -225,31 +318,14 @@ pub fn held(
     Ok(held)
 }
 
-/// Answers a show asked of a portal that still waits. One of the
-/// very address it waits for is told its cell is opening here,
-/// whether or not it ever comes; any other is let go, its answer
-/// dropped unsaid, which its caller hears at once and asks
-/// elsewhere. A wait for whichever session comes names none.
-fn answer(named: Option<&str>, asked: Asked) {
-    let Asked {
-        address, answer, ..
-    } = asked;
-    if named.is_some_and(|named| named.eq_ignore_ascii_case(&address)) {
-        // A caller that has gone hears nothing.
-        drop(answer.send(Ok(Came::Opening)));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::{Cell, RefCell};
-    use std::sync::mpsc::{self, TryRecvError};
-    use std::time::Instant;
+    use std::sync::mpsc;
 
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::door::Refusal;
 
     /// What the node holds once it has said `records`.
     fn holding(cells: &Value) -> Held {
@@ -258,15 +334,31 @@ mod tests {
         node
     }
 
+    /// The wait as [`super::held`] holds it, what came of anything
+    /// asked of it from outside told to nobody.
+    fn held(
+        line: (bool, Option<&str>),
+        watched: impl FnMut() -> Result<Held, Failure>,
+        told: &Receiver<Told>,
+        says: impl FnMut(&str),
+        pause: impl Fn(),
+        gone: (
+            impl FnOnce() -> Option<Held>,
+            impl Fn() -> Option<Vec<Value>>,
+        ),
+    ) -> Result<Held, Failure> {
+        super::held(line, watched, told, says, pause, gone, |_| {})
+    }
+
     /// A session's cell as the node says one.
-    fn cell(address: &str, title: &str) -> Value {
+    pub(super) fn cell(address: &str, title: &str) -> Value {
         json!({"key": format!("cell:{address}"), "kind": "cell", "type": "session",
             "name": address, "title": title, "id": format!("id-{address}"), "standing": "quiet"})
     }
 
     /// What tells an end where nothing does: a node that holds no
     /// `end` kind, which then lists no session either.
-    fn untold() -> (
+    pub(super) fn untold() -> (
         impl FnOnce() -> Option<Held>,
         impl Fn() -> Option<Vec<Value>>,
     ) {
@@ -640,86 +732,5 @@ mod tests {
             ended_now.is_ok_and(|held| there(&held, Some("gate01"))),
             "the gate is held"
         );
-    }
-
-    /// A show asked of it from outside, as told with where its
-    /// answer is waited for.
-    fn show(address: &str) -> (Told, mpsc::Receiver<Result<Came, Refusal>>) {
-        let (answer, answered) = mpsc::channel();
-        let asked = Asked {
-            address: address.to_owned(),
-            by: Some(7),
-            at: Instant::now(),
-            answer,
-        };
-        (Told::Outside(asked), answered)
-    }
-
-    /// A show asked of it while it waits is answered as it is heard
-    /// and none is kept: one of the very cell it waits for is told
-    /// that cell is opening here, whether or not it ever comes, and
-    /// any other is let go, so its caller asks elsewhere at once.
-    #[test]
-    fn a_show_asked_while_it_waits_is_answered_as_it_is_heard_and_none_is_kept() {
-        let (tell, told) = mpsc::channel();
-        let ((other, elsewhere), (waited, opening)) = (show("MIRROR"), show("GATE01"));
-        // Its session ends for good with both asked, so no cell
-        // comes and the wait ends with nothing to open.
-        let end = json!({"key": "end:id-gate", "kind": "end", "session": "id-gate"});
-        let ends = Told::Node(Heard::Ends(json!({"changed": [end]})));
-        for heard in [other, waited, ends] {
-            tell.send(heard).expect("it's heard");
-        }
-        let nothing = || Ok(Held::default());
-        let listed = || Some(vec![row("id-gate", "GATE01", None)]);
-        let gone = (|| Some(Held::default()), listed);
-        let named = (true, Some("gate01"));
-        let ended = held(named, nothing, &told, |_: &str| {}, || {}, gone);
-        assert!(ended.is_err(), "a session ended for good was waited on");
-        let said = opening.try_recv();
-        assert_eq!(said, Ok(Ok(Came::Opening)), "a show of the cell waited for");
-        let let_go = Err(TryRecvError::Disconnected);
-        assert_eq!(elsewhere.try_recv(), let_go, "a show of another cell");
-        // One that waits for whichever session comes names no cell
-        // to say is opening, so a show of the one that comes is let
-        // go as well.
-        let (tell, told) = mpsc::channel();
-        let (asked, answered) = show("GATE01");
-        let gate = cell("GATE01", "π - Gate on a Room - core.nix");
-        let came = Told::Node(Heard::Answer(json!({"changed": [gate]})));
-        for heard in [asked, came] {
-            tell.send(heard).expect("it's heard");
-        }
-        let any = (true, None);
-        let ended = held(any, nothing, &told, |_: &str| {}, || {}, untold());
-        assert!(ended.is_ok(), "a session came and the wait went on");
-        assert_eq!(answered.try_recv(), let_go, "a show of a wait for any");
-        assert!(told.try_recv().is_err(), "a show was left for its window");
-    }
-
-    /// One asked while its node isn't answering yet is answered
-    /// before the wait pauses to ask the node again, and its
-    /// address is read whatever the case of its letters.
-    #[test]
-    fn a_show_asked_while_its_node_is_silent_is_answered_before_the_node_is_asked_again() {
-        let (tell, told) = mpsc::channel();
-        let (asked, answered) = show("gate01");
-        tell.send(asked).expect("it's heard");
-        let tries = Cell::new(0);
-        let watched = || {
-            tries.set(tries.get() + 1);
-            if tries.get() == 1 {
-                return Err(Failure::new(Exit::Unavailable, "the node isn't answering"));
-            }
-            let gate = cell("GATE01", "π - Gate on a Room - core.nix");
-            Ok(holding(&json!([gate])))
-        };
-        let paused = RefCell::new(Vec::new());
-        let pause = || paused.borrow_mut().push(answered.try_recv());
-        let named = (true, Some("GATE01"));
-        let ended = held(named, watched, &told, |_: &str| {}, pause, untold());
-        assert!(ended.is_ok(), "its node answered and held the gate");
-        let said = [Ok(Ok(Came::Opening))];
-        assert_eq!(*paused.borrow(), said, "what its caller was told by then");
     }
 }

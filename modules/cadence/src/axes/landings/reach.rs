@@ -76,10 +76,20 @@ pub struct Reach {
 /// where its match found none, which it says by a failure's code, and
 /// why where it didn't read, as the tick tells the two ([`answered`]).
 /// Its own word of a failure isn't read here: where `run` lets it
-/// through, it stands in the hour's journal beside this one.
+/// through, it stands in the hour's journal beside this one. One that
+/// isn't there, or may not be run, is said as not run, as on a machine
+/// that keeps no journal. One that ran past its time is said in the
+/// run's own words of it. Any other failure is said as no answer, be
+/// it one that came once it was running or one that kept it from
+/// starting, as a machine out of processes or memory does: the run
+/// hands back one error for both, whose own words, said after, tell
+/// which.
 fn journal(asked: &[&str], run: impl FnOnce(&[&str]) -> Ended) -> Result<String, String> {
     let (code, said) = run(asked).map_err(|error| match error.kind() {
         io::ErrorKind::TimedOut => error.to_string(),
+        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => {
+            format!("journalctl couldn't be run: {error}")
+        }
         _ => format!("journalctl gave no answer: {error}"),
     })?;
     let asked: Vec<String> = asked.iter().map(|one| (*one).to_owned()).collect();
@@ -280,14 +290,28 @@ mod tests {
             "a journal that didn't read was read as holding no line, or didn't say how it \
              ended and no more, its own word being journalctl's to say"
         );
-        let absent = journal(&["--grep=a"], |_| {
-            Err(std::io::Error::from(std::io::ErrorKind::NotFound))
-        });
-        assert!(
-            absent
-                .as_ref()
-                .is_err_and(|why| why.starts_with("journalctl gave no answer: ")),
-            "a journalctl that couldn't be run didn't say that it gave none: {absent:?}"
+        let failing = |kind: std::io::ErrorKind| {
+            let why = journal(&["--grep=a"], |_| Err(std::io::Error::from(kind)));
+            why.expect_err("a journalctl that failed read")
+        };
+        let began = |kind| {
+            let why = failing(kind);
+            why.split_once(": ").map(|(began, _)| began.to_owned())
+        };
+        assert_eq!(
+            [
+                began(std::io::ErrorKind::NotFound),
+                began(std::io::ErrorKind::PermissionDenied),
+                began(std::io::ErrorKind::InvalidData),
+            ]
+            .map(Option::unwrap_or_default),
+            [
+                "journalctl couldn't be run",
+                "journalctl couldn't be run",
+                "journalctl gave no answer",
+            ],
+            "a journalctl that isn't there or may not be run wasn't said as not run, or \
+             one that failed once running was"
         );
         let stopped = journal(&["--grep=a"], |_| {
             Err(std::io::Error::new(

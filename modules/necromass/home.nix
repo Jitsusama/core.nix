@@ -34,7 +34,15 @@
 # are asked one at a time, twenty seconds apart; one answer is taken to
 # two megabytes and a line to 65,536 bytes; and each machine's part of a
 # pass is said in the unit's journal as it is done, with the asks made of
-# it and the bytes they answered. Each pass is said there as it begins,
+# it, the bytes they answered and the seconds they took. The unit that
+# watches is held tighter than a pass asked for: it gives a machine
+# thirty seconds of asks before the rest of its logs wait and each ask no
+# longer than is left of them, so a busy machine or a long log costs it
+# that pass and never its end, and ends itself, 70,
+# where one machine's part of a pass took over sixty seconds of asks or
+# answered over a mebibyte, where a run was refused, and where the node
+# refuses the watch, saying which; it is then started no more until
+# someone has read why and starts it. Each pass is said there as it begins,
 # by what began it: the watch starting, a day gone, a pass that failed,
 # or so many ends the node told of, with which of an end's three passes
 # this is; so every pass in the journal can be held to its cause, and a
@@ -111,6 +119,13 @@ let
       RestartSec = 60;
       RestartSteps = 6;
       RestartMaxDelaySec = "1h";
+      # The bound it keeps is its own: one machine's part of one pass may
+      # take sixty seconds of asks and a mebibyte of answers, and the node
+      # may refuse it nothing. Past any of those it says which and ends
+      # 70, and stays ended: a restart would ask every machine again, of
+      # what it was just stopped for. `systemctl --user start` starts it
+      # again, as the account's next login does, and a switch may.
+      RestartPreventExitStatus = 70;
     };
     Install.WantedBy = [ "default.target" ];
   };

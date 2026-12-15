@@ -1,0 +1,122 @@
+/**
+ * What stands open on a quest, counted once for the two that go by
+ * it: the seal, which holds a conclude while anything is open
+ * (extensions/quest-workflow/verbs/seal-asked.ts), and a session's
+ * own reading, which tells the count (own-record.ts).
+ *
+ * Four things are open: the unchecked items of the quest's primary
+ * plan, the quests under it still live, the changes it proposed that
+ * may be open, and what it has waiting on the person. A reading that
+ * counted fewer than the seal could say nothing is open to a session
+ * the seal then refuses, so both sum from here.
+ *
+ * What can't be read is not known, and not known is open: each of
+ * the four that can't be read counts as one thing open, never as
+ * none. A README or a primary plan that is there and can't be read,
+ * quests that can't be read, a record of proposed changes or a file
+ * of what waits that is there and can't be read are each not known.
+ * Known as none: no folder of the quest's, no README in it, no
+ * primary plan named, a plan with no box or every box checked, no
+ * record of changes and no file of what waits.
+ */
+
+import { readdirSync } from "node:fs";
+import {
+	discoverQuests,
+	type QuestIndex,
+} from "../internal/quest/discovery/discovery.ts";
+import { primaryPlanLeftIn } from "../internal/quest/documents/plan-drift.ts";
+import { isSealedStatus } from "../internal/quest/status.ts";
+import { isRecord } from "../internal/record.ts";
+import { openLeftCount } from "./looks/own-open.ts";
+import { waitingKnown } from "./waiting.ts";
+
+/** Where what stands open on a quest is read from. */
+export interface OpenPlaces {
+	/** The quest's own folder, or nothing where the machine holds none. */
+	readonly questDir: string | undefined;
+	/** Every quest the machine holds, or nothing where they can't be read. */
+	readonly index: QuestIndex | undefined;
+	/** The folder of what each quest proposed (looks/own-changes.ts). */
+	readonly ownChanges: string;
+	/** The folder of what each quest has waiting on the person. */
+	readonly waiting: string;
+}
+
+/**
+ * What stands open on a quest, a count for each of the four, or
+ * nothing known of one that could not be read.
+ */
+export interface OpenOnQuest {
+	/** Items of its primary plan left unchecked. */
+	readonly planUnchecked: number | undefined;
+	/** Which file left the plan's items not known, where they are not. */
+	readonly planUnread?: "readme" | "plan";
+	/** Quests right under it that are neither concluded nor retired. */
+	readonly liveChildren: number | undefined;
+	/**
+	 * Changes it proposed that may be open, or nothing known where their
+	 * record is there and can't be read.
+	 */
+	readonly changes: number | undefined;
+	/** Things it has waiting on the person. */
+	readonly waiting: number | undefined;
+}
+
+/**
+ * Every quest the machine holds under `questsRoot`, or nothing where
+ * that folder is there and can't be listed: a walk of it finds no
+ * quest either way, and only the listing tells quests that can't be
+ * read from none at all. A folder that is not there holds none, as a
+ * thing known. A walk that gives up on the disk throws, as it does
+ * for any caller.
+ */
+export function questsListed(questsRoot: string): QuestIndex | undefined {
+	try {
+		readdirSync(questsRoot);
+	} catch (error) {
+		const gone =
+			isRecord(error) && (error.code === "ENOENT" || error.code === "ENOTDIR");
+		if (!gone) return undefined;
+	}
+	return discoverQuests(questsRoot).index;
+}
+
+/** How many quests right under `quest` in `index` are still live. */
+function liveUnder(index: QuestIndex, quest: string): number {
+	return (index.children.get(quest) ?? []).filter((child) => {
+		const status = index.quests.get(child)?.doc.frontMatter.status;
+		return status !== undefined && !isSealedStatus(status);
+	}).length;
+}
+
+/**
+ * What stands open on `quest`, read from `places`. No plan item is
+ * counted where no folder of the quest's is given, and the quests
+ * under it are not known where the quests could not be read.
+ */
+export function openOnQuest(places: OpenPlaces, quest: string): OpenOnQuest {
+	const left = places.questDir ? primaryPlanLeftIn(places.questDir) : undefined;
+	const drift = left?.known ? left.drift : undefined;
+	return {
+		planUnchecked:
+			left?.known === false ? undefined : drift ? drift.total - drift.done : 0,
+		...(left?.known === false ? { planUnread: left.unread } : {}),
+		liveChildren: places.index ? liveUnder(places.index, quest) : undefined,
+		changes: openLeftCount(places.ownChanges, quest),
+		waiting: waitingKnown(places.waiting, quest)?.length,
+	};
+}
+
+/**
+ * How many things `open` holds in all, each of the four that is not
+ * known counted as one.
+ */
+export function openCount(open: OpenOnQuest): number {
+	return (
+		(open.planUnchecked ?? 1) +
+		(open.liveChildren ?? 1) +
+		(open.changes ?? 1) +
+		(open.waiting ?? 1)
+	);
+}

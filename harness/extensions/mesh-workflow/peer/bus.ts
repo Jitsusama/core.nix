@@ -20,6 +20,10 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
 import {
+	isOwnOnMeshAsk,
+	OWN_ON_MESH_ASK,
+} from "../../../lib/internal/session/own-on-mesh.ts";
+import {
 	isParkAsk,
 	isParking,
 	isParkOutOfSight,
@@ -57,6 +61,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
@@ -70,6 +75,7 @@ import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
 import { tellAsker } from "../tells.ts";
 import { meshWakers, type Own } from "../wakers.ts";
+import { waitsInPresence } from "./carry-tells.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
@@ -289,7 +295,9 @@ export function onBus(m: MeshState, f: Handing) {
 	// made nothing is kept: its start asks for them (start-kept.ts).
 	if (m.pi.events) {
 		onWaits(m.pi.events, ({ session, waits }) => {
-			if (m.peer && session === m.peer.session) m.peer.setWaits(waits);
+			if (m.peer && session === m.peer.session) {
+				waitsInPresence(m, m.peer, waits);
+			}
 		});
 	}
 
@@ -444,6 +452,24 @@ export function onBus(m: MeshState, f: Handing) {
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
+	});
+
+	// A session's own reading asks what the mesh holds of the session
+	// itself: the address it signs with, who asked each question put to
+	// it and unanswered, and how many waits it names.
+	m.pi.events?.on(OWN_ON_MESH_ASK, (data: unknown) => {
+		if (!isOwnOnMeshAsk(data) || !m.peer || data.session !== m.peer.session)
+			return;
+		const own = ownOnMesh(m.peer);
+		const now = Date.now();
+		data.cell = m.peer.signature;
+		data.unanswered = putHereUnanswered(
+			own.messages,
+			own.aliases,
+			own.addresses,
+			now,
+		);
+		data.waits = waitsNamed(own.leases, now);
 	});
 
 	/**

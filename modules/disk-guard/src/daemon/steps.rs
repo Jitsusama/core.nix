@@ -221,9 +221,15 @@ impl Guard {
         self.measure = measure;
     }
 
+    /// The guard's measure as its step makes it, held as out for as
+    /// long as a disk is asked (`status::stepping`).
+    pub(super) fn stepping(&self) -> crate::filesystem::Measure {
+        super::status::stepping(&self.beaten, &self.measure)
+    }
+
     /// The space of the filesystem `path` is on, as the guard measures.
     pub(super) fn space(&self, path: &Path) -> io::Result<crate::band::Space> {
-        (self.measure)(path)
+        (self.stepping())(path)
     }
 
     /// Reads `disks` at every step and says how hard each is written, and
@@ -268,13 +274,12 @@ impl Guard {
         let overload = overloaded(senses.pressure);
         let spare_moment =
             spare(senses.power, senses.saver, &self.memory.awake, tick.wall) && !overload;
-        let mut due = Vec::new();
-        let mut forgot = false;
-        let heard = self.system_heard;
+        let (mut due, mut forgot) = (Vec::new(), false);
+        let (heard, measure) = (self.system_heard, self.stepping());
         let spaced = self.surveys_spaced(tick.wall);
         let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
-            let Some(space) = watched.measured(tick, (self.measure)(&watched.path)) else {
+            let Some(space) = watched.measured(tick, measure(&watched.path)) else {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);

@@ -4,7 +4,25 @@
 //! the look gives no machine that stop's resume, or its end, and a
 //! stop that stands is owed afresh to each machine it goes to now,
 //! its note written anew with those alone, and left as it is where
-//! the stop goes to none, which its line says. That give writes the
+//! this daemon has no machine to give a copy of the stop, which its
+//! line says: Joel's stop on everything is such a one where each
+//! machine listed is one its press holds, or one left unasked
+//! within the hour (`reached` in `every.rs`), though it stands on
+//! them, and though this daemon asks one by the press's road
+//! (`press_later` there), which writes the press's record and no
+//! note. Only one its press holds is never noted: one left unasked
+//! is asked by its node again an hour on (`ask_again` there) and
+//! noted for that, and its note, written anew, is forgotten where
+//! it answers again that the act isn't for it, so the line ends
+//! with the note. A machine that waits to be tried is one to give a copy,
+//! and is noted before it is asked, which ends the line as well:
+//! the line says a machine noted, not one asked.
+//! Taking the note away ends that line too, and with it goes the
+//! stamp the stop was last sent under, which a note that is JSON
+//! keeps though it reads as none (`note.rs`), so the stop given
+//! afresh is then ordered by the clock alone, or, where it is
+//! Joel's on everything, no sooner than its press's latest
+//! (`floor` in `every.rs`). That give writes the
 //! note before it asks a machine, so the look tells these ahead of
 //! its gives (`look.rs`): a restart among them finds a note that
 //! reads. The notes' folder where
@@ -21,14 +39,31 @@
 //! say each machine holds each stop as it is kept here, is told
 //! nothing. The daemon looks under such a plan as under any other
 //! (src/serve.rs), giving nothing. Its line says what ends it: a
-//! daemon started under a plan that names one, or the notes taken
-//! away.
+//! daemon started under a plan that names one, or, where the
+//! folder lists, the notes taken away, with what that costs: a
+//! machine noted in them is given nothing, no resume and no end,
+//! until it is given the stop afresh, as a daemon under a plan
+//! that names a mycelium gives a stop that stands to each machine
+//! listed.
 //! Until this was said, each passed in silence at
 //! every look, and only a resume typed, or `pineapple stops`, named
 //! such a note by its path (`resume_owed` in `kept.rs`).
 //!
+//! A note's line says why it reads as none (`unread` in `note.rs`):
+//! a person told to write one that names each machine is told what
+//! is amiss in the one there, and how a note names a machine. Each
+//! line is worded to be said whole, under the most the journal
+//! keeps of one (`one_line`), at a home's state folder, a stop's
+//! name as long as its kind gets, and each reason worded here or
+//! a long one of the machine's. Under a longer folder a line
+//! loses its middle, so each keeps its way out in its end, which
+//! that leaves whole: what ends the line, or the shape a note
+//! names a machine in. Cases hold both, and the words whole.
+//!
 //! Each is told again hourly while it stays so, and a path's words
-//! that change at most four times an hour (`Rations` in `look.rs`). A
+//! that change at most four times an hour (`Rations` in `look.rs`),
+//! the reason among them: a note amiss another way is told at
+//! once, as the next of its path's four. A
 //! note is one stop's, kept only while a machine holds the stop or is
 //! owed something of it, so an hour's lines are a few for each such
 //! stop at most. Nothing is said of a note this daemon holds in mind
@@ -40,6 +75,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::every;
 use super::kept::{listed, stands};
 use super::note;
 use super::{CARRIED, Carrier};
@@ -67,9 +103,8 @@ impl Carrier {
         let unlisted = noted.as_ref().err();
         let unread = |name: &str| {
             let there = |all: &Vec<String>| all.iter().any(|one| one == name);
-            noted.as_ref().is_ok_and(there)
-                && !self.unwritten.contains_key(name)
-                && note::unread(state, name)
+            let told = noted.as_ref().is_ok_and(there) && !self.unwritten.contains_key(name);
+            told.then(|| note::unread(state, name)).flatten()
         };
         let mut whys = Vec::new();
         if !reaches {
@@ -78,11 +113,11 @@ impl Carrier {
             // machine holding anything else or that reads as none.
             let owed = |(name, record): &(String, Value)| {
                 let held = self.given(state, name).machines;
-                unread(name) || held.iter().any(|(_, holds)| holds != record)
+                unread(name).is_some() || held.iter().any(|(_, holds)| holds != record)
             };
             if unlisted.is_some() || !gone.is_empty() || stops.iter().any(owed) {
                 let unknown = unlisted.map_or_else(
-                    || "; taking the notes away ends this line and gives none".to_owned(),
+                    || TAKEN_AWAY.to_owned(),
                     |error| {
                         format!(
                             "; nor does the folder list whole, so what is owed isn't known: \
@@ -90,12 +125,7 @@ impl Carrier {
                         )
                     },
                 );
-                whys.push(format!(
-                    "{}: the plan this daemon read as it started names no mycelium that is \
-                     there, so no machine noted there is given what it is owed of a stop \
-                     until a daemon starts under a plan that names one{unknown}",
-                    folder.display()
-                ));
+                whys.push(of_plan(&folder, &unknown));
             }
             return whys;
         }
@@ -111,35 +141,90 @@ impl Carrier {
         // of name: what it reads a note for.
         let live = stops.iter().map(|(name, record)| (name, Some(record)));
         let ended = gone.iter().map(|name| (name, None));
-        for (name, record) in live.chain(ended).filter(|(name, _)| unread(name)) {
+        for (name, record) in live.chain(ended) {
+            let Some(why) = unread(name) else {
+                continue;
+            };
             let follows = match record {
-                Some(record) if stands(record) => format!(
-                    "the stop {name} is owed afresh to each machine it goes to now, and one \
-                     given it before that it goes to no longer is given no more of it; \
-                     this line ends once the stop goes to a machine, or the note is \
-                     taken away"
-                ),
-                Some(_) => unowed("the resume", name),
-                None => unowed("the end", name),
+                Some(record) if stands(record) => afresh(name),
+                Some(_) => unowed("the resume"),
+                None => unowed("the end"),
             };
             let note = folder.join(format!("{name}.json"));
-            whys.push(format!(
-                "{}: it reads as no note, so {follows}",
-                note.display()
-            ));
+            whys.push(of_note(&note, &why, &follows));
         }
         whys
     }
 }
 
-/// What follows for `what` of the stop kept under `name`, its resume
-/// or its end, where its note reads as none, with both ways a person
-/// has out of it: the note isn't written again here, so its line
-/// comes back hourly until one is taken.
-fn unowed(what: &str, name: &str) -> String {
+/// The way out of the folder's line where the folder lists, and
+/// what it costs: no longer than a line cut for its length keeps
+/// of its end.
+const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them \
+                          gets nothing until given the stop afresh";
+
+/// The line of the notes' `folder` under a plan that names no
+/// mycelium that is there, ending as `unknown` has it: with the way
+/// out where the folder lists, or with why what is owed isn't known.
+fn of_plan(folder: &Path, unknown: &str) -> String {
     format!(
-        "no machine noted in it is given {what} of {name}; a note there that names each \
-         gives it, and taking the note away ends this line and gives none"
+        "{}: the plan this daemon read as it started names no mycelium that is \
+         there, so no machine noted there is given what it is owed of a stop \
+         until a daemon starts under a plan that names one{unknown}",
+        folder.display()
+    )
+}
+
+/// The line of the note at `note`, which reads as none for `why`,
+/// with what `follows` for the machines given its stop.
+fn of_note(note: &Path, why: &str, follows: &str) -> String {
+    format!(
+        "{}: it reads as no note ({why}), so {follows}",
+        note.display()
+    )
+}
+
+/// What follows where the stop kept under `name` stands and its
+/// note reads as none, with what ends its line, which is no longer
+/// than a line cut for its length keeps of its end. The stop is
+/// named by the note's path alone.
+fn afresh(name: &str) -> String {
+    format!(
+        "its stop is owed afresh to each machine it goes to now, and one it goes \
+         to no longer is given no more of it; \
+         this line ends once a machine is noted for it{}, or the note \
+         is taken away",
+        if every::is(name) { PRESSS } else { "" }
+    )
+}
+
+/// What the line of Joel's stop on everything says besides of the
+/// machine that ends it: one its press holds is given no copy of it
+/// here, so none such is ever noted. That isn't so of one the
+/// press's road asks, whose node is asked again an hour on and
+/// which is noted for that (`ask_again` in `every.rs`).
+const PRESSS: &str = ", as none its press holds is";
+
+/// How a note names a machine, as a person writing one by hand is
+/// told it: `holds` left out reads as a machine that may hold the
+/// stop, which is owed its resume and its end; the realm is the
+/// one the machine was given the stop in, null, or left out, for
+/// a machine in none; and the stamp left out reads as nought, so
+/// what such a note gives is ordered by the clock alone
+/// (`note.rs`).
+const SHAPE: &str = r#"{"machines": [{"machine": "NAME", "realm": "REALM" or null}]}"#;
+
+/// What follows for `what` of a note's stop, its resume or its
+/// end, where the note reads as none, with both ways a person has
+/// out of it: the note isn't written again here, so its line
+/// comes back hourly until one is taken. The shape comes last, so
+/// a line cut for its length keeps it whole. The stop is named by
+/// the note's path alone.
+fn unowed(what: &str) -> String {
+    format!(
+        "no machine noted in it is given {what} of its stop: \
+         taking the note away ends this line and gives none, \
+         and a note there gives it, naming each as {SHAPE}"
     )
 }
 
@@ -154,3 +239,6 @@ pub(super) fn told(nth: usize, why: &str) -> String {
          its path: {why}"
     )
 }
+
+#[cfg(test)]
+mod tests;

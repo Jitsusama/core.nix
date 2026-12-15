@@ -3172,6 +3172,7 @@ where
         given,
         to_dial,
     );
+    carried::counted::say(&shared.carries);
     shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
@@ -3185,7 +3186,6 @@ where
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
-    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
     // messages through it: elsewhere the harness's own sweep tidies
@@ -3213,11 +3213,12 @@ where
     // for that, so none lists a part of them, or misses one the read
     // held without telling ([`before_read`]). The first judgement is
     // waited for, though off the node's thread, as no client is taken
-    // before it.
+    // before it, nor a look to ease begun, which would name no session.
     let first = shared.clone();
     tokio::task::spawn_blocking(move || first.read_sessions())
         .await
         .map_err(io::Error::other)?;
+    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let unread = shared.read_messages_apart();
     // Clients are taken in a task of their own, never by a step of this
     // loop, so a step that waits keeps none in the socket's backlog; one
@@ -6005,31 +6006,6 @@ fn record_own(file: &Path) -> bool {
         && fs::metadata(folder).is_ok_and(|found| found.is_dir() && ours(&found))
 }
 
-/// Why a session whose carry failed before any start isn't started
-/// here once its done file is no longer one nothing has started from.
-const STARTED_FROM: &str = "its done file has been started from, or is gone, so it may run \
-                            where that start went, and nothing is started here";
-
-/// Why a session isn't started here again where the word left for it
-/// is gone by the end of its wait: a carry takes the word of each
-/// done file it holds, once it holds it, and starts that file where
-/// it goes or fails saying so.
-const WORD_GONE: &str = "the word that its carry failed is gone from its handover, which a carry \
-                         takes once it holds its done file, so it may be started where that \
-                         carry goes, and nothing is started here";
-
-/// Why nothing is said or started here of a session whose done file
-/// another carry holds ([`through::held`]): that carry gathered it
-/// and starts its session where it goes, or fails saying so.
-const HELD_ELSEWHERE: &str = "another carry holds its done file";
-
-/// Why a session whose carry's start never left this machine isn't
-/// started again here ([`Shared::opens_on`]).
-const HARNESS_UNSAID: &str = "the harness it last ran under here never said it opens a log on \
-                              the word of a start that never left this machine, so starting \
-                              it would only be refused; the word stays in its handover for a \
-                              harness that knows it";
-
 /// The steps of a failed carry's word that `presence` says its
 /// session's harness believes, of those this node writes such a word
 /// at, each once and in this node's order; none where it says no
@@ -6064,9 +6040,6 @@ fn own_program(procs: &Path) -> Option<String> {
         .ok()
         .map(|name| name.trim_end().to_owned())
 }
-
-/// What follows of a done file held elsewhere, or started from.
-const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
 
 /// How long this node asks again for the hold on a done file
 /// ([`through::held`]) before it takes it that a carry holds it, and
@@ -11271,20 +11244,6 @@ impl<S: Store> Shared<S> {
             .collect())
     }
 
-    /// The carries this node ordered as far back as settling looks
-    /// (`settle::LOOKED_FOR`), newest first; none where they can't be
-    /// read.
-    fn carries_looked_at(&self) -> Vec<kept::Kept> {
-        self.carries_looked_at_read().unwrap_or_default()
-    }
-
-    /// As [`Shared::carries_looked_at`], or why they can't be read.
-    fn carries_looked_at_read(&self) -> io::Result<Vec<kept::Kept>> {
-        let now = jiff::Timestamp::now();
-        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        kept::read(&self.carries, since)
-    }
-
     /// Settles each carry ordered from here that is due (`settle::due`),
     /// off the node's loop, and only one whose settling came to nothing
     /// that stands yet (`settle::stands_at`), each session's newest carry
@@ -15350,8 +15309,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
-            Request::Arrange(_) => Err("arranging is answered by `arrange_asked`".to_owned()),
+            Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
+            Request::Bidden(heard) => self.bidden_asked(heard),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -18398,15 +18357,13 @@ impl<S: Store> Shared<S> {
     /// node's stderr too, since a host refused may be a command trying:
     /// once for each reason, its digits aside, and again an hour on, as
     /// [`asker::Spawners::first_refusal`] keeps them, so new speakers say
-    /// nothing more. The session the host named leads the line, cut
-    /// short and escaped, since anyone may name one; a reason may name a
-    /// session too, the one a process was said to serve before.
+    /// nothing more. The session the host named leads the line, as a
+    /// refusal names one ([`asker::host::named`]), since anyone may name
+    /// one; the one reason that names a session says it so as it is made.
     async fn spawned(&self, spawner: (i32, u64), session: String) -> Reply {
         // A session's id is far shorter; one longer is refused before
         // anything is weighed.
         const LONGEST: usize = 256;
-        // How much of the session it named a refusal says.
-        const SAID_SESSION_CHARS: usize = 64;
         if session.len() > LONGEST {
             return Err(format!("a session is named in at most {LONGEST} bytes"));
         }
@@ -18418,11 +18375,7 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             Arc::clone(&self.spawners),
         );
-        let said: String = session
-            .chars()
-            .take(SAID_SESSION_CHARS)
-            .flat_map(char::escape_debug)
-            .collect();
+        let said = asker::host::named(&session);
         let registered = tokio::task::spawn_blocking(move || {
             // What it says names sessions any presence may name, so it
             // is left out of the reason.
@@ -18437,7 +18390,6 @@ impl<S: Store> Shared<S> {
             // No reason names the session asked for, which a speaker
             // chooses, so speakers that come and go each say no more.
             if self.spawners.first_refusal(why, std::time::Instant::now()) {
-                let why: String = why.chars().flat_map(char::escape_debug).collect();
                 said!("mycelium: a spawner for {said} isn't taken: {why}");
             }
         }
@@ -18871,8 +18823,8 @@ impl<S: Store> Shared<S> {
         if self.starts.stopped() {
             return Err(format!(
                 "the person stopped agents starting sessions, or whether they did can't be \
-                 told, and the start that carries {address} on is {}'s as an agent, so it \
-                 isn't carried and still runs here",
+                 told, and the start that carries {address} on is {0}'s as an agent, so it \
+                 isn't carried and still runs on {0}",
                 self.machine
             ));
         }
@@ -19132,19 +19084,6 @@ impl<S: Store> Shared<S> {
                 self.machine
             )
         })
-    }
-
-    /// The carries kept here within a day of `now`, or why they can't be
-    /// read.
-    async fn carried_lately(&self, now: jiff::Timestamp) -> Result<Vec<kept::Kept>, String> {
-        let carries = self.carries.clone();
-        tokio::task::spawn_blocking(move || kept::read(&carries, now - ease::PIN))
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|read| read.map_err(|error| error.to_string()))
-            .map_err(|error| {
-                format!("the carries kept here can't be read ({error}), so what moved lately can't be told")
-            })
     }
 
     /// The fence each of `here` runs in, as a carry would judge it, so a
@@ -20165,7 +20104,12 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter(|one| one.machine == self.machine && stands(one))
             .find(|one| easing::id(one) == session)
-            .ok_or_else(|| format!("{session} no longer runs here, so it isn't carried"))?;
+            .ok_or_else(|| {
+                format!(
+                    "{session} no longer runs on {}, so it isn't carried",
+                    self.machine
+                )
+            })?;
         let said = serde_json::json!({
             "act": "ordered-carry", "to": chosen.to, "why": chosen.why,
         });
@@ -21496,23 +21440,6 @@ impl<S: Store> Shared<S> {
         vouched.sprouted_from.clone()
     }
 
-    /// Has `asked` say who asked it as this node counts it at `at`,
-    /// whatever the ask itself said: a sprout this node itself asks
-    /// as [`Self::sprout_asked`] says it, and any other start as
-    /// [`asking_hold::said_asking`] does.
-    fn says_asked(
-        &self,
-        asked: &mut Start,
-        who: (By, Option<&str>),
-        at: i64,
-        relayed: Option<(&str, bool)>,
-    ) {
-        let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let asking = self.sprout_asking.as_deref();
-        asked.asked =
-            sprouted.or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, asking));
-    }
-
     /// What this node says asked a sprout it asks itself, for a
     /// session the kernel showed it below a hold of its own: what
     /// the sprout `said` of it as it read that hold, the hash of what
@@ -21520,9 +21447,11 @@ impl<S: Store> Shared<S> {
     /// ([`crate::wire::Asker`]), with
     /// who asked as this start judged its asker and when it counts
     /// it, `at`. None of any other start, so whatever an ask that
-    /// came by a socket or a link says of its asker is dropped
-    /// ([`asking_hold::said_asking`]); and none where the sprout read no hold or
-    /// its asker is no cell.
+    /// came by a socket says of its asker is dropped
+    /// ([`asking_hold::said_asking`]), and all one that came by a
+    /// link says but which session asked
+    /// ([`asking_hold::relayed_asking`]); and none where the sprout
+    /// read no hold or its asker is no cell.
     fn sprout_asked(
         &self,
         said: Option<crate::wire::Asked>,
@@ -23873,7 +23802,9 @@ impl<S: Store> Shared<S> {
     /// in the book only of its maker's, and only where this node reads
     /// for itself that its asker speaks for a link and that `from` made
     /// this machine ([`Self::keeps_who_asked`]), and is taken off every
-    /// start before it goes on. The starter that node says its carried
+    /// such start before it goes on; of an agent's it is cut to which
+    /// session asked ([`asking_hold::relayed_asking`]). The starter
+    /// that node says its carried
     /// session left with ([`Start::starter`]) is kept as
     /// [`Self::starter_relayed`] keeps one, of the person's relay
     /// ([`Self::persons_relay_left_with`]) and of an agent's
@@ -23890,6 +23821,7 @@ impl<S: Store> Shared<S> {
         let (taken, ((by, claims, charged), unlisted)) = judged;
         match taken {
             Taken::AnAgents { kept } => {
+                asked.asked = said_asked;
                 let above = (claims.as_slice(), unlisted.as_ref());
                 return self
                     .relayed_as_an_agents((from, proven, kept), (by, above, charged), asked)
@@ -27373,6 +27305,8 @@ mod tests {
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     mod dated_before;
+    // And why it leaves no word of one, by the name of its machine.
+    mod unstarted_named;
     // And an agent's carry of a session its carries closed too often.
     mod came_back_paced;
     // And the build a node says it runs.
@@ -27417,6 +27351,8 @@ mod tests {
     mod paced_asked_again;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
+    // And what a node says of its record of carries as it starts.
+    mod carries_counted;
     mod stops;
     mod stops_asked;
     // And what a node told of idle lanes, kept past its own life.
@@ -27529,6 +27465,8 @@ mod tests {
     mod runs_where;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And a host's word for its spawner, refused, as the log says it.
+    mod spawner_said;
     // And a seat told one carry at a time, whoever asked it.
     mod told_once;
     // And a session a room tells of the room it links itself.
@@ -36915,7 +36853,7 @@ esac
             (
                 &["remote"][..],
                 chose("s-gone", "tern"),
-                "s-gone no longer runs here, so it isn't carried",
+                "s-gone no longer runs on skiff, so it isn't carried",
             ),
         ] {
             let socket = dir
@@ -39030,7 +38968,7 @@ esac
         fs::create_dir_all(socket.with_file_name("carries.jsonl")).expect("no file may be here");
         let why = shared.eases_after(&eases, now).await.expect_err("unread");
         assert!(
-            why.starts_with("the carries kept here can't be read ("),
+            why.starts_with("the carries kept on skiff can't be read ("),
             "the carries first: {why}"
         );
     }
