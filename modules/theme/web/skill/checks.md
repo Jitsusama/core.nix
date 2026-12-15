@@ -11,8 +11,11 @@ and a keyboard walk. Pass the gates, then look ([Looking](#looking)).
 
 ## The Gate
 
-Every publish passes these steps, in this order, before the page goes out
-and again on the live page after it, whichever model built it. Each passes
+Every publish passes these steps before the page goes out and again on the
+live page after it, whichever model built it: step 3, the cold read, first
+on a new page or a rewritten one, since a fail there voids every other, and
+the rest in this order. On the live page the cold read is its stamp alone,
+held to the record's. Each passes
 or fails; a page failing any isn't published, and is reported as
 unfinished, naming each failure, never as done. None is traded for another
 or for a deadline ([gates.md](gates.md#what-must-pass)).
@@ -275,16 +278,17 @@ through axe-core and its own console.
    `kind: "keyboard"` passes, and `kind: "contrast"` with `and` holds each
    mark and edge against its ground at 3:1 (WCAG 1.4.11, which axe doesn't
    judge). [Keys and Access](#keys-and-access) has the rest of the walk.
-3. **The cold read.** Run `cold.js` after `seen.js` at 1440 by 900 and
-   390 by 844, lay out the four folders, and start the three readers and
-   then the judge on the words in `cold-read.md`, unchanged. The judge
-   answers PASS and every list a reader made is answered in the page's
-   `cold-record.md`, or the page isn't shown; a fail goes back to
-   `message.md`, never to the word a reader tripped on. On a new page run
-   it before the steps below, since a rewrite voids them, and after any
-   change to the page's words run it again with new readers. Its voice,
-   its plain words and its headings are then judged against `writing.md`,
-   line by line, not by impression.
+3. **The cold read**, for a page to read; an interface has none. Run
+   `cold.js` after `seen.js` at 1440 by 900 and 390 by 844, lay out the
+   three folders, and start the three readers and then the judge on the
+   words in `cold-read.md`, unchanged. The judge answers PASS and every
+   list a reader made is answered in the page's `cold-record.md`, or the
+   page isn't shown; a fail goes back to `message.md`, never to the word
+   a reader tripped on, and the same words aren't read twice. A page
+   whose stamp the record doesn't hold as passed is read again by new
+   readers (`cold-read.md`, What Passes, says which changes keep a
+   pass). Its voice, its plain words and its headings are then judged
+   against `writing.md`, line by line, not by impression.
 4. **Layout and motion.** `kind: "visual"` at every width below,
    `kind: "typography"` and `kind: "motion"` pass, and so do
    [Layout](#layout), [Still Water](#still-water) and [Motion](#motion).

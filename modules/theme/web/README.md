@@ -76,8 +76,10 @@ What the theme module gives a website, on every machine:
   what counts as drawn and to what is no word of a run, as
   `walls-probe-names-words-with-nothing-drawn` runs it.
 - `cold-test.py` holds `cold.js` to a first screen's words at both
-  windows, the headings alone, what the whole page's reader is and isn't
-  given, each part's opening sentence and the files it saves, as
+  windows and at its foot, the headings alone, what the whole page's
+  reader is and isn't given, words joined as they're drawn, each part's
+  opening sentence, the stamp of the page's words and the four files it
+  saves, as
   `cold-probe-gives-each-reader-what-the-page-draws` runs it.
 - `rest-test.py` holds `rest.js` to an interface at rest at the same two
   windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take

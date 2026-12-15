@@ -75,8 +75,9 @@ proposal that had passed every probe here reached him, and he said "i
 have tried reading that site and it is written and presented so poorly,
 I have no clue what it is trying to say", and that this skill must hold
 "effective communication in writing, hierarchy, flow and so forth". So
-next, in `message.md` beside the page's source, write three sentences of
-thirty words at most, for a reader who knows nothing of the session:
+next, in `message.md` with the page's source, never served, write three
+sentences, each thirty words at most, for a reader who knows nothing of
+the session:
 
 - **Says:** the claim, one that reader could disagree with, never what
   kind of page it is or what it holds.
@@ -85,7 +86,7 @@ thirty words at most, for a reader who knows nothing of the session:
 
 If you can't write them, you don't know what the page is yet. The first
 screen is this message in the page's form: the title says it, the lede
-says why it matters, the standing line says what's asked. The headings,
+says why it matters, the ask follows the standing line. The headings,
 read alone and in order, tell the same story, each a claim and none a
 topic, and each part opens on its point
 (`writing.md`, What a Page Must Do). Before anyone is shown the page,
@@ -225,7 +226,7 @@ Load each when its step needs it, not before.
 | File | Load it when |
 | --- | --- |
 | `situations.md` | first, once the five lines are written: the one situation's part |
-| `cold-read.md` | before anyone is shown the page, and after every change to its words |
+| `cold-read.md` | before anyone is shown the page, and after a rewrite |
 | `examples/proposal.md` | modelling a one-page proposal, an essay or any page to read |
 | `examples/buy-in.md` | modelling a proposal other people will weigh, or a plan that asks them to change |
 | `examples/tour.md` | modelling a guided tour, a walk with stepped diagrams |

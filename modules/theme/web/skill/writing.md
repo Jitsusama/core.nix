@@ -23,8 +23,9 @@ here, and the cold read tests them (`cold-read.md`):
   (SKILL.md, The Message, Before Any Look). The page holds what the message
   needs and nothing else.
 - **The first screen is the message.** The title says it, the lede says why
-  it matters to this reader, and the standing line says what's asked of them
-  and how to answer. A reader who sees nothing more can act.
+  it matters to this reader, and the ask, the sentence after the standing
+  line, says what's wanted of them and how to give it (`language.md`). A
+  reader who sees nothing more can act.
 - **The headings, read alone and in order, tell the whole story.** Each is a
   claim with a subject and a verb: "After an Approval, Nothing More", never
   "What It Costs", "The Design" or "Each Part, Deeper". Write them as a list
@@ -272,7 +273,7 @@ page that makes a case from drawings.
 ## Checking the Words
 
 The cold read checks them (`cold-read.md`), before anyone is shown the page
-and again after every change to its words: strangers read the first screen,
+and again after a rewrite: strangers read the first screen,
 the headings and the whole page once, and a judge who never sees the page
 holds what they took to the message. Where the page has several kinds of
 reader, it's run as each, told only what that reader would know. The whole

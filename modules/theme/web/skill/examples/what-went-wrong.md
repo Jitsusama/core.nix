@@ -211,9 +211,10 @@ Then read your message, your first screen's words and your headings as a
 list. Any of these means the page doesn't say it yet:
 
 - Says takes two sentences, or nobody could disagree with it.
-- The title needs the page under it to be understood.
-- What it costs, or what's asked and how to answer, is below the first
-  screen.
+- The title, its lede and the lines under them don't together say the
+  claim, its price and what's asked. A title with a turn may lean on its
+  lede, as the loved sites' do; the first screen may not lean on the page
+  under it.
 - The first screen holds a name the work coined.
 - A heading names a topic ("The Design", "What It Costs") where it could
   say the claim.
