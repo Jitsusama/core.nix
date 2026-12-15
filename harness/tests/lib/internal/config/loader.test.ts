@@ -141,7 +141,7 @@ describe("loadPackageConfig", () => {
 	// end as the place, or said to end early where the parser names
 	// none: Node 24 names none where it ends at a value's place.
 	const NO_PLACE =
-		", at a place its parser doesn't name; the person finds it with a JSON reader, whose own words quote the file";
+		", at a place its parser doesn't name; a JSON reader's words would quote the file, so finding it is for the person to do";
 	it.each([
 		["a word where a value goes", '{"sections": kestrel print-key', NO_PLACE],
 		["a bare word alone", "sk-osprey", NO_PLACE],
