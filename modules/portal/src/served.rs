@@ -66,8 +66,8 @@ const FOLDER: &str = "portal/windows";
 const KIND: &str = "window";
 
 /// The asks of a window's own, each answered on a thread of its
-/// own: a show waits on the window.
-const ASKS: &[&str] = &[show::ASK];
+/// own: a show waits on the window, and so does a line to say.
+const ASKS: &[&str] = &[show::ASK, say::ASK];
 
 /// A window as those who ask it know it.
 const DOMAIN: Domain = Domain {
@@ -267,15 +267,31 @@ impl Bound {
         self
     }
 
-    /// Hears callers from here on, and takes a show among what
-    /// they ask: each cell asked for there by his own press is
-    /// said to `tell`, which is the window's to answer as it
+    /// Hears callers from here on, and takes a show and a line to
+    /// say among what they ask: each cell asked for there by his
+    /// own press, and each line a program of his asks it to say,
+    /// is said to `tell`, which is the window's to answer as it
     /// answers its door's. One asked by a pi session's command, or
     /// by a process that can't be read, is refused, and the window
     /// is told nothing of it.
     #[must_use]
     pub fn taking(self, tell: impl Fn(Outside) + Send + Sync + 'static) -> Served {
         self.taking_by(tell, who_asked::asker, door::PATIENCE)
+    }
+
+    /// Hears callers as [`Bound::taking`] does where a show and a
+    /// line to say go two ways: each show to `shows`, as the door
+    /// says its own, and each line to `lines`.
+    #[must_use]
+    pub fn taking_each(
+        self,
+        shows: impl Fn(door::Asked) + Send + Sync + 'static,
+        lines: impl Fn(door::Line) + Send + Sync + 'static,
+    ) -> Served {
+        self.taking(move |asked| match asked {
+            Outside::Show(asked) => shows(asked),
+            Outside::Say(line) => lines(line),
+        })
     }
 
     /// Takes a show as [`Bound::taking`] does, who asked each read
@@ -303,17 +319,29 @@ impl Bound {
             shared.slow(ASKS);
             let journal = Arc::clone(&served.journal);
             let pace = Arc::clone(&served.pace);
-            // Those it holds unanswered, whichever caller asked each.
+            // Those it holds unanswered, whichever caller asked each,
+            // and the lines it took of late, counted apart.
             let held = show::Held::default();
+            let rate = say::Rate::default();
             let answer = move |said: &Value, caller: &UnixStream| {
                 let by = whose(caller);
+                let now = Instant::now();
+                let line = said["ask"] == say::ASK;
                 // Before anything it asked for is read: a session's
                 // ask learns nothing of what the window holds.
                 if let Some(why) = &by.refused {
-                    let now = Instant::now();
-                    return Some(show::refused(&journal, &pace, said, &by, why, now));
+                    return Some(if line {
+                        say::refused(&journal, &pace, &by, why, now)
+                    } else {
+                        show::refused(&journal, &pace, said, &by, why, now)
+                    });
                 }
                 let by = by.caller.map(|caller| caller.process);
+                if line {
+                    let often = || say::turned_away(&journal, &pace, by, now);
+                    let patience = window.patience;
+                    return Some(say::answer(said, by, now, patience, &rate, &tell, &often));
+                }
                 // A window with no room says so in its journal too.
                 let full = |cell: &str| {
                     show::turned_away(&journal, &pace, cell, by, Instant::now());

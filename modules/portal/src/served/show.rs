@@ -52,10 +52,10 @@ const NO_ADDRESS: &str = "show takes one cell's address, of at most 64 letters, 
     `mycelium sessions` lists them";
 
 /// The code of an ask the window let go unheard.
-const NO_ANSWER: &str = "no-answer";
+pub(super) const NO_ANSWER: &str = "no-answer";
 
-/// The code of a show past the most the window holds at once.
-const BUSY: &str = "busy";
+/// The code of an ask past the most the window takes.
+pub(super) const BUSY: &str = "busy";
 
 /// Why such a show was refused, as the journal says it beside
 /// the process that asked: the page's own words for the code.

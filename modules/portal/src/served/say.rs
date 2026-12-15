@@ -16,16 +16,61 @@
 //! A window takes a few lines a minute and no more: each takes
 //! his eye, and a program that says without end would hold the
 //! row. The count is the socket's, apart from the shows it holds.
+//!
+//! A line is held to whom a show is held: who asked is read
+//! before the words are, a pi session's is refused as its show
+//! is, and the journal says who asked and why and never the
+//! words, which a refused session chose. The window is told a
+//! line it may say and says what came of it as it does of a
+//! show: one it lets go unheard is `no-answer` at once, and its
+//! silence is `too-slow`, after which the line may yet be said.
 
 use std::collections::VecDeque;
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use daemon_serve::asks::error;
+use serde_json::{Value, json};
 use who_asked::{Asker, Refused};
 
-use super::pace::Pace;
+use super::KIND;
+use super::pace::{Kind, Pace, counted};
+use super::show::{BUSY, NO_ANSWER};
+use crate::door::{Code, Line, Outside};
 use crate::journal::Journal;
+
+/// The ask's name.
+pub(super) const ASK: &str = "say";
+
+/// The code of words a row doesn't take.
+const BAD_WORDS: &str = "bad-words";
+
+/// What an ask whose words are no line is told a line is.
+const NO_LINE: &str = "say takes one line of 1 to 80 characters: letters, figures, plain spaces, \
+    a keyboard's punctuation and \u{ab} \u{bb} \u{2018} \u{2019} \u{201c} \u{201d} \u{2013} \
+    \u{2014} \u{2026} \u{b7}, with no space first or last; nothing was said, so say it again \
+    within that";
+
+/// Why a line past the most a window takes was refused, as the
+/// journal says it beside the process that asked.
+const OFTEN: &str = "this window took six lines in the last minute";
+
+/// The same for whoever reads the answer, with a way on.
+const TOO_OFTEN: &str = "this window took six lines in the last minute and takes no more until \
+    one of them is a minute old, so this one was not said; say it again then";
+
+/// What a line the window let go unheard is answered.
+const UNHEARD: &str = "this window let the line go unsaid, as one that is ending or has no row \
+    yet does; list the kind \"window\" to find another, or say it again";
+
+/// What a line the window said nothing of in time is answered.
+const SILENT: &str = "this window said nothing in five seconds, so the line may yet be said on \
+    its row; say it again where a line said twice does no harm";
+
+/// What a line the window heard and refused is answered: the
+/// socket's own words, whatever the window's were.
+const HEARD: &str = "this window heard the line and did not say it; say it again";
 
 /// The most characters of a line: a row's worth, so the window
 /// has it whole to draw beside the mark that says whose it is.
@@ -95,15 +140,62 @@ pub(super) fn refused(
     why: &Refused,
     now: Instant,
 ) -> Value {
-    let _ = (journal, pace, by, why, now);
-    Value::Null
+    if let Some(unsaid) = pace.due(Kind::Line, now) {
+        let process = by.caller.as_ref().map(|caller| caller.process);
+        journal.say_refused(process, &counted(&why.journalled(), unsaid));
+    }
+    who_asked::refusal(why)
 }
 
 /// Says in the journal that a line the process `by` asked for was
 /// turned away by a window that took all it takes in a minute;
 /// once a minute at most, by `pace` as it stands at `now`.
 pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: Instant) {
-    let _ = (journal, pace, by, now);
+    if let Some(unsaid) = pace.due(Kind::Often, now) {
+        journal.say_refused(by, &counted(OFTEN, unsaid));
+    }
+}
+
+/// What `said`, a line the process `by` asked for at `now`, is
+/// answered, without its id: the window is told of it through
+/// `tell` where its words are a line and the window, by `rate`,
+/// takes one more, and is given `patience` to say what came of
+/// it. Where it takes no more, `often` is told.
+pub(super) fn answer(
+    said: &Value,
+    by: Option<u32>,
+    now: Instant,
+    patience: Duration,
+    rate: &Rate,
+    tell: &dyn Fn(Outside),
+    often: &dyn Fn(),
+) -> Value {
+    let refused = |code: &str, why: &str| error(&Value::Null, code, why);
+    let words = said["words"].as_str();
+    let Some(words) = words.filter(|words| sayable(words)) else {
+        return refused(BAD_WORDS, NO_LINE);
+    };
+    if !rate.room(now) {
+        often();
+        return refused(BUSY, TOO_OFTEN);
+    }
+    let (answer, answered) = mpsc::channel();
+    tell(Outside::Say(Line {
+        words: words.to_owned(),
+        by,
+        at: now,
+        answer,
+    }));
+    match answered.recv_timeout(patience) {
+        Ok(Ok(())) => {
+            let key = format!("{KIND}:{}", std::process::id());
+            json!({"said": {"window": key}})
+        }
+        Ok(Err(refusal)) => refused(refusal.code.word(), HEARD),
+        // The window let the line go and will say nothing of it.
+        Err(RecvTimeoutError::Disconnected) => refused(NO_ANSWER, UNHEARD),
+        Err(RecvTimeoutError::Timeout) => refused(Code::TooLate.word(), SILENT),
+    }
 }
 
 #[cfg(test)]
@@ -127,7 +219,8 @@ mod tests {
         let house = "\u{ab}up \u{b7} not raised\u{bb} \u{2014} \u{201c}so\u{201d}\u{2026} \
                      it\u{2019}s \u{2018}here\u{2019} \u{2013} ok";
         assert!(sayable(house), "the marks a sentence of the house holds");
-        let scripts = "na\u{ef}ve caf\u{e9} \u{65e5}\u{672c}\u{8a9e} \u{3a9}\u{3bc}\u{3ad}\u{3b3}\u{3b1} 123 \u{bd}";
+        let scripts = "na\u{ef}ve caf\u{e9} \u{65e5}\u{672c}\u{8a9e} \
+                       \u{3a9}\u{3bc}\u{3ad}\u{3b3}\u{3b1} 123 \u{bd}";
         assert!(sayable(scripts), "letters and figures of other scripts");
     }
 

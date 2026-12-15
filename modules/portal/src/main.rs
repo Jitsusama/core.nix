@@ -358,6 +358,11 @@ fn stays(ended: &Result<bool, Failure>) -> bool {
     }
 }
 
+/// Tells the `window` each line asked for at its socket.
+fn says(window: Sender<Told>) -> impl Fn(door::Line) + Send + Sync {
+    move |line| drop(window.send(Told::Outside(door::Outside::Say(line))))
+}
+
 /// Opens the window on the cell asked for, and holds it until it ends.
 /// It gives whether it said anything of an end that was no failure.
 fn open(
@@ -409,13 +414,7 @@ fn open(
     // runs, so a show of that cell is asked of this window first.
     let served = Served::open(runtime.as_deref(), terminal);
     let served = served.begun_on(asked.cell.as_deref());
-    // A line asked for at the socket is the window's to say.
-    let (shown, said) = (knock.clone(), tell.clone());
-    let outside = move |asked| match asked {
-        door::Outside::Show(asked) => shown(asked),
-        line @ door::Outside::Say(_) => drop(said.send(Told::Outside(line))),
-    };
-    shows.serves(served.taking(outside));
+    shows.serves(served.taking_each(knock.clone(), says(tell.clone())));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();
