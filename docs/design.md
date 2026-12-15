@@ -2664,12 +2664,21 @@ works the same way everywhere.
   it's critical, a card that stays; a notice asking for less reaches less
   far, and none reaches further than its program is kept to. A chat
   program the machine says who he is in (`notices.senders.<name>.addressed`)
-  is shown only for what's to him: a person's direct message, a mention,
-  or a thread he follows; its every other post, and a bot's message, is
-  counted without a card. A notice from a channel he hears every message
-  of says a post and a reply in his thread alike, so the program's daemon
-  is asked which it was (`notices.senders.<name>.posted`); a reply, or no
-  answer within 3 seconds, is to him. What's to him knocks once, a soft, short knock on
+  is shown only for what's for him: a person's direct message or a
+  mention, which are to him, and a reply in a thread he follows; its
+  every other post, and a bot's message, is counted without a card. A
+  channel's notice is a mention where its words hold one of his names,
+  in any case, @here, @channel or @everyone, and otherwise a reply in a thread he
+  follows, unless he set the channel to tell him every message. A notice
+  from such a channel says a post and a reply in his thread alike, so the
+  program's daemon is asked which it was
+  (`notices.senders.<name>.posted`); a reply, or no answer within 3
+  seconds, is a thread's reply as any other. Only what's to him sounds,
+  since only there may someone be stuck until he answers: a thread's
+  reply is kept, counted and lies as a letter as one to him does, and
+  makes no sound ("Of Slack, only what's to him knocks", under
+  [Decisions][decisions]). One in a shape the daemon doesn't know is to
+  him. What's to him knocks once, a soft, short knock on
   wood (`sounds.addressed`), once for a burst, never while notices are held
   or a call is on, nor while what holds the bell below holds (he's away,
   his screen is locked or his keys have been still an hour), when the
@@ -3770,6 +3779,46 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **Of Slack, only what's to him knocks: a thread's reply lies as a
+  letter and makes no sound** (2026-12-15, about 20:33Z, at Joel's word
+  on the page that set out what each notice should do, "Only What Waits
+  on You Rings.": "i don't mean the page, i've read it, let's build it
+  and iterate as we go along"). Its one test is whether someone is stuck
+  until he answers or acts, and it sorts what comes into four kinds:
+  what needs him, which sounds; what's important, which makes no sound
+  and lies as a letter until it's read; what might interest him, kept in
+  For You with no letter and no sound; and what gets no reaction. This
+  is Slack's row of it, the first built. Slack's app words a mention and
+  a reply in a thread he follows alike, as a notice "in" a channel, so
+  both were read as to him and both knocked: in the week before, 381 of
+  Slack's 505 knocks were channel notices, and at most 5 of them named
+  him. A habit changes, so plainly what moved. A reply in a thread he
+  follows no longer knocks: it is kept, counted and listed as it was,
+  and Slack's letter lies for it as it did, until it's read or he's been
+  in Slack's window. A reply in a channel he set to every message, told
+  from a post by asking Slack's daemon, knocked too, as did one the
+  daemon didn't answer for in 3 seconds; each is now such a reply, a
+  letter and no sound. What still knocks: a person's direct message; a
+  channel's notice whose words hold one of his names, @here, @channel
+  or @everyone, the last of which wasn't read as a mention before; and
+  a notice in a shape the daemon doesn't know, since staying silent on
+  one he'd want costs more than hearing one he wouldn't. What stays
+  silent and only counted: a post in a channel he set to every message,
+  and a bot's direct message. It's better by this document's own terms
+  because a sound that nearly always means nobody is waiting teaches
+  him to hear past the one that means somebody is (his words,
+  2026-11-12: "my computer constantly dinging instead of being brought
+  to what i need to interact with"), and the reply he feared missing
+  ("I get major FOMO if I don't know") still lies beside the cat until
+  he reads it. Known wrong: a mention by a group's handle that isn't
+  among the names the machine gives for him reads as a thread's reply
+  and goes quiet, until the machine names that handle too; and a
+  machine that gives no names can't tell a mention from a reply, so
+  there every channel's notice outside the every-message channels
+  knocks, as before. Not changed: the calendar's sounds, mail's and any
+  other program's, the want bell and his safe word's knock. Those are
+  the page's other rows, and the next changes.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
