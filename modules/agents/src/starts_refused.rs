@@ -163,7 +163,7 @@ mod tests {
             [
                 told("this machine runs no node", "unstarted"),
                 told(
-                    "who asked couldn't be told, so the stop stands",
+                    "this press couldn't be proved yours, so the stop stands",
                     "unstarted"
                 ),
                 told(

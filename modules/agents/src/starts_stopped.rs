@@ -732,7 +732,7 @@ mod tests {
         assert_eq!(
             unproved,
             json!({"error": {"code": "unstarted", "message": untold,
-                "said": "who asked couldn't be told, so the stop stands"}}),
+                "said": "this press couldn't be proved yours, so the stop stands"}}),
             "an asker nothing could be told of may be the launcher, so it is told that \
              and never to press what it pressed"
         );
