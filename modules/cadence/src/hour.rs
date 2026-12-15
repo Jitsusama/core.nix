@@ -1764,6 +1764,23 @@ mod tests {
             [measures::unbilled::KEY, measures::unresolved::KEY],
             "a collection with no rent made a measure of the machines' list"
         );
+        // An hour that can't read the collection can't say nothing is
+        // rented: the list's measure is made beside the budgets', each
+        // unjudged (round 000541, F6, F15).
+        let unread = spend_watch_judged(None, Some(&status), now);
+        assert_eq!(
+            unread
+                .iter()
+                .map(|m| (m.key.as_str(), m.target))
+                .collect::<Vec<_>>(),
+            [
+                (measures::unbilled::KEY, None),
+                (measures::unresolved::KEY, None),
+                (measures::listed::KEY, None),
+            ],
+            "an hour that couldn't read spend-watch's collection made no measure of the \
+             machines' list, or judged one"
+        );
     }
 
     #[test]

@@ -183,6 +183,21 @@ mod tests {
             ),
             "the line didn't say how old the list is, in hours once past two"
         );
+        // The line goes to a person: hours from two on, no minutes
+        // said where none are left, and one said as one (round
+        // 000541, F5, F12, F25).
+        let ago = |minutes: i64| made(&seen(minutes * 60)).behind.join("; ");
+        assert_eq!(
+            [ago(119), ago(120), ago(121), ago(182)],
+            [
+                "the rented machines were last listed 119 minutes ago",
+                "the rented machines were last listed 2 hours ago",
+                "the rented machines were last listed 2 hours 1 minute ago",
+                "the rented machines were last listed 3 hours 2 minutes ago",
+            ],
+            "a list's age wasn't said in minutes under two hours and in hours from two, \
+             or said no minutes as some, or one as many"
+        );
         assert_eq!(
             (m.says.as_str(), m.owner.as_str()),
             (SAYS, "WCJQSG"),
@@ -230,8 +245,11 @@ mod tests {
         ] {
             let m = made(&undated);
             assert_eq!(
-                (m.target, m.behind),
-                (Some(0.0), vec![UNDATED.to_owned()]),
+                (m.target, m.behind.join("; ").as_str()),
+                (
+                    Some(0.0),
+                    "spend-watch dates no list of the rented machines"
+                ),
                 "{undated} wasn't asked about as rent that dates no list"
             );
         }
@@ -273,6 +291,14 @@ mod tests {
                 json!({"findings": [], "rent": unread}),
                 Some(beating.as_str()),
             ),
+            // The mark alone, over hours said and a stale stamp: a
+            // build that marks rent unread and still says its hours
+            // (round 000541, F3, F7, F17, F23).
+            (
+                json!({"findings": [], "rent": {"unread": true, "rate": null,
+                    "hours": hours(), "seen": stale.to_string()}}),
+                Some(beating.as_str()),
+            ),
             (
                 json!({"findings": [], "rent": {"rate": null, "hours": [], "seen": ""}}),
                 Some(beating.as_str()),
@@ -295,23 +321,55 @@ mod tests {
                 "{collection} under {status:?} was judged"
             );
             assert!(
-                m.says.ends_with(UNREAD),
+                m.says
+                    .ends_with(" (spend-watch stopped, on hold, or its rent unread)"),
                 "{collection} didn't say why it wasn't judged: {}",
                 m.says
             );
         }
     }
 
-    // No rent is a config that rents nothing, or a hold over one, and a
-    // collection that doesn't read says nothing of rent: no list can go
-    // stale there, and no measure is made, where one unjudged each hour
-    // would leave the hour's fall measure unjudged for a week.
+    // A collection that didn't read says nothing of whether the config
+    // rents, and neither does a hold that writes no rent and doesn't say
+    // `rents` false, as a watch built before unread rent writes one
+    // (spend-watch's guide; the agents daemon's reader says rent unread
+    // there). Taken as renting nothing, the hour made no measure: a miss
+    // whose check names the key was then told fixed, and an ask with a
+    // fix named closed a day on, the list never seen fresh. They make
+    // the measure, unjudged (round 000541, F1, F6, F14, F15, F16, F20,
+    // F21).
     #[test]
-    fn a_collection_that_holds_no_rent_makes_no_measure() {
+    fn a_collection_unread_or_a_hold_that_says_not_whether_it_rents_is_unjudged() {
         let beating = beat();
         for collection in [
             None,
             Some("not json"),
+            Some("[]"),
+            Some(r#"{"findings": [{"key": "held"}]}"#),
+            Some(r#"{"hold": true}"#),
+            Some(r#"{"hold": true, "rents": true}"#),
+            Some(r#"{"hold": true, "rents": "no"}"#),
+        ] {
+            let m = listed(collection, Some(&beating), NOW, "WCJQSG");
+            let m = m.map(|m| (m.key, m.target, m.behind.len(), m.says));
+            let says = format!("{SAYS} (spend-watch stopped, on hold, or its rent unread)");
+            assert_eq!(
+                m,
+                Some((KEY.to_owned(), None, 0, says)),
+                "{collection:?} says nothing of whether the config rents, and wasn't made \
+                 the measure, unjudged"
+            );
+        }
+    }
+
+    // A collection that reads and holds no rent is a config that rents
+    // nothing, and so is a hold that says `rents` false: no list can go
+    // stale there, and no measure is made, where one unjudged each hour
+    // would leave the hour's fall measure unjudged for a week.
+    #[test]
+    fn a_collection_read_that_holds_no_rent_makes_no_measure() {
+        let beating = beat();
+        for collection in [
             Some("{}"),
             Some(r#"{"findings": [], "rent": null}"#),
             Some(r#"{"findings": [{"key": "held"}], "hold": true, "rents": false}"#),
