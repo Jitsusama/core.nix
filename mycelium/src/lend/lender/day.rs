@@ -1,6 +1,6 @@
 //! A machine's day: the tally its lends are counted in as a file keeps
 //! it, and what one more request is weighed against, for the machine
-//! itself and for a room beside it.
+//! itself and for a worker beside it.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -45,7 +45,7 @@ pub(super) fn within_its_day(
     Ok(())
 }
 
-/// Why `machine` lends `sibling`, a room beside it, no more of its
+/// Why `machine` lends `sibling`, a worker beside it, no more of its
 /// hand for now, where one more request, or what this one reserves,
 /// would take its day's `tally` past one part in [`BESIDE_PART`] of
 /// what its `limits` let it make or spend: the request is weighed
@@ -128,7 +128,7 @@ impl Lender {
         Ok(day)
     }
 
-    /// Counts a request a room beside `machine`, `sibling`, borrows of
+    /// Counts a request a worker beside `machine`, `sibling`, borrows of
     /// what `machine` was handed: in `machine`'s own day against its
     /// `limits`, as [`Self::count`] does, and again under `sibling`'s
     /// name, which has no limits of its own, so the day's files say who

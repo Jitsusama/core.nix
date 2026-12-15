@@ -16,8 +16,13 @@
 //! among them: a refusal's code and words are the contract's, and
 //! only the window's key is this process's own.
 //!
+//! Who asked a show is read by an asker standing in, as the
+//! example's `when` says it is: his own press, or a pi session's
+//! command (tests/whose.rs says why none is read for real here).
+//!
 //! A line whose `of`, keys or `when` this replay doesn't know
-//! fails, as the page asks: none is passed as a case that ran.
+//! fails, as the page asks: none is passed as a case that ran. A
+//! line is named by its number as an editor counts it, from one.
 
 use std::sync::mpsc;
 
@@ -41,7 +46,8 @@ const WHEN: [&str; 4] = ["no-cell", "node-silent", "window-slow", "asker-a-sessi
 /// keys and a `when` this replay knows.
 fn examples() -> Vec<(usize, Value)> {
     let lines = ASKS.lines().enumerate();
-    let examples = lines.map(|(at, line)| {
+    let examples = lines.map(|(before, line)| {
+        let at = before + 1;
         let example: Value = serde_json::from_str(line).expect("a line of JSON");
         let of = example["of"].as_str().unwrap_or_default();
         assert!(
@@ -161,7 +167,8 @@ fn given(examples: &[(usize, Value)], example: &Value) -> Value {
 
 /// What the window standing in says came of a show of `address`,
 /// as `window` stands and `when` says is so; none where it takes
-/// the ask and says nothing.
+/// the ask and says nothing. A `when` with no arm here fails: one
+/// the page gains is made so before a line of it passes.
 fn came(window: &Value, when: Option<&str>, address: &str) -> Option<Result<Came, Refusal>> {
     let wont = |code| {
         let words = "as the line door says it".to_owned();
@@ -170,9 +177,14 @@ fn came(window: &Value, when: Option<&str>, address: &str) -> Option<Result<Came
     match when {
         Some("no-cell") => wont(Code::NoCell),
         Some("node-silent") => wont(Code::NodeSilent),
-        Some(_) => None,
-        None if window["shows"]["address"] == address => Some(Ok(Came::Shown)),
-        None => Some(Ok(Came::Opening)),
+        Some("window-slow") => None,
+        // A session's ask never reaches the window: were it told,
+        // it would show the cell as it does for any other.
+        None | Some("asker-a-session") => {
+            let shows = window["shows"]["address"] == address;
+            Some(Ok(if shows { Came::Shown } else { Came::Opening }))
+        }
+        Some(other) => panic!("no window stands in for when {other:?}"),
     }
 }
 
@@ -182,18 +194,22 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
     let examples = examples();
     for (at, example) in &examples {
         let when = example["when"].as_str();
-        // Who asked is read by the head that refuses a show for it.
-        let unread = when == Some("asker-a-session");
-        if example["of"] != "window" || example["ask"]["ask"] != "show" || unread {
+        if example["of"] != "window" || example["ask"]["ask"] != "show" {
             continue;
         }
+        let whose: whose::Whose = match when {
+            Some("asker-a-session") => whose::a_session_s,
+            _ => whose::his,
+        };
         let case = example["case"].as_str().unwrap_or_default();
         let mut wanted = example["answer"].clone();
         let window = given(&examples, example);
         let address = example["ask"]["address"].as_str().unwrap_or_default();
         let says = came(&window, when, address);
-        // An address that is none is refused with no window told.
-        let tells = usize::from(wanted["error"]["code"] != "bad-address");
+        // An asker that isn't the person, and an address that is
+        // none, are each refused with no window told.
+        let untold = [json!("not-the-persons"), json!("bad-address")];
+        let tells = usize::from(!untold.contains(&wanted["error"]["code"]));
         let (hear, heard) = mpsc::channel();
         // A window that says nothing lets the ask go unanswered,
         // which is told at once and not after its five seconds.
@@ -206,7 +222,7 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         let state = State::of(&format!("s{at}"));
         let terminal = window["terminal"].as_u64().map(u32::try_from);
         let terminal = terminal.and_then(Result::ok);
-        let _served = Served::open(Some(&state.0), terminal).taking(tell);
+        let _served = Served::open(Some(&state.0), terminal).taking_by(tell, whose);
         let answer = caller(&state).ask(&example["ask"]);
         if wanted["shown"].is_object() {
             // The window that answers is the one given, which here

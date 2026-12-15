@@ -156,6 +156,9 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
             .map(|(here, slice)| (here.to_owned(), slice)),
     );
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);
+    // What a spend-watch that has stopped left: no figure of it is one
+    // of now, but the rent it held is rent unread, never no rent.
+    let left = inputs.spend_watch.left().filter(|_| !inputs.sharing);
     // Counted when a place first asks, since most ask of no landing.
     let landings = OnceCell::new();
     let landed = |address: &str| {
@@ -208,8 +211,8 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         holds: &holds,
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
-        rent_lapsed: Rent::lapsed(spend, realm.now_ms),
-        rent_listed: rent::listed(spend),
+        rent_lapsed: Rent::lapsed(spend, realm.now_ms).or_else(|| Rent::left(left)),
+        rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spent: &|session| spent(spend, session),
         landed: &landed,
@@ -1495,6 +1498,62 @@ mod tests {
         assert!(
             home.get("nerd").is_none(),
             "the notes are Machines' drawer's alone: {home}"
+        );
+    }
+
+    // Held back at the source, a stopped watch's collection read as
+    // one never written, and Rent left Machines as on an account that
+    // rents nothing, at the moment the rent was least watched.
+    #[test]
+    fn what_a_stopped_spend_watch_left_is_rent_unread_and_never_no_rent() {
+        let mut inputs = contract::inputs();
+        let machines = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["mycelium", "drawer:mycelium:machines"]);
+            let found = records
+                .iter()
+                .find(|one| one["key"] == "drawer:mycelium:machines");
+            let drawer = found.map(|record| record["drawer"].clone());
+            let drawer = drawer.unwrap_or_default();
+            let notes = drawer["nerd"].as_array().map(Vec::len);
+            let spend = keyed(&records, "row:mycelium:spend")["row"]["side"][0]["said"].clone();
+            (drawer["facts"][1].clone(), notes, spend)
+        };
+        let running = machines(&inputs);
+        // As the files are heard: the collection, and beside it a
+        // status whose heartbeat was stamped long before this daemon
+        // first read it.
+        let now = Instant::now();
+        let collection = inputs.spend.clone();
+        inputs.spend_watch.collected(collection);
+        let long_ago = json!({"heartbeat": contract::now_ms() / 1000 - 3_600});
+        inputs
+            .spend_watch
+            .beat(Some(&long_ago), true, (now, contract::now_ms()));
+        assert!(
+            inputs.spend_watch.show(&mut inputs.spend, now) && inputs.spend.is_none(),
+            "the watch stopped, its collection is held back"
+        );
+        let unread = json!("\u{2026}");
+        assert_eq!(
+            [running.2.clone() == unread, running.0["said"] == unread],
+            [false, false],
+            "while the watch runs the fixture says a day's spend and a rate of rent"
+        );
+        assert_eq!(
+            machines(&inputs),
+            (
+                json!({"name": "Rent", "said": "\u{2026}"}),
+                running.1,
+                unread
+            ),
+            "stopped, AI Spend is unread, and Rent is unread over the notes it left: \
+             never gone, as it is on an account that rents nothing"
+        );
+        inputs.sharing = true;
+        assert_eq!(
+            machines(&inputs).0,
+            Value::Null,
+            "and on a shared screen nothing of rent is said, as of a watch that runs"
         );
     }
 

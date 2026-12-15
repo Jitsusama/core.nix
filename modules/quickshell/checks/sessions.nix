@@ -84,7 +84,9 @@ let
   # A case of Go To, run under Quickshell as `name` beside Sessions.qml and
   # the stand-ins above, with the machine's node stood in
   # (modules/quickshell/tests/stand-ins/go-to-node.qml) holding the sessions
-  # such cases share (modules/quickshell/tests/go-to-cases.js). `laid` is
+  # such cases share (modules/quickshell/tests/go-to-cases.js), and the one
+  # address every ostiole answers at beside it for a case that stands it up
+  # (modules/quickshell/tests/stand-ins/ostioles-at.qml). `laid` is
   # what the case needs under the runtime folder or in its environment
   # before it runs.
   goToCase =
@@ -105,13 +107,14 @@ let
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../tests/go-to-cases.js} go-to-cases.js
       cp ${../tests/stand-ins/go-to-node.qml} GoToNode.qml
+      cp ${../tests/stand-ins/ostioles-at.qml} OstiolesAt.qml
       cp ${reopenStandIns.niri} Niri.qml
       cp ${reopenStandIns.options} Options.qml
       cp ${reopenStandIns.quiet} Quiet.qml
       cp ${away} Away.qml
       cp ${reopenStandIns.notices} Notices.qml
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons
       ${laid}
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
@@ -646,6 +649,22 @@ in
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
       export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
     '';
+
+  # The ostiole his Reopen Them All ends in is one the one address lists,
+  # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),
+  # with niri and that address stood in.
+  his-reopen-ends-in-an-ostiole-that-answers =
+    goToCase "his-reopen-ends-in-an-ostiole-that-answers" ../tests/sessions-reopen-asks-ostioles.qml
+      ''
+        # The files two ostioles that run and a third killed outright would
+        # have left, the third's terminal the one used last: read, they put
+        # his press in a bare terminal.
+        open=$XDG_RUNTIME_DIR/portal/open
+        mkdir -p $open
+        echo "500 LATELY" > $open/9001
+        echo "600 -" > $open/9002
+        echo "650 STALE" > $open/9008
+      '';
 
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with

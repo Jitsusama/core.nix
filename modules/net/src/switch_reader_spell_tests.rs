@@ -23,6 +23,20 @@ fn round(state: SourceState, read_at: u64) -> Report {
     }
 }
 
+/// A round at `read_at` that found a stranger at the switch's address.
+fn stranger(read_at: u64) -> Report {
+    Report {
+        reason: Some("its address answers from another, so what it serves isn't read".into()),
+        ..round(SourceState::Unreachable, read_at)
+    }
+}
+
+/// A round each minute from `from` to `until`, both included, each made by
+/// `made` from its minute, as the reader makes them while it's awake.
+fn minutely(from: u64, until: u64, made: impl Fn(u64) -> Report) -> Vec<Report> {
+    (from..=until).step_by(60).map(made).collect()
+}
+
 /// The spell after each of `rounds` in turn, from `spell`, and every line
 /// the journal was told on the way.
 fn replayed(spell: Spell, rounds: &[Report]) -> (Spell, Vec<String>) {
@@ -42,13 +56,10 @@ const HOUR: u64 = switch::SILENT_FOR;
 #[test]
 fn a_silence_is_told_once_at_an_hour_with_when_it_last_answered() {
     use SourceState::{Answering, Unreachable};
-    let rounds = [
-        round(Answering, ANSWERED),
-        round(Unreachable, ANSWERED + 60),
-        round(Unreachable, ANSWERED + 60 + HOUR - 1),
-        round(Unreachable, ANSWERED + 60 + HOUR),
-        round(Unreachable, ANSWERED + 60 + 2 * HOUR),
-    ];
+    let mut rounds = vec![round(Answering, ANSWERED)];
+    rounds.extend(minutely(ANSWERED + 60, ANSWERED + 60 + 2 * HOUR, |at| {
+        round(Unreachable, at)
+    }));
     let (spell, told) = replayed(Spell::default(), &rounds);
     assert_eq!(
         spell.since,
@@ -75,15 +86,9 @@ fn a_silence_is_told_once_at_an_hour_with_when_it_last_answered() {
 #[test]
 fn a_silence_of_another_kind_begins_anew_and_a_signed_out_one_is_never_told() {
     use SourceState::{SignedOut, Unreachable};
-    let (spell, told) = replayed(
-        Spell::default(),
-        &[
-            round(Unreachable, 0),
-            round(Unreachable, HOUR),
-            round(SignedOut, HOUR + 60),
-            round(SignedOut, 3 * HOUR),
-        ],
-    );
+    let mut rounds = minutely(0, HOUR, |at| round(Unreachable, at));
+    rounds.extend(minutely(HOUR + 60, 3 * HOUR, |at| round(SignedOut, at)));
+    let (spell, told) = replayed(Spell::default(), &rounds);
     assert_eq!(
         spell.since,
         Some(HOUR + 60),
@@ -103,16 +108,12 @@ fn a_silence_of_another_kind_begins_anew_and_a_signed_out_one_is_never_told() {
 #[test]
 fn an_answer_ends_the_silence_so_the_next_is_told_again() {
     use SourceState::{Answering, Unreachable};
-    let (spell, told) = replayed(
-        Spell::default(),
-        &[
-            round(Unreachable, 0),
-            round(Unreachable, HOUR),
-            round(Answering, HOUR + 60),
-            round(Unreachable, HOUR + 120),
-            round(Unreachable, 2 * HOUR + 120),
-        ],
-    );
+    let mut rounds = minutely(0, HOUR, |at| round(Unreachable, at));
+    rounds.push(round(Answering, HOUR + 60));
+    rounds.extend(minutely(HOUR + 120, 2 * HOUR + 120, |at| {
+        round(Unreachable, at)
+    }));
+    let (spell, told) = replayed(Spell::default(), &rounds);
     assert_eq!(
         spell.since,
         Some(HOUR + 120),
@@ -127,15 +128,56 @@ fn an_answer_ends_the_silence_so_the_next_is_told_again() {
 
 #[test]
 fn a_stranger_at_its_address_is_never_told_as_wanting_hands() {
-    let stranger = |read_at| Report {
-        reason: Some("its address answers from another, so what it serves isn't read".into()),
-        ..round(SourceState::Unreachable, read_at)
-    };
-    let (spell, told) = replayed(Spell::default(), &[stranger(0), stranger(2 * HOUR)]);
+    let (spell, told) = replayed(Spell::default(), &minutely(0, 2 * HOUR, stranger));
     assert_eq!(spell.since, Some(0), "a stranger's silence wasn't kept");
     assert!(
         told.is_empty(),
         "a stranger at its address was told as mended at its plug: {told:?}"
+    );
+}
+
+#[test]
+fn pages_unanswered_after_a_stranger_begin_a_silence_of_their_own() {
+    let mut rounds = minutely(0, 2 * HOUR, stranger);
+    rounds.push(round(SourceState::Unreachable, 2 * HOUR + 60));
+    let (spell, told) = replayed(Spell::default(), &rounds);
+    assert_eq!(
+        (spell.since, told.len()),
+        (Some(2 * HOUR + 60), 0),
+        "a stranger's hours were said as the switch's silence: {told:?}"
+    );
+    let silent = minutely(2 * HOUR + 120, 3 * HOUR + 60, |at| {
+        round(SourceState::Unreachable, at)
+    });
+    let (_, told) = replayed(spell, &silent);
+    assert!(
+        told.len() == 1 && told[0].starts_with("the switch hasn't answered for 1 h;"),
+        "an hour of silent pages after a stranger wasn't told as one: {told:?}"
+    );
+}
+
+#[test]
+fn a_gap_between_rounds_as_a_suspend_leaves_begins_the_silence_anew() {
+    use SourceState::Unreachable;
+    let away = 9 * HOUR;
+    let (spell, told) = replayed(
+        Spell::default(),
+        &minutely(0, 600, |at| round(Unreachable, at)),
+    );
+    let (spell, line) = spell.after(&round(Unreachable, away));
+    assert_eq!(
+        (spell.since, told.len(), line),
+        (Some(away), 0, None),
+        "a silence away was kept across a suspend"
+    );
+    let home = Report {
+        since: spell.since,
+        ..round(Unreachable, away)
+    };
+    let said = switch::unanswered(Some(&home), true, &[], away + 30);
+    assert_eq!(
+        said, None,
+        "the first failed round home was said as the switch's silence"
     );
 }
 
@@ -162,6 +204,7 @@ fn an_answering_round_says_no_silence() {
         spell,
         Spell {
             answered_at: Some(70),
+            round_at: Some(70),
             ..Spell::default()
         },
         "an answer kept something of the silence before it"
@@ -170,6 +213,37 @@ fn an_answering_round_says_no_silence() {
         told.is_none(),
         "an answer was journalled as a silence: {told:?}"
     );
+}
+
+#[test]
+fn only_a_report_of_pages_unanswered_says_the_box_kept_and_the_address_read() {
+    let known = Kept::Is("02:00:00:00:00:30");
+    let mut silent = round(SourceState::Unreachable, 0);
+    located(&mut silent, known, "10.0.0.30:8080");
+    assert_eq!(
+        (silent.hardware.as_deref(), silent.address.as_deref()),
+        (Some("02:00:00:00:00:30"), Some("10.0.0.30")),
+        "a silent round didn't say the box kept and the address read"
+    );
+    let mut unkept = round(SourceState::Unreachable, 0);
+    located(&mut unkept, Kept::Unlearned, "10.0.0.30");
+    assert_eq!(
+        (unkept.hardware, unkept.address.as_deref()),
+        (None, Some("10.0.0.30")),
+        "a round with no box kept named one"
+    );
+    for (case, mut said) in [
+        ("answering", round(SourceState::Answering, 0)),
+        ("with a stranger there", stranger(0)),
+        ("signed out", round(SourceState::SignedOut, 0)),
+    ] {
+        located(&mut said, known, "10.0.0.30");
+        assert_eq!(
+            (said.hardware, said.address),
+            (None, None),
+            "a round {case} said the box kept or the address read"
+        );
+    }
 }
 
 fn file(name: &str) -> Record {
@@ -221,7 +295,9 @@ fn a_restart_goes_on_with_the_silence_and_the_last_answer_within_the_hour() {
     );
     let mut spelled = restarted(&path);
     let begun = fs::read_to_string(&path).expect("a silence beginning was written down");
-    let (said, _) = taken(&mut spelled, Unreachable, answered + 600);
+    // Within the same half of a gap as the round before, so nothing new
+    // is kept of it.
+    let (said, _) = taken(&mut spelled, Unreachable, answered + 120);
     assert_eq!(
         (said.since, said.answered_at),
         (Some(answered + 60), Some(answered)),
@@ -235,18 +311,49 @@ fn a_restart_goes_on_with_the_silence_and_the_last_answer_within_the_hour() {
 }
 
 #[test]
+fn a_restart_a_minute_on_goes_on_with_a_silence_and_one_past_a_gap_begins_anew() {
+    use SourceState::Unreachable;
+    let kept = file("gap");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    for at in (0..=20 * 60).step_by(60) {
+        taken(&mut spelled, Unreachable, at);
+    }
+    let (said, _) = taken(&mut restarted(&path), Unreachable, 21 * 60);
+    assert_eq!(
+        said.since,
+        Some(0),
+        "a restart a minute on began the silence anew"
+    );
+    let late = 21 * 60 + GAP + 60;
+    let (said, _) = taken(&mut restarted(&path), Unreachable, late);
+    assert_eq!(
+        said.since,
+        Some(late),
+        "a restart past a gap went on with the silence before it"
+    );
+}
+
+#[test]
 fn a_silence_told_before_a_restart_isnt_told_again_after_it() {
     use SourceState::Unreachable;
     let kept = file("told");
     let path: PathBuf = kept.file().to_path_buf();
-    let mut spelled = Spelled::read(Some(kept));
-    taken(&mut spelled, Unreachable, 0);
-    let (_, half) = taken(&mut restarted(&path), Unreachable, HOUR / 2);
-    let (_, hour) = taken(&mut restarted(&path), Unreachable, HOUR);
-    let (_, after) = taken(&mut restarted(&path), Unreachable, HOUR + 60);
+    taken(&mut Spelled::read(Some(kept)), Unreachable, 0);
+    let told: Vec<(u64, usize)> = (1..=HOUR / 60 + 2)
+        .map(|minute| {
+            (
+                minute,
+                taken(&mut restarted(&path), Unreachable, minute * 60)
+                    .1
+                    .len(),
+            )
+        })
+        .filter(|(_, lines)| *lines > 0)
+        .collect();
     assert_eq!(
-        (half.len(), hour.len(), after.len()),
-        (0, 1, 0),
-        "a silence across restarts wasn't told exactly once, at its hour: {hour:?} {after:?}"
+        told,
+        vec![(HOUR / 60, 1)],
+        "a silence across a restart each round wasn't told exactly once, at its hour"
     );
 }

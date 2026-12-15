@@ -52,6 +52,9 @@ fn node_answering(home: &Path, answers: fn(&str) -> String) -> mpsc::Receiver<St
 /// The call a refusal of the command's own ends on, as it is taught.
 const TAUGHT: &str = "`mycelium made --by WORDS -- PLACE SAID`";
 
+/// The call the refusal of `--by` given no words ends on.
+const JOINED: &str = "`mycelium made --by=WORDS -- PLACE SAID`";
+
 /// What `mycelium made` with `words` after it printed, what it said
 /// on its error output, and the code it ended with.
 fn made_run(home: &Path, words: &[&str]) -> (String, String, Option<i32>) {
@@ -74,16 +77,23 @@ fn made_run(home: &Path, words: &[&str]) -> (String, String, Option<i32>) {
 }
 
 /// The words a shell makes of the call `failed` names between
-/// backticks, after `mycelium`, with `by` said for `WORDS`.
+/// backticks, after `mycelium`, with `by` said for `WORDS`. The shell
+/// runs in a folder of its own that holds nothing, with no program on
+/// its path and no home: a call that quotes a place wrongly fails its
+/// case and acts on nothing of the folder the tests run in.
 fn call_named(failed: &str, by: &str) -> Vec<String> {
     let call = failed.split('`').nth(1).expect("a call between backticks");
     let words = call
         .strip_prefix("mycelium ")
         .expect("a call of mycelium's")
         .replacen("WORDS", "\"$BY\"", 1);
-    let split = std::process::Command::new("sh")
+    let folder = tempfile::tempdir().expect("a folder of the shell's own");
+    let split = std::process::Command::new("/bin/sh")
         .arg("-c")
         .arg(format!("printf '%s\\0' {words}"))
+        .current_dir(folder.path())
+        .env_clear()
+        .env("PATH", "")
         .env("BY", by)
         .output()
         .expect("a shell runs");
@@ -471,10 +481,7 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
     let home = tempfile::tempdir().expect("a home");
     for (words, call) in [
         (&["made", "-h", "stopped", "--by", BY][..], TAUGHT),
-        (
-            &["made", "tern-place", "stopped", "--by"][..],
-            "`mycelium made --by=WORDS -- PLACE SAID`",
-        ),
+        (&["made", "tern-place", "stopped", "--by"][..], JOINED),
     ] {
         let (mut terminal, its_end) = pty_process::blocking::open().expect("a terminal");
         let mut command = mycelium(home.path(), words);
@@ -482,19 +489,32 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
         let mut running = pty_process::blocking::Command::from(command)
             .spawn(its_end)
             .expect("the command runs at the terminal");
+        // All it says, read to its terminal's end on a thread of its
+        // own while it runs: one system keeps what a program wrote
+        // for a reader that comes once it has gone, and another may
+        // not, or may hold the program until it is read.
+        let (tell, shown) = mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut all, mut some) = (Vec::new(), [0; 4096]);
+            while let Ok(read @ 1..) = terminal.read(&mut some) {
+                all.extend_from_slice(&some[..read]);
+            }
+            let _ = tell.send(String::from_utf8_lossy(&all).replace('\r', ""));
+        });
         let deadline = Instant::now() + PATIENCE;
         let code = loop {
             if let Some(ended) = running.try_wait().expect("it is looked at") {
                 break ended.code();
             }
-            assert!(Instant::now() < deadline, "{words:?} ran past {PATIENCE:?}");
+            if Instant::now() >= deadline {
+                running.kill().expect("it is ended");
+                panic!("{words:?} ran past {PATIENCE:?}");
+            }
             std::thread::sleep(Duration::from_millis(20));
         };
-        // A terminal whose program has gone ends in an error once
-        // all it wrote is read.
-        let mut said = Vec::new();
-        let _ = terminal.read_to_end(&mut said);
-        let said = String::from_utf8_lossy(&said).replace('\r', "");
+        let said = shown
+            .recv_timeout(PATIENCE)
+            .expect("its terminal ends as it does");
         assert_eq!(code, Some(64), "{words:?} is no call: {said}");
         assert_eq!(
             said.trim_end().lines().count(),
@@ -502,8 +522,59 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
             "{words:?} is refused in one line at 80 columns: {said}"
         );
         assert!(
-            said.starts_with("mycelium: ") && said.trim_end().ends_with(call),
-            "{words:?}: which opens with the program's name and ends on the call, whole: {said}"
+            said.starts_with("mycelium: "),
+            "{words:?}: which opens with the program's name: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(call),
+            "{words:?}: and ends on the call, whole: {said}"
+        );
+    }
+}
+
+// Where its error output is a journal's, as under the unit a maker's
+// program runs in, each refusal of the command's own is one line
+// the journal keeps as an error, and ends on its call.
+#[test]
+fn made_marks_its_own_refusals_errors_where_a_journal_reads_them() {
+    use std::os::unix::fs::MetadataExt as _;
+    let home = tempfile::tempdir().expect("a home");
+    for (words, call) in [
+        (&["made", "-h", "stopped", "--by", BY][..], TAUGHT),
+        (&["made", "tern-place", "stopped", "--by"][..], JOINED),
+    ] {
+        let journal = home.path().join("journal");
+        let stream = std::fs::File::create(&journal).expect("a journal");
+        let facts = stream.metadata().expect("its facts");
+        let ended = mycelium(home.path(), words)
+            .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
+            .stdout(Stdio::piped())
+            .stderr(stream)
+            .output()
+            .expect("the command runs");
+        let said = std::fs::read_to_string(&journal).expect("what it said");
+        assert_eq!(
+            ended.status.code(),
+            Some(64),
+            "{words:?} is no call: {said}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&ended.stdout),
+            "",
+            "{words:?} prints nothing"
+        );
+        assert_eq!(
+            said.lines().count(),
+            1,
+            "{words:?} is refused in one line: {said}"
+        );
+        assert!(
+            said.starts_with("<3>mycelium: "),
+            "{words:?}: marked an error, as the journal reads one: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(call),
+            "{words:?}: and ends on the call, whole: {said}"
         );
     }
 }

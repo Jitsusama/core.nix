@@ -18,7 +18,10 @@
 
 use serde_json::Value;
 
-pub mod caller;
+/// Who asked a show, read as an ostiole window reads it of one asked at
+/// its own socket (../who-asked).
+pub use who_asked as caller;
+
 pub mod folder;
 pub mod follows;
 pub mod held;

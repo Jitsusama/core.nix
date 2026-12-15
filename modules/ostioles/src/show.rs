@@ -29,7 +29,7 @@
 //! the answer. One that hangs up first and runs on has its show passed
 //! on all the same, and reads what came of it in the window's record.
 //! One that has ended by the time it is read is refused, since who it
-//! was can no longer be read (caller.rs): an asker that writes its
+//! was can no longer be read (../who-asked): an asker that writes its
 //! show and ends is passed on or refused as the two fall out.
 //!
 //! What a refusal of the daemon's own says back of the ask is only what

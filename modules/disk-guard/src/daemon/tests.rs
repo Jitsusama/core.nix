@@ -300,6 +300,7 @@ pub(super) fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watche
         reach: None,
         measured_since: true,
         left: None,
+        read: super::Moment::default(),
         unmeasured: super::unmeasured::Failing::default(),
         under: BTreeSet::new(),
         lookups: super::outage::Outage::default(),
@@ -411,7 +412,7 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
     );
     // Ten of a thousand is the margin: fifty-five free is past the
     // start of critically full and short of leaving it.
-    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(55), at(7))));
     let within = Some((55, Band::CriticallyFull));
     assert_eq!(
         (left(&watched), watched[&1].left_eased()),
@@ -419,10 +420,10 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         "a last measure inside the margin left its disk out of critically full, or was \
          left on another disk, or not on each entry of its own"
     );
-    last.leaves_its_disk(&mut watched, &bands, Some(room(65)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(65), at(8))));
     // A later pass of the step moves from what the earlier left: from
     // the step's critically full, fifty-five free is inside the margin.
-    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(55), at(9))));
     let eased = Some((55, Band::NearlyFull));
     let stepped = |disk: &Watched| (disk.band, disk.space.map(|space| space.free));
     assert_eq!(
@@ -438,6 +439,13 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         ),
         "a pass after one that eased the disk didn't move from the band that one left, or \
          what the step measured was written over"
+    );
+    let read: Vec<_> = watched.values().map(|disk| disk.read.turn).collect();
+    assert_eq!(
+        read,
+        [9, 9, 0],
+        "the last measure a pass made isn't kept as the one that read its disk's room, \
+         on its own disk alone"
     );
     let told = |disk: &Watched| disk.as_left().map(|(space, band)| (space.free, band));
     let first = watched.get_mut(&1).unwrap();
@@ -473,6 +481,14 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         None,
         "a disk nothing measured is told with a room"
     );
+}
+
+/// The measure made `turn`th, a second of the wall's a turn.
+pub(super) fn at(turn: u32) -> super::Moment {
+    super::Moment {
+        turn: u64::from(turn),
+        wall: f64::from(turn),
+    }
 }
 
 // A pass's last measure may find its disk worse than the step did,

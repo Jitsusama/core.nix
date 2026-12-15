@@ -1,0 +1,24 @@
+# who-asked: which process asked a show, by the kernel's word, and whether
+# it is the person's own press or a pi session's command; a library the
+# ostioles daemon and each ostiole window name by path, so both read who
+# asked one way (src/lib.rs says how).
+[package]
+name = "who-asked"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# The process at the other end of a connection, as the kernel names it
+# (SO_PEERCRED).
+libc = "0.2"
+# The account this process runs as, which the reading of who started the
+# asker is held to, and a descriptor of the process that asked, which
+# says whether it still runs once it has been read.
+rustix = { version = "1.1", features = ["event", "process"] }
+# A refusal in the shape the shell's daemon interface answers in.
+serde_json = "1.0"

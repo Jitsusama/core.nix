@@ -39,10 +39,18 @@ fn a_switch_its_reader_says_silent_an_hour_at_home_is_said_where_eero_lists_it()
 }
 
 #[test]
-fn a_reader_stopped_or_a_report_left_from_before_a_lid_shut_says_no_silence() {
+fn a_reader_stopped_away_or_a_report_left_from_before_a_lid_shut_says_no_silence() {
+    let mut away = reported(3);
+    away.modem = Err("its System Info page didn't answer: it timed out".into());
+    let mut other = reported(3);
+    if let Ok(report) = &mut other.switch {
+        report.schema = "net.switch/0".into();
+    }
     for (case, said, now) in [
         ("stopped", reported(switch::SILENT_FOR), NOW),
         ("left from before a lid shut away", reported(3), NOW + 600),
+        ("away, with no modem answering", away, NOW),
+        ("of another schema", other, NOW),
     ] {
         assert_eq!(
             silent(network(said, now)),
@@ -50,6 +58,20 @@ fn a_reader_stopped_or_a_report_left_from_before_a_lid_shut_says_no_silence() {
             "a reader {case} was said as a switch to mend"
         );
     }
+}
+
+#[test]
+fn a_minute_worked_out_again_keeps_the_silent_switch_once() {
+    let mut record = network(reported(3), NOW);
+    room::work_out(&mut record);
+    room::work_out(&mut record);
+    let kept = (record.concerns.iter())
+        .filter(|concern| concern.kind == ConcernKind::Unanswered)
+        .count();
+    assert_eq!(
+        kept, 1,
+        "working a minute out again didn't keep the silent switch once"
+    );
 }
 
 #[test]
