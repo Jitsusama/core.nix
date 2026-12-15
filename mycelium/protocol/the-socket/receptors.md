@@ -994,7 +994,17 @@ by their order is kept on and the other goes. So a session that says
 another cell's address, with the same want's id and sense, once that
 cell's session no longer stands, takes its records at their counts,
 read as they were; what it is shown is still judged at the read, and
-is what a new taking of that sense would show it. A record is read once
+is what a new taking of that sense would show it. A session whose
+presence names one other as `rolled_from`, the session its log rolled
+over from, keeps what that one was told: where the session named no
+longer stands, is listed as nothing but ended, and held what the new
+one holds where both say, each sense it had taken that the new one
+takes within a minute of its going, by the same cell's address, want's
+id and sense, comes back to the new one as one set aside does, and the
+log says once how many it kept. What the session named left goes to
+one session alone, and none of it rests, so a node started meanwhile
+takes each newly. No more than 256 sessions' records wait so, and past
+it those that went first are let go and their senses taken newly. A record is read once
 a read of its cell's own session has
 shown it and an ask of that session has come since by a count at or
 past the record's own, until it next moves: a reader asks for what
