@@ -150,6 +150,48 @@ fn the_collection_says_its_spans_name_the_months_spenders_and_a_hold_says_neithe
     );
 }
 
+// A reader may take a session the spans don't name as having spent
+// nothing this month only where its logs are ones this watch reads, and
+// until 15 December nothing in the file said which machines' those
+// are: a reader could only infer one from a session it found named.
+// The collection names them as its config does, this machine first,
+// then each brought here; a watch on hold, which read nothing, names
+// none.
+#[test]
+fn the_collection_names_the_machines_whose_logs_it_reads_and_a_hold_names_none() {
+    let brought: crate::config::Config = serde_json::from_value(serde_json::json!({
+        "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
+        "state": "/none", "zone": "UTC", "machine": "slate",
+        "machines": [
+            {"name": "teal", "sessions": "/m/teal"},
+            {"name": "ochre", "sessions": "/m/ochre"},
+        ],
+    }))
+    .expect("a config that brings two machines' logs");
+    let alone = config();
+    let read = |config: &crate::config::Config| {
+        let picture = Picture::read(&History::memory(), config, NOW).expect("the picture reads");
+        serde_json::to_value(collection(&picture, &[], config)).expect("the collection is JSON")
+    };
+    assert_eq!(
+        (
+            &read(&brought)["machinesRead"],
+            &read(&alone)["machinesRead"]
+        ),
+        (
+            &serde_json::json!(["slate", "teal", "ochre"]),
+            &serde_json::json!([alone.machine()])
+        ),
+        "a collection didn't name this machine and then each whose logs are brought here"
+    );
+    let held = serde_json::to_value(super::held(1, None)).expect("a hold is JSON");
+    assert_eq!(
+        held.get("machinesRead"),
+        None,
+        "a watch on hold, which read nothing, named machines it reads"
+    );
+}
+
 // The last hour is no part of today: at ten past midnight its sixty
 // minutes reach fifty into yesterday, so a session that spent only
 // before midnight says a last hour and no today.
