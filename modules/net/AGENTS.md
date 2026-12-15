@@ -453,6 +453,20 @@ launcher's, from the words file `net daemon --words` is handed
 read net's slice of it, `tests/words.json`, which
 `the-daemons-test-the-launchers-words` holds to the launcher's own.
 
+Every act is told to a journal with who asked it and how it ended
+(`src/home/told.rs`), since any program his account runs can set the
+heat, press the TV's keys, wake it or forget a pairing. A row's ask, or
+anything else on the daemon's socket, is a line of the daemon's,
+`net: home: set heat to 21 asked of ID by PROGRAM (process N), the
+person's own: done`, naming the process the kernel says asked
+(../who-asked) and, where a pi session's command asked, the mark it
+carries. An act typed is an entry under the name `home`, read with
+`journalctl -t home`, naming the process that started `home`, with its
+device, process, session mark and end as fields of their own. The daemon
+runs a row's act through Home's commands untold, so an act is told once.
+A session's command is told, not refused: agents drive the house as he
+does. A line that only reads is told nowhere.
+
 ## The TV's Remote
 
 `home devices NAME press KEY`, `home devices NAME apps [open|close APP]`

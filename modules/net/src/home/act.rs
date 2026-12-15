@@ -6,18 +6,22 @@
 //! its `HomeKit` pairing, and a TV's by running that very line, so a row
 //! does what the command does, word for word. The daemon answers each on
 //! a thread of its own, since a `HomeKit` write can wait seconds a step and
-//! a TV's wake fifteen.
+//! a TV's wake fifteen. Each is told to the daemon's journal with the
+//! process that asked it and how it ended (told.rs).
 
 use std::fs;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use daemon_serve::serve::Own;
+use daemon_serve::serve::{Peered, Shared};
 use serde_json::{Value, json};
 use terminal_kit::{Environment, Exit};
 
-use super::POWER;
+use super::{POWER, told};
 use crate::homekit;
 use crate::model::{Device, Network};
+use crate::serve::DOMAIN;
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -45,10 +49,27 @@ enum Asked<'a> {
     },
 }
 
-/// The daemon's own asks: Home's, made on the record at `record`; none
-/// for any other, which the daemon refuses as unknown.
-pub fn own(record: PathBuf) -> Own {
-    Box::new(move |asked: &Value| (asked["ask"] == ASK).then(|| answered(&record, asked)))
+/// What the daemon serves by: Home's asks are its only asks of its own,
+/// made on the record at `record`; any other it refuses as unknown.
+pub fn shared(record: PathBuf) -> Arc<Shared> {
+    let shared = Shared::new(DOMAIN, Box::new(|_: &Value| None));
+    shared.peered(&[ASK], peered(record));
+    shared
+}
+
+/// Home's asks, each answered and told to the daemon's journal with the
+/// process that asked it on its connection.
+fn peered(record: PathBuf) -> Peered {
+    Box::new(move |asked: &Value, stream: &UnixStream| {
+        (asked["ask"] == ASK).then(|| {
+            // Read before the act, which can take seconds, so the asker
+            // is read while it still waits on its answer.
+            let asker = who_asked::asker(stream);
+            let answer = answered(&record, asked);
+            eprintln!("{}", told::asked(asked, &asker, &answer));
+            answer
+        })
+    })
 }
 
 /// What an act comes to: done, or refused with the words the row shows in
@@ -159,7 +180,7 @@ fn ran(words: &[&str]) -> Result<(), (&'static str, String)> {
         &Environment::of([false; 3], &[]),
         words.iter().map(|word| (*word).to_owned()).collect(),
         |context| {
-            crate::run_home(context, words)
+            crate::run_home_untold(context, words)
                 .inspect_err(|failure| refused = Some(failure.what.clone()))
         },
     );

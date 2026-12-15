@@ -66,7 +66,10 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
 #[test]
 fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
     let gone = std::env::temp_dir().join(format!("net-home-act-{}", std::process::id()));
-    let asks = own(gone.join("network.json"));
+    let answer = peered(gone.join("network.json"));
+    // Asked on a connection of the case's own, so the asker read is it.
+    let (stream, _other) = UnixStream::pair().expect("a connection to ask on");
+    let asks = |asked: &Value| answer(asked, &stream);
     assert_eq!(
         asks(&json!({"ask": "screen", "do": "set"})),
         None,

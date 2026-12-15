@@ -126,8 +126,18 @@ fn run(context: &Context) -> Result<(), Failure> {
     }
 }
 
-/// Runs what Home's words ask (home/), typed to `home` or after `net home`.
+/// Runs what Home's words ask (home/), typed to `home` or after `net home`,
+/// and tells the journal of each act it makes with who typed it
+/// (home/told.rs).
 fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
+    let ended = run_home_untold(context, words);
+    home::told::typed(words, &ended);
+    ended
+}
+
+/// Runs what Home's words ask, telling the journal nothing: the daemon,
+/// which runs a row's act through here, tells its own of who asked it.
+fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
     match words {
         // Typed bare, as `net` shows the network, `home` shows the house.
         [] | ["devices" | "device"] => {

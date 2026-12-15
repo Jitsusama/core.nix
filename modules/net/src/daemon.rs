@@ -32,7 +32,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use daemon_serve::serve::{self, Shared};
+use daemon_serve::serve;
 use serde_json::Value;
 use ureq::Agent;
 
@@ -137,7 +137,7 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
     let state = state_folder()?;
     let day = state.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
-    let shared = Shared::new(served::DOMAIN, crate::home::act::own(record.clone()));
+    let shared = crate::home::act::shared(record.clone());
     let held = served::Served::new(Arc::clone(&shared), words);
     // The uplink is read on a thread of its own, only while it's watched,
     // and only on Linux, whose sock_diag says who owns each socket.
