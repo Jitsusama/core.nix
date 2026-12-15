@@ -75,10 +75,14 @@ QtObject {
         expect("the cat answers with a hop where it sits, the puppy sitting",
             [Math.min(...hopping.map(frame => frame.cat.y)),
                 hopping.every(frame => frame.cat.x === 100),
-                hopping.every(frame => frame.puppy.pose === "puppySitting")], [15, true, true]);
+                hopping.every(frame => frame.puppy.pose === "puppySettling")], [15, true, true]);
         expect("and flicks an ear after, the puppy still sitting",
             [catAt(beat("looks").begins).pose, puppyAt(beat("looks").begins).pose],
-            ["earFlick", "puppySitting"]);
+            ["earFlick", "puppySettling"]);
+        const square = ["puppySitting", "puppyCarryingFacing"];
+        expect("all its visit it's side on or turned her way, never sat square on to Joel",
+            visited.filter(frame => frame.puppy !== null && (square.includes(frame.puppy.pose)
+                || frame.puppy.pose.startsWith("puppyWaiting"))).length, 0);
         const going = visited.filter(frame => frame.cat.beat === "watches");
         expect("then it turns and trots back behind the edge as the cat watches",
             [going[1].puppy.facing, going[going.length - 1].puppy.x,

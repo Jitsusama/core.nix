@@ -526,6 +526,10 @@ its column's slide aside, or there at once as a drag carries it, never left
 on the air where the window was. Under the launcher's card the puppy goes at
 once rather than fading.
 
+Joel, 2026-12-15 19:39Z: "he just starees at me". Sat by her it faced out of the screen at
+him all through her answer. It now sits turned three quarters her way (`puppySettling`),
+and no drawing of its visit has it square on to him.
+
 - Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
   facing the cat"
 - Held by `margin-cat-puppy.qml`: "it bows as the cat eyes it, as long as the cat thinks
@@ -534,6 +538,8 @@ once rather than fading.
 - Held by `margin-cat-puppy.qml`: "then it turns and trots back behind the edge as the cat
   watches"
 - Held by `margin-cat-puppy.qml`: "the cat never leaves its seat"
+- Held by `margin-cat-puppy.qml`: "all its visit it's side on or turned her way, never sat
+  square on to Joel"
 - Held by `margin-cat-one-screen.qml`: "its window scrolled away, it rides to its seat"
 - Held by `margin-cat-one-screen.qml`: "cut mid-hop as a drag carries it, it sits on its seat
   at once"
