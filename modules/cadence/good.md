@@ -227,14 +227,17 @@ holding a space, as one broken across two lines does, is counted too.
   and the first of those by its id and its session, and what to do, which no count of
   files settles: an opener the harness's source writes is cadence's to learn, and a file
   that gives any other names the session to ask whether it wrote it. The openers are said
-  the most given first, and those as many give by their words, the first three of them
-  and then how many more there are and how many looks give those: one form whether an
-  opener leads or several are given by as many, so none is said one hour and gone the
-  next as a count moves by one. It is a warning and no count rests on it: a look's id,
-  its opener and its session are its file's words, and whoever writes the folder can
+  the most given first, among those as many give a name ahead of what is none and then by
+  their words, the first three of them and then how many more there are and how many
+  looks give those: one form whether an opener leads or several are given by as many, so
+  among the three named none is dropped for another's count. Past three, which opener is
+  named and which only counted can still move as a count moves by one, and the one that
+  gives way is counted with its looks. It is a warning and no count rests on it: a look's
+  id, its opener and its session are its file's words, and whoever writes the folder can
   write as many files as it likes. It can outvote the rest, give a harness's own opener
-  with an id that sorts first and be the look said beside it, or give words that sort
-  ahead among openers as many give, so a harness's is only counted. Nor are the openers
+  with an id that sorts first and be the look said beside it, so one file has a session
+  of its choosing named as one to ask, or give names that sort ahead among openers as
+  many give, so a harness's is only counted. Nor are the openers
   known a guard against a written file, since one that names no opener is read as his
   opening it: they tell a word from away from his screen. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
