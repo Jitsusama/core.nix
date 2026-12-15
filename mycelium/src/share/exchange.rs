@@ -16236,6 +16236,7 @@ mod tests {
     mod refused_once;
     mod reopened_files;
     mod reopened_here;
+    mod scratch_named;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -29576,10 +29577,9 @@ mod tests {
 
     // What a carry names is read from its done file as the harness writes
     // it (its lib/internal/carry/handover.ts): its session's file and each
-    // tree's bundle and patch, each a name beside it. The council on the
-    // first cut found only a bundle proved named, no link to a machine of
-    // the person's shown the stray, and a file the worker holds already,
-    // as a gate's bundle it sent home, said back to it no longer.
+    // tree's bundle and patch, each a name beside it. A machine of the
+    // person's is sent the stray too, and a worker a file it holds
+    // already, as a gate's bundle it sent home.
     #[test]
     fn a_carry_names_its_sessions_file_and_its_trees_bundle_and_patch() {
         const NAMED: [&str; 3] = ["skiff/one.jsonl.gz", "skiff/a.bundle", "skiff/a.patch"];
