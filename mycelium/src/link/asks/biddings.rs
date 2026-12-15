@@ -6,14 +6,16 @@
 //!
 //! A link this machine's node keeps gives its node what it hears. One
 //! the other machine dialled runs apart from the node, which takes a
-//! bidding from no process but its own, so such a link lets each go
-//! and says so once. What an end tells of its own node's is in
-//! `biddings/told.rs`.
+//! bidding from such an end only where the other machine is the one
+//! that made this one: so such a link gives its node what its maker
+//! tells, lets any other machine's go and says so once. What an end
+//! tells of its own node's is in `biddings/told.rs`.
 
 use crate::client::Client;
 use crate::lend::Hands;
 use crate::link::hands::ToNode;
 use crate::link::membership::Hello;
+use crate::link::starts::{Asking, Starting};
 use crate::link::{Arrivals, End};
 use crate::store::Store;
 use crate::wire::{Bidden, Request, Response};
@@ -55,6 +57,9 @@ pub(in crate::link) struct ForNode {
     /// What this end holds of telling the other end the biddings its
     /// own node keeps.
     telling: told::Telling,
+    /// Whether the other machine dialled this link, so that this end
+    /// runs apart from its machine's node.
+    dialled: bool,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -75,6 +80,7 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         biddings,
         said: AtomicU8::new(0),
         telling: told::Telling::default(),
+        dialled: false,
     };
     let from_end = FromEnd {
         hands: handed,
@@ -86,10 +92,17 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
 /// What an end gives its machine's node and what reads it, as
 /// [`for_node`] has them, the end holding what it tells the other end
 /// as that end's hello, `other`, and whether this end's way in
-/// releases its machine (`releases`) have it.
-pub(in crate::link) fn for_end(other: &Hello, releases: bool) -> (ForNode, FromEnd) {
+/// releases its machine (`releases`) have it, and whether the other
+/// machine dialled the link as `starting` says.
+pub(in crate::link) fn for_end(
+    other: &Hello,
+    releases: bool,
+    starting: Option<&Starting>,
+) -> (ForNode, FromEnd) {
     let (mut for_node, from_end) = for_node();
     for_node.telling = told::Telling::opening(other, releases);
+    let asking = starting.and_then(|starting| starting.asking.as_ref());
+    for_node.dialled = matches!(asking, Some(Asking::Dialled));
     (for_node, from_end)
 }
 
@@ -137,7 +150,8 @@ enum LetGo {
     Nodeless,
     /// It is longer than [`LONGEST`].
     Long,
-    /// This link gives its machine's node none.
+    /// This link hands its machine's node nothing: none asks
+    /// through it, or what gave it biddings ended.
     Uncarried,
     /// As many as may wait on the node do.
     Crowded,
@@ -155,7 +169,10 @@ impl LetGo {
                  each other their carries or from the machine that made this one, so it is \
                  dropped"
             ),
-            Self::Dialled => String::new(),
+            Self::Dialled => format!(
+                "{other} told a bidding over a link it dialled, which is taken only from the \
+                 machine that made this one, so it is dropped"
+            ),
             Self::MadeHere => format!(
                 "{other} told a bidding, which is taken from no machine this one made, so it \
                  is dropped"
@@ -165,8 +182,8 @@ impl LetGo {
                 format!("{other} told a bidding longer than {LONGEST} bytes, which is dropped")
             }
             Self::Uncarried => format!(
-                "{other} told a bidding over a link this machine's node doesn't keep, which \
-                 hands it none, so it is dropped"
+                "{other} told a bidding over a link that hands this machine's node nothing, \
+                 so it is dropped"
             ),
             Self::Crowded => format!(
                 "{other} told a bidding while {WAITING_MOST} wait on this machine's node, so \
@@ -182,9 +199,12 @@ impl LetGo {
 /// and where a `node` here takes it. Never one this end made
 /// (`made_here`), whatever else is so of it: a link whose way
 /// releases the other end shows no carries today, and this stands
-/// where that is ever otherwise.
+/// where that is ever otherwise. Over a link the other machine
+/// `dialled` only the machine that made this one is taken from: this
+/// end runs apart from its node there, which takes one such an end
+/// hands it from its maker alone.
 const fn whose(
-    (proven, _dialled): (bool, bool),
+    (proven, dialled): (bool, bool),
     made_here: bool,
     (shows, maker): (bool, bool),
     node: bool,
@@ -195,6 +215,8 @@ const fn whose(
         Err(LetGo::MadeHere)
     } else if !(shows || maker) {
         Err(LetGo::NotItsOwn)
+    } else if dialled && !maker {
+        Err(LetGo::Dialled)
     } else if !node {
         Err(LetGo::Nodeless)
     } else {
@@ -216,16 +238,19 @@ impl<S: Store> End<S> {
     /// A bidding stands for what the person bid, so it is taken only
     /// from a machine its key proved that is either one the two ends
     /// tell each other their carries with or the one that made this
-    /// machine: never a worker's, whose frame is passed to here, nor
-    /// that of a machine this one made, which is refused by what this
-    /// end's own way says of it; only where a node here takes it, and
-    /// only one no longer than [`LONGEST`]. The log says why one is
+    /// machine, and over a link the other machine dialled only the
+    /// one that made this machine: never a worker's, whose frame is
+    /// passed to here, nor that of a machine this one made, which is
+    /// refused by what this end's own way says of it; only where a
+    /// node here takes it, and only one no longer than [`LONGEST`].
+    /// The log says why one is
     /// let go, each reason once a link. What the bidding says is the
     /// node's to read and refuse.
     pub(in crate::link) fn take_bidding(&self, bidding: Value) {
         let own = (self.shows, self.made_by_other());
         let made_here = self.arrivals == Arrivals::Tells || self.handed_on.made();
-        let taken = whose((self.proven, false), made_here, own, self.node.is_some())
+        let by = (self.proven, self.handed_on.dialled);
+        let taken = whose(by, made_here, own, self.node.is_some())
             .and_then(|()| short(&bidding))
             .and_then(|()| self.handed_on.bid(bidding));
         let Err(why) = taken else {
@@ -238,8 +263,10 @@ impl<S: Store> End<S> {
 }
 
 /// Gives each bidding `from` told, as `told` brings them, to this
-/// machine's node at `node`, from the node's own process, for a link
-/// the node keeps. One at a time and in the order told, so the node
+/// machine's node at `node`: from the node's own process, for a link
+/// the node keeps, and from this end's own, for one `from` dialled,
+/// which the node proves the end of its link with the machine that
+/// made it. One at a time and in the order told, so the node
 /// never takes an older word of a change after a newer one; it runs
 /// on its own, so the link's loop never waits on the node. One the
 /// node keeps none of is counted by why ([`Unkept`]), and the log
