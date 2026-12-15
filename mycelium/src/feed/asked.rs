@@ -86,7 +86,8 @@ pub fn asked_by(
 ) -> io::Result<BTreeMap<Named, Asked>> {
     if source != Source::Github && !said.is_empty() {
         return Err(missaid(format!(
-            "only GitHub's receptor says how a review was asked, never the {} receptor: {WAYS}",
+            "only GitHub's receptor says how a review was asked, never the {} receptor: leave \
+             --asked out",
             source.name()
         )));
     }

@@ -6005,31 +6005,6 @@ fn record_own(file: &Path) -> bool {
         && fs::metadata(folder).is_ok_and(|found| found.is_dir() && ours(&found))
 }
 
-/// Why a session whose carry failed before any start isn't started
-/// here once its done file is no longer one nothing has started from.
-const STARTED_FROM: &str = "its done file has been started from, or is gone, so it may run \
-                            where that start went, and nothing is started here";
-
-/// Why a session isn't started here again where the word left for it
-/// is gone by the end of its wait: a carry takes the word of each
-/// done file it holds, once it holds it, and starts that file where
-/// it goes or fails saying so.
-const WORD_GONE: &str = "the word that its carry failed is gone from its handover, which a carry \
-                         takes once it holds its done file, so it may be started where that \
-                         carry goes, and nothing is started here";
-
-/// Why nothing is said or started here of a session whose done file
-/// another carry holds ([`through::held`]): that carry gathered it
-/// and starts its session where it goes, or fails saying so.
-const HELD_ELSEWHERE: &str = "another carry holds its done file";
-
-/// Why a session whose carry's start never left this machine isn't
-/// started again here ([`Shared::opens_on`]).
-const HARNESS_UNSAID: &str = "the harness it last ran under here never said it opens a log on \
-                              the word of a start that never left this machine, so starting \
-                              it would only be refused; the word stays in its handover for a \
-                              harness that knows it";
-
 /// The steps of a failed carry's word that `presence` says its
 /// session's harness believes, of those this node writes such a word
 /// at, each once and in this node's order; none where it says no
@@ -6064,9 +6039,6 @@ fn own_program(procs: &Path) -> Option<String> {
         .ok()
         .map(|name| name.trim_end().to_owned())
 }
-
-/// What follows of a done file held elsewhere, or started from.
-const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
 
 /// How long this node asks again for the hold on a done file
 /// ([`through::held`]) before it takes it that a carry holds it, and
@@ -27354,6 +27326,8 @@ mod tests {
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     mod dated_before;
+    // And why it leaves no word of one, by the name of its machine.
+    mod unstarted_named;
     // And an agent's carry of a session its carries closed too often.
     mod came_back_paced;
     // And the build a node says it runs.

@@ -169,6 +169,22 @@ by `/`, and each part is written with `%`, `:` and `/` as `%25`, `%3A`
 and `%2F`, so a tree's network is `network/tree.kelp%3Ajitsusama%2Ftides`.
 The thing itself keeps its colon: `cell:TIDE01`.
 
+**A watch's first answer waits on no making but its own.** The thread
+of the connection that asks makes the place the watch names, from what
+the daemon's loop last weighed, read beside it, and answers with its
+rows: one realm and the one place, 0.26 and 3.0 ms of a cell's page,
+where a turn of the loop's makes every place watched, 27.9 ms with
+eight pages held, and the old rows first where they are owed, 6.1 ms
+(measured at 161 made-up cells, 2026-12-15). The loop is woken all the
+same and makes the place again with the rest, telling the watch only
+what reads otherwise. While the loop holds what it weighs to be
+written the watch waits, a quarter of a second at the most, and is then
+answered with what is held and told the rest as the loop makes it; a
+record watched by its key is left to the loop too. KNOWN WRONG: every
+place the shell keeps watched is still made again at every turn of the
+loop's, 3.0 ms a cell's page, since nothing of a page is kept between
+makings.
+
 The home row reads `summary:mycelium`: its side, its strip and the six
 facts of its drawer. It is the one record watched while the launcher is
 shut, paced at ten seconds.
@@ -348,11 +364,11 @@ and its folder's name), the door finds no row of Code's.
 
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
-ostiole he used last, where one is open and answers (`ostiole --to PID
-ADDRESS`); else in a new ostiole on the cell, wherever it runs. With an Ostiole
-installed no Go To opens a pi window of the cell's own, but for a cell
-parked here that no holder keeps this boot, which is reopened in one
-until Reopen ends in an ostiole too.
+ostiole he used last, where one is open and takes the show asked of it at
+the one address; else in a new ostiole on the cell, wherever it runs. With
+an Ostiole installed no Go To opens a pi window of the cell's own, but for
+a cell parked here that no holder keeps this boot, which is reopened in
+one until Reopen ends in an ostiole too.
 
 ### The Standings
 
@@ -1517,15 +1533,21 @@ finds itself doing one of those asks for the row instead.
   for a cell out of reach, Peek. The Void's Return opens the talk line.
 - **Go To** ends in the first of three windows that holds. (1) The cell's
   own window, where one is open on this desk, is raised. (2) Else the
-  ostiole he used last shows the cell and is raised: the open ones are the
-  files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
-  ADDRESS» with `-` for none; the one whose window the desk says was used
-  last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered or one too slow to, 64 asked wrongly), and one already on the
-  cell is asked the same ahead of it, never raised on its file's word,
-  since an ostiole killed outright leaves its file. (3) Else a new ostiole
-  opens on the cell, wherever it runs (`ostiole -- ADDRESS`), which the
-  next Go To raises, never a second; any end of `--to` but 0 comes here.
+  ostiole he used last shows the cell and is raised, by the road a row's
+  Reopen takes: the open ones are those the one address lists
+  (modules/portal/contract, The One Address); the one whose window the desk
+  says was used last is asked there to show the cell, by its window's name,
+  and one already on the cell is asked the same ahead of it, never raised
+  unasked. It is raised only where no key or pointer of his came since the
+  press. Where one came while the show was out, or the ostiole is on the
+  cell already, it is left where it is, and the foot says it is up; where
+  one came before the show was asked of an ostiole on another cell, that
+  ostiole is not turned under him, and (3) opens one without the focus.
+  (3) Else a new ostiole opens on the cell, wherever it runs (`ostiole --
+  ADDRESS`), which the next Go To raises, never a second; a list or a show
+  that is refused, unanswered or answered by nothing at the address comes
+  here, as does a cell whose only open ostiole began before the update
+  that brought its socket, which the address does not list.
   With no Ostiole installed a cell this desk holds opens its own window
   (its hold here, or a pi host's viewer) and one on another machine its
   bare join. A cell its holder keeps parked here is woken by the press, and

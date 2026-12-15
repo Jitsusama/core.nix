@@ -69,7 +69,10 @@
   drawer, and one the node closed or passed over, or with no presence,
   ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
-  beside the first, its first answer holding its rows, and let go whole once its watch ends
+  beside the first, its first answer holding its rows, which the watch's own thread makes
+  beside the loop with no turn of the loop's, the one place it names and none held already,
+  kept through the one making after though the loop hadn't heard of its watch, and left to
+  the loop where the loop holds its inputs to be written, and let go whole once its watch ends
   or never came to be held, a record watched by key likewise, one of two watches of a place
   being held leaving the other's claim standing, and only a watch beginning on one of these
   places heard as Joel's own, not another's nor any ending; and Cells and each lens of

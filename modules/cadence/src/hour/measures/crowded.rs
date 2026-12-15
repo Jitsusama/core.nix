@@ -214,11 +214,17 @@ const AHEAD: i64 = AFTER;
 /// over, a line says by name before it counts the rest.
 const NAMED: usize = 3;
 
-/// How many letters of a thing a machine is over a line says: twice
-/// the longest a node says, `memory`. At a name's length three of
-/// them took two thirds of what its owner's ask quotes of a line,
-/// and what the line says of a stop was cut away (round 000502, F14).
+/// How many letters of a thing a machine is over a line says, the
+/// mark of a cut among them: twice the longest a node says,
+/// `memory`. At a name's length three of them took two thirds of
+/// what its owner's ask quotes of a line (`owing::LINE_MOST`), and
+/// what the line says of a stop was cut away (round 000502, F14).
+/// The widest line's case adds the sum up.
 const WORD: usize = 12;
+
+/// What a line says a machine is over where its row's every word is
+/// one no line can say.
+const OVER_UNSAID: &str = "by no word that can be said";
 
 impl Knows {
     fn of(row: &Crowded, now: i64) -> Self {
@@ -527,44 +533,78 @@ fn counted_as(m: &Judged) -> String {
 }
 
 /// What a machine is over as its line says it: the first three of
-/// its node's words and how many more, since a row carries as many
-/// as its node sends and the line goes whole into its owner's ask.
-/// A word is made sayable first, by a name's letters and [`WORD`] of
-/// them, and one that leaves nothing, or is said already, takes no
-/// place and isn't counted: cut to three first, a row's junk hid the
-/// one word that says what the machine is over (round 000502, F2).
+/// its node's words and how many more ([`sayable`]), since a row
+/// carries as many as its node sends and the line goes whole into
+/// its owner's ask. Each is said by [`WORD`] letters at most
+/// ([`cut`]), after it is counted: judged said already by its cut
+/// form, two things alike in their first twelve letters were said
+/// as one and the second not counted (round 000505, F1, F6).
 fn over_as(words: &[String]) -> String {
-    let mut said: Vec<String> = Vec::new();
-    for word in words {
-        let word: String = plain(word).chars().take(WORD).collect();
-        if !word.is_empty() && !said.contains(&word) {
-            said.push(word);
-        }
-    }
-    let more = said.len().saturating_sub(NAMED);
-    said.truncate(NAMED);
-    match more {
-        0 => said.join(", "),
-        more => format!("{} and {more} more", said.join(", ")),
+    let (first, more) = sayable(words);
+    let said = first.iter().map(|word| cut(word)).collect::<Vec<_>>();
+    match (said.is_empty(), more) {
+        (true, _) => OVER_UNSAID.to_owned(),
+        (false, 0) => said.join(", "),
+        (false, more) => format!("{} and {more} more", said.join(", ")),
     }
 }
 
-/// Some machines as a line says them: the first three by name and how
-/// many more, then `one` of a single machine and `many` of several,
-/// since the line goes whole to the card and to its owner's ask. On 10
-/// December a crowded machine's line named 54 with room.
-fn some_of(machines: &[String], one: &str, many: &str) -> String {
-    let named = machines
-        .iter()
-        .take(NAMED)
-        .map(|name| plain(name))
-        .collect::<Vec<_>>()
-        .join(", ");
-    match machines.len() {
-        1 => format!("{named} {one}"),
-        some if some > NAMED => format!("{named} and {} more {many}", some - NAMED),
-        _ => format!("{named} {many}"),
+/// A sayable word by [`WORD`] letters at most, the last of them a
+/// mark where it is cut: said bare, a cut word read as its node's
+/// own, and its owner looked for one no node says (round 000505, F3,
+/// F19).
+fn cut(word: &str) -> String {
+    if word.chars().count() <= WORD {
+        return word.to_owned();
     }
+    let mut kept: String = word.chars().take(WORD - 1).collect();
+    kept.push('…');
+    kept
+}
+
+/// Some machines as a line says them: the first three by name and how
+/// many more ([`sayable`]), then `one` of a single machine and `many`
+/// of several, since the line goes whole to the card and to its
+/// owner's ask. On 10 December a crowded machine's line named 54 with
+/// room. Where none has a name a line can say they are counted, being
+/// machines all the same.
+fn some_of(machines: &[String], one: &str, many: &str) -> String {
+    let (first, more) = sayable(machines);
+    let named = first.join(", ");
+    match (first.len(), more, machines.len()) {
+        (0, _, 1) => format!("one whose name can't be said {one}"),
+        (0, _, all) => format!("{all} whose names can't be said {many}"),
+        (1, 0, _) => format!("{named} {one}"),
+        (_, 0, _) => format!("{named} {many}"),
+        (_, more, _) => format!("{named} and {more} more {many}"),
+    }
+}
+
+/// The first three of a row's `words` a line may say, and how many
+/// more it holds. A word is made sayable first, by a name's letters
+/// ([`plain`]), and one left with no letter or digit, or said
+/// already, takes no place and isn't counted: cut to three first, a
+/// row's junk hid the one word that says what the machine is over
+/// (round 000502, F2), and a word of a name's marks alone still did
+/// (round 000505, F18). The words seen are kept in a set and only
+/// three of them to say, so a row of many costs no more than its
+/// length: looked up in a list of every word kept, it cost that
+/// squared (round 000505, F4, F13, F17).
+fn sayable(words: &[String]) -> (Vec<String>, usize) {
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut first: Vec<String> = Vec::new();
+    for word in words {
+        let word = plain(word);
+        if !word.chars().any(|c| c.is_ascii_alphanumeric()) || seen.contains(&word) {
+            continue;
+        }
+        if first.len() < NAMED {
+            first.push(word.clone());
+        }
+        seen.insert(word);
+    }
+    let more = seen.len() - first.len();
+    (first, more)
 }
 
 /// A machine's name as cadence's own line may hold it: the letters a
@@ -585,3 +625,6 @@ mod tests;
 
 #[cfg(test)]
 mod stop_tests;
+
+#[cfg(test)]
+mod words_tests;

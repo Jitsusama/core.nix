@@ -1,12 +1,11 @@
 //! What a file's mode says of who wrote its words, and what becomes of
-//! what a build from before left: the third council's findings on the
-//! close and the ruling on them (6 December 2026). A file of the
-//! account's that another account may write in place is no word of its
-//! own; what a folder held before it was closed is taken as it stood
-//! the once, so none goes unread, and nothing is taken later that
-//! stood under another name then; the copies outlast the turn to a
-//! folder of the account's alone; a holding of leases is held to the
-//! same; and words a file holds already are not new when they are put.
+//! what a build from before left. A file of the account's that another
+//! account may write in place is no word of its own; what a folder
+//! held before it was closed is taken as it stood the once, so none
+//! goes unread, and nothing is taken later that stood under another
+//! name then; the copies outlast the turn to a folder of the account's
+//! alone; a holding of leases is held to the same; and words a file
+//! holds already are not new when they are put.
 
 use super::*;
 
