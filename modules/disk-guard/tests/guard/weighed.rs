@@ -50,26 +50,32 @@ impl Within {
 /// midst of the pass, once the entry went, and the pass's measure
 /// right after that beat found `closing` MiB free, or failed too;
 /// with when the entry was found gone. The step's own measure finds
-/// 10 MiB free and the pass's first 12, with a beat that couldn't
-/// measure the disk just before that one where `early`. A beat of
+/// 10 MiB free and the pass's first 12. Where `early`, a beat
+/// couldn't measure the disk just before that one, and a second
+/// couldn't once the entry went, with when the first of those two
+/// had failed. A beat of
 /// the pass's own pacer that comes first once the entry went, as
 /// one is due ten seconds into a pass, can't measure the disk
 /// either: a beat made within it gives way, and is made again
 /// within the pass's measure.
-fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, f64) {
+fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, [f64; 2]) {
     let (home, _, gone) = stepped_as_its_pass_closes(early, closing);
     (home.status(), gone)
 }
 
 /// The home and the guard of `beaten_as_its_pass_closes`, as its
-/// step ends, with when the entry was found gone. Every measure the
-/// guard makes after fails where the pass's last did.
-pub(crate) fn stepped_as_its_pass_closes(early: bool, closing: Option<u64>) -> (Home, Guard, f64) {
+/// step ends, with when the entry was found gone and when the first
+/// beat after had failed. Every measure the guard makes after fails
+/// where the pass's last did.
+pub(crate) fn stepped_as_its_pass_closes(
+    early: bool,
+    closing: Option<u64>,
+) -> (Home, Guard, [f64; 2]) {
     let home = Home::new();
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
     let (within, made) = (Arc::new(Within::default()), AtomicU64::new(0));
-    let (beats, gone) = (Arc::clone(&within), Arc::new(Mutex::new(None)));
+    let (beats, gone) = (Arc::clone(&within), Arc::new(Mutex::new([None; 2])));
     let found = Arc::clone(&gone);
     guard.measure_with(Arc::new(move |_| {
         let failed = || Err(std::io::Error::other("no room read"));
@@ -87,16 +93,20 @@ pub(crate) fn stepped_as_its_pass_closes(early: bool, closing: Option<u64>) -> (
             }
             return Ok(room(if nth == 0 { 10 } else { 12 }));
         }
-        found.lock().unwrap().get_or_insert_with(wall);
+        found.lock().unwrap()[0].get_or_insert_with(wall);
         if !beats.beats() {
             return failed();
+        }
+        if early {
+            found.lock().unwrap()[1] = Some(wall());
+            beats.beats();
         }
         beats.beat.lock().unwrap().take();
         closing.map_or_else(failed, |free| Ok(room(free)))
     }));
     *within.beat.lock().unwrap() = Some(guard.beating());
     guard.step(&tick(), &CALM).unwrap();
-    let gone = gone.lock().unwrap().unwrap_or_default();
+    let gone = gone.lock().unwrap().map(Option::unwrap_or_default);
     (home, guard, gone)
 }
 
@@ -233,24 +243,54 @@ fn a_step_that_fails_after_a_beat_read_dates_its_outage_from_that_failure() {
     );
 }
 
-// The beats keep the first failure of an outage and move its last.
-// A pass's read between two beats that couldn't measure ends the
-// outage the first began, so the disk is unmeasured since the
-// second, which is kept over the pass's read as the newer word.
+// A pass's own measure is told to the beats' status as it ends, as
+// a beat's is. Its read between beats that couldn't measure ends the
+// outage the first began, so the disk is unmeasured since the first
+// to fail after it: untold, the beats held one outage through the
+// read, and the step that read between dated the next from their
+// last failure.
 #[test]
-fn a_pass_that_read_between_two_beats_that_couldnt_dates_the_outage_from_the_second() {
-    let (status, gone) = beaten_as_its_pass_closes(true, None);
+fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_after() {
+    let (status, [gone, failed]) = beaten_as_its_pass_closes(true, None);
     let (free, since, why) = held(&status);
     assert_eq!(
         (
             free,
-            since.is_some_and(|since| since >= gone),
+            since.is_some_and(|since| since >= gone && since <= failed),
             why.as_deref()
         ),
         (Some(room(12).free), true, Some("no room read")),
-        "a disk a beat couldn't measure before its pass read it, and again after, isn't \
-         said unmeasured since the second beat, the entry gone at {gone}, with the room \
-         the pass read: {status}"
+        "a disk a beat couldn't measure before its pass read it, and two after, isn't \
+         said unmeasured since the first of those two, between the entry gone at \
+         {gone} and {failed}, with the room the pass read: {status}"
+    );
+}
+
+// A pass's measure that fails is a word as a beat's is. The step
+// that ends on it writes the disk unmeasured with no beat having
+// said so: written from the pass's last read, it was said measured
+// until the step after.
+#[test]
+fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
+    let home = Home::new();
+    let out = home.cold_scratch("one").join("out");
+    let mut guard = home.guard(resting(&home));
+    let made = AtomicU64::new(0);
+    guard.measure_with(Arc::new(move |_| {
+        if !out.exists() {
+            return Err(std::io::Error::other("no room read"));
+        }
+        let nth = made.fetch_add(1, Ordering::Relaxed);
+        Ok(room(if nth == 0 { 10 } else { 12 }))
+    }));
+    guard.step(&tick(), &CALM).unwrap();
+    let status = home.status();
+    let (free, since, why) = held(&status);
+    assert_eq!(
+        (free, since.is_some(), why.as_deref()),
+        (Some(room(12).free), true, Some("no room read")),
+        "a pass whose last measure failed, with no beat since its last read, left the \
+         disk said measured, or not with the room the pass read last: {status}"
     );
 }
 

@@ -21,10 +21,12 @@ use std::sync::{Arc, PoisonError, TryLockError};
 use std::time::Duration;
 use std::{fs, io};
 
+mod beaten;
 mod filesystem;
 #[cfg(test)]
 mod weighed;
 
+pub(super) use beaten::Beaten;
 pub use filesystem::FilesystemStatus;
 
 /// How often the status file is written when nothing in it has changed,
@@ -150,15 +152,6 @@ pub struct Passing {
     pub path: PathBuf,
     pub band: Band,
     pub why: String,
-}
-
-/// The status a step last wrote, none until this guard has written
-/// one, which each beat writes again fresh; and what those beats
-/// couldn't measure since, for the next step's write to tell.
-#[derive(Default)]
-pub(super) struct Beaten {
-    pub(super) status: Option<Status>,
-    missed: super::unmeasured::Missing,
 }
 
 impl Status {
@@ -618,12 +611,9 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        let found = measure(&filesystem.path);
-                        missed.beat(&filesystem.path, found.as_ref().err(), now);
-                        match found {
-                            Ok(space) => filesystem.measured(&space, &bands, now, home.as_deref()),
-                            Err(error) => filesystem.unread(&error, now, home.as_deref()),
-                        }
+                        let (found, judged) =
+                            (measure(&filesystem.path), (&bands, home.as_deref()));
+                        Beaten::takes(missed, filesystem, &found, judged, now);
                     }
                     let rooms: Vec<_> = status
                         .filesystems
