@@ -83,10 +83,10 @@ const RECENT: i64 = 6 * 60 * 60 * 1000;
 
 /// How long a message is kept at all, in milliseconds: a week, which
 /// outlives any hold, any catch-up and any thread still answered into.
-pub(super) const KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
+pub const KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
 
 /// How often the node tidies.
-const EVERY: Duration = Duration::from_secs(60 * 60);
+pub const EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// How many tidies in a row do nothing, the newest message being
 /// over a week old, before the node says so again: a day of them,
