@@ -39,6 +39,7 @@ mod apart;
 mod lies;
 mod stamp;
 mod stopped;
+mod workers;
 
 use stamp::Stamp;
 
@@ -148,6 +149,12 @@ pub struct Ledger {
     /// go.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_by: BTreeMap<String, BTreeMap<String, String>>,
+    /// The hash of this machine's copy of each file a worker given the
+    /// quest holds cut to nothing, by machine and key
+    /// ([`Self::read_by`]): what its next write there replaces.
+    /// Dropped with the worker once it is let go.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cut_by: BTreeMap<String, BTreeMap<String, String>>,
     /// The hashes of this machine's copies of each file it sent each
     /// worker given the quest, by machine and key, oldest first, since
     /// the one that worker last said it held: at most [`SENT_KEPT`] a
@@ -735,59 +742,6 @@ impl Ledger {
                 .filter(|ours| ours.hash.is_some() && ours.hash == state.hash);
             behind || read.get(key) != ours.map(Entry::state).as_ref()
         })
-    }
-
-    /// Enters what `worker`, given the quest to read, said it holds of
-    /// `files`, answering whether that changed what the ledger holds of
-    /// it. Only a file it holds as this machine holds it, by its content's
-    /// hash, is kept, and kept as this machine's own state: the worker
-    /// names nothing this machine doesn't hold, and chooses nothing of
-    /// what is written. Any other file it names is dropped, so what is
-    /// kept of a worker is bounded by what this machine holds, while the
-    /// worker itself is kept holding what is left, even nothing.
-    pub fn read_by(&mut self, worker: &str, files: BTreeMap<String, State>) -> bool {
-        let before = self.read.get(worker).cloned();
-        let mut behind = false;
-        let read = self.read.entry(worker.to_owned()).or_default();
-        for (key, state) in files {
-            // A copy sent it before the one it names is behind what it
-            // holds now, so one it names after is its own writing.
-            let sent = self
-                .sent
-                .get_mut(worker)
-                .and_then(|sent| sent.get_mut(&key));
-            let held = sent.as_ref().and_then(|sent| {
-                let named = |hash: &String| Some(hash) == state.hash.as_ref();
-                sent.iter().position(named)
-            });
-            if let (Some(sent), Some(held @ 1..)) = (sent, held) {
-                sent.drain(..held);
-                behind = true;
-            }
-            match self.files.get(&key) {
-                Some(ours) if ours.hash.is_some() && ours.hash == state.hash => {
-                    if let Some(hash) = &ours.hash {
-                        self.held_by
-                            .entry(worker.to_owned())
-                            .or_default()
-                            .insert(key.clone(), hash.clone());
-                    }
-                    read.insert(key, ours.state());
-                }
-                _ => {
-                    read.remove(&key);
-                }
-            }
-        }
-        behind || self.read.get(worker) != before.as_ref()
-    }
-
-    /// The hash of this machine's copy of file `key` that `worker` last
-    /// said it held ([`Self::read_by`]), which is what a write it sends
-    /// next was built on: none where it never held one of this machine's.
-    #[must_use]
-    pub fn built_on(&self, worker: &str, key: &str) -> Option<&str> {
-        self.held_by.get(worker)?.get(key).map(String::as_str)
     }
 
     /// Keeps that `worker` is sent this machine's copy of file `key` as
@@ -1968,6 +1922,7 @@ pub fn is_quest(id: &str) -> bool {
 mod tests {
     use super::*;
 
+    mod cut_by;
     pub(super) mod kept_apart;
 
     fn quest(dir: &Path) -> Quest {

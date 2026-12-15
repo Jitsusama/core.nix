@@ -1007,6 +1007,11 @@ of 120 Hz, and a trot of 60 past that, a pixel on every frame. So she's in twice
 places a second as she was at her trot and two and a half times as many at her amble, each
 held as long as the last. Her yarn, her butterfly and the puppy step by the same pixels.
 
+Walking into a leap she takes in her stride, she took the last steps of a stop she wasn't
+making: a drawing skipped, and two shown for a frame or two each, just before she left the
+ground. She strides to the edge now as she has all along, each drawing in its turn, and
+none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
+
 - Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
   her other feet on it"
 - Held by `margin-cat-pets.qml`: "and to scratch it's a hind leg that leaves it, both her
@@ -1047,10 +1052,12 @@ held as long as the last. Her yarn, her butterfly and the puppy step by the same
   says them"
 - Held by `margin-cat-puppy.qml`: "and by the cat's own pixels, half a cell, where her screen
   says them"
+- Held by `margin-cat.qml`: "into a leap in her stride she skips no drawing and shows none
+  under 33 ms"
 - Owed since 2026-12-15: "a good amount of frames and consistent animation speeds,
   particularly when traveling over distances": a case of the view's wiring, that her
-  screen says her drawing's pixel to each way and play; no stride cut short at a walk's
-  end; and his own eye on his own screen, which no case stands in for.
+  screen says her drawing's pixel to each way and play; and his own eye on his own
+  screen, which no case stands in for.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

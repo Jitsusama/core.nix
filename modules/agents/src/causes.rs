@@ -31,26 +31,43 @@ fn since(spoken: &Spoken, at_ms: i64) -> Value {
 }
 
 /// Why cadence's headline of a place, as last `told`, is no count to
-/// say: not answering where no watch of it stands, and not read yet
-/// where cadence answers and says the place unread, or its reading ran
-/// out, which is one state to him: it is being read. Cadence's own
-/// `why` rides on the same fact, and the second a reading stood until
-/// is said beside it once that has passed.
+/// say: not answering where no watch of it stands; cadence's own
+/// phrase where it read the place and that reading still stands, which
+/// is then one short of a source of his; and not read yet where
+/// cadence says the place unread, or its reading ran out, which is one
+/// state to him: it is being read. Cadence's own `why` rides on that
+/// fact, and the second a reading stood until is said beside it once
+/// that second has passed: its own span's, or `lapsed`, the one the
+/// follower found run out and told again with no span
+/// (`Measured::lapsed`). Cadence's words are another program's, each
+/// held to one line as any from outside is.
 #[must_use]
-pub fn cadence(spoken: &Spoken, told: Option<&Headline>, now_ms: i64) -> Vec<Value> {
+pub fn cadence(
+    spoken: &Spoken,
+    told: Option<&Headline>,
+    lapsed: Option<u64>,
+    now_ms: i64,
+) -> Vec<Value> {
     let Some(told) = told else {
         let silent = spoken.word("agents:health:cadence/silent");
         return vec![fact(spoken, CADENCE, &silent)];
     };
-    let why = told.head["why"].as_str().unwrap_or_default().to_owned();
-    let said = Spoken::dotted(&[spoken.word(UNREAD), why]);
+    let own = |part: &str| crate::drawer::one_line(told.head[part].as_str().unwrap_or_default());
+    let read = told.head["unread"] != true && told.of_now(now_ms).is_some();
+    let phrase = Some(own("said")).filter(|phrase| read && !phrase.is_empty());
+    let said = phrase.unwrap_or_else(|| Spoken::dotted(&[spoken.word(UNREAD), own("why")]));
     let mut facts = vec![fact(spoken, CADENCE, &said)];
     let until = match told.stands {
-        Stands::Span { until, .. } => i64::try_from(until).ok(),
-        Stands::Watched | Stands::Never => None,
+        Stands::Span { until, .. } => Some(until),
+        Stands::Never => lapsed,
+        Stands::Watched => None,
     };
-    let until = until.and_then(|until| until.checked_mul(1000));
-    if let Some(until) = until.filter(|until| *until < now_ms) {
+    // A reading stands through its last second, so that has passed
+    // only once the clock reads a later one.
+    let now = u64::try_from(now_ms / 1000).ok();
+    let passed = until.filter(|until| now.is_some_and(|now| now > *until));
+    let passed = passed.and_then(|until| i64::try_from(until).ok()?.checked_mul(1000));
+    if let Some(until) = passed {
         facts.push(since(spoken, until));
     }
     facts
@@ -90,8 +107,9 @@ mod tests {
     fn cadence_says_not_answering_or_not_read_yet_with_its_own_why_and_since_when() {
         let spoken = spoken();
         let told = |head: Value, stands: Stands| Headline { head, stands };
-        let said = |told: Option<Headline>| cadence(&spoken, told.as_ref(), NOW);
-        let before = u64::try_from(NOW / 1000).unwrap_or_default() - 90;
+        let said = |told: Option<Headline>| cadence(&spoken, told.as_ref(), None, NOW);
+        let now = u64::try_from(NOW / 1000).unwrap_or_default();
+        let before = now - 90;
         assert_eq!(
             [
                 said(None),
@@ -128,6 +146,58 @@ mod tests {
             "no watch standing is not answering; an unread place is not read yet, with \
              cadence's own why; a reading that ran out says the second it stood until, \
              and one that still stands says no time"
+        );
+    }
+
+    #[test]
+    fn cadence_says_its_own_phrase_of_a_reading_that_stands_and_since_when_one_lapsed() {
+        let spoken = spoken();
+        let told = |head: Value, stands: Stands| Headline { head, stands };
+        let now = u64::try_from(NOW / 1000).unwrap_or_default();
+        let short = json!({"unread": false, "out": 0, "read": 4, "of": 5,
+            "said": "4 of 5 read,\n none out"});
+        let lasting = Stands::Span {
+            made: now - 60,
+            until: now,
+        };
+        let unread = json!({"unread": true, "why": "failed\u{202e} twice", "said": "no data"});
+        let spent = json!({"unread": false, "out": 2, "said": "2 out of spec"});
+        assert_eq!(
+            [
+                cadence(
+                    &spoken,
+                    Some(&told(short.clone(), Stands::Watched)),
+                    None,
+                    NOW
+                ),
+                cadence(&spoken, Some(&told(short, lasting)), None, NOW),
+                cadence(
+                    &spoken,
+                    Some(&told(unread, Stands::Watched)),
+                    Some(now),
+                    NOW
+                ),
+                cadence(
+                    &spoken,
+                    Some(&told(spent, Stands::Never)),
+                    Some(now - 90),
+                    NOW
+                ),
+            ],
+            [
+                vec![json!({"name": "Cadence", "said": "4 of 5 read, none out"})],
+                vec![json!({"name": "Cadence", "said": "4 of 5 read, none out"})],
+                vec![json!({"name": "Cadence", "said": "not read yet \u{b7} failed twice"})],
+                vec![
+                    json!({"name": "Cadence", "said": "not read yet"}),
+                    json!({"name": "Since", "as": "moment", "at": NOW / 1000 * 1000 - 90_000}),
+                ],
+            ],
+            "a place cadence read whose reading stands, in its last second too, says \
+             cadence's own phrase on one line and no time; one it says unread is not \
+             read yet whatever its phrase, its why held to a line; \
+             and a reading the follower told again with no span says the second it \
+             last stood until, where one a watch vouches for says none"
         );
     }
 

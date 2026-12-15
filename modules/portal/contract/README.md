@@ -39,6 +39,10 @@ account's alone (0700) and so is the socket (0600). What lay at the name,
 left by a process of that number that was killed, is taken away before it
 is made, and the socket goes as the window ends by itself.
 
+No caller is heard until the window takes shows: one that comes sooner
+waits, and is answered as any other is. As a window ends it holds no
+record, and each watch of it is told its key is gone.
+
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
 of a window plainly open: a caller that reads one at `portal/open/PID`
@@ -160,13 +164,14 @@ through the login's service manager.
 A show the window refuses for who asked it is said in the window's
 journal, with the process that asked, the cell it named and why. Each
 reason is said once a minute at most, and the next line of it ends with
-how many like it went unsaid since the last. Its field `PORTAL_ASKED`
-holds the address, and is empty where the ask named no cell as a cell is
-named. A window whose own process carries one of those names says so in
-its journal once, as its socket is first served: if he began that
-window, his login's environment holds a session's names, and every show
-asked from that login is refused, his own press too, until a window is
-begun from a login without them.
+how many like it went unsaid since the last. A caller the window hangs
+up on, and a show refused `busy`, are each said there at that pace too.
+Its field `PORTAL_ASKED` holds the address, and is empty where the ask
+named no cell as a cell is named. A window whose own process carries one
+of those names says so in its journal once, as its socket is first
+served: if he began that window, his login's environment holds a
+session's names, and every show asked from that login is refused, his
+own press too, until a window is begun from a login without them.
 
 ## The One Address
 

@@ -186,8 +186,8 @@ impl Ledger {
 
     /// Lets go of `machines`, which the realm has let go of for good, as
     /// sharing the quest or reading it, with the copies each was sent
-    /// ([`Ledger::sent`]) and those each said it held
-    /// ([`Ledger::held_by`]), so a machine that takes a name let go
+    /// ([`Ledger::sent`]) and those each said it held or cut
+    /// ([`Ledger::held_by`], [`Ledger::cut_by`]), so one taking a name let go
     /// starts with none of them, then forgets each file deleted that
     /// every machine left holds deleted. The bytes each wrote
     /// ([`Ledger::written`]) stay, as the files do: they say a README
@@ -204,6 +204,7 @@ impl Ledger {
         self.sent.retain(|machine, _| !machines.contains(machine));
         self.held_by
             .retain(|machine, _| !machines.contains(machine));
+        self.cut_by.retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));
         let deleted: Vec<String> = self

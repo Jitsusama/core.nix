@@ -245,7 +245,8 @@ impl<'s, 'a> Page<'s, 'a> {
     fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
         let said = self.rent().into_iter().flat_map(|rent| {
-            let rate = rent.an_hour(spoken).map(|rate| kept(rate, 3));
+            let rate = rent.an_hour(spoken, survey::reached(self.machine));
+            let rate = rate.map(|rate| kept(rate, 3));
             let today = rent::about(rent.today)
                 .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
             rate.into_iter().chain(today)
@@ -272,6 +273,7 @@ impl<'s, 'a> Page<'s, 'a> {
             return Vec::new();
         };
         let spoken = self.spoken;
+        let reached = survey::reached(self.machine);
         let name = |id: &str| spoken.name(&format!("agents:spend:{id}"));
         let figure = |id: &str, value: Option<String>| {
             let value = value?;
@@ -284,11 +286,12 @@ impl<'s, 'a> Page<'s, 'a> {
                 .under(&ready::key(&self.place, "spend"))
         });
         let figures = [
-            figure("rent", rent.an_hour(spoken)),
-            // Why its rate wears a plus, where spend-watch marks it.
+            figure("rent", rent.an_hour(spoken, reached)),
+            // Why its rate wears a plus, where spend-watch marks it and
+            // the rate is said: one withheld wears none to explain.
             figure(
                 "rent-note",
-                rent.unpriced
+                (rent.unpriced && (rent.running || !reached))
                     .then(|| spoken.word("agents:spend:rent/short")),
             ),
             figure("rent-today", rent::about(rent.today)),
