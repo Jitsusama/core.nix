@@ -1,6 +1,6 @@
 //! A TV's apps as net finds, orders and says them, with no TV reached.
 //! Long because those three share one made-up TV and its helpers, which
-//! screen_tests.rs borrows too; how a look spends its asks is there.
+//! `screen_tests.rs` borrows too; how a look spends its asks is there.
 
 use std::collections::HashSet;
 use std::io;
@@ -357,6 +357,8 @@ fn the_app_on_screen_at_the_last_look_is_asked_first_though_it_wasnt_running() {
     let last = Screen {
         showing: Some(app("c", "C", false, true)),
         installed: Some(its_apps()),
+        // Each answered as an app, so no ask is held to make again.
+        has: its_apps(),
         owned: true,
         ..Screen::default()
     };
