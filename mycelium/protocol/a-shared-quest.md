@@ -638,7 +638,25 @@ the command then wrote would go into a file no name reaches. So the
 worker's file stays as its own writer left it, empty for as long as
 nothing there writes it, and what is written into it next crosses as
 any write does: taken where it was built on this machine's copy, put
-beside where this machine's changed meanwhile. On
+beside where this machine's changed meanwhile.
+Which file a worker holds cut so is kept in the quest's ledger as
+`cut_by`, by worker and file, with the hash of this machine's copy it
+was cut from: entered as the worker says it holds the file empty where
+it last held that very copy, gone as it says the file under any other
+hash, and dropped with the worker once it is let go. What the worker
+writes into such a file is taken as built on that copy, which is what
+a command's output is; but what a session wrote into a file a fault
+left empty may lack all the copy held. So this machine's copy is kept
+first: copied to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/record/`
+at its path, as a file cut to nothing at another machine's word is,
+held to the same size, in no quest's record and crossing to no
+machine. Where it can't be kept nothing is written, and the copy is
+taken away again where the write fails. The node's log says where the
+copy lies at each such taking, and the quest's sessions are told once
+a link a file, in words that say a session on this machine can read
+it. A write into a file the worker never held cut keeps nothing, as
+any change does. On
 10 December 2026 a worker machine held copies cut to nothing there after it had
 said it held this machine's: once it was given the quest to write 58
 of them were taken, four more of its copies went beside, and each
