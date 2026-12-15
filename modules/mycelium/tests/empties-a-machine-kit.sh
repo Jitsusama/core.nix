@@ -1,0 +1,130 @@
+# shellcheck shell=bash
+# What each file of cases for empties/a-machine.sh stands on, which
+# sources this as its first step: a folder of its own for the run, a
+# stand-in mycelium and a stand-in sleep put first on the path, the
+# lists a case lays for them, and the words a case holds the program
+# to. It is sourced with the program and then the stand-in mycelium
+# (a-node-an-emptying-asks.sh, which says what marks a case lays for
+# it). Sleep is a stand-in so a wait takes no time and is counted, and
+# a case may say what happens during one (`on-sleep`, a script run
+# once).
+set -euo pipefail
+
+empties=$1
+node=$2
+WORK=$(mktemp -d)
+export WORK
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/bin"
+export PATH="$WORK/bin:$PATH"
+
+fail() {
+	echo "empties-a-machine: $*" >&2
+	if [[ -f "$WORK/out" ]]; then
+		sed 's/^/  said: /' "$WORK/out" >&2
+	fi
+	if [[ -f "$WORK/calls" ]]; then
+		sed 's/^/  asked: /' "$WORK/calls" >&2
+	fi
+	exit 1
+}
+
+printf '#!%s\n' "$BASH" >"$WORK/bin/sleep"
+cat >>"$WORK/bin/sleep" <<'EOF'
+echo "$*" >>"$WORK/sleeps"
+if [[ -e "$WORK/on-sleep" ]]; then
+	mv "$WORK/on-sleep" "$WORK/on-sleep.ran"
+	bash "$WORK/on-sleep.ran"
+fi
+EOF
+printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
+cat "$node" >>"$WORK/bin/mycelium"
+chmod +x "$WORK/bin/sleep" "$WORK/bin/mycelium"
+
+# A session as the node lists one: its id and address from NAME, on
+# MACHINE under QUEST (`-` for none), idle, no terminal joined, driven
+# by nobody, and whatever MORE lays over that.
+session() {
+	local quest=null
+	if [[ "$3" != - ]]; then
+		quest="\"$3\""
+	fi
+	jq -nc --arg name "$1" --arg machine "$2" --argjson quest "$quest" \
+		--argjson more "${4:-{\}}" '
+		{id: "id-\($name)", address: $name, machine: $machine, quest: $quest,
+			state: "idle", window: null, presence: {busy: false, driven: false}} * $more'
+}
+
+# The list of sessions holds these, each as `session` made it.
+listing() {
+	printf '%s\n' "$@" | jq -sc '{Ok: {Sessions: .}}' >"$WORK/sessions"
+}
+
+# A machine as the node lists one, ready, saying `arrives_fenced`,
+# lacking nothing, and whatever MORE lays over that.
+machine() {
+	jq -nc --arg name "$1" --argjson more "${2:-{\}}" '
+		{name: $name, state: "ready", room: {lacks: [], over: [], saturated: false},
+			declared: {arrives_fenced: true}} * $more'
+}
+
+# The list of machines holds these.
+made() {
+	printf '%s\n' "$@" | jq -sc '{Ok: {Machines: .}}' >"$WORK/machines"
+}
+
+# A case starts from two fit machines, no marks and nothing asked.
+fresh() {
+	find "$WORK" -mindepth 1 -maxdepth 1 ! -name bin -exec rm -rf {} +
+	: >"$WORK/sleeps"
+	kestrel=$(machine kestrel)
+	osprey=$(machine osprey)
+	made "$kestrel" "$osprey"
+}
+
+# Runs the program from kestrel onto osprey with WORDS, keeping what
+# it said and how it ended.
+run() {
+	ended=0
+	bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
+		--arrivals "$WORK/arrivals" "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
+}
+
+ends() {
+	((ended == $1)) || fail "$2: it ended $ended, not $1"
+}
+
+says() {
+	grep -qF -- "$1" "$WORK/out" || fail "$2: it never said «$1»"
+}
+
+# A line it said ends with these words, so nothing follows them.
+closes() {
+	awk -v words="$1" '
+		length($0) >= length(words) &&
+			substr($0, length($0) - length(words) + 1) == words { found = 1 }
+		END { exit !found }' "$WORK/out" || fail "$2: no line it said ends «$1»"
+}
+
+# What LAYS over the session of an address in the list, as a filter.
+later() {
+	printf '.Ok.Sessions |= map(if .address == "%s" then . * %s else . end)\n' "$1" "$2"
+}
+
+asked() {
+	grep -qxF -- "$1" "$WORK/calls" || fail "$2: it never asked «$1»"
+}
+
+# No share and no carry was asked.
+asked_nothing() {
+	if grep -qE '(^| )(share|carry) ' "$WORK/calls" 2>/dev/null; then
+		fail "$1: a share or a carry was asked"
+	fi
+}
+
+# The shares and carries asked were these, in this order.
+ordered() {
+	local got
+	got=$(grep -oE '(share|carry) [^ ]+' "$WORK/calls" | tr '\n' ' ') || got=""
+	[[ "$got" == "$1 " ]] || fail "$2: it asked ${got:-nothing }and not $1"
+}

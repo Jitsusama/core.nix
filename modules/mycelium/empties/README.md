@@ -13,8 +13,10 @@ path.
 | `checks.nix`   | the check that runs the program's cases                   |
 | `package.nix`  | the program built as a command, with what it runs         |
 
-`../tests/empties-a-machine.sh` holds the program to its cases with a
-stand-in `mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+`../tests/empties-a-machine.sh` holds the program to how a session is
+moved and `../tests/empties-a-machine-asks.sh` to whom it asks and where it
+lands them, both on `../tests/empties-a-machine-kit.sh` with a stand-in
+`mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
 No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
 
@@ -34,12 +36,14 @@ that can't be read, or that it answers with no list in it, ends the run at
 
 ## What It Never Does
 
-- **It forces nothing.** A session in a turn, one that has a command out,
-  one a terminal is joined to, one the person spoke to inside a day, one
-  whose presence the list doesn't hold, one with no quest and one whose
-  quest has a second session, on the machine or on another, is passed over
-  with a line saying why. A lease a session holds is in no list: its carry
-  is refused by the session itself, and nothing moves.
+- **It forces nothing.** A session in a turn, one that has a command out
+  its harness doesn't say it lays again where the session arrives (an entry
+  of `presence.waits` with no `laidAgain: true`), one a terminal is joined
+  to, one the person spoke to inside a day, one whose presence the list
+  doesn't hold, one with no quest and one whose quest has a second session,
+  on the machine or on another, is passed over with a line saying why. A
+  lease a session holds is in no list: its carry is refused by the session
+  itself, and nothing moves.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down

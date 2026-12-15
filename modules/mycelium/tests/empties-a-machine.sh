@@ -3,140 +3,22 @@
 # session is carried only once its quest is given to the landing
 # machine, the next is asked only once the one before is read on the
 # landing machine alone and its arrival's file says it came whole, a
-# carry not read back so stops the run at 1 with nothing more asked, a
-# session at work or one the person is at is passed over with its
-# reason and never asked, each is judged again from a list read just
-# before its asking, a machine that isn't fit is refused at 77 before
-# anything is asked, and no run asks a session a third time inside an
-# hour.
+# carry not read back so stops the run at 1 with nothing more asked,
+# each is judged again from a list read just before its asking, and no
+# run asks a session a third time inside an hour. Whom it asks and
+# where it lands them is held in empties-a-machine-asks.sh.
 #
-# Usage: tests/empties-a-machine.sh EMPTIES [NODE]
+# Usage: tests/empties-a-machine.sh EMPTIES [NODE [KIT]]
 #
-# The mycelium here is a stand-in, first on the path: NODE, or else
-# a-node-an-emptying-asks.sh beside this, which says what marks a case
-# lays for it. So is sleep, so a wait takes no time and is counted,
-# and a case may say what happens during one (`on-sleep`, a script run
-# once).
+# NODE is the stand-in mycelium, a-node-an-emptying-asks.sh beside this
+# unless said, and KIT what the cases stand on, empties-a-machine-kit.sh
+# beside this unless said.
 set -euo pipefail
 
-empties=$1
-node=${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}
-WORK=$(mktemp -d)
-export WORK
-trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/bin"
-export PATH="$WORK/bin:$PATH"
-
-fail() {
-	echo "empties-a-machine: $*" >&2
-	if [[ -f "$WORK/out" ]]; then
-		sed 's/^/  said: /' "$WORK/out" >&2
-	fi
-	if [[ -f "$WORK/calls" ]]; then
-		sed 's/^/  asked: /' "$WORK/calls" >&2
-	fi
-	exit 1
-}
-
-printf '#!%s\n' "$BASH" >"$WORK/bin/sleep"
-cat >>"$WORK/bin/sleep" <<'EOF'
-echo "$*" >>"$WORK/sleeps"
-if [[ -e "$WORK/on-sleep" ]]; then
-	mv "$WORK/on-sleep" "$WORK/on-sleep.ran"
-	bash "$WORK/on-sleep.ran"
-fi
-EOF
-printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
-cat "$node" >>"$WORK/bin/mycelium"
-chmod +x "$WORK/bin/sleep" "$WORK/bin/mycelium"
-
-# A session as the node lists one: its id and address from NAME, on
-# MACHINE under QUEST (`-` for none), idle, no terminal joined, driven
-# by nobody, and whatever MORE lays over that.
-session() {
-	local quest=null
-	if [[ "$3" != - ]]; then
-		quest="\"$3\""
-	fi
-	jq -nc --arg name "$1" --arg machine "$2" --argjson quest "$quest" \
-		--argjson more "${4:-{\}}" '
-		{id: "id-\($name)", address: $name, machine: $machine, quest: $quest,
-			state: "idle", window: null, presence: {busy: false, driven: false}} * $more'
-}
-
-# The list of sessions holds these, each as `session` made it.
-listing() {
-	printf '%s\n' "$@" | jq -sc '{Ok: {Sessions: .}}' >"$WORK/sessions"
-}
-
-# A machine as the node lists one, ready, saying `arrives_fenced`,
-# lacking nothing, and whatever MORE lays over that.
-machine() {
-	jq -nc --arg name "$1" --argjson more "${2:-{\}}" '
-		{name: $name, state: "ready", room: {lacks: [], over: [], saturated: false},
-			declared: {arrives_fenced: true}} * $more'
-}
-
-# The list of machines holds these.
-made() {
-	printf '%s\n' "$@" | jq -sc '{Ok: {Machines: .}}' >"$WORK/machines"
-}
-
-# A case starts from two fit machines, no marks and nothing asked.
-fresh() {
-	find "$WORK" -mindepth 1 -maxdepth 1 ! -name bin -exec rm -rf {} +
-	: >"$WORK/sleeps"
-	kestrel=$(machine kestrel)
-	osprey=$(machine osprey)
-	made "$kestrel" "$osprey"
-}
-
-# Runs the program from kestrel onto osprey with WORDS, keeping what
-# it said and how it ended.
-run() {
-	ended=0
-	bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
-		--arrivals "$WORK/arrivals" "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
-}
-
-ends() {
-	((ended == $1)) || fail "$2: it ended $ended, not $1"
-}
-
-says() {
-	grep -qF -- "$1" "$WORK/out" || fail "$2: it never said «$1»"
-}
-
-# A line it said ends with these words, so nothing follows them.
-closes() {
-	awk -v words="$1" '
-		length($0) >= length(words) &&
-			substr($0, length($0) - length(words) + 1) == words { found = 1 }
-		END { exit !found }' "$WORK/out" || fail "$2: no line it said ends «$1»"
-}
-
-# What LAYS over the session of an address in the list, as a filter.
-later() {
-	printf '.Ok.Sessions |= map(if .address == "%s" then . * %s else . end)\n' "$1" "$2"
-}
-
-asked() {
-	grep -qxF -- "$1" "$WORK/calls" || fail "$2: it never asked «$1»"
-}
-
-# No share and no carry was asked.
-asked_nothing() {
-	if grep -qE '(^| )(share|carry) ' "$WORK/calls" 2>/dev/null; then
-		fail "$1: a share or a carry was asked"
-	fi
-}
-
-# The shares and carries asked were these, in this order.
-ordered() {
-	local got
-	got=$(grep -oE '(share|carry) [^ ]+' "$WORK/calls" | tr '\n' ' ') || got=""
-	[[ "$got" == "$1 " ]] || fail "$2: it asked ${got:-nothing }and not $1"
-}
+# The kit may be handed in by its store path; shellcheck reads it from here.
+# shellcheck source=SCRIPTDIR/empties-a-machine-kit.sh
+. "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
+	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
 gives="--to osprey --for-a-session --wait --within 120"
 carries="--to osprey --why emptying a machine"
@@ -262,70 +144,6 @@ ends 0 "a dry run"
 says "would give Q-ONE to osprey, then carry skiff there" "a dry run"
 asked_nothing "a dry run"
 [[ ! -e "$WORK/state/asked.tsv" ]] || fail "a dry run: it kept an asking"
-
-# Each session at work, or that the person is at, is passed over with
-# its reason, and nothing is asked of it.
-lately=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.123Z)
-beside=$(session tern kestrel Q-ONE)
-elsewhere=$(session tern heron Q-ONE)
-# CASE and REASON, then what is laid over skiff, its quest where not
-# Q-ONE, and any session listed with it.
-passed_over() {
-	local it
-	fresh
-	it=$(session skiff kestrel "${4:-Q-ONE}" "$3")
-	listing "$it" "${@:5}"
-	run --only skiff
-	ends 0 "$1"
-	says "passes over skiff: $2" "$1"
-	says "left: skiff" "$1"
-	asked_nothing "$1"
-}
-passed_over "in a turn" "it is in a turn" '{"state":"busy"}'
-passed_over "busy by its presence" "it is in a turn" '{"presence":{"busy":true}}'
-passed_over "a terminal joined" "a terminal is joined to it" '{"window":"w1"}'
-passed_over "spoken to lately" "the person spoke to it inside a day" \
-	"{\"presence\":{\"spoken_at\":\"$lately\"}}"
-passed_over "a command out" "it has a command out: a long build" \
-	'{"presence":{"waits":[{"label":"a long build"}]}}'
-passed_over "no presence listed" \
-	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
-passed_over "spoken to at no time that reads" \
-	"when the person spoke to it can't be read" '{"presence":{"spoken_at":"lately"}}'
-# What a session says of its own command reaches no terminal as it is.
-passed_over "a command out whose words hold an escape" "it has a command out: a [31mbuild" \
-	'{"presence":{"waits":[{"label":"a\u001b[31mbuild\u0007"}]}}'
-if grep -q $'[\x1b\x07]' "$WORK/out"; then
-	fail "a command out whose words hold an escape: the escape is said as it came"
-fi
-passed_over "no quest" "it has no quest" '{}' -
-passed_over "a second of its quest beside it" \
-	"its quest has another session on this machine" '{}' Q-ONE "$beside"
-passed_over "a second of its quest elsewhere" \
-	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
-
-# One spoken to more than a day ago and, with --with-waits, one with a
-# command out are asked. So is one whose harness says what it leases:
-# that is its word that each command it has out holds a lease, so the
-# commands it lists are all it is at, and no lease held.
-fresh
-free=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$long_ago\"}}")
-listing "$free"
-run --all
-ends 0 "spoken to long ago"
-says "moved skiff to osprey" "spoken to long ago"
-fresh
-leasing=$(session skiff kestrel Q-ONE '{"presence":{"leases":{"background":true}}}')
-listing "$leasing"
-run --all
-ends 0 "a harness that says what it leases"
-says "moved skiff to osprey" "a harness that says what it leases"
-fresh
-waiting=$(session skiff kestrel Q-ONE '{"presence":{"waits":[{"label":"a long build"}]}}')
-listing "$waiting"
-run --all --with-waits
-ends 0 "with waits asked for"
-says "moved skiff to osprey" "with waits asked for"
 
 # A carry never read back on the landing machine stops the run at 1:
 # the list is read once each five seconds for as long as was said, and
@@ -643,80 +461,6 @@ printf '%s\tid-skiff\tskiff\tosprey\n' "$old" "$old" >"$WORK/state/asked.tsv"
 run --all
 ends 0 "asked twice two hours ago"
 says "moved skiff to osprey" "asked twice two hours ago"
-
-# A machine that isn't fit is refused at 77 before anything is asked:
-# the one left not ready or older than this carry, the landing one not
-# listed, not ready, older, carrying a taint whose effect is `never`,
-# lacking something, over or saturated.
-# CASE and what it says, then which machine is other than fit and what
-# is laid over it, or `gone` where it isn't listed.
-unfit() {
-	local other
-	fresh
-	if [[ "$3" == kestrel && "$4" == gone ]]; then
-		made "$osprey"
-	elif [[ "$4" == gone ]]; then
-		made "$kestrel"
-	elif [[ "$3" == kestrel ]]; then
-		other=$(machine kestrel "$4")
-		made "$other" "$osprey"
-	else
-		other=$(machine osprey "$4")
-		made "$kestrel" "$other"
-	fi
-	listing "$one"
-	run --all
-	ends 77 "$1"
-	closes "$2" "$1"
-	asked_nothing "$1"
-}
-left_be="nothing is moved, and kestrel is left as it is:"
-takes_none="nothing is moved: osprey takes no arrival now:"
-older="it doesn't say \`arrives_fenced\`; lay a build that says it there first"
-unfit "the machine left stopping" \
-	"$left_be it is stopping, not ready; ask again once \`mycelium machines\` says it is" \
-	kestrel '{"state":"stopping"}'
-unfit "the machine left older" "$left_be $older" \
-	kestrel '{"declared":{"arrives_fenced":false}}'
-unfit "the machine left not listed" \
-	"$left_be no machine of that name is listed; \`mycelium machines\` names each" \
-	kestrel gone
-unfit "the landing machine not listed" \
-	"$takes_none no machine of that name is listed; \`mycelium machines\` names each" \
-	osprey gone
-unfit "the landing machine starting" \
-	"$takes_none it is starting, not ready; ask again once it is, or name another" \
-	osprey '{"state":"starting"}'
-unfit "the landing machine older" "$takes_none $older, or name another" \
-	osprey '{"declared":{"arrives_fenced":null}}'
-never='{"key":"stepping","effect":"never","why":"kept for trials"}'
-trial='{"key":"a trial","effect":"never","why":"lent to one"}'
-rather='{"key":"dear","effect":"prefer_not","why":"costs more"}'
-tainted="$takes_none it carries a taint whose effect is never"
-unfit "the landing machine tainted never" \
-	"$tainted (stepping); name a machine that carries none" \
-	osprey "{\"declared\":{\"taints\":[$rather,$never]}}"
-unfit "the landing machine tainted never twice" \
-	"$tainted (stepping, a trial); name a machine that carries none" \
-	osprey "{\"declared\":{\"taints\":[$never,$trial]}}"
-unfit "the landing machine lacking" \
-	"$takes_none a session there would lack a fence; name a machine that lacks nothing" \
-	osprey '{"room":{"lacks":["a fence"]}}'
-unfit "the landing machine over" \
-	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
-	osprey '{"room":{"over":["memory"]}}'
-unfit "the landing machine saturated" \
-	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
-	osprey '{"room":{"saturated":true}}'
-
-# A taint of any other effect on the landing machine refuses nothing.
-fresh
-dear=$(machine osprey "{\"declared\":{\"taints\":[$rather]}}")
-made "$kestrel" "$dear"
-listing "$one"
-run --all
-ends 0 "the landing machine tainted prefer_not"
-says "moved skiff to osprey" "the landing machine tainted prefer_not"
 
 # A list the node doesn't give, or answers with no list in it, ends the
 # run at 69 with nothing asked and its count said, whichever read of
