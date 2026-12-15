@@ -1550,9 +1550,10 @@ PanelWindow {
         if (asked === null || holding || carry !== null)
             return;
         // The puppy's visit waits while the puppy is beside her with the
-        // mail, which is whenever a letter lies, since there is one puppy
+        // mail, which is whenever a letter lies and until it has trotted
+        // out with its bag after the last, since there is one puppy
         // (MarginCatLedge.qml).
-        if (asked.kind === "puppy" && MarginSays.letters > 0) {
+        if (asked.kind === "puppy" && (MarginSays.letters > 0 || ledge.about)) {
             turnedDown(asked.kind, "on duty");
             return;
         }

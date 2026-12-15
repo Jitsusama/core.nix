@@ -1306,22 +1306,23 @@ down, takes a letter out in its jaws, lowers it, backs off and nudges it
 with its nose to her side or under the pile's outer edge ("i like the
 puppy nudging the lteters in, i don't want them looking like they will
 topple though"). Of several it lays all but the last out of the bag in
-one go, so he never waits much over eight seconds for a count. A letter
+one go, so once it's in he never waits over seven seconds for a count. A letter
 he's dealt with is gone at once and the puppy closes the pile up; with
 none left it takes its bag and trots out. When she leaves for another
 window it packs the pile into the bag, waits with the bag on until she's
 off its top, and follows by the way she went, to lay it out again where
 she sits next ("he should have like a mailbag and follow after the kitty
 when I move windows"). Every pose changes through a drawing between,
-every drawing holds whole frames, and nothing near the pile moves over
-two of her pixels from one drawing to the next ("transitions between
+every drawing holds whole frames, and nothing beside the pile moves over
+two of her pixels from one drawing to the next, nor on its way near it
+over two from one frame to the next ("transitions between
 frames are smooth. we need to this to feel insanely polished and
 joyous"); only far along a wide top does it run, so its way in is never
 over five seconds on his laptop or six across his monitor. Her plays go
 on beside the ledge (Joel, 2026-12-14: "i don't want to disable the
 animals playing"): nothing she plays with lands on a letter, and the
-puppy's visit at play waits while a letter lies, since there is one
-puppy. The margin says both as soon as they're true and the ledge waits
+puppy's visit at play waits while a letter lies and until it has
+trotted out, since there is one puppy. The margin says both as soon as they're true and the ledge waits
 on her seat, never on his typing, so a letter is brought as he types
 too. On an empty workspace, where she sits on the screen's floor, it all
 lies beside her there, the puppy coming from the screen's own edge,
@@ -3926,8 +3927,8 @@ What each studio round settled, newest first, with the reason.
   is set down as far out as lies clear of its mouth, so the nudge has
   ground to cover. A count come all at once would be half a minute of
   ceremony before he could read it, so all but the last slide out of the
-  bag together and only the last is carried and nudged: a coming stays
-  near eight seconds. The letter held out is the pile's outermost, the
+  bag together and only the last is carried and nudged: once the puppy
+  is in, a laying stays under seven seconds. The letter held out is the pile's outermost, the
   one nearest the puppy, so it never reaches over the pile, and while it
   holds one the pile closes up only once its jaws are free. Following
   her, it waits with the bag on until she's off its top, since a puppy
@@ -3935,12 +3936,19 @@ What each studio round settled, newest first, with the reason.
   she left by and comes by the end she came from, so its way reads as
   hers; where that end is over five seconds off it takes the nearer one.
   The pile lies on the side whose end is nearer for the same reason.
-  Near the pile it keeps to two pixels a drawing, the bar the page set;
-  far along a wide top that would be half a minute, so past 240 pixels it
-  goes at her chase's pace and past 480 at ten pixels a frame, which
+  Beside the pile it keeps to two pixels a drawing, the bar the page set,
+  and on its way within 240 pixels of it to two pixels a frame, its
+  trot's drawing turning every three or four frames; far along a wide
+  top that pace would be half a minute, so past 240 pixels it goes at
+  her chase's pace and past 480 at ten pixels a frame, which
   brings a window across his monitor to six seconds. Its trot's drawings
   skate at those paces, which is known wrong until it has a run. There is
-  one puppy, so its visit at play waits while a letter lies. Its idles
+  one puppy, so its visit at play waits while a letter lies and until it
+  has trotted out after the last. Where the corner's things cut her top
+  short their clear line is no end of it, so the pile lies on her other
+  side and the puppy never comes from behind that line; and on a top too
+  short for the puppy the letter somebody waits on stays on the pile,
+  since held out past the top's end he wouldn't see it. Its idles
   are a wag and pricked ears for now; more are to be drawn.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,

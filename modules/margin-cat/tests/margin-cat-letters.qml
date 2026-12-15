@@ -131,8 +131,13 @@ QtObject {
             [Letters.LIP - (pile[3] + Letters.INK.right) - 1,
                 Letters.BAG + Letters.BAG_INK.left - Letters.LIP,
                 Letters.SEAT + across(Mail.DRAWN.sits)[0] - bagEnds - 1], [2, 0, 2]);
+        const sat4 = [1, 2, 3, 4].map(count => plan(Mail.bare(), count, false).done);
         expect("so the pile grows toward the bag and nothing else shifts as the count changes",
-            [Letters.LIP, Letters.BAG, Letters.SEAT, Letters.REACH], [56, 46, 66, 94]);
+            [sat4.map(done => [done.bag, done.puppy.x]), Letters.LIP],
+            [[[46, 66], [46, 66], [46, 66], [46, 66]], 56]);
+        const sits = [Mail.DRAWN.sits, Mail.DRAWN.wags, Mail.DRAWN.perks].map(across);
+        expect("and the room a ledge needs is out to the last ink of the puppy as it sits",
+            [Math.max(...sits.map(inks => inks[1])), Letters.REACH - Letters.SEAT - 1], [27, 27]);
         const onLeft = Letters.laid(sat({ count: 4, side: -1 }));
         expect("each drawing is put by how far out it begins, on her left as far the other way",
             [Letters.put(row(4), 14), Letters.put(onLeft, 14)], [614, 554]);
@@ -168,6 +173,15 @@ QtObject {
         const tight = Letters.laid(sat({ count: 4, column: { left: 555, top: 34, width: 80 } }));
         expect("with room on neither side for all, as many as lie whole on the side with more",
             [tight.side, tight.fit, tight.ends], [-1, 2, 45]);
+        // The bag and the puppy are past that top's end, unseen: no way in
+        // or out is drawn, and nobody's letter is held out where he can't
+        // see it, so it stays on the pile.
+        const short = { slowdown: 1, ends: tight.ends, back: 35 };
+        const cramped = Posts.shows(Mail.bare(), want(2, false), short);
+        expect("on a top too short for the puppy the letters lie, and none is held out unseen",
+            [beats(cramped)[0], beats(Posts.shows(cramped.done, want(0, false), short)),
+                Letters.wants(false, { here: true, waited: true, stands: true },
+                    { held: tight, free: tight }).waited], ["unloads", ["loads"], false]);
         // Things 50 pixels across stand 8 inside the right window's edge,
         // itself a gap of 32 from the screen's: their ink from 910.
         const corner = Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 50, pixel: 1 });
@@ -175,8 +189,19 @@ QtObject {
             [corner, Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 0, pixel: 1 })],
             [{ from: 906, below: 32 }, null]);
         const near = sat({ seat: { x: 838, y: 0 }, count: 4, corner });
-        expect("short of the corner's things, the ledge lies on her other side",
-            [Letters.laid(near).side, Letters.laid(sat({ count: 4, corner })).side], [-1, 1]);
+        const under = Letters.laid(sat({ count: 4, corner }));
+        expect("short of the corner's things, or her top cut short by them, it's on her other side",
+            [Letters.laid(near).side, under.side, under.top], [-1, -1, { from: 0, to: 906 }]);
+        // Their clear line is no end of her top: he'd come out of the open
+        // gap beside them. So he goes by her top's other end, however far.
+        const kept = Letters.laid(sat({ count: 4, corner, side: 1 }));
+        const cornered = closed => drawn(Posts.shows(Mail.bare(), want(1, false, { enters: -1 }),
+            { slowdown: 1, ends: 140, back: 3000, closed }))[0].stands.puppy;
+        expect("he never comes from behind the corner's line, which is no end of her top",
+            [under.closed, kept.closed, Letters.laid(sat({ count: 4 })).closed,
+                cornered(kept.closed).x < -3000, cornered(under.closed).x > 138],
+            [{ ends: false, back: true }, { ends: true, back: false },
+                { ends: false, back: false }, true, true]);
         expect("on a window under the gap the corner takes no room from it",
             Letters.laid(Object.assign({}, near, { seat: { x: 838, y: 300 } })).side, 1);
         expect("she keeps off the corner and her ledge, the bag and the puppy's seat too",
@@ -267,8 +292,9 @@ QtObject {
             [under, several.map(showing => drawn(showing).find(on => on.beat === "sets").stands.lie
                 .slice(-1)[0] + Letters.INK.right < Letters.LIP)],
             [[[29, 27, 25, 23, 21, 19], [28, 26, 24], [29]], [true, true, true]]);
-        expect("no coming takes much over eight seconds to the puppy sat",
-            [one].concat(several).map(showing => seated(showing) < 8500), [true, true, true, true]);
+        expect("once he's in, no laying takes over seven seconds to the puppy sat",
+            [one].concat(several).map(showing => seated(showing) - showing.steps[0].ms < 7000),
+            [true, true, true, true]);
         expect("every drawing he's shown in is one the theme has",
             [].concat(...Object.values(Mail.DRAWN)).filter(pose => pose !== ""
                 && Drawings.poses[pose] === undefined), []);
@@ -318,12 +344,19 @@ QtObject {
                     if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose))
                         broken.push(`${told}: a letter moves with no nose on it or on the flap`);
                 }
+                // From the pile to his jaws or back, it's where it was.
+                const laid = now.lie.length - was.lie.length;
+                const jaws = laid === 1 ? was.held : laid === -1 ? now.held : null;
+                const lain = (laid === 1 ? now : was).lie.slice(-1)[0];
+                if (jaws && !jaws.over && (Math.abs(lain - jaws.x) > 2 || Math.abs(jaws.y) > 2))
+                    broken.push(`${told}: the letter jumps as it changes hands`);
                 was = now;
             }
             from = showing.done;
         }
         expect("every drawing holds whole frames, nothing by the pile moves over two pixels a "
-            + "drawing, and a letter moves only in his jaws, by his nose, or as it holds the flap",
+            + "drawing, nor on his way within 240 of it over two a frame, "
+            + "and a letter moves only in his jaws, by his nose, or as it holds the flap",
             broken, []);
         expect("he never backs more than eight pixels: any further he turns for",
             [furthest, Mail.BACKS], [8, 8]);
@@ -334,10 +367,14 @@ QtObject {
         expect("the theme's slowdown stretches every drawing's hold",
             Posts.shows(Mail.bare(), want(2, false), { slowdown: 2, ends: 140 }).ends,
             2 * plan(Mail.bare(), 2, false).ends);
-        const caught = Posts.frame(plan(Mail.bare(), 2, false), 500);
+        const whole = plan(Mail.bare(), 2, false);
+        const caught = Posts.frame(whole, 500);
         expect("a showing is read a frame at a time, on his way in as beside the pile",
             [caught.beat, caught.done, caught.puppy.faces, caught.puppy.x < 140, caught.lie],
             ["comes", false, -1, true, []]);
+        expect("and it ends: read at its end it's done, and stands as it was planned to",
+            [Posts.frame(whole, whole.ends - 1).done, Posts.frame(whole, whole.ends)],
+            [false, Object.assign(Mail.copied(whole.done), { beat: "", done: true })]);
     }
 
     // Somebody waits on his answer: he sits up holding that letter out,
@@ -429,13 +466,15 @@ QtObject {
         const arriving = by => {
             const comes = Posts.shows(packed, want(3, false, { enters: by }), pace);
             const first = drawn(comes)[0].stands.puppy;
-            return [beats(comes), first.faces, Math.abs(first.x) > 138, comes.done.lie,
+            return [beats(comes), first.faces, first.x, comes.done.lie,
                 comes.done.seen, comes.done.puppy.faces];
         };
+        // His first drawing is a step in from behind the end: the pile's,
+        // 140 out, or her other side's, his square whole past 300.
         expect("where she sits next he comes by the end she came from and lays out what he's seen",
             [arriving(1), arriving(-1)],
-            [[["comes", "unloads", "unpacks", "sits", "wags"], -1, true, [14, 19, 24], 0, -1],
-                [["comes", "turns", "unloads", "unpacks", "sits", "wags"], 1, true, [14, 19, 24],
+            [[["comes", "unloads", "unpacks", "sits", "wags"], -1, 139, [14, 19, 24], 0, -1],
+                [["comes", "turns", "unloads", "unpacks", "sits", "wags"], 1, -330, [14, 19, 24],
                     0, -1]]);
         const out = drawn(Posts.shows(packed, want(3, false), pace))
             .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
@@ -489,6 +528,10 @@ QtObject {
                 beats(Posts.shows(cut.done, away({}), pace))[0],
                 Posts.cut(coming, coming.ends).steps.length],
             [true, true, true, "packs", coming.steps.length]);
+        // She's off his top before his bag is on, the usual way of it.
+        expect("cut as he packs or as he lays out again, he keeps count of what he's seen laid",
+            [Posts.cut(leaves, 100).done.seen,
+                Posts.cut(Posts.shows(packed, want(3, false), pace), 100).done.seen], [3, 0]);
     }
 
     // A letter read or answered is gone at once and the pile closes up
@@ -558,8 +601,9 @@ QtObject {
             all.concat([Letters.trails(all[all.length - 1], now)]), [{ x: 388, way: 0 }]);
         expect("her way across the screen is read from where she's been, none as niri moves her",
             [trail.map(at => at.way), Letters.trails({ x: 388, way: 1 }, doing({ moving: true })),
-                Letters.trails({ x: 388, way: 1 }, doing({ place: null }))],
-            [[0, 0, 1, 1, -1], { x: 388, way: 0 }, { x: 388, way: 0 }]);
+                Letters.trails({ x: 388, way: 1 }, doing({ place: null })),
+                Letters.trails({ x: null, way: 0 }, walked[1])],
+            [[0, 0, 1, 1, -1], { x: 388, way: 0 }, { x: null, way: 0 }, { x: 392, way: 0 }]);
         const top = Letters.laid(sat({ count: 2 }));
         const walks = x => doing({ place: { x, y: 0 }, sitting: false, departing: true });
         expect("he sets off only once she's off his top: past an end, off its line, sat elsewhere",
@@ -569,6 +613,12 @@ QtObject {
                 Letters.off(top, doing({ home: { x: 700, y: 0 }, place: { x: 700, y: 0 } }), 32),
                 Letters.off(top, doing({ place: null }), 32)],
             [false, true, true, true, true, true]);
+        const went = (was, now, way) => Letters.went(was, top, now, { wide: 32, way });
+        const risen = doing({ place: { x: 700, y: -9 }, sitting: false });
+        const sitting = doing({ home: { x: 700, y: 0 }, place: { x: 700, y: 0 } });
+        expect("the end she left by is said once she's off his top and her way is known, and kept",
+            [went(null, walks(700), 1), went(null, walks(990), 1), went(null, risen, 0),
+                went(null, sitting, 0), went(-1, walks(990), 1)], [null, 1, null, 0, -1]);
         const moved = { x: 500, y: 0 };
         expect("her seat moved under her, it goes till she sits there",
             [Letters.holds(home, doing({ home: moved, sitting: false })),
@@ -577,6 +627,9 @@ QtObject {
         expect("she walks to another window: it's drawn where it lay while he packs up",
             Letters.lays(up, doing({ departing: true, sitting: false })),
             { laid: null, drawn: home, here: false });
+        expect("drawn where she sat before, the ledge keeps the column it lay on, not her new one",
+            [Letters.bears(home, home, "hers", "kept"), Letters.bears(home, moved, "hers", "kept"),
+                Letters.bears(home, null, "hers", "kept")], ["hers", "kept", "kept"]);
         expect("he's still packing as she sits, so it waits to be laid beside her",
             Letters.lays({ laid: null, drawn: home, up: true },
                 doing({ home: moved, place: moved })), { laid: moved, drawn: home, here: false });

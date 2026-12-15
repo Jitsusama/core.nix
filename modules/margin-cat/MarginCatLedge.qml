@@ -30,6 +30,7 @@ import "MarginCat.js" as MarginCat
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatTrots.js" as Trots
 import "../Pixels.js" as Pixels
 
 Item {
@@ -67,14 +68,16 @@ Item {
 
     // Where the ledge is laid, her seat as it was laid there, or null, and
     // where it's drawn, which is there until the puppy has packed up and
-    // gone, so it goes from where it lay.
+    // gone, so it goes from where it lay, on the column it lay on
+    // (Letters.bears), which is kept for as long as she sits there.
     property var laidAt: null
     property var drawnAt: null
+    property var drawnOn: null
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
-    // by, null while she's on it yet: the puppy comes in by the one end and
-    // goes out by the other, after her.
-    property var trail: ({ x: 0, way: 0 })
+    // by, null while she's on it yet (Letters.went): the puppy comes in by
+    // the one end and goes out by the other, after her.
+    property var trail: ({ x: null, way: 0 })
     property int came: 0
     property var wentBy: null
     // How the ledge stands (Mail.bare), whole for what's planned from it,
@@ -95,8 +98,12 @@ Item {
     property var showing: null
     property string wantedFor: ""
 
-    // Whether anything is on the ledge.
+    // Whether anything is on the ledge, and whether the puppy is about on
+    // it, which her screen holds its visit at play off for, since there
+    // is one puppy: it's still trotting out for some seconds after the
+    // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
+    readonly property bool about: stands.puppy !== null
     // The ledge as it lies on the side it's on, and as it would on
     // either, which it takes only with nothing on it.
     readonly property var lies: laid(side)
@@ -119,7 +126,7 @@ Item {
             seat: drawnAt,
             wide,
             pixel,
-            column,
+            column: Letters.bears(drawnAt, home, column, drawnOn),
             across,
             corner,
             count: asked,
@@ -154,9 +161,11 @@ Item {
     }
 
     // What the theme's motion gives a showing, and how far out her top
-    // ends where it's drawn, on the pile's side and on her other.
+    // ends where it's drawn, on the pile's side and on her other, and
+    // which of those is no end to go by.
     function paced(): var {
-        return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0 };
+        return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
+            closed: lies?.closed };
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -171,16 +180,19 @@ Item {
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
         if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
             // Sat at a seat that's new, she came to it from behind her.
+            // Leaving one, her way is counted from there, so a wander
+            // before it isn't taken for the way she went.
             if (lay.laid !== null)
                 came = -trail.way;
+            else
+                trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
         }
         if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
             drawnAt = lay.drawn;
-        if (lay.here || !up)
-            wentBy = null;
-        else if (wentBy === null && Letters.off(lies, now, wide))
-            wentBy = trail.way;
+        if (lay.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
+            drawnOn = column;
+        wentBy = lay.here || !up ? null : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
@@ -240,7 +252,11 @@ Item {
         id: clock
 
         onTriggered: {
-            const now = Posts.frame(ledge.showing, clock.elapsedTime * 1000);
+            // Read half a frame in, so a frame that comes a hair early
+            // or late shows the drawing it falls in: read on the frame's
+            // edge, which is each drawing's edge too, a hold of four
+            // frames would show as three on one pass and five the next.
+            const now = Posts.frame(ledge.showing, clock.elapsedTime * 1000 + Trots.TICK / 2);
             ledge.stood(now);
             if (now.done) {
                 clock.stop();

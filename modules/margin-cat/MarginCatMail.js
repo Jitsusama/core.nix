@@ -26,15 +26,16 @@ function strides(named) {
 
 // Every drawing the ledge's puppy is shown in, by what it does, as the
 // theme names it (modules/theme/animals.nix), in this one table. The
-// drawings of the bag are still being made, and until each is in the theme
-// a drawing that is stands in its place and AWAITED says so: a stand-in is
-// never one to ship, since a letter comes out of nothing where no bag is
-// drawn. Its nose goes into the bag in the drawings it crouches in, stood
-// where the bag's layer covers its muzzle (NOSES), as they read on the
-// bench of the one who draws them (2026-12-15): no drawing of its own.
+// drawings it holds a letter out in are still being made, and until each
+// is in the theme a drawing that is stands in its place and AWAITED says
+// so: a stand-in is never one to ship, since it holds the letter out in
+// the drawing it turns about through. Its nose goes into the bag in the
+// drawings it crouches in, stood where the bag's layer covers its muzzle
+// (NOSES), as they read on the bench of the one who draws them
+// (2026-12-15): no drawing of its own.
 const DRAWN = {
     trots: Puppy.TROTS,
-    posts: Puppy.TROTS,
+    posts: strides("puppyPosting"),
     carries: strides("puppyCarrying"),
     stands: "puppyStanding",
     lowers: ["puppyLoweringA", "puppyLoweringB"],
@@ -48,18 +49,14 @@ const DRAWN = {
     offers: "puppyCarryingFacing",
     offersWag: "puppyCarryingFacing",
     bagNoses: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
-    shoulders: ["puppyLoweringB", "puppyLoweringA"],
-    abouts: "puppySettling",
-    bag: ""
+    shoulders: ["puppyShoulderingA", "puppyShoulderingB"],
+    abouts: "puppyPostingAbout",
+    bag: "mailbag"
 };
 // What each stand-in above waits for, by the name its drawing will have.
 const AWAITED = {
-    posts: "puppyPostingA to DOn, the trot with the bag worn",
     offers: "puppyOffering, sat up holding the letter out",
-    offersWag: "puppyOfferingWag",
-    shoulders: "puppyShoulderingA and B, the strap in its mouth and the bag swung to its flank",
-    abouts: "puppyPostingAbout, turned three quarters about with the bag on",
-    bag: "mailbag, the bag lying on the ledge"
+    offersWag: "puppyOfferingWag"
 };
 
 // Where the puppy's drawing begins for each thing it does at a fixed
@@ -150,12 +147,13 @@ function count(stands) {
 // A script begun from how the ledge `stands`, for the gestures to add
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
 // and how far out her top `ends` on the pile's side and how far `back` on
-// her other (Letters.laid). A step is how the ledge stands for its `ms`,
+// her other, and which of those is `closed`, no end to go by
+// (Letters.laid). A step is how the ledge stands for its `ms`,
 // with the gesture's name as its `beat`; one it may stop at, the puppy at
 // rest, says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
-        back: at.back ?? 0 };
+        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false } };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.

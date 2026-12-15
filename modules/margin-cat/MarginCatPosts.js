@@ -9,7 +9,7 @@
 // at ease otherwise; it packs the pile into the bag and goes after her as
 // she leaves her seat, and lays it out again in one go where she sits
 // next, since he has seen those; and with no letter left it takes up its
-// bag and trots out the way it came. MarginCatLedge.qml plays what this
+// bag and trots out by the pile's end. MarginCatLedge.qml plays what this
 // plans. Imported as Posts.
 .pragma library
 .import "MarginCatLetters.js" as Letters
@@ -34,8 +34,10 @@ const LONGEST = 5000;
 // side, where her top ends short of the bag's place no way at all, since
 // it's past the end and unseen there already; else the end on her other
 // side, its drawing whole past it, where that way is no longer than
-// LONGEST. Facing away from her at the bag's place, it stands short of it
-// by its turn.
+// LONGEST. An end that's `closed`, the corner's clear line and no end of
+// her top (Letters.laid), it never goes by, however long the other way.
+// Facing away from her at the bag's place, it stands short of it by its
+// turn.
 function way(to, along, inward) {
     const paced = { gait: Mail.DRAWN.posts, stops: inward, slowdown: to.slow };
     const by = far => {
@@ -44,11 +46,11 @@ function way(to, along, inward) {
         return inward ? Trots.way(far, near, paced) : Trots.way(near, far, paced);
     };
     const beside = by(Math.max(to.ends, Mail.NOSES));
-    if (along >= 0) {
+    if (to.closed.back || (along >= 0 && !to.closed.ends)) {
         return beside;
     }
     const across = by(-to.back - Letters.SQUARE);
-    return Trots.lasts(across) <= LONGEST * to.slow ? across : beside;
+    return to.closed.ends || Trots.lasts(across) <= LONGEST * to.slow ? across : beside;
 }
 
 // It turns about with its bag on, where it stands: through the one
@@ -76,8 +78,9 @@ function unloads(to) {
 
 // It takes its bag up, the setting down backwards, and stands with it on,
 // where the script may stop: it sets off after her only once she's off
-// its top.
-function loads(to) {
+// its top. Stood so it has `seen` that many letters laid out, said in the
+// drawing it may stop at, since a showing cut there stands as that says.
+function loads(to, seen) {
     Mail.rises(to, "loads");
     Mail.walks(to, Mail.NOSES, "loads");
     const [lifted, swung] = Mail.DRAWN.shoulders;
@@ -85,7 +88,7 @@ function loads(to) {
         { puppy: Mail.posed(lifted, Mail.NOSES), bag: null });
     Mail.show(to, Mail.HELD.shoulders[1], "loads", { puppy: Mail.posed(swung, Mail.NOSES) });
     Mail.show(to, Mail.HELD.stands, "loads",
-        { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden") });
+        { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden"), seen });
     to.steps[to.steps.length - 1].rest = true;
 }
 
@@ -164,10 +167,9 @@ function slides(to, drawings, beat) {
 }
 
 // It packs up: the letter it held out back in the bag, the pile slid in
-// after it, and the bag taken up. It keeps count of what it packed, to
-// lay out again where she sits next.
-function packs(to) {
-    const packed = Mail.count(to.now);
+// after it, and the bag taken up. It keeps count of what it packed that
+// he has `seen` laid, to lay out again where she sits next.
+function packs(to, seen) {
     if (to.now.held !== null) {
         Mail.tucks(to);
     }
@@ -176,22 +178,22 @@ function packs(to) {
         Mail.walks(to, Mail.NOSES, "packs");
         slides(to, stows(to.now.lie), "packs");
     }
-    loads(to);
-    to.now.seen = packed;
+    loads(to, seen);
 }
 
 // It leaves a ledge it's on, as `wanted` (shows()): with nothing left for
 // him, every letter lying is gone at once, it puts the one it held out
-// back in the bag, takes the bag up and goes by the end it came by; and
+// back in the bag, takes the bag up and goes by the pile's end; and
 // as she leaves her seat it packs up, stands with its bag on until she's
 // off its top, and goes after her, by the end on the side she left by.
 function leaves(to, wanted) {
     const { now } = to;
+    const seen = wanted.laid ? 0 : Mail.count(now);
     if (wanted.laid) {
         now.lie = [];
     }
     if (now.puppy.set !== "laden") {
-        packs(to);
+        packs(to, seen);
     }
     if (wanted.laid) {
         now.seen = 0;
@@ -230,8 +232,9 @@ function tends(to, letters, waited) {
     clears(to, letters, waited);
     const more = letters - Mail.count(now);
     const singly = more > 0 && (waited || now.seen < more) ? 1 : 0;
-    unpacks(to, more - singly);
+    // Said before the drawing it may stop at, as loads() says its own.
     now.seen = 0;
+    unpacks(to, more - singly);
     if (singly > 0) {
         Mail.takes(to);
         if (!waited) {
@@ -331,10 +334,10 @@ function frame(showing, t) {
 // A `showing` cut short at the first drawing from `t` ms on that it may
 // stop at, the puppy at rest, so what's wanted next is planned from there
 // rather than once everything planned before is done; whole where it has
-// no such drawing left.
+// no such drawing left but its last.
 function cut(showing, t) {
     let ends = 0;
-    for (let at = 0; at < showing.steps.length; at += 1) {
+    for (let at = 0; at < showing.steps.length - 1; at += 1) {
         const step = showing.steps[at];
         ends += step.ms;
         if (ends > t && step.rest) {
