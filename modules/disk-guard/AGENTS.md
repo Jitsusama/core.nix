@@ -2757,16 +2757,23 @@ or launchd, and [`home.nix`][2] the account's.
   named. Held as out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
-  heartbeat's beats running that find the step out with no
-  stamp on the status between them are named as a run, with
-  how long it is and what the step is out on then, though the
-  beat before found another: a step whose folders took seconds
-  each to look up went unstamped with no line of any. A run is
-  named at its second beat and at each that doubles it, and no
-  asking so named is said to have answered, which read as the
-  run over; the stamp that ends a named run is said at the
-  heartbeat's next beat. Stamped between, the guard is at work,
-  and two beats that each met an asking are no run. Other looks
+  heartbeat's beats running that find the step out with
+  nothing ended by the step's thread between them are named as
+  a run, with how long it is and what the step is out on then,
+  though the beat before found another: a step whose folders
+  took seconds each to look up ended no step for as long,
+  with no line of any. That thread ends a step as it comes to write the
+  status, whether it writes or has no news to, and a beat of a
+  pass as its pacer makes one; the status's stamp isn't the
+  measure, since a step with no news stamps none for half a
+  minute. A run is named at its second beat and at each that
+  doubles it. An asking named only so, gone by the beat after,
+  isn't said to have answered, which read as the run over; one
+  out still at that beat is named as itself, and answers as
+  any. What ends a named run is said at the heartbeat's next
+  beat, and timed to that beat. With a step ended or a pass's
+  beat made between, the guard is at work, and two beats that
+  each met an asking are no run. Other looks
   the step's thread makes are held by nothing, among them:
   whether the disk of a folder that failed its lookup is
   mounted where it was, where a disk first watched is mounted

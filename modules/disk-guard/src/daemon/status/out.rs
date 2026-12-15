@@ -109,8 +109,8 @@ impl Out {
     /// `beats` begun at `since` says at `now`, where this asking
     /// is another than the beat before found: each asking is out
     /// by itself, and a step whose folders took seconds each to
-    /// look up was found out at every beat on another, its status
-    /// unstamped for as long with no line of any. Said of the run
+    /// look up was found out at every beat on another, no step
+    /// ended for as long and no line of any. Said of the run
     /// and not of this asking, whose answer ends nothing: said to
     /// have answered, the run read as over with the step out
     /// still.
@@ -122,8 +122,8 @@ impl Out {
         let asked = self.asking.words().2;
         Some(format!(
             "{WARNING_LEVEL}disk-guard: the heartbeat's thread found the step out at \
-             {beats} beats running, over {}, with the guard's status unstamped between \
-             them: it is out now on a {asked} {path}, for {lasted}",
+             {beats} beats running, over {}, with no step ended nor beat of a pass made \
+             between them: it is out now on a {asked} {path}, for {lasted}",
             span(now - since)
         ))
     }
@@ -174,7 +174,7 @@ impl Out {
             Asking::Place => path.starts_with(&self.path),
         };
         let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
-            asked == asking && warned >= warns && (of_it || !onto)
+            asked == asking && ((warned && !warns) || (warned == warns && (of_it || !onto)))
         };
         if self.followed.iter().any(said) {
             return None;
@@ -208,49 +208,54 @@ impl Out {
     }
 }
 
-/// The heartbeat's beats running that found the step out with no
-/// stamp on the status since the first: how many, the status's
-/// stamp as the first was made and when it was, and whether a
-/// beat has named the run. A stamp ends it, and nothing else: a
-/// step, a pass's pacer and a pass's own measure each stamp the
-/// status, so a guard at work whose askings two beats only met is
-/// no run, where one counted by the beats alone was warned of as
-/// held with its status stamped all the while; and a beat that
-/// finds the step in and then stamps nothing, the step out again
-/// before it could, ends none.
+/// The heartbeat's beats running that found the step out with
+/// nothing ended by the step's thread since the first: how many,
+/// when the first was, whether a beat has named the run, and how
+/// many things that thread has ended, with how many it had by the
+/// first beat. It ends a step as it comes to write the status,
+/// whether it writes or finds no news to, and a beat of a pass
+/// as its pacer makes one (`worked`). Either ends the run, and
+/// nothing else: a guard at work whose askings two beats only
+/// met is no run, where one counted by the beats alone was
+/// warned of as held. Nor is it counted by the status's stamp: a
+/// step with no news stamps none for half a minute, so two beats
+/// that each met an asking of a working guard had none between
+/// them; and the heartbeat's own measure stamps it in memory, so
+/// a run ended with the file unstamped. A beat that finds the
+/// step in ends none: the step is between two askings there,
+/// and has ended nothing.
 #[derive(Default)]
 pub(super) struct Run {
     beats: u32,
-    stamp: Option<u64>,
     since: f64,
     named: bool,
+    ended: u64,
+    seen: u64,
 }
 
 impl Run {
     /// Takes a beat of the heartbeat's made at `now`, which found
-    /// the step `out` or in and the status stamped `stamp`, and
-    /// answers the run where this beat is to name it
-    /// (`Out::found_running`), and what is said of a named run
-    /// that a stamp has ended. A run is named at its second beat
-    /// and at each that doubles its length after: named once, a
-    /// step that crawled for an hour left one line a minute in.
-    pub(super) fn beats(
-        &mut self,
-        out: bool,
-        stamp: Option<u64>,
-        now: f64,
-    ) -> (Option<(u32, f64)>, Option<String>) {
+    /// the step `out` or in, and answers the run where this beat
+    /// is to name it (`Out::found_running`), and what is said of
+    /// a named run that the step's thread has ended since. A run
+    /// is named at its second beat and at each that doubles its
+    /// length after: named once, a step that crawled for an hour
+    /// left one line a minute in. Its end is said as the beat
+    /// finds it, and timed to that beat: when the step's thread
+    /// ended what it did is kept nowhere.
+    pub(super) fn beats(&mut self, out: bool, now: f64) -> (Option<(u32, f64)>, Option<String>) {
         let mut ended = None;
-        if self.stamp != stamp {
+        if self.seen != self.ended {
             let lasted = span(now - self.since);
             ended = self.named.then(|| {
                 format!(
-                    "disk-guard: the guard's status is stamped again, {lasted} after the \
-                     heartbeat's thread first found the step out"
+                    "disk-guard: the heartbeat's thread finds a step ended or a beat of a \
+                     pass made again, {lasted} after it first found the step out"
                 )
             });
             *self = Run {
-                stamp,
+                ended: self.ended,
+                seen: self.ended,
                 ..Run::default()
             };
         }
@@ -268,6 +273,11 @@ impl Run {
     /// Holds the run as named, so that its end is said.
     pub(super) fn named(&mut self) {
         self.named = true;
+    }
+
+    /// Counts a step ended, or a beat of a pass made.
+    pub(super) fn worked(&mut self) {
+        self.ended = self.ended.wrapping_add(1);
     }
 }
 
@@ -441,9 +451,9 @@ mod tests {
     // has asked the silent disk, it names none beside it of that
     // kind: named, the line of the silent disk was the last no
     // longer. And once it has warned of one beside, a clock set
-    // back has it say nothing plainly of one beside: said, a plain
-    // line followed a warning, and the measure's answer a plain
-    // line.
+    // back has it say nothing plainly, of one beside or of the
+    // silent disk: said, a plain line followed a warning, and the
+    // measure's answer a plain line.
     #[test]
     fn a_step_names_none_beside_the_silent_disk_after_it_nor_plainly_after_a_warning() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
@@ -452,14 +462,14 @@ mod tests {
         let onto_first = [(silent, 100.2), (beside, 100.4)]
             .map(|(path, now)| first.followed((path, room), now).is_some());
         let mut warned = Out::asked(silent, 100.0, By::Heartbeat);
-        let set_back = [(beside, 125.0), (beside, 100.5)]
+        let set_back = [(beside, 125.0), (beside, 100.5), (silent, 100.6)]
             .map(|(path, now)| warned.followed((path, room), now).is_some());
         assert_eq!(
             (onto_first, set_back),
-            ([true, false], [true, false]),
+            ([true, false], [true, false, false]),
             "a step that asked the silent disk first named one beside it after; or one \
              that had warned of a disk beside said plainly, its clock set back, that \
-             the two met"
+             the two met, or that it measured the silent disk too"
         );
     }
 
