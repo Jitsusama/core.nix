@@ -7,6 +7,8 @@ use super::*;
 use crate::looks::whole::told::{self, Steer, Steered};
 use crate::looks::whole::{Carried, Kept, Whole};
 
+mod opened;
+
 /// What was handed to the desktop's opener since last asked.
 fn opened_for_him(opened: &Opened) -> Vec<String> {
     opened.browsed.try_iter().map(|open| open.target).collect()
