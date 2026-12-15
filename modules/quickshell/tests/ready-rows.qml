@@ -109,6 +109,23 @@ QtObject {
         Expect.same("and so does one that came inside the wait and went again inside it",
             watched(null, [[first, unread], [first + 20, side("7")], [first + 40, unread]]),
             [["", 120], ["7", 0], ["\u2026", 0]]);
+        Expect.same("a second answer begins no wait of its own: the mark stands from the first's",
+            watched(null, [[first, unread], [first + 60, unread], [first + 120, null]]),
+            [["", 120], ["", 60], ["\u2026", 0]]);
+        const again = FirstRead.unwatched();
+        FirstRead.heard(again, first);
+        FirstRead.drawn(again, "health", side("257"), first);
+        FirstRead.begun(again);
+        const later = first + 5000;
+        FirstRead.heard(again, later);
+        const kept = FirstRead.drawn(again, "health", unread, later);
+        Expect.same("a figure of the watch before isn't this watch's, whose wait runs from its"
+            + " own first answer", [kept.items, kept.wait], [side("257"), 120]);
+        FirstRead.drawn(again, "health", side("19+"), later + 10);
+        FirstRead.gone(again, "health");
+        const back = FirstRead.drawn(again, "health", unread, later + 20);
+        Expect.same("a row gone and served again inside the wait has no figure of the watch",
+            [back.items, back.wait], [[], 100]);
         const rows = FirstRead.unwatched();
         Expect.same("before its watch has answered a row is drawn as it's held, the mark too",
             FirstRead.drawn(rows, "health", unread, first).items, unread);
