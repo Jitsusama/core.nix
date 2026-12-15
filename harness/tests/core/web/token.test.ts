@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { minted } from "../../../lib/core/web/token.ts";
+
+/** A command that runs `script` in this node. */
+const node = (script: string): string[] => [process.execPath, "-e", script];
+
+describe("the token a command prints", () => {
+	it("is what it printed, with the blanks around it off", async () => {
+		const token = await minted(
+			node('process.stdout.write("  abc.DEF-123\\n")'),
+		);
+
+		expect(token).toBe("abc.DEF-123");
+	});
+
+	it("is none where the command ends other than well", async () => {
+		const token = await minted(
+			node('process.stdout.write("abc"); process.exit(3)'),
+		);
+
+		expect(token).toBeUndefined();
+	});
+
+	it("is none where it printed nothing, or two words", async () => {
+		expect(await minted(node(""))).toBeUndefined();
+		expect(
+			await minted(node('process.stdout.write("sign in first")')),
+		).toBeUndefined();
+	});
+
+	it("leaves out what the command said beside it", async () => {
+		const token = await minted(
+			node('process.stderr.write("careful\\n"); process.stdout.write("abc")'),
+		);
+
+		expect(token).toBe("abc");
+	});
+
+	it("is none where no such program is to be run, or none is named", async () => {
+		expect(await minted(["/nowhere/no-such-program"])).toBeUndefined();
+		expect(await minted([])).toBeUndefined();
+	});
+
+	it("is none where the read was stopped as it asked", async () => {
+		const stop = new AbortController();
+		const asked = minted(node("setTimeout(() => {}, 30000)"), stop.signal);
+
+		stop.abort();
+
+		expect(await asked).toBeUndefined();
+	});
+
+	it("runs the words as written, through no shell", async () => {
+		const token = await minted([
+			...node("process.stdout.write(String(process.argv.length - 1))"),
+			"a b; echo",
+			"$(id)",
+		]);
+
+		expect(token).toBe("2");
+	});
+});
