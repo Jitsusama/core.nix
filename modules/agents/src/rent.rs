@@ -262,11 +262,18 @@ pub fn about(amount: f64) -> Option<String> {
 }
 
 impl Rented<'_> {
-    /// Its rate as it is said: as a floor where spend-watch says it
-    /// leaves something out.
+    /// Its rate as it is said of a machine the node says is `reached`
+    /// or not: as a floor where spend-watch says it leaves something
+    /// out, and the unread mark where rent last saw it stopped and the
+    /// node reaches it. It has started since, and the rate listed is
+    /// its disks' alone: a rate is said only of a machine the node and
+    /// rent agree on, as Idle's sum is withheld over this one
+    /// (B3QV1X's ruling, 2026-12-15).
     #[must_use]
-    pub fn an_hour(&self, spoken: &Spoken) -> Option<String> {
-        if self.unpriced {
+    pub fn an_hour(&self, spoken: &Spoken, reached: bool) -> Option<String> {
+        if reached && !self.running {
+            Some(spoken.unread())
+        } else if self.unpriced {
             at_least(spoken, self.rate)
         } else {
             an_hour(spoken, self.rate)
