@@ -18,13 +18,18 @@ use super::{look, look_under, room_failed, two_realms};
 /// The line told of `why`, the `nth` of its path within the hour, as
 /// the journal keeps it: under a scratch folder with a long enough
 /// path a line loses its middle, as any does past the most a line
-/// keeps of one path's words, and one case here turns on how long
-/// that path is: under such a folder a case compares what is left
-/// of a line, but the one of a note amiss another way wants its
-/// two reasons within what a line keeps of its start, as they are
-/// under a scratch folder of fewer than some 250 characters. That
-/// each is said whole at a state folder of real length, and its
-/// words whole wherever the cases run, is held beside the lines
+/// keeps of one path's words, and two cases here turn on how long
+/// that path is. Under such a folder a case compares what is left
+/// of a line, but each of the two tells one path's line again in
+/// other words, and wants where the two differ within what a line
+/// keeps of its start: the one of a note whose stop's end goes
+/// nowhere, as it is under a scratch folder of fewer than some
+/// 185 characters, and the one of a note amiss another way, under
+/// one of fewer than some 240. That each is said whole at a state
+/// folder of ordinary length for a stop pressed or heard from
+/// Slack, and cut with its way out kept under a longer folder or
+/// the longer name of a stop heard from GitHub, and its words
+/// whole wherever the cases run, is held beside the lines
 /// (src/pause/carry/unseen/tests.rs).
 fn unseen(nth: usize, why: &str) -> String {
     format!(
@@ -675,7 +680,16 @@ fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_s
         let state = scratch(&format!("look-unseen-holds-{name}-realmed"));
         keep(&state, C1, &heard("slack:C1:1.000000"));
         let (mut looking, mut here) = (Looking::default(), machine());
-        look_under(&realms, &mut looking, &state, 0, &mut here);
+        let given = look_under(&realms, &mut looking, &state, 0, &mut here);
+        assert_eq!(
+            given,
+            [
+                format!("gave mac (in work) the stop {C1}"),
+                format!("gave builder (in personal) the stop {C1}")
+            ],
+            "{name}, in a realm: each of the two is given the stop where it is asked, \
+             so the note written over by hand names one of two that hold it"
+        );
         let note = state.join(format!("carried/{C1}.json"));
         let kept = r#"{"machines": [{"machine": "builder", "realm": "personal"}]}"#;
         fs::write(&note, kept).expect("a note written by hand");

@@ -74,15 +74,30 @@ feed speaks.
   folder that is empty or stale is named all the same, and the names
   are the config's, which a reader must hold against its own name for
   a session's machine. A watch on hold, and an older one, leave the
-  key out. `logsReadAt` says when the last pass began whose read of
-  the logs passed over none, as an RFC 3339 instant by the wall's
-  clock: a session begun before it, on a machine `machinesRead`
-  names, that `sessionsOver` leaves unnamed had spent nothing by
-  then. A read that passes over a log leaves the last whole read's
-  instant standing, so it can be old and a reader weighs it against
-  its own clock. A log made in the moments before a pass, in a folder
-  the walks had settled, can wait a pass. The key is left out until a
-  read has been whole, by a watch on hold and by an older watch.
+  key out. `logsReadAt` says when the last read of the logs began
+  that passed over none, as an RFC 3339 instant by the wall's clock,
+  read before the walk it stamps (`read_stamped`, `src/daemon.rs`):
+  a session begun before it on the watch's own machine, that
+  `sessionsOver` leaves unnamed, had spent nothing by then this
+  month, where `sessionsOverNames` says `month`. It vouches for no
+  session of a brought machine: a brought folder that is empty or
+  stale reads whole all the same. A read that passes over a log
+  leaves the last whole read's instant standing, so it can be old
+  and a reader weighs it against its own clock; an instant kept that
+  is later than a read's own clock, as after the clock is set back,
+  is let go by that read. A log made in a settled folder that held
+  none, which no watch follows, waits for the walk of every folder,
+  up to six hours (`SWEEP`, `src/ingest.rs`), and the instant vouches
+  for no session begun there since. A folder the walk couldn't list
+  isn't counted as passed over yet. The status says the instant
+  too, at its top as `logsReadAt`, and beside it `logsUnread`, how
+  many logs the last read passed over, left out where no read has
+  ended or the last failed whole: the status is written every pass
+  and its beats carry both, so a reader takes the instant there. The
+  collection's key stands only until its readers have moved, since
+  it has the collection written again at every whole pass, the idle
+  ones too. The key is left out, of both files, until a read has
+  been whole, by a watch on hold and by an older watch.
   `questsOver` holds the same four spans for each quest that spent
   this month, or in the last seven days, by its whole id: the sum of
   what each session spent while it had that quest loaded, a run's
@@ -421,7 +436,8 @@ feed speaks.
   under `contract/collection` hold what a hold's turn writes, whole
   but for the history's shape in its words, for a reader's cases to
   read; a case here fails when the turn writes otherwise. The
-  collection bears no stamp of its pass, since it is written only
+  collection bears no stamp of its pass but `logsReadAt`, which goes
+  from it for that, since it is written only
   when its text differs: a reader's first handle on rent gone
   stale is the status's heartbeat, which goes on for eleven minutes
   past the last pass that worked. Those are minutes awake, counted by

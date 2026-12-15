@@ -2,6 +2,7 @@
 
 What `../placement.rs` keeps apart from itself for its length:
 
+- `asked.rs`: where work asked on a worker is held to.
 - `fill.rs`: which machines work fills, and the tightest of them fit
   to fill.
 - `lends.rs`: the cores a machine lends to work, those it declares

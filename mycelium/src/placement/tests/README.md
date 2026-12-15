@@ -8,13 +8,19 @@ its length, each a module of it:
   and fewer unshown starts than a machine to fill may carry; one
   without is passed for an older kit's machine that has it, by a
   start and by cloud work alike, and is weighed as one naming no kit,
-  a refused kit last still; where none has space the start goes by
-  headroom; and a machine that is none to fill is weighed by the kits
-  of the machines with space, or as a kit unheard where it has none
-  itself.
+  a refused kit last still; where none has space, as where each is
+  past a limit of its queue's, the start goes by headroom; and a
+  machine that is none to fill is weighed by the kits of the machines
+  with space, or as a kit unheard where it has none itself.
 - `lends.rs`: a machine that declares the share of its cores it lends
   to runs while it holds sessions is ranked, for a run that names
   cores, as lending that share of them, rounded down, while a session
   runs there; one that says no share, holds no session or lends all is
   ranked as lending all; a run that needs cores is never refused for
   the cores kept, and a run sent is counted by the same rule.
+- `emptied.rs`: work asked on a cloud machine that is being emptied
+  goes to another cloud machine and to no machine of the person's
+  own; it stays on that worker where it says it tolerates the
+  emptying or the worker only would rather not, and is sent to no
+  other where the worker costs nothing or refuses by a key of its
+  own; and work that names a worker itself is held to none.
