@@ -304,6 +304,63 @@ fn a_folder_the_step_is_out_looking_up_is_named_as_a_lookup() {
     );
 }
 
+// Each look the step makes for a folder's disk is named as a
+// lookup of what it asks: the folder at its first, each
+// directory above a disk first watched in turn, and the place
+// a disk whose folder fails its lookup was mounted. Held as
+// one asking of the folder, a directory above that didn't
+// answer was said as a folder that had; and held as a measure,
+// as a disk whose room went unread.
+#[test]
+fn each_look_for_a_folders_disk_is_named_as_a_lookup_of_what_it_asks() {
+    let home = tempfile::tempdir().unwrap();
+    let scratch = home.path().join("scratch");
+    let mut guard = watching(home.path());
+    let looks = Arc::new(Mutex::new(Vec::new()));
+    let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
+    guard.lookup_with(Arc::new(move |path| {
+        let mut beaten = beaten.lock().unwrap();
+        let said = [1.0e10, 2.0e10].map(|now| beaten.asks(now, By::Heartbeat).1);
+        looked
+            .lock()
+            .unwrap()
+            .push((path.to_owned(), said.concat()));
+        crate::pool::pool(path)
+    }));
+    let tick = crate::clock::Tick {
+        wall: 0.0,
+        monotonic: 0.0,
+        suspended: 0.0,
+        boot: String::new(),
+    };
+    guard.watch(&tick);
+    let mounted = guard.watched.values().map(|disk| disk.path.clone()).next();
+    std::fs::remove_dir(&scratch).unwrap();
+    std::os::unix::fs::symlink(&scratch, &scratch).unwrap();
+    guard.watch(&tick);
+    let looks = std::mem::take(&mut *looks.lock().unwrap());
+    let warns = crate::WARNING_LEVEL;
+    let misnamed = looks.iter().filter(|(asked, said)| {
+        let named = format!(
+            "{warns}disk-guard: {} hasn't answered a lookup for ",
+            asked.display()
+        );
+        let unanswered = said.iter().filter(|line| line.contains("hasn't answered"));
+        unanswered
+            .map(|line| line.starts_with(&named))
+            .collect::<Vec<bool>>()
+            != [true]
+    });
+    let asked = |look: Option<&(PathBuf, Vec<String>)>| look.map(|(asked, _)| asked.clone());
+    assert_eq!(
+        (misnamed.count(), asked(looks.first()), asked(looks.last())),
+        (0, Some(scratch), mounted),
+        "a look for a folder's disk wasn't named, at the second beat to find the step \
+         out on it, as a lookup of the very path it asked; or the first wasn't of the \
+         folder, or the last of where its disk was mounted: {looks:?}"
+    );
+}
+
 // A step looks up which disk each folder lies on before it
 // measures any. Held as out by nothing, the look left the
 // heartbeat's thread to stamp the status all the while a folder
