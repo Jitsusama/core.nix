@@ -599,7 +599,8 @@ feed speaks.
   it moves the history itself under the lock. A daemon starting then
   waits up to ten minutes in all for the lock and the database rather
   than ending, since each restart met the same move and left the budgets
-  unwatched for its length; one started beside a watch that answers on
+  unwatched for its length; one that held meanwhile for a newer watch's
+  history has ten minutes from the hold's end for the database; one started beside a watch that answers on
   the socket is told at once to try again. A history busy as it opens is
   an error a reader is told to try again on, exit 75, never one that
   doesn't read. Only SQLite's own word that the file isn't a database
@@ -747,7 +748,13 @@ feed speaks.
   the line is said once, not once a pass. After a start the eleven
   minutes are counted from the daemon's beginning until a pass works,
   or from the last status it said while it held for a newer watch's
-  history, which says one each heartbeat.
+  history, which says one each heartbeat. The line says which its
+  count began at: «no pass has worked for 11 minutes» after a pass
+  that worked, «none has worked in the 11 minutes since the watch
+  began» or «since the watch last said it was on hold for a newer
+  watch's history» after a start, where none has worked for longer
+  than the count, or ever. A hold that ends tells the journal so,
+  with how long it held.
   A write ends the silence and begins the count of another: a pass
   slow for eleven minutes after its own write says so once more, in
   words of its own, that it wrote and when. The clearing, a pass's
