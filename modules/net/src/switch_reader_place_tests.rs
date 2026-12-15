@@ -46,15 +46,21 @@ fn away() -> Vec<String> {
 }
 
 /// Each link as the kernel says it: Ethernet and Wi-Fi cards alike, a
-/// bridge over a card, a container's bridge made in the machine, a VXLAN,
-/// one whose device can't be read, a VPN's tunnel, a modem, and a link
+/// bridge over a card, a container's bridge made in the machine, a VXLAN
+/// and a bridge over it, one whose device can't be read, a VPN's tunnel, a modem, and a link
 /// gone since the routes were read.
 fn kind(link: &str) -> Option<Link> {
     let (sort, beneath) = match link {
         "wlan0" | "eth0" => (1, Under::Card),
         "br0" => (1, Under::Over("eth0".into())),
         "docker0" => (1, Under::Made),
-        "vx0" => (1, Under::Tunnel("vxlan".into())),
+        "vx0" | "br9" => (
+            1,
+            Under::Tunnel {
+                sort: "vxlan".into(),
+                link: "vx0".into(),
+            },
+        ),
         "hid0" => (1, Under::Unread("hid0's device, permission denied".into())),
         "wg0" => (65_534, Under::Made),
         "ppp0" => (512, Under::Made),
@@ -215,6 +221,14 @@ fn a_link_on_no_card_or_a_vxlan_is_said_as_away_and_one_unread_as_untold() {
              rather than a card's"
         ),
         "a VXLAN over a card, another network, was taken as home"
+    );
+    assert_eq!(
+        said(&over("br9")),
+        away_for(
+            "the routes reach 10.0.0.30 over br9, which stands on no card but on vx0, a vxlan \
+             tunnel, so carries the tunnel's network"
+        ),
+        "a bridge over a VXLAN and no card wasn't said with the tunnel beneath it"
     );
     assert_eq!(
         said(&over("br0")),
@@ -450,7 +464,10 @@ fn each_link_is_read_as_a_card_one_standing_on_a_card_a_tunnel_or_none() {
         "brA wasn't laid as a port of brB, so its row proves nothing"
     );
     let on = |card: &str| Under::Over(card.to_owned());
-    let vxlan = || Under::Tunnel("vxlan".into());
+    let vxlan = |tunnel: &str| Under::Tunnel {
+        sort: "vxlan".into(),
+        link: tunnel.to_owned(),
+    };
     for (link, read) in [
         ("eth0", Some((1, Under::Card))),
         ("br0", Some((1, on("eth0")))),
@@ -468,9 +485,9 @@ fn each_link_is_read_as_a_card_one_standing_on_a_card_a_tunnel_or_none() {
         // A VXLAN carries another network, over a card or none, and a
         // bridge holding only one carries the tunnel's; a bridge holding a
         // card too carries the card's, the tunnel first by name or not.
-        ("vx0", Some((1, vxlan()))),
-        ("vx1", Some((1, vxlan()))),
-        ("br9", Some((1, vxlan()))),
+        ("vx0", Some((1, vxlan("vx0")))),
+        ("vx1", Some((1, vxlan("vx1")))),
+        ("br9", Some((1, vxlan("vx0")))),
         ("br8", Some((1, on("eth0")))),
         // A MACsec link seals its card's own network.
         ("ms0", Some((1, on("eth1")))),
@@ -513,10 +530,15 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
         ("eth1", "1", "card", ""),
         ("veth1", "1", "", ""),
         ("bad0", "1", "file", ""),
+        ("vx0", "1", "vxlan", "eth0"),
+        ("a-vx", "1", "vxlan", ""),
         ("br1", "1", "bridge", "gone9"),
         ("br2", "1", "bridge", "bad0"),
         ("br3", "1", "bridge", "bad0,veth1"),
         ("bond2", "1", "bond", "bad0,eth1"),
+        ("br6", "1", "bridge", "bad0,vx0"),
+        ("br7", "1", "bridge", "a-vx,bad0"),
+        ("br10", "1", "bridge", "veth1,vx0"),
         ("loop0", "1", "bridge", "loop1"),
         ("loop1", "1", "bridge", "loop0"),
     ];
@@ -533,10 +555,22 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
         // A port gone since the listing can no longer be a card beneath.
         ("br1", Under::Made),
         ("br2", unread("bad0's device, not a directory")),
-        // What can't be read outweighs what's made in the machine, and a
-        // card outweighs both.
+        // What can't be read outweighs a tunnel and what's made in the
+        // machine, whichever comes first by name, and a card outweighs
+        // them all.
         ("br3", unread("bad0's device, not a directory")),
+        ("br6", unread("bad0's device, not a directory")),
+        ("br7", unread("bad0's device, not a directory")),
         ("bond2", Under::Over("eth1".into())),
+        // A tunnel outweighs what's made in the machine beside it, as an
+        // overlay's bridge holds its tunnel and its guests' links.
+        (
+            "br10",
+            Under::Tunnel {
+                sort: "vxlan".into(),
+                link: "vx0".into(),
+            },
+        ),
         ("loop0", unread("the links beneath loop0, nested past 8")),
         (deep.as_str(), Under::Over("eth0".into())),
         (

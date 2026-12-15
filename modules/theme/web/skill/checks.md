@@ -70,7 +70,8 @@ through axe-core and its own console.
    block before it is looked into, so a card that is one table, one
    list or a row of its own is held as that; the things that stand
    alone in their lines of a grid or a flex box stack, and share one
-   column, so one pair side by side frees no page laid out in a grid;
+   column, so one pair side by side frees no page laid out in a grid,
+   though a button or a chip alone in its line is a line of the row;
    words set straight in a box, in no paragraph, are a block of it,
    main's own and a float's among them, measured where the box sets
    them and named by their own opening; and a box that could scroll
@@ -80,10 +81,11 @@ through axe-core and its own console.
    line of words inside the column that begins on its left edge, ends
    on its right or sits on its axis is no second edge, whatever box it
    is set in, unless a drawing stands in the same block; a button, a
-   link or a label drawn as a box is one line too, its label in a box
-   of its own or not, and so is a framed line no wider than it would
-   be left to itself, its mark and its least width counted, where a
-   note set to a width of its own is a frame however short its line.
+   link or a label that holds one line is one line too, whatever lays
+   out its mark and its label, and so is a framed line no wider than
+   it would be left to itself, its mark counted, where a note set to a
+   width of its own, a least one too, is a frame however short its
+   line.
    A rule chooses no column. It names four blocks of each kind of
    fault, each with how many more say the same line, and counts the
    rest. It

@@ -241,7 +241,12 @@ fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
         match rent.machine(name) {
             // A rate that leaves something out would make the sum a
             // floor: it is withheld, as for any machine it can't price.
-            Some(rent) if rent.running && !rent.unpriced => Some(rent.rate),
+            // So is one too small to say, which no running machine
+            // costs: its own page says its rent unread, and the sum
+            // would count it as free.
+            Some(rent) if rent.running && !rent.unpriced => {
+                rent::about(rent.rate).map(|_| rent.rate)
+            }
             Some(_) => None,
             None if lent(one) || rent.lists(name) => None,
             None => Some(0.0),
@@ -510,7 +515,7 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let rent = survey
         .rent
         .and_then(|rent| rent.machine(survey::name_of(machine)));
-    let rent = rent.and_then(|rent| rent.an_hour(spoken));
+    let rent = rent.and_then(|rent| rent.an_hour(spoken, stood.reached()));
     let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
         let hue = if stood.holds() > 0 { "alert" } else { "muted" };
@@ -681,7 +686,7 @@ mod tests {
     }
 
     #[test]
-    fn idle_sums_its_running_machines_and_says_no_sum_short_of_a_lent_one() {
+    fn idle_sums_its_running_machines_and_says_no_sum_short_of_one() {
         let read = Read::new();
         let lent = |name: &str| {
             json!({"name": name, "state": "ready", "worker": true,
@@ -695,6 +700,7 @@ mod tests {
         listed["gannet"] = json!({"rate": 0.03, "today": 0.4, "running": false});
         listed["shag"] = json!({"rate": 0.02, "today": 0.3, "running": false});
         listed["scoter"] = json!({"rate": null, "today": 0.3, "running": true});
+        listed["teal"] = json!({"rate": 0.004, "today": 0.0, "running": true});
         let whole = |more: &[&Value]| {
             let survey = read.survey();
             let machines = survey.machines.iter().copied().chain(more.iter().copied());
@@ -719,18 +725,15 @@ mod tests {
         let unpriced =
             json!({"name": "scoter", "state": "ready", "cpu": {"cores": 8, "busy": 0.0}});
         let unread = json!({"said": "\u{2026}", "keep": 0});
+        // Listed as running at a rate too small to say.
+        let free = lent("teal");
         assert_eq!(
-            [&unlisted, &gannet, &unflagged, &unpriced].map(|short| with(&[&petrel, short])),
-            [
-                unread.clone(),
-                unread.clone(),
-                unread.clone(),
-                unread.clone()
-            ],
+            [&unlisted, &gannet, &unflagged, &unpriced, &free].map(|short| with(&[&petrel, short])),
+            [(); 5].map(|()| unread.clone()),
             "a sum short of a machine is not said as the whole's, beside one that runs: a lent \
              one rent doesn't list, one the last sample listed as stopped that the node \
-             doesn't say is, lent by its record or not, and one listed whose rate doesn't \
-             read; the amount's place says unread, so a sum withheld isn't taken for none \
+             doesn't say is, lent by its record or not, one listed whose rate doesn't \
+             read and one running at a rate too small to say; the amount's place says unread, so a sum withheld isn't taken for none \
              to say, and that mark is the first shed"
         );
         assert_eq!(

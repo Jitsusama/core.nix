@@ -404,9 +404,13 @@ Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
 `home devices`, lists the thermostats and TVs in the record, as `net`
-bare shows the network; `home devices NAME` shows one,
-its controls first, then what it says now, then its entry on the network
-(`net devices NAME`); and each act is a leaf under it: `mode`, `heat`,
+bare shows the network; `home devices NAME` shows one, its controls
+first, then what it says now, then its entry on the network (`net
+devices NAME`), and that device's page on the network ends its own
+figures with the line back to its place, so each leads to the other;
+their answers carry the same lines, `network` in a place and `home` in
+`net.device/1`, null for a device only on the network. Each act is a
+leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
@@ -785,8 +789,11 @@ it) or a link standing on one (a bridge, bond, VLAN, macvlan, MACsec or
 any other whose `lower_` entries lead down to a card; a lower gone since
 the listing is none), read before and after the round, not through a
 gateway, a tunnel (a VXLAN, over a card or not, as its `uevent`'s
-`DEVTYPE` names it, or a link over VXLANs alone; every kind not named a
-VXLAN is looked under, since the kernel names only some kinds), a modem,
+`DEVTYPE` names it, or a link with a VXLAN and no card beneath it, as an
+overlay's bridge with its guests' links, the journal naming the VXLAN;
+but a lower that can't be read outweighs the tunnel, as home; every kind
+not named a VXLAN is looked under, since the kernel names only some
+kinds), a modem,
 a link on no card (a container's bridge, a veth or a tap), a default, a
 refusal or a route on no link, as a blackhole's.
 A link whose card the kernel doesn't list beneath it, as a macvlan whose

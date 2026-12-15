@@ -1,11 +1,10 @@
 //! That a feed's name is only ever moved onto. What reads a feed may
 //! ask once whether its file is there and take that as whether the
-//! node feeds at all (a room's taking of an account, 7 December 2026),
-//! so the next token is never made, written or given its mode at the
-//! name, and the one before is never taken or moved away first. A
-//! watch of the folder says each change as it happens, which no look
-//! once a write is done can. Linux alone, where a watch says the two
-//! ends of a rename apart.
+//! node feeds at all, so the next token is never made, written or
+//! given its mode at the name, and the one before is never taken or
+//! moved away first. A watch of the folder says each change as it
+//! happens, which no look once a write is done can. Linux alone,
+//! where a watch says the two ends of a rename apart.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::sync::mpsc::channel;

@@ -31,9 +31,8 @@ const SHOWN = 33;
 // is off, like it is getting squished down"). It was three while her rising and falling
 // drawings stood seven and eight rows clear; five is all the gap's height she doesn't fill.
 const ROOM_OVER = 5;
-// The least of a cell a walk set off again still has to go before its first step: a
-// thousandth, so the part of one it carries from the frame before (timed()'s lead) never
-// takes that step for it.
+// The least of a cell a walk set off again still has to go before its first step: a thousandth,
+// so the part of one it carries from the frame before (timed()'s lead) never takes that step.
 const PART = 0.001;
 // It climbs in bounds, as a cat goes up a tree rather than a lift up a shaft: one each `BOUNDS`
 // of its heights, surging and gripping by `SURGES` either side of the pace it walks, so a climb
@@ -90,8 +89,7 @@ function leg(way, kind, to, more) {
     way.y = to.y;
 }
 
-// A beat held `ms`, moving it to `to` on the theme's ease-out if it's
-// given, as a crouch draws back.
+// A beat held `ms`, moving it to `to` on the theme's ease-out if it's given, as a crouch does.
 function holds(way, name, ms, to) {
     leg(way, "holds", to ?? way, { name, pose: HOLDS[name], ms, ease: to ? "out" : null });
 }
@@ -361,6 +359,7 @@ function timed(way) {
             + Math.abs(was.to.y - was.from.y) : i === 0 ? (carried - 1) * stride : 0;
         beat.since = joined(was, beat) ? was.since : beat.begins;
         beat.joins = joined(beat, beats[i + 1]);
+        beat.on = beat.joins || beats[i + 1]?.flows === true;
     }
     // A striding beat too short to be seen, joined to none before it, holds the pose before it:
     // if first, the stride it set off in, not a pose that would slide; those joined stride from it.
@@ -393,14 +392,14 @@ function frame(route, t) {
     const spot = placed(route, beat, t);
     // No stride is seen alone (RSCH-20261113-24R2QV, finding 4): none but the one stopped
     // on starts in a beat's last SHOWN, and one too short for a stride goes on in the pose
-    // it came in; joined to another, its last strides are that one's first. It strides on from
-    // the stride drawn before, else its stand, into it.
+    // it came in; joined to another, its last strides are that one's first, and into a leap
+    // in its stride (`on`) it stops in none. It strides on from the stride drawn before.
     const strides = STRIDING[beat.kind];
     const counted = strides && t >= beat.since ? Posed.strode(beat, spot) : null;
     const last = beat.joins ? beat.ends : Math.max(beat.begins, beat.ends - SHOWN);
     const was = strides && route.beats[route.beats.findIndex(one => one.since === beat.since) - 1];
     const before = was ? was.held ?? was.pose : route.drawnIn;
-    const walk = strides && { shown: SHOWN, last, since: beat.since, joins: beat.joins,
+    const walk = strides && { shown: SHOWN, last, since: beat.since, joins: beat.on,
         stops: HOLDS.turns, stand: strides.includes(before) ? before : HOLDS.turns,
         count: time => (time === t && counted !== null ? counted : strodeBy(route, beat, time)) };
     // Onto a side or off one, it's in each of the drawings that round the corner in turn.
@@ -442,7 +441,8 @@ function drawnFor(route, beat, t, { walk, pose, spot }) {
         walk, shown) === pose ? Posed.went(on, placed(route, on, shown)) : Infinity;
     const from = Math.min(fromShown, ahead ? Posed.went(beat, placed(route, beat, walk.last))
         : (counted - (pose === plain ? 0 : 1)) * beat.stride);
-    return Math.max(0, Posed.went(beat, spot) - from) / beat.stride;
+    const held = walk.joins && t > walk.last ? placed(route, beat, walk.last) : spot;
+    return Math.max(0, Posed.went(beat, held) - from) / beat.stride;
 }
 
 // How many strides `beat` has taken by `time`, read on whichever beat
