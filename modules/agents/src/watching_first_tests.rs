@@ -1,13 +1,15 @@
 //! The cases of a watch's first answer (watching.rs), in a file of
 //! their own beside the rest of its cases: made by the watch's own
-//! thread with no loop running, the one place it names, and left to the
-//! loop while the loop holds its inputs to be written.
+//! thread with no loop running, the one place it names, while a turn
+//! of the loop's is mid-making, and left to the loop while the loop
+//! holds its inputs to be written.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicUsize;
 use std::sync::mpsc;
+use std::thread;
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve;
@@ -37,6 +39,54 @@ fn ebbs(_: &Realm, rest: &[String]) -> Option<Made> {
 fn floods(_: &Realm, rest: &[String]) -> Option<Made> {
     counted(&FLOODS, "floods", rest)
 }
+
+/// Whether the place `neaps` is held back from being made, and whether
+/// a making of it has begun since it was: for a case to keep a turn of
+/// the loop's mid-making.
+static HELD_BACK: (Mutex<(bool, bool)>, Condvar) = (Mutex::new((false, false)), Condvar::new());
+static NEAPS: AtomicUsize = AtomicUsize::new(0);
+static SPRINGS: AtomicUsize = AtomicUsize::new(0);
+
+fn neaps(_: &Realm, rest: &[String]) -> Option<Made> {
+    let (state, moved) = &HELD_BACK;
+    let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
+    held.1 = held.0;
+    moved.notify_all();
+    let waited = moved.wait_while(held, |held| held.0);
+    drop(waited.unwrap_or_else(PoisonError::into_inner));
+    counted(&NEAPS, "neaps", rest)
+}
+
+fn springs(_: &Realm, rest: &[String]) -> Option<Made> {
+    counted(&SPRINGS, "springs", rest)
+}
+
+/// Holds every making of `neaps` back from here on, or lets them go.
+fn hold_back(back: bool) {
+    let (state, moved) = &HELD_BACK;
+    state.lock().unwrap_or_else(PoisonError::into_inner).0 = back;
+    moved.notify_all();
+}
+
+/// How long a case waits for what only a fault keeps from coming, so
+/// it fails and says so where it would hang.
+const NEVER: Duration = Duration::from_secs(30);
+
+/// What `asked` answers on a thread of its own, the case failing where
+/// nothing comes of `what`.
+fn answered<T: Send + 'static>(what: &str, asked: impl FnOnce() -> T + Send + 'static) -> T {
+    let (tell, told) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tell.send(asked());
+    });
+    let answer = told.recv_timeout(NEVER);
+    answer.unwrap_or_else(|_| panic!("{what} was never answered"))
+}
+
+const SLOW: Makers = Makers {
+    places: &[("neaps", neaps), ("springs", springs)],
+    keyed: &[],
+};
 
 const COUNTED: Makers = Makers {
     places: &[("ebbs", ebbs), ("floods", floods)],
@@ -133,35 +183,87 @@ fn a_watch_is_first_answered_by_its_own_thread_which_makes_the_one_place_it_name
         "a record watched by its key is left to the loop"
     );
     assert_eq!(made(), (2, 2), "and a place held already is not made again");
+    let late = ["ebbs/deep".to_owned()];
+    assert_eq!(
+        places.watching.first(&late, Duration::ZERO),
+        late,
+        "a place not reached in the watch's moment is left to the loop"
+    );
+    assert_eq!(
+        made(),
+        (2, 2),
+        "unmade, so the inputs are held read no longer"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A turn of the loop's is kept mid-making of one place, as it is for
+/// 28 ms with eight pages held, and a watch begins on another: it is
+/// answered with its rows while the turn still makes, since the loop
+/// makes with nothing of the keeping held. Answered by the loop it
+/// waited the turn out, and the next.
+#[test]
+fn a_watch_begun_while_a_turn_of_the_loops_is_mid_making_is_answered_with_its_rows() {
+    let wait = Duration::from_secs(10);
+    let (shared, mut places, _woken, folder) = loopless("mid-making", SLOW, wait);
+    let inputs = places.holding(Inputs::default());
+    let mut ask = asker(&folder);
+    let held = ask(watch_of("neaps"));
+    assert_eq!(keys_in(&held, "records"), ["row:neaps:tide"], "{held}");
+    hold_back(true);
+    let turn = thread::spawn(move || places.serve(&shared, &read(&inputs)));
+    let (state, moved) = &HELD_BACK;
+    let making = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let (making, late) = moved
+        .wait_timeout_while(making, NEVER, |held| !held.1)
+        .unwrap_or_else(PoisonError::into_inner);
+    assert!(
+        !late.timed_out(),
+        "the loop's turn never came to make neaps"
+    );
+    drop(making);
+    let first = answered("a watch begun mid-making", move || ask(watch_of("springs")));
+    assert_eq!(
+        keys_in(&first, "records"),
+        ["row:springs:tide"],
+        "the loop's turn was still making, and the watch is answered with its rows: {first}"
+    );
+    hold_back(false);
+    turn.join()
+        .expect("the loop's turn ends once its making is let go");
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// The loop holds the inputs to be written while it weighs what it
 /// heard, which reads files and may ask git, so a watch beginning then
 /// can't read them: it is answered in its moment with what is held and
-/// told the rest once the loop makes it, as every watch was.
+/// told the rest once the loop makes it, as every watch was. This holds
+/// of the code before a watch's thread made anything too: what it
+/// guards is that thread waiting the weighing out, which fails here
+/// where it would hang.
 #[test]
 fn a_watch_begun_while_the_loop_weighs_is_left_to_the_loop_and_told_as_it_makes() {
     let moment = Duration::from_millis(1);
     let (shared, mut places, _woken, folder) = loopless("left-to-the-loop", TIDES, moment);
     let inputs = places.holding(Inputs::default());
     let mut asking = UnixStream::connect(folder.join(SOCKET)).expect("a connection");
-    let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
-    let mut said = || {
+    let reading = BufReader::new(asking.try_clone().expect("the connection read too"));
+    let said = |mut reading: BufReader<UnixStream>| {
         let mut line = String::new();
         reading.read_line(&mut line).expect("a line told");
-        serde_json::from_str::<Value>(&line).expect("a line in JSON")
+        let said: Value = serde_json::from_str(&line).expect("a line in JSON");
+        (said, reading)
     };
     let weighing = written(&inputs);
     writeln!(asking, "{}", watch_of("tides")).expect("the watch is asked");
-    let first = said();
+    let (first, reading) = answered("a watch begun while the loop weighs", move || said(reading));
     assert!(
         keys_in(&first, "records").is_empty(),
         "the inputs were held to be written, so nothing was there to make from: {first}"
     );
     drop(weighing);
     places.serve(&shared, &read(&inputs));
-    let told = said();
+    let (told, _) = said(reading);
     assert_eq!(
         keys_in(&told, "changed"),
         ["head:tides", "row:tides:high"],

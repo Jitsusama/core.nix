@@ -268,9 +268,12 @@ impl Ready {
         moved
     }
 
-    /// Whether the place `name` is held, so a watch beginning on it has
-    /// nothing to make.
-    pub fn holds(&self, name: &str) -> bool {
+    /// Claims the place `name` for a watch beginning on it, so the one
+    /// taking after keeps it whatever the loop knew then of what is
+    /// watched, and answers whether it is held already, with nothing
+    /// for the watch's thread to make.
+    pub fn claimed(&mut self, name: &str) -> bool {
+        self.first.insert(name.to_owned());
         self.places.contains_key(name)
     }
 
@@ -461,6 +464,21 @@ mod tests {
             3,
             "and it goes once the loop finds it unwatched"
         );
+        // A watch begins on a place still held from one that ended, the
+        // loop having asked what is watched between the two.
+        let (_, gone) = taking(&mut ready, &watched(&["tides/dory", "tides/skiff"], &[]));
+        assert!(gone.is_empty(), "held again: {gone:?}");
+        assert!(
+            ready.claimed("tides/dory"),
+            "a place held already has nothing for its watch's thread to make"
+        );
+        let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert!(
+            gone.is_empty(),
+            "a place a watch had just begun on was let go under it: {gone:?}"
+        );
+        let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert_eq!(gone.len(), 3, "its claim outlasts the one making: {gone:?}");
         // One whose watch never came to be held outlasts one making only.
         assert!(ready.first("tides/gull", made("tides/gull")).is_some());
         let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));

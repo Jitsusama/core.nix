@@ -322,8 +322,9 @@ impl Beside {
     /// watches its records, so the watch asking is answered with them:
     /// one realm and the places named, where a turn of the loop's makes
     /// every place watched. Answers the names left to the loop: each
-    /// key, and every name where the loop held the inputs to be written
-    /// through `waits`.
+    /// key, every name where the loop held the inputs to be written
+    /// through `waits`, and each place not reached before `waits` ran
+    /// out.
     fn made(&self, names: &[String], waits: Duration) -> Vec<String> {
         let (keys, places): (Vec<&String>, Vec<&String>) =
             names.iter().partition(|name| name.contains(':'));
@@ -334,10 +335,21 @@ impl Beside {
         else {
             return names.to_vec();
         };
+        let until = Instant::now() + waits;
         let makers = kept(&self.ready).makers();
+        let mut left: Vec<String> = keys.into_iter().cloned().collect();
         in_realm(&inputs, &self.asks.desk(), self.asks.realm(), |realm| {
             for name in places {
-                if kept(&self.ready).holds(name) {
+                // Past its moment the rest is the loop's, so a watch of
+                // many places holds the inputs read no longer than a
+                // watch waits, and the loop's weighing waits no more.
+                if Instant::now() >= until {
+                    left.push(name.clone());
+                    continue;
+                }
+                // Claimed either way, so a turn of the loop's that
+                // began before this watch doesn't let the place go.
+                if kept(&self.ready).claimed(name) {
                     continue;
                 }
                 let made = makers.made(realm, name);
@@ -349,7 +361,7 @@ impl Beside {
                 }
             }
         });
-        keys.into_iter().cloned().collect()
+        left
     }
 }
 
