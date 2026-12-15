@@ -1175,7 +1175,9 @@ in
   # account names and never under it
   # (modules/quickshell/tests/trials-kept-heard.sh).
   the-launcher-keeps-its-trials-one-by-one =
-    # procps gives the case pkill, to end the pipe as a full disk would.
+    # procps gives the case pkill, to end the pipe as a full disk would. The
+    # account's stand-in is copied over the one every check takes, forced,
+    # so this check alone names the bar a key is said past.
     pkgs.runCommandLocal "the-launcher-keeps-its-trials-one-by-one"
       {
         nativeBuildInputs = [ pkgs.procps ];
@@ -1183,6 +1185,8 @@ in
         QT_QPA_PLATFORM = "offscreen";
         FONTCONFIG_FILE = noFonts;
       }
+      # Kept in Nix because each line copies a file Nix gives it beside the
+      # cases, or sets what Quickshell runs them with.
       ''
         export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_RUNTIME_DIR=$TMPDIR/runtime
         mkdir -m 700 launcher $XDG_RUNTIME_DIR
@@ -1190,13 +1194,7 @@ in
           "Options.qml"
           "Trials.qml"
         ]}
-        # The account names the bar a key is said past: 40 ms here, between
-        # the times the cases give their keys, so a line written past any
-        # other bar is read as wrong. Forced, over the stand-in copied above.
-        cp -f ${singleton "Options.qml" ''
-          readonly property bool reports: false
-          readonly property int feltPast: 40
-        ''} Options.qml
+        cp -f ${../tests/stand-ins/trials-options.qml} Options.qml
         cp ${../tests/trials-kept.qml} shell.qml
         cp ${../../../tests/lib/Expect.js} Expect.js
         ${shellFolderLint}
