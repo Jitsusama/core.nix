@@ -100,8 +100,13 @@ rules=(
   "$code/lint-rules-stay-on.test.ts $code/lint-rules-off.txt whole"
 )
 # The rules that hold what is set rather than a count, so have no list:
-# main's copy of each judges the merged tree all the same.
-settled=("$code/the-type-check-stays-strict.test.ts")
+# main's copy of each judges the merged tree all the same. The first
+# holds what the type check runs with; the second what the other checks
+# the gates run by name run, and the tests vitest's lanes take in.
+settled=(
+  "$code/the-type-check-stays-strict.test.ts"
+  "$code/the-checks-stay-whole.test.ts"
+)
 counts=("${settled[@]}")
 for each in "${rules[@]}"; do
   read -r rule _ <<< "$each"

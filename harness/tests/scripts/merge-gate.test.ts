@@ -61,7 +61,9 @@ import {
 	OLD,
 	PINNED,
 	PRESET,
+	PROCESS_TEST,
 	packageJson,
+	RETRY,
 	RULE_OFF_LINE,
 	SKIP_LIST,
 	STRICT,
@@ -70,6 +72,7 @@ import {
 	TIGHTER_CONFIG,
 	TSCONFIG,
 	tooled,
+	VITEST_CONFIG,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
 // it runs changes alone: merge-gate.sh, from its path below, and the
@@ -2667,6 +2670,9 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// The rule's own cases try each setting it holds; these show the gate
 	// runs it, over both files it reads. `strict` is the flag turned here
 	// since it is the one the settings will never drop.
+	// A check the gates run by name passes whatever the name runs, and
+	// vitest whatever its lanes take in, so the rule beside it holds
+	// those: the last two show the gate runs that one too.
 	it.each([
 		[
 			"turns a flag of the type check off",
@@ -2675,8 +2681,23 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		],
 		[
 			"has the type check run something else",
-			{ "package.json": packageJson(PINNED, "true") },
+			{ "package.json": packageJson(PINNED, { typecheck: "true" }) },
 			"typecheck",
+		],
+		[
+			"has a check the gates run by name run nothing",
+			{ "package.json": packageJson(PINNED, { knip: "true" }) },
+			"scripts.knip is no longer knip --no-progress",
+		],
+		[
+			"has a failed test asked again",
+			{
+				"vitest.config.ts": VITEST_CONFIG.replace(
+					RETRY,
+					"retry: HOST_CASE_RETRIES + 2,",
+				),
+			},
+			"vitest.config.ts sets `retry: HOST_CASE_RETRIES + 2,`",
 		],
 	])("refuses a change that %s", async (_, files, named) => {
 		const checkout = await harness();
@@ -2726,6 +2747,27 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		const answered = await gate(checkout, sha);
 
 		expect(answered.code, answered.said).toBe(0);
+	});
+
+	// The config is a file the hosts' tests are owed for, so the gates
+	// after this one take the change up: what is shown is that this
+	// gate's rules let it by.
+	it("lets a change by its rules that names one more test for the process lane", async () => {
+		const checkout = await harness();
+		expect(VITEST_CONFIG, "the config names this test no longer").toContain(
+			PROCESS_TEST,
+		);
+		const sha = await change(checkout, {
+			"vitest.config.ts": VITEST_CONFIG.replace(
+				PROCESS_TEST,
+				`${PROCESS_TEST}\t"tests/host/fenced/one-more.test.ts",\n`,
+			),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.said).toContain("no count that only falls has risen");
+		expect(answered.said).not.toContain("main's count rules refuse");
 	});
 
 	// The rule's own cases try each setting it holds; these show the gate

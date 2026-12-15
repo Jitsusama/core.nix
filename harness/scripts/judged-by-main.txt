@@ -59,8 +59,9 @@
 # the door's run reads which main holds a gate here (gate-there-run.sh).
 harness/scripts/**
 
-# The rules that count, their lists that only shrink, the rule that
-# holds the type check's settings, and the helper the rules import:
+# The rules that count, their lists that only shrink, the rules that
+# hold the type check's settings and what the other checks run, and
+# the helper the rules import:
 # merge-gate.sh swaps the head's for main's copy of each (its `rules`,
 # `settled` and `helpers`).
 harness/tests/package/code/every-long-file-says-why.test.ts
@@ -72,6 +73,7 @@ harness/tests/package/code/skips-waiting.txt
 harness/tests/package/code/lint-rules-stay-on.test.ts
 harness/tests/package/code/lint-rules-off.txt
 harness/tests/package/code/the-type-check-stays-strict.test.ts
+harness/tests/package/code/the-checks-stay-whole.test.ts
 harness/tests/package/code/package-files.ts
 
 # Biome's configs at any depth and the plugins they load: merge-gate.sh
