@@ -72,14 +72,19 @@ impl<'a> Rent<'a> {
     /// What spend-watch says its figures leave out, where it holds
     /// rent that is no reading of now: the notes alone, which say why
     /// while spend-watch still runs, and none where it holds no rent
-    /// at all. A watch on hold that writes no rent rents nothing: one
-    /// that rents marks its rent unread there, and the file an older
-    /// build left, which wrote none on hold, is not told from that
-    /// until this build's watch writes it again
+    /// at all. A pass that writes no rent rents nothing, and so does a
+    /// watch on hold that says so (`rents` false). A hold that says no
+    /// `rents` and writes no rent is an older build's, which wrote
+    /// none on hold whatever its config rented: whether there is rent
+    /// to read isn't known there, so it is rent unread with no note,
+    /// never an account that rents nothing
     /// (modules/spend-watch/AGENTS.md, Rent).
     #[must_use]
     pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
-        let rent = held(spend)?;
+        let Some(rent) = held(spend) else {
+            let unsaid = spend.is_some_and(|spend| on_hold(spend) && !spend["rents"].is_boolean());
+            return unsaid.then(Vec::new);
+        };
         (!of_now(rent, now_ms)).then(|| notes(rent))
     }
 
@@ -129,14 +134,18 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
     spend?.get("rent").filter(|rent| rent.is_object())
 }
 
-/// Whether `spend` is the collection a spend-watch on hold writes: its
-/// findings hold the one line keyed `held`
+/// Whether `spend` is the collection a spend-watch on hold writes: it
+/// says `hold` true at its top, which a pass's leaves out, or its
+/// findings hold the one line keyed `held`, the only sign a build from
+/// before the key gives and one a machine can still boot
 /// (modules/spend-watch/src/collection.rs). Such a one read no day, so
 /// the spend it leaves unsaid is unread; rent it says unread it marks so
-/// itself, and rent it leaves out altogether it has none of (`lapsed`).
+/// itself, and what rent it leaves out altogether means is `lapsed`'s
+/// to tell.
 pub fn on_hold(spend: &Value) -> bool {
     let findings = spend["findings"].as_array();
-    findings.is_some_and(|said| said.iter().any(|one| one["key"] == "held"))
+    spend["hold"] == true
+        || findings.is_some_and(|said| said.iter().any(|one| one["key"] == "held"))
 }
 
 /// Whether `rent`'s last sample is within the hour of `now_ms`, and
@@ -247,6 +256,40 @@ mod tests {
     }
 
     #[test]
+    fn no_rent_written_is_none_rented_but_under_a_hold_that_says_not_whether_it_rents() {
+        let lapsed = |spend: &Value| Rent::lapsed(Some(spend), NOW);
+        // A watch on hold whose config rents nothing writes no rent and
+        // says so; a pass that writes none rents nothing either.
+        let renting_none = json!({"findings": [{"key": "cap", "name": "Day's cap"}]});
+        let held_none = json!({"hold": true, "rents": false});
+        assert_eq!(
+            [
+                lapsed(&held_none),
+                lapsed(&renting_none),
+                lapsed(&json!({"today": "$612"}))
+            ],
+            [None, None, None],
+            "a watch that writes no rent and says it rents nothing, or passes, rents \
+             nothing: no rent is said unread for an account with none to read"
+        );
+        // An older build's hold wrote no rent whatever it rented, and
+        // says no `rents`: by its one finding, or by the key alone.
+        let older = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
+        for unknown in [
+            older,
+            json!({"hold": true}),
+            json!({"hold": true, "rents": "no"}),
+        ] {
+            assert_eq!(
+                lapsed(&unknown),
+                Some(Vec::new()),
+                "a hold that doesn't say whether it rents leaves rent unread, never \
+                 none: {unknown}"
+            );
+        }
+    }
+
+    #[test]
     fn rent_that_is_no_reading_of_now_keeps_its_notes_alone() {
         let lapsed = |spend: &Value| Rent::lapsed(Some(spend), NOW);
         assert_eq!(
@@ -287,20 +330,6 @@ mod tests {
                 ])
             ),
             "unread rent as spend-watch writes it is no figure, and its note says why"
-        );
-        // A watch on hold whose config rents nothing writes no rent:
-        // only its one finding says it holds.
-        let on_hold = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
-        let renting_none = json!({"findings": [{"key": "cap", "name": "Day's cap"}]});
-        assert_eq!(
-            [
-                lapsed(&on_hold),
-                lapsed(&renting_none),
-                lapsed(&json!({"today": "$612"}))
-            ],
-            [None, None, None],
-            "a watch that writes no rent rents nothing, on hold as on a pass: no rent \
-             is said unread for an account with none to read"
         );
         for hours in [json!([]), json!(null), json!(4.94)] {
             let mut bare = spend("2026-12-14T11:48:10Z");

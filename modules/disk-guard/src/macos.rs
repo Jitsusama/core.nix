@@ -47,7 +47,8 @@ pub fn give_back() {}
 /// The folder macOS keeps for the running account's temporary files, under
 /// /var/folders, whatever TMPDIR says: a program the account starts is told
 /// it through TMPDIR, but a harness may set its own, and the guard's plan
-/// read there should name the folder its daemon sweeps.
+/// read there should name the folder its daemon sweeps, and its command
+/// look for the account's status where its daemon writes it.
 #[must_use]
 pub fn account_temp() -> Option<PathBuf> {
     // SAFETY: a null buffer of no length asks only for the size needed.

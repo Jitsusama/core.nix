@@ -153,8 +153,9 @@ or launchd, and [`home.nix`][2] the account's.
   writes nothing where that one reads; a state moved by the environment
   alone isn't told from the machine's own. Its status is another
   matter: a guard tried by hand writes the account's where the
-  account's own does, on a Mac whatever the environment says, unless
-  its config leaves `status_file` off.
+  account's own does, on a Mac whatever the environment says while
+  macOS names the account's folder, unless its config leaves
+  `status_file` off.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):

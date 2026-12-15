@@ -90,7 +90,8 @@ Network and Code are worth a look.").
 - **A page to read is centred and composed.** Crest, eyebrow, title, lede
   and standing line stack on one centre axis, and the one drawing starts
   under them inside the first screen; the body below
-  holds a measure of about 36 rem inside a column of 50 to 64 rem.
+  is one column 36 em wide, the kit's `--measure`, and every block of it
+  runs between that column's two edges.
 - **The head is short.** At 1440 by 900 and at 390 by 844 the first thing
   that explains starts inside the first screen: "not having large header
   areas that require you to scroll to see any content" (2026-12-11). Where
@@ -105,12 +106,21 @@ Network and Code are worth a look.").
 - **Gaps of one kind are one size.** Between parts of the same rank the
   space is the same rung down the whole page, head included: "i don't like
   very disparate white space vertically separating things" (2026-12-11).
-- **A wide screen is used.** Prose keeps its measure; a drawing, a pair, a
-  table and a row of counts take the wide line, side by side where they
-  compare, so information on a large screen is never one narrow column down
-  its middle. At 1280 px and wider a page to read's widest row, as it is
-  drawn and not as the box round it, spans half the window or more
-  (`first.js`).
+- **One column, and every block on it.** Words, a table, a drawing, a
+  pair, a row of counts and a frame all begin on the column's left edge
+  and end on its right: "i don't like how our web design skill leaves
+  text/table/image widths staggered" (2026-12-15). Nothing is a little
+  wider or a little narrower than the words. What needs the whole screen,
+  a drawing with many parts or a band, runs across the window edge to
+  edge, and that is the only other width. A line of words set centred, a
+  short rule and a mark may sit narrower on the column's own axis. Things
+  side by side fill their rows: never a last row of one (`column.js`).
+- **A wide screen is used.** The column is as wide as a line of prose
+  reads at, which at a desk is half the window, and things that compare
+  sit side by side inside it, so information on a large screen is never
+  one thin column down its middle. At 1280 px and wider a page to read's
+  widest row, as it is drawn and not as the box round it, spans half the
+  window or more (`first.js`).
 - **A site of several pages puts every page in sight**: two named groups
   under spaced mono labels, each a run of italic links (the Spring), with
   the hero split as claim beside proof from about 1040 px.

@@ -949,10 +949,17 @@ Where the collection holds no rent, no word of rent is said at all, and
 a lent machine's AI Spend still opens on "…", what it costs being
 unread. Where the screen is shared, whatever rent the collection holds,
 no word of rent is said either, and that row's side says nothing. A
-spend-watch on hold whose config rents nothing writes no rent, and so
-did a build from before unread rent was written at all, on hold or on a
-pass whose hours it couldn't sum; nothing in the collection tells them
-apart, so each reads as renting nothing. The two daemons are built and
+spend-watch on hold says so by `hold` at its collection's top, or, in a
+build from before that key, by its one finding keyed `held`; the
+daemon reads either. One whose config rents nothing writes no rent and
+says `rents` false, and reads as renting nothing. A hold that writes no
+rent and says no `rents` is a build's from before unread rent was
+written at all, which wrote none on hold whatever it rented: whether
+there is rent to read isn't known there, so Machines gives the fact
+Rent saying "…" with no note under it, rather than nothing as of an
+account that rents none. That older build wrote none either on a pass
+whose hours it couldn't sum, which nothing in its collection tells, so
+that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the
 new watch's first pass or hold writes it again.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the

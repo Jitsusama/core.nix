@@ -29,6 +29,9 @@ rustPlatform.buildRustPackage rec {
       ./contract/realm.json
       # Its tests hold the marks it serves to the theme's (standing.rs).
       ../theme/glyphs.nix
+      # What a spend-watch on hold writes, whole, which its cases of a
+      # hold read rather than a copy of their own (src/surveyed.rs).
+      ../spend-watch/contract/collection
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
       ../ready-rows/Cargo.toml

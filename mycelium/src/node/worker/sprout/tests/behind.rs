@@ -218,8 +218,8 @@ async fn a_sprout_keeps_that_word_only_from_a_process_its_pi_started_unfenced() 
 
 // The word is kept only beside the node's count of the asking
 // hold's terminals. Of a hold whose holder is from before the count
-// nothing is kept, and the line that says so names the word that
-// went with it.
+// only which session asked is kept, and the line that says so names
+// the word that went.
 #[tokio::test]
 async fn a_sprout_from_a_hold_that_counts_no_terminals_keeps_nothing_of_that_word_and_says_so() {
     let alone = Alone::with(None).await;
@@ -231,7 +231,7 @@ async fn a_sprout_from_a_hold_that_counts_no_terminals_keeps_nothing_of_that_wor
     let line = line_of(socket, &asks(worker, said).await);
     let logged = crate::lines::said().split_off(before);
 
-    assert_eq!(line["asked"], Value::Null, "no count, no word: {line}");
+    asker::keeps_which_session_asked_alone(&line);
     let uncounted = format!("7WRKR1 in 5e551011 {UNCOUNTED}{NOR_BEHIND}");
     assert_eq!(
         times(&logged, &uncounted),
@@ -245,7 +245,7 @@ async fn a_sprout_from_a_hold_that_counts_no_terminals_keeps_nothing_of_that_wor
     let before = crate::lines::said().len();
     let line = line_of(socket, &asks(worker, both).await);
     let logged = crate::lines::said().split_off(before);
-    assert_eq!(line["asked"], Value::Null, "no count, neither word: {line}");
+    asker::keeps_which_session_asked_alone(&line);
     let neither = format!("7WRKR1 in 5e551011 {UNCOUNTED}{NOR_BOTH}");
     assert_eq!(
         (times(&logged, &neither), times(&logged, &uncounted)),

@@ -29,6 +29,7 @@ QtObject {
         };
         resized(expect);
         closed(expect);
+        cutShort(expect);
         ridden(expect);
         for (const failure of failures)
             console.warn(failure);
@@ -307,6 +308,31 @@ QtObject {
         expect("a window just opened over its row a moment, before niri shrinks it, it stays on",
             staysOn.beats.filter(beat => beat.kind === "falls" || beat.kind === "rides")
                 .map(beat => beat.name), []);
+    }
+
+    // A key ends a play mid-leap, and its walk home is planned from the
+    // air over its window's top: it comes down onto it as the leap would
+    // have and lands, never grabbing at a corner or shaking a fall off,
+    // however near its window's end it was (Joel, 2026-12-14: "I really
+    // don't want my typing stopping anything"; a hop is three cells high).
+    function cutShort(expect) {
+        const { among } = world();
+        const named = way => way.beats.map(beat => beat.name);
+        const midHop = Paths.walk({ x: 600, y: 7 - Ways.ROOM_OVER }, { x: 532, y: 7 },
+            among({ hurried: true }));
+        expect("cut at the top of a hop, it comes down onto its window and lands, then walks",
+            [named(midHop).slice(0, 2), midHop.beats[0].to, named(midHop).includes("shakes"),
+                named(midHop).includes("grabs")],
+            [["falls", "lands"], { x: 600, y: 7 }, false, false]);
+        const byTheEnd = Paths.walk({ x: 822, y: 7 - Ways.ROOM_OVER }, { x: 532, y: 7 },
+            among({ hurried: true }));
+        expect("by its window's end too, where a corner is in reach",
+            [named(byTheEnd).slice(0, 2), named(byTheEnd).includes("grabs")],
+            [["falls", "lands"], false]);
+        const higher = Paths.walk({ x: 600, y: 7 - Ways.ROOM_OVER - 2 }, { x: 532, y: 7 },
+            among({ hurried: true }));
+        expect("from higher than a leap rises there it falls, and shakes it off",
+            named(higher).includes("shakes"), true);
     }
 
     // Heard late, a resize's ride catches niri's edge up without a jump
