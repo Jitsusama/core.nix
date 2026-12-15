@@ -2982,6 +2982,7 @@ where
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
+    let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
@@ -3003,6 +3004,7 @@ where
     let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
+    let looking = tokio::spawn(shared.clone().looks_to_stop_and_start(looking));
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
@@ -3177,6 +3179,7 @@ where
     saying_unread.abort();
     indexing.abort();
     judging_twice.abort();
+    looking.abort();
     shared.machines_stopped.unwatched();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
@@ -7038,6 +7041,9 @@ struct Shared<S> {
     /// This machine's own health, as its health daemon last said it, which
     /// each measure and each link it keeps carries (`own_health`).
     health: own_health::Slot,
+    /// When it last looked at what it would stop or start, where it
+    /// looks, which each measure says (`stops_starts`).
+    stops_starts: stops_starts::Slot,
     /// The records its watches read, built once for each change and shared
     /// by every connection's.
     built: Arc<daemon::Built>,
@@ -10518,6 +10524,7 @@ impl<S: Store> Shared<S> {
             measured: Arc::default(),
             saturation: Arc::default(),
             health: keep_own_health(health),
+            stops_starts: stops_starts::Slot::default(),
             built: Arc::default(),
             receptors: held,
             stimuli,
@@ -13857,6 +13864,7 @@ impl<S: Store> Shared<S> {
         // Whether the person is at it, where the node is told the
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
+        here.stops_and_starts = self.stops_starts.said();
         here
     }
 
