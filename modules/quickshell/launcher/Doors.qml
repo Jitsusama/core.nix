@@ -10,7 +10,8 @@
 //   Networks says it, or as its fold of repositories at rest does, which
 //   opens the cells of that network.
 // - A row elsewhere that is one cell's, as a landing, a run, a job, a
-//   quest's session or an agent's window, holds the act Its Cell, which
+//   quest's session, an agent's window or a branch in Code that a tree
+//   with one cell at work in it has out, holds the act Its Cell, which
 //   opens that cell's page.
 //
 // A door is followed as Ctrl+] is, by Return and Ctrl+] alike, so Ctrl+O
@@ -466,5 +467,15 @@ Provider {
     // not be what Return does.
     function withCell(acts, address, name, verb) {
         return Doors.withAct(acts, provider.cellAct(address, name), verb);
+    }
+
+    // A row's `acts` with Its Cell for the cell at work in the tree git
+    // names `tree` from home, as a branch in Code that another tree has
+    // out holds it: the one session here, running or parked, whose
+    // folder is that tree (Doors.js's inTree). Read as the row's step is
+    // listed, so a session begun there since joins at the next listing.
+    function withTreeCell(acts, tree, verb) {
+        const cell = Doors.inTree(Sessions.running.concat(Sessions.parked), tree, Sessions.home);
+        return cell === null ? acts : provider.withCell(acts, cell.address, cell.title, verb);
     }
 }
