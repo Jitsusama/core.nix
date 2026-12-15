@@ -75,13 +75,13 @@ export function waitsInPresence(
 	const said =
 		waits ?? (m.pi.events ? waitsOf(m.pi.events, peer.session) : undefined);
 	if (!said) return;
-	const leaseless = new Set(m.waitingCalls.values());
+	const claimsNone = new Set(m.waitingCalls.values());
 	const running = m.pi.events ? findJobHost(m.pi.events)?.running?.() : [];
 	for (const { id, kind } of running ?? [])
-		if (kind === "sense") leaseless.add(id);
+		if (kind === "sense") claimsNone.add(id);
 	peer.setWaits(
 		said.map(({ laidAgain, ...wait }) =>
-			laidAgain === true && leaseless.has(wait.job)
+			laidAgain === true && claimsNone.has(wait.job)
 				? { ...wait, laidAgain }
 				: wait,
 		),
