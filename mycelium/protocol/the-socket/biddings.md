@@ -93,6 +93,35 @@ the interface's own, heard at `at`. A reader finds a change's by the
 change, and a node that knows no such kind, both read as no bidding:
 the review is held for the person.
 
-A bidding is written at a socket alone. No link carries one, and a
-worker machine's node keeps none of its own asking: nothing an agent
-runs is a surface the node proves.
+A link's end hands its node a bidding the machine at its other end
+told it with `{"Bidden": {"from", "bidding"}}`, from 15 December 2026:
+`from` is that machine, and `bidding` the bidding's six fields as it
+told them. It is answered `{"Bidding": {…}}`, the bidding the node
+then holds for that change and person: the one handed where it stands
+over the one held by the order above, written to the file first, and
+else the one held, which stays. The node keeps the person and the `at`
+it was told with.
+
+The node takes it only from its own process, where it keeps its links,
+and refuses any other asker `no bidding is kept: a bidding a link heard
+is handed this node only by its own link's end, never by a client of
+its socket`, its log saying so once a run. It refuses, each opening
+`no bidding is kept: `:
+
+- one that reads as no bidding:
+  `what "<from>" told reads as no bidding (<why>)`;
+- one of another person: `what "<from>" told is "<person>"'s, and this
+  node keeps its one person's alone`;
+- one bid 30 days ago or longer:
+  `it was bid 30 days ago or longer, so it is none by now`;
+- one that says it was bid more than 300 seconds past the node's
+  clock, which kept would stand over every bid made after it where the
+  clock is right: `it says it was bid more than 300 seconds past this
+  node's clock; set the clock of the machine it was bid at, or this
+  one's, and it is kept when told again`;
+- one that 4096 stand ahead of, and one the file can't take, each as a
+  bid at the socket is refused.
+
+No link's end asks it yet, so no link carries a bidding; and a worker
+machine's node keeps none of its own asking: nothing an agent runs is
+a surface the node proves.

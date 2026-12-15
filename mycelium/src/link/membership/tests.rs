@@ -329,16 +329,15 @@ fn an_older_hello_answers_no_quest() {
 }
 
 // An end is sent word that the other end's node is away, or back,
-// only where its hello says it reads both. A hello that says so is
-// kept as said; this build's says it reads neither, in so many
-// words; and one from before the word reads as saying the same.
+// only where its hello says it reads both. This build's says so,
+// and is kept as said; one from before the word reads as saying
+// it reads neither.
 #[test]
 fn a_hello_says_whether_its_end_reads_away_and_back() {
     let mut said =
         serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
-    assert_eq!(said["away"], false, "what this build's hello says: {said}");
+    assert_eq!(said["away"], true, "what this build's hello says: {said}");
 
-    said["away"] = serde_json::Value::Bool(true);
     let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
     let back = serde_json::to_value(reads).expect("a hello is written");
     assert_eq!(

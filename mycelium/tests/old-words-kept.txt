@@ -36,6 +36,7 @@ src/carry/ease.rs headroom how far a machine is from full, which placement ranks
 src/carry/ease.rs room how much more a machine can take
 src/carry/ease.rs roomier of a machine: with more space for more work
 src/carry/ease.rs roomy of a machine: with space for more work
+src/carry/ease/empties.rs room how much more a machine can take
 src/carry/easing.rs Room how much more a machine can take
 src/carry/easing.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing.rs room how much more a machine or a day's lines can take

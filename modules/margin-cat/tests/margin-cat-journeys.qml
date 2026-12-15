@@ -87,6 +87,7 @@ QtObject {
         const corners = [];
         const strode = { off: 0, up: 0, wrong: [] };
         const sided = { strode: 0, stood: 0, wrong: [] };
+        const turnedBack = { seen: 0, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
         // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, and
         // a quarter on for each quarter she's turned onto a side.
@@ -311,13 +312,53 @@ QtObject {
             const then = seatOn(changed);
             const again = then === null ? null : Paths.walk({ x: here.x, y: here.y }, then,
                 Object.assign({ cols: Paths.columns(changed, 0), hurried: true,
-                    before: Paths.columns(now, 0) }, at, Paths.setOffFrom(here)));
+                    before: Paths.columns(now, 0), facedIn: here.facing }, at,
+                    Paths.setOffFrom(here)));
             const starts = again === null ? here : Paths.frame(again, 0);
             if (Math.hypot(starts.x - here.x, starts.y - here.y) > 0.01)
                 wrong.push(`${said} changed jumps from ${here.x},${here.y}`);
             if (again !== null)
                 check(again, changed, `${said} changed at ${Math.round(t)} ms`, then, here);
+            // Set off again on a side the other way along it, she turns about there first.
+            if (again !== null && here.turn && starts.turn === here.turn
+                && starts.facing === -here.facing) {
+                turnedBack.seen += 1;
+                if (starts.drawing !== "turnedAbout")
+                    turnedBack.wrong.push(`${said} at ${Math.round(t)} ms is mirrored from `
+                        + `${here.beat} into ${starts.beat}, drawn ${starts.drawing}`);
+            }
         }
+        // Turned back partway up a window's side she turns about there, through her front
+        // with her feet to the window, then half round, then climbs down: she was mirrored
+        // head for tail in the one frame (Joel, 2026-12-15: "profiles for walking up and
+        // down the screens from various mirrored positions and that it looks natural").
+        const three = [{ left: 16, top: 16, width: 600, height: 741, column: 0, id: 0 },
+            { left: 632, top: 16, width: 600, height: 362, column: 1, id: 1 },
+            { left: 632, top: 394, width: 600, height: 363, column: 1, id: 2 }];
+        const seatOf = tile => MarginCat.sits({ column: tile, across: at.across, corner: null,
+            wide: at.wide, tall: at.tall, air: at.air });
+        const world = Object.assign({ cols: Paths.columns(three, 0) }, at);
+        const setOff = drawn => Object.assign({ hurried: true, facedIn: drawn.facing }, world,
+            Paths.setOffFrom(drawn));
+        const up = Paths.walk(seatOf(three[2]), seatOf(three[1]), world);
+        const climb = up.beats.find(beat => beat.name === "climbs");
+        const partway = Paths.frame(up, (climb.begins + climb.ends) / 2);
+        const down = Paths.walk({ x: partway.x, y: partway.y }, seatOf(three[2]),
+            setOff(partway));
+        const drawnAt = ms => {
+            const one = Paths.frame(down, ms);
+            return [one.drawing, one.facing, one.turn, one.y === partway.y];
+        };
+        expect("turned back partway up a side she turns about there, half round, then climbs down",
+            [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
+                [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],
+            [[1, -1], ["turns", "climbs"], [["turnedAbout", -1, -1, true],
+                ["halfTurned", -1, -1, true], ["standing", -1, -1, true]], true]);
+        expect("and set off again on a side the way she was climbing, she climbs on",
+            Paths.walk({ x: partway.x, y: partway.y }, seatOf(three[1]), setOff(partway))
+                .beats[0].name, "climbs");
+        expect("as in every journey thrown at it that's turned back on a side",
+            [turnedBack.seen > 0, turnedBack.wrong.slice(0, 5)], [true, []]);
         expect("150 journeys thrown at it", made, 150);
         expect("each ends on its seat, every frame of it a cat's", wrong.slice(0, 5), []);
         expect("it climbs a side at about its walking pace, within a fifth",

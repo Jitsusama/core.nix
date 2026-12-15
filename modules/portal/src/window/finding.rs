@@ -629,9 +629,10 @@ impl<Out: Write> Window<Out> {
     fn ask_to_open(&mut self, cell: Cell, by: By) {
         // The one key that's heard while it opens is said beside it.
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        self.modes.stand(&[&opening, "Esc leaves it"]);
+        self.modes.stand(&[&opening, self.esc()]);
         self.by = by;
         self.opening = Some(cell.address.clone());
+        self.rejoins.lets_go();
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
             self.modes.stand(&["nothing is left to ask the node"]);
@@ -683,7 +684,7 @@ impl<Out: Write> Window<Out> {
                 let ended = self.gone.take();
                 let went = ended.is_none();
                 match ended {
-                    Some((_, says)) => self.modes.note = Some(says),
+                    Some((_, says, _)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
                     None => self.rejoins.opens(&self.cell.address),
                 }
@@ -708,8 +709,13 @@ impl<Out: Write> Window<Out> {
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("couldn't join {}", cut(&cell.name, NAMED));
-                self.modes.stand(&[&failed, &why.to_string()]);
+                let why = why.to_string();
+                let said = [failed.as_str(), why.as_str()];
+                self.modes.stand(&said);
                 self.pass(&cell.address);
+                // A window that was turning from a session that
+                // ended has its other buffers still.
+                self.turns_on(&cell.address, &said);
             }
         }
         Ok(())

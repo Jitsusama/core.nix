@@ -180,7 +180,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
                 thermostat: said,
                 read_at: crate::time::now(),
             };
-            served.mended(&thermostat.id, Mend::Thermostat(reading));
+            served.mended(&thermostat.id, Mend::Thermostat(Box::new(reading)));
             Ok(())
         }
         Asked::Press { device, key } => {

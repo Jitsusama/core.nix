@@ -32,6 +32,15 @@
  * one landed (`count.ts`), read on a clock so the row moves in a window
  * whose session takes no turn; what the session said stays beside it.
  *
+ * The answer to a call that says a landing ends with the session's
+ * own reading (`reading.ts`): a few counts of its own record, under
+ * the header every automated turn takes, said only where a count moved
+ * since the one before. Four cells closed on 13 and 14 December with
+ * something the person asked for undelivered, each taking its merge
+ * for done; the moment a session says a landing is the moment it can
+ * see what that landing left open. It rides the answer and nothing
+ * else, so it starts no turn and the strip shows none of it.
+ *
  * On a cloud room only the hour counts. Its sessions once went away
  * as they started, since nobody sits at its screen, and one from then
  * may be away still; with that counted, every line ten minutes after
@@ -76,6 +85,7 @@ import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { findJobHost, type Job } from "../../lib/jobs/host.ts";
 import { loadedQuest } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
+import type { ReadingLine } from "../../lib/mesh/own-reading.ts";
 import { type Docked, dock } from "../../lib/ui/dock.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
@@ -113,6 +123,15 @@ import {
 	turnEnded,
 } from "./passed.ts";
 import { registerPersonSaid } from "./person-said.ts";
+import {
+	carryReadingHome,
+	lastReadingIn,
+	OWN_READING_ENTRY,
+	type ReadingPlaces,
+	type ReadingSaid,
+	readingAtLanding,
+	readingPlaces,
+} from "./reading.ts";
 import {
 	oneLine,
 	STANDING_ENTRY,
@@ -162,6 +181,7 @@ export default function standingWidget(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv = process.env,
 	places: CountPlaces = countPlaces(),
+	reading: ReadingPlaces = readingPlaces(),
 ) {
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.
@@ -226,6 +246,49 @@ export default function standingWidget(
 	let back: Job | undefined;
 	/** Whether the next run to begin is the one that reads a send-back. */
 	let startsBack = false;
+
+	/**
+	 * The reading this session was last said since it started, where it
+	 * was said one; before that, its log says (`lastReadingIn`).
+	 */
+	let readBefore: ReadingLine | undefined;
+
+	/**
+	 * The session's own reading at a landing said at `now`, kept in its
+	 * log as it is said, or none: where no count moved since the one
+	 * before, where it couldn't be kept, and where its record couldn't
+	 * be counted, which never fails the call that said the landing.
+	 */
+	const readingFor = async (
+		ctx: ExtensionContext,
+		now: number,
+	): Promise<string | undefined> => {
+		if (!pi.events) return undefined;
+		let read: ReadingSaid | undefined;
+		try {
+			const session = ctx.sessionManager.getSessionId();
+			read = await readingAtLanding(
+				reading,
+				pi.events,
+				session,
+				readBefore ?? lastReadingIn(ctx.sessionManager.getBranch(), session),
+				now,
+			);
+		} catch {
+			// A record that can't be counted says no reading; the landing is
+			// said all the same.
+			return undefined;
+		}
+		if (read === undefined) return undefined;
+		readBefore = read.line;
+		try {
+			pi.appendEntry(OWN_READING_ENTRY, read.line);
+		} catch {
+			// The machine's record holds the line, so it is said; only a
+			// session started again before the next would not know of it.
+		}
+		return read.said;
+	};
 
 	/** The send-back's note is read: by the run under way, or the next. */
 	const noteRead = () => {
@@ -395,11 +458,21 @@ export default function standingWidget(
 		away = isAway();
 		// Read here, where a host's conversation reads its own environment.
 		zone = personZone(env);
-		stretch = stretchOf(
-			restore(ctx),
-			Date.now(),
-			attended ? [] : startsOf(ctx).at,
-		);
+		const branch = restore(ctx);
+		stretch = stretchOf(branch, Date.now(), attended ? [] : startsOf(ctx).at);
+		// A session started again reads the one before from its log.
+		readBefore = undefined;
+		try {
+			// A session carried here finds no line of its last reading in
+			// this machine's record, and writes it there again.
+			carryReadingHome(
+				reading.readings,
+				lastReadingIn(branch, ctx.sessionManager.getSessionId()),
+				Date.now(),
+			);
+		} catch {
+			// The record is a measure's: a start goes on without it.
+		}
 		again();
 	});
 	// A move in the session's tree leaves the branch the standing was
@@ -637,11 +710,15 @@ export default function standingWidget(
 			const landed = params.landed !== undefined && standing.landed;
 			const wait = landed ? waitKept(standing, said, said) : undefined;
 			const answer = answerFor(standing, shown, count);
+			// The session's own reading rides the answer to a landing, last.
+			const read = landed ? await readingFor(ctx, said) : undefined;
 			return {
 				content: [
 					{
 						type: "text",
-						text: wait === undefined ? answer : `${answer}\n${wait}`,
+						text: [answer, wait, read]
+							.filter((part) => part !== undefined)
+							.join("\n"),
 					},
 				],
 				details: { standing },

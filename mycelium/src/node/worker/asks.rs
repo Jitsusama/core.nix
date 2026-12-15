@@ -84,6 +84,9 @@ pub(super) enum Asked {
     /// a folder within that hold's tree. Boxed, since it names far more
     /// than any other ask.
     Sprout(Box<sprout::Sprouting>),
+    /// The entries of a session the asker's session started, on a
+    /// connection of its own ([`super::entries`]).
+    Entries(crate::wire::Entries),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).

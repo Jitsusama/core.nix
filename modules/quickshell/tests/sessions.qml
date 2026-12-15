@@ -786,11 +786,12 @@ ShellRoot {
     // where its join opened before; once, while it's coming; its window
     // raised rather than a second once niri lists it; and with no Portal
     // installed a bare join, or with no words to join by a refusal. The
-    // ostioles are asked after here as a folder holding none answers, at
-    // once (go-to-ends-in-the-ostiole-used-last asks the real ones).
+    // ostioles are asked after here as an address listing none answers, at
+    // once (go-to-ends-in-the-ostiole-used-last asks the address itself).
     function portals(far, out) {
-        const asks = Sessions.asksOstiole;
-        Sessions.asksOstiole = (command, then) => then(0, "");
+        const shows = Sessions.ostioleShows;
+        Sessions.ostioleShows = (session, press) =>
+            press.ended(Sessions.openedOwn(session, "") ? "own" : "refused");
         // The node's sessions are heard once the source sorts them, never as
         // the lists are only made again, which a window's coming does too
         // and says nothing of the node (Sessions' heard).
@@ -888,7 +889,7 @@ ShellRoot {
         root.unjoined = "";
         // Refused as it's pressed, no ostiole asked first, so the press
         // is told it didn't go while what pressed still listens.
-        Sessions.asksOstiole = () => {
+        Sessions.ostioleShows = () => {
             root.unjoined += " asked";
         };
         const refused = Sessions.wakeToGo(null, out);
@@ -896,7 +897,7 @@ ShellRoot {
             refused === false && root.unjoined === "OUTRCH"
             && Niri.spawns.length === before + 3, `${refused} ${root.unjoined}`);
         root.unjoined = "";
-        Sessions.asksOstiole = asks;
+        Sessions.ostioleShows = shows;
         Sessions.portalWords = null;
         Sessions.attaching = ({});
     }

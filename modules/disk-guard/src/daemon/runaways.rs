@@ -40,6 +40,17 @@ pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
         .any(|fd| pool(&fd.path()).is_ok_and(|pool| pool == device))
 }
 
+/// The filesystems process `pid` has a file open on, by one walk of
+/// its files: asked of each disk in turn, a writer was walked whole
+/// once for every disk it has nothing open on.
+pub(super) fn open_on(processes: &Path, pid: u32) -> BTreeSet<u64> {
+    let Ok(fds) = fs::read_dir(processes.join(pid.to_string()).join("fd")) else {
+        return BTreeSet::new();
+    };
+    let on = |fd: fs::DirEntry| pool(&fd.path()).ok();
+    fds.filter_map(Result::ok).filter_map(on).collect()
+}
+
 /// Journals what a freeze or a thaw did, or tells of a line refused and
 /// goes on: a full disk refuses the journal just when a writer is frozen,
 /// and the step's save, its status and its notice matter more than the

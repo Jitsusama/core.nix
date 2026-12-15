@@ -17,7 +17,8 @@
 //! its notes are kept, for Machines to fold under the mark. Every
 //! figure is priced by a table and read from no bill, so each is said
 //! as about, and one under half a cent is not said, as spend-watch
-//! says its own.
+//! says its own, but for the rate of a machine that runs or is marked
+//! short, which says the unread mark (`Rented::unsaid`).
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;
@@ -308,13 +309,17 @@ impl Rented<'_> {
         runs.is_some_and(|runs| runs != self.running)
     }
 
-    /// Whether rent lists it running at a rate too small to say, which
-    /// no running machine costs: a rate stands there that can't be
-    /// said, so each place says the unread mark for it, as Idle's sum
-    /// does over it, and none says nothing, which would read as free.
+    /// Whether rent lists a rate too small to say where one must
+    /// stand: of a machine it lists running, which none costs so
+    /// little, or of one it marks as leaving something out, whose
+    /// floor that small says nothing of what it costs. A rate stands
+    /// there that can't be said, so each place says the unread mark
+    /// for it, as Idle's sum does over it, and none says nothing,
+    /// which would read as free. A stopped machine priced whole may
+    /// cost that little, and says nothing.
     #[must_use]
     pub fn unsaid(&self) -> bool {
-        self.running && about(self.rate).is_none()
+        (self.running || self.unpriced) && about(self.rate).is_none()
     }
 
     /// Whether the unread mark stands for its rate: `withheld`, or

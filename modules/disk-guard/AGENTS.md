@@ -591,7 +591,13 @@ or launchd, and [`home.nix`][2] the account's.
   gives way to, since a guard's passes run one after another and its
   step does nothing else while one goes: another watched disk grown
   shorter of room than it was as the pass began and than the pass's
-  own; for a pass short of nearly full, a writer frozen for a disk
+  own, one its step couldn't measure among them as last measured,
+  since the pass measures each anew, and only one nothing has
+  measured left out. A pass gives way to a disk its step couldn't
+  measure the once: the step after runs no pass on a disk it can't
+  measure either, and thaws by the band last measured, so until a
+  step measures the disk no pass gives way to it again, and the
+  pass's own disk is cleared meanwhile. For a pass short of nearly full, a writer frozen for a disk
   that was nearly full as the pass began and has room again, which a
   step thaws as it begins, before its surveys and passes; and, for a
   pass a writers' hold keeps from starting, a hold begun since. A
@@ -1446,7 +1452,9 @@ or launchd, and [`home.nix`][2] the account's.
   same paths again brought 16 passes freeing nothing in eight minutes.
   What's left is judged by the paths still there, not by the room
   measured, which other writers move, and garbage that pass wasn't
-  offered, as a root's leaving lets go, still goes at once.
+  offered, as a root's leaving lets go, still goes at once. Garbage
+  heard of at a step that couldn't measure the store's disk, where
+  no pass runs, goes once a step measures it.
   It deletes them oldest first,
   in a pass of their own once something has let some go. While the disk is healthy it keeps what
   was built in the last hour, up to 5% of the disk, unless a machine gives
@@ -2236,7 +2244,10 @@ or launchd, and [`home.nix`][2] the account's.
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
   (`src/least.rs`): each place its status names is measured at each
-  heartbeat, with its disk asked before the measure and after, so
+  heartbeat, but one another's measure is out on, and each while
+  the step is out on a measure of its own, which have no reading
+  at that beat, with its disk asked before the measure and
+  after, so
   the bytes of one disk are never kept as a day of another where a
   mount lands between them: no reading is kept at such a beat.
   Beside each day's least stands its most (`most`, by the day as
@@ -2531,7 +2542,9 @@ or launchd, and [`home.nix`][2] the account's.
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and
-  neither a restart nor a long step reads as a guard that stopped. The
+  neither a restart nor a long step reads as a guard that stopped, but
+  a step that waits on a disk's measure, through which that thread
+  writes nothing. The
   desktop asks the unit before it says one has. Its second version says
   things in sentences the desktop shows as they are: one for the machine,
   one for each disk beside its size, use, fill an hour and when it fills,
@@ -2573,7 +2586,8 @@ or launchd, and [`home.nix`][2] the account's.
   nearly full: while one is nearly full, critically full or
   measured by nothing it stays frozen and its record moves to the
   fullest of them, said once in the log with what its thaw waits
-  for and how to thaw it by hand, and a disk that never measures
+  for, a measure too where its step read none of that disk, and
+  how to thaw it by hand, and a disk that never measures
   leaves it to that. Only the writer's own files are read, and only
   while the process of its pid may be the writer still: a pid come
   round again to another process, a writer gone and a zombie hold
@@ -2582,9 +2596,22 @@ or launchd, and [`home.nix`][2] the account's.
   all the same. A writer a freeze cut short
   left behind is such a one, its pid kept and not its disk, and one
   taken before the record said so keeps the one disk guessed. A
-  pass may give way once to the thaw of such a writer that is then
-  held on. A writer frozen with a record keeps the one disk it was
-  frozen for. To everything else
+  pass gives way to the thaw of such a writer only once each other
+  watched disk it has a file open on, read as the pass begins by
+  one walk of its files, measures under nearly full too. One that
+  won't measure is judged by the band it began the pass in, as its
+  step judges it by the band last measured; one nothing has
+  measured gives no way, as its step would hold the writer for it.
+  One the pass reads and its step couldn't is judged as the pass
+  reads it: where the step after can't read it either, that step
+  puts the thaw off and holds the writer for that disk, which a
+  pass then gives way to the once, as to any its step can't
+  measure.
+  The pass's own disk is not among them, since a pass gives way to
+  a thaw only short of nearly full. Where more than one writer is
+  frozen for a disk the pass gives way for the first whose disks
+  all have room, as the step thaws each by its own. A writer
+  frozen with a record keeps the one disk it was frozen for. To everything else
   a disk nothing has measured is no
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
@@ -2656,12 +2683,12 @@ or launchd, and [`home.nix`][2] the account's.
   at work goes on, its pacer's beats stamping the status, and is
   journalled as it ends. Where the step's own thread is, in a
   pacer's beat, the guard clears nothing until the disk answers:
-  the heartbeat's thread measures the other disks and writes
+  the heartbeat's thread measures no disk and writes
   nothing, so the status goes unstamped and the desktop calls
   the guard silent, as it did while that measure held the
   status. A pass's own measures are told all the same. A measure
-  that unwinds is held as out no longer, for the beats of the
-  thread that is left, its own having ended with it. A beat
+  that unwinds is held as out no longer, for the beats made
+  after it. A beat
   stamps the status as it writes it, once its measures have
   answered, and each measure is taken with the forecasts counted
   down to it. The heartbeat's
@@ -2671,11 +2698,49 @@ or launchd, and [`home.nix`][2] the account's.
   a newer word in the status, a pass's or a step's told in the
   instant before the answer is taken, says nothing. A step
   measures each disk itself as it begins, and a pass its own
-  disk as it works and at each look of a rest, held as out by
-  nothing: each waits there for one that won't answer, the
-  heartbeat's thread goes out on that disk after it, nothing
-  names the disk, and the status goes unstamped until the
-  desktop calls the guard silent.
+  disk as it works and each other at each look of a rest. Each
+  of those measures is held as out too, as the step's: it waits
+  there for a disk that won't answer, and while it does the
+  heartbeat's thread asks no disk, since one disk answers to
+  more than one path and a measure is held by the path asked,
+  writes no status, the one the last guard left at a first step
+  among them, and names the disk at its second beat to find it
+  so, whether the status says that disk yet or not. A thread
+  heeds only the other's measures, since it makes its own one
+  after another. It gives up no
+  measure: the guard does nothing more until the disk answers.
+  So where the heartbeat's thread is out first the step goes out
+  after it all the same, at its own measure or a pacer's beat,
+  and says as it does which disk hasn't answered the heartbeat's
+  thread and which the step now asks: held there too, it leaves
+  no beat to say so. It says so as a warning once the
+  heartbeat's measure is a second out, and once more as it
+  comes to ask that very disk; sooner, the two have only met,
+  as they do on disks that answer, which is said plainly, with
+  no answer after, and again as the step comes to ask that very
+  disk. A disk both threads reach within that second, and that
+  never answers, is so left on a plain line: no thread is left
+  to warn of it, and the desktop's two minutes are what tells.
+  A measure a pacer's second beat has named is said by the step
+  all the same. While the step is out the heartbeat's thread
+  keeps nothing either: no day's least, no swap's most, none of
+  what the disks have written. What those keepers write, and
+  what a resting pass syncs, is held as out by nothing: a state
+  folder that stops taking writes once its disk's measure has
+  answered holds the thread that writes there, and one that
+  then goes out behind it says no line. A step
+  looks for the disk each folder lies on before it measures
+  any, held as out by nothing: a folder that won't be looked up
+  holds the step there with no line naming it, and where the
+  disk above it answers the heartbeat's thread, the status is
+  stamped all the while.
+  The lines that name a disk out and its answer are said with
+  the status held, so that neither is said after the other's
+  news; on a Mac the guard's standard error is a file on a disk
+  it watches, and a write there that waits holds the status as
+  the state folder's reads do. A beat of the heartbeat's thread
+  that unwinds ends that beat alone, and the next is made all
+  the same.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The
@@ -2732,7 +2797,8 @@ or launchd, and [`home.nix`][2] the account's.
   one is at work on a disk, that
   disk isn't `exhausted`, and the pass before it gives no notice. While a disk
   is below healthy, or holds more than the config's `budget` (a size or a
-  share used, which takes nothing more), `holders` says what holds the
+  share used, which takes nothing more; one its step couldn't measure
+  is weighed as last measured), `holders` says what holds the
   space: the ten biggest folders the sources name, each straight under a
   root or a cache whole, and each folder in the config's `holders.roots`,
   with whose it is (a quest, a worktree, a cache, containers or other),
@@ -3489,6 +3555,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
+| `src/daemon/beside.rs` | the disks beside a pass: what it gives way to, and what is held of one a pass gave way to |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
 | `src/daemon/counting/lock.rs` | the lock a count reads under, where its machine names one |
 | `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
@@ -3516,8 +3583,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
+| `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
+| `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

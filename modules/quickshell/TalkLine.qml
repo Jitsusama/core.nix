@@ -1434,6 +1434,9 @@ Scope {
     function shown() {
         return { up, keys: up && prompt.Window.active, typed: prompt.text, mode: prompt.mode,
             caret: prompt.caret, quietDropped: prompt.quietDropped,
+            // How many keys the line has taken since the shell began, so a case that
+            // types and reads fewer letters can say whether the missing key reached it.
+            taken: prompt.keysTaken,
             hears: root.hears === null ? "" : root.said.hearer ?? "",
             about: foot.text, refused: root.refused,
             // Where the foot's words end as they're painted, and whether they were cut

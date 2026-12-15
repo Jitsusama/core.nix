@@ -168,7 +168,7 @@ async fn an_agents_order_of_a_session_at_its_count_waits_by_its_own_name_and_min
         assert_eq!(
             refused(&said),
             format!(
-                "{address} was closed and run again here by 3 failed carries begun within the \
+                "{address} was closed and run again on skiff by 3 failed carries begun within the \
                  hour, so an agent's order to carry it waits until {}: order it again then. \
                  Nothing an agent asks lifts that wait: where it must move sooner, a session \
                  that meets this tells its orchestrator, as a finding",
@@ -214,7 +214,7 @@ async fn a_programs_carry_of_a_session_at_its_count_waits_and_tells_the_session_
     assert_eq!(
         refused(&said),
         format!(
-            "7WRKR1 was closed and run again here by 3 failed carries begun within the hour, \
+            "7WRKR1 was closed and run again on skiff by 3 failed carries begun within the hour, \
              so a program's carry of its seat waits until {}: ask it again then. Nothing a \
              program asks lifts that wait: where the seat must move sooner, a session that \
              meets this tells its orchestrator, as a finding",

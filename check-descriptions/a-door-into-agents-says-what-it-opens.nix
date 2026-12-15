@@ -7,7 +7,8 @@
   machine the node says holds no cell having none; it is one row for as long as its name
   stands, its list never made anew as its side moves, each new side written into it and
   handed to the launcher as a row made anew to draw in its place, and handed again as it
-  stands when Machine is stepped back into; with nobody answering it stands unread; in
+  stands when Machine is stepped back into over a step that lists it saying something
+  else, never when stepped into afresh; with nobody answering it stands unread; in
   Code only Networks and its fold of repositories at rest are watched, and a
   repository's Cells says its network's row, one whose cells all rest how many they are and
   when it was last heard from, a moving one the fold serves its tally with no count before
@@ -22,7 +23,10 @@
   somewhere, where an act that stays may have changed a row; Its Cell is second among a
   row's acts, opens
   that cell's page, and is absent where no address is known or one is out of an address's
-  shape; a press that reaches no row of Agents goes nowhere, keeps no way back, says
+  shape; a branch in Code that another tree has out holds Its Cell after its switch, for
+  the one cell on this machine, running or parked, whose folder is that tree, and none
+  where no cell or two work there, the one there is on another machine or in a folder
+  above it; a press that reaches no row of Agents goes nowhere, keeps no way back, says
   Agents is unread and answers that it went nowhere, a door followed and a door's Return
   too; Code lists the repository he is in again by Agents' answer alone, and
   only where its door says something else than it was listed saying; a shut launcher
@@ -31,7 +35,9 @@
   drawn, and one kept whose network is in neither place stands unread for a moment and is
   forgotten once it is still in neither a while after, by the doors' own asking, Code told
   so by the doors, the moment it was first missed dropped once it is found again or asked
-  for before the answers; and Machine's Cells, once an opening found cells here, stands
+  for before the answers, one missed later forgotten at an asking of its own, an asking
+  that forgets none telling Code nothing, and out of Code the moment dropped with its
+  door kept; and Machine's Cells, once an opening found cells here, stands
   unread wherever the launcher is, marked as found by its place
   alone, and says its row again only in Machine by that opening's own answer
 ''

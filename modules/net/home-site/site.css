@@ -181,12 +181,15 @@ kbd {
 }
 
 /* ---- The drawings: a dial and a screen, each the size of the column's
-   mark. ---- */
+   mark, its ink starting at the page's one left edge. Half a stroke, a
+   cold set point's tick or the dot may reach past the drawing's box, so
+   it draws there rather than being cut. ---- */
 
 .drawing {
   display: block;
   inline-size: var(--wide);
   block-size: var(--wide);
+  overflow: visible;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -239,8 +242,19 @@ kbd {
   fill: var(--tint);
 }
 
-/* One that stopped answering is drawn in outline alone, dashed: last known. */
-.silent .drawing :is(.ring, .glass) {
+.pad :is(.body, .keys) {
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.6;
+}
+
+.pad.on .body {
+  fill: color-mix(in oklab, var(--lit) 22%, transparent);
+  stroke: var(--lit);
+}
+
+/* One that stopped answering, or a console away, is drawn in outline
+   alone, dashed: last known, never the alert colour. */
+:is(.silent, .away) .drawing :is(.ring, .glass, .body) {
   stroke-dasharray: 2.5 3;
 }
 

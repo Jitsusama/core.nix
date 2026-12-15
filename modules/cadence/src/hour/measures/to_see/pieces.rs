@@ -46,10 +46,19 @@
 //! was opened and not when it was laid, since a look pointed at again
 //! keeps the time of its first laying; so a look laid before the
 //! landing reached him, on whatever it was, sees it if he opens it
-//! after. The time read is a session's clock's, a minute late or, with
-//! no session of his running, as late as the next one's start
-//! (`known`), so a look he opened just before a change reached him can
-//! read as opened after. A look pointed at again stands unopened, and a look's file
+//! after. A look that waits on his answer, opened in the launcher, says
+//! when he pressed it, and that is the time read on the machine he
+//! pressed it on. A look that only shows says his press too, but only
+//! until a session's clock resolves it and writes its own time over
+//! the press, so its time can move later between two hours. Any other
+//! look's time is a session's clock's, a
+//! minute late or, with no session of his running, as late as the next
+//! one's start (`known`), so such a look opened just before a change
+//! reached him can read as opened after. So can a look carried from
+//! another machine of his, which comes without the press: what carries
+//! it keeps the clock's stamp alone, or none, and it is then stamped
+//! where it arrives.
+//! A look pointed at again stands unopened, and a look's file
 //! goes with its quest, so a landing seen one hour can count again a
 //! later one: the count errs towards counting. A page he opens by a
 //! press leaves no record yet, so such a landing is seen only by its
@@ -81,9 +90,54 @@ pub struct Opened {
     pub by: String,
     /// When he opened it, in seconds.
     pub at: i64,
-    /// Which look it is and where its file says when, for the hour's
-    /// journal: its id, its state and the field its time was read from.
+    /// Which look it is: its id, whole, as its file says it.
     pub look: String,
+    /// The state its file says it is in.
+    pub state: String,
+    /// The field of its file its time was read from.
+    pub field: &'static str,
+}
+
+/// What follows an id said short of its whole, so the word isn't taken
+/// for the file's name.
+const CUT: &str = "...";
+
+/// How many characters of a look's id a person or a journal is told.
+const ID_SAID: usize = 64;
+
+impl Opened {
+    /// Whether its time is his press in the launcher: a look that
+    /// stands opened, read by the `resolvedAt` the launcher wrote. Any
+    /// other time is a session's clock's, which can run late (`known`).
+    #[must_use]
+    pub fn pressed(&self) -> bool {
+        self.state == "opened" && self.field == "resolvedAt"
+    }
+
+    /// The look's id as a line for a person or the hour's journal may
+    /// say it: its first letters, digits, dashes, dots and lines under,
+    /// [`ID_SAID`] at most with [`CUT`] after where it held more, each
+    /// other character a `?`. The folder's reader hands over only a
+    /// look whose id is its file's name, of letters, digits, dashes and
+    /// lines under (`looks::own`), so from the folder this holds only
+    /// the id's length; the letters are held here too for a look's text
+    /// read another way. A script is given the id whole, since JSON
+    /// holds any of it on one line.
+    #[must_use]
+    pub fn named(&self) -> String {
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+        let said: String = self
+            .look
+            .chars()
+            .take(ID_SAID)
+            .map(|c| if plain(c) { c } else { '?' })
+            .collect();
+        if self.look.chars().nth(ID_SAID).is_some() {
+            said + CUT
+        } else {
+            said
+        }
+    }
 }
 
 /// What the hour knows of the day's landed changes beyond their notes,
@@ -314,13 +368,47 @@ pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
     rows
 }
 
+/// A landing that ended its session's run by his having seen it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen {
+    pub change: String,
+    /// The address of the session that landed it.
+    pub by: String,
+    /// When it reached his machine, in seconds.
+    pub reached: i64,
+    /// The look of that session's he opened after, which saw it.
+    pub look: Opened,
+}
+
+impl Seen {
+    /// The landing as the hour's journal says it, each time in seconds
+    /// as the journals it was read from give them, and the look by its
+    /// id as one short word ([`Opened::named`]), with its state and the
+    /// field its time is from, so a wrong read can be traced to the
+    /// file. The run it ends is the one read back from the session's
+    /// newest landing: what that session landed after it still counts.
+    #[must_use]
+    pub fn journal(&self) -> String {
+        let Opened {
+            state, field, at, ..
+        } = &self.look;
+        let look = self.look.named();
+        format!(
+            "{} by {} is read as seen and ends that session's run: it reached his \
+             machine at {} and he opened the look {look} ({state}, by its {field}) at \
+             {at}, in seconds",
+            self.change, self.by, self.reached
+        )
+    }
+}
+
 /// Each landing among `landings` that ended its session's run by his
-/// having seen it, as the hour's journal says it: the one landing a
-/// run stopped at, not every one he has seen, with when it reached his
-/// machine and the look that saw it. A run ended so leaves the card
-/// without a word, so a wrong one could otherwise not be found.
+/// having seen it: the one landing a run stopped at, not every one he
+/// has seen, with when it reached his machine and the look that saw
+/// it. A run ended so leaves the card without a word, so a wrong one
+/// could otherwise not be found.
 #[must_use]
-pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<String> {
+pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<Seen> {
     streams(landings)
         .into_iter()
         .filter_map(|(by, said)| {
@@ -329,12 +417,12 @@ pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<String> {
             let look = known
                 .seen_by(by, &ended.change)
                 .filter(|_| ended.gave.words().is_none())?;
-            let on = known.reached.get(&ended.change)?;
-            Some(format!(
-                "{} by {by} is read as seen and ends that session's run: it reached his \
-                 machine at {on} and he opened the look {} at {}, in seconds",
-                ended.change, look.look, look.at
-            ))
+            Some(Seen {
+                change: ended.change.clone(),
+                by: by.to_owned(),
+                reached: *known.reached.get(&ended.change)?,
+                look: look.clone(),
+            })
         })
         .collect()
 }

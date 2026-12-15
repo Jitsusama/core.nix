@@ -649,7 +649,7 @@ start by and too little to tell a session the person asked it, so
 `by` never says the person, and a reader takes anything it doesn't
 know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
-kept of its maker's relay alone), the answer says it too, as
+told of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "surface": "<word>", "from":
 "<machine>"}`: `by`, `at` and `words` as that node said them, `at`
@@ -816,8 +816,11 @@ presence is filed under: the kernel names it and when it started,
 that presence and the host's own record say it holds the session,
 it holds the session's log open, no process here may trace another
 of its user, and its node's inspector is shut. The count answered
-is of the host and the id that presence says, so it is the host's
-own word which count it reads. Any other asker is refused `{"Err":
+is of the host and the id that presence says. A host says itself by
+one key, as the session's owner and as the conversation's host, and
+its own record bears that key. A presence that says two keys proves
+no host, and its asker is refused as any other is. Any other asker
+is refused `{"Err":
 "process <pid> is no pi host this node proved holds conversation
 <id>, so it is not told who is joined to it; ask with no
 `conversation` to read the start of your own hold"}`, the id said
@@ -827,10 +830,11 @@ can't say when a process started, or where a process may trace
 another of its user or open the host's inspector: each refusal
 says which, and ends `; take no count as nobody proved there`,
 the one thing left a host to do. A conversation named in more than
-256 bytes is refused before anything is weighed, a `conversation`
-that is no string is refused as no ask of the worker socket, and
-`null` reads as none named. A host that runs in no hold is refused
-as any asker in none is. The order is: the name's length, the
+256 bytes is refused before anything is weighed, in words that end
+`; name it by its id`, a `conversation` that is no string is
+refused as no ask of the worker socket, and `null` reads as none
+named. A host that runs in no hold is refused as any asker in none
+is. The order is: the name's length, the
 machine, the hold, the proof, the count. The proof is one of the
 looks the node takes at its sessions' processes (The Socket), eight
 out at once, and reads only the sessions whose presence names the
@@ -895,6 +899,43 @@ once a minute. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
 isn't the one it asked of, and, where it reads no more than these, says
 a machine named there as its cell, since no socket answers more.
+
+`{"Entries": {"session": "<id>", ...}}`, a connection's first and
+only ask, reads a session's entries for the session a hold here
+runs, where that session started the one asked for: the ask the
+node's own socket takes of a session, with `after`, `follow`, `last`
+and `before` as there, answered as there, `{"Ok": {"Entering":
+{"machine"}}}`, each `{"Out": ...}` piece and the line that ends
+them, or one `{"Err": "why"}`. The node takes no word of the asker's
+for which session asks. The kernel names the process, the node's
+record of holds names the hold that process runs in, the node lists
+one session in that hold, and its own record of which session each
+hold is for must keep that session alone there, since a presence
+says its own id. A hold that lists no session is refused `no
+session is listed in <hold>, so none is there to read a session's
+entries; ask that session's quest for them`, one that lists more
+than one `more than one session is listed in <hold>, so which of
+them reads can't be told; ask that session's quest for them`, and
+one whose session the record doesn't keep alone `this node's record
+doesn't say session <id> stands alone in <hold>, so it reads no
+session's entries here; ask that session's quest for them`; a
+process in no hold here is refused as every ask of an asker's own
+hold is. The session so proved is judged, and takes its turns, as
+one that asks at the node's own socket: it is read what a start of
+its own began anew and nothing else, each refusal in that socket's
+words. The fence its hold was started in is not weighed, so a
+strict hold is read them too. The node's log says `the session in
+<hold> asks for session <id>'s entries` of an ask that is begun,
+each line about once a minute, and nothing of one refused, so no
+name a session makes up is written there. Asked after a presence
+it is refused `a session's entries are asked on a connection of
+their own`, and the connection stands. A node from before this
+answers `{"Err": "not an ask of the worker socket: ..."}`, which
+`mycelium entries` says as a node started before it read them.
+`mycelium entries` asks it for a session that has no node socket,
+of the worker socket its node named to it and only in the realm
+it is held in, and prints what is answered as it prints a node's
+own answer.
 
 `{"Hyphae": {}}`, a connection's first and only ask, reads the quests
 this node's store holds ([Hyphae](hyphae.md#hyphae)) for a session that has no
@@ -2695,3 +2736,9 @@ and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of
 a node from before it took one, the command says so, and who to tell of
 the node's build.
+
+A session asks a glimpse of what another daemon serves, on its own
+machine or another, at this socket too: `{"Glimpse": {"on", "of",
+"kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
+"lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
+answers it yet.

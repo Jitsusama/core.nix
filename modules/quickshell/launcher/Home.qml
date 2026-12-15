@@ -28,7 +28,7 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
-import "Order.js" as Order
+import "NameOrWords.js" as NameOrWords
 
 Provider {
     id: provider
@@ -102,28 +102,12 @@ Provider {
 
     // A device, a control or a value, by its name and the words the
     // daemon serves it with, so "heat 21" finds the Heat To level of 21.0
-    // °C and "thermostat" the thermostat; a step in is found at the top.
+    // °C and "thermostat" the thermostat (NameOrWords.js, its served words
+    // as the row's `also`); a step in is found at the top.
     function search(typed) {
-        const words = Fuzzy.words(typed);
-        const need = Fuzzy.letters(words);
-        const found = [];
-        const matched = prepared => prepared && (prepared.mask & need) === need
-            ? Fuzzy.match(prepared, words, false) : { score: -1 };
-        for (const key of ready.keys) {
-            const row = ready.rowAt(key);
-            if (row === null)
-                continue;
-            const byName = matched(row.prepared);
-            const m = byName.score >= 0 ? byName : matched(row.keywords);
-            if (m.score >= 0)
-                found.push({ score: m.score, grade: m.grade, row: row });
-        }
-        let finest = 3;
-        for (const f of found)
-            finest = Math.min(finest, f.grade);
-        const kept = Order.sorted(found.filter(f => f.grade === finest),
-            (a, b) => b.score - a.score);
-        return { rows: kept.map(f => Object.assign({}, f.row, { depth: 0 })), grade: finest };
+        const rows = ready.keys.map(key => ready.rowAt(key)).filter(row => row !== null)
+            .map(row => Object.assign({}, row, { also: row.keywords ?? undefined, depth: 0 }));
+        return NameOrWords.found(rows, typed);
     }
 
     // How many devices the house holds, as the launcher counts a

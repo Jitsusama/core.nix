@@ -14,7 +14,7 @@ import {
   shellWord,
   typedDegrees,
 } from "../words.ts";
-import { DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
+import { AWAY, DECK, DEN, HALL, house, LIVING, place, RECORDS, renamed } from "./house.ts";
 
 it("says degrees to the tenth with its unit, a minus sign below zero and none at zero", () => {
   assert.equal(degrees(21.9), "21.9\u00a0\u00b0C");
@@ -88,4 +88,20 @@ it("names a device in an address the way the network page does, and reads it bac
   assert.equal(namedBy(read, "#device=%E0%A4%A"), undefined, "a fragment that doesn't decode");
   const twice = house(renamed(DEN, "Living-Room"));
   assert.equal(fragmentOf(twice, place(LIVING, twice)), LIVING);
+});
+
+// The network page counts only the devices on the network, and net's finder settles a name
+// among those before it looks at the consoles away (src/views/finding.rs).
+it("names a device as the network page and net do, whatever console away shares its name", () => {
+  const read = house(RECORDS, [{ ...AWAY[0], name: "Living Room" }]);
+  const deck = place(DECK, read);
+  assert.equal(fragmentOf(read, place(LIVING, read)), "living-room");
+  assert.equal(namedBy(read, "#device=living-room")?.id, LIVING);
+  assert.equal(naming(read, place(LIVING, read)), "'Living Room'");
+  assert.equal(fragmentOf(read, deck), DECK, "a console away took a device's slug");
+  assert.equal(namedBy(read, `#device=${DECK}`)?.id, DECK);
+  const alone = house(RECORDS, AWAY);
+  assert.equal(fragmentOf(alone, place(DECK, alone)), "steam-deck");
+  assert.equal(namedBy(alone, "#device=steam-deck")?.id, DECK);
+  assert.equal(naming(alone, place(DECK, alone)), "'Steam Deck'");
 });

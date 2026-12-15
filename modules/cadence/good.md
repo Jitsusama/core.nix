@@ -219,19 +219,31 @@ holding a space, as one broken across two lines does, is counted too.
   where its file says when he opened it, on this machine or carried from another of his. One
   cleared, expired or taken back is none, nor is one opened by word from away, nor one
   answered with no time of his opening it, as a pick sent from away is and a pick made on
-  his screen before his opening it was stamped can be. That stamp is a session's clock's and
-  not his press's: a minute late at most while a session of his runs, and as late as the
-  next one's start where none does, so a look he pressed just before a change reached him
-  can read as opened after it and see it. A machine rolled back by hand
+  his screen before his opening it was stamped can be. A look that names who opened it in
+  any other way is none either, and the hour's journal says how many it passed over that
+  would else have been one he opened. A
+  look that waits on his answer, opened in the launcher, says when he pressed it, and is read
+  by that on the machine he pressed it on. A look that only shows is read by his press
+  too, until a session's clock resolves it and writes its own time over the press, so its
+  time can move later between two hours. Any other look's time is a session's clock's and
+  not his press's: a minute late
+  at most while a session of his runs, and as late as the next one's start where none does,
+  so such a look pressed just before a change reached him can read as opened after it and
+  see it. So can a look carried from another machine, which comes without the press and
+  with a clock's stamp, or is stamped where it arrives. A machine rolled back by hand
   behind a merge still reads as holding it, since no journal says a rollback. A page he
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
   towards counting. The landing that ends a run by his having seen it is said in the hour's
   journal, with when it reached his machine and which look saw it. The
-  card names the runs past the rule, and `cadence landed` lists every run, saying under
-  them which of the machine's own records it couldn't read and each landing that ended a run
-  by his having seen it. A
+  card names the runs past the rule, and `cadence landed` lists every run, saying above
+  them which of the machine's own records it couldn't read, and under them each landing a
+  session's run is counted from by his having seen it; what that session landed after it
+  is a row still. It is told of no named work, so it reads every session
+  by pieces and looks, as an hour run by hand does, and says so under any run or seen
+  landing it lists, and as `named_work_read` in its JSON; on the card a session with work
+  named for it is counted apart, by its landings, and no look cuts its run. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more
@@ -335,8 +347,13 @@ holding a space, as one broken across two lines does, is counted too.
   or one over ten minutes ahead of the hour, stands over every such link where its own row is
   over its room while another has room; elsewhere it stands over a link with no time known
   alone, and a machine counted past it says in its line that the stop's time isn't known,
-  whatever other stop it passed. One ahead of the hour by ten minutes or less stands as one said
-  at the hour. A row over its room where its realm has no room for it still says what its
+  whatever other stop it passed, or, where every such stop's record says a time, that it is
+  stamped over ten minutes ahead. One ahead of
+  the hour by ten minutes or less stands as one said at the hour. A known wrong: a machine
+  just stopped, noted by a node whose clock is over ten minutes fast, is counted on what a
+  link carried before the stop, for as long as that carry is within the hour and the hour is
+  over ten minutes short of the stamp: an hour at most. A row over its room where
+  its realm has no room for it still says what its
   node holds on the machine, and never words the line nor unsays a stop. A machine that is
   off is no room for another, whatever its stop says of when. Each
   node counts its own realm's
@@ -347,7 +364,15 @@ holding a space, as one broken across two lines does, is counted too.
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no
-  machine, or no node names this machine in such an hour, and the line says which.
+  machine, or no node names this machine in such an hour, and the line says which. A line
+  says the first three things its machine is over, each by twelve letters at most, the last
+  of them «…» where a word is cut, and counts the rest; a word with no letter or digit, or
+  one said twice, takes no place and isn't counted, and two that read alike once cut are each
+  said and counted, however long they are alike. The machines with room, and those left out,
+  are each a machine whatever its name: the first three whose names a line can say are named,
+  uncut, and every other counted, and two whose names read alike are two. Where a machine is
+  over no word a line can say, none of them has a name one can, or the counted machine's own
+  name can't be said, the line says so.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.

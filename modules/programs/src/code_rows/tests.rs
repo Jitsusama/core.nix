@@ -646,6 +646,15 @@ fn a_branch_is_a_row_that_switches_to_it_saying_when_it_was_written() {
         ),
         "a branch another tree holds didn't name it, or had no act to say why it can't"
     );
+    assert_eq!(
+        (&rows[1]["held"], &rows[0]["held"]),
+        (
+            &json!({"path": "/c", "branch": "fix", "tree": "~/t/fix"}),
+            &json!({"path": "/c", "branch": "main"})
+        ),
+        "the tree that holds a branch isn't held for its cell's door, or one is held of \
+         the branch the checkout is on"
+    );
     assert_eq!(rows.len(), 3, "each branch listed isn't a row");
 }
 

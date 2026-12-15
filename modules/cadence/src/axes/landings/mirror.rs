@@ -290,7 +290,18 @@ pub(crate) mod tests {
     /// signs with nobody's, giving what it printed. The hour's clone of
     /// core is tested with it too.
     pub(crate) fn git(at: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
+        git_dated(at, None, args)
+    }
+
+    /// The same, a commit it makes dated `when`, in seconds, where one
+    /// is given: commits made back to back share a second otherwise,
+    /// and a case that tells an older merge from a newer can't.
+    pub(crate) fn git_dated(at: &Path, when: Option<i64>, args: &[&str]) -> String {
+        let mut git = Command::new("git");
+        if let Some(when) = when {
+            git.env("GIT_COMMITTER_DATE", format!("{when} +0000"));
+        }
+        let out = git
             .arg("-C")
             .arg(at)
             .args(args)

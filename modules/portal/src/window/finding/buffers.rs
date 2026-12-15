@@ -666,8 +666,14 @@ impl<Out: Write> Window<Out> {
     /// shown before it, or else the first of the others, and never
     /// one whose join ended by itself under this window.
     pub(super) fn other_buffer(&self) -> Option<Cell> {
+        self.buffer_past(&[])
+    }
+
+    /// That buffer, leaving out each of `shut`.
+    fn buffer_past(&self, shut: &[String]) -> Option<Cell> {
         let lapsed = |cell: &Cell| self.rejoins.fell(&cell.address).is_some();
-        let other = |cell: &Cell| cell.address != self.cell.address && !lapsed(cell);
+        let open = |cell: &Cell| !lapsed(cell) && !shut.contains(&cell.address);
+        let other = |cell: &Cell| cell.address != self.cell.address && open(cell);
         let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
         let before = self.before.as_ref().filter(listed);
         let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
@@ -702,9 +708,52 @@ impl<Out: Write> Window<Out> {
         // No bare portal opens on a session that is no more.
         self.where_he_was.forget(&address);
         self.rejoins.lapses(address, fell);
-        self.gone = Some((went, says));
+        self.gone = Some((went, says, Vec::new()));
         self.ask_to_open(other, By::Back);
         None
+    }
+
+    /// Turns the window on to its next buffer where the cell at
+    /// `address`, which it was opening in place of a session that
+    /// ended, couldn't be joined: the buffer of the turn itself, or
+    /// a cell an ask from outside named in that turn, whether its
+    /// node had nothing to join it by or its join couldn't start.
+    /// One that couldn't be opened since that session ended is
+    /// turned to no more, each other is asked for whatever its node
+    /// said of it before, and with none left the window ends as its
+    /// join did. The line keeps `said`, what it said of the one that
+    /// couldn't: the first part, then what it opens and what Escape
+    /// does, then why, so a narrow line sheds the why first and the
+    /// journal and `:messages`, which keep a note as drawn, hold it.
+    /// One ask for a cell with nothing to join closed a window and
+    /// its buffers (read in the source, 2026-12-15).
+    pub(super) fn turns_on(&mut self, address: &str, said: &[&str]) {
+        let Some((_, _, refused)) = &mut self.gone else {
+            return;
+        };
+        refused.push(address.to_owned());
+        let refused = refused.clone();
+        let Some(next) = self.buffer_past(&refused) else {
+            return;
+        };
+        let opening = format!("opening {}", cut(&next.name, NAMED));
+        self.ask_to_open(next, By::Back);
+        if self.opening.is_some() {
+            let cant = said.first().copied().unwrap_or_default();
+            let why = said.get(1..).unwrap_or_default();
+            let turned = [cant, opening.as_str(), self.esc()];
+            self.modes.stand(&[&turned[..], why].concat());
+        }
+    }
+
+    /// What the line says Escape does as a cell opens. It leaves
+    /// the open, and a window whose session ended closes where the
+    /// buffer asked for in its place is left.
+    pub(super) fn esc(&self) -> &'static str {
+        match self.gone {
+            Some(_) => "Esc closes the window",
+            None => "Esc leaves it",
+        }
     }
 
     /// Says a note on the line and leaves the keys whose they are.

@@ -42,6 +42,16 @@ const UNREACHED: &str = "skiff answers tern for a quest it was given that is sha
                          for one under such a quest, and this is neither. Nothing above a quest \
                          is answered yet. Ask for a share of it";
 
+/// How the log's line ends for an ask that named no hold, of a
+/// quest tern doesn't reach.
+const NAMED_NONE: &str = "which it doesn't reach, and its ask named no hold (its asker runs in \
+                          none, or tern's build is from before that word), and was refused";
+
+/// The log's line for such an ask for `which`, made for `by`.
+fn named_none(which: &str, by: &str) -> String {
+    format!("mycelium: tern asked skiff for {which}, for {by:?}, {NAMED_NONE}")
+}
+
 /// What an ask past the two a link answers at once is told.
 const TWO_AT_A_TIME: &str = "skiff answers tern 2 quests at a time; ask again";
 
@@ -322,11 +332,8 @@ async fn a_quest_that_keeps_its_documents_home_is_answered_only_where_it_was_giv
     );
     assert_eq!(
         told()[1],
-        format!(
-            "mycelium: tern asked skiff for {HOME}'s record, for \"5e551011\", which it doesn't \
-             reach, and was refused"
-        ),
-        "and the log says it as any quest unreached"
+        named_none(&format!("{HOME}'s record"), "5e551011"),
+        "and the log says it as any quest unreached by an ask that named no hold"
     );
 }
 
@@ -399,25 +406,14 @@ async fn a_quest_unreached_is_refused_in_words_naming_none_and_never_asked_of_th
         "the node hears of no quest the other end doesn't reach"
     );
     let cut = format!("OAR001 mycelium: forged{}", "x".repeat(41));
+    let said = |which: &str| named_none(which, &cut);
     assert_eq!(
         told()[..4],
         [
-            format!(
-                "mycelium: tern asked skiff for a document of {STRANGER}, for {cut:?}, which \
-                 it doesn't reach, and was refused"
-            ),
-            format!(
-                "mycelium: tern asked skiff for {ABSENT}'s record, for {cut:?}, which it \
-                 doesn't reach, and was refused"
-            ),
-            format!(
-                "mycelium: tern asked skiff for {ABOVE}'s record, for {cut:?}, which it \
-                 doesn't reach, and was refused"
-            ),
-            format!(
-                "mycelium: tern asked skiff for a quest named as none is's record, for \
-                 {cut:?}, which it doesn't reach, and was refused"
-            ),
+            said(&format!("a document of {STRANGER}")),
+            said(&format!("{ABSENT}'s record")),
+            said(&format!("{ABOVE}'s record")),
+            said("a quest named as none is's record"),
         ],
         "the log names a quest only by an id shaped as one, and who asked as one line cut \
          short"

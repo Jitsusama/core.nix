@@ -88,8 +88,8 @@ struct Held {
 
 /// What a done act changed, served before the next round reads it.
 pub enum Mend {
-    /// A thermostat as it read just after the write.
-    Thermostat(Reading),
+    /// A thermostat as it read just after the write, boxed for its size.
+    Thermostat(Box<Reading>),
     /// A TV as an act left it: its power set, or an app opened or closed.
     Television(Television),
 }
@@ -169,7 +169,7 @@ impl Served {
         match mend {
             Mend::Thermostat(reading) => {
                 device.thermostat = Some(figures(&reading, true));
-                held.set.insert(id.to_owned(), reading);
+                held.set.insert(id.to_owned(), *reading);
             }
             Mend::Television(television) => device.television = Some(television),
         }

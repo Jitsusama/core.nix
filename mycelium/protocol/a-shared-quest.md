@@ -1137,8 +1137,11 @@ its node keeps a link to in that process, none whose link another
 process carries to it; any other end names the first by name. A
 machine it made for the person is served every quest and is named
 none. It looks at who was given what as the link opens, when it first
-says a quest, and every tenth look after, so a set that changed is
-said again, whole, within ten looks. Which machines are linked it
+says a quest, on the first look after a quest is given or taken back
+on this machine, a gift said again among them, and every tenth look
+after, so a give or a taking back is said, whole, within a look, and a
+set that changed any other way within ten looks. Which machines are
+linked it
 reads on every look, and a set cut by others than are linked now it
 cuts anew at once, as it last found it and with no mark read: a worker machine
 that links later is named on the next look to the worker machines that had
@@ -1168,6 +1171,17 @@ kept, never the hearer's own nor the sayer's, of a quest that `Shares`
 names, 32 a quest; what isn't is logged once a link. A mark that can't
 be taken out or written stops no other, and the log says that what is
 kept isn't as said.
+
+One mark more is written between two such words: where a program on
+the maker asks the machine made to carry its session to a machine the
+record doesn't keep as given the session's quest, the machine made
+keeps that machine as given it (The Socket, `CarryAsked`), since its
+maker asks so only once it gave the quest and may ask before it next
+says which machines it gave. The mark is held to what a `Shares` is:
+a machine's mesh name, never the hearer's own nor its maker's, a
+quest's id, 32 machines a quest, in a record last kept with no fault.
+The maker's next `Shares` is kept whole over it, so a machine it
+leaves out then is taken out.
 
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked
@@ -2446,7 +2460,7 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch. A file of a quest's record that a
+  still nothing of its scratch. A file of the quest that a
   worker cut to nothing from the very copy this machine holds is
   counted as held and named in `cut_there`, up to 20 of them with
   how many there are as `cut_there_in_all`: the worker's own writer
