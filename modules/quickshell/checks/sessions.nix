@@ -91,11 +91,12 @@ let
   # before it runs.
   goToCase =
     name: case: laid:
-    goToCaseHeard name case laid "";
-  # The same, with `heard` reading what the shell said (`said`) once it
-  # has run, and setting `failed` where that lacks what it wants.
+    goToCaseHeard name case laid [ ];
+  # The same, with `wrote` the lines the shell itself must have written
+  # by the time it has run, each without the "sessions: " it opens with
+  # (modules/quickshell/tests/sessions-wrote.sh).
   goToCaseHeard =
-    name: case: laid: heard:
+    name: case: laid: wrote:
     # Kept in Nix because each line copies a file Nix gives it beside the
     # case, or sets what Quickshell runs it with.
     pkgs.runCommandLocal name { } ''
@@ -128,7 +129,8 @@ let
       # ends no case, and a timer of an answered ask did so unseen at every
       # Go To (2026-12-15).
       ${ranJudged qs}
-      ${heard}
+      ${lib.getExe pkgs.bash} ${../tests/sessions-wrote.sh} said \
+        ${lib.escapeShellArgs wrote} || failed=1
       ${verdict}
       touch $out
     '';
@@ -674,16 +676,18 @@ in
         echo "600 -" > $open/9002
         echo "650 STALE" > $open/9008
       ''
-      ''
-        for end in "raised the ostiole in window 51" "raised the ostiole opened in window 61" \
-          "opened an ostiole" "opened no ostiole" "left the ostiole in window 51 where it is" \
-          "asked nothing again" "waits to list those open" "let an answer go"; do
-          if ! grep -aqF "sessions: $end for those his press reopens" said; then
-            echo "the shell wrote no line for a press that $end"
-            failed=1
-          fi
-        done
-      '';
+      (
+        map (end: "${end} for those his press reopens") [
+          "raised the ostiole in window 51"
+          "raised the ostiole opened in window 61"
+          "opened an ostiole"
+          "opened no ostiole"
+          "left the ostiole in window 51 where it is"
+          "asked nothing again"
+          "waits to list those open"
+          "let an answer go"
+        ]
+      );
 
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
