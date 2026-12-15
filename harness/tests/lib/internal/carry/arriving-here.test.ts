@@ -205,7 +205,8 @@ describe("what the machine hands an arrival on a room", () => {
 			laid: true,
 			files: 2,
 			bytes: 8,
-			stayed: [{ path: "notes.md", why: "newer here" }],
+			stayed: [{ path: "notes.md", why: "newer here", needed: true }],
+			stayedNeeded: 1,
 		};
 
 		expect(here.laid(), "none named, none said").toEqual({});

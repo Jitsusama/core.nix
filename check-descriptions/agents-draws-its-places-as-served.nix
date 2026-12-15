@@ -29,6 +29,8 @@
   refuses is taken back on its row with the daemon's own line as why, or the launcher's where
   the daemon gives none; and a row made a line while the launcher's collection held no row
   for it is made again, it alone, once that collection holds one, heard a turn after that
-  collection itself says its things changed; and a row gone unread long
+  collection itself says its things changed, though it was given after the top was read, or
+  after its served rows say a change, at the top as in a place stepped into, and is a line
+  again once that collection holds its own no more; and a row gone unread long
   after a watch's answer that changed no row says its mark at once
 ''
