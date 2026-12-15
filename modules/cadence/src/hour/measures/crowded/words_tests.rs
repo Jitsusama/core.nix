@@ -284,23 +284,36 @@ fn a_counted_machine_whose_name_cant_be_said_says_so() {
     );
 }
 
-/// A row that says no name is no other row's machine. Two were one
-/// by the name neither said, in a realm and across two: two machines
-/// read as one, a stop said of one stood over another realm's that a
-/// link carried before it, and what one node held kept in a machine
-/// another's node holds nothing on (round 000513, F2, F5, F11, F17).
-/// Two rows of one name that is said are one machine still, as two
-/// realms' rows of a machine are.
+/// What the hour counts, says and names of `realms`, each realm's
+/// rows beside a mac with room, no session listed on any.
+fn read(realms: &[&[String]]) -> (f64, String, Vec<String>) {
+    let answers: Vec<_> = realms.iter().map(|rows| machines(rows)).collect();
+    let m = crowded(&answers, &personal(NONE), &QUIET, "OWNER");
+    (m.now, m.says, m.behind)
+}
+
+/// A row of now over its room on cpu, its node holding one.
+fn held(name: &str) -> String {
+    row(name, "ready").replace(r#""holds":0,"#, r#""holds":1,"#)
+}
+
+/// The line of a counted machine that says no name, `how` it is
+/// known.
+fn unnamed(how: &str) -> String {
+    format!("{UNNAMED} is over its room (cpu){how} while mac has room")
+}
+
+/// The measure's words with `what` said of the machines left out.
+fn left(what: &str) -> String {
+    format!("{SAYS} ({what})")
+}
+
+/// A row that says no name is no other row's machine. Two of one
+/// realm were one by the name neither said: two that are off said
+/// as one, three left out as two, two counted as one (round 000513,
+/// F2, F5, F17).
 #[test]
 fn rows_that_say_no_name_are_each_a_machine() {
-    let read = |realms: &[&[String]]| {
-        let answers: Vec<_> = realms.iter().map(|rows| machines(rows)).collect();
-        let m = crowded(&answers, &personal(NONE), &QUIET, "OWNER");
-        (m.now, m.says, m.behind)
-    };
-    let held = |name: &str| row(name, "ready").replace(r#""holds":0,"#, r#""holds":1,"#);
-    let line = |how: &str| format!("{UNNAMED} is over its room (cpu){how} while mac has room");
-    let left = |what: &str| format!("{SAYS} ({what})");
     assert_eq!(
         [
             read(&[&[off(""), off("")]]),
@@ -318,35 +331,38 @@ fn rows_that_say_no_name_are_each_a_machine() {
                 left("a and 2 more are over with no session on them, not counted"),
                 vec![]
             ),
-            (2.0, SAYS.to_owned(), vec![line(""), line("")]),
+            (2.0, SAYS.to_owned(), vec![unnamed(""), unnamed("")]),
         ],
         "two rows of one realm that say no name were read as one machine"
     );
-    let last = carried("", 60, 2);
+}
+
+/// Nor is one realm's row that says no name another realm's: a stop
+/// said of one stood over another's that a link carried before it,
+/// in either order, and what one node held kept in a machine
+/// another's node holds nothing on (round 000513, F11). Two realms'
+/// rows of one name that is said are one machine still.
+#[test]
+fn two_realms_rows_that_say_no_name_are_two_machines() {
+    let (stopped, last, bare) = (off(""), carried("", 60, 2), row("", "ready"));
+    let is_off = left(&format!("{UNNAMED} is off, not judged"));
+    let past = unnamed(" as a link last carried it,");
     assert_eq!(
         [
-            read(&[&[off("")], std::slice::from_ref(&last)]),
-            read(&[std::slice::from_ref(&last), &[off("")]]),
-            read(&[&[held("")], &[row("", "ready")]]),
+            read(&[std::slice::from_ref(&stopped), std::slice::from_ref(&last)]),
+            read(&[std::slice::from_ref(&last), std::slice::from_ref(&stopped)]),
+            read(&[&[held("")], &[bare]]),
             read(&[&[held("shared")], &[row("shared", "ready")]]),
         ],
         [
-            (
-                1.0,
-                left(&format!("{UNNAMED} is off, not judged")),
-                vec![line(" as a link last carried it,")]
-            ),
-            (
-                1.0,
-                left(&format!("{UNNAMED} is off, not judged")),
-                vec![line(" as a link last carried it,")]
-            ),
+            (1.0, is_off.clone(), vec![past.clone()]),
+            (1.0, is_off, vec![past]),
             (
                 1.0,
                 left(&format!(
                     "{UNNAMED} is over with no session on it, not counted"
                 )),
-                vec![line("")]
+                vec![unnamed("")]
             ),
             (
                 1.0,
