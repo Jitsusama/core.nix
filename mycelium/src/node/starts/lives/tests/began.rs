@@ -249,3 +249,94 @@ fn who_asked_is_answered_for_as_long_as_the_book_holds_the_line() {
         "a day after its hold was last named the line is gone"
     );
 }
+
+/// What `starts` answers of whether the session `pair` names, with
+/// the machine whose node says it asks, asked the start that began
+/// the hold `hold`.
+fn began_as(starts: &Starts, pair: (Option<&str>, &str), hold: (&str, &str)) -> Began {
+    let _: &Starts = starts;
+    todo!("the book answers of no hold who began it: {pair:?} of {hold:?}")
+}
+
+// A presence is its writer's word, and which sessions a start keeps
+// is what presences said. Which hold a start landed as is the
+// book's own word, so a caller that knows by other means which hold
+// a session began in asks of the hold: the same three answers, by
+// the machine and the id together.
+#[test]
+fn the_start_that_began_a_hold_says_who_asked_it_whatever_sessions_it_keeps() {
+    let (_dir, starts) = begun_by(Some("s-asker"), Some("osprey"));
+    let by = |from, asker| began_as(&starts, (from, asker), BEGUN);
+
+    assert_eq!(
+        by(Some("osprey"), "s-asker"),
+        Began::ByIt,
+        "wanted the start that landed as the hold to say osprey's session asked it"
+    );
+    assert_eq!(
+        by(Some("osprey"), "s-other"),
+        Began::ByAnother,
+        "wanted no other session of osprey's said to have asked it"
+    );
+    assert_eq!(
+        by(Some("wren"), "s-asker"),
+        Began::ByAnother,
+        "wanted wren's session of that id said to have asked none of it"
+    );
+    assert_eq!(
+        by(None, "s-asker"),
+        Began::ByAnother,
+        "wanted one that asks at this node's own sockets said to have asked none of it"
+    );
+}
+
+// A hold no start the book holds landed as, and one whose start
+// says no asking session, answer nothing, and never yes.
+#[test]
+fn a_hold_whose_start_says_no_asking_session_or_that_no_start_began_is_not_known() {
+    let (_dir, starts) = begun_by(None, Some("osprey"));
+    let pair = (Some("osprey"), "s-asker");
+
+    assert_eq!(
+        began_as(&starts, pair, BEGUN),
+        Began::NotKnown,
+        "wanted a start that says no asking session to answer nothing"
+    );
+    assert_eq!(
+        began_as(&starts, pair, LIVE),
+        Began::NotKnown,
+        "wanted a hold no start landed as to answer nothing"
+    );
+}
+
+// The start that began a hold is the one that says it began new
+// work there: one that brought a session back into the hold began
+// it for nobody, and a hold of the same id on another machine is
+// another hold.
+#[test]
+fn only_the_start_of_new_work_that_landed_as_the_hold_says_who_began_it() {
+    let (_dir, starts) = begun_by(Some("s-asker"), None);
+    let back = Kept {
+        resumes: Some("s-begun".to_owned()),
+        ..saying(Some("s-other"), None, NOW + 2)
+    };
+    started(&starts, back, BEGUN.0, BEGUN.1);
+    let beside = saying(Some("s-other"), None, NOW + 3);
+    started(&starts, beside, "wren", BEGUN.1);
+
+    assert_eq!(
+        began_as(&starts, (None, "s-asker"), BEGUN),
+        Began::ByIt,
+        "wanted the session that asked the hold's first start to have begun it"
+    );
+    assert_eq!(
+        began_as(&starts, (None, "s-other"), BEGUN),
+        Began::ByAnother,
+        "wanted the one that brought a session back there to have begun none of it"
+    );
+    assert_eq!(
+        began_as(&starts, (None, "s-asker"), ("wren", BEGUN.1)),
+        Began::ByAnother,
+        "wanted the hold of that id on wren to be another's"
+    );
+}
