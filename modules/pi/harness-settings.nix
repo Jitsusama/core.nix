@@ -53,7 +53,8 @@ in
       whose rows it can't read. The harness reads them from
       `~/.config/pi/agentic-harness.pi/config.json` alone, the one file its
       fence keeps from every command, so the build fails too where they are
-      declared and `xdg.configHome` is anywhere else. The same holds for
+      declared and `xdg.configHome` is anywhere else, its closing strokes
+      aside. The same holds for
       `sections.workplace.changeHost`, `sections.workplace.tokenCommand`,
       `sections.workplace.modelProxy`, `sections.fence.repositoryHomes`
       and `sections.work.nodeWordFrees`: the host a fence's token is
@@ -64,7 +65,9 @@ in
       Each counts as declared where it is there at all, a null or an empty
       list included, since either turns a setting off only where it is
       read; and a section declared as anything but a set declares every
-      one of its own. A machine whose config home is elsewhere declares
+      one of its own, as `sections` declared so declares them all, each
+      named as no set in the refusal. A machine whose config home is
+      elsewhere declares
       none of them, and what each is to say is laid in that file by hand,
       outside the fence.
 
