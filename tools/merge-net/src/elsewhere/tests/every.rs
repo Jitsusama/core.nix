@@ -305,6 +305,18 @@ fn a_second_red_from_the_machine_that_made_the_first_is_not_counted() {
         1,
         "a failure not counted was kept as one: {kept}"
     );
+    // The run then made here writes on in the same log and is judged
+    // by the whole of it.
+    let log = fs::read_to_string(state.root.join("log")).expect("the first run's log, kept");
+    assert_eq!(
+        log.matches("its log follows").count(),
+        1,
+        "a second failure not counted left its log where the run made here is judged: {log}"
+    );
+    assert!(
+        plan.carried.join(laid(&plan)).join("out/log").is_file(),
+        "the log of a second failure not counted was taken away, where someone may want it"
+    );
 }
 
 #[test]
