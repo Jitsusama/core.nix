@@ -5,7 +5,7 @@
 //! time comes, and the time a leaving link marks its machine's
 //! sessions out of reach by is made here.
 
-use crate::link::presence::heard::ended::RETURN_WATCHED;
+use crate::link::presence::heard::ended::{PRESENTS_WITHIN, RETURN_WATCHED, Why};
 use crate::link::presence::heard::unkept::looks_after;
 use crate::link::{End, LOOK_EVERY, now, waiting};
 use crate::store;
@@ -335,16 +335,40 @@ impl<S: Store> End<S> {
     /// ([`Self::watch_left`]). Carried out here, a worker's node
     /// replaced as it runs would lose every session it had said ended
     /// a moment before; forgotten here, a worker that never links
-    /// again would keep each for good.
+    /// again would keep each for good. An end that holds no end
+    /// the other says ([`Self::holds_ends`]) gives none: what it
+    /// holds is of a node that answered again, the link's ending
+    /// marks each such session out of reach as any, and the next
+    /// link's Have says which live, as it does of every session
+    /// there.
     pub(in crate::link) fn leave_held(&mut self) -> Vec<(String, tokio::time::Instant)> {
         let ending = std::mem::take(&mut self.ending);
-        // Those a Have left out that are still held go to the watch
-        // with the rest, so the one line of them says so here.
-        let handed = ending.values().filter(|held| held.unnamed).count();
+        // Those held for their presence are settled no further on
+        // this link, so the one line of each kind says how many here.
+        let handed = |why| ending.values().filter(|held| held.why == why).count();
+        let (unnamed, back) = (handed(Why::Unnamed), handed(Why::Back));
+        let watched = self.holds_ends();
+        let unwatched: Vec<&str> = (ending.iter())
+            .filter(|(_, held)| !watched && held.why == Why::Back)
+            .map(|(session, _)| session.as_str())
+            .collect();
+        let unwatched = crate::declared::controls_escaped(&unwatched.join(", "));
         let held: Vec<(String, tokio::time::Instant)> = (ending.into_iter())
+            .filter(|_| watched)
             .map(|(session, held)| (session, held.came + held.held_for()))
             .collect();
-        self.unnamed_settled(handed);
+        self.held_fared(Why::Unnamed, Some(unnamed));
+        self.held_fared(Why::Back, Some(back));
+        if !watched && back > 0 {
+            said!(
+                "the link with {other} ended inside the {within} s its node's answer gave \
+                 {back} of its sessions to say their presence, so no end of one is held \
+                 past the link and each stays out of reach until a link with {other} says \
+                 which live: {unwatched}",
+                other = self.other,
+                within = PRESENTS_WITHIN.as_secs()
+            );
+        }
         if held.is_empty() {
             return held;
         }

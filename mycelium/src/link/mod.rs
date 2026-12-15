@@ -177,7 +177,7 @@ use messages::sent::read_back::{DayRead, READ_BACK};
 use messages::sent::whole::Whole;
 use presence::heard::away;
 use presence::heard::elsewhere::keeps_shown;
-use presence::heard::ended::{ENDS_AFTER, HeldEnd, PRESENTS_WITHIN, Unnamed};
+use presence::heard::ended::{ENDS_AFTER, Fared, HeldEnd, PRESENTS_WITHIN};
 use presence::heard::few::{Earlier, Keeps};
 use presence::heard::moving::Moving;
 use presence::heard::names::holds_name;
@@ -1506,7 +1506,7 @@ async fn run_paced<S: Store>(
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
         watched_past_most: watched::PastMost::default(),
-        unowed: away::Unowed::default(),
+        apart: away::Apart::default(),
         told_home: ToldHome::default(),
         places,
         carried: HashSet::new(),
@@ -1522,7 +1522,7 @@ async fn run_paced<S: Store>(
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
         earlier: Earlier::Uncounted,
-        unnamed: Unnamed::default(),
+        unnamed: Fared::default(),
         let_go: copies::Untaken::default(),
         said_again: said_again::SaidAgain::default(),
         other_words: other_words::OtherWords::default(),
@@ -3271,9 +3271,9 @@ struct End<S: Store> {
     /// more sessions as shown than a worker says
     /// ([`Self::hear_watched`]).
     watched_past_most: watched::PastMost,
-    /// Whether this link's log was told that the other end sent
-    /// word of its node away or back ([`Self::hear_unowed`]).
-    unowed: away::Unowed,
+    /// What the other end said of its node away, and the sessions
+    /// it named then and has said nothing of ([`Self::hear_away`]).
+    apart: away::Apart,
     /// How the other end, where it is no worker by its way in, was
     /// last told a session on a quest kept home.
     told_home: ToldHome,
@@ -3329,7 +3329,8 @@ struct End<S: Store> {
     /// ([`Self::secret`]).
     secret_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
-    /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
+    /// that this end, a home node's, hasn't yet let go, and at any end
+    /// those a node that answers again has yet to say ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
     /// ended for a moment and says it again, and one replaced as it
     /// runs opens its link with no session to name until each says its
@@ -3339,19 +3340,18 @@ struct End<S: Store> {
     /// ([`Self::returned`]); it is carried out at the first look after,
     /// though not while a word of its session waits to be judged
     /// ([`Self::unkept`]), which settles it. One that can't be carried
-    /// out is tried again, ever less often. Those held as the link
-    /// ends outlive it ([`Self::leave_held`]). Only a session the
-    /// store keeps through this machine's link is here
-    /// ([`Self::kept_through`]), so a worker can't fill it.
+    /// out is tried again, ever less often. A home node's outlive the
+    /// link ([`Self::leave_held`]). Only one the store keeps through this
+    /// link is here ([`Self::kept_through`]), so a worker can't fill it.
     ending: BTreeMap<String, HeldEnd>,
     /// The sessions the store kept through this machine as its Have
     /// came, which the Have named as living: ones an earlier link
     /// left, whose end is one to hold though this link has put no
     /// presence of them yet ([`Self::kept_through`]). Every other the
     /// store kept then has its end held from the Have, or at any end
-    /// but a home node's is let go as the Have comes. They count
-    /// against what a worker keeps of another worker's
-    /// ([`Self::past_few`]).
+    /// but a home node's is let go as the Have comes, but for one held
+    /// for its node's going or answer ([`Self::hear_away`]). They count
+    /// against what a worker keeps of another's ([`Self::past_few`]).
     lived: HashSet<String>,
     /// How many of the other end's sessions this end keeps, and whether
     /// the log has heard of one left out ([`Self::past_few`]).
@@ -3363,8 +3363,8 @@ struct End<S: Store> {
     earlier: Earlier,
     /// How the sessions a Have left unnamed have fared since, said in
     /// one line once the last of them is settled
-    /// ([`Self::unnamed_settled`]).
-    unnamed: Unnamed,
+    /// ([`Self::held_fared`]).
+    unnamed: Fared,
     /// What the log said of the frames the machine that keeps
     /// copies said that aren't taken ([`copies`]).
     let_go: copies::Untaken,
@@ -4174,11 +4174,11 @@ impl<S: Store> End<S> {
                 self.renamed.remove(&session);
                 // Counted from the first, so saying it again holds it
                 // no longer.
-                (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
+                self.hold_said(session);
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
-            // This end's hello says no `away`, so neither is owed it.
-            unowed @ (Frame::Away { .. } | Frame::Back { .. }) => self.hear_unowed(&unowed),
+            Frame::Away { since, sessions } => self.hear_away(since, sessions),
+            Frame::Back { at } => self.hear_back(at),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -5331,11 +5331,11 @@ impl<S: Store> End<S> {
                     "{}",
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
-                // One of a session whose end is held is the worker's
-                // own already, so its return owes no proof that this
-                // node carried it there.
+                // One of a session whose end is held, or that word of its
+                // node away names, which this link keeps, is the worker's
+                // own already, so its return owes no proof of a carry.
                 let own = matches!(&frame, Frame::Presence { session, .. }
-                    if self.ending.contains_key(session));
+                    if self.ending.contains_key(session) || self.apart.has_named(session));
                 self.hold_back(frame, !own);
                 Ok(())
             }
