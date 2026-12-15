@@ -173,11 +173,16 @@ fn holding(state: &Path, name: &str) -> Vec<Reached> {
         .collect()
 }
 
+/// Why what was opened and read, and holds bytes that are no UTF-8
+/// text, can't be read as anything: the machine says such a file
+/// was read, so it isn't said as one not to be read.
+const NO_TEXT: &str = "no UTF-8 text";
+
 /// Why what is kept at `path` can't be read as what `reads` takes,
 /// in words a journal line gives for it: there and not to be read,
-/// by the machine's own word of it; no JSON; or JSON that `reads`
-/// doesn't take, by its word. None where it reads, or nothing is
-/// there.
+/// by the machine's own word of it; read, and no text; no JSON; or
+/// JSON that `reads` doesn't take, by its word. None where it
+/// reads, or nothing is there.
 pub(super) fn unread_as(path: &Path, reads: impl Fn(&Value) -> Option<String>) -> Option<String> {
     match fs::read_to_string(path) {
         Ok(kept) => match serde_json::from_str::<Value>(&kept) {
@@ -185,6 +190,7 @@ pub(super) fn unread_as(path: &Path, reads: impl Fn(&Value) -> Option<String>) -
             Err(_) => Some("no JSON".to_owned()),
         },
         Err(why) if why.kind() == io::ErrorKind::NotFound => None,
+        Err(why) if why.kind() == io::ErrorKind::InvalidData => Some(NO_TEXT.to_owned()),
         Err(why) => Some(format!("not read: {why}")),
     }
 }

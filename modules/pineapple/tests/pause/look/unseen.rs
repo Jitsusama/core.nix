@@ -19,8 +19,10 @@ use super::{look, look_under, room_failed};
 /// the journal keeps it: under a scratch folder with a long enough
 /// path a line loses its middle, as any does past the most a line
 /// keeps of one path's words, and no case here turns on how long
-/// that path is. That each is said whole at a state folder of real
-/// length is held beside the lines (src/pause/carry/unseen.rs).
+/// that path is: under such a folder a case compares what is left
+/// of a line. That each is said whole at a state folder of real
+/// length, and its words whole wherever the cases run, is held
+/// beside the lines (src/pause/carry/unseen/tests.rs).
 fn unseen(nth: usize, why: &str) -> String {
     format!(
         "<4>couldn't go by what is noted of the stops other machines were given, told again \
@@ -69,12 +71,12 @@ const TORN: &str = "no JSON";
 const NO_LIST: &str = "no list of machines";
 
 /// What a note that reads as none leaves undone of `what`, the resume
-/// of `C1` or its end, and both ways out of it.
+/// of its stop or its end, and both ways out of it.
 fn unowed(what: &str) -> String {
     format!(
-        "no machine noted in it is given {what} of {C1}; a note there naming each as \
-         {{\"machines\": [{{\"machine\": NAME, \"realm\": REALM}}]}} gives it, and taking \
-         the note away ends this line and gives none"
+        "no machine noted in it is given {what} of its stop: taking the note away ends \
+         this line and gives none, and a note there gives it, naming each as \
+         {{\"machines\": [{{\"machine\": \"NAME\", \"realm\": \"REALM\" or null}}]}}"
     )
 }
 
@@ -92,9 +94,9 @@ fn afresh_of(name: &str) -> String {
         ""
     };
     format!(
-        "the stop {name} is owed afresh to each machine it goes to now, and one it goes to \
-         no longer is given no more of it; this line ends once a machine is noted for the \
-         stop{pressed}, or the note is taken away"
+        "its stop is owed afresh to each machine it goes to now, and one it goes to \
+         no longer is given no more of it; this line ends once a machine is noted for \
+         it{pressed}, or the note is taken away"
     )
 }
 
@@ -113,8 +115,8 @@ fn unreached(state: &Path) -> String {
 const MAY_HOLD: &str = r#"{"machines": [{"machine": "mac", "holds": null}], "sent": 1}"#;
 
 /// The way out of that line where the folder lists, and its cost.
-const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them is \
-                          given nothing until given the stop afresh";
+const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them \
+                          gets nothing until given the stop afresh";
 
 /// What a look may write under `state`: the note at `note` and the
 /// waits, each as it reads.
@@ -177,6 +179,29 @@ fn a_note_that_reads_as_none_is_told_while_its_stops_end_goes_nowhere() {
         "the end of a stop kept here no longer goes to no machine while its note reads \
          as none, which is said, as the second line of the note within the hour where \
          its resume was the first, and the note is left"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_note_that_reads_as_none_another_way_is_told_at_once_as_the_next_of_its_paths_lines() {
+    let (state, mut looking, mut here, note) = given("look-unseen-another-way");
+    resume(&state);
+    let told = [(10, "{"), (11, "[]"), (12, "[]")].map(|(at, kept)| {
+        fs::write(&note, kept).expect("a note that reads as none");
+        look(&mut looking, &state, at, &mut here)
+    });
+    let why = |why| unread(&note, why, &unowed("the resume"));
+    assert_eq!(
+        told,
+        [
+            vec![unseen(1, &why(TORN))],
+            vec![unseen(2, &why(NO_LIST))],
+            vec![]
+        ],
+        "the reason is part of the words a path's lines are rationed by: a note \
+         amiss another way is told at the next look, as the second of its path's \
+         four, and then held back as the same words within the hour"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -611,21 +636,32 @@ fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_s
             "the end of",
         ),
     ];
+    // With no realm and a stamp, and as the journal's line shows a
+    // machine in no realm, with no stamp.
+    let notes = [
+        (
+            "unrealmed",
+            r#"{"machines": [{"machine": "mac"}], "sent": 1}"#,
+        ),
+        (
+            "shaped",
+            r#"{"machines": [{"machine": "mac", "realm": null}]}"#,
+        ),
+    ];
     for (name, becomes, given_it) in rows {
-        let (state, mut looking, mut here, note) = given(&format!("look-unseen-holds-{name}"));
-        fs::write(
-            &note,
-            "{\"machines\": [{\"machine\": \"mac\"}], \"sent\": 1}",
-        )
-        .expect("a note written by hand");
-        becomes(&state, &note);
-        let told = look(&mut looking, &state, 10, &mut here);
-        assert_eq!(
-            told,
-            [format!("gave mac {given_it} {C1}")],
-            "{name}: a machine a note names is given what it is owed though the note \
-             says nothing of what it holds"
-        );
-        let _ = fs::remove_dir_all(&state);
+        for (how, kept) in notes {
+            let scratch = format!("look-unseen-holds-{name}-{how}");
+            let (state, mut looking, mut here, note) = given(&scratch);
+            fs::write(&note, kept).expect("a note written by hand");
+            becomes(&state, &note);
+            let told = look(&mut looking, &state, 10, &mut here);
+            assert_eq!(
+                told,
+                [format!("gave mac {given_it} {C1}")],
+                "{name}, {how}: a machine a note names is given what it is owed though \
+                 the note says nothing of what it holds"
+            );
+            let _ = fs::remove_dir_all(&state);
+        }
     }
 }
