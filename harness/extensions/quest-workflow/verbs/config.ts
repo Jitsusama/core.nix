@@ -563,13 +563,29 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	];
 }
 
+/**
+ * That a config didn't load and at which step, in fixed words: the
+ * loader's own may quote the file, a command's words among it, and
+ * the report is read by a model.
+ */
+function unloadedSaid(loaded: ConfigLoadResult & { ok: false }): string {
+	const how = {
+		read: "it couldn't be opened",
+		kind: "it isn't a plain file",
+		empty: "it holds nothing, where a config that names nothing holds {}",
+		parse: "it isn't JSON",
+		envelope: "its root, its version or its sections isn't in the shape read",
+	}[loaded.how ?? "read"];
+	return `Could not read package config at ${loaded.path}: ${how}; the defaults stand until it is mended`;
+}
+
 /** Report the resolved config path and effective values. */
 async function configReport(): Promise<QuestResult> {
 	const configPath = packageConfigPath();
 	const loaded = await loadPackageConfig(configPath);
 	const section = loaded.ok
 		? getSection(loaded.config, QUEST_WORKFLOW_SLUG, parseQuestWorkflowConfig)
-		: { value: {} as QuestWorkflowConfig, warning: loaded.error };
+		: { value: {} as QuestWorkflowConfig, warning: unloadedSaid(loaded) };
 	const summary = summarizeQuestConfig({
 		config: section.value,
 		configPath,
