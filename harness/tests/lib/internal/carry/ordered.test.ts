@@ -221,7 +221,7 @@ describe("telling an arriving session who carried it", () => {
 		).steers;
 		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey at the asking of mover.service on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: mover.service, a program on heron, asked the mycelium node on osprey to, and the node checked that it may. Carry on where you left off.",
+			"This session was carried here from osprey at the asking of mover.service on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as mover.service asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.",
 		);
 	});
 
@@ -263,7 +263,7 @@ describe("telling an arriving session who carried it", () => {
 			"1",
 		).steers;
 		expect(steer?.text).toBe(
-			`This session was carried here from osprey at the asking of ${unit} on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: ${unit}, a program on heron, asked the mycelium node on osprey to, and the node checked that it may. Carry on where you left off.`,
+			`This session was carried here from osprey at the asking of ${unit} on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as ${unit} asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.`,
 		);
 	});
 
