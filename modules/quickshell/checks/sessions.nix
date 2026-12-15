@@ -123,6 +123,9 @@ let
       # ends no case, and a timer of an answered ask did so unseen at every
       # Go To (2026-12-15).
       ${ranJudged qs}
+      # Each end the check wants told to the journal whatever the reports
+      # option, one a line of `ended` where `laid` wrote it.
+      ${lib.getExe pkgs.bash} ${../tests/go-to-ends-heard.sh} said ended || failed=1
       ${verdict}
       touch $out
     '';
@@ -617,6 +620,7 @@ in
         cp ${../TalkLine.qml} talk-line-view.txt
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1
+        echo "left window 67 where it opened: the focus moved" > ended
       '';
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
@@ -648,6 +652,8 @@ in
       echo "700 LATELYSHOWN" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
       export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
+      # An end of each kind, as the journal is told it with reports off.
+      cp ${../tests/go-to-ends-wanted.txt} ended
     '';
 
   # The ostiole his Reopen Them All ends in is one the one address lists,

@@ -1,0 +1,3 @@
+raised the ostiole already on LATELYSHOWN, window 50
+left the ostiole already on LATELYSHOWN where it is, window 50: the focus moved since the press
+opened an ostiole on NAPMOVED, held here, left where it opened: the focus moved since the press
