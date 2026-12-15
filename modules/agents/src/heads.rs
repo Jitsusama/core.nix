@@ -574,13 +574,16 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
 
     /// The headlines aren't read, for `why`, the watch not held or held
     /// and unanswered: said in the journal once for each cause, however
-    /// often it is tried again.
+    /// often it is tried again. What Asked For then says turns on
+    /// whether cadence is on this machine at all (measured.rs), which
+    /// this follower can't tell, so the line says both.
     fn went(&mut self, why: String) {
         if self.away.as_ref() != Some(&why) {
             let socket = self.socket.display();
             (self.journal)(&format!(
                 "agents: cadence's headlines at {socket} aren't read, so Health's Spec is \
-                 unread and its Asked For says what open work counts as a floor: {why}"
+                 unread, and what open work counts is Asked For's floor where cadence is \
+                 on this machine and its whole where it isn't: {why}"
             ));
             self.away = Some(why);
         }
@@ -1210,10 +1213,12 @@ mod tests {
         assert_eq!(
             ends(&noted),
             [
-                "aren't read, so Health's Spec is unread and its Asked For says what open \
-                 work counts as a floor: cadence hung up",
-                "aren't read, so Health's Spec is unread and its Asked For says what open \
-                 work counts as a floor: it can't be asked",
+                "aren't read, so Health's Spec is unread, and what open work counts is \
+                 Asked For's floor where cadence is on this machine and its whole where it \
+                 isn't: cadence hung up",
+                "aren't read, so Health's Spec is unread, and what open work counts is \
+                 Asked For's floor where cadence is on this machine and its whole where it \
+                 isn't: it can't be asked",
                 "are read again"
             ],
             "a cause that repeats is said once, another is said, and answering again is said \
@@ -1267,8 +1272,9 @@ mod tests {
         assert_eq!(
             ends(&noted.borrow()),
             [
-                "aren't read, so Health's Spec is unread and its Asked For says what open \
-                 work counts as a floor: it served more than the two headlines asked of it",
+                "aren't read, so Health's Spec is unread, and what open work counts is \
+                 Asked For's floor where cadence is on this machine and its whole where it \
+                 isn't: it served more than the two headlines asked of it",
                 "are read again"
             ],
             "two tries that served more are one line, and none says such a cadence answers"

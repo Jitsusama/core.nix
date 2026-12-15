@@ -154,10 +154,10 @@
   and holding no act otherwise, with open
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and
-  never as the sum, no all well said while cadence's headlines are awaited or while
-  one count is none beside the other unread, a wait that only both headlines read
-  or its ten seconds end and that a machine without cadence never begins, one whose
-  source is
+  never as the sum, no all well said while a cadence on this machine hasn't said
+  both its headlines or while a source of Asked For is here and unread, a wait that
+  only both headlines read or its ten seconds end and that a machine without
+  cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines

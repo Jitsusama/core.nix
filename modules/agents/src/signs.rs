@@ -241,8 +241,9 @@ impl Half {
 }
 
 /// What Asked For makes of its two halves: its reading, none where it
-/// is unread, and whether it is `unsure` of a well, one half reading
-/// none beside one unread, so that Health can't say all is well.
+/// is unread, and whether it is `unsure` of a well, a half here and
+/// unread with no count over none beside it, so that Health can't say
+/// all is well.
 #[derive(Debug, Default, PartialEq)]
 pub struct Asked {
     pub reading: Option<Reading>,
@@ -257,8 +258,9 @@ pub struct Asked {
 /// (2026-12-14): while cadence is `awaited` nothing is said of it, so
 /// no count flashes and grows; after, a half that counts over none is
 /// said as the floor it is, the count and a plus, since an ill known
-/// and unsaid is an ill hidden, and one that counts none says nothing
-/// and leaves the well unsure.
+/// and unsaid is an ill hidden, and with none counted, or no half read
+/// at all, nothing is said and the well is unsure: knowing less never
+/// reads better than knowing one half is none.
 #[must_use]
 pub fn asked(spoken: &Spoken, cadence: Half, open_work: Half, awaited: bool) -> Asked {
     let halves = [cadence, open_work];
@@ -271,14 +273,14 @@ pub fn asked(spoken: &Spoken, cadence: Half, open_work: Half, awaited: bool) -> 
     let unowned = counts
         .iter()
         .fold(0_usize, |sum, count| sum.saturating_add(*count));
-    if counts.is_empty() || (short && awaited) {
-        return Asked::default();
-    }
-    if short && unowned == 0 {
+    if short && (awaited || unowned == 0) {
         return Asked {
             reading: None,
             unsure: true,
         };
+    }
+    if counts.is_empty() {
+        return Asked::default();
     }
     let reading = if unowned == 0 {
         Reading::new(Health::Good, spoken.word("agents:health:asked-for/good"))
@@ -678,15 +680,15 @@ mod tests {
             "once the wait is over, one half read over none beside one unread is said as \
              the floor it is, never as the sum: an ill known isn't hidden"
         );
-        assert_eq!(
-            [asked(Unread, Read(19), true), asked(Unread, Read(0), true)],
-            [Asked::default(), Asked::default()],
-            "inside the wait nothing short is said, so no count flashes and grows"
-        );
         let unsure = || Asked {
             reading: None,
             unsure: true,
         };
+        assert_eq!(
+            [asked(Unread, Read(19), true), asked(Unread, Read(0), true)],
+            [unsure(), unsure()],
+            "inside the wait nothing short is said, so no count flashes and grows"
+        );
         assert_eq!(
             [asked(Unread, Read(0), false), asked(Read(0), Unread, false)],
             [unsure(), unsure()],
@@ -703,11 +705,18 @@ mod tests {
         assert_eq!(
             [
                 asked(Unread, Unread, false),
-                asked(Absent, Absent, false),
-                asked(Unread, Absent, false)
+                asked(Unread, Absent, false),
+                asked(Absent, Unread, false)
             ],
-            [Asked::default(), Asked::default(), Asked::default()],
-            "with no half read nothing is said, and nothing is known to hold a well back"
+            [unsure(), unsure(), unsure()],
+            "a half here and unread with no other read is no well known either: knowing \
+             less never reads better than knowing one half is none"
+        );
+        assert_eq!(
+            asked(Absent, Absent, false),
+            Asked::default(),
+            "with neither source on this machine nothing is said, and nothing holds a \
+             well back"
         );
     }
 

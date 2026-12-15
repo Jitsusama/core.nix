@@ -12,7 +12,7 @@
 //! that is here and quiet is unread.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::thread;
@@ -35,9 +35,9 @@ pub fn follow(told: &Sender<Told>) {
     }
     if let Some(socket) = socket {
         let shown = Arc::new(Wanted::default());
-        let there = socket.exists();
-        if !there {
-            eprintln!("{}", absent(&socket.display().to_string()));
+        let (there, line) = here(&socket);
+        if let Some(line) = line {
+            eprintln!("{line}");
         }
         if told.send(Told::Shows(Arc::clone(&shown), there)).is_ok() {
             let told = told.clone();
@@ -49,24 +49,39 @@ pub fn follow(told: &Sender<Told>) {
         }
     }
     if let Some(count) = count {
-        let told = told.clone();
-        let followed =
-            open_work::follow(count, move |count| told.send(Told::OpenWork(count)).is_ok());
+        let (file, hearer) = (count.clone(), told.clone());
+        let followed = open_work::follow(count, move |count| {
+            hearer.send(Told::OpenWork(count)).is_ok()
+        });
         if let Err(why) = followed {
-            eprintln!("agents: can't hear open work's count, so Asked For says none of it: {why}");
+            eprintln!(
+                "agents: can't hear open work's count, so Asked For says what its file holds \
+                 as this daemon starts until that is too old, and no more of it: {why}"
+            );
+            // A count that is there is on this machine though it can't
+            // be followed: told once, it holds Asked For's sum short
+            // once too old, where one never told would count for
+            // nothing and cadence's count be said as the whole.
+            let _ = told.send(Told::OpenWork(crate::file::read(&file)));
         }
     }
 }
 
-/// What the journal is told as the daemon starts where cadence's
-/// socket has a place and no file is at it: what Health takes that to
-/// mean, and until when.
-fn absent(socket: &str) -> String {
-    format!(
+/// Whether cadence is on this machine as the daemon starts, by a file
+/// at its `socket`, which systemd holds from login where cadence is
+/// installed; and, where none is, what the journal is told Health
+/// takes that to mean, and until when.
+fn here(socket: &Path) -> (bool, Option<String>) {
+    if socket.exists() {
+        return (true, None);
+    }
+    let socket = socket.display();
+    let line = format!(
         "agents: no socket of cadence's is at {socket} as this daemon starts, so cadence is \
          taken as not on this machine until it serves a headline: Health waits for none of \
          it, and Asked For says what open work counts as the whole"
-    )
+    );
+    (false, Some(line))
 }
 
 /// What the journal is told as the daemon starts of a source it can't
@@ -185,12 +200,29 @@ mod tests {
             [socket, count],
             "and each is said where neither has"
         );
-        let absent = absent("/run/user/1000/daemons/cadence-spec.sock");
+    }
+
+    #[test]
+    fn cadence_is_on_this_machine_where_a_file_is_at_its_socket_as_the_daemon_starts() {
+        let folder = std::env::temp_dir().join(format!("agents-beside-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder for the case");
+        let socket = folder.join("cadence-spec.sock");
+        let (there, line) = here(&socket);
+        let line = line.expect("a socket with a place and no file is said in the journal");
         assert!(
-            absent.contains("at /run/user/1000/daemons/cadence-spec.sock")
-                && absent.contains("not on this machine until it serves a headline")
-                && absent.contains("as the whole"),
-            "a socket with a place and no file says where, and what Health then says: {absent}"
+            !there
+                && line.contains(&format!("at {}", socket.display()))
+                && line.contains("not on this machine until it serves a headline")
+                && line.contains("as the whole"),
+            "no file at it: cadence isn't here, and the line says where it looked and what \
+             Health then says: {line}"
         );
+        std::fs::write(&socket, "").expect("a file at the socket's place");
+        assert_eq!(
+            here(&socket),
+            (true, None),
+            "a file at it: cadence is here, and nothing is said"
+        );
+        std::fs::remove_dir_all(&folder).expect("the case's folder goes");
     }
 }

@@ -124,10 +124,10 @@ pub struct Signs<'a> {
     /// How what was asked for reads, by its daemon's.
     pub asked: Option<Reading>,
     /// Whether a well is unsure though no ill is read: cadence is on
-    /// this machine and its headlines aren't both read for no fault
-    /// of cadence's, their watch not held or asked a moment ago
-    /// (measured.rs); or one half of Asked For reads none beside one
-    /// unread (signs.rs). No ill is ruled out then.
+    /// this machine and its headlines aren't both read, awaited or
+    /// past its wait (measured.rs); or a half of Asked For is here
+    /// and unread with no count over none beside it (signs.rs). No
+    /// ill is ruled out then.
     pub unsure: bool,
 }
 
@@ -274,9 +274,9 @@ fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
     let Some(worst) = ill.first() else {
         // With the node away, or before it has said a machine, its
         // machines are unread, and an ill among them is not ruled out:
-        // nothing ill is then not well. So it is while cadence's
-        // headlines are awaited, which may say an ill in a moment,
-        // and while Asked For reads none of one source with the other
+        // nothing ill is then not well. So it is while a cadence on
+        // this machine hasn't said both its headlines, which may say
+        // an ill yet, and while a half of Asked For is here and
         // unread. Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.

@@ -90,6 +90,33 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
     landed
 }
 
+/// What Health reads of Spec and of Asked For now, by cadence's two
+/// headlines and open work's count, and whether a well is unsure for
+/// them (`Signs::unsure`).
+fn asked_and_spec(realm: &Realm) -> (Option<health::Reading>, signs::Asked, bool) {
+    let measured = &realm.inputs.measured;
+    let spoken = &realm.inputs.words.places;
+    let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
+    let open_work = signs::Half::of(measured.open_work_here(), open_work);
+    // A headline cadence stopped renewing is no reading of now, its
+    // watch still held: judged at each making, by this daemon's clock.
+    let [spec, asked] = [&measured.spec, &measured.asked]
+        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
+    let off = signs::counted(asked, "off");
+    // Only both headlines read end a wait: cadence answers a new watch
+    // at once with what it holds, unread too, and reads after.
+    let both = signs::counted(spec, "out").is_some() && off.is_some();
+    let awaited = measured.awaits_cadence(both, std::time::Instant::now());
+    // Past the wait too, a cadence that is on this machine and hasn't
+    // said both may yet say an ill: a read slower than the wait would
+    // else show all well between the unread mark and its count.
+    let short = measured.cadence_here() && !both;
+    let cadence = signs::Half::of(measured.cadence_here(), off);
+    let asked = signs::asked(spoken, cadence, open_work, awaited);
+    let unsure = short || asked.unsure;
+    (signs::spec(spoken, spec), asked, unsure)
+}
+
 /// Reads the realm once as the places take it and hands it to `read`,
 /// with no closed orchestrator: of the places, only Networks lists
 /// those.
@@ -152,28 +179,16 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets = inputs.budgets.as_ref();
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
-    let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
-    let open_work = signs::Half::of(measured.open_work_here(), open_work);
-    // A headline cadence stopped renewing is no reading of now, its
-    // watch still held: judged at each making, by this daemon's clock.
-    let [spec, asked] = [&measured.spec, &measured.asked]
-        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
-    let off = signs::counted(asked, "off");
-    // Only both headlines read end a wait: cadence answers a new watch
-    // at once with what it holds, unread too, and reads after.
-    let both = signs::counted(spec, "out").is_some() && off.is_some();
-    let awaited = measured.awaits_cadence(both, std::time::Instant::now());
-    let cadence = signs::Half::of(measured.cadence_here(), off);
-    let asked = signs::asked(spoken, cadence, open_work, awaited);
+    let (spec, asked, unsure) = asked_and_spec(realm);
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         receptors,
         budgets,
-        spec: signs::spec(spoken, spec),
+        spec,
         asked: asked.reading,
-        unsure: awaited || asked.unsure,
+        unsure,
     };
     let survey = Survey {
         spoken,
@@ -694,8 +709,8 @@ mod tests {
         assert_eq!(
             ["spec", "asked"].map(|id| side(&inputs, id)),
             [json!("\u{2026}"), json!("\u{2026}")],
-            "a watch let go takes cadence's back, and open work's 19 alone is not said as \
-             the sum"
+            "a watch let go takes cadence's back, and with nothing watching it open work's \
+             19 alone is said neither as the sum nor yet as a floor"
         );
         let asked = json!({"key": "head:asked", "open": 7, "off": 1, "unread": false});
         let asked = Headline {
@@ -709,7 +724,8 @@ mod tests {
         assert_eq!(
             side(&inputs, "asked"),
             json!("\u{2026}"),
-            "its file gone, cadence's 1 alone is not said either"
+            "its file gone and Spec's headline not in hand, so cadence still awaited, \
+             cadence's 1 alone is said neither as the sum nor yet as a floor"
         );
     }
 
@@ -885,11 +901,32 @@ mod tests {
             "Asked For 19+ with no one on it",
             "a headline cadence serves unread past the wait counts for nothing still"
         );
+        let unread = (["\u{2026}"; 3].map(str::to_owned), json!("muted"));
         open_work(&mut inputs, Some(0));
         assert_eq!(
             healths_lines(&inputs),
-            (["\u{2026}"; 3].map(str::to_owned), json!("muted")),
+            unread,
             "open work counting none beside cadence unread is no well known"
+        );
+        // Asked For's headline read, Spec's still not: a read slower than the wait.
+        let stands = Stands::Watched;
+        let head = json!({"key": "head:asked", "off": 0, "unread": false});
+        let told = Said::Head("asked", Some(Headline { head, stands }));
+        inputs.measured.hear(Told::Cadence(told), Instant::now());
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "all with someone on it and Spec unread past the wait: cadence is here and may \
+             yet say an ill, so no all well shows between the unread mark and its count"
+        );
+        let mut bare = well_but_for_cadence();
+        bare.measured.open_work = None;
+        asked_cadence(&mut bare, 11);
+        assert_eq!(
+            healths_lines(&bare),
+            unread,
+            "cadence here and unread past the wait with no open work on this machine: \
+             knowing less never reads better than knowing one half is none"
         );
     }
 
@@ -959,11 +996,13 @@ mod tests {
         inputs
             .measured
             .hear(Told::Shows(shown, true), Instant::now());
+        open_work(&mut inputs, Some(2));
         assert_eq!(
             fact(&inputs),
             json!("\u{2026}"),
             "where cadence is here and nothing watches it, the launcher shut, Spec and \
-             Asked For may hold an ill: neither a count of open work alone nor all well"
+             Asked For may hold an ill: neither open work's 2 as a count or a floor, nor \
+             all well"
         );
     }
 
@@ -990,6 +1029,15 @@ mod tests {
         assert!(
             !shown.wanted_at(Instant::now()),
             "the summary is made while the launcher is shut, and no other place shows Health"
+        );
+        let tide = contract::named();
+        let under = inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms()).named(&tide);
+            super::top(&realm, &["nowhere".to_owned()]).is_none()
+        });
+        assert!(
+            under && !shown.wanted_at(Instant::now()),
+            "a name under the top makes no place, and asks no watch of cadence"
         );
         made(&inputs, &["mycelium"]);
         assert!(
