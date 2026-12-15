@@ -65,13 +65,19 @@ pub(super) fn back(
     units: &BTreeMap<Unit, Kept>,
 ) -> Option<Back> {
     let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
-    let stands = record.cell == cell && record.stands == Stands::Taken(sense.clone());
+    let stands = stands(&record, cell, sense);
     let back = if units.iter().any(moved) {
         Back::Moved
     } else {
         Back::Stood
     };
     stands.then(|| back(record))
+}
+
+/// Whether `record` is of the cell at `cell` and of `sense` taken, so
+/// it may come back to it.
+pub(super) fn stands(record: &Record, cell: &str, sense: &Sense) -> bool {
+    record.cell == cell && record.stands == Stands::Taken(sense.clone())
 }
 
 /// The records set aside, each with the node's count as it was.
