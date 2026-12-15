@@ -108,6 +108,10 @@ Provider {
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
     onSpecChanged: places.lentMoved()
+    // A closed orchestrator served no act holds only its talks, and is a line while it
+    // has none (MyceliumPlaces.qml's beneath): it's made again as its talks come or go.
+    onTalksMovesChanged: places.underMoved()
+    onSaidToChanged: places.underMoved()
 
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,

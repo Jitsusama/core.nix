@@ -500,6 +500,7 @@ Scope {
             // served row after the place went, read at every change of a collection.
             delete lentOut[left];
             delete lentNone[left];
+            delete bare[left];
         }
     }
 
@@ -655,7 +656,44 @@ Scope {
             return {};
         const acts = acted(ready, row, key);
         const rows = () => more(acts());
-        return { verbs: rows, targets: rows };
+        // One served no act with nothing listed under it either, as a closed orchestrator
+        // nothing reopens that he never talked to, holds nothing a step could show: it
+        // stepped into an empty list. So it holds none and is a line (lineOf), until
+        // something comes under it (underMoved), which is why each such row is kept here
+        // with what it was made as (B3QV1X, 2026-12-15).
+        if (ready.actsOf(row).length > 0) {
+            if (bare[ready.place])
+                delete bare[ready.place][key];
+            return { verbs: rows, targets: rows };
+        }
+        const line = nothingUnder(row);
+        bare[ready.place] = bare[ready.place] ?? {};
+        bare[ready.place][key] = { row: row, line: line };
+        return line ? {} : { verbs: rows, targets: rows };
+    }
+    // Whether Agents lists nothing under a row served no act.
+    function nothingUnder(row) {
+        const more = typeof under === "function" ? under(row) ?? null : null;
+        return more === null || more([]).length === 0;
+    }
+    // What Agents lists under a row has changed, as a talk comes to a closed orchestrator
+    // or its last is forgotten: a row made a line for holding nothing was made once and
+    // stood, as one lent was (lentCame). Those whose making no longer says what is under
+    // them are made again, and no other row, each forgotten before it's let go, as
+    // lentMoved forgets. Says how many it let go.
+    readonly property var bare: ({})
+    function underMoved() {
+        const turned = Mycelium.turned(bare, one => places.nothingUnder(one.row));
+        let gone = 0;
+        for (const [place, keys] of turned)
+            keys.forEach(key => delete bare[place][key]);
+        for (const [place, keys] of turned) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
     }
 
     // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
@@ -720,7 +758,8 @@ Scope {
     // says there's nothing more: Return shut the launcher on a line he'd only come to
     // read, as on any row with no act (B3QV1X, 2026-12-14). What makes such a row a line,
     // and nothing for any other: `first` is its first act, null for none, and `fields`
-    // what it is given beside the served row, its rows under it among them.
+    // what it is given beside the served row, its rows under it among them, which a row
+    // with none under it now is given none of (beneath).
     function lineOf(first, fields) {
         return first === null && typeof fields.verbs !== "function"
             ? { idle: true, still: true, stillWhy: places.nothingMore } : {};

@@ -80,6 +80,20 @@ QtObject {
             [Mycelium.came(wanting, one => one.ours === "spec" ? null : one.ours),
                 Mycelium.came(wanting, () => null), Mycelium.came({}, () => true)],
             [[["health", ["budgets"]], ["cell/TIDE01", ["quest"]]], [], []]);
+        // Rows served no act that hold only what Agents lists under them, each kept with
+        // whether it was made a line: those whose making no longer says what is under
+        // them are named by place, one still said rightly left as it is.
+        const bare = {
+            "networks/rest": { moorings: { line: true, under: 0 }, pilings: { line: true,
+                    under: 2 }, slipway: { line: false, under: 0 }, jetty: { line: false,
+                    under: 1 } },
+            health: { quay: { line: true, under: 0 } },
+            mycelium: {}
+        };
+        Expect.same("the rows whose making no longer says what is under them, by place",
+            [Mycelium.turned(bare, one => one.under === 0),
+                Mycelium.turned(bare, one => one.line), Mycelium.turned({}, () => true)],
+            [[["networks/rest", ["pilings", "slipway"]]], [], []]);
         // A kind a newer daemon serves is no place this shell knows, whatever it is called:
         // by a name every object has, as these, one read as a page, a list and a place of
         // the launcher's, and a watch was looked for where a function stood.
