@@ -725,11 +725,16 @@ feed speaks.
   while the machine sleeps, so a start slept through reads shorter in
   them than between the journal's stamps. A daemon that keeps the history writes
   no status and no heartbeat until that pass, so the two lines are the
-  one word of when a start was done and what it cost. The heartbeat
-  alone is written every 30 seconds between passes, so the shell can tell
-  a stopped daemon from a quiet one; not during one, so a pass longer
-  than the shell's two minutes of silence shows the watch as stopped
-  until it ends. Every pi session asks
+  one word of when a start was done and what it cost. From then the
+  status last written is said again under a new heartbeat 30 seconds
+  after it was last written or said: between passes, as a pass begins
+  whenever the last was, and as a step of a pass ends, so a reader can
+  tell a stopped daemon from a quiet one or one at work. Nothing beats
+  inside a step, so one step longer than a reader's two minutes of
+  silence still shows the watch as stopped until it ends. A pass's own
+  status is stamped as it is written, not as the pass began, and none
+  is said again once no pass has worked for eleven minutes. Every pi
+  session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's
   `budgets.json` while the daemon's socket still takes a connection and
