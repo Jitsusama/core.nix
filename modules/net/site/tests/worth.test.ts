@@ -322,7 +322,8 @@ it("a silence net words another way is said in net's words, with no figure made 
   assert.equal(saidOf(onLine(network, house), house), "The switch is quiet");
   assert.deepEqual(
     lineLooks(network, house).map((look) => [look.name, look.says, look.figure]),
-    [["The switch", "The switch is quiet", ""]],
+    [["The switch", "is quiet", ""]],
+    "the row names the switch once: what follows its name is what it says",
   );
 });
 

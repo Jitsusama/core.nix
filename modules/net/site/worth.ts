@@ -222,17 +222,24 @@ function storeyLooks(network: Network, house: House, id: string): readonly Look[
   );
 }
 
+/** `said` after `name` where it opens with it, so a row doesn't say its own name twice. */
+function afterName(said: string, name: string): string {
+  return said.startsWith(`${name} `) ? said.slice(name.length).trimStart() : said;
+}
+
 /**
  * A thing that stopped answering as a row on the line in: its name, that it hasn't answered,
  * and for how long as its one figure, each from net's own sentence; or, where net words its
- * silence another way, what that sentence opens with and no figure.
+ * silence another way, what that sentence opens with, after the row's name where it opens
+ * with that, and no figure.
  */
 function silentLook(concern: Concern): Look {
   const said = clauseOf(concern.says);
   const parts = SILENT.exec(said)?.groups;
+  const name = parts?.["subject"] ?? `The ${concern.device}`;
   return {
-    name: parts?.["subject"] ?? `The ${concern.device}`,
-    says: parts?.["did"] ?? said,
+    name,
+    says: parts?.["did"] ?? afterName(said, name),
     share: undefined,
     figure: parts?.["span"] ?? "",
     whole: concern.says,
