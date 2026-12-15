@@ -38,6 +38,14 @@ Scope {
     required property var launcher
     // Whether it's up, and on which screen: the one focused as the chord came.
     property bool up: false
+    // The sessions are told as the line takes the keys and as it gives
+    // them back, for a guard on where his keys are (Sessions.keysWent).
+    onUpChanged: {
+        if (up)
+            Sessions.layerTook();
+        else
+            Sessions.layerLeft();
+    }
     property var screen: null
     // Who hears it, `{ to, name }`: the void, or null while none stands at Agents' top.
     property var hears: null
@@ -187,7 +195,6 @@ Scope {
         const kept = launcher.drafts.kept(key);
         prompt.text = kept.text;
         up = true;
-        Sessions.layersTaken += 1;
         prompt.take();
         prompt.typing();
         if (kept.text !== "")

@@ -394,14 +394,18 @@ Singleton {
     property int goToPatience: 30000
     // How many times a surface of the shell's own that he types in, the
     // launcher's card or the talk line, has taken the keys since the
-    // shell began, counted where each does. niri says the same of a
-    // layer with the keys and of an empty workspace, so a guard on his
-    // focus reads this beside what niri says.
+    // shell began, and how many have them now, each told by the surface
+    // as it takes them and as it gives them back. niri says the same of
+    // a layer with the keys and of an empty workspace, so a guard on his
+    // focus reads these beside what niri says.
     property int layersTaken: 0
+    property int layersUp: 0
     function layerTook() {
         layersTaken += 1;
+        layersUp += 1;
     }
     function layerLeft() {
+        layersUp = Math.max(0, layersUp - 1);
     }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
@@ -4894,7 +4898,7 @@ Singleton {
     // where this desk holds the cell. A hosted one whose viewer is asked
     // for already, or may yet come, is left to that viewer, said opening,
     // rather than given an ostiole beside it.
-    function openedOwn(session) {
+    function openedOwn(session, behind) {
         const ostiole = portalRuns().length > 0;
         if (session.presence?.hosted
             && !(root.listedNow(session.window) && root.drawnHere(session.window))) {
@@ -4915,7 +4919,7 @@ Singleton {
                 unhosted(session, named === "" ? "unnamed" : "hosted");
                 return false;
             } else if (ostiole && !viewerComing(named) && !stillHeld(named)) {
-                return portalOn(session);
+                return portalOn(session, behind);
             } else if (disowned(named, session)) {
                 return false;
             } else if (!heldBack(session.address, named, session)) {
@@ -4929,7 +4933,7 @@ Singleton {
             return true;
         }
         if (!session.window && !session.kitty && (!session.here || (ostiole && session.held)))
-            return portalOn(session);
+            return portalOn(session, behind);
         if (session.window) {
             Niri.act({ FocusWindow: { id: session.window.id } });
         } else if (session.kitty) {
@@ -5392,8 +5396,18 @@ Singleton {
         if (ostioleTurning === address)
             return true;
         ostioleTurning = address;
+        // Where his keys were at the press, since an ostiole may take its
+        // patience to answer: one that answers after they went is left
+        // where it is, and one opened then is opened without them.
+        const from = root.keysAt();
+        const moved = () => root.keysWent(from) ? "the focus moved since the press" : "";
         const raised = (one, how) => {
             ostioleTurning = "";
+            if (moved() !== "") {
+                Report.say(`left the ostiole ${how} ${address} where it is, `
+                    + `window ${one.window}: ${moved()}`);
+                return;
+            }
             Niri.act({ FocusWindow: { id: one.window } });
             Report.say(`raised the ostiole ${how} ${address}, window ${one.window}`);
         };
@@ -5401,7 +5415,7 @@ Singleton {
             ostioleTurning = "";
             if (why !== "")
                 console.info(`sessions: no ostiole showed ${address} for Go To: ${why}`);
-            openedOwn(session);
+            openedOwn(session, moved());
         };
         asksOstiole(ostiolesListed, (listed, text) => {
             const one = Ostioles.chosen(Ostioles.open(text), windows, address);
@@ -5479,20 +5493,22 @@ Singleton {
     // Where his keys are, for a guard on the focus: the window they
     // were in (Niri.current, which a layer taking the keys leaves as it
     // was), whether a layer has them over it, which niri says as no
-    // window focused, and how many layers of the shell's own have taken
-    // them so far (layersTaken).
+    // window focused, how many layers of the shell's own have taken
+    // them so far and whether one has them now (layerTook).
     function keysAt() {
-        return { window: Niri.current, layers: layersTaken,
+        return { window: Niri.current, layers: layersTaken, up: layersUp > 0,
             layered: Niri.focused === null && Niri.current !== null };
     }
     // Whether his keys went elsewhere since `from`: to another window,
-    // or into a layer taken since, as the launcher or the talk line he
-    // types in, which the shell's own count says wherever he was and
-    // niri says of any other over a window. A layer that had them and
-    // gave them back, or has them still, took them nowhere.
+    // or into a layer taken since that has them still, as the launcher
+    // or the talk line he types in, which the shell's own count says
+    // wherever he was and niri says of any other over a window. A layer
+    // that had them and gave them back, one that has them still, or one
+    // of the shell's that came and went since, took them nowhere: a
+    // second press through the launcher still brings its window forward.
     function keysWent(from) {
         const now = keysAt();
-        return now.window !== from.window || now.layers !== from.layers
+        return now.window !== from.window || (now.up && now.layers !== from.layers)
             || (now.layered && !from.layered);
     }
     // `into` with the focus left where it is; with no place, the
@@ -5922,6 +5938,9 @@ Singleton {
     function disowned(named, said) {
         if (!refusedOwn(named))
             return false;
+        // Read ahead of the telling, which opens the launcher to say it:
+        // that launcher is taken since the press, not there at it.
+        const from = root.keysAt();
         unhosted(said, said?.startedInHost ? "startedDisowned" : "disowned");
         // While the script may still answer for the ask whose window came
         // refused, its own may yet come after a stray: this press takes the
@@ -5930,7 +5949,7 @@ Singleton {
         if (Date.now() - (refusedAt[named] ?? 0) < answerPatience) {
             console.info(`sessions: a press of ${named} waits on the refused ask's own window, `
                 + "taking the focus");
-            goingTo = { app: named, at: Date.now(), from: root.keysAt() };
+            goingTo = { app: named, at: Date.now(), from };
             disownedSaid = Object.assign({}, disownedSaid, { [named]: said });
             // Where the kitty didn't answer for it, the press is the one held
             // too, as heldBack's is, so a kitty started since or the window

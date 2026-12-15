@@ -14519,11 +14519,15 @@ Scope {
 
     // An opening while priming ends it, since the card is then drawn
     // anyway, and its closing must fall all the way to clear.
+    // The sessions are told first, as the card takes the keys and as
+    // it gives them back, for a guard on where his keys are
+    // (Sessions.keysWent).
     onCardUpChanged: {
         if (cardUp) {
+            Sessions.layerTook();
             primeEnd("cut short by an opening");
-            Sessions.layersTaken += 1;
         } else {
+            Sessions.layerLeft();
             feltHeard(KeyTimes.now());
         }
     }
