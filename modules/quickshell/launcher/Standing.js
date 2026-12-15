@@ -19,6 +19,10 @@ const GLYPH = "glyph";
 // earlier cut left, and what it never leaves a cut ending in.
 const CUT_BEFORE = /\u2026$/u;
 const CUT_LEAVES = /[\s\u00b7,;:]+$/u;
+// Where toldCut ends a text a word sooner: its last space, plain or the
+// no-break one a hold taken back is said with (Becoming.told), which is
+// no word's end to a split at plain spaces.
+const CUT_AT = /[ \u00a0](?=[^ \u00a0]*$)/u;
 
 // Each fact as it reads its own way: a glyph that the fact before wears
 // too is drawn once, and a fact left saying nothing is left out.
@@ -149,25 +153,35 @@ function restYielding(into, keys, commands) {
 // launcher can't reach" being most of the foot by itself (WCJQSG's ruling
 // [d769b455]; docs/design.md: a long name ends in an ellipsis, and a cut
 // falls at a whole word). Only a tell is cut, never a key's mark or word.
+// A tell may run over entries: a hold taken back says its why, then what
+// wasn't done beside its mark (Becoming.told), each bearing a colour as
+// no key does. So the first entry's two texts give way, then the words
+// of each entry after it up to the first that bears no colour, a key;
+// the mark such an entry opens with is never cut. A refusal's why was
+// one word to a cut at plain spaces, and what wasn't done was never
+// looked at, so neither gave way at any width.
 function toldCut(said, wide, room) {
     if (said.length === 0 || wide(said) <= room) {
         return said;
     }
     const shorter = text => {
-        const words = text.replace(CUT_BEFORE, "").split(" ");
-        const cut = words.slice(0, -1).join(" ").replace(CUT_LEAVES, "");
+        const whole = text.replace(CUT_BEFORE, "");
+        const at = whole.search(CUT_AT);
+        const cut = at < 0 ? "" : whole.slice(0, at).replace(CUT_LEAVES, "");
         return cut === "" ? text : `${cut}\u2026`;
     };
-    const first = said[0].slice();
-    const made = () => [first].concat(said.slice(1));
-    for (const at of [0, 1]) {
-        let next = shorter(String(first[at]));
-        while (wide(made()) > room && next !== first[at]) {
-            first[at] = next;
+    const key = said.findIndex((one, at) => at > 0 && one.length < 3);
+    const tells = key < 0 ? said.length : key;
+    const made = said.map((one, at) => (at < tells ? one.slice() : one));
+    const texts = [[0, 0]].concat(made.slice(0, tells).map((_, at) => [at, 1]));
+    for (const [entry, at] of texts) {
+        let next = shorter(String(made[entry][at]));
+        while (wide(made) > room && next !== made[entry][at]) {
+            made[entry][at] = next;
             next = shorter(next);
         }
     }
-    return made();
+    return made;
 }
 
 // Whether the selected row's d and y need telling the foot anew: all it
