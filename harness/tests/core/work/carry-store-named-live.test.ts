@@ -11,6 +11,8 @@
  * the cases here keep what the store is asked, beside what it names.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bundleTree } from "../../../lib/core/work/carry.ts";
 import { git } from "../../support/git-fixture.ts";
@@ -26,14 +28,23 @@ function kept() {
 	return { asks, through };
 }
 
-/** Those of `asks` put of each of `branches` at once. */
-const ofEach = (
-	asks: readonly (readonly string[])[],
-	...branches: readonly string[]
-): (readonly string[])[] =>
-	asks.filter((args) =>
-		branches.every((branch) => args.includes(`refs/heads/${branch}`)),
-	);
+/** A name of the store's own branch, `main`, or of a view of it. */
+const OWN = /^refs\/(heads|remotes\/[^/]+)\/main$/;
+
+/**
+ * Those of `asks` that walk branches other than the store's own: each
+ * but one of what stands at a commit, which git answers by reading
+ * where each ref points, and one of the store's own branch alone. An
+ * ask that names no ref is of every ref the store holds.
+ */
+const walks = (asks: readonly (readonly string[])[]): (readonly string[])[] =>
+	asks.filter((args) => {
+		const refs = args.filter((arg) => arg.startsWith("refs/"));
+		return (
+			!args.some((arg) => arg.startsWith("--points-at=")) &&
+			(refs.length === 0 || !refs.every((ref) => OWN.test(ref)))
+		);
+	});
 
 describe("naming what a bundle needs by its machine's store", () => {
 	it("asks of the store's own branch, and of what stands at the need, where that branch holds it", async () => {
@@ -56,10 +67,34 @@ describe("naming what a bundle needs by its machine's store", () => {
 			kind: "bundled",
 			carried: { commits: 1, needs: [{ commit: main, on: "origin/main" }] },
 		});
-		expect(
-			ofEach(asks, "main", "other"),
-			"no ask walks every branch its tree views",
-		).toEqual([]);
+		expect(walks(asks), "no ask walks every branch its tree views").toEqual([]);
+	});
+
+	// How a session's tree most often stands: cut from the store's own
+	// branch, which has moved on since, with nothing left at its base.
+	it("asks no more where the store's own branch has moved past the need", async () => {
+		const { store, tree, main } = await borrowing();
+		const second = await git(tree, "rev-parse", `${main}~1`);
+		const first = await git(tree, "rev-parse", `${main}~2`);
+		await git(tree, "reset", "-q", "--hard", second);
+		await git(tree, "update-ref", "refs/remotes/origin/main", main);
+		await git(tree, "update-ref", "refs/remotes/origin/other", first);
+		await commit(tree, "work");
+		const { asks, through } = kept();
+
+		const outcome = await bundleTree(
+			through,
+			tree,
+			folder("handover"),
+			"topic-tree",
+			store,
+		);
+
+		expect(outcome, "the store's own branch names the need").toMatchObject({
+			kind: "bundled",
+			carried: { commits: 1, needs: [{ commit: second, on: "origin/main" }] },
+		});
+		expect(walks(asks), "no ask walks every branch its tree views").toEqual([]);
 	});
 
 	it("asks no more where a branch stands at a need the store's own doesn't hold", async () => {
@@ -85,10 +120,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 			kind: "bundled",
 			carried: { commits: 1, needs: [{ commit: side, on: "origin/side" }] },
 		});
-		expect(
-			ofEach(asks, "main", "side"),
-			"no ask walks every branch its tree views",
-		).toEqual([]);
+		expect(walks(asks), "no ask walks every branch its tree views").toEqual([]);
 	});
 
 	// A pin: where neither says, every branch is walked once, as before.
@@ -117,8 +149,74 @@ describe("naming what a bundle needs by its machine's store", () => {
 			carried: { commits: 1, needs: [{ commit: first, on: "origin/side" }] },
 		});
 		expect(
-			ofEach(asks, "main", "side"),
+			walks(asks),
 			"every branch its tree views is walked once",
 		).toHaveLength(1);
+	});
+
+	// A ref of the store's that no tree views and nobody asked of, left
+	// naming no object by a fetch that stopped, fails git's reading of
+	// what stands at a commit and none of its walks. The tree's view of
+	// main is old and another stands at the need, so by its own views
+	// the need would be named by that one.
+	it("asks of every branch, as before, where git can't say what stands at the need", async () => {
+		const { store, tree, main } = await borrowing();
+		const second = await git(tree, "rev-parse", `${main}~1`);
+		const first = await git(tree, "rev-parse", `${main}~2`);
+		await git(tree, "reset", "-q", "--hard", second);
+		await git(tree, "update-ref", "refs/remotes/origin/main", first);
+		await git(tree, "update-ref", "refs/remotes/origin/other", second);
+		await commit(tree, "work");
+		mkdirSync(join(store, "refs", "remotes", "fork"), { recursive: true });
+		writeFileSync(
+			join(store, "refs", "remotes", "fork", "gone"),
+			`${"1".repeat(40)}\n`,
+		);
+		const { asks, through } = kept();
+
+		const outcome = await bundleTree(
+			through,
+			tree,
+			folder("handover"),
+			"topic-tree",
+			store,
+		);
+
+		expect(outcome, "the store's own branch names the need").toMatchObject({
+			kind: "bundled",
+			carried: { commits: 1, needs: [{ commit: second, on: "origin/main" }] },
+		});
+		expect(walks(asks), "every branch is walked once").toHaveLength(1);
+	});
+
+	// A tree that views no remote has its store asked of its own branch
+	// and its views of that branch at the tree's origin, and of no view
+	// at another address. The store's branch here moved off the head
+	// between two readings, and a view at another address stands there.
+	it("names no need by a view the store wasn't asked of, standing at it", async () => {
+		const { store, tree, main } = await borrowing();
+		const through = (command: string, args: readonly string[]) => {
+			if (args.some((arg) => arg.startsWith("--points-at="))) {
+				const stdout = `${main} refs/remotes/fork/main\n`;
+				return Promise.resolve({ code: 0, stdout, stderr: "" });
+			}
+			if (args.some((arg) => arg.startsWith("--contains="))) {
+				return Promise.resolve({ code: 0, stdout: "", stderr: "" });
+			}
+			return exec(command, args);
+		};
+
+		const outcome = await bundleTree(
+			through,
+			tree,
+			folder("handover"),
+			"topic-tree",
+			store,
+		);
+
+		expect(outcome, "a view at another address names nothing").toEqual({
+			kind: "refused",
+			reason: `the store at ${store} named no branch holding ${main}, which a bundle of topic leaves out, so where it arrives couldn't be told what to fetch first`,
+		});
 	});
 });
