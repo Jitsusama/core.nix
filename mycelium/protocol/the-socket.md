@@ -3125,10 +3125,15 @@ command still running then is killed), and writes the round to
 machine reads it; a record older than 90 seconds says nothing, so a
 network is unknown rather than stale while no node probes. A node
 that hears a machine's `reached` keeps each network said with
-`true` or `false` and leaves out the rest, a network under
-`$serde_json::private::RawValue` among them, since it says the word
-again; a word that is no object is none said. Neither costs the
-record anything else, and the node's log is told.
+`true` or `false`, the first 64 by name, each named in 64 bytes at
+most, and reads without the rest, a network under
+`$serde_json::private::RawValue` among them: a record says what its
+machine reaches again, and a reader that takes an answer with the
+library's own reader of a value fails on an object that opens with
+that name. A network left out is unknown, never one that didn't
+answer. A word that is no object, or that holds a word past reading,
+is none said. Neither costs the record anything else, and the node's
+log is told, of a word that is no object by its shape alone.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
