@@ -152,21 +152,47 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
     said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
 }
 
+/// How deep a word a record keeps as it was said may nest, a value
+/// that holds none the first: half of what `serde_json`'s reader
+/// of text takes, 127, so a record that says such a word again is
+/// still read where it lies 63 deep in what a node answers.
+const DEEPEST: usize = 64;
+
 /// The word `said` hands, as [`word`] reads it, for a record that
 /// keeps the word as it was said: none where it says nothing or
 /// can't be read at all. None too where it is or holds a map keyed
 /// by [`WRITTEN`]: a record says a kept word again, and a reader
 /// that takes what it hears with `serde_json`'s own reader of a
 /// value reads the text under that name as the word, or fails where
-/// no text is there, so such a word is passed on to no reader.
+/// no text is there, so such a word is passed on to no reader. And
+/// none where it nests deeper than [`DEEPEST`]: this reader gives
+/// each word a depth of its own, so one it reads may be too deep
+/// for the reader of an answer that holds its record.
+///
+/// The promise is to a reader built as this crate builds
+/// `serde_json`, with raw values and without numbers of any
+/// precision: built with those, the library keeps a second such
+/// name, for a number's text, which nothing here looks for.
 pub(crate) fn kept<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Value>, D::Error> {
-    Ok(Some(word(said)?).filter(|word| !word.is_null() && !names_written(word)))
+    let passed_on = |word: &Value| !names_written(word) && !nests_past(word, DEEPEST);
+    Ok(Some(word(said)?).filter(|word| !word.is_null() && passed_on(word)))
 }
 
 /// Whether `key` is [`WRITTEN`], the one name a record says again
 /// to no reader.
 pub(crate) fn written(key: &str) -> bool {
     key == WRITTEN
+}
+
+/// Whether `word` holds values nested deeper than `most`, itself
+/// the first where it holds any.
+fn nests_past(word: &Value, most: usize) -> bool {
+    match (word, most.checked_sub(1)) {
+        (Value::Object(held), Some(most)) => held.values().any(|word| nests_past(word, most)),
+        (Value::Array(held), Some(most)) => held.iter().any(|word| nests_past(word, most)),
+        (Value::Object(_) | Value::Array(_), None) => true,
+        _ => false,
+    }
 }
 
 /// Whether `word` is or holds, however deep, a map keyed by

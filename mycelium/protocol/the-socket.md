@@ -1985,7 +1985,10 @@ word's own text, is read as the plain object it looks like under
 either kind of reader, and costs no record. Under `updated` and
 `taken`, which a record says again as they were said, a word that is
 or holds such an object is read as none said, so it is passed on to
-no reader. `built_from` is the machine's own word of itself, read
+no reader. So is one that nests deeper than 64 values: each word is
+read with a depth of its own, and a record that says a word so deep
+again is still read where it lies 63 deep in an answer.
+`built_from` is the machine's own word of itself, read
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
