@@ -37,7 +37,7 @@ pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::shown;
 pub use stopped::Stopped;
-pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, acts};
+pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
 pub use work_disk::WorkDisk;
 
@@ -365,6 +365,14 @@ pub struct Machine {
     /// Its work disk, where another than its home's ([`WorkDisk`]).
     #[serde(default, skip_serializing_if = "Option::is_none", with = "work_disk")]
     pub work_disk: Option<WorkDisk>,
+    /// That its node stops and starts machines, and when it last
+    /// looked ([`StopsAndStarts`]): laid by that node alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "stops_and_starts"
+    )]
+    pub stops_and_starts: Option<StopsAndStarts>,
     /// Its graphics and neural processors, by the driver that runs each;
     /// unknown where they can't be listed. One of a kind this build
     /// doesn't know is left out of what is read
@@ -1324,6 +1332,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
         work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
+        stops_and_starts: None,
         accelerators: read.accelerators,
         power,
         room,
