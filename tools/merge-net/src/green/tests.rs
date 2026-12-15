@@ -560,6 +560,87 @@ fn a_head_let_go_keeps_no_test_a_later_head_has_judged() {
 }
 
 #[test]
+fn a_round_that_keeps_its_base_mends_and_judges_nothing_for_the_next_head() {
+    // j's round fails with a folder's gate unpassed, so m is compared
+    // with g and builds g's tests: what passed at j says nothing of m.
+    let state = Scratch::named("green-aside-break");
+    begins(&state, "g", "");
+    broke(&state, "g", "vm-t", Broke::Stalled);
+    failed_round(&state, "g", (&[], &[]));
+    begins(&state, "j", "vm-t");
+    heard(&state, "j", "vm-t", Came::Passed);
+    failed_aside(&state, "j", &[]);
+    round(&state, "m", "", "vm-b");
+    let log = said(&state);
+    assert_eq!(
+        (
+            newest(&state).as_deref(),
+            log.contains("vm-t (stalled twice at g)")
+        ),
+        (None, true),
+        "a pass at a head the next round didn't compare with mended a break: {log}"
+    );
+    let state = Scratch::named("green-aside-wait");
+    round(&state, "g", "vm-long", "vm-a");
+    begins(&state, "j", "vm-long");
+    heard(&state, "j", "vm-long", Came::Passed);
+    failed_aside(&state, "j", &[]);
+    round(&state, "m", "", "vm-b");
+    let log = said(&state);
+    let waits = "m isn't said green before these, which its round didn't run and which run \
+                 behind rounds before it, end there: vm-long";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(waits)),
+        (None, true),
+        "a pass at a head the next round didn't compare with judged a test for it: {log}"
+    );
+}
+
+#[test]
+fn a_net_that_begins_from_nothing_keeps_what_a_hold_stands_on() {
+    // The hold is read as the round passes, and a run at main's newer
+    // head may clear it before then, which tells nothing of this head.
+    let state = Scratch::named("green-begun-held");
+    let hold = json!({ "test": "vm-t", "bad": "g", "since": "s", "failed_at": "g" });
+    state.set_hold(&hold).unwrap();
+    begins(&state, "j", "");
+    state.clear_hold().unwrap();
+    passes(&state, "j", "", "vm-b");
+    let log = said(&state);
+    assert_eq!(
+        (
+            newest(&state).as_deref(),
+            log.contains("vm-t (failed twice at g)")
+        ),
+        (None, true),
+        "a net begun from nothing forgot a held test once its hold was cleared: {log}"
+    );
+}
+
+#[test]
+fn a_break_that_cant_be_written_is_kept_until_a_write_lands() {
+    use std::os::unix::fs::PermissionsExt;
+    // A full disk, say: the folder takes no new file for one write.
+    let state = Scratch::named("green-unwritten-break");
+    begins(&state, "g", "");
+    let shut = |mode| fs::set_permissions(&state.root, fs::Permissions::from_mode(mode));
+    shut(0o555).unwrap();
+    broke(&state, "g", "vm-x", Broke::Stalled);
+    shut(0o755).unwrap();
+    failed_round(&state, "g", (&[], &[]));
+    round(&state, "j", "", "vm-b");
+    let log = said(&state);
+    assert_eq!(
+        (
+            newest(&state).as_deref(),
+            log.contains("vm-x (stalled twice at g)")
+        ),
+        (None, true),
+        "a break said while the file couldn't be written was lost: {log}"
+    );
+}
+
+#[test]
 fn a_net_that_begins_from_nothing_keeps_a_failure_whose_search_still_runs() {
     // A test that failed twice has no hold until its search settles,
     // and the settler keeps the search from the moment it failed.

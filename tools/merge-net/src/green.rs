@@ -720,6 +720,13 @@ pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[S
     });
 }
 
+/// The round at `head` failed and left a folder's gate unpassed, so
+/// the next round compares with the base before it and not with
+/// this head.
+pub fn failed_aside(state: &State, head: &str, unsent: &[String]) {
+    failed_round(state, head, (&[], unsent));
+}
+
 /// The newest head kept as green, for `status`, which only reads:
 /// a file that doesn't read is said to who asked, and the net's log
 /// keeps the net's own word of it.
