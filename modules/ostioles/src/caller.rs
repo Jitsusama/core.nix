@@ -16,8 +16,10 @@
 //! they are his account's. A show is refused where the asker or one of
 //! those carries a name, where the asker's own environment or its
 //! starter can't be read, and where the kernel names no process at all.
-//! The refusal and the journal name the process that carries the name,
-//! so a person reading either knows which command to look at.
+//! The refusal is said in the words a window refuses such an ask in, as
+//! the page's example of it reads. It names the process that carries
+//! the name where that isn't the asker, and the journal names it each
+//! time, so a person reading either knows which command to look at.
 //!
 //! This is a line of manners and no boundary: his launcher and his own
 //! shell carry none of the names and pass, and a process that left its
@@ -262,23 +264,21 @@ pub fn refusal(why: &Refused) -> Value {
              be read, so whose it is isn't known and nothing was shown: ask again from a \
              process the person's own account can read"
         ),
+        // A window's own words for it, as the page's example reads, so
+        // a session's ask is told one thing wherever it asked.
         Refused::ASessionS {
             asked,
             mark,
             carrier,
         } if carrier == asked => format!(
-            "a show is the person's own press, and process {asked} that asked carries {mark}, \
-             as a pi session's commands do, so nothing was shown: lay a look on the cell for \
-             the person, whose press shows it"
+            "which cell a window shows is the person's to choose, and {mark} is set where \
+             this was asked from: point them at the cell with a look, which they open \
+             themselves"
         ),
-        Refused::ASessionS {
-            asked,
-            mark,
-            carrier,
-        } => format!(
-            "a show is the person's own press, and process {asked} that asked was started \
-             under process {carrier}, which carries {mark}, as a pi session's commands do, so \
-             nothing was shown: lay a look on the cell for the person"
+        Refused::ASessionS { mark, carrier, .. } => format!(
+            "which cell a window shows is the person's to choose, and {mark} is set for \
+             process {carrier}, which started the one that asked: point them at the cell \
+             with a look, which they open themselves"
         ),
     };
     refused(NOT_THE_PERSONS, &message)

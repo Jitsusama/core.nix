@@ -172,8 +172,10 @@ fn a_window_standing_in() {
                     if let Some(refusal) = &refuses {
                         return Some(json!({"error": refusal}));
                     }
-                    while says_nothing {
-                        std::thread::park();
+                    if says_nothing {
+                        loop {
+                            std::thread::park();
+                        }
                     }
                     let mut record = record.lock().expect("its record is held");
                     let shown = took(&mut record, &said["address"]);
@@ -1076,9 +1078,9 @@ impl Exampled {
 
 #[test]
 fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
-    let examples = examples();
+    let page = examples();
     let mut asked_were = BTreeSet::new();
-    for (line, example) in examples.iter().enumerate() {
+    for (line, example) in page.iter().enumerate() {
         match example["of"].as_str() {
             Some("ostioles") => {}
             // A window's own socket and its line door are the portal's
@@ -1105,7 +1107,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
         let running = Running::start(&format!("example-{line}"));
         let open: Vec<Value> = match &example["given"] {
             Value::Null => Vec::new(),
-            Value::Array(given) => given.iter().map(|key| exampled(&examples, key)).collect(),
+            Value::Array(given) => given.iter().map(|key| exampled(&page, key)).collect(),
             given => panic!("an example has {given} open, which is no list of keys: {example}"),
         };
         let exampled = Exampled::open(&running.windows(), &open, &shows);

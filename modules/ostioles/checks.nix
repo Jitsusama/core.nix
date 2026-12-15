@@ -38,9 +38,12 @@ onLinux {
   # however many are. A show is his own press: one asked by a process
   # that carries what a pi session's command carries, or that such a
   # command started, is refused and no window is asked, though it reads
-  # the windows as any program does; the refusal names the process that
-  # carries it, and the journal says who asked each show passed on and,
-  # paced by its code, each refused.
+  # the windows as any program does; the refusal reads as a window's of
+  # such an ask does and names the process that carries it where that
+  # isn't the asker, and the journal says who asked each show passed on
+  # and, paced by its code, each refused. The page's examples of a show
+  # are asked too, each with the windows it says are open and at the
+  # time it says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });

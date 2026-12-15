@@ -17,7 +17,9 @@
   window is open, passes over a window that ended and a socket another process listens on, tries
   no second window where the first took it and said nothing, and waits one wait however many it
   tries; and a show asked by a process that carries what a pi session's command carries, or that
-  such a command started, is refused with no window asked, naming the process that carries it,
-  while that process reads the windows as any program does, and the journal is told who asked
-  each show that was passed on and, once a minute for each code, each that was refused
+  such a command started, is refused with no window asked, in the words a window refuses it in
+  and naming the process that carries it where that isn't the asker, while that process reads
+  the windows as any program does, and the journal is told who asked each show that was passed on
+  and, once a minute for each code, each that was refused; and the page's examples of a show are
+  answered as they read, each with the windows it says are open and at the time it says
 ''
