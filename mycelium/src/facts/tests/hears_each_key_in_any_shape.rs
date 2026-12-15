@@ -15,12 +15,13 @@ use crate::facts::Machine;
 const KEPT_AS_SAID: [&str; 2] = ["updated", "taken"];
 
 /// The keys a record reads into a shape of its own.
-const TYPED: [&str; 5] = [
+const TYPED: [&str; 6] = [
     "accelerators",
     "disk_band",
     "health",
     "reached",
     "work_disk",
+    "stops_and_starts",
 ];
 
 /// What each reader of a record keeps under `key` where the record
@@ -286,7 +287,9 @@ fn a_kept_word_nests_no_deeper_than_an_answer_that_says_it_again_is_read() {
 // that is no object, names no kind or names no driver in text; a
 // band that is no text; a health that is no health; what it
 // reaches that is no map, or names nothing with a yes or a no; a
-// work disk that names no size or no free space as a count.
+// work disk that names no size or no free space as a count; a word
+// of stopping and starting machines that names no instant it looked
+// at.
 #[test]
 fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() {
     for (key, words) in [
@@ -328,6 +331,16 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
                 "{\"size\":\"10\",\"free\":4}",
             ][..],
         ),
+        (
+            "stops_and_starts",
+            &[
+                "\"lately\"",
+                "7",
+                "[\"2026-12-15T15:00:00Z\"]",
+                "{\"looked\":7}",
+                "{\"looked\":\"soon\"}",
+            ][..],
+        ),
     ] {
         for word in words {
             for (reader, kept) in kept_by_each(key, word) {
@@ -339,7 +352,7 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-const KEYS: [(&str, &str); 15] = [
+const KEYS: [(&str, &str); 16] = [
     ("made_by", "\"osprey\""),
     ("here_mark", "{\"mark\":\"here\",\"written\":5}"),
     ("beside", "{\"ran\":3}"),
@@ -355,6 +368,7 @@ const KEYS: [(&str, &str); 15] = [
     ("health", "{\"health\":\"good\"}"),
     ("reached", "{\"home\":true}"),
     ("work_disk", "{\"size\":10,\"free\":4}"),
+    ("stops_and_starts", "{\"looked\":\"2026-12-15T15:00:00Z\"}"),
 ];
 
 // A word this build knows is kept under each key the one reader

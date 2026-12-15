@@ -28,6 +28,7 @@ mod known_here;
 mod made_by;
 mod reached;
 mod stopped;
+mod stops_and_starts;
 mod talked;
 mod work_disk;
 pub use attended::Attended;
@@ -37,6 +38,7 @@ pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub use stopped::Stopped;
+pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, acts};
 pub use talked::MOST_TALKED;
 pub use work_disk::WorkDisk;
 
@@ -2205,6 +2207,10 @@ mod tests {
 
     // The disk its node shares with another account.
     mod says_its_work_disk;
+
+    // That its node stops and starts machines, and which node acts.
+    mod judges_which_node_acts;
+    mod says_it_stops_and_starts;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
