@@ -12,14 +12,15 @@ gate. Nothing stands in for the daemon or the window: both are the programs
 as they are installed.
 
 Once the gate's whole screen is on the terminal, so nothing of the gate's is
-left to draw, it asks the daemon for a show of the rooms, a cell that asks
-nothing of him, as his launcher's row would. It holds that the daemon passed
-it to that window, that the window answered, that its line said the cell came
-from outside, that the daemon listed the window on the rooms, which it says
-as it joins them, and that the cell's own words, the first and then the
-last, reached its terminal. Every cell of the stand-in node says the same
-words, so it is the gate's having finished that makes these the rooms'. More
-shows follow, turn about between the gate and the rooms, each asked by a
+left to draw, it asks the daemon for a show of the finder, a cell that asks
+nothing of him and points him at no look, as his launcher's row would. It
+holds that the daemon passed it to that window, that the window answered,
+that its line said the cell came from outside, that the daemon listed the
+window on the finder, which it says as it joins it, and that the cell's own
+words, the first and then the last, reached its terminal. Every cell of the
+stand-in node says the same words, so it is the gate's having finished that
+makes these the finder's. More shows follow, turn about between the gate and
+the finder, each asked by a
 process of its own once the window's record says it is on the cell asked for
 before, each held to have gone to that window, and the daemon's journal is
 held to name that window's process for each.
@@ -87,8 +88,9 @@ HANDS = "systemd-socket-activate"
 PATIENCE = 20.0
 # The cell the window opens on and the one it is asked to show, by the
 # addresses the stand-in node holds them at. The second asks nothing of
-# him, so the window's line says where it came from once it shows, too.
-GATE, ROOMS = "GATE01", "ROOMS1"
+# him and points him at no look, so the window's line says where it came
+# from once it shows, as it does while it opens.
+GATE, FINDER = "GATE01", "LAUNCH"
 # What the window's line says of a show, opening and once shown.
 FROM_OUTSIDE = "from outside"
 # Words the stand-in cell writes first as it is joined, and those it
@@ -429,19 +431,19 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
     if drawn.said(FROM_OUTSIDE, started) is not None:
         sys.exit(walk.failed("its line spoke of outside before any show"))
 
-    first = walk.shown(ROOMS, key)
+    first = walk.shown(FINDER, key)
     asked = first.asked
     said_so = walk.until("its line to say it came", lambda: drawn.said(FROM_OUTSIDE, asked))
     on_cell = walk.until(
-        "the daemon to list it on the rooms", lambda: watch.first(key, ROOMS, asked)
+        "the daemon to list it on the finder", lambda: watch.first(key, FINDER, asked)
     )
-    began = walk.until("the rooms' first words drawn", lambda: drawn.said(CELL_SAYS, asked))
-    ended = walk.until("the rooms' last words drawn", lambda: drawn.said(CELL_ENDS, asked))
+    began = walk.until("the finder's first words drawn", lambda: drawn.said(CELL_SAYS, asked))
+    ended = walk.until("the finder's last words drawn", lambda: drawn.said(CELL_ENDS, asked))
     drew = max(began, ended)
-    on, since, more = ROOMS, asked, []
+    on, since, more = FINDER, asked, []
     for turn in range(MORE):
         walk.until(f"the window on {on}", functools.partial(watch.first, key, on, since))
-        on = (GATE, ROOMS)[turn % 2]
+        on = (GATE, FINDER)[turn % 2]
         more.append(walk.shown(on, key))
         since = more[-1].asked
     took = sorted(one.took for one in more)
