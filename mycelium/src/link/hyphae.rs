@@ -367,7 +367,7 @@ impl Answering {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         let (lately, most, mark) = match went {
             Went::Unread(why) => (&mut told.unread, UNREAD_A_MINUTE, Some(why)),
-            Went::Refused | Went::Unreached | Went::NotAsHere(_) => {
+            Went::Refused | Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) => {
                 (&mut told.refused, REFUSED_A_MINUTE, None)
             }
             Went::Answered | Went::Kept | Went::Long | Went::Gone(_) | Went::Late => {
@@ -438,6 +438,9 @@ enum Went {
     Refused,
     /// The other end doesn't reach the quest.
     Unreached,
+    /// The other end doesn't reach the quest, and what more the log
+    /// says of why ([`Reach::refused`]).
+    UnreachedSo(String),
     /// The other end doesn't reach the quest, and the session that
     /// asked there isn't read as one here, and why.
     NotAsHere(String),
@@ -481,6 +484,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let went = match went {
         Went::Refused => "and was refused".to_owned(),
         Went::Unreached => "which it doesn't reach, and was refused".to_owned(),
+        Went::UnreachedSo(so) => format!("which it doesn't reach, and {so}, and was refused"),
         Went::NotAsHere(why) => format!(
             "which it doesn't reach and its session doesn't read as here ({why}), and was refused"
         ),
@@ -617,6 +621,10 @@ pub(super) fn shared_in_its_own_right(ledgers: &Ledgers, quest: &str) -> std::io
 pub(super) enum Unreached {
     /// By this machine's marks, each read, it doesn't reach the quest.
     ByMarks,
+    /// By this machine's marks it doesn't reach the quest, its node's
+    /// book of starts reads the session that asked as one here, and
+    /// the quest keeps its documents home ([`kept_home`]).
+    KeptHome,
     /// A ledger or a README on the way couldn't be read, a worker's
     /// mark of a quest it began couldn't be looked at, or, of a
     /// machine beside this one, the record of what it was given, so

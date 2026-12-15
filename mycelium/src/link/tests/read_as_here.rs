@@ -610,11 +610,21 @@ async fn a_machine_beside_this_one_is_read_no_quest_as_here() {
     let mut asks = book_node(&kept.join("node.sock"), YES);
     let runs = json!({"held": HELD, "session": SESSION});
 
+    let before = crate::lines::said().len();
     says(&mut far_writing, &[asked_for(1, ALONE, &runs)]).await;
     assert_eq!(
         started_for(&mut lines, &[1]).await.remove(&1),
         Some(Err(BESIDE.to_owned())),
         "a quest its maker never said tern reaches is refused as to any machine beside"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for {ALONE}'s record, for {BY:?}, which it doesn't reach, \
+         and was refused"
+    );
+    assert_eq!(
+        asked_since(before),
+        [line],
+        "wanted the log to say of a machine beside only that it doesn't reach the quest"
     );
     says(&mut far_writing, &[asked_for(2, BOTH, &runs)]).await;
     let answer = started_for(&mut lines, &[2]).await.remove(&2);
@@ -629,4 +639,88 @@ async fn a_machine_beside_this_one_is_read_no_quest_as_here() {
         [json!({"Hypha": {"quest": BOTH, "asked_by": asked_by}})],
         "and all its node heard is that quest's ask: of a hold, nothing"
     );
+}
+
+// An id shaped as no quest's is refused before the book is asked of
+// the hold its ask names, and the log says it as a quest the end
+// doesn't reach and no more: the line names no id, and says so.
+#[tokio::test]
+async fn an_id_shaped_as_no_quests_is_said_in_the_log_as_plainly_unreached() {
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    let before = crate::lines::said().len();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers_of(1, "$(no quest's id)", &runs).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an id that is no quest's is refused as unreached, skiff's node asked nothing"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for a quest named as none is's record, for {BY:?}, which \
+         it doesn't reach, and was refused"
+    );
+    assert_eq!(
+        asked_since(before),
+        [line],
+        "wanted the log to say of an id shaped as none only that tern doesn't reach it"
+    );
+}
+
+// A worker's node from before the word of a hold, and an asker that
+// runs in no hold, ask with no hold named. The link judges such an
+// ask by what the machine was given alone and asks its book
+// nothing, and the log says that the ask named none: a reader of it
+// tells that from a quest plainly not given to a session the book
+// was asked of.
+#[tokio::test]
+async fn an_ask_that_names_no_hold_is_said_in_the_log_as_one_that_named_none() {
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    let before = crate::lines::said().len();
+    assert_eq!(
+        home.answers(1, &json!({})).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is refused as unreached, and the book is asked nothing"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't reach, \
+         and its ask named no hold (its asker runs in none, or tern's build is from before \
+         that word), and was refused"
+    );
+    assert_eq!(
+        asked_since(before),
+        [line],
+        "wanted the log to say that the ask named no hold, and what that may come of"
+    );
+}
+
+// A session the book reads as here is still read no quest that keeps
+// its documents home, and none this machine holds no README of. The
+// end is told what it is told of any quest it doesn't reach; the
+// log, which is this machine's own, says that the session read as
+// here and what kept the quest from it.
+#[tokio::test]
+async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
+    let marked = "---\ndocuments: home\n---\n# Ours\n";
+    for (readme, why) in [
+        (Some(marked), "a quest marked to keep its documents home"),
+        (None, "a quest skiff holds no README of"),
+    ] {
+        let mut home = Home::linked(YES, readme).await;
+        let before = crate::lines::said().len();
+        let runs = json!({"held": HELD, "session": SESSION});
+        assert_eq!(
+            home.answers(1, &runs).await,
+            (Err(UNREACHED.to_owned()), vec![of_the_book(HELD)]),
+            "{why}: refused as a quest tern doesn't reach, once the book said yes"
+        );
+        let line = format!(
+            "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't \
+             reach, and its session reads as here but the quest keeps its documents home, or \
+             skiff holds no README of it that it can read, and was refused"
+        );
+        assert_eq!(
+            asked_since(before),
+            [line],
+            "{why}: wanted the log to say the session read as here and the quest is kept home"
+        );
+    }
 }
