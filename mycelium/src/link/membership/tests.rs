@@ -328,6 +328,30 @@ fn an_older_hello_answers_no_quest() {
     assert!(!older.hyphae, "{older:?}");
 }
 
+// An end is sent word that the other end's node is away, or back,
+// only where its hello says it reads both. A hello that says so is
+// kept as said; this build's says it reads neither, in so many
+// words; and one from before the word reads as saying the same.
+#[test]
+fn a_hello_says_whether_its_end_reads_away_and_back() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(said["away"], false, "what this build's hello says: {said}");
+
+    said["away"] = serde_json::Value::Bool(true);
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["away"], true,
+        "a hello that says it, written back: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("away");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(back["away"], false, "an older hello, written back: {back}");
+}
+
 fn realm(name: &str, machine: &str) -> Realm {
     Realm {
         name: name.to_owned(),

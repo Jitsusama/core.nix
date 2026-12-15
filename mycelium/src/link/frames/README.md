@@ -40,7 +40,12 @@ to the machine that keeps copies, and what is counted of them.
 Only `tally.rs` has tests beside it, in `tally/`, and those are of
 its counting alone: what a running link counts as sent on between
 workers and what it holds back is proved by cases in the folder
-above. The cases of the other files are there too, in the `tests`
+above. `kinds.rs` holds cases in the file: they read and write
+`stuck`, `Away` and `Back`, and say how `tally.rs`, `turns.rs` and
+`copies.rs` name, order and cross the two frames; what a running
+end does with one it hears is proved in the folder above.
+`queued.rs` holds one case of its own, in the file. The other
+cases of these files are in the folder above, in the `tests`
 module of `mod.rs` and in `tests/` beside it, until they move in.
 And the repository's `tests/sources/links.rs` opens `copies.rs` and
 `kinds.rs` by their paths, and holds the rule's opening line and
