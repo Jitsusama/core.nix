@@ -1083,6 +1083,7 @@ in
       mkdir -m 700 runtime loop
       cp ${../tests/loop-turns.qml} loop/shell.qml
       cp Thread.js loop/Thread.js
+      cp WakeTurns.js loop/WakeTurns.js
       cp ${../../../tests/lib/Expect.js} loop/Expect.js
       XDG_RUNTIME_DIR=$PWD/runtime timeout 60 ${qs} -p loop/shell.qml
       touch $out

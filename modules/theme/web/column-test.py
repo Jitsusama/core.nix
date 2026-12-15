@@ -26,12 +26,10 @@ round read that cut and found what a box still hid or was wrongly refused
 for: a cell walked into before it was read as a block, words set straight
 in a box, a wrapper that could scroll and had nothing to, a table set in
 a line, a framed note passed as a chip, and a line read in other
-coordinates than a box. A sixth round found a page laid out in a grid
-freed whole by one pair side by side, a button whose label sits in a box
-of its own refused, a chip measured without its mark, a head that holds
-the page skipped as its furniture, words set straight in main, a float or
-a box with no box weighing nothing, and like cards counted once. Their
-cases close the file. The probe's text comes from WEB_SKILL, as the check
+coordinates than a box. Three rounds more found a page's grid freed by
+one pair side by side, buttons and chips misread, words set straight in
+main weighing nothing and a page not left as it was found. Their cases
+close the file. The probe's text comes from WEB_SKILL, as the check
 running this sets it, and its browser and tab from probe_browser.py,
 loaded as a plugin.
 """
@@ -734,9 +732,12 @@ def test_a_button_whose_label_sits_in_a_box_of_its_own_is_a_line(desk: Page) -> 
 
 
 def test_a_control_is_one_line_at_whatever_width_it_is_set(desk: Page) -> None:
-    """A link drawn as a button 240 px wide on the column's edge is a control, not a frame."""
+    """A link drawn as a button 240 px wide is a control; one with no frame is read by its words."""
     wide = "display: block; inline-size: 240px; background: #eee; padding: 8px"
-    assert read(desk, f'<p>{WORDS}</p><div><a href="/next" style="{wide}">Read on.</a></div>') == []
+    over = "display: block; margin-inline: -8px; padding-inline: 8px"
+    link = '<p>{}</p><div><a href="/next" style="{}">Read on.</a></div>'
+    for style in (wide, over):
+        assert read(desk, link.format(WORDS, style)) == [], style
 
 
 def test_a_chip_is_measured_with_its_mark_and_no_least_width(desk: Page) -> None:
@@ -746,7 +747,7 @@ def test_a_chip_is_measured_with_its_mark_and_no_least_width(desk: Page) -> None
     chip = "background: #eee; inline-size: fit-content; padding: 4px 12px"
     marked = f'<div><div class="chip" style="{chip}">Draft</div></div>'
     assert read(desk, f"<p>{WORDS}</p>{marked}", mark) == []
-    least = f'<div><div style="{chip}; min-inline-size: 160px">Draft</div></div>'
+    least = f'<div><div style="{chip}; min-inline-size: 160px; transition: 1s">Draft</div></div>'
     found = read(desk, f"<p>{WORDS}</p>{least}")
     assert [line[:17] for line in found] == ['a frame ("Draft")'], found
 
@@ -783,6 +784,9 @@ def test_buttons_that_wrap_one_to_a_line_stagger_no_column(desk: Page) -> None:
     links = "".join(link.format(wide) for wide in (300, 300, 400, 500))
     row = f'<div style="display: flex; flex-wrap: wrap; gap: 8px">{links}</div>'
     assert read(desk, f"<p>{WORDS}</p>{row}") == []
+    pushed = row.replace("inline-size: 500px", "inline-size: 500px; margin-inline-start: 40px")
+    found = read(desk, f"<p>{WORDS}</p>{pushed}")
+    assert [line[:14] for line in found] == ['a frame ("Go")'], found
 
 
 def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
@@ -791,6 +795,6 @@ def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
     note = " .note { background-color: #eee; inline-size: 300px; }"
     found = read(desk, f'<p>{WORDS}</p><div>{styled}<div class="note">Draft</div></div>', note)
     assert [line[-21:] for line in found] == [" (and 1 more like it)"], found
-    kept = "[one.hasAttribute('style'), one.style.length, one.style.inlineSize]"
-    seen = desk.evaluate(f"[...document.querySelectorAll('main div')].map((one) => {kept})")
-    assert seen == [[False, 0, ""], [True, 2, "300px"], [False, 0, ""]], seen
+    kept = "(one) => [one.getAttribute('style'), one.style.length]"
+    seen = desk.evaluate(f"[...document.querySelectorAll('main div')].map({kept})")
+    assert seen == [[None, 0], ["background-color: #eee; inline-size: 300px", 2], [None, 0]], seen

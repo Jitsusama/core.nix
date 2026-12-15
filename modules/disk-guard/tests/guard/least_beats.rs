@@ -105,7 +105,10 @@ fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
 // A guard's heartbeat measures through what its guard was handed, in
 // the status it writes and the least it keeps: a case that stands in
 // for a disk's room would otherwise read the machine's own at each
-// beat.
+// beat. Both are of one measure: asked a second time for its day, a
+// disk that stopped answering held the heartbeat's thread on a
+// measure no beat counts as out, and no beat was left to stamp the
+// status.
 #[test]
 fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     use crate::daemon::{CALM, Home, tick};
@@ -116,7 +119,10 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     let mut guard = home.guard(home.config("0%", "0%"));
     let free = Arc::new(AtomicU64::new(61));
     let read = Arc::clone(&free);
+    let asked = Arc::new(AtomicU64::new(0));
+    let asks = Arc::clone(&asked);
     guard.measure_with(Arc::new(move |_| {
+        asks.fetch_add(1, Ordering::Relaxed);
         Ok(disk_guard::band::Space {
             total: 100 * GIB,
             free: read.load(Ordering::Relaxed) * GIB,
@@ -125,7 +131,9 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     }));
     guard.step(&tick(), &CALM).unwrap();
     free.store(57, Ordering::Relaxed);
+    let stepped = asked.load(Ordering::Relaxed);
     guard.beats()();
+    let beaten = asked.load(Ordering::Relaxed) - stepped;
     let watched = &home.status()["filesystems"][0];
     let place = watched["path"].as_str().unwrap();
     let kept = load(&home.root.join("state"));
@@ -133,8 +141,9 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
         .map(|place| place.days.values().copied().collect())
         .unwrap_or_default();
     assert_eq!(
-        (watched["free"].as_u64(), least),
-        (Some(57 * GIB), vec![43 * GIB]),
-        "a beat read the machine's own disk under a guard handed a measure: {kept:?}"
+        (watched["free"].as_u64(), least, beaten),
+        (Some(57 * GIB), vec![43 * GIB], 1),
+        "a beat read the machine's own disk under a guard handed a measure, or asked \
+         the disk more than the once: {kept:?}"
     );
 }

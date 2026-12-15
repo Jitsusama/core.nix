@@ -48,9 +48,11 @@ impl Booted {
 
 /// What another node said of a machine's boot, or none where the word
 /// is in no shape known here: so a newer node's word costs its record
-/// only this, never the whole machine.
+/// only this, never the whole machine. A word that can't be read at
+/// all is none said too, where [`crate::heard::word`] reads it
+/// apart.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Booted>, D::Error> {
-    let said = serde_json::Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(serde_json::from_value(said).ok().flatten())
 }
 
