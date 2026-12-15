@@ -21,9 +21,9 @@
  * has nothing open, which seals as it did.
  *
  * What can't be read is not known, and not known is open: a README,
- * a primary plan, a record of what it proposed or a record of what
- * waits on them that is there and can't be read each holds the
- * conclude, said as what it is and never as a count
+ * a primary plan, a folder of quests, a record of what it proposed
+ * or a record of what waits on them that is there and can't be read
+ * each holds the conclude, said as what it is and never as a count
  * (lib/mesh/open-on-quest.ts).
  *
  * What this does not stop yet. Open is counted from the quest's own
@@ -60,7 +60,7 @@ import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
+import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
@@ -109,7 +109,7 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
 		openOnQuest(
 			{
 				questDir: state.questDir ?? undefined,
-				index: discoverQuests(state.questsRoot).index,
+				index: questsListed(state.questsRoot),
 				ownChanges: ownChangesBeside(stateDir("looks")),
 				waiting: waitingFolder(),
 			},
@@ -125,7 +125,9 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
 	} else if (planUnchecked > 0) {
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
-	if (liveChildren !== undefined && liveChildren > 0) {
+	if (liveChildren === undefined) {
+		open.push("a folder of quests that can't be read");
+	} else if (liveChildren > 0) {
 		open.push(`${count(liveChildren, "child quest")} still live`);
 	}
 	if (changes === undefined) {
