@@ -180,6 +180,7 @@ mod waits;
 pub use copies::{script, taken_away};
 use every::Put;
 pub(super) use failed::Failed;
+pub use failed::Landed;
 pub(super) use kept::stands;
 use kept::{Seen, kept_no_longer};
 pub use kept::{end_owed, resume_owed};
@@ -278,13 +279,10 @@ pub struct Carried {
     /// one: it is said as a machine given the stop, and asked again
     /// (`landed`).
     pub of_note: Option<Noted>,
-    /// Whether the machine took what it was given though `failed`
-    /// says why it is asked again: it took Joel's stop on everything
-    /// by the press's road, and only how it took it couldn't be
-    /// noted in the press's record, for want of a lock or a write
-    /// (`UNNOTED` in `later.rs`). Its line says it was given the
-    /// stop, and not that it couldn't be.
-    pub landed: bool,
+    /// Whether the machine holds what `failed` says it couldn't be
+    /// given, or may from an ask before ([`Landed`]): its line says
+    /// which, and one that holds it is said as given it.
+    pub landed: Landed,
 }
 
 /// What became, at a look, of the carrier's note of what each machine
@@ -637,7 +635,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: false,
+                landed: Landed::No,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -730,7 +728,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: false,
+                landed: Landed::No,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

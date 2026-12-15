@@ -154,7 +154,7 @@ use super::note::Note;
 use super::unsure;
 use super::waits::{Place, keyed};
 use super::{
-    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, LeftOut, answered_at,
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, Landed, LeftOut, answered_at,
     kept_no_longer, stands,
 };
 
@@ -186,8 +186,11 @@ pub(super) struct Slow {
 /// at the machine `one`, and why it `failed` where it did, with the
 /// realm it was asked in: the road asks a machine once in each
 /// realm, and one that took the stop in one may fail it in another,
-/// which a line naming the machine alone wouldn't tell apart.
-fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
+/// which a line naming the machine alone wouldn't tell apart; and,
+/// where it failed, what is known of it holding the stop all the
+/// same (`landed`), which is nothing to say of a give that worked.
+fn tried(name: &str, one: &Reached, failed: Option<String>, landed: Landed) -> Carried {
+    let landed = failed.as_ref().map_or(Landed::No, |_| landed);
     Carried {
         name: name.to_owned(),
         machine: one.machine.clone(),
@@ -196,7 +199,7 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
         failed,
         by_hand: None,
         of_note: None,
-        landed: false,
+        landed,
     }
 }
 
@@ -461,6 +464,13 @@ impl Carrier {
         let mut gone = BTreeSet::new();
         let mut held = None;
         for one in &owed {
+            // Read before the ask, which names it as asked: one named
+            // so already may hold the stop from an ask before.
+            let before = if later::asked_before(here.state, name, one) {
+                Landed::Before
+            } else {
+                Landed::No
+            };
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
             let failed = match asked {
@@ -475,7 +485,7 @@ impl Carrier {
                     for each in &owed {
                         self.hold_alone(each.place(), name, answered);
                     }
-                    carried.push(tried(name, one, Some(format!("{SHUT}: {why}"))));
+                    carried.push(tried(name, one, Some(format!("{SHUT}: {why}")), before));
                     break;
                 }
                 Err(Unasked::Unsent(why)) => {
@@ -486,6 +496,7 @@ impl Carrier {
                     took,
                     fell,
                     unsure: unnoted,
+                    landed,
                 }) => {
                     let away = fell
                         .as_ref()
@@ -501,20 +512,20 @@ impl Carrier {
                         self.aside.push(told);
                         continue;
                     }
-                    if took.recorded && failed.is_some() {
+                    if landed {
                         // It holds the stop, and only the note of how
                         // it took it failed: said as given, not as one
-                        // that couldn't be.
-                        carried.push(Carried {
-                            landed: true,
-                            ..tried(name, one, failed)
-                        });
+                        // that couldn't be. A run landed there, which
+                        // ends the longer wait its failing runs set.
+                        let taken = keyed(one.place());
+                        self.slow.retain(|(slowed, _), _| *slowed != taken);
+                        carried.push(tried(name, one, failed, Landed::Now));
                         continue;
                     }
                     failed
                 }
             };
-            carried.push(tried(name, one, failed));
+            carried.push(tried(name, one, failed, before));
         }
         self.slow.retain(|(slowed, _), _| !gone.contains(slowed));
         match held {

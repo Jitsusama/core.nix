@@ -64,3 +64,23 @@ impl Failed {
         self.never_ran
     }
 }
+
+/// What is known of a machine holding Joel's stop on everything
+/// where a give of it failed. Only a give by the press's road says
+/// more than nothing (`every.rs`), and only the journal's line goes
+/// by it (`look.rs`): the press's record names the machine as asked
+/// and not as holding all the while, so Joel's row says its agents
+/// may not have stopped until how it took the stop is noted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Landed {
+    /// Nothing says it holds the stop.
+    No,
+    /// It may, from an ask before this one: the press's record named
+    /// it as asked already, and an ask that can't have landed says
+    /// nothing of the one before it, which may have (`later.rs`).
+    Before,
+    /// It does: it answered that it holds the stop, and only how it
+    /// took it couldn't be noted in the press's record, for want of
+    /// a lock or a write (`UNNOTED` in `later.rs`).
+    Now,
+}

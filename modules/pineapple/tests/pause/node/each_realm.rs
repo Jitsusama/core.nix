@@ -251,12 +251,15 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
             &mut here,
         )));
     }
-    let hourly =
-        format!("<4>couldn't give builder (in work) the stop {ALL}, tried again in an hour");
+    let hourly = format!(
+        "<4>couldn't give builder (in work) the stop {ALL}, which it may hold from an ask \
+         before, tried again in an hour"
+    );
     assert!(
         later.len() == 1 && later[0].starts_with(&hourly),
         "past that hour it is told again, with the wait its failures in that \
-         realm have grown to since: {later:#?}"
+         realm have grown to since, and as a machine that may hold the stop from \
+         an ask before, its first run having failed once it began: {later:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
