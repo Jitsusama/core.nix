@@ -6,19 +6,25 @@ stops machines may stop it. It runs on the machine that made both, in the
 person's login or a unit of theirs, and asks the first `mycelium` on its
 path.
 
-| File           | What it holds                                             |
-| -------------- | --------------------------------------------------------- |
-| `a-machine.sh` | the program: which sessions it asks, in what order, what  |
-|                | it reads back before the next, and where it stops         |
-| `checks.nix`   | the check that runs the program's cases                   |
-| `package.nix`  | the program built as a command, with what it runs         |
+| File            | What it holds                                            |
+| --------------- | -------------------------------------------------------- |
+| `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
+|                 | where it stops; it reads the two parts below from its    |
+|                 | own folder, and ends 69 naming one it can't read         |
+| `judges.sh`     | its part that says which machine is fit and which        |
+|                 | session is asked, from the node's lists                  |
+| `reads-back.sh` | its part that reads one carry back: where the session    |
+|                 | stands, what it says of its carry, its arrival's file    |
+| `checks.nix`    | the check that runs the program's cases                  |
+| `package.nix`   | the program built as a command, with what it runs        |
 
 `../tests/empties-a-machine.sh` holds the program to how a session is
 moved and `../tests/empties-a-machine-asks.sh` to whom it asks and where it
 lands them, both on `../tests/empties-a-machine-kit.sh` with a stand-in
 `mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
-No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
+No machine's configuration takes the command: whoever runs it builds
+`package.nix` or runs `a-machine.sh` from this folder, taken whole.
 
 ## What It Asks, and of Whom
 

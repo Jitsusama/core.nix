@@ -11,15 +11,13 @@
 }:
 let
   command = pkgs.callPackage ./package.nix { };
-  # What each file of cases is handed: the program, the stand-in mycelium
-  # and the kit.
-  held = builtins.concatStringsSep " " (
-    map (file: "${file}") [
-      ./a-machine.sh
-      ../tests/a-node-an-emptying-asks.sh
-      ../tests/empties-a-machine-kit.sh
-    ]
-  );
+  # What each file of cases is handed: the program, in the folder the
+  # command keeps it in with its parts, the stand-in mycelium and the kit.
+  held = builtins.concatStringsSep " " [
+    "${command.kept}/a-machine.sh"
+    "${../tests/a-node-an-emptying-asks.sh}"
+    "${../tests/empties-a-machine-kit.sh}"
+  ];
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
