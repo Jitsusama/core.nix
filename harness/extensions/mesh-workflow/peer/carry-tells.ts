@@ -2,12 +2,15 @@
  * How what a carry says reaches who it is said to: the session, in
  * its own conversation before that is carried, and the peer that
  * ordered the carry, in one message sent in the session's name; and
- * what a carry reads and leaves of the session's background jobs.
+ * what a carry reads and leaves of the session's background jobs, with
+ * which of them its presence says a carry loses nothing of.
  */
 
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { findJobHost } from "../../../lib/jobs/host.ts";
 import { leaveEnds } from "../../../lib/jobs/leaving.ts";
+import { type JobWait, waitsOf } from "../../../lib/jobs/waits.ts";
+import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { OrderedCarryHost } from "../ordered-carry.ts";
 import { type OrderedBy, tellOrderer } from "../tells.ts";
 import type { MeshState } from "./mesh.ts";
@@ -52,6 +55,26 @@ export function carryJobs(
 			return id === undefined ? undefined : leaveEnds(bus, id, ends);
 		},
 	};
+}
+
+/**
+ * Says in `peer`'s presence the jobs its session waits on: `waits`, or
+ * else those its job host holds now. `laidAgain` stays only on a job
+ * among the calls judged waits whole as they were handed off, which
+ * claim no lease (leases/heavy-calls.ts): any other command may hold a
+ * lease by its kind, which refuses a carry whatever its label reads
+ * as. A job is noted before its hand-off is answered, so its waits are
+ * said again once its call is judged.
+ */
+export function waitsInPresence(
+	m: Pick<MeshState, "pi" | "waitingCalls">,
+	peer: Pick<Peer, "session" | "setWaits">,
+	waits?: readonly JobWait[],
+): void {
+	const said =
+		waits ?? (m.pi.events ? waitsOf(m.pi.events, peer.session) : undefined);
+	if (!said) return;
+	peer.setWaits(said);
 }
 
 /** What telling of an ordered carry needs of the session's place on the mesh. */

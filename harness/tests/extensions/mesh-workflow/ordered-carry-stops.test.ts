@@ -224,6 +224,21 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 		]);
 	});
 
+	it("is taken back where the carry went and is then found never to have left", async () => {
+		const one = leaving({
+			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
+		});
+		await one.ordering.order(ORDER);
+		expect(one.did, "a carry that went").not.toContain("take back");
+
+		one.ordering.neverLeft();
+
+		expect(
+			one.did.filter((step) => step === "take back"),
+			"its waits still run here, so no start says they ended",
+		).toHaveLength(1);
+	});
+
 	it("is not asked for where the note of what stops can't be written", async () => {
 		const one = leaving({
 			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],

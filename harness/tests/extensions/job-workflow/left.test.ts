@@ -16,7 +16,8 @@ import {
 	CARRIED_ENTRY,
 	TAKEN_ENTRY,
 } from "../../../extensions/job-workflow/moved.ts";
-import { findJobHost } from "../../../lib/jobs/index.ts";
+import type { CarriedShell } from "../../../lib/internal/shell/carried.ts";
+import { findJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
 import { leaveEnds } from "../../../lib/jobs/leaving.ts";
 import { waitsOf } from "../../../lib/jobs/waits.ts";
 import {
@@ -42,6 +43,9 @@ function entries(session: CutOffSession, type: string): unknown[] {
 		.filter((entry) => entry.type === type)
 		.map((entry) => entry.data);
 }
+
+/** The work a kept command hands on, but for where it is kept. */
+const WORK = { kind: "shell", pid: 4242, startedAt: 1 } as const;
 
 const END = {
 	jobId: "j7",
@@ -111,33 +115,50 @@ describe("a carry to another machine, as the job workflow answers it", () => {
 });
 
 describe("a wait a carry to another machine loses nothing of", () => {
+	/** A carry handing `work` on, as a kept command's does once it runs. */
+	const handing = (work?: CarriedShell) => ({
+		carry: { what: () => work, handed: () => {} },
+	});
+	const KEPT = handing({ ...WORK, keep: "/kept/left", mark: "left" });
+
 	/** What session s1 says of the one job started as `spec`. */
-	async function saidOf(spec: { kind: string; label: string }) {
+	async function saidOf(spec: JobSpec) {
 		const { events, fire } = activate();
 		await fire("session_start", { reason: "startup" });
 		findJobHost(events)?.start(spec);
 		return waitsOf(events, "s1")?.[0];
 	}
 
-	it("is a command whose label reads whole as a wait", async () => {
-		expect(await saidOf({ kind: "shell", label: "sleep 600" })).toMatchObject({
-			label: "sleep 600",
-			laidAgain: true,
-		});
+	it("is a command whose label reads whole as a wait and whose work can be handed on", async () => {
+		expect(
+			await saidOf({ kind: "shell", label: "sleep 600", ...KEPT }),
+		).toMatchObject({ label: "sleep 600", laidAgain: true });
 	});
 
 	it("is no command that does more, none whose label is cut short, and no fleet or round", async () => {
 		for (const spec of [
-			{ kind: "shell", label: "npm test" },
-			{ kind: "shell", label: "sleep 600 ..." },
-			{ kind: "subagent", label: "sleep 600" },
-			{ kind: "review-council", label: "sleep 600" },
+			{ kind: "shell", label: "npm test", ...KEPT },
+			{ kind: "shell", label: "sleep 600 ...", ...KEPT },
+			{ kind: "subagent", label: "sleep 600", ...KEPT },
+			{ kind: "review-council", label: "sleep 600", ...KEPT },
 		]) {
 			const said = await saidOf(spec);
 			expect(said, spec.label).toMatchObject({ label: spec.label });
 			expect(said, `${spec.kind}: ${spec.label}`).not.toHaveProperty(
 				"laidAgain",
 			);
+		}
+	});
+
+	it("is no wait with no work to hand on, which holds a carry until it ends", async () => {
+		const specs: [string, JobSpec][] = [
+			["no carry", { kind: "shell", label: "sleep 600" }],
+			["none yet", { kind: "shell", label: "sleep 600", ...handing() }],
+		];
+		for (const [why, spec] of specs) {
+			const said = await saidOf(spec);
+			expect(said).toMatchObject({ label: "sleep 600" });
+			expect(said, why).not.toHaveProperty("laidAgain");
 		}
 	});
 });
