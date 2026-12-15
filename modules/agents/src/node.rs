@@ -2,8 +2,9 @@
 //! each watch on a thread of its own and handed to the one loop
 //! (sources.rs). Its sessions are followed with how their watch stands,
 //! so what was in reach is stamped as the node hangs up (sources.rs's
-//! `sessions_stand`), and its machines for the mycelium's places alone
-//! (measured.rs).
+//! `sessions_stand`), its carries with theirs too, since Health says
+//! of each list only what its own watch has answered (health.rs), and
+//! its machines for the mycelium's places alone (measured.rs).
 
 use std::path::Path;
 use std::sync::mpsc::Sender;
@@ -28,6 +29,12 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
     sources::follow(node.to_owned(), "talk", Heard::Talks, to.clone());
     sources::follow(node.to_owned(), "team", Heard::Teams, to.clone());
     sources::follow(node.to_owned(), "network", Heard::Networks, to.clone());
-    sources::follow(node.to_owned(), "carry", Heard::Carries, to.clone());
+    sources::follow_standing(
+        node.to_owned(),
+        json!({"kind": "carry"}),
+        Heard::Carries,
+        Heard::CarriesStand,
+        to.clone(),
+    );
     sources::follow(node.to_owned(), "landing", Heard::Landings, to.clone());
 }

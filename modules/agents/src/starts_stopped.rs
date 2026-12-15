@@ -1,7 +1,9 @@
 //! Whether Joel has stopped agents starting sessions, as the realm's node
 //! says (mycelium's node/starts.rs), and the one row that stands under
-//! Health's Starts while he has, so a stop is never silent and is lifted
-//! from where it is said (WCJQSG's ruling on KP0L6A's ask, 2026-11-18).
+//! Health's Starts while he has, so a stop the node says is never silent
+//! and is lifted from where it is said (WCJQSG's ruling on KP0L6A's ask,
+//! 2026-11-18). While the node is away nothing it last said of starts is
+//! said, and its being away is (`said`).
 //! The node answers a `Starts` ask in its own
 //! protocol only to Joel's own login, which this daemon is, since the
 //! newest starts name his folders; it tells no watch of a stop, so the
@@ -22,6 +24,7 @@ use serde_json::{Value, json};
 
 use crate::clock::ms_of;
 use crate::health;
+use crate::inputs::Inputs;
 use crate::ready::{self, Made};
 use crate::realm::Realm;
 use crate::row::Words;
@@ -52,12 +55,12 @@ pub const DRAWER: &str = "drawer:health:starts-stopped";
 /// a stop straight after Starts and under it while starts are stopped:
 /// Starts steps in to the rows under it, so that step lands on the one
 /// thing he can do about what it says. None of it while agents may
-/// start, or before the node has said.
+/// start, before the node has said, or while it is away (`said`).
 #[must_use]
 pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
     let mut made = crate::surveyed::health(realm, rest)?;
     let inputs = realm.inputs;
-    let Some(stood) = inputs.stood.as_ref().filter(|stood| stood.stopped) else {
+    let Some(stood) = said(inputs).filter(|stood| stood.stopped) else {
         return Some(made);
     };
     let parent = ready::key(health::PLACE, "starts");
@@ -75,12 +78,25 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
     Some(made)
 }
 
+/// How the node says starts stand, where that is a reading of now:
+/// none before it has said, and none while its watch of its machines
+/// is away, when a stop last heard is not a stop known and nothing
+/// asked of a silent node would lift one (B3QV1X's ruling, 2026-12-15;
+/// the node away is itself said beside each head). Health's Starts and
+/// the row under it both read this, so the step and the row it lands
+/// on come and go together.
+#[must_use]
+pub fn said(inputs: &Inputs) -> Option<&Stood> {
+    let stood = inputs.stood.as_ref();
+    stood.filter(|_| inputs.measured.away.is_none())
+}
+
 /// The drawer of the row under Health's Starts, at `DRAWER` alone; none
 /// while agents may start.
 #[must_use]
 pub fn drawer(realm: &Realm, rest: &str) -> Option<Value> {
     let inputs = realm.inputs;
-    let stood = inputs.stood.as_ref().filter(|stood| stood.stopped)?;
+    let stood = said(inputs).filter(|stood| stood.stopped)?;
     rest.is_empty().then(|| drawn(stood, &inputs.words))
 }
 
@@ -184,8 +200,9 @@ impl Told {
 
 /// Asks the node how starts stand now and every [`EVERY`] after, telling
 /// each answer that reads otherwise than the last told; why one couldn't
-/// be had is journalled once until it changes, and the row stands as
-/// last heard meanwhile, so a node restarting neither shows nor hides it.
+/// be had is journalled once until it changes, and what was last heard
+/// is held meanwhile, which is said again once the node's watches
+/// answer and not while they are away (`said`).
 pub fn follow(node: PathBuf, told: Arc<Told>) {
     thread::spawn(move || {
         let mut failed = String::new();
