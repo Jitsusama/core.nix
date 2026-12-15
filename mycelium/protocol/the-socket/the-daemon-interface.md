@@ -1376,9 +1376,12 @@ else is `refused` in the words an agent's carry always was, and the
 log says which of those failed. The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
 machine's, before anything is asked. A pair of worker machines carries
-one seat at a time, whichever way round: a second ask is `refused`,
-saying which quest holds the turn and since when, before anything is
-waited for. It gives no machine the quest. Where it shares quests, a
+one session at a time, whichever way round: a second ask is `refused`,
+saying which quest holds the turn, since when, that it is held an
+hour at most and when to ask again, before anything is waited for,
+and the log says that ask: at most one line for each ask refused,
+fewer where the words repeat inside the 256 lines the node keeps. It
+gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any worker machine is asked, since
 what a session wrote of the quest there wouldn't come here; the refusal
@@ -1397,9 +1400,13 @@ nothing again by itself (RETRIES.md). The turn goes at once where
 the machine refuses, answers anything else or was never asked, and
 otherwise once this node sees a session of the quest living on `to`,
 or living on the machine it left after seeing none of the quest there
-but ended ones, an hour at most; a session whose machine is out of
-reach is neither. It is held in memory, so a node started again
-holds none. Where a window here is joined to the seat nothing is
+but ended ones, or living on the machine it would leave and saying in
+its presence (`carry`) that it refused a carry to `to` since another
+time than it said as the turn was taken, which the log says; an hour
+at most. A session whose machine is out of reach is none of these, and
+one whose `carry` says no `since` lets no turn go by what it says.
+The turn is held in memory, so a node started again holds none.
+Where a window here is joined to the session nothing is
 refused: the answer holds `"window": "a window is joined to it"`,
 and the log says the same. The log says each ask made of a worker
 machine for a program and how it ended, naming the unit: a carry and an
