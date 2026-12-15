@@ -156,10 +156,13 @@ shows the address or is opening it, else the one of greatest `touched`;
 where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
-it can't connect to, or that hangs up with no answer, is passed over for
-the next. One that takes the ask
-and says nothing for six seconds is `too-slow`, and no other is tried,
-since the cell may yet come up in that one.
+it can't connect to, one whose socket another process listens on, and
+one that hangs up with no answer are each passed over for the next. One
+that takes the ask and says nothing is `too-slow`, and no other is
+tried, since the cell may yet come up in that one. One that takes no
+connection, or not the ask, in time is `too-slow` as well, with nothing
+shown. The daemon waits six seconds in all, however many windows it
+tries.
 
 What a window answers ends the ask, a refusal as much as a show:
 `no-cell` from the one asked is said back though a window on another
