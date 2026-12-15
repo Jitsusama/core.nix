@@ -321,10 +321,8 @@ fn each_look_for_a_folders_disk_is_named_as_a_lookup_of_what_it_asks() {
     guard.lookup_with(Arc::new(move |path| {
         let mut beaten = beaten.lock().unwrap();
         let said = [1.0e10, 2.0e10].map(|now| beaten.asks(now, By::Heartbeat).1);
-        looked
-            .lock()
-            .unwrap()
-            .push((path.to_owned(), said.concat()));
+        let look = (path.to_owned(), said.concat());
+        looked.lock().unwrap().push(look);
         crate::pool::pool(path)
     }));
     let tick = crate::clock::Tick {
@@ -335,29 +333,32 @@ fn each_look_for_a_folders_disk_is_named_as_a_lookup_of_what_it_asks() {
     };
     guard.watch(&tick);
     let mounted = guard.watched.values().map(|disk| disk.path.clone()).next();
+    let watched = looks.lock().unwrap().len();
     std::fs::remove_dir(&scratch).unwrap();
     std::os::unix::fs::symlink(&scratch, &scratch).unwrap();
     guard.watch(&tick);
     let looks = std::mem::take(&mut *looks.lock().unwrap());
     let warns = crate::WARNING_LEVEL;
     let misnamed = looks.iter().filter(|(asked, said)| {
-        let named = format!(
-            "{warns}disk-guard: {} hasn't answered a lookup for ",
-            asked.display()
-        );
+        let asked = asked.display();
+        let named = format!("{warns}disk-guard: {asked} hasn't answered a lookup for ");
         let unanswered = said.iter().filter(|line| line.contains("hasn't answered"));
         unanswered
             .map(|line| line.starts_with(&named))
             .collect::<Vec<bool>>()
             != [true]
     });
-    let asked = |look: Option<&(PathBuf, Vec<String>)>| look.map(|(asked, _)| asked.clone());
+    let paths: Vec<_> = looks.iter().map(|(asked, _)| asked.clone()).collect();
+    let (first, again) = paths.split_at(watched);
+    let above = |asked: &PathBuf| *asked != scratch && Some(asked) != mounted.as_ref();
+    let found = (misnamed.count(), first.first(), first.iter().any(above));
     assert_eq!(
-        (misnamed.count(), asked(looks.first()), asked(looks.last())),
-        (0, Some(scratch), mounted),
+        (found, again),
+        ((0, Some(&scratch), true), mounted.as_slice()),
         "a look for a folder's disk wasn't named, at the second beat to find the step \
-         out on it, as a lookup of the very path it asked; or the first wasn't of the \
-         folder, or the last of where its disk was mounted: {looks:?}"
+         out on it, as a lookup of the very path it asked; or the first watch's looks \
+         didn't begin at the folder or asked no directory above it but where the disk \
+         is mounted, or the second's weren't of that place alone: {looks:?}"
     );
 }
 

@@ -312,6 +312,77 @@ fn followed_out(
     );
 }
 
+// A look above a disk first watched that fails, said out before
+// it did, is said as failed and of the directory asked, and ends
+// the walk: said as answered, a mount that came back with an
+// error read as one that had answered, and said of the folder,
+// as a folder that had just been looked up.
+#[test]
+fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
+    let name = "held_step::a_look_above_a_disk_first_watched_that_fails_is_said_as_failed";
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, _) = watching(&home);
+    let above = fs::canonicalize(&home.root).unwrap();
+    let beats: Arc<Mutex<Option<Beat>>> = Arc::default();
+    let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let (out, looks, failing) = (Arc::clone(&beats), Arc::clone(&asked), above.clone());
+    guard.lookup_with(Arc::new(move |path| {
+        looks.lock().unwrap().push(path.to_owned());
+        if path != failing {
+            return disk_guard::pool::pool(path);
+        }
+        let beat = out.lock().unwrap().take();
+        if let Some(mut beat) = beat {
+            beat();
+            beat();
+        }
+        Err(std::io::Error::other("stale"))
+    }));
+    *beats.lock().unwrap() = Some(guard.beats());
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let status = home.status();
+    let named = status["filesystems"][0]["path"].as_str().map(PathBuf::from);
+    let asked = asked.lock().unwrap().clone();
+    let past = above
+        .parent()
+        .is_some_and(|past| asked.iter().any(|look| look == past));
+    assert_eq!(
+        (named, past, asked.contains(&above)),
+        (Some(above.join("scratch")), false, true),
+        "a disk whose first directory above failed its lookup wasn't named by its \
+         folder, or the walk asked on past the failure, or never asked it: {asked:?}"
+    );
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    let said = crate::said_in(name, SAYING, name);
+    let said: Vec<_> = said
+        .lines()
+        .filter(|line| line.contains(" lookup "))
+        .collect();
+    let opens = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
+    let of = |line: &str, says: &str| {
+        let (path, _) = line.strip_prefix(&opens)?.split_once(says)?;
+        Some(path.to_owned())
+    };
+    let out = said
+        .first()
+        .and_then(|line| of(line, " hasn't answered a lookup for "));
+    let failed = said
+        .get(1)
+        .and_then(|line| of(line, " failed its lookup after "));
+    assert!(
+        said.len() == 2
+            && out.is_some()
+            && out == failed
+            && out.is_some_and(|path| !path.ends_with("/scratch"))
+            && said[1].ends_with(": stale"),
+        "a directory above a disk first watched, found out by two heartbeats and \
+         then failing, wasn't warned of once as out and once as having failed its \
+         lookup, with why, each naming that directory and not the folder: {said:?}"
+    );
+}
+
 // The step gives up no measure, so where the heartbeat's thread is
 // first to a disk that won't answer the step goes out on it after,
 // and no beat is left to count the disk out: the guard went silent

@@ -2817,10 +2817,12 @@ or launchd, and [`home.nix`][2] the account's.
   whether the disk of a folder that failed its lookup is
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
-  an asking of its own, the last of them on another disk; and
-  which image backs it and where its links lead, one asking
-  of the folder, which no case sees made. A look above that
-  fails is said as failed. So are the looks it makes beside its
+  an asking of its own, up to the first on another disk, the
+  first that fails, or the root; and which image backs it and
+  where its links lead, one asking of the folder, which no
+  case sees made. A look above that fails ends the walk there,
+  and is said as failed where it had been said out. So are
+  the looks it makes beside its
   watch, each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
   its dedupe are judged, the disk an account's collecting pass
@@ -2832,8 +2834,10 @@ or launchd, and [`home.nix`][2] the account's.
   it lies, is held once for the walk, as a lookup of the
   folder of its files (`Running::open_on`): made as a writer
   is frozen, taken as frozen, thawed, or waited on by a pass.
-  Held by nothing still: the disk of each root the hourly
-  marks walk, and the disks a survey looks up as it walks.
+  Held by nothing still, among them: the disk of each root
+  the hourly marks walk, the disks a survey looks up as it
+  walks, and those a walk of builds asks of a gone checkout's
+  surviving folder and of the home.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
