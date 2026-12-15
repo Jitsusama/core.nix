@@ -752,7 +752,12 @@
     { "id": "agents:spend:month", "in": "agents:spend", "name": "Month" },
     { "id": "agents:spend:runs", "in": "agents:spend", "name": "Its Runs" },
     { "id": "agents:spend:turn", "in": "agents:spend", "name": "A Turn" },
-    { "id": "agents:spend:rent", "in": "agents:spend", "name": "Rent" },
+    {
+      "id": "agents:spend:rent",
+      "in": "agents:spend",
+      "name": "Rent",
+      "said": { "short": "some of it has no rate" }
+    },
     { "id": "agents:spend:rent-today", "in": "agents:spend", "name": "Rent Today" },
     { "id": "agents:spend:rent-month", "in": "agents:spend", "name": "Rent This Month" },
     { "id": "agents:spend:rented-since", "in": "agents:spend", "name": "Rented Since" },

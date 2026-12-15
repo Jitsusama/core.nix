@@ -876,7 +876,10 @@
     {
       "id": "agents:spend:rent",
       "in": "agents:spend",
-      "name": "Rent"
+      "name": "Rent",
+      "said": {
+        "short": "some of it has no rate"
+      }
     },
     {
       "id": "agents:spend:rent-today",
