@@ -162,10 +162,13 @@ function run(failures) {
     machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
     // A hold taken back is told as its why and then what wasn't done
     // beside its mark, each said as one text, its spaces no-break
-    // (Becoming.told). Its why is cut first and at a whole word, then
-    // what wasn't done, the mark never, each keeping the space it had;
-    // a refused Let Them Start's longest why ran 89 letters with the
-    // rest, and was cut at no width.
+    // (Becoming.told). What wasn't done gives way first, to the two
+    // words that name the thing, since he pressed it a moment ago; then
+    // the why, which he doesn't know, a word at a time; a why left under
+    // three words goes whole, and only then the thing's name. The mark
+    // is never cut, and each text keeps the space it had. A refused Let
+    // Them Start's longest why ran 89 letters with the rest, and was cut
+    // at no width.
     const refused = Becoming.told({ mark: "x", what: "Starts Stopped not let start",
         why: "the node's answer couldn't be read, so they may start already" },
     { what: "alert", why: "muted" });
@@ -173,11 +176,13 @@ function run(failures) {
     for (const [room, why, what] of [
         [100, "the node's answer couldn't be read, so they may start already",
             "Starts Stopped not let start"],
-        [80, "the node's answer couldn't be read, so they\u2026", "Starts Stopped not let start"],
-        [60, "the node's answer couldn't\u2026", "Starts Stopped not let start"],
-        [40, "the\u2026", "Starts Stopped not let start"],
-        [30, "the\u2026", "Starts Stopped not\u2026"],
-        [3, "the\u2026", "Starts\u2026"]
+        [90, "the node's answer couldn't be read, so they may start already",
+            "Starts Stopped not let\u2026"],
+        [80, "the node's answer couldn't be read, so they may start\u2026", "Starts Stopped\u2026"],
+        [60, "the node's answer couldn't be read, so\u2026", "Starts Stopped\u2026"],
+        [40, "the node's answer\u2026", "Starts Stopped\u2026"],
+        [30, "", "Starts Stopped\u2026"],
+        [3, "", "Starts\u2026"]
     ]) {
         machine(`a refusal's tell in ${room}`, Standing.toldCut(refused, keysWide, room),
             [[nb(why), "", "muted"], ["x", nb(what), "alert", "alert"]]);
@@ -185,6 +190,13 @@ function run(failures) {
     machine("a key after a refusal's tell is never cut",
         Standing.toldCut(refused.concat([["d", "close it"]]), keysWide, 3).slice(2),
         [["d", "close it"]]);
+    // A tell over two entries that is no hold taken back, each with a
+    // name and words of its own, gives way in its order: the first
+    // entry's name and words, then the words of the next.
+    machine("a tell of two entries gives way in its order", Standing.toldCut(
+        [["~/trees/moorings", "is gone", "alert"],
+            ["Moorings Quest Long", "reopened in a window of its own", "text"]], keysWide, 50),
+    [["~/trees/moorings", "is\u2026", "alert"], ["Moorings Quest Long", "reopened\u2026", "text"]]);
     // A tell said with no why still gives way: what was done is its only words.
     const whence = Becoming.told({ mark: "x", what: "words from the line above", why: "" },
         { what: "text", why: "muted" });
