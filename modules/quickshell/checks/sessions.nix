@@ -641,9 +641,20 @@ in
       # ends as the cell's name says a window answered.
       ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
       # An end of each kind, as the journal is told it with reports off,
-      # one a line.
-      ends = builtins.readFile ../tests/go-to-ends-wanted.txt;
-      wrote = lib.splitString "\n" (lib.removeSuffix "\n" ends);
+      # each line whole.
+      moved = "the focus moved since the press";
+      wrote = [
+        "Go To raised the ostiole turned to TURNSHOWN, window 51"
+        "Go To asked nothing more of TURNSHOWN: an ostiole is still being asked to show it"
+        "Go To raised the ostiole already on LATELYSHOWN, window 50"
+        "Go To left the ostiole already on LATELYSHOWN where it is, window 50: ${moved}"
+        "Go To opened an ostiole on NAPMOVED, held here, left where it opened: ${moved}"
+        "Go To left the viewer of SEENREFUSED where it is, window 62: ${moved}"
+        "Go To opened an ostiole on HOSTREFUSED, held here"
+        "Go To raised the ostiole opened on HOSTREFUSED, window 61"
+        "Go To opened an ostiole on AWAYNONE, on elsewhere"
+        "Go To left the ostiole opened on NAPLISTED where it is, window 62: ${moved}"
+      ];
     in
     goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
