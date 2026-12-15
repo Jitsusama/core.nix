@@ -12,24 +12,26 @@ use crate::node::asking_hold::{Asking, said_asking};
 
 /// Holds that `line`, a start's own in the book of the node that
 /// counted it, keeps who asked with the session `01b2` that asked,
-/// and nothing of how a hold stood, of what was said typed or of
-/// who is behind its asker.
+/// and no key beside those of who asked, when, in which words and as
+/// which session: nothing of how a hold stood, of what was said
+/// typed or of who is behind its asker.
 pub(super) fn keeps_which_session_asked_alone(line: &Value) {
     let asked = line
         .get("asked")
+        .and_then(Value::as_object)
         .expect("wanted who asked kept on its line");
     assert_eq!(
         asked.get("asker"),
         Some(&json!("01b2")),
         "wanted the session that asked kept: {line}"
     );
-    for key in ["joined", "unjoined_since", "typed", "behind"] {
-        assert_eq!(
-            asked.get(key),
-            None,
-            "wanted no `{key}` kept of a hold that counts no terminals: {line}"
-        );
-    }
+    let mut keys: Vec<&str> = asked.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        ["asker", "at", "by", "words"],
+        "wanted no key kept beside who asked of a hold that counts no terminals: {line}"
+    );
 }
 
 // An agent reads what a session it started said only where a node
@@ -124,15 +126,13 @@ async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory, logs: &Pat
     );
 }
 
-// Every session on the person's own machine asks its node's own
-// socket, where no hold is named for it by a worker socket: the node
-// proves which session asks by the kernel and pi's records, as it
-// does of a session that ends a hold, and says that one. Held to
-// Linux, as every case that reads a start kept at the node's own
-// socket: off it no such sprout starts.
+/// The line a node keeps of a start it counts for a sprout asked at
+/// its own socket by a process the kernel and pi's records prove is
+/// `01b2`'s, said with what was typed; the node is stopped once the
+/// line is read. With a `joined`, the hold that session sits in says
+/// so many terminals joined it; with none it counts no terminals.
 #[cfg(target_os = "linux")]
-#[tokio::test]
-async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
+async fn kept_at_its_own_socket(joined: Option<u32>) -> Value {
     use super::typed::{at_its_own_socket_given, kept_of, sprout_here};
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
@@ -142,11 +142,28 @@ async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
     node_given.logs.clone_from(&logs);
     let (stop, node) = at_its_own_socket_given(dir.path(), &socket, &store, node_given).await;
     proved_as_its_pis(dir.path(), &socket, &store, &logs).await;
-    stands(dir.path(), 1, None);
+    if let Some(joined) = joined {
+        stands(dir.path(), joined, None);
+    }
     let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
                        "changes": ["harbour#12"]});
-
     let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+    stop.send(())
+        .expect("wanted the node running still, to be stopped");
+    node.await.expect("the node's task").expect("the node ends");
+    line
+}
+
+// Every session on the person's own machine asks its node's own
+// socket, where no hold is named for it by a worker socket: the node
+// proves which session asks by the kernel and pi's records, as it
+// does of a session that ends a hold, and says that one. Held to
+// Linux, as every case that reads a start kept at the node's own
+// socket: off it no such sprout starts.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
+    let line = kept_at_its_own_socket(Some(1)).await;
 
     assert_eq!(
         line["asked"]["asker"], "01b2",
@@ -157,8 +174,21 @@ async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
         json!({"cell": "7WRKR1"}),
         "beside the cell it answers to: {line}"
     );
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A hold whose holder is from before the count says nothing of its
+// terminals, at the node's own socket as at a worker socket. Which
+// session asks is proved there by the kernel and pi's records
+// whatever the hold counts, so the start's own line keeps that
+// session and nothing of how the hold stood or of what was said
+// typed. Held to Linux, as every case that reads a start kept at the
+// node's own socket.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_its_own_socket_keeps_the_asking_session_alone_of_a_hold_nothing_counts() {
+    let line = kept_at_its_own_socket(None).await;
+
+    keeps_which_session_asked_alone(&line);
 }
 
 /// What a node read of a sprout's asking where it proved the session
