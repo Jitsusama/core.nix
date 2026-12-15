@@ -73,11 +73,11 @@ in
   # says is held to the places a machine holding every module has on
   # (modules/quickshell/tests/lenders-on.qml), in Qt's own engine, since the
   # names are that file's to say.
-  each-collection-agents-hears-is-a-place-on =
+  each-place-agents-hears-is-on =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
-    pkgs.runCommandLocal "each-collection-agents-hears-is-a-place-on"
+    pkgs.runCommandLocal "each-place-agents-hears-is-on"
       {
         on = builtins.toJSON { inherit on; };
         passAsFile = [ "on" ];

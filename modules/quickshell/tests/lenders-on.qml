@@ -5,7 +5,7 @@
 // turned on under (Agents.qml's source), so one named otherwise is never
 // heard and the row stands a line, with no other case the wiser: the seam's
 // case stands in for the collection under a name it gives itself. The
-// `each-collection-agents-hears-is-a-place-on` check copies
+// `each-place-agents-hears-is-on` check copies
 // modules/quickshell/launcher/Mycelium.js and tests/lib/Expect.js beside
 // this file, with places-on.json as a machine holding every module is given
 // it, and runs it offscreen.
