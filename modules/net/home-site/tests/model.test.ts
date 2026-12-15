@@ -93,12 +93,33 @@ it("takes a thermostat that didn't answer as not answering, whatever its block l
   assert.ok(is.kind === "thermostat" && !is.answering);
 });
 
+// net's watch hears records in key order, which may put a console before a thermostat or between
+// it and a TV, so the places on the network keep the order told, whatever their kinds.
+it("keeps the places on the network in the order net tells them, whatever their kinds", () => {
+  const hall = RECORDS.filter((each) => each["id"] === HALL);
+  const others = RECORDS.filter((each) => each["id"] !== HALL);
+  assert.equal(hall.length, 1, "the made-up house holds no Hall");
+  const first = house([...CONSOLES, ...RECORDS], AWAY);
+  assert.deepEqual(
+    first.places.map((each) => each.id),
+    [SWITCH, HALL, LIVING, DECK],
+    "a console told first was put after the thermostat and TV",
+  );
+  const between = house([...hall, ...CONSOLES, ...others], AWAY);
+  assert.deepEqual(
+    between.places.map((each) => each.id),
+    [HALL, SWITCH, LIVING, DECK],
+    "a console told between them was put after both",
+  );
+});
+
 it("makes a game console on the network a place by its role, after it those away", () => {
   const read = played();
   assert.deepEqual(
     read.places.map((each) => each.id),
     [HALL, LIVING, SWITCH, DECK],
   );
+  assert.equal(place(SWITCH, read).name, "Switch", "the console on wasn't named by its record");
   assert.deepEqual(place(SWITCH, read).is, {
     kind: "console",
     on: true,
@@ -110,6 +131,7 @@ it("makes a game console on the network a place by its role, after it those away
   // never passes the page, so none is read here either.
   assert.equal(AWAY[0]?.["model"], "Steam Deck", "the made-up record lost what it holds");
   const away = place(DECK, read);
+  assert.equal(away.name, "Steam Deck", "one away was named by something but its name");
   assert.deepEqual(away.is, {
     kind: "console",
     on: false,
@@ -118,9 +140,13 @@ it("makes a game console on the network a place by its role, after it those away
     model: undefined,
   });
   assert.deepEqual(away.addresses, []);
-  assert.ok(
-    read.devices.some((each) => each.id === DECK),
-    "one away isn't told apart",
+  // The made-up record holds hardware addresses, so a house that took them would differ here.
+  const macs = AWAY[0]?.["macs"];
+  assert.ok(Array.isArray(macs) && macs.length > 0, "the made-up record holds no macs");
+  assert.deepEqual(
+    read.devices.find((each) => each.id === DECK),
+    { id: DECK, name: "Steam Deck", addresses: [], macs: [], away: true },
+    "one away isn't told apart by its id and name alone",
   );
 });
 

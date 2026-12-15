@@ -225,6 +225,9 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, 'class="node place console away"');
   holds(html, 'class="drawing pad on"');
   holds(html, 'class="drawing pad away"');
+  // The name is all that tells two consoles apart, on or away.
+  holds(html, '<span class="name"><span translate="no">Switch</span></span>');
+  holds(html, '<span class="name"><span translate="no">Steam Deck</span></span>');
   holds(html, '<span class="says">away</span><span class="when"></span>');
   holds(
     html,
@@ -238,7 +241,7 @@ it("opens a console on to its model, address, who read it and way, one away to i
   holds(on, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
   holds(on, '<dt>Address</dt><dd><code class="code" translate="no">10.0.0.47</code></dd>');
   holds(on, "<dt>Read</dt><dd>from eero</dd>");
-  holds(on, 'data-way="n"');
+  holds(on, '<a href="../network/#device=switch" data-way="n">');
   assert.ok(!on.includes('class="node control"'), "a console offered a control");
   // A place away handed a model and an address, which the house never gives one, to show the
   // drawing's own rule leaves them out.
