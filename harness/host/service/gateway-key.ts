@@ -91,6 +91,11 @@ export interface GatewayKeyOptions {
 	 * a host is told none until it restarts.
 	 */
 	toldNow?: () => ToldCommand;
+	/**
+	 * Told each time the gateway's refusal lets a command told late
+	 * go, so the host's journal can say the config is read again.
+	 */
+	refusedLate?: () => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -131,6 +136,7 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		},
 		options.toldNow,
 		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
+		options.refusedLate,
 	);
 	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
@@ -250,14 +256,18 @@ export const NO_TOKEN_COMMAND =
  * that prints a key, and until then fails, saying why and what mends
  * it. What a command prints is no key until the gateway takes it, so
  * the host asks again once the gateway refuses what a command told
- * late printed: one named wrongly is mended in the config alone,
- * whether it failed or printed something else. A command told as the
- * host started is the host's until it restarts, refused or not.
+ * late printed, telling `refusedLate` as it lets the command go: one
+ * named wrongly is mended in the config alone, whether it failed or
+ * printed something else. A refusal that lands while a kept command
+ * runs lets it go all the same, since the key refused was that
+ * command's too. A command told as the host started is the host's
+ * until it restarts, refused or not.
  */
 function resolverOf(
 	started: ToldCommand,
 	toldNow: (() => ToldCommand) | undefined,
 	withinMs: number,
+	refusedLate: (() => void) | undefined,
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
 	const toldAtStart = started.command?.[0] !== undefined;
@@ -266,29 +276,39 @@ function resolverOf(
 	// hasn't refused.
 	let kept = toldAtStart || toldNow === undefined;
 	const refused = () => {
-		if (!toldAtStart && toldNow !== undefined) kept = false;
+		if (toldAtStart || toldNow === undefined || !kept) return;
+		kept = false;
+		refusedLate?.();
 	};
 	const resolve = async () => {
-		if (!kept && toldNow) told = toldNow();
+		// Whether this resolve asks the config: only such a one keeps
+		// the command it ran, so a refusal that lands while a kept
+		// command runs isn't written over as that run ends.
+		const asking = !kept;
+		if (asking && toldNow) told = toldNow();
 		const [program, ...words] = told.command ?? [];
 		if (program === undefined) {
-			const mend = kept
-				? "restart the host"
-				: "the host reads it at its next request";
+			const mend = asking
+				? "the host reads it at its next request"
+				: "restart the host";
 			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
 			throw new Error(`${UNRESOLVED}: ${why}`);
 		}
-		const key = await printedBy(program, words, withinMs, !kept);
-		kept = true;
+		const key = await printedBy(program, words, withinMs, asking);
+		if (asking) kept = true;
 		return key;
 	};
 	return { resolve, refused };
 }
 
 /**
- * The key `program` prints, run with `words` by no shell. `readAgain`
- * says the config is read again at the next resolve, for the words
- * of a program that isn't found.
+ * The key `program` prints, run with `words` by no shell. A key is
+ * one word of plain characters, so what holds a blank, a second line
+ * or a character no plain line has ({@link NOT_PLAIN}) is no key: a
+ * request would carry it in a header its sender refuses before the
+ * gateway is asked, and no refusal would let the command go.
+ * `readAgain` says the config is read again at the next resolve, for
+ * the words of a program that isn't found.
  */
 function printedBy(
 	program: string,
@@ -303,14 +323,13 @@ function printedBy(
 			{ timeout: withinMs, encoding: "utf8" },
 			(error, stdout, stderr) => {
 				const key = stdout.trim();
-				if (error || !key) {
-					const why = whyNoKey(
-						[program, ...words],
-						stderr,
-						error,
+				const more = /\s/u.test(key) || NOT_PLAIN.test(key);
+				if (error || !key || more) {
+					const why = whyNoKey([program, ...words], stderr, error, {
 						withinMs,
 						readAgain,
-					);
+						more,
+					});
 					reject(new Error(`${UNRESOLVED}: ${why}`));
 					return;
 				}
@@ -370,15 +389,21 @@ function lastSaid(
  * setting that names it, never its other words, which a request's
  * failure would carry to where a model reads them. `readAgain` says
  * the config is read again at the next resolve, so a program's name
- * mended there needs no restart.
+ * mended there needs no restart. `more` says it ended well and
+ * printed more than a key is: a blank, a second line or a character
+ * no plain line has.
  */
 function whyNoKey(
 	command: readonly string[],
 	stderr: string,
 	error: ExecFileException | null,
-	withinMs: number,
-	readAgain: boolean,
+	how: {
+		readonly withinMs: number;
+		readonly readAgain: boolean;
+		readonly more: boolean;
+	},
 ): string {
+	const { withinMs, readAgain, more } = how;
 	const named = `the launcher's command (${command[0]}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
 		const mend = readAgain
@@ -393,16 +418,18 @@ function whyNoKey(
 	const ranLong = error?.killed === true;
 	if (typeof said === "string" && !ranLong)
 		return `the launcher's command said: ${said}`;
-	const how = ranLong
+	const ended = ranLong
 		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
-			: "printed no key";
+			: more
+				? "printed more than a key, which is one word of plain characters,"
+				: "printed no key";
 	const why =
 		said === undefined
 			? "and said nothing of why"
 			: said === null
 				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
 				: `saying last: ${said}`;
-	return `${named} ${how} ${why}; run it by hand as the host's user to see`;
+	return `${named} ${ended} ${why}; run it by hand as the host's user to see`;
 }
