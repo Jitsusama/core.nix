@@ -32,6 +32,7 @@ use std::time::Instant;
 use terminal_kit::layout::cut;
 
 use super::NAMED;
+use super::buffers::ESC;
 use crate::cells::{self, Cell};
 use crate::door;
 use crate::window::{By, Window};
@@ -65,10 +66,7 @@ impl<Out: Write> Window<Out> {
         let late = asked.at.elapsed() > door::PATIENCE;
         let wont = |code, words| Err(door::Refusal { code, words });
         let came = match cell {
-            _ if late => wont(
-                door::Code::TooLate,
-                "its window heard too late to answer".to_owned(),
-            ),
+            _ if late => wont(door::Code::TooLate, door::TOO_LATE.to_owned()),
             Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,
@@ -137,7 +135,7 @@ impl<Out: Write> Window<Out> {
             let words = format!("{cant} {address}; ask another window or open one");
             return Err(door::Refusal { code, words });
         }
-        self.modes.stand(&[&opening, ASKED, self.esc()]);
+        self.modes.stand(&[&opening, ASKED, ESC]);
         Ok(door::Came::Opening)
     }
 

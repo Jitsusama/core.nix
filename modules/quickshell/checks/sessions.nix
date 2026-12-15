@@ -688,6 +688,15 @@ in
     goToCaseHeard "a-start-with-no-window-says-how-it-ends" ../tests/sessions-start-says-its-end.qml ""
       (wroteIn ../tests/sessions-start-ends.txt);
 
+  # A session begun with no window whose hold ends before its pi says it
+  # runs is said ended, at the launcher's foot where a press of his began
+  # it, and let go, so it may be begun again at once
+  # (modules/quickshell/tests/sessions-begun-ends-unseen.qml), with niri,
+  # the node and the one address stood in.
+  a-session-begun-that-ends-unseen-says-so =
+    goToCaseHeard "a-session-begun-that-ends-unseen-says-so" ../tests/sessions-begun-ends-unseen.qml ""
+      (wroteIn ../tests/sessions-begun-ends.txt);
+
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
   # niri and the decider stood in.

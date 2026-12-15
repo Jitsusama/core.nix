@@ -143,6 +143,44 @@ fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
 }
 
 #[test]
+fn a_failed_command_is_coded_by_how_it_failed_and_says_why() {
+    let coded = [
+        (Exit::Refused, "refused"),
+        (Exit::Usage, "bad-ask"),
+        (Exit::BadInput, "bad-ask"),
+        (Exit::NotFound, "no-device"),
+        (Exit::Unavailable, "unavailable"),
+        (Exit::TryAgain, "try-again"),
+        (Exit::Failed, "failed"),
+        (Exit::Bug, "failed"),
+        (Exit::Config, "failed"),
+        (Exit::Interrupted, "failed"),
+        (Exit::Done, "failed"),
+    ];
+    assert!(
+        Exit::ALL
+            .iter()
+            .all(|exit| coded.iter().any(|(each, _)| each == exit)),
+        "an exit code has no row in the table"
+    );
+    for (exit, code) in coded {
+        assert_eq!(
+            why(&Failure::new(exit, "the TV didn't take it")),
+            (code, "the TV didn't take it".to_owned()),
+            "{exit:?} wasn't coded {code}"
+        );
+    }
+    assert_eq!(
+        why(&Failure::new(Exit::Unavailable, "the TV isn't answering").because("it's in standby")),
+        (
+            "unavailable",
+            "the TV isn't answering: it's in standby".to_owned()
+        ),
+        "a failure's why wasn't said after what failed"
+    );
+}
+
+#[test]
 fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_is_sent() {
     let served = serving(Some(&golden()));
     let acting = Acting::default();

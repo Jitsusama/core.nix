@@ -398,8 +398,8 @@ fn open(
     let wait = coming::Wait::telling(asked.waits, asked.cell.as_deref(), journalled);
     let waiting_on = wait.clone();
     let knock = move |asked| {
-        if let Some(asked) = waiting_on.hears(asked) {
-            drop(knocks.send(Told::Outside(door::Outside::Show(asked))));
+        if let Some(asked) = waiting_on.takes(asked) {
+            drop(knocks.send(Told::Outside(asked)));
         }
     };
     // And how its window stands is said to each program that asks,
@@ -410,6 +410,7 @@ fn open(
     let served = Served::open(runtime.as_deref(), terminal);
     let served = served.begun_on(asked.cell.as_deref());
     shows.serves(served.taking(knock.clone()));
+    let knock = move |show| knock(door::Outside::Show(show));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();
@@ -423,7 +424,8 @@ fn open(
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
-    let held = coming::held(waits, watched, told, waiting, pause, gone)?;
+    let journalled = journal::waited::told(asked.cell.clone());
+    let held = coming::held(waits, watched, told, waiting, pause, gone, journalled)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));

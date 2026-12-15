@@ -260,7 +260,9 @@ impl<Out: Write> Window<Out> {
     /// Whether a key or a paste is nobody's. While a cell is being
     /// opened each is but Escape: what's typed ahead of the node's
     /// answer was meant for neither the cell being left nor one not
-    /// yet read, so it reaches neither, and asks nothing new.
+    /// yet read, so it reaches neither, and asks nothing new. And
+    /// Escape is where it leaves a turn from a session that ended,
+    /// which is all it does there.
     /// Otherwise it's the key that gave a cell the keys or asked for
     /// one, still held, or what's typed on from before the answer.
     /// And each is nobody's that is typed at a cell he didn't name
@@ -294,7 +296,7 @@ impl<Out: Write> Window<Out> {
         match event {
             Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
                 self.modes.called_off();
-                return false;
+                return self.leaves_the_turn();
             }
             Event::Key(_) | Event::Paste(_) => self.modes.waited(event, at),
             _ => return false,
@@ -629,7 +631,7 @@ impl<Out: Write> Window<Out> {
     fn ask_to_open(&mut self, cell: Cell, by: By) {
         // The one key that's heard while it opens is said beside it.
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        self.modes.stand(&[&opening, self.esc()]);
+        self.modes.stand(&[&opening, buffers::ESC]);
         self.by = by;
         self.opening = Some(cell.address.clone());
         self.rejoins.lets_go();

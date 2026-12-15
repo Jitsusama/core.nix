@@ -443,13 +443,17 @@ impl Told {
     /// Whether `one` is the note kept in mind no longer while the
     /// hour's lines of its failing are all told, as of its telling:
     /// its next failure then goes untold whatever its words, until
-    /// the oldest of them is an hour old. The lines are those of the
-    /// gift it is said as over under ([`Told::noted`]), and a
-    /// failure under another is told afresh and lets the count go,
-    /// so the line names the gift its lines are counted as, and
-    /// that failure as what ends them sooner ([`Told::ending`]).
+    /// the oldest of them is an hour old. The lines are those
+    /// counted as the gift it is said as over under, and lines
+    /// counted as another's are none of its to say spent: a write
+    /// under another gift that goes untold leaves those standing
+    /// ([`Told::noted`]). A failure under another is told afresh and
+    /// lets the count go, so the line names the gift its lines are
+    /// counted as, and that failure as what ends them sooner
+    /// ([`Told::ending`]).
     fn spent(&self, one: &Carried) -> bool {
-        let lines = |telling: &Telling| telling.said.len() >= TELLS_AN_HOUR;
+        let lines =
+            |telling: &Telling| telling.gift == one.gift && telling.said.len() >= TELLS_AN_HOUR;
         over(one) && self.last.get(&told_under(one)).is_some_and(lines)
     }
 
@@ -459,18 +463,21 @@ impl Told {
     /// otherwise be that it is kept in mind no longer while it took
     /// no write again, untold. It names the gift the lines are
     /// counted as, since the note failing as another's is told, and
-    /// says that such a failure ends them: the count is one gift's,
-    /// and is let go as the note is told of under another, so its
-    /// failing as the first again is told from then.
+    /// says that such a failure ends them, naming the two it may
+    /// fail as, so that another's doesn't read as another stop's:
+    /// the count is one gift's, and is let go as the note is told
+    /// of under another, so its failing as the first again is told
+    /// from then. The line is a warning, as every line that says an
+    /// hour's lines spent is ([`spent_said`]).
     fn ending(&self, one: &Carried, line: String) -> String {
         if self.spent(one) {
-            let whose = match one.gift {
-                Gift::Stop => "the stop's",
-                Gift::Resume => "the resume's",
-                Gift::Removal => "the end's",
+            let (whose, others) = match one.gift {
+                Gift::Stop => ("the stop's", "the resume's or the end's"),
+                Gift::Resume => ("the resume's", "the stop's or the end's"),
+                Gift::Removal => ("the end's", "the stop's or the resume's"),
             };
             let spent = spent_said(&line, &format!("the note taking no write as {whose}"));
-            format!("{spent} or the note takes no write as another's")
+            format!("{spent} or the note takes no write as {others}")
         } else {
             line
         }

@@ -111,6 +111,11 @@ an area, each a module of that `tests` that shares its helpers:
   a ledger that names none; any other record set to wait is said
   once; and a share or a carry of one that waits is refused with the
   finding to tell.
+- `scratch_named.rs`: the archive of a quest's scratch that a carry's
+  done file names beside it. A worker the carry goes to is sent it
+  whatever its size, and no other worker is; a name said as a path
+  names no file; and a done file that says its scratch in another
+  shape still names its trees' bundles.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where

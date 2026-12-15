@@ -420,7 +420,7 @@ fn the_one_line_keeps_the_two_rations_apart_and_the_looks_line_reads_whole() {
         said[3],
         [
             rationed(UNLOOKED, 4),
-            format!("<4>{}, {fails}", spent(LOOKED, "looks passed over")),
+            format!("{}, {fails}", spent(LOOKED, "looks passed over")),
         ],
         "the fourth spell's end says the lines of looks passed over are spent, and \
          that the failure's line is held back by a ration of its own"

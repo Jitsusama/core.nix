@@ -628,6 +628,30 @@ def a_cell_a_later_log_beside_it_carries_on_laid_a_septum(realm: Realm) -> None:
     assert (how[session(1)], how[session(3)] != "septum") == ("septum", True), how
 
 
+def a_machine_that_minds_work_is_asked_again_as_tolerating_it(realm: Realm) -> None:
+    # One being emptied takes only work that tolerates what it minds, by each key.
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    (far.home / "minds").write_text("stepping\nleaving-soon\n")
+    # The gatherer only reads there: refused once, it asks again saying it tolerates
+    # both, and says so in every ask of that machine after, each made once.
+    assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
+    assert realm.asked_of("far-one") == ["lists", "lists", "about", "reads"]
+    assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+    # One that minds more than its refusal names a flag for stays out of reach, asked
+    # twice and no more, and the end of the node's words is said: the cause.
+    (far.home / "minds").write_text("stepping\nNEVER LIFTED\n")
+    (realm.root / "ran").unlink()
+    out = realm.gather()["far-one"]
+    cause = "being emptied: ask again with --tolerate NEVER LIFTED"
+    assert (out.reached, str(out.why).endswith(cause), len(str(out.why))) == (
+        False,
+        True,
+        SAID_AT_MOST,
+    ), out
+    assert realm.asked_of("far-one") == ["lists", "lists"], realm.asked_of("far-one")
+
+
 def a_machine_out_of_reach_costs_no_other_its_lines(realm: Realm) -> None:
     realm.machine("far-gone", reached=False)
     realm.machine("far-one").log(1, written=LONG_QUIET)
@@ -803,9 +827,10 @@ def an_answer_past_what_one_may_hold_is_left_unread(realm: Realm) -> None:
     (far.home / "lists.dies").unlink()
     # What it chose of a failed run's last words is said with nothing a terminal acts on,
     # and however much it complained before them fills no file here.
-    last = "\x1b[31mred\x07 " + "x" * 500
+    # Of a long last line its end is said, where the node says the cause.
+    last = "x" * 500 + " \x1b[31mred\x07"
     (far.home / "complaint").write_text("it goes on\n" * (4 * SMALL // 11) + last + "\n")
-    words = "?[31mred? " + "x" * (SAID_AT_MOST - len("?[31mred? "))
+    words = "x" * (SAID_AT_MOST - len(" ?[31mred?")) + " ?[31mred?"
     assert limited(realm, SMALL, resource.RLIMIT_FSIZE).why == words
     said = realm.run().stdout
     assert said == f"unreached  far-one  {words}\n", said
@@ -1661,6 +1686,7 @@ def main() -> None:
         another_machines_word_of_a_move_is_judged_each_pass,
         no_log_crosses_and_what_a_pass_took_is_said,
         a_cell_a_later_log_beside_it_carries_on_laid_a_septum,
+        a_machine_that_minds_work_is_asked_again_as_tolerating_it,
         a_machine_out_of_reach_costs_no_other_its_lines,
         a_pass_reads_only_so_many_and_the_next_the_rest,
         what_is_asked_about_many_sessions_goes_a_few_at_a_time,

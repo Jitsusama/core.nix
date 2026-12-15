@@ -643,9 +643,9 @@ impl<'a> Page<'_, 'a> {
     /// while the screen is shared, and a day spend-watch didn't read is
     /// unread. Of a day it read, a cell it says nothing of is unread
     /// too, where a network's sum over such cells is none: its book of
-    /// spans holds only sessions that spent in the last seven days, on
-    /// the machines whose logs it is brought, so nothing in it tells a
-    /// cell that spent none from one it never read.
+    /// spans holds only sessions that spent, this month or in the last
+    /// seven days, on the machines whose logs it is brought, so nothing
+    /// in it tells a cell that spent none from one it never read.
     fn spend(&self) -> Vec<Value> {
         const PART: &str = "spend";
         let words = self.words();

@@ -2771,8 +2771,9 @@ or launchd, and [`home.nix`][2] the account's.
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
   reaching neither its status nor a beat of a pass between
-  them, are named as a run, with how many of the beats found
-  it so, over how long, and what the step is out on then,
+  them, are named as a run, with how many of its last beats
+  found it so, the least the step's thread has gone reaching
+  neither, and what the step is out on then,
   though the beat before found another: a step whose folders
   took seconds each to look up
   reached its status at none of them, with no line of any.
@@ -2781,10 +2782,23 @@ or launchd, and [`home.nix`][2] the account's.
   as at its end, and a beat of a pass as its pacer begins one;
   the status's stamp isn't the measure, since a step with no
   news stamps none for half a minute. A step that fails before
-  it reaches its status counts nothing. A run is named at the
-  second beat to find the step out, and after at twice as many
-  as a line was last said at. An asking named only so, gone by
-  the beat after,
+  it reaches its status counts nothing. A run is named by the
+  first beat, from the second to find the step out, that finds
+  an asking the beat before didn't; and after a line is said
+  of it, from two such beats on, then four after a warning,
+  each gap twice the last, and two again after a plain line.
+  The line counts the beats from the first to find the step
+  out since the run's last line, and is a warning where more
+  than half of them found it out, and plain otherwise: a guard
+  at work in a long survey reaches no status either, and two
+  of its beats that each met an asking are no guard held.
+  Weighed over the whole run, or with the quiet beats after a
+  line counted, or at a gap a plain line had doubled, the
+  crawl behind such a survey was said plainly for as long as
+  the survey had lasted. A crawl whose beats find the step out
+  one at a time, two or more that find it in between each, is
+  said plainly however long it lasts. An
+  asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as
   any. A named run's end is said by the beat that finds the
@@ -2798,14 +2812,23 @@ or launchd, and [`home.nix`][2] the account's.
   found the step out had to run on, once in all. With either
   reached between them, the
   guard is at work, and two beats that each met an asking are
-  no run. Other looks
-  the step's thread makes are held by nothing, among them:
+  no run. The other looks a step makes as it notes its disks
+  are held as out too, each said as a lookup of what it asks:
   whether the disk of a folder that failed its lookup is
-  mounted where it was, where a disk first watched is mounted
-  and which image backs it, the store's disk asked again for
+  mounted where it was, asked of that place; where a disk
+  first watched is mounted, each directory above its folder
+  an asking of its own, the last of them on another disk; and
+  which image backs it and where its links lead, one asking
+  of the folder, which no case sees made. A look above that
+  fails is said as failed. Other looks the step's thread
+  makes are held by nothing: the store's disk asked again for
   its garbage, the disk of each path the machine's guard says
-  it collects on, and the disks of a pass's own folder and of
-  the guard's state as its pacer is made.
+  it collects on, the disk of a path a user's guard asks a
+  pass on, the disk of each path asked before its survey, the
+  disk of each root the hourly marks walk, a survey's own
+  looks of the folders it sizes, the disks of a pass's own
+  folder and of the guard's state as its pacer is made, and
+  the disk of each file a writer has open.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
@@ -3657,6 +3680,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
 | `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
 | `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
+| `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
 | `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |

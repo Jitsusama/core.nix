@@ -142,6 +142,7 @@ impl Served {
             let Some(said) = found.and_then(|device| device.thermostat.as_mut()) else {
                 return false;
             };
+            // A round stamps as it begins and an act after its read-back, so a tie is before.
             let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
             if kept {
                 *said = figures(reading, said.answering);
@@ -167,10 +168,12 @@ impl Served {
             return;
         };
         match mend {
-            Mend::Thermostat(reading) => {
+            // A pairing forgotten since the act found it isn't put back.
+            Mend::Thermostat(reading) if device.thermostat.is_some() => {
                 device.thermostat = Some(figures(&reading, true));
                 held.set.insert(id.to_owned(), *reading);
             }
+            Mend::Thermostat(_) => return,
             Mend::Television(television) => device.television = Some(television),
         }
         if let Some(house) = network {

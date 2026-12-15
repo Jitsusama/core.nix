@@ -8,6 +8,10 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 
+/// What looks up the pool a path lies on: the machine's own call
+/// (`pool`), or what a case hands a guard in its place.
+pub type Lookup = std::sync::Arc<dyn Fn(&Path) -> io::Result<u64> + Send + Sync>;
+
 /// On Linux a Btrfs pool counts once, whatever subvolumes it holds.
 #[cfg(target_os = "linux")]
 pub fn pool(path: &Path) -> io::Result<u64> {

@@ -1756,6 +1756,19 @@ Provider {
             hue: "machine"
         });
     }
+    // The place that lists the cells drawing on the budget named `name`,
+    // and the walk to it, under Cells as every lens of them stands, its
+    // row saying `label` until the place's head is read.
+    function budgetLens(name) {
+        return `lens/budget/${Mycelium.part(name)}`;
+    }
+    function budgetCellsWalk(name, label) {
+        return places.pageWalk("cells", budgetLens(name), {
+            key: `lens:budget:${name}`,
+            name: label || name,
+            glyph: Words.glyph("agents:cells")
+        });
+    }
     function networkCellsWalk(name) {
         const walk = places.networkWalk(name);
         if (walk.length === 0)
@@ -4188,7 +4201,11 @@ Provider {
             glyph: spent.glyph,
             hue: spent.hue
         }, spent.verbs), {
-            ask: "which?"
+            ask: "which?",
+            // It says it is Budgets as AI Spend's own row does, so the
+            // doors watch each budget's cells inside it here too
+            // (Doors.qml's budgetSteps).
+            doorBudget: spent.doorBudget
         });
     }
 

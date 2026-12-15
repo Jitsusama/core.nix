@@ -12,7 +12,10 @@
 //! and how fast is for the program that reads the file. A look
 //! chooses only among the sessions that run and those parked this
 //! boot, as a carry judges a park ([`apart`]); any other its node
-//! lists there is named as one that stays, since no carry takes it.
+//! lists there is named as one that stays, since no carry takes it,
+//! and as `ended` where its record reads so ([`ended`]): a row that
+//! doesn't say `ended` is a session the machine holds, or one the
+//! node can't tell that of.
 //! So a look that names none says its node lists no session there,
 //! and nothing of a log a session the node no longer lists left on
 //! the machine.
@@ -200,10 +203,36 @@ fn said(
                     "joined": cell.session.joined, "on_screen": cell.on_screen,
                     "orchestrates": cell.orchestrates,
                 }),
-                Err(why) => json!({"session": id, "address": who, "stays": why}),
+                Err(why) => {
+                    let mut row = json!({"session": id, "address": who, "stays": why});
+                    if ended(cell, unpaced) {
+                        row["ended"] = json!(true);
+                    }
+                    row
+                }
             }
         })
         .collect()
+}
+
+/// Whether `cell`'s session has ended, so that its machine holds it
+/// no more: its record reads ended and no holder keeps it parked
+/// this boot. One a carry has on its way by `unpaced` is not said
+/// ended until that lands, and one out of reach is not, since
+/// whether it runs can't be told. A carry `unpaced` doesn't hold,
+/// as one not this node's own, is not seen, so a session it is
+/// taking may be said ended while it crosses.
+fn ended(cell: &Cell, unpaced: &History) -> bool {
+    cell.session.state == State::Ended && !cell.asleep && on_way(cell, unpaced).is_none()
+}
+
+/// The carry of `cell`'s session that `unpaced` has on its way, where
+/// it has one. A carry is kept by the id the session's presence says,
+/// where it says one, which its record's need not be.
+fn on_way<'a>(cell: &Cell, unpaced: &'a History) -> Option<&'a Moved> {
+    let own = session_id(&cell.session);
+    let going = |going: &&Moved| going.session == cell.session.id || own == Some(&*going.session);
+    unpaced.on_way.iter().find(going)
 }
 
 /// When the person last wrote in `cell`'s session, as its presence
@@ -271,11 +300,7 @@ fn goes_to(
         ..cell.clone()
     };
     let who = &cell.session.address;
-    // A carry is kept by the id the session's presence says, where it
-    // says one, which its record's need not be.
-    let own = session_id(&cell.session);
-    let going = |going: &&Moved| going.session == cell.session.id || own == Some(&*going.session);
-    if let Some(going) = unpaced.on_way.iter().find(going) {
+    if let Some(going) = on_way(cell, unpaced) {
         return Err(format!(
             "{who}'s carry to {} at {} hasn't landed yet",
             going.to, going.at
