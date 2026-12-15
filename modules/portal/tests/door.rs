@@ -366,18 +366,26 @@ fn a_portal_whose_own_process_carries_a_session_s_name_says_so_once_as_it_starts
 // To on a cell whose window was still coming opened a second one.
 #[test]
 fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_it() {
+    let (_portal, _node, _home, runtime) = waiting_for_the_gate();
+    // Its door is there before its cell is.
+    let door = door_of_one_that_waits(&runtime);
+    // Its node holds no cell yet and none comes while it is asked,
+    // so what its callers are told is the wait's own answer.
+    told_at_once(&runtime, &door);
+}
+
+/// A portal begun to wait for the gate, against a node standing in
+/// that holds no cell, in a home of the test's own: the portal,
+/// its node, that home and its runtime folder.
+fn waiting_for_the_gate() -> (Joined, support::StandIn, Folder, PathBuf) {
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let node = start(json!([]), session);
     let home = Folder::new();
     let runtime = home.0.join("run");
     std::fs::create_dir(&runtime).expect("a runtime folder");
-    let _portal = begun(&home, &node.socket, &["--wait"]);
-    // Its door is there before its cell is.
-    let door = door_of_one_that_waits(&runtime);
-    // Its node holds no cell yet and none comes while it is asked,
-    // so what its callers are told is the wait's own answer.
-    told_at_once(&runtime, &door);
+    let portal = begun(&home, &node.socket, &["--wait"]);
+    (portal, node, home, runtime)
 }
 
 /// How long an idle host may take to ask a waiting portal's door
