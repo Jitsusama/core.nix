@@ -2,13 +2,14 @@
 # folder's; its opening comment says what each kind of check proves. The
 # ostioles daemon's tests and the portal's that name it run it too.
 {
+  compilesForMacos,
   onLinux,
   passesClippy,
   pkgs,
   ...
 }:
-# It reads Linux's /proc and a process's descriptor, and builds only
-# there.
+# It reads Linux's /proc and a process's descriptor, and its cases run
+# only there.
 onLinux {
   # Its tests run as it builds, over a folder of processes standing in
   # for the kernel's: what carries none of a session's names and was
@@ -26,6 +27,13 @@ onLinux {
   who-asked-tells-his-press-from-a-sessions-command = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in who-asked, its tests included.
   who-asked-passes-clippy = passesClippy "who-asked-passes-clippy" (
+    pkgs.callPackage ./package.nix { }
+  );
+  # A window is built for a Mac too and names this crate, and there no
+  # process is read and every show is refused: code only macOS compiles,
+  # while no check runs on a Mac, so clippy reads the crate as macOS
+  # would.
+  who-asked-compiles-for-macos = compilesForMacos "who-asked-compiles-for-macos" (
     pkgs.callPackage ./package.nix { }
   );
 }
