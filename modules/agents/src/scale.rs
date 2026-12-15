@@ -17,6 +17,10 @@ use crate::lens::{REST_MOST, SHOWN_MOST};
 use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
 
+/// How many cells Joel's own mycelium held as a search was bounded
+/// (2026-12-15).
+const HOME: usize = 161;
+
 /// The sizes every case is held at.
 const SIZES: [usize; 2] = [1_000, 5_000];
 
@@ -273,9 +277,13 @@ fn a_lens_folds_at_twelve_and_its_fold_lists_fifty() {
     }
 }
 
+/// Fifty rows is the most a search makes, whatever it finds, at home's
+/// size as at thousands: at 161 cells those fifty cost 3.2 ms, about 48
+/// µs a row, where one making of today's rows costs 6 to 8 and the top
+/// and Cells together 3.9 (a release build, 2026-12-15).
 #[test]
 fn a_search_lists_fifty_however_many_it_finds() {
-    for size in SIZES {
+    for size in [HOME, SIZES[0], SIZES[1]] {
         let (inputs, now) = held(size);
         let desk = Desk::default();
         let asked = json!({"ask": "search", "place": "cells", "words": "shoal"});
@@ -306,15 +314,15 @@ fn a_search_lists_fifty_however_many_it_finds() {
 }
 
 /// A search asked on the daemon's socket at five thousand cells costs
-/// a small share of one making of today's rows, which is why the loop
-/// answers it first (watching.rs's `weighed`, whose own case holds
-/// that order): about 30 ms against 440 to 570 in a release build
-/// (2026-12-14), a seventeenth. Held as the quickest of three asks
-/// against half of one making timed in the same case, so the bound
-/// means the same however the case is built, and a busy builder that
-/// slows an ask, or each of them several times over, fails nothing;
-/// only all three left unanswered do. It holds what a search costs
-/// and not when it is answered: its loop owes no making.
+/// a small share of one making of today's rows, which is why it is
+/// answered beside the loop and never by it (watching.rs's `holding`,
+/// whose own case holds that it waits for no making): about 40 ms
+/// against 465 in a release build (2026-12-15), an eleventh.
+/// Held as the quickest of three asks against half of one making timed
+/// in the same case, so the bound means the same however the case is
+/// built, and a busy builder that slows an ask, or each of them
+/// several times over, fails nothing. It holds what a search costs and
+/// not when it is answered: its loop owes no making.
 #[test]
 fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows() {
     let (measured, making) = std::sync::mpsc::channel();
@@ -335,12 +343,6 @@ fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows()
         println!(
             "a search for {words:?} of 5000 cells on the socket in {took:?}; a making {making:?}"
         );
-        // One a builder left past the two seconds a search waits is
-        // answered as unanswered, and passed over: the quickest that
-        // answered is what is held, and each answered finds a cell.
-        if answer["error"]["code"] == "unanswered" {
-            continue;
-        }
         assert!(
             answer["found"].as_u64().is_some_and(|found| found > 0),
             "{words:?} finds a cell: {answer}"
@@ -349,8 +351,8 @@ fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows()
     }
     assert!(
         quickest < making / 2,
-        "the quickest search answered took {quickest:?}, or all three went unanswered, \
-         where one making of the rows takes {making:?}"
+        "the quickest search answered took {quickest:?}, where one making of the rows \
+         takes {making:?}"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
