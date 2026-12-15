@@ -221,7 +221,7 @@ fn set_to(said: &mut Television, to: &str) {
 /// Serves `television` as `change` leaves its figures as served when the
 /// act ends, not as the act found them: a round served while it ran
 /// keeps what it read.
-fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television) + '_) {
+fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television)) {
     served.mended(&television.id, Mend::Television(Box::new(change)));
 }
 
