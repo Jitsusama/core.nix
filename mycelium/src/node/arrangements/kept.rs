@@ -686,6 +686,47 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_a_later_one_replaces_is_not_counted_as_one_that_doesnt_read() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
+        let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
+        let kept = holding(dir.path(), &[earlier, later.clone()]);
+        assert_eq!(all(&kept), [later], "the later isn't the one kept");
+        let logged = crate::lines::said_holding("read as no arrangement");
+        assert!(
+            logged.is_empty(),
+            "two that read were said as unread: {logged:?}"
+        );
+    }
+
+    #[test]
+    fn where_a_file_lists_more_than_1024_one_of_them_is_ended_all_the_same() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-01T00:00:00Z");
+        let now = at("2026-12-14T15:00:00Z");
+        let said: Vec<Arrangement> = (0..=MOST)
+            .map(|nth| arranged(&format!("harbour/{nth}"), State::Stands, first))
+            .collect();
+        let kept = holding(dir.path(), &said);
+        let ended = kept.arranged_here(arranged("harbour/0", State::Ended, now), now);
+        assert!(
+            ended.is_ok(),
+            "an ending of one kept is refused for the count: {ended:?}"
+        );
+        let new = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
+        assert!(new.is_ok(), "one ended gave up no place: {new:?}");
+        assert_eq!(
+            kept.arranged_here(arranged(OARS, State::Stands, now), now),
+            Err(
+                "1025 are kept and none of them is ended; end one this node keeps, then ask \
+                 again"
+                    .to_owned()
+            ),
+            "one more than the file listed is kept"
+        );
+    }
+
+    #[test]
     fn a_watch_is_told_as_an_arrangement_is_kept() {
         let dir = tempfile::tempdir().expect("a folder");
         let now = at("2026-12-14T15:00:01Z");
