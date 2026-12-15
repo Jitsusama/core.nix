@@ -922,8 +922,9 @@ Singleton {
                 destroy();
             }
             function settle() {
-                if (printed !== null && ended !== null)
-                    tell(printed, ended);
+                const both = HeldListing.settled(printed, ended);
+                if (both !== null)
+                    tell(both.printed, both.ended);
             }
 
             running: true
@@ -5285,8 +5286,8 @@ Singleton {
     // One whose hold no listing ever named is said by nothing: were it
     // taken as ended its mark would go, and should its hold stand where
     // this listing doesn't reach, his next press would begin a second
-    // pi on its log. A listing that failed or had no answer tells
-    // nothing of any (HeldListing.unlisted). One begun, or begun again,
+    // pi on its log. A listing that failed, had no answer or couldn't
+    // be run tells nothing of any (HeldListing.whole). One begun, or begun again,
     // since the listing was asked is left to the next. Looked for no
     // more, unsaid: one that runs by now; one begun longer ago than a
     // begin is taken as begun, whose pi may hang in a hold that stands,
@@ -5297,7 +5298,7 @@ Singleton {
         if (Object.keys(asked).length === 0)
             return;
         root.nodeAsked(SessionStarts.holdsAsked(realm), (listed, ended) => {
-            const told = HeldListing.unlisted(listed, ended) === "";
+            const told = HeldListing.whole(listed, ended);
             const now = Date.now();
             const ids = Object.keys(asked).filter(id => root.begunIn[id] === asked[id]);
             const over = ids.filter(id => root.foundRunning(id)
