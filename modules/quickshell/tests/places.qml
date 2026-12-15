@@ -2085,7 +2085,8 @@ QtObject {
         const asNone = ", so a sound is made as with none on";
         expect("a calls program that didn't say is said, with why, and one that said is not",
             [0, 1, 69, 2, -1, null, undefined].map(ended => WantRaisings.callUntold(ended)),
-            ["", "", `${untold}it ended 69${asNone}`, `${untold}it ended 2${asNone}`,
+            ["", "", `${untold}it ended with status 69${asNone}`,
+                `${untold}it ended with status 2${asNone}`,
                 `${untold}a signal ended it${asNone}`, `${untold}it couldn't be run${asNone}`,
                 `${untold}it gave no answer in time${asNone}`]);
         expect("a sound held by a call says so, the bell's and an answer's",

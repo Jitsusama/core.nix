@@ -103,11 +103,11 @@ heard "the want bell held while a call is on" 1 \
   "sessions: held the want bell for LIVE01 (question), since a call is on"
 heard "a sound held by a call, the one above and no other" 1 ", since a call is on"
 # A calls program that didn't say is said with why, once each, and the
-# bell rings behind each line: one that ended 69, one that couldn't be
+# bell rings behind each line: one that ended with status 69, one that couldn't be
 # run, and one that gave no answer by the second look of its patience.
 untold="sessions: the calls program didn't say whether a call is on, since "
 heard "a calls program that couldn't tell" 1 \
-  "${untold}it ended 69, so a sound is made as with none on"
+  "${untold}it ended with status 69, so a sound is made as with none on"
 heard "a calls program that couldn't be run" 1 \
   "${untold}it couldn't be run, so a sound is made as with none on"
 heard "a calls program that never answered" 1 \
