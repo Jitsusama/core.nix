@@ -262,6 +262,9 @@ function lands(way, plan, strides) {
         walks(way, way.x, y);
     } else if (plan.how === "drops") {
         const hard = y - way.y > LEAPS_UP * at.tall;
+        // She gathers before she hops down: a walk that ended in a fall read as the ground
+        // gone from under her (Joel, 2026-12-15: "jumping on to any surface makes sense").
+        Ways.holds(way, "crouches", MarginCat.CROUCHES);
         falls(way, { x: way.x, y });
         Ways.holds(way, "lands", MarginCat.LANDS * (hard ? LANDS_HARD : 1));
     } else {
