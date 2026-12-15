@@ -1128,6 +1128,19 @@ too that its daemon still listens, which the agents' doesn't, so a
 spend-watch that stops is read as now for up to eleven minutes. A file
 with no allowance declared reads well, saying "none".
 
+Spend-watch's collection bears no stamp of its pass, so what says it
+is today's is the heartbeat of the status written beside it
+(`status.json`, `heartbeat`, seconds since the epoch, written each half
+minute while a pass worked within eleven). Where a status is there and
+doesn't read, or its heartbeat is over two minutes old or over five
+ahead of the daemon's clock, the watch has stopped and the collection
+is as one not written: every place says of AI Spend and of rent what
+it says of no collection, and says them again as the heartbeat runs
+again. It is judged at each wake of the daemon, a minute apart at
+most. A collection with no status beside it at all is read as before:
+a running watch writes both, and a case that lays one by hand lays no
+status.
+
 Spec and Asked For are read from the counts cadence's own headlines
 say as data, never from their words: `out` on `head:spec`, how many of
 his readings are out of spec, and `off` on `head:asked`, how many of

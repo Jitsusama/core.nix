@@ -122,6 +122,9 @@ pub struct Paths {
     pub spend: PathBuf,
     /// Spend-watch's budgets, beside its collection.
     pub budgets: PathBuf,
+    /// Spend-watch's status, beside its collection, whose heartbeat
+    /// says the watch that wrote the collection still runs.
+    pub status: PathBuf,
     /// The harness's list of orchestrators.
     pub orchestrators: PathBuf,
     /// The harness's list of sessions to reopen.
@@ -225,6 +228,7 @@ impl Paths {
         vec![
             self.spend.clone(),
             self.budgets.clone(),
+            self.status.clone(),
             self.orchestrators.clone(),
             self.restore.clone(),
             self.arrangement.clone(),
@@ -374,6 +378,9 @@ impl Inputs {
             }
             moved |= heard;
         }
+        // A watch that stopped says nothing as it does: its heartbeat
+        // going silent is found by the clock at each wake.
+        moved |= self.spend_watch.show(&mut self.spend, ms);
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
         if moved {
@@ -493,13 +500,7 @@ impl Inputs {
             // A file landing as it was held moves no row: the daemon's own
             // write of a places file is heard back so, and any writer may
             // write its file whole whether or not it reads otherwise.
-            Heard::Files(landed) => {
-                let mut moved = false;
-                for path in landed {
-                    moved |= self.read(&path, paths);
-                }
-                return moved;
-            }
+            Heard::Files(landed) => return self.read_all(&landed, paths),
             Heard::Sharing(sharing) => self.sharing = sharing,
             Heard::PutOff => {
                 self.kept.put_off = self.restore.as_ref().map_or(String::new(), |said| {
@@ -693,11 +694,31 @@ impl Inputs {
         }
     }
 
+    /// Reads each file that `landed` again, saying whether a row may
+    /// have moved by it. Spend-watch's collection is shown as its two
+    /// files stand once all are read, so one written with its status in
+    /// the same pass is judged by that status.
+    fn read_all(&mut self, landed: &[PathBuf], paths: &Paths) -> bool {
+        let mut moved = false;
+        for path in landed {
+            moved |= self.read(path, paths);
+        }
+        let now = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+        moved | self.spend_watch.show(&mut self.spend, now)
+    }
+
     /// Reads the file at `path` again, saying whether what's held of it,
     /// or the line that says it was left unread, reads otherwise now.
+    /// Spend-watch's collection and status are only held here: whether
+    /// the collection is shown turns on the status's heartbeat and the
+    /// clock (`Watch::show`).
     fn read(&mut self, path: &Path, paths: &Paths) -> bool {
         if path == paths.spend {
-            took(&mut self.spend, file::read(path))
+            self.spend_watch.collected(file::read(path));
+            false
+        } else if path == paths.status {
+            self.spend_watch.beat(file::read(path), path.exists());
+            false
         } else if path == paths.budgets {
             took(&mut self.budgets, file::read(path))
         } else if path == paths.orchestrators {
@@ -792,6 +813,7 @@ pub(crate) mod tests {
         Paths {
             spend: folder.join("collection.json"),
             budgets: folder.join("budgets.json"),
+            status: folder.join("status.json"),
             orchestrators: folder.join("orchestrators.json"),
             restore: folder.join("restore.json"),
             kept: folder.join("agents").join("reopen.json"),
@@ -816,6 +838,15 @@ pub(crate) mod tests {
         fs::write(&paths.spend, r#"{"agentsToday": "$4"}"#).expect("the collection");
         fs::write(&paths.budgets, r#"{"sessions": {}}"#).expect("the budgets");
         let mut inputs = Inputs::default();
+        let stale = json!({"heartbeat": clock::now_ms() / 1000 - 121});
+        fs::write(&paths.status, stale.to_string()).expect("the status");
+        inputs.hear(Heard::Files(paths.all()), &paths);
+        assert_eq!(
+            inputs.spend, None,
+            "a collection beside a heartbeat gone silent is what a stopped watch left"
+        );
+        let beat = json!({"heartbeat": clock::now_ms() / 1000});
+        fs::write(&paths.status, beat.to_string()).expect("the status");
         inputs.hear(
             Heard::Sessions(json!({"records": [{"key": "session:a"}]})),
             &paths,

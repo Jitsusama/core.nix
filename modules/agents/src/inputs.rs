@@ -206,8 +206,13 @@ pub struct Inputs {
     pub to_dos: Held,
     /// The windows daemon's `window` records.
     pub windows: Held,
-    /// Spend-watch's collection, or none before it's written.
+    /// Spend-watch's collection, or none before it's written and while
+    /// its watch isn't known to run (`spend_watch`).
     pub spend: Option<Value>,
+    /// The collection and spend-watch's status as each file was last
+    /// read, which `spend` is shown from only while the status's
+    /// heartbeat is current.
+    pub spend_watch: crate::spend_beat::Watch,
     /// Spend-watch's budgets, or none before they're written.
     pub budgets: Option<Value>,
     /// The harness's orchestrators file, or none.
