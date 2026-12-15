@@ -18,7 +18,7 @@ import { type OwnChange, ownChanges } from "./own-landed.ts";
 export const MOST_OPEN_NAMED = 8;
 
 /** Whether a change may still be open: read as open, or never read. */
-function mayBeOpen(change: OwnChange): boolean {
+export function mayBeOpen(change: OwnChange): boolean {
 	return change.stands === undefined || change.stands.state === "open";
 }
 

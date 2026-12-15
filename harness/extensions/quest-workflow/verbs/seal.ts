@@ -15,6 +15,7 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
+import { primaryPlanDriftIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
 	type JournalChange,
@@ -32,10 +33,7 @@ import {
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
-import {
-	checkboxProgress,
-	type QuestSession,
-} from "../../../lib/quest/index.ts";
+import type { QuestSession } from "../../../lib/quest/index.ts";
 import { count, verb } from "../../../lib/ui/count.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import {
@@ -82,28 +80,7 @@ import {
 export function primaryPlanDrift(
 	state: QuestState,
 ): { planId: string; done: number; total: number } | undefined {
-	if (!state.questDir) return undefined;
-	let readme: string;
-	try {
-		readme = readFileSync(join(state.questDir, "README.md"), "utf8");
-	} catch {
-		return undefined;
-	}
-	const parsed = parseQuestFrontMatter(readme);
-	const planId = parsed?.frontMatter.primaryPlanId;
-	if (!planId) return undefined;
-	let planText: string;
-	try {
-		planText = readFileSync(
-			join(state.questDir, "plans", `${planId}.md`),
-			"utf8",
-		);
-	} catch {
-		return undefined;
-	}
-	const { done, total } = checkboxProgress(planText);
-	if (total === 0 || done >= total) return undefined;
-	return { planId, done, total };
+	return state.questDir ? primaryPlanDriftIn(state.questDir) : undefined;
 }
 
 /** Read the loaded quest's sessions list off disk. */
