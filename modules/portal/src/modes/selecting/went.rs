@@ -8,24 +8,33 @@
 //! cell a second after the line said the text can't be changed).
 //!
 //! So what he hasn't seen go is kept by itself from the moment it
-//! went ([`Went`]), and no key of his ends that but one that
-//! begins a selection: only a frame drawn since, taken by his
-//! terminal and left to stand a moment. While it stands, each key
-//! that does one thing over a selection and with none types to
-//! the cell or puts into it is spent, named on the line beside
-//! why, as `o once more`: `o`, `O`, Return and Insert, `g` then
-//! `i` or `I`, `p`, `P` and Ctrl+V. `i` and `a` wait for the object they would
-//! have taken, and the key after either is spent with it as an
-//! object's is where nothing is selected (`object`). `I` and
-//! `A` type over a selection too, so they type. A key spent is
-//! the key that asked (`still_held`): held down, its repeats are
-//! nobody's for as long as it is held.
+//! went ([`Went`]), and no key of his ends that but `v` or `V`,
+//! which begins one he then sees: only a frame drawn since, taken
+//! by his terminal and left to stand a moment. `g v` asks for
+//! the last one again and ends it only where the window says
+//! that one stands (`stands_again`), and it is forgotten as
+//! another cell is shown (`keep`), whose screen it never was.
+//! While it stands, each key that does one thing over a
+//! selection and with none types to the cell or puts into it is
+//! spent, named on the line beside why, as `o once more`: `o`,
+//! `O`, `i`, `a`, Return and Insert, `g` then `i` or `I`, `p`,
+//! `P` and Ctrl+V. None waits for a second key: the one after a
+//! spent `i` is a key of its own. `I` and `A` type over a
+//! selection too, so they type. A key spent is the key that
+//! asked (`still_held`): held down, its repeats are nobody's for
+//! as long as it is held. Ctrl+V is the one chord among them,
+//! and the key that asked is kept by its letter alone, so the
+//! chord is kept here: it is spent again as a repeat of itself,
+//! or heard as soon after it was last spent as a held key
+//! repeats, and a plain `v` after it is his. A terminal that
+//! names no repeat says the first of a held key later than
+//! that, so there the chord held past the half second puts.
 
 use std::time::{Duration, Instant};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-use super::super::{Modes, Pressed, Span, named, parts};
+use super::super::{Modes, Pressed, REPEATS, Span, named, parts};
 
 /// What the line says of a selection the screen ended.
 const CHANGED: &str = "the screen changed under what was selected";
@@ -41,11 +50,10 @@ fn once_more(key: &str) -> Vec<String> {
     vec![format!("{key} once more")]
 }
 
-/// How far a selection the screen ended is from his having seen
-/// it go.
+/// How far a frame that draws a selection gone is from him.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::modes) enum Went {
-    /// No frame has been drawn since.
+enum Frame {
+    /// None has been drawn since it went.
     Undrawn,
     /// One has, which his terminal hasn't taken yet.
     Drawn,
@@ -53,11 +61,34 @@ pub(in crate::modes) enum Went {
     Shown(Instant),
 }
 
+/// A selection the screen ended, as far as he has seen it go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::modes) struct Went {
+    /// How far a frame that draws it gone is from him.
+    frame: Frame,
+    /// When the chord was last spent for it, while no other key
+    /// has been pressed since.
+    chord: Option<Instant>,
+}
+
 impl Went {
-    /// Whether he can have seen it go by `now`.
-    fn seen(self, now: Instant) -> bool {
-        matches!(self, Self::Shown(at) if now.saturating_duration_since(at) > UNSEEN)
+    /// Whether he can have seen it go by `now`, as far as `key`
+    /// says: not while `key` is the chord spent for it and held
+    /// still, which is a repeat of it, or the chord heard inside
+    /// [`REPEATS`] of when it was last spent, as a terminal that
+    /// names no repeat says each after a held key's first.
+    fn seen(self, key: &KeyEvent, now: Instant) -> bool {
+        let since = |then: Instant| now.saturating_duration_since(then);
+        let again = |last| key.kind == KeyEventKind::Repeat || since(last) <= REPEATS;
+        let held = is_the_chord(key) && self.chord.is_some_and(again);
+        !held && matches!(self.frame, Frame::Shown(at) if since(at) > UNSEEN)
     }
+}
+
+/// Whether a key is Ctrl+V, which puts what he copied: the one
+/// chord among the keys spent.
+fn is_the_chord(key: &KeyEvent) -> bool {
+    key.code == KeyCode::Char('v') && key.modifiers == KeyModifiers::CONTROL
 }
 
 /// Whether a key, after the `first` of a pair where one waits,
@@ -69,7 +100,7 @@ fn is_a_selection_s(first: Option<char>, key: &KeyEvent) -> bool {
         (None, KeyCode::Char('o' | 'O' | 'i' | 'a' | 'p' | 'P') | KeyCode::Enter)
         | (Some('g'), KeyCode::Char('i' | 'I')) => plain,
         (None, KeyCode::Insert) => key.modifiers.is_empty(),
-        (None, KeyCode::Char('v')) => key.modifiers == KeyModifiers::CONTROL,
+        (None, _) => is_the_chord(key),
         _ => false,
     }
 }
@@ -82,8 +113,25 @@ impl Modes {
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
             self.note = Some(parts(&[CHANGED]));
-            self.went = Some(Went::Undrawn);
+            let (frame, chord) = (Frame::Undrawn, None);
+            self.went = Some(Went { frame, chord });
         }
+    }
+
+    /// Hears that a selection stands again by no key that begins
+    /// one, as the window makes the last again for `g v`: none
+    /// that went is believed to stand, and the word of why one
+    /// went goes with it.
+    pub(in crate::modes) fn stands_again(&mut self) {
+        if self.went.take().is_some() && self.note == Some(parts(&[CHANGED])) {
+            self.note = None;
+        }
+    }
+
+    /// How far the frame that draws what went gone is from him,
+    /// where one went.
+    fn frame_of_what_went(&mut self) -> Option<&mut Frame> {
+        self.went.as_mut().map(|went| &mut went.frame)
     }
 
     /// Hears that a frame was drawn with the note as it stands now:
@@ -95,8 +143,8 @@ impl Modes {
         if !self.read.as_ref().is_some_and(same) {
             self.read = self.note.clone().map(|note| (note, now));
         }
-        if self.went == Some(Went::Undrawn) {
-            self.went = Some(Went::Drawn);
+        if let Some(frame @ Frame::Undrawn) = self.frame_of_what_went() {
+            *frame = Frame::Drawn;
         }
     }
 
@@ -104,8 +152,8 @@ impl Modes {
     /// a selection that frame drew as gone is before him from
     /// then. One that went after the frame was drawn isn't in it.
     pub fn took(&mut self, now: Instant) {
-        if self.went == Some(Went::Drawn) {
-            self.went = Some(Went::Shown(now));
+        if let Some(frame @ Frame::Drawn) = self.frame_of_what_went() {
+            *frame = Frame::Shown(now);
         }
     }
 
@@ -115,33 +163,32 @@ impl Modes {
     /// but the word of why the selection went while that is
     /// unseen. A key spent types and puts nothing, and a count
     /// typed before it is spent with it: the line names it beside
-    /// why, as the journal then does, and `i` or `a` waits as the
-    /// object's first key.
+    /// why, as the journal then does. The chord spent is kept
+    /// with what went until another key is pressed, and any other
+    /// key spent as the key that asked.
     pub(in crate::modes) fn spent_on_what_went(&mut self, key: &KeyEvent, now: Instant) -> bool {
         let first = self.pair.map(|(first, _)| first);
-        let begins = matches!(first, None | Some('g')) && Span::begun_by(key).is_some();
-        let unseen = !begins && self.went.is_some_and(|went| !went.seen(now));
-        let why = if unseen {
-            parts(&[CHANGED])
-        } else {
-            self.went = None;
-            vec![]
-        };
-        if !(unseen && is_a_selection_s(first, key)) {
+        // `v` or `V` alone begins one, which he then sees stand.
+        let begins = first.is_none() && Span::begun_by(key).is_some();
+        let unseen = !begins && self.went.is_some_and(|went| !went.seen(key, now));
+        let spent = unseen && is_a_selection_s(first, key);
+        let chord = (spent && is_the_chord(key)).then_some(now);
+        let went = self.went.filter(|_| !begins);
+        self.went = went.map(|went| Went { chord, ..went });
+        let why = if unseen { parts(&[CHANGED]) } else { vec![] };
+        if !spent {
             self.note = Some(why).filter(|why| !why.is_empty());
             return false;
         }
         (self.pair, self.counts, self.count) = (None, false, None);
-        let said = match (first, key.code) {
-            (None, KeyCode::Char(way @ ('i' | 'a'))) => {
-                self.waits_on(way, None, now);
-                vec![]
-            }
-            (Some(first), _) => once_more(&format!("{first} {}", named(key))),
-            (None, _) => once_more(&named(key)),
+        let said = match first {
+            Some(first) => once_more(&format!("{first} {}", named(key))),
+            None => once_more(&named(key)),
         };
         self.note = Some([said, why].concat());
-        self.asked = Some((key.code, now, Pressed::Once));
+        if chord.is_none() {
+            self.asked = Some((key.code, now, Pressed::Once));
+        }
         true
     }
 }
@@ -230,7 +277,8 @@ mod tests {
             (key(KeyCode::Char('v'), CONTROL), "Ctrl+v once more"),
         ] {
             let (mut modes, took) = shown();
-            let soon = took + Duration::from_millis(400);
+            // Pressed anew later than a held key repeats.
+            let soon = took + Duration::from_millis(300);
             assert_eq!(modes.take(&put, quiet, soon), [], "{said} was put");
             assert_eq!(noted(&modes), [said, WHY], "what {said} says");
             let seen = took + Duration::from_millis(501);
@@ -354,9 +402,9 @@ mod tests {
     /// Ctrl+V spent is a chord, no plain `v`: a `v` pressed at
     /// once after it begins a selection, as it was pressed to.
     /// Held, its repeats put nothing however long it is held,
-    /// nor does the chord heard again inside half a second,
-    /// which is how a terminal that names no repeat says one;
-    /// pressed anew past that, it puts.
+    /// nor does the chord heard again as soon as a held key
+    /// repeats, which is how a terminal that names no repeat
+    /// says one; pressed anew later than that, it puts.
     #[test]
     fn a_chord_spent_is_no_plain_key_and_held_puts_nothing() {
         let quiet = TermMode::empty();
@@ -384,10 +432,10 @@ mod tests {
         let did = heard(&mut modes, &repeat, long);
         assert_eq!(did, Some(vec![]), "held, it put");
         assert_eq!(noted(&modes), said, "what the chord held says");
-        let again = long + Duration::from_millis(500);
+        let again = long + Duration::from_millis(150);
         let did = heard(&mut modes, &pressed, again);
         assert_eq!(did, Some(vec![]), "heard again as a press, it put");
-        let anew = again + Duration::from_millis(501);
+        let anew = again + Duration::from_millis(151);
         let did = heard(&mut modes, &pressed, anew);
         assert_eq!(did, Some(vec![Does::Puts(1)]), "pressed anew, seen");
     }
