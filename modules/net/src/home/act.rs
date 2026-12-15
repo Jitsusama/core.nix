@@ -168,8 +168,8 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             to,
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            if powered(television, to)? {
-                mended(served, television, |said| set_to(said, to));
+            if let Some(heard) = powered(television, to)? {
+                mended(served, television, |said| set_to(said, to, heard));
             }
             Ok(())
         }
@@ -210,12 +210,14 @@ fn held_house(served: &Served) -> Result<Network, Refusal> {
         .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))
 }
 
-/// A TV's figures once its power was set to `to` and it answered the act,
-/// so it's said to answer, as the launcher drew its row: one woken from a
-/// standby it doesn't answer in, left not answering, would serve no power.
-fn set_to(said: &mut Television, to: &str) {
+/// A TV's figures once its power was set to `to`. One `heard` taking it
+/// is said to answer, as the launcher drew its row: one woken from a
+/// standby it doesn't answer in, left not answering, would serve no
+/// power. One not heard, sent a wake with no address to hear it at,
+/// keeps what the round said, so its row claims no answer nobody heard.
+fn set_to(said: &mut Television, to: &str, heard: bool) {
     said.power = Some(if to == "on" { "on" } else { "standby" }.to_owned());
-    said.answering = true;
+    said.answering |= heard;
 }
 
 /// Serves `television` as `change` leaves its figures as served when the
@@ -256,9 +258,9 @@ fn found<'a>(
 
 /// Sets the TV's power to `to` by the line `home devices NAME power` runs,
 /// which asks the TV now before its power key, which turns it either way,
-/// is pressed. Whether anything was sent. A word no row offers is refused
-/// before anything runs.
-fn powered(television: &Device, to: &str) -> Result<bool, Refusal> {
+/// is pressed. Where anything was sent, whether the TV was heard taking
+/// it. A word no row offers is refused before anything runs.
+fn powered(television: &Device, to: &str) -> Result<Option<bool>, Refusal> {
     if !POWER.contains(&to) {
         return Err((
             "bad-ask",
@@ -267,7 +269,7 @@ fn powered(television: &Device, to: &str) -> Result<bool, Refusal> {
     }
     match power_line(television, to) {
         Some(words) => sent(&ran_answering(&words)?),
-        None => Ok(false),
+        None => Ok(None),
     }
 }
 
@@ -283,12 +285,17 @@ fn power_line<'a>(television: &'a Device, to: &'a str) -> Option<[&'a str; 4]> {
     (!(left && to == "standby")).then_some(["devices", &television.id, "power", to])
 }
 
-/// Whether the power line's `net.powered/1` says it sent the TV anything.
-fn sent(answer: &str) -> Result<bool, Refusal> {
+/// What the power line's `net.powered/1` says: where it sent the TV
+/// anything, whether the TV was heard taking it; none where nothing was
+/// sent.
+fn sent(answer: &str) -> Result<Option<bool>, Refusal> {
     serde_json::from_str::<Value>(answer)
         .ok()
         .filter(|said| said["schema"] == "net.powered/1")
-        .and_then(|said| said["sent"].as_bool())
+        .and_then(|said| {
+            let (sent, heard) = (said["sent"].as_bool()?, said["heard"].as_bool()?);
+            Some(sent.then_some(heard))
+        })
         .ok_or_else(|| {
             (
                 "failed",

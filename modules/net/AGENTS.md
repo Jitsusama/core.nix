@@ -480,7 +480,8 @@ another device's don't wait on them. A TV's power set runs `home devices
 ID power`, which asks the TV now and presses its power key only while it
 says it's on, since the key turns it either way; a standby the act before
 left runs nothing, since a TV going dark can still say it's on for a
-moment. A TV that a power set sent anything to is said to answer. What a done act
+moment. A TV that a power set was heard by is said to answer; one sent a
+wake with no address to hear it at keeps what the round said. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
@@ -556,7 +557,9 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
 act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
-`net.powered/1` (`device`, `power`, `sent`) under `--json`. Power sets
+`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
+was heard taking it, which a wake to a TV with no address can't be)
+under `--json`. Power sets
 where the power key only toggles: on is a wake, and standby presses the
 key only while the TV's page says now that it's on, never by what the
 record last said, which is up to a minute old; a TV not saying it's on
