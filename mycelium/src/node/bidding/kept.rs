@@ -14,8 +14,6 @@
 //! took back would stand again.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -23,6 +21,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use tokio::sync::watch;
 
+use super::super::own_file;
 use crate::daemon;
 use crate::record::bidding::Bidding;
 
@@ -37,6 +36,12 @@ pub const MOST: usize = 4096;
 
 /// How a refusal names the file a node keeps its biddings in.
 const OWN_FILE: &str = "this node's file of biddings";
+
+/// How the log names what that file holds.
+const WORDS: own_file::Words = own_file::Words {
+    one: "bidding",
+    ask: "bid",
+};
 
 /// The change and the person a bidding is kept by.
 type Key = (String, String);
@@ -67,18 +72,8 @@ impl Biddings {
     /// bid is then refused. An entry that reads as no bidding is left
     /// out by itself, the log saying how many were.
     pub fn at(file: PathBuf) -> Self {
-        let (held, keeps) = match fs::read(&file) {
-            Ok(bytes) => read(&file, &bytes),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (BTreeMap::new(), true),
-            Err(error) => {
-                said!(
-                    "{} can't be read ({error}); no bidding is held from it, and it is left \
-                     as it is, so no bid is kept until it is put right and the node starts again",
-                    file.display()
-                );
-                (BTreeMap::new(), false)
-            }
-        };
+        let (said, keeps) = own_file::read(&file, &WORDS);
+        let held = read(&file, said);
         Self {
             file,
             keeps,
@@ -125,7 +120,8 @@ impl Biddings {
         if !next.contains_key(&key) {
             return Err(format!("{MOST} stand, each bid later than this one"));
         }
-        if let Err(error) = written(&self.file, &next) {
+        let list: Vec<&Bidding> = next.values().collect();
+        if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
             said!(
                 "{} can't be written ({error}); a bid is refused, and what stood there stands",
                 self.file.display()
@@ -186,13 +182,8 @@ fn bound(held: &mut BTreeMap<Key, Bidding>, now: Timestamp) {
     }
 }
 
-/// What `bytes`, read from `file`, say was bid, and whether `file` may
-/// be written.
-fn read(file: &Path, bytes: &[u8]) -> (BTreeMap<Key, Bidding>, bool) {
-    let said: Vec<Value> = match serde_json::from_slice(bytes) {
-        Ok(said) => said,
-        Err(error) => return (BTreeMap::new(), set_aside(file, &error.to_string())),
-    };
+/// What `said`, the entries `file` lists, say was bid.
+fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Bidding> {
     let entries = said.len();
     let mut held = BTreeMap::new();
     for bid in said
@@ -212,82 +203,13 @@ fn read(file: &Path, bytes: &[u8]) -> (BTreeMap<Key, Bidding>, bool) {
             entries - held.len()
         );
     }
-    (held, true)
-}
-
-/// Moves `file`, which is no list for `why`, aside beside it as
-/// `<file>.bad.<millis>`, saying so, since the next bidding would write
-/// over it. Says whether it moved, and so whether `file` may be written.
-fn set_aside(file: &Path, why: &str) -> bool {
-    let mut aside = file.as_os_str().to_owned();
-    aside.push(format!(".bad.{}", Timestamp::now().as_millisecond()));
-    let aside = PathBuf::from(aside);
-    let moved = if aside.exists() {
-        Err(io::Error::other(
-            "a file set aside this millisecond holds its name",
-        ))
-    } else {
-        fs::rename(file, &aside)
-    };
-    match moved {
-        Ok(()) => {
-            said!(
-                "{} can't be read ({why}); no bidding is held from it, and it is kept as {}",
-                file.display(),
-                aside.display()
-            );
-        }
-        Err(error) => {
-            said!(
-                "{} can't be read ({why}); no bidding is held from it, and it can't be \
-                 kept aside ({error}), so it is left as it is and no bid is kept until it \
-                 is put right and the node starts again",
-                file.display()
-            );
-        }
-    }
-    !file.exists()
-}
-
-/// Writes `held` to `file` whole, beside it first, flushed to the disk
-/// and renamed into place, so a reader never finds it half written,
-/// then flushes the folder, so the rename outlasts a power loss. A
-/// write that fails leaves nothing beside the file.
-///
-/// A folder that can't be flushed refuses nothing: the file already
-/// holds the bid, so refusing it would leave the node holding other
-/// than its next start reads.
-fn written(file: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
-    let beside = file.with_extension("json.new");
-    let placed = laid(&beside, held).and_then(|()| fs::rename(&beside, file));
-    if placed.is_err() {
-        let _ = fs::remove_file(&beside);
-        return placed;
-    }
-    let folder = match file.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
-        _ => Path::new("."),
-    };
-    if let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all()) {
-        said!(
-            "{}'s folder can't be flushed to the disk ({error}); the bid is kept, and a \
-             power loss before the disk settles may bring back what stood there",
-            file.display()
-        );
-    }
-    Ok(())
-}
-
-/// Writes `held` to `beside` whole and flushes it to the disk.
-fn laid(beside: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
-    let mut new = fs::File::create(beside)?;
-    let list: Vec<&Bidding> = held.values().collect();
-    io::Write::write_all(&mut new, &serde_json::to_vec(&list)?)?;
-    new.sync_all()
+    held
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use serde_json::json;
 
     use super::*;

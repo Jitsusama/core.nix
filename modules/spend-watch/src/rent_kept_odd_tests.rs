@@ -183,6 +183,49 @@ fn the_unpriced_are_named_within_bounds() {
     );
 }
 
+// A running machine on a shape the table has no rate for is priced at
+// its disks alone, and its row read as any other's: a reader that
+// sums the rows took that for the machine's rent, the notes alone
+// saying otherwise. So its row says `unpriced`, by a key left out of
+// every other row: one whose shape is priced, and one that doesn't
+// run, which costs its disks whatever its shape. Machines of one
+// name are one row, which says it where either does (VQWU3R, council
+// 000013).
+#[test]
+fn a_running_machine_on_a_shape_with_no_rate_says_so_in_its_row() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    let machines = [
+        machine("rent-priced", "RUNNING", "big", ("fast", 1000.0)),
+        machine("rent-unpriced", "RUNNING", "odd", ("fast", 1000.0)),
+        machine("rent-stopped", "TERMINATED", "odd", ("fast", 1000.0)),
+        machine("rent-twice", "RUNNING", "big", ("fast", 1000.0)),
+        machine("rent-twice", "RUNNING", "odd", ("fast", 1000.0)),
+    ];
+    let listed = sample(&rfc3339(NOW - 600.0), &machines, 0.0);
+    let text = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
+    add(&renting.samples, text.as_bytes());
+    let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+    let rows = serde_json::to_value(&rent.machines).expect("the rows are JSON");
+    let said = |name: &str| {
+        let row = &rows[name];
+        (row["unpriced"].as_bool(), row["rate"].as_f64().map(round))
+    };
+    assert_eq!(
+        ["rent-priced", "rent-unpriced", "rent-stopped", "rent-twice"].map(said),
+        [
+            (None, Some(3.0)),
+            (Some(true), Some(1.0)),
+            (None, Some(1.0)),
+            (Some(true), Some(4.0))
+        ],
+        "a running machine on a shape with no rate didn't say so in its row, or a row \
+         whose shape is priced, or whose machine doesn't run, said it, or two of one \
+         name didn't say it as one row"
+    );
+}
+
 // A samples path that names a folder is no file to read: its reading
 // ends there, and the notes say the samples weren't taken in and why,
 // where they said only that no sample had been read yet, and don't say

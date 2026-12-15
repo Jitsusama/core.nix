@@ -109,9 +109,10 @@ onLinux {
   # A window that's on another machine is drawn in the theme's colours: the
   # ssh kitten gives every colour its scheme leaves out kitty's own, so the
   # scheme's file, read back by kitty, holds the page and the words the
-  # theme keeps read there and, for the selection, the cursor and a
-  # program's sixteen, what theme.conf holds
-  # (tests/keeps-the-theme-on-another-machine-test.py).
+  # theme keeps read there and, for the selection, the cursor and every
+  # numbered colour, what theme.conf holds
+  # (tests/keeps-the-theme-on-another-machine-test.py). And the kitten is
+  # told to draw with that file, by ssh.conf.
   kitty-keeps-the-theme-on-another-machine =
     pkgs.runCommandLocal "kitty-keeps-the-theme-on-another-machine"
       { nativeBuildInputs = [ pkgs.kitty ]; }
@@ -123,6 +124,11 @@ onLinux {
             home.jitsusama.theme.elsewhere.background
             home.jitsusama.theme.elsewhere.foreground
           ]}
+        if ! grep -qx 'color_scheme elsewhere.conf' ${configFile."kitty/ssh.conf".source}; then
+          echo "ssh.conf doesn't tell the ssh kitten to draw in elsewhere.conf:"
+          cat ${configFile."kitty/ssh.conf".source}
+          exit 1
+        fi
         touch $out
       '';
 

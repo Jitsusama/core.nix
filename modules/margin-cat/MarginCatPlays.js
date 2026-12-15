@@ -97,7 +97,7 @@ const QUICKEST = 125;
 
 // Its plays in place, for while he's paused and reading (VKCF3Z,
 // eb64260b): the sitting cat's own small moves, each a pose and how long
-// it's held, sitting between them, and none over two seconds. Grooming
+// it's held, sitting between them, and none over two and a half seconds. Grooming
 // licks its paw, lowering it and raising it again, its tongue out on it;
 // washing draws the paw over its face; scratching goes at the back of its
 // ear with a hind leg, quick strokes; and a yawn is one wide one, and a
@@ -109,10 +109,12 @@ const QUICKEST = 125;
 // stretch and it looks very unnatural"): she stands, her fore paws step
 // out, her chest sinks and her arms reach (BOWS), she's down in it, and
 // she rises the way she came (RISES), each drawing between held an eighth
-// of a second. By itself she pushes a little deeper before she rises;
-// after a yawn and as the screen unlocks (UNLOCKS) she's down and up.
+// of a second, the first and last of them her half turned between her sit
+// and her stand (MarginCatPosed.js), so neither is snapped to. By itself
+// she pushes a little deeper before she rises; after a yawn and as the
+// screen unlocks (UNLOCKS) she's down and up.
 const STROKE = [["scratchingA", 140], ["scratchingB", 140]];
-const BOWS = [["standing", 125], ["stretchingA", 125], ["stretchingB", 125]];
+const BOWS = [["halfTurned", 125], ["standing", 125], ["stretchingA", 125], ["stretchingB", 125]];
 const RISES = BOWS.slice().reverse();
 const UNLOCKS = [...BOWS, ["stretching", 300], ...RISES];
 const IN_PLACE = {

@@ -16,6 +16,7 @@ use super::carry::{heard, keep, runs_on_mac};
 use super::realms::NO_LINKS;
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
+mod afresh;
 mod unseen;
 
 /// What a look from this machine at `at` journals.

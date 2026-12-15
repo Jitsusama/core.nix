@@ -689,8 +689,8 @@ async fn entries_another_than_its_maker_asks_are_handed_its_node_unvouched_which
 // Which session asks is its node's to judge, so an end hands the
 // ask on as that session's over any link a key proved, a worker's
 // too, and never as the machine's own, which the person's is. What
-// a node with no judge of sessions refuses goes back whole. The ask
-// and its refusal are the text a node's own case answers by.
+// its node refuses of one goes back whole. The ask and its refusal
+// are the text a node's own case answers by.
 #[tokio::test]
 async fn entries_a_session_asks_are_handed_its_node_as_that_sessions() {
     let kept = include_str!("../../wire/tests/entries_as.jsonl").trim_end();

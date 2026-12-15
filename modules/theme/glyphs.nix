@@ -1094,6 +1094,19 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.standing;
   };
+  # The margin's cat half turned, between facing Joel as she sits and in
+  # profile as she stands or crouches: sat on her haunches still, her
+  # chest up over straight fore legs, her head wider than in profile and
+  # narrower than facing him, both eyes whole, her tail half lifted. She's
+  # drawn so for a moment as she gets up and as she sits down, so neither
+  # is snapped to (Joel, 2026-12-14: "ensure every frame transition looks
+  # beautiful").
+  halfTurned = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.halfTurned;
+  };
   # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
   # "dashing around", "chasing string"), only for what it chases: gathered,
   # its back arched and its feet bunched under it (A); launched, its hind

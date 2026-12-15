@@ -16,6 +16,16 @@ use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
 use super::{Machine, machine, plan, scratch};
 
+/// What a look answers of the note of the stop kept under `name`
+/// once what was kept in mind of it is noted as it stands, at a look
+/// that gave, or would have given, `gift`.
+fn minded_no_longer(name: &str, gift: Gift) -> Carried {
+    Carried {
+        unnoted: true,
+        ..gave(name, "", gift)
+    }
+}
+
 #[test]
 fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     let state = scratch("carry-unnoted");
@@ -60,8 +70,8 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     fs::remove_dir(&blocked).expect("the way cleared");
     let noted = carry(&mut carrier, &state, 2 * AGAIN_MS + 5_000, &mut here);
     assert!(
-        noted.is_empty() && runs_on_mac(&here) == asked,
-        "once it can be written, nothing is given or said: {noted:?}"
+        noted == [minded_no_longer(C1, Gift::Stop)] && runs_on_mac(&here) == asked,
+        "once it can be written, nothing is given, and the note is said to stand: {noted:?}"
     );
     assert!(
         unreached(&state, C1).is_empty(),
@@ -155,9 +165,12 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
     let ended = carry(&mut carrier, &state, 5_000, &mut here);
     assert_eq!(
         ended,
-        vec![gave(C1, "mac", Gift::Removal)],
-        "memory holds that the Mac took it, so it is taken away there, with nothing left \
-         to note"
+        vec![
+            gave(C1, "mac", Gift::Removal),
+            minded_no_longer(C1, Gift::Removal)
+        ],
+        "memory holds that the Mac took it, so it is taken away there, and with nothing \
+         left to note, what was kept in mind is said to be so no longer"
     );
     let asked = runs_on_mac(&here);
     let after = carry(&mut carrier, &state, 10_000, &mut here);
@@ -188,9 +201,12 @@ fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
     let seen = carry(&mut carrier, &state, 10_000, &mut here);
     assert_eq!(
         seen,
-        vec![gave(C1, "mac", Gift::Removal)],
+        vec![
+            gave(C1, "mac", Gift::Removal),
+            minded_no_longer(C1, Gift::Removal)
+        ],
         "and what is owed is kept through it: once the stops can be seen and hold no \
-         record of it, the Mac's copy is taken away"
+         record of it, the Mac's copy is taken away, and nothing is kept in mind"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -235,11 +251,11 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
          the note stands, which is tried again: {later:?}"
     );
     assert!(
-        cleared.is_empty()
+        cleared == [minded_no_longer(C1, Gift::Removal)]
             && runs_on_mac(&here) == asked
             && !notes.join(format!("{C1}.json")).exists(),
-        "once the folder takes a write the note is forgotten, and nothing more asked: \
-         {cleared:?}"
+        "once the folder takes a write the note is forgotten, which is said, and nothing \
+         more asked: {cleared:?}"
     );
 }
 

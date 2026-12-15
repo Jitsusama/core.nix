@@ -208,12 +208,18 @@ is answered one:
 - `shown`
 - `refused:`, a space and why, where the window wouldn't show the cell
 - `unanswered:`, a space and why, where the window said nothing in five
-  seconds
+  seconds, or let the ask go unheard as one that is ending does, which
+  the door says at once
+
+An address is 64 letters at the most; a longer one is refused as a line
+that asks nothing the door takes, and no window hears of it.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
-that door or it was too slow, and 64 where the line names no one address
-or a pi session's command ran it. A caller takes any word it doesn't know
+that door or the one there didn't say, and 64 where the line names no one
+address, of 64 letters at the most, or a pi session's command ran it. Its
+words tell the two 69s apart: that no ostiole of that process answered,
+or that the one there didn't say whether it shows the cell. A caller takes any word it doesn't know
 as no answer, never as a refusal, so a window that is busy is never taken
 for a cell that can't be shown.
 

@@ -26,10 +26,10 @@ fn sessions_of(store: &Folders) -> Vec<String> {
 }
 
 /// A file of the node's account that its group or any other account
-/// may write in place says nothing of who wrote its words: a seat that
+/// may write in place says nothing of who wrote its words: a session that
 /// may write it gives it any, and a fresh name by a rename. So it is
 /// none of the account's own, whatever sender it says, at the top or
-/// in its day's folder; it is judged as a seat's file is, so one that
+/// in its day's folder; it is judged as a session's file is, so one that
 /// speaks as a session held here is taken as that session's.
 #[test]
 fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
@@ -86,7 +86,7 @@ fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
 /// where a machine falls back to its image's build for a while. That
 /// end runs as the node's account and writes each line home relays
 /// for its group to write, keeping no copy, and nothing in the folder
-/// tells such a file from one a seat wrote in place. So a line from a
+/// tells such a file from one a session wrote in place. So a line from a
 /// sender held elsewhere is left unread and out of the listing, so
 /// home sends it again, and the log says what wrote it. Where no end
 /// of a build that keeps copies has answered, its twin in `marks.rs`
@@ -156,7 +156,7 @@ fn a_presence_the_accounts_group_may_write_is_not_read_as_its_own() {
 /// asks more of a file, a copy is kept of each message that stands, at
 /// the top or in its own day's folder, so each is read as it stood
 /// then whatever is written to its file since; and each presence of
-/// the account's own is made its alone to write. None a room holds
+/// the account's own is made its alone to write. None a machine holds
 /// goes unread.
 #[test]
 fn what_stood_before_the_first_start_is_read_after_it() {
@@ -421,7 +421,7 @@ fn a_second_start_takes_no_leave_from_a_file_laid_since() {
 }
 
 /// A holding of leases is closed as a presence is. One of the account's
-/// that its group may write is none of its own, as a seat may have
+/// that its group may write is none of its own, as a session may have
 /// given it any words; and one that stood so when the folder was first
 /// opened closed is made the account's alone to write, so no holding
 /// a build from before wrote is lost.
@@ -464,7 +464,7 @@ fn a_holding_its_group_may_write_is_read_only_where_it_stood_at_the_first_start(
 }
 
 /// Words a file holds already are not new when they are put: a message
-/// a room held before its folder was closed, refused there since and
+/// a machine held before its folder was closed, refused there since and
 /// sent again by a far end, is vouched for from then on and wakes
 /// nobody a second time. Other words under the id are new, and are
 /// written over what was laid.
