@@ -41,9 +41,9 @@ impl MadeWord {
     /// The call that says this word of the make at `place`, as a
     /// shell reads it: the place after `--`, with `--by WORDS`
     /// before it, whatever the place opens with, since written
-    /// bare a place that is a flag of the command's own, a cluster
-    /// of its short letters or `--` is read as that flag, and one
-    /// that asks for help ends 0 with no node asked. The place
+    /// bare a place that is a flag of the command's or of
+    /// mycelium's, a cluster of its short letters or `--` is read
+    /// as that flag and refused with no node asked. The place
     /// stands between single quotes where it is more than one
     /// plain word, or opens with an equals sign, which one shell
     /// reads as a command's path.
