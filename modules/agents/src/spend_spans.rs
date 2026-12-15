@@ -503,7 +503,7 @@ mod tests {
                 false,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} nothing says it \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
                      still runs"
                 ),
             ),
@@ -513,7 +513,7 @@ mod tests {
                 true,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} its book doesn't \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its book doesn't \
                      say it names the month's spenders"
                 ),
             ),
@@ -523,7 +523,7 @@ mod tests {
                 true,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} it says no read \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} it says no read \
                      of every log yet"
                 ),
             ),
@@ -533,7 +533,7 @@ mod tests {
                 true,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} its last read \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its last read \
                      of every log isn't of the last 15 minutes"
                 ),
             ),
@@ -551,7 +551,7 @@ mod tests {
                 false,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} nothing says it \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
                      still runs"
                 ),
             ),
@@ -564,7 +564,7 @@ mod tests {
                 true,
                 "harbour",
                 json!(
-                    "of the cells here, spend-watch has read 1 of 5 \u{b7} its book doesn't \
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} its book doesn't \
                      say it names the month's spenders"
                 ),
             ),
@@ -573,7 +573,7 @@ mod tests {
                 |realm| realm["spend"]["sessionsOver"]["s-tide01"]["month"] = Value::Null,
                 false,
                 "heron",
-                json!("of the cells here, spend-watch has read 2 of 3"),
+                json!("of the cells here, the spend watch has read 2 of 3"),
             ),
         ]);
     }
@@ -589,7 +589,7 @@ mod tests {
                 },
                 true,
                 "harbour",
-                json!("of the cells here, spend-watch has read 4 of 5"),
+                json!("of the cells here, the spend watch has read 4 of 5"),
             ),
             (
                 "a cell elsewhere, which is unread whatever the book earns",
@@ -597,7 +597,7 @@ mod tests {
                 false,
                 "dory",
                 json!(
-                    "of the cells here, spend-watch has read 0 of 1 \u{b7} it vouches only \
+                    "of the cells here, the spend watch has read 0 of 1 \u{b7} it vouches only \
                      for cells on its own machine"
                 ),
             ),
@@ -606,7 +606,7 @@ mod tests {
                 |realm| realm["spend"] = Value::Null,
                 true,
                 "harbour",
-                json!("spend-watch has no reading now"),
+                json!("the spend watch has no reading now"),
             ),
         ]);
     }

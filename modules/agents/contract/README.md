@@ -824,8 +824,8 @@ last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
 figure over the span is counted and has no cause to say. With no
 collection read, or one that read no day, each sum says "…" whatever
-figures the file holds, and the fact says spend-watch has no reading
-now; a page of no cells says none over every span all the same.
+figures the file holds, and the fact says the spend watch has no
+reading now; a page of no cells says none over every span all the same.
 
 A cell the watch leaves out is so trusted only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
