@@ -289,7 +289,7 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 /// A session only the day's book names is said with no amount to order
 /// by, so the costliest lens lists it after every cell with one, and
 /// ahead of those of whom nothing is read. The cell's drawer says its
-/// Spent Today by the same function.
+/// Spent Today by the same function, of an ended cell too.
 pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     if cell.stands == Standing::Ended {
         return None;

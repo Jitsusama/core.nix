@@ -397,12 +397,7 @@
 # it. Each wait there read from its group's pressure by the line's name,
 # his apps held to using what they hold to the burst's end, and the cache
 # test held to the ranking its answers are of and to an ask giving more
-# than is idle: by 14 more, to the 49013 counted with it. The spend file
-# the launcher's session test lays holding the cut by span a real
-# spend-watch always writes, without which the agents daemon takes the
-# file as a day nothing read and the session's drawer, read there beside
-# its row as only a shell on a compositor draws the two, says no spend:
-# by 1 more, to the 49014 counted with it.
+# than is idle: by 14 more, to the 49013 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -419,11 +414,11 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49014;
+    vm-test-lines = 49013;
   };
   setOn = {
     duplicated-lines = "2026-12-14";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    vm-test-lines = "2026-12-14";
   };
 }

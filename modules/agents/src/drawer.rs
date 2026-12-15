@@ -1084,17 +1084,15 @@ fn last(session: Session, title: &str, words: &Words, known: &Known) -> Vec<Told
     } else {
         joined(&[said("/questInfo/id"), stands], DOT)
     };
-    let rebuilt = if known.sharing {
-        ""
-    } else {
-        text(
-            known
-                .spend
-                .and_then(|spend| spend.get("sessionsToday"))
-                .and_then(|today| today.get(said("/session"))),
-            "/rebuilt",
-        )
-    };
+    // Only of a day the watch read that may be shown, as the Spent
+    // Today above: no amount stands over a day the cell's page calls
+    // unread.
+    let rebuilt = text(
+        cell_spend::seen(known.spend, known.sharing)
+            .and_then(|spend| spend.get("sessionsToday"))
+            .and_then(|today| today.get(said("/session"))),
+        "/rebuilt",
+    );
     let machine = if session.here() { "machine" } else { "host" };
     let mut facts: Vec<Told> = [
         ("rebuilt", rebuilt),

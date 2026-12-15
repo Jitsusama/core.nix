@@ -31,8 +31,14 @@ pub enum Span<'a> {
 
 /// The collection, where it read a day that may be shown.
 pub fn read(inputs: &Inputs) -> Option<&Value> {
-    let seen = spend_seen(inputs.spend.as_ref(), inputs.sharing);
-    inputs.spend.as_ref().filter(|_| seen == SpendSeen::Read)
+    seen(inputs.spend.as_ref(), inputs.sharing)
+}
+
+/// The same of the collection `spend`, for a reader that holds it and
+/// whether the screen is shared apart from the rest it reads: a drawer
+/// reads what rebuilding a cell's context cost only of such a day.
+pub fn seen(spend: Option<&Value>, sharing: bool) -> Option<&Value> {
+    spend.filter(|_| spend_seen(spend, sharing) == SpendSeen::Read)
 }
 
 /// What the watch says `session` spent over `period`, one of its spans'
@@ -56,13 +62,12 @@ pub fn amount<'a>(
     }
 }
 
-/// A span of the collection `spend`, for a reader that holds it and
-/// whether the screen is shared apart from the rest it reads.
+/// A span of the collection `spend`, held as `seen` takes it.
 fn span_of<'a>(spend: Option<&'a Value>, sharing: bool, session: &str, period: &str) -> Span<'a> {
     if sharing {
         return Span::Hidden;
     }
-    let Some(watch) = spend.filter(|_| spend_seen(spend, sharing) == SpendSeen::Read) else {
+    let Some(watch) = seen(spend, sharing) else {
         return Span::Unread;
     };
     let over = &watch["sessionsOver"][session][period];
