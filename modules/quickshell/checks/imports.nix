@@ -441,6 +441,7 @@
     "launcher/ActForms.js"
     "launcher/ActsSaid.js"
     "launcher/Beneath.js"
+    "launcher/FirstRead.js"
     "launcher/Found.js"
     "launcher/KeysServed.js"
     "launcher/Moved.js"
