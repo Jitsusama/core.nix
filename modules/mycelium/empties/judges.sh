@@ -102,9 +102,11 @@ unfit() {
 			end' <<<"$list"
 }
 
-# Each session on the machine left, a line each: whether it is asked,
-# its id, address, quest, whether the person drives it, and why it is
-# passed over; those asked first, and of them those not driven first.
+# Each session on the machine left, a line each: whether it is asked
+# (`ask`), passed over for what a minute may end, a turn or a command
+# out (`wait`), or passed over for the whole run (`pass`), its id,
+# address, quest, whether the person drives it, and why it is passed
+# over; those asked first, and of them those not driven first.
 # When the person spoke to one is its presence's own word, which only
 # a newer build says, so one they wrote in that says no time may have
 # been spoken to inside the day. What a presence says under `leases`
@@ -169,15 +171,17 @@ judged() {
 			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])
 			else "" end) as $why
-		| [(if $why == "" then "ask" else "pass" end), .id, .address, (.quest // "-"),
+		| [(if $why == "" then "ask"
+				elif $why == "it is in a turn" or ($why | startswith("it has a command out: "))
+				then "wait" else "pass" end), .id, .address, (.quest // "-"),
 			((.presence.driven // false) | tostring), $why]
 		| @tsv' | sort -t "$tab" -k1,1 -k5,5
 }
 
-# How often this program asked a session inside the hour.
+# How often this program asked a session inside thirty minutes.
 asked_lately() {
 	local since
-	since=$(($(date -u +%s) - 3600))
+	since=$(($(date -u +%s) - 1800))
 	if [[ ! -f "$state/asked.tsv" ]]; then
 		echo 0
 		return
@@ -187,9 +191,10 @@ asked_lately() {
 }
 
 # How the session of an id reads by a list read now: «ask», «gone»
-# where it no longer stands on the machine, else what passes it over;
-# nothing where the list can't be read. Under «ask», on a line of its
-# own, what the session says of its carry in that same list.
+# where it no longer stands on the machine, else how it is passed
+# over (`wait` or `pass`, as `judged` says), a tab and why; nothing
+# where the list can't be read. Under «ask», on a line of its own,
+# what the session says of its carry in that same list.
 judged_now() {
 	local anew again
 	anew=$(listed sessions 2>/dev/null)
@@ -203,6 +208,6 @@ judged_now() {
 		echo ask
 		carry_said "$1" <<<"$anew"
 	else
-		echo "${again#*"$tab"}"
+		echo "$again"
 	fi
 }

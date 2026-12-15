@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Because, DISK_FULL, LACKS, LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, LOW_BATTERY, Miss, Need,
-    RUNS_NOTHING, Taint, WORKER, Work,
+    Because, CORDONED, DISK_FULL, LACKS, LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, LOW_BATTERY,
+    Miss, Need, RUNS_NOTHING, Taint, WORKER, Work,
 };
 
 /// Each machine's reasons, in words a person reads: `skiff lacks system
@@ -36,12 +36,14 @@ const NEVER_LIFTED: [&str; 5] = [
 ];
 
 /// The keys of the conditions a toleration lifts and no flag is
-/// told for: a battery so low its machine is let sleep, and a disk
-/// so full that what starts there fails to write. A session told
-/// the flag follows it, and would land where its work is put to
-/// sleep or fails; work that is to tolerate one is told so by the
-/// condition's own why.
-const WOULD_FAIL: [&str; 2] = [LOW_BATTERY, DISK_FULL];
+/// told for: a battery so low its machine is let sleep, a disk so
+/// full that what starts there fails to write, and a machine being
+/// emptied. A session told the flag follows it, and would land
+/// where its work is put to sleep or fails, or begin on a machine
+/// every session is being moved off, which then never empties;
+/// work that is to tolerate one is told so by the condition's own
+/// why.
+const WOULD_FAIL: [&str; 3] = [LOW_BATTERY, DISK_FULL, CORDONED];
 
 /// Whether no flag is told for the refusal `taint`. One no
 /// toleration lifts has none, since a flag would change nothing.
@@ -50,7 +52,8 @@ const WOULD_FAIL: [&str; 2] = [LOW_BATTERY, DISK_FULL];
 /// started there would lack ([`lack_said`]), where it would land
 /// to fail in its first minute, so its key is named, as its why
 /// names it, and nothing is urged; a condition its work would
-/// fail under ([`WOULD_FAIL`]); and a key that isn't one plain
+/// fail under, or that it would undo ([`WOULD_FAIL`]); and a key
+/// that isn't one plain
 /// word ([`one_word`]), which after the flag would read as more
 /// of the call than a key.
 fn unurged(taint: &Taint) -> bool {
