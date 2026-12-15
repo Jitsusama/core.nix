@@ -217,8 +217,9 @@ fn load_after<M: Memory, T>(
 /// gives whether it made one: the gate first, as before the account's
 /// own asks, so root is asked for no cache a load couldn't follow. A
 /// machine that can't be asked, or that makes none now (a round asked
-/// too lately, or its time can't be kept or read), turns nothing back: the journal says why, and the account's groups are
-/// asked as on a machine with no such making, within their own bounds.
+/// too lately, or its time can't be kept or read), turns nothing back:
+/// the journal says why, and the account's groups are asked as on a
+/// machine with no such making, within their own bounds.
 fn roomed_by(
     size: u64,
     memory: &mut dyn Memory,

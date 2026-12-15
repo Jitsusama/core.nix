@@ -261,7 +261,7 @@ def test_the_asking_ends_when_whoever_asked_hangs_up(room: Room) -> None:
     The round it left asked, and marked anew a stamp an hour old: the next rests for it.
     """
     room.emptied()
-    room.machine.succeed(f"touch -d '1 hour ago' {STAMP}")
+    room.machine.succeed(f"mkdir -p $(dirname {STAMP}) && touch -d '1 hour ago' {STAMP}")
     room.fills(*FILLS)
     said = room.asks(hangs_up_after=1)
     assert [step.startswith(ASKS) for step in said] == [True], said

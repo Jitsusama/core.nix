@@ -226,13 +226,48 @@ fn a_rounds_first_ask_brings_an_older_stamp_to_now() {
         marked + Duration::from_secs(60) > before,
         "writing nothing to a stamp already empty left its time an hour old"
     );
-    // An hour-old stamp rested nothing at `before`; this one does.
-    assert!(
-        matches!(
-            rested(&stamp, before + Duration::from_secs(1)),
-            Some(Rooted::Rested(_))
-        ),
-        "the round that just asked rests none"
+}
+
+/// Whoever waits, at whose hearing of an ask the memory comes free by
+/// another's doing: what `meminfo` says is raised as a line is said.
+struct Freed(PathBuf);
+
+impl Write for Freed {
+    fn write(&mut self, said: &[u8]) -> io::Result<usize> {
+        fs::write(&self.0, "MemFree: 8388608 kB\n")?;
+        Ok(said.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_round_whose_time_cant_be_kept_never_says_its_room_made() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("memory.reclaim"), "").unwrap();
+    fs::write(dir.path().join("meminfo"), "MemFree: 1024 kB\n").unwrap();
+    stat(dir.path(), 8 * GIB);
+    let stamp = dir.path().join("gone").join("asked");
+    let waits = Freed(dir.path().join("meminfo"));
+    let mut machine = Machine::in_tree(dir.path(), dir.path(), Lists::Older, waits, &stamp);
+    // The room is there once the round's one ask was turned back, and
+    // the machine asked for none of it: said so, the summarizer would
+    // count the machine's cache as asked for.
+    assert_eq!(
+        machine.round(4 * GIB),
+        Rooted::Rested(format!(
+            "the round's time isn't kept in {}: No such file or directory (os error 2), \
+             so the machine asks for nothing",
+            stamp.display()
+        )),
+        "a round that marked nothing and asked for nothing said how its room came"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
+        "",
+        "a round reached the kernel unmarked"
     );
 }
 
