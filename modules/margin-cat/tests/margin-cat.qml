@@ -201,9 +201,14 @@ QtObject {
         // Its eases cost time rather than quicken its pace (VKCF3Z d1d1ead2),
         // so a walk's pace is told between them.
         const eased = beat => (beat.ends - beat.begins) / (1 + beat.ramps[0] + beat.ramps[1]);
-        expect("a short way at a walking pace, about two seconds",
-            Math.round(eased(going.beats.find(beat => beat.name === "goes"))),
-            MarginCat.CRUISES);
+        // One of two gaits and nothing between, by all the ground it walks (Joel, 2026-12-15:
+        // "consistent animation speeds, particularly when traveling over distances").
+        const paceOf = cells => {
+            const went = Paths.walk(on(100), on(99 + cells), cat({ pause: 0 }));
+            return Math.round(cells / eased(went.beats.find(beat => beat.name === "goes")) * 1000);
+        };
+        expect("up to five of her lengths she ambles, 30 cells a second, and past it trots at 60",
+            [16, 48, 80, 81, 160].map(paceOf), [30, 30, 30, 60, 60]);
 
         const back = Paths.walk(on(200), on(100), cat({ pause: 0 }));
         expect("back the other way it faces left", back.facing, -1);
@@ -241,6 +246,27 @@ QtObject {
             .every(run => run.ends - run.begins >= 33), true);
         const near = Paths.walk(on(0), on(20), cat({ cell: 2, pause: 0 }));
         expect("near, it ambles, four cells a stride, two a drawing", near.stride, 8);
+        // Its place steps by its drawing's own pixels, half a cell, where its screen says them,
+        // and each gait puts a step on whole frames of 60 Hz or 120, read mid-frame (Joel,
+        // 2026-12-15: "i want to make sure we have a good amount of frames").
+        const stepsOf = (cells, hz, grain) => {
+            const fine = Paths.walk(on(0), on(cells * 2), cat({ cell: 2, grain, pause: 0 }));
+            const beat = fine.beats.find(one => one.name === "goes");
+            const xs = [];
+            for (let t = beat.begins + 500 / hz; t < beat.ends; t += 1000 / hz)
+                xs.push(Paths.frame(fine, t).x);
+            const steps = xs.slice(1).map((x, i) => x - xs[i]);
+            // In turn, the first as often as it comes: a step and then a frame held is "1 0".
+            const mid = steps.slice(steps.length / 4, -steps.length / 4);
+            return [...new Set(mid.map((step, i) => `${step} ${mid[i + 1] ?? mid[i - 1]}`))]
+                .sort().join(", ");
+        };
+        expect("at a trot she's a pixel of her drawing on each frame of 120 Hz, half a cell",
+            stepsOf(200, 120, 1), "1 1");
+        expect("at an amble a pixel on every other frame of 120 Hz, which is each of 60",
+            [stepsOf(60, 120, 1), stepsOf(60, 60, 1)], ["0 1, 1 0", "1 1"]);
+        expect("with no word of her pixels she steps by whole cells, as she did",
+            stepsOf(200, 120, undefined), "0 2, 2 0");
         // How a walk says its frames were shown is margin-cat-shown.qml's.
 
         // niri's own spring, as Joel's niri rides it between workspaces.
