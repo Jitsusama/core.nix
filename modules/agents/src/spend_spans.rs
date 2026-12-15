@@ -22,9 +22,10 @@
 //! cell's own page reads too, so a cell a sum counts as nothing says
 //! none there. A
 //! month over any other unnamed cell is unread: a sum short of a cell
-//! is never said as the whole. The watch doesn't say which other
-//! machines' logs it is brought, nor how lately, so a cell elsewhere
-//! that it doesn't name leaves the month unread.
+//! is never said as the whole. The watch names the machines whose
+//! logs it looks at (`machinesRead`), which says where it looks and
+//! not that a brought log had arrived, so a cell elsewhere that it
+//! doesn't name leaves the month unread.
 
 use std::collections::HashSet;
 
@@ -291,15 +292,18 @@ mod tests {
             json!("2026-12-14T11:44:59Z"),
             json!("2026-12-14T12:00:01Z"),
             json!("soon"),
+            json!(contract::now_ms()),
             Value::Null,
         ]
         .map(month);
+        let unread = "\u{2026}";
         assert_eq!(
             said,
-            ["$95", "$95", "\u{2026}", "\u{2026}", "\u{2026}", "\u{2026}"],
+            ["$95", "$95", unread, unread, unread, unread, unread],
             "a read begun now or a quarter hour ago is trusted of cells begun an hour ago; \
-             one a second older, one a second ahead of now, one that is no instant and \
-             none at all are trusted of nothing"
+             one a second older, one a second ahead of now, one that is no instant, a \
+             count of milliseconds where text is meant and none at all are trusted of \
+             nothing"
         );
     }
 

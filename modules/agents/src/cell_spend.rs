@@ -24,14 +24,19 @@ use crate::surveyed::spend_seen;
 const NAMED: &str = "month";
 
 /// How long ago the watch's last whole read of the logs may have begun
-/// (`logsReadAt`) for a cell begun before it to be trusted: the oldest
-/// a collection can be under a heartbeat that vouches for it. The
-/// watch beats no more once a pass is at work eleven minutes after the
-/// last that worked, and is taken as running for two minutes after its
-/// last beat (`spend_beat.rs`), so the last pass that worked began
-/// within thirteen; two more are a pass's own length. A read older
-/// than that passed over a log since, and what the cells it did read
-/// have spent since is as unsaid as that log.
+/// (`logsReadAt`) for a cell begun before it to be trusted. The stamp
+/// says a cell had spent nothing by then, and a later pass names what
+/// it has spent since only if it reads that cell's log, so this is
+/// how far behind a cell's spending its "none" may run. It is the
+/// span a watch may go with no pass that worked and still be vouched
+/// for: it beats no more once a pass is at work eleven minutes after
+/// the last that worked, and is taken as running for two minutes
+/// after its last beat (`spend_beat.rs`), and two more are a pass's
+/// own length. A heartbeat vouches over a far older book just after a
+/// suspend, and passes that keep passing over a log leave the stamp
+/// to age, so the stamp's own age is weighed, on the wall's clock as
+/// the stamp is written: a step back of that clock while no read is
+/// whole can count a cell begun since the read as begun before it.
 const STALE_MS: i64 = 15 * 60 * 1000;
 
 /// When the cell of `presence` began, as its harness stamps it: a
@@ -51,8 +56,9 @@ fn began(presence: &Value) -> &Value {
 /// nothing this month, where anything does: the book says it names
 /// the month's spenders, a heartbeat vouches for its watch, and the
 /// watch says when its last read that passed over no log began, not
-/// long ago. A watch from before that word says none, nor does one
-/// that has read no pass whole, and is trusted of nothing.
+/// long ago. A watch from before that word says no such moment, as
+/// does one that has read no pass whole, and either is trusted of
+/// nothing; the moment is text, so a number there is none.
 #[derive(Debug, Clone, Copy)]
 struct Trust<'a> {
     /// The machine the watch runs on, as the node names it: the one
@@ -69,7 +75,8 @@ impl<'a> Trust<'a> {
         let inputs = realm.inputs;
         let spend = inputs.spend.as_ref()?;
         let here = inputs.measured.here()?["name"].as_str()?;
-        let read_at = clock::ms_of(&spend["logsReadAt"])?;
+        let stamp = &spend["logsReadAt"];
+        let read_at = stamp.is_string().then(|| clock::ms_of(stamp))??;
         let age = realm.now_ms.checked_sub(read_at)?;
         let held = (0..=STALE_MS).contains(&age) && spend["sessionsOverNames"] == NAMED;
         (held && inputs.spend_watch.vouched()).then_some(Self { here, read_at })

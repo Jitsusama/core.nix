@@ -810,10 +810,15 @@ read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
 the collection says when the watch's last read that passed over no log
-began (`logsReadAt`) and that is within the last fifteen minutes, the
-oldest a collection can be under such a heartbeat, the cell runs on
-the watch's own machine, and it began before that read did. A watch
-that says no such moment is trusted of nothing. A conversation held in pi's host began when
+began (`logsReadAt`, as text) and that is within the last fifteen
+minutes, the cell runs on the watch's own machine, and it began before
+that read did. A watch that says no such moment is trusted of nothing.
+The stamp says a cell had spent nothing by then, and a later pass names
+what it has spent since only if it reads that cell's log, so "none" can
+run as much as fifteen minutes behind a cell's spending. Both moments
+are weighed on the wall's clock, so a step back of it while no read is
+whole can count a cell begun since the read as begun before it.
+A conversation held in pi's host began when
 the host opened it (`hosted.openedAt`), any other when its own process
 did (`owner.startedAt`); one that says neither is trusted of nothing.
 A session carried in brings its file, so the watch reads its month
