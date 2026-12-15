@@ -114,6 +114,32 @@ fn a_later_run_on_the_chain_let_go_unheard_stands_over_an_older_break() {
 }
 
 #[test]
+fn a_run_off_the_chain_let_go_unheard_leaves_an_older_break_standing() {
+    // vm-0 failed twice at h0. h3 handed it again in a round that
+    // failed and kept its base, so its run judges nothing: let go
+    // unheard, it leaves the break as the word kept for the test.
+    let state = Scratch::named("green-aside-under-break");
+    round(&state, "h0", "vm-0", "vm-a");
+    broke(&state, "h0", "vm-0", Broke::Failed);
+    for at in 1..12 {
+        let head = format!("h{at}");
+        if at == 3 {
+            begins(&state, &head, "vm-0");
+            failed_aside(&state, &head, &[]);
+        } else {
+            round(&state, &head, "", "vm-a");
+        }
+    }
+    let log = said(&state);
+    let line = unmoved("h11", "vm-0 (failed twice at h0)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (None, true),
+        "a run that judges nothing took the place of a break: {log}"
+    );
+}
+
+#[test]
 fn a_hold_that_names_no_head_it_failed_at_is_kept_at_the_merge_it_blames() {
     let state = Scratch::named("green-begun-held-bare");
     state
