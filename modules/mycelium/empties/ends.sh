@@ -17,10 +17,14 @@ shopt -s inherit_errexit
 # why, whether a carry stopped the run, whether a list of the node's
 # couldn't be read, and when to ask again where the node keeps a turn.
 moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
-# How many sessions the run was to move, once its list is read, how
-# many it asked a carry of, how many of those refused it themselves
-# and of how many the node refused it.
-total=-1 tried=0 refused=0 denied=0
+# How often it went round its sessions, how many carries it asked in
+# all, and how many addresses named no session has.
+rounds=0 askings=0 absent=0
+# Each session the run was to move, by its id, and of those it asked
+# a carry of, how the last asking ended where that was a refusal:
+# `refused` by the session itself, `denied` by the node, and `asked`
+# else.
+declare -A seen=() asked_of=()
 # Of those read back by a file: how many brought their scratch, of how
 # many the file said nothing of one, and the paths that stayed behind.
 came=0 unsaid=0 behind=0
@@ -32,15 +36,30 @@ needed=0 wholes=0 barred=() full=0
 # The run's last lines, and its end: what moved, what still stands on
 # the machine left where that is read, and each session left.
 closes() {
-	local remain one all
+	local remain one all total tried=0 refused=0 denied=0
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
 	# A refusal stops no run, so a look at the end reads here how far
 	# the run got: each session that refused is said left below, with
-	# its why.
-	if ((total >= 0)); then
+	# its why. A session asked more than once is counted once, by how
+	# its last asking ended.
+	if ((rounds > 0)); then
+		for one in "${asked_of[@]+"${asked_of[@]}"}"; do
+			tried=$((tried + 1))
+			case "$one" in
+			refused) refused=$((refused + 1)) ;;
+			denied) denied=$((denied + 1)) ;;
+			*) ;;
+			esac
+		done
+		total=$((${#seen[@]} + absent))
 		say "asked a carry of $tried of $total: $refused refused it themselves, the node" \
 			"refused it of $denied; not asked $((total - tried))"
+	fi
+	if ((rounds > 1)); then
+		one="$askings carries"
+		((askings != 1)) || one="1 carry"
+		say "went round $rounds times, a minute apart, and asked $one"
 	fi
 	# Said apart, so that a reader of the end alone doesn't take every
 	# session moved to mean that nothing of theirs is left on $from.
