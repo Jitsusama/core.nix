@@ -62,12 +62,16 @@ function along(steps, trail, offers) {
 }
 
 // The steady id a held `step` stands on: its own, or its collection's
-// where the place was opened straight into, as Agents is by its chord,
-// whose step holds the collection with no key (the launcher's
-// placeStep).
+// where the place was opened straight into, as Agents is by its chord.
+// That step's row is the collection itself with no key, and its own key
+// is whatever was selected where it opened (the launcher's placeStep),
+// so its key says nothing of where it stands.
 function stoodOn(step) {
     const place = step?.row?.from?.settings?.name;
-    return step?.key ?? (place ? `collection:${place}` : "");
+    if (place && (step.row.key ?? "") === "") {
+        return `collection:${place}`;
+    }
+    return step?.key ?? "";
 }
 
 // Whether an act that keeps the launcher only goes somewhere: a row that
