@@ -1,7 +1,8 @@
 //! How often the socket tells the journal of what a program can
 //! make it say as fast as it asks. A show refused for who asked it
-//! is a line, and so is one refused by a window that is full and
-//! a caller hung up on, and any program of the account, a pi
+//! is a line, and so is one refused by a window that is full, a
+//! line to say that was refused or turned away, and a caller
+//! hung up on, and any program of the account, a pi
 //! session's command among them, can cause one without end: a
 //! line for each would crowd the window's others out of the
 //! journal, and journald drops a unit's lines once it has said
@@ -30,6 +31,11 @@ pub(super) enum Kind {
     Unnamed,
     /// One refused by a window that holds all the shows it takes.
     Full,
+    /// A line to say refused for who asked it.
+    Line,
+    /// One turned away by a window that took all it takes in a
+    /// minute.
+    Often,
     /// A caller the socket hung up on. The last, which the count
     /// of kinds is read from: a new kind goes above it.
     HungUp,
@@ -122,6 +128,8 @@ mod tests {
             Kind::Unread,
             Kind::Unnamed,
             Kind::Full,
+            Kind::Line,
+            Kind::Often,
             Kind::HungUp,
         ];
         assert_eq!(kinds.len(), KINDS, "a kind is paced by no count of its own");

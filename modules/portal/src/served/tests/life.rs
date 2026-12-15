@@ -30,7 +30,7 @@ fn a_show_asked_before_the_window_takes_shows_waits_and_is_answered_as_a_show() 
     let _ = lines.read_line(&mut line);
     assert_eq!(line, "", "what it was answered before shows were taken");
     let tell = |asked: Asked| drop(asked.answer.send(Ok(Came::Shown)));
-    let _served = bound.taking_by(tell, whose::his, HELD);
+    let _served = bound.taking_by(shows(tell), whose::his, HELD);
     early
         .set_read_timeout(Some(SOON))
         .expect("a wait that ends");

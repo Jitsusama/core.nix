@@ -96,7 +96,7 @@ pub(super) fn window(state: &State, whose: Whose, journal: Journal) -> (Served, 
         let _ = asked.answer.send(Ok(Came::Shown));
     };
     let served = Served::journalled(Some(&state.0), None, journal);
-    let served = served.taking_by(tell, whose, door::PATIENCE);
+    let served = served.taking_by(shows(tell), whose, door::PATIENCE);
     (served, asks)
 }
 
