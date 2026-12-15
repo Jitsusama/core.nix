@@ -18,6 +18,7 @@
   told of with no address stays due; one nothing came to begin is let go at once, and one
   that runs long after the press or never is shown nowhere, the last by a clock of the
   shell's own; with no Ostiole installed it opens in a window of its own; each end is a line
-  the shell itself wrote, naming the press it was for, read to its end with its why; and no
+  the shell itself wrote, naming the press it was for, read to its end with its why, a
+  raise's to the word of his keys it went by; and no
   line of the shell threw while the case ran
 ''

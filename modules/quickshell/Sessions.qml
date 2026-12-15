@@ -5192,6 +5192,8 @@ Singleton {
     // whenever it came, a session his press began an hour ago would
     // bring a window up by the shell's own hand. Looked at as the node
     // tells of a session moving, and by a clock for one that never does.
+    // One that says a start's id is taken for the session it began only
+    // where its pi began since the press (pressBegan).
     function rowsShown() {
         const due = root.rowsDue;
         const ids = Object.keys(due);
@@ -5201,14 +5203,15 @@ Singleton {
         const found = ids.map(id => Places.foundHere(id, root.running, [], listed));
         const late = ids.filter(id => !Reopening.begunLately({ [id]: due[id].at }, id,
             Date.now()));
-        const runs = ids.filter((id, nth) => !late.includes(id) && found[nth].as === "running"
-            && PiSource.capitals(found[nth].session.address) !== "");
+        const said = (id, nth) => found[nth].as === "running"
+            && PiSource.capitals(found[nth].session.address) !== ""
+            && root.pressBegan(id, due[id], found[nth].session);
+        const runs = ids.filter((id, nth) => !late.includes(id) && said(id, nth));
         if (runs.length + late.length === 0)
             return;
         root.rowsDue = Reopening.without(due, runs.concat(late));
         for (const id of late) {
-            const one = found[ids.indexOf(id)];
-            const up = one.as === "running" && PiSource.capitals(one.session.address) !== "";
+            const up = said(id, ids.indexOf(id));
             root.rowsUnshown(id, due[id], up ? "its pi said it runs too late to show it unasked"
                 : "its pi didn't say it runs in time", up ? "up" : "late");
         }
@@ -5219,6 +5222,34 @@ Singleton {
                 root.unhosted(due[id].said, "heldCame");
             root.rowShown(found[ids.indexOf(id)].session, due[id]);
         }
+    }
+    // How far before it was a process's start may read: the node counts
+    // it from the second the machine booted, said whole, so a pi begun
+    // at a press can read as begun up to a second before it.
+    readonly property int startReadWithin: 2000
+    // Whether `session`, which says it is the one `press` began as `id`,
+    // may be: a start's id is minted at the press, so nothing that ran
+    // before it is the session it began, whatever id it says, and shown
+    // as that, anything that learnt the id was raised as his start (a
+    // council, 2026-12-15). Read off its presence's own word of when its
+    // pi began (Reopening.startedSince), with the slack a process's
+    // start is read by; one that names no start is taken as before.
+    // Asked only of a start: a row's Reopen and a reopening carry the
+    // session's own id, and one living under it is the one to show. One
+    // not taken stays due, said to the journal once.
+    function pressBegan(id, press, session) {
+        if (press.said === undefined || !Reopening.startedSince(session.presence, 0)
+            || Reopening.startedSince(session.presence, press.at - root.startReadWithin))
+            return true;
+        if (press.before !== true) {
+            // Marked in place: the press stands as it is, and a mark
+            // laid by a new map would look at those due again from here.
+            press.before = true;
+            console.warn(`sessions: one that says it is the session ${press.act} began was `
+                + "running before the press, so it is not shown as that: "
+                + Viewers.idSaid(id, wordsShown));
+        }
+        return false;
     }
     // Shows `session`, which a row's Reopen or another press of his
     // (`press`, as pressOf read it) began with no window: in the ostiole
@@ -5232,7 +5263,8 @@ Singleton {
     // want anything stopping his typing (Joel, 2026-12-14): where his
     // keys moved since the press, where a key or the pointer of his
     // came since it in whatever window (Ostioles.touchedSince, which a
-    // window that is no ostiole tells of too), or where the list says
+    // window that is no ostiole tells of too, and which reads nothing
+    // ever heard of them as in use from before it), or where the list says
     // an ostiole was typed in or begun since (Ostioles.usedSince), read
     // again at each end, so one that began while an ask was out counts.
     // The list is read first all the same: one on the cell already is
@@ -5249,14 +5281,17 @@ Singleton {
     // once to the press where it asks to hear it (`ended`, a function
     // given one word: "raised", "left" for one left where it is,
     // "behind" for one opened without the focus, "own" for one opened
-    // with it, and "refused" where none could be).
+    // with it or asked for before and coming still, and "refused" where
+    // none could be). It is told only of a session that came to be
+    // shown: one let go while due (rowsUnshown) tells the foot alone.
     function rowShown(session, press) {
         const address = PiSource.capitals(session.address);
         const act = press.act;
         let used = "";
         const away = () => root.keysWent(press.from) ? "the focus moved since the press"
-            : Ostioles.touchedSince(root.keysTouch, press.at, Date.now())
-                ? "his keys or pointer were used since the press" : used;
+            : !Ostioles.touchedSince(root.keysTouch, press.at, Date.now()) ? used
+            : Ostioles.unheard(root.keysTouch) ? "nothing was heard of his keys yet"
+            : "his keys or pointer were used since the press";
         // Each road below comes to one end, told to the press, and to
         // the foot where it was shown and nothing raised.
         const end = word => {
@@ -5331,7 +5366,8 @@ Singleton {
                     return;
                 }
                 Niri.act({ FocusWindow: { id: one.window } });
-                root.rowSaid(`${did} and raised it`, "", act);
+                root.rowSaid(`${did} and raised it`,
+                    Ostioles.touchSaid(root.keysTouch, press.at, Date.now()), act);
                 end("raised");
             });
         });
