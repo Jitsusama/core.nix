@@ -51,6 +51,7 @@ use portal::door::{self, Door, Reply};
 use portal::finder;
 use portal::folders;
 use portal::held::{self, Heard};
+use portal::journal;
 use portal::keys;
 use portal::last::Last;
 use portal::node::{self, Named};
@@ -393,7 +394,8 @@ fn open(
     // and a show kept through that had its caller give up. From
     // there each is the window's, and a window that has closed
     // shows nothing more.
-    let wait = coming::Wait::begun(asked.waits, asked.cell.as_deref());
+    let journalled = journal::waited::told(asked.cell.clone());
+    let wait = coming::Wait::telling(asked.waits, asked.cell.as_deref(), journalled);
     let waiting_on = wait.clone();
     let knock = move |asked| {
         if let Some(asked) = waiting_on.hears(asked) {

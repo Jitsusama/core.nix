@@ -10,7 +10,7 @@ use crate::tests::git_in;
 
 mod conflicts;
 
-/// A repository whose main holds `first`, with a branch `head` cut
+/// A repository whose main holds `first`, with a branch `topic` cut
 /// there, and what the commit of each is.
 fn repo(name: &str) -> (PathBuf, String) {
     let repo = std::env::temp_dir().join(format!("merge-net-merged-{name}-{}", std::process::id()));
@@ -18,7 +18,7 @@ fn repo(name: &str) -> (PathBuf, String) {
     fs::create_dir_all(&repo).unwrap();
     git_in(&repo, &["init", "-q", "-b", "main"]);
     let first = add(&repo, "first", "first\n");
-    git_in(&repo, &["branch", "head"]);
+    git_in(&repo, &["branch", "topic"]);
     (repo, first)
 }
 
@@ -40,7 +40,7 @@ pub(in crate::ready) fn apart(
 ) -> (PathBuf, String, String) {
     let (repo, _) = repo(name);
     let main = add(&repo, on_main.0, on_main.1);
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     let head = add(&repo, on_head.0, on_head.1);
     (repo, main, head)
 }
@@ -139,7 +139,7 @@ fn a_merge_whose_checks_fail_refuses_the_head_with_what_nix_said() {
 fn a_head_that_holds_main_is_weighed_as_itself() {
     // Its merge is its own tree, which its gate built the checks at.
     let (repo, main) = repo("on-main");
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     let head = add(&repo, "h", "the head's\n");
     let (weighed, asked) = weighed_with(&repo, &head, &main, &Err("red".to_owned()));
     assert_eq!(

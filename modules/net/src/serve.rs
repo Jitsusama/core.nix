@@ -82,7 +82,7 @@ struct Held {
     /// The house as served now, which Home's acts find each device in.
     house: Option<Network>,
     /// Each thermostat as an act left it, by its device's id, served over
-    /// a round's reading of it taken before the act's.
+    /// a round's reading taken before or in the act's second, if any.
     set: BTreeMap<String, Reading>,
 }
 
@@ -131,22 +131,22 @@ impl Served {
         served
     }
 
-    /// Serves this round's network, and Home's rows of it, keeping the
-    /// uplink as it stands. A thermostat an act set since this round read
-    /// it is served as the act left it, until a round reads it after.
+    /// Serves this round's network and Home's rows of it, keeping the uplink.
+    /// A thermostat an act set since the round read it is served as the act
+    /// left it, answering as the round found, until a round reads it after.
     pub fn network(&self, network: &Network) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = network.clone();
         held.set.retain(|id, reading| {
-            let Some(device) = network.devices.iter_mut().find(|device| &device.id == id) else {
+            let found = network.devices.iter_mut().find(|device| &device.id == id);
+            let Some(said) = found.and_then(|device| device.thermostat.as_mut()) else {
                 return false;
             };
-            let read_at = device.thermostat.as_ref().and_then(|said| said.read_at);
-            let newer = read_at.is_none_or(|then| then < reading.read_at);
-            if newer {
-                device.thermostat = Some(figures(reading, true));
+            let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
+            if kept {
+                *said = figures(reading, said.answering);
             }
-            newer
+            kept
         });
         self.serve(&mut held, network);
     }

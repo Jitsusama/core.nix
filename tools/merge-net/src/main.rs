@@ -696,8 +696,16 @@ mod tests {
 
     /// Runs git in `repo` with no user's or system's config, so the test
     /// reads the same wherever it runs, and gives what it printed. The
-    /// other modules' tests run their git through it too.
+    /// other modules' tests run their git through it too. A word that
+    /// holds `HEAD` in other letters is refused (`gits::folds_to_head`),
+    /// whatever git would take it as: a disk that folds case reads a
+    /// branch named so as `HEAD` itself.
     pub(crate) fn git_in(repo: &Path, arguments: &[&str]) -> String {
+        assert!(
+            !arguments.iter().any(|word| gits::folds_to_head(word)),
+            "git {arguments:?} holds HEAD in other letters: where a disk folds case a \
+             branch named so is read as HEAD itself, so name it another way, as `topic`"
+        );
         let ran = std::process::Command::new("git")
             .arg("-C")
             .arg(repo)
@@ -727,6 +735,12 @@ mod tests {
         fs::create_dir_all(&repo).unwrap();
         git_in(&repo, &["init", "-q", "-b", "main"]);
         repo
+    }
+
+    #[test]
+    #[should_panic(expected = "holds HEAD in other letters")]
+    fn a_case_that_names_a_branch_a_folding_disk_reads_as_head_is_refused() {
+        git_in(Path::new("."), &["rev-parse", "refs/heads/head"]);
     }
 
     #[test]

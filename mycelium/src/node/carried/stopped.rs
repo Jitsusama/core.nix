@@ -31,9 +31,8 @@ impl<S: Store> Shared<S> {
     /// leaves a trace. Of any other carry the node
     /// keeps who asked beside the failure, as it judged them while
     /// the carry ran ([`Vouched::kept`]), trusted as that record is
-    /// too; until 9 December 2026 it kept none (a lead's order of
-    /// that day). Where a line keeps none, as one kept before then,
-    /// or one that doesn't read whole as a judgement, a start judged
+    /// too. Where a line keeps none, or one that doesn't read whole
+    /// as a judgement, a start judged
     /// anew would be this node's own, as no asker's: none is brought
     /// back, and whoever is told hears which of the two. One that
     /// would start looser than the strict fence

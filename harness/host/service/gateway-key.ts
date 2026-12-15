@@ -102,8 +102,10 @@ export interface GatewayKeyOptions {
 	 * let go, so the journal says the config is read again: a host
 	 * that kept a command for days would otherwise leave it with no
 	 * line, and one whose config tells none by then with no reason.
+	 * `why` is what the request that ran it fails saying, which holds
+	 * the command's program and never its words.
 	 */
-	failedLate?: () => void;
+	failedLate?: (why: string) => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -289,7 +291,7 @@ function resolverOf(
 	withinMs: number,
 	letGo: {
 		readonly refused: (() => void) | undefined;
-		readonly failed: (() => void) | undefined;
+		readonly failed: ((why: string) => void) | undefined;
 	},
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
@@ -325,7 +327,7 @@ function resolverOf(
 		} catch (error) {
 			if (late && kept) {
 				kept = false;
-				letGo.failed?.();
+				letGo.failed?.(error instanceof Error ? error.message : String(error));
 			}
 			throw error;
 		}
@@ -343,8 +345,9 @@ function resolverOf(
  * gateway is asked, and no refusal would let the command go. Nor
  * is a word past {@link KEY_AT_MOST} characters, which a gateway
  * turns away as a header too long and not as a key refused, or one
- * that opens with an exclamation mark, which pi takes as a command
- * to run for a key wherever a variable holds it.
+ * that opens with an exclamation mark, which stands for a command
+ * to run for a key wherever pi's config holds one, and which a key
+ * from the environment may open with neither.
  * `readAgain` says the config is read again at the next resolve, for
  * the words of a program that isn't found.
  */
@@ -383,8 +386,13 @@ const UNRESOLVED = "Gateway key could not be resolved";
 /** The longest line of a command's own that a request's failure carries. */
 const SAID_AT_MOST = 200;
 
-/** The most characters a key has: a signed token runs to a thousand or so. */
-const KEY_AT_MOST = 8192;
+/**
+ * The most characters a key has. A signed token runs to a thousand
+ * or so, and the header that carries it is turned away as too long
+ * where its whole line passes 8192 characters at a common proxy, its
+ * name and scheme counted, so the bound stands well under that.
+ */
+const KEY_AT_MOST = 4096;
 
 /**
  * What a key is: one word of ASCII's printing characters, which is
