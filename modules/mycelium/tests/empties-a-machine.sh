@@ -20,7 +20,8 @@
 # once it was first read (`after-first-list`) or once a quest was
 # carried (`after-carry.QUEST`), each a jq filter over the list, and
 # which read of the list fails (`no-sessions-at`). So is sleep, so a
-# wait takes no time and is counted.
+# wait takes no time and is counted, and a case may say what happens
+# during one (`on-sleep`, a script run once).
 set -euo pipefail
 
 empties=$1
@@ -44,6 +45,10 @@ fail() {
 printf '#!%s\n' "$BASH" >"$WORK/bin/sleep"
 cat >>"$WORK/bin/sleep" <<'EOF'
 echo "$*" >>"$WORK/sleeps"
+if [[ -e "$WORK/on-sleep" ]]; then
+	mv "$WORK/on-sleep" "$WORK/on-sleep.ran"
+	bash "$WORK/on-sleep.ran"
+fi
 EOF
 printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
 cat >>"$WORK/bin/mycelium" <<'EOF'
@@ -98,6 +103,10 @@ share)
 carry)
 	quest=$1 to=$3
 	cat >>"$WORK/read"
+	if [[ -s "$WORK/carry-refused.$quest" ]]; then
+		cat "$WORK/carry-refused.$quest" >&2
+		exit 1
+	fi
 	if [[ -e "$WORK/carry-refused.$quest" ]]; then
 		echo "its session holds a lease, so it stays" >&2
 		exit 1
@@ -318,6 +327,16 @@ closes "passes over gull: it can't say when the person last wrote in it, so only
 	"one that can't say when the person wrote"
 asked_nothing "one that can't say when the person wrote"
 
+# So is one whose presence doesn't say whether the person wrote in it.
+fresh
+unsaid=$(session gull kestrel Q-DRIVEN '{"presence":{"driven":null}}')
+listing "$unsaid"
+run --all
+ends 0 "one that doesn't say whether the person wrote"
+says "passes over gull: it can't say when the person last wrote in it" \
+	"one that doesn't say whether the person wrote"
+asked_nothing "one that doesn't say whether the person wrote"
+
 # A session named that isn't on the machine is said, and nothing asked.
 fresh
 listing "$one"
@@ -447,6 +466,22 @@ unwhole stale "is older than the asking"
 unwhole none "isn't there"
 unwhole scrawl "holds no record that reads"
 
+# An arrival's file that isn't there when the session is first read on
+# the landing machine is waited for, five seconds at a time, and read
+# once it is.
+fresh
+listing "$one"
+echo none >"$WORK/arrival.Q-ONE"
+cat >"$WORK/on-sleep" <<'EOF'
+mkdir -p "$WORK/arrivals/Q-ONE/outbox.from-osprey"
+at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+echo "{\"at\":\"$at\",\"whole\":true}" \
+	>"$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json"
+EOF
+run --all
+ends 0 "an arrival's file that comes late"
+closes "its arrival's file: whole" "an arrival's file that comes late"
+
 # Each session is judged again from a list read just before its
 # asking: one that put a command out, took a terminal or began a turn
 # while the one before it was carried, or that left the machine, is passed over and
@@ -550,6 +585,18 @@ says "passes over skiff: its carry was refused, and nothing moved: its session h
 ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "a carry refused"
 says "moved 1, 1 read back whole" "a carry refused"
 closes "passed over 1" "a carry refused"
+
+# What a refusal says reaches no terminal with an escape in it.
+fresh
+listing "$one"
+printf 'its session said \033[31mno\007\n' >"$WORK/carry-refused.Q-ONE"
+run --all
+ends 0 "a refusal whose words hold an escape"
+closes "its carry was refused, and nothing moved: its session said  [31mno " \
+	"a refusal whose words hold an escape"
+if grep -q $'[\x1b\x07]' "$WORK/out"; then
+	fail "a refusal whose words hold an escape: the escape is said as it came"
+fi
 
 # A session this program asked twice inside the hour isn't asked a
 # third time; one asked twice before that is.
