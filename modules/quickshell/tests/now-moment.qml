@@ -6277,6 +6277,30 @@ ShellRoot {
             JSON.stringify(unnamedActs));
         Sessions.running = [windowed(Object.assign({}, acted, { presence: Object.assign({},
             acted.presence, { addresses: ["ACTED", "GONEGO"] }) }))];
+        // In a launcher that holds the doors into Agents, a look hands its
+        // acts through them with the cell behind it and the verb its row
+        // says, so its step holds Its Cell where the doors place it; from
+        // History too. The doors are stood in, naming what they were told.
+        const doored = { settings: { name: "doors" }, withCell: (acts, address, name, verb) =>
+            acts.concat([{ key: `cell:${address}:${name}:${verb}` }]) };
+        const cellOf = row => row.verbs().map(act => act.key)
+            .filter(key => key.startsWith("cell:")).join();
+        theLauncher.sources = sources.concat([doored]);
+        const waitingLook = forYou().find(row => row.key === "on:look:e");
+        const waitingCell = cellOf(waitingLook);
+        const servedLook = now.lookServed({ held: { id: "h", kind: "page", title: "Read H",
+            target: "https://example.com", state: "opened", cell: "ACTED" } },
+            "row:looks-history:h");
+        const servedCell = cellOf(servedLook);
+        expect("a look's row leads to its cell's page, by the doors, waiting and in History",
+            waitingCell === `cell:ACTED:Session E:${waitingLook.verb}`
+            && servedCell === `cell:ACTED:Session E:${servedLook.verb}`,
+            JSON.stringify([waitingCell, waitingLook.verb, servedCell, servedLook.verb]));
+        const cellless = cellOf(now.lookServed({ held: { id: "h", kind: "page", title: "Read H",
+            target: "https://example.com", state: "opened", session: "s-old", address: "GONEGO",
+            quest: "QEST-G", cell: null } }, "row:looks-history:h"));
+        theLauncher.sources = sources;
+        expect("one with no cell held for it is handed through no door", cellless === "", cellless);
         const listedActs = historyActs({ session: "s-old", address: "GONEGO", quest: "QEST-G",
             cell: null });
         expect("a look done with naming no cell, never one on another quest listing it",
