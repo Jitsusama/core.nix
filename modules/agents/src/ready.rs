@@ -480,7 +480,10 @@ mod tests {
         let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
         assert_eq!(gone.len(), 3, "its claim outlasts the one making: {gone:?}");
         // One whose watch never came to be held outlasts one making only.
-        assert!(ready.first("tides/gull", made("tides/gull")).is_some());
+        assert!(
+            ready.first("tides/gull", made("tides/gull")).is_some(),
+            "a place nothing holds is kept as first made"
+        );
         let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
         assert!(gone.is_empty(), "kept through the one making after");
         let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
