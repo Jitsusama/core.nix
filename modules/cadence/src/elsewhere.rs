@@ -134,6 +134,12 @@ pub struct Crowded {
     /// `measured_at` says; none where it says no time. A row a link
     /// last carried is as old as this.
     pub measured: Option<i64>,
+    /// When its way in last said its machine stopped, in seconds since
+    /// the epoch, as its stop's record says it (`stopped.said`,
+    /// mycelium's `facts::Stopped`); none where it says none as a
+    /// whole number. A link that carried the machine later than this
+    /// carried one that ran after the stop was last said.
+    pub stopped: Option<i64>,
 }
 
 impl Crowded {
@@ -258,6 +264,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                         .as_str()
                         .and_then(|at| at.parse::<jiff::Timestamp>().ok())
                         .map(jiff::Timestamp::as_second),
+                    stopped: m["stopped"]["said"].as_i64(),
                 })
             })
             .collect(),
@@ -307,6 +314,7 @@ mod tests {
                     away: false,
                     lost: false,
                     measured: None,
+                    stopped: None,
                 },
                 Crowded {
                     machine: "also-over".into(),
@@ -317,6 +325,7 @@ mod tests {
                     away: false,
                     lost: false,
                     measured: None,
+                    stopped: None,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -466,6 +475,40 @@ mod tests {
             "a row out of reach, or stopped while its machine runs still or by no word, \
              wasn't read as what a link last carried, or one stopped on another word \
              wasn't read as off and bare of nothing"
+        );
+    }
+
+    /// When a stop was last said is read as its record says it, a
+    /// whole number of seconds: one that says none, or says it another
+    /// way, says no time, and the hour's measure counts on that doubt.
+    #[test]
+    fn when_a_stop_was_last_said_is_read_only_as_a_whole_number() {
+        let row = |name: &str, said: &str| {
+            let record = format!(r#""stopped":{{"since":1,{said}"by":"X"}},"#);
+            let stopped = format!(r#""state":"stopped",{record}"#);
+            holding(&machine(name, r#""cpu""#, 0), &stopped)
+        };
+        let answer = format!(
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{}]}}}}"#,
+            row("said", r#""said":1794700000,"#),
+            row("unsaid", ""),
+            row("in-words", r#""said":"1794700000","#),
+            row("in-a-float", r#""said":1794700000.5,"#),
+            machine("mac", "", 10),
+        );
+        let read = crowded(&answer).unwrap_or_default();
+        assert_eq!(
+            read.iter()
+                .map(|c| (c.machine.as_str(), c.stopped))
+                .collect::<Vec<_>>(),
+            [
+                ("said", Some(1_794_700_000)),
+                ("unsaid", None),
+                ("in-words", None),
+                ("in-a-float", None),
+            ],
+            "when a stop was last said wasn't read as its record says it, or one that \
+             says no whole number was given a time"
         );
     }
 

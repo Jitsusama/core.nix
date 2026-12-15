@@ -23,16 +23,23 @@
 //! named as not judged too.
 //!
 //! Two realms may list one machine. The row that knows most words its
-//! line and says whether it is judged: one of now over one of a
-//! machine that is off, that over what a link last carried, and that
-//! over one too old. What a machine holds is another matter: each
+//! line and says whether it is judged: one of now over every other,
+//! and of the rest the later word, a stop by when it was last said
+//! and what a link last carried by when it carried it. So a stop last
+//! said after the link carried the machine leaves it off, and one
+//! last said before doesn't, since the machine ran after it: a
+//! stop's record left standing in one realm doesn't silence another
+//! realm's fresh count (round 000446, F11). A doubt between the two
+//! counts the machine. What a machine holds is another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
 //! that is judged holds nothing only where every row of it says so
 //! but one of a machine that is off, however old the row. A row of now
 //! holding nothing doesn't unsay what another realm's node last held
 //! (round 000439, F23), within the hour or past it: a link down that
 //! long has had no way to uncount them, and the row of now shows the
-//! machine runs (round 000443, F1).
+//! machine runs (round 000443, F1). A machine so counted, whose own
+//! wording row says it holds nothing, says another realm's row
+//! counted it (F10).
 //!
 //! The line goes into its owner's ask as cadence's own words, and a
 //! machine's name is whatever its row carries, so each is said by the
@@ -107,8 +114,9 @@ fn sat_on(
     Ok((on, alone.then_some(why)))
 }
 
-/// How much a row knows of its machine now, the least first.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// What a row knows of its machine now ([`Knows::beside`] weighs one
+/// beside another).
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Knows {
     /// What a link last carried, longer ago than is judged by.
     Old,
@@ -140,6 +148,23 @@ impl Knows {
     fn judges(self) -> bool {
         matches!(self, Self::Now | Self::Last)
     }
+
+    /// How much `row`, which knows this, knows beside another row of
+    /// its machine: the greater knows more. One of now is over every
+    /// other. Of the rest the later word is: when a stop was last
+    /// said, against when a link carried the machine, within the hour
+    /// or before it. A doubt counts the machine, so what a link last
+    /// carried is over a stop said at the same moment, a stop that
+    /// says no time reads as said at the epoch, as mycelium reads it,
+    /// and a row a link last carried that says no time is over every
+    /// stop.
+    fn beside(self, row: &Crowded) -> (bool, i64, bool) {
+        match self {
+            Self::Now => (true, 0, false),
+            Self::Off => (false, row.stopped.unwrap_or(0), false),
+            Self::Old | Self::Last => (false, row.measured.unwrap_or(i64::MAX), true),
+        }
+    }
 }
 
 /// One machine over its room, as the rows of it read.
@@ -170,7 +195,7 @@ fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
             continue;
         };
         held.bare &= bare;
-        if knows > held.knows {
+        if knows.beside(&row) > held.knows.beside(&held.row) {
             (held.row, held.knows) = (row, knows);
         }
     }
@@ -195,7 +220,8 @@ fn says(left: &[(Vec<String>, &str, &str, &str)], doubt: Option<String>) -> Stri
 
 /// The measure of `answers`, each realm's `mycelium machines` answer. A
 /// machine two realms both list is one machine, said once, and holds
-/// nothing only where every row of it that is judged says so.
+/// nothing only where every row of it says so but one of a machine
+/// that is off, whatever each row's age.
 #[must_use]
 pub fn crowded(
     answers: &[String],
@@ -274,27 +300,7 @@ pub fn crowded(
             })
             .map(|why| format!("{why}, so this machine is counted")),
     };
-    let crowded: Vec<String> = counted
-        .iter()
-        .map(|m| {
-            let last = if m.knows == Knows::Last {
-                " as a link last carried it,"
-            } else {
-                ""
-            };
-            format!(
-                "{} is over its room ({}){last} while {}",
-                plain(&m.row.machine),
-                m.row
-                    .over
-                    .iter()
-                    .map(|over| plain(over))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                some_of(&m.row.roomy, "has room", "have room")
-            )
-        })
-        .collect();
+    let crowded: Vec<String> = counted.iter().map(counted_as).collect();
     Measure {
         key: "crowded".to_owned(),
         class: Class::Ship,
@@ -304,6 +310,31 @@ pub fn crowded(
         owner: owner.to_owned(),
         behind: crowded,
     }
+}
+
+/// A counted machine's own line: what it is over, that a link last
+/// carried it where one did, and that another realm's row of it
+/// counted it where the row that words it says it holds nothing.
+/// Without that last, its owner was sent to a machine whose own node
+/// holds nothing, with no word why (round 000443, F10).
+fn counted_as(m: &Judged) -> String {
+    let last = if m.knows == Knows::Last {
+        " as a link last carried it,"
+    } else {
+        ""
+    };
+    let others = if m.row.bare() && !m.bare {
+        " counted by another realm's row of it,"
+    } else {
+        ""
+    };
+    let over: Vec<String> = m.row.over.iter().map(|over| plain(over)).collect();
+    format!(
+        "{} is over its room ({}){last}{others} while {}",
+        plain(&m.row.machine),
+        over.join(", "),
+        some_of(&m.row.roomy, "has room", "have room")
+    )
 }
 
 /// Some machines as a line says them: the first three by name and how

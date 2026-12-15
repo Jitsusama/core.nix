@@ -65,10 +65,24 @@ fn over(name: &str, state: &str) -> String {
 }
 
 /// A row over its room on cpu, saying it holds none, its machine
-/// stopped on its provider's word.
+/// stopped on its provider's word, last said at the hour.
 fn off(name: &str) -> String {
-    let by = r#"{"stopped":{"since":1,"said":1,"by":"TERMINATED"},"#;
-    over(name, "stopped").replacen('{', by, 1)
+    off_said(name, &NOW.to_string())
+}
+
+/// A row as [`off`] says one, its stop last said at `said`, as its
+/// record words it.
+fn off_said(name: &str, said: &str) -> String {
+    let by = format!(r#"{{"stopped":{{"since":1,"said":{said},"by":"TERMINATED"}},"#);
+    over(name, "stopped").replacen('{', &by, 1)
+}
+
+/// A row out of reach, over its room on cpu, that a link last carried
+/// `ago` seconds before the hour holding `holds`.
+fn carried(name: &str, ago: i64, holds: u8) -> String {
+    let at = jiff::Timestamp::from_second(NOW - ago).expect("it is a time");
+    let held = format!(r#""measured_at":"{at}","holds":{holds},"#);
+    over(name, "unreachable").replace(r#""holds":0,"#, &held)
 }
 
 /// A realm's machines: `rows`, and a mac with room.
@@ -191,9 +205,9 @@ fn a_machine_one_realm_lost_is_said_by_the_row_of_now() {
 /// row as old as its sleep (round 000419, F2). A row that says a
 /// time ahead of the hour's is judged, the doubt counting it. And
 /// of two realms' rows of one machine the one that knows most
-/// words the line, whichever comes first: one of now over one of
-/// a machine that is off, that over what a link last carried, and
-/// that over a row too old.
+/// words the line, whichever comes first: one of now over every
+/// other, and of the rest the later word, here a stop last said at
+/// the hour over what a link carried before it.
 #[test]
 fn what_a_link_last_carried_is_judged_for_an_hour_and_by_the_row_that_knows_most() {
     let held = |ago: i64| {
@@ -276,11 +290,7 @@ fn what_a_link_last_carried_is_judged_for_an_hour_and_by_the_row_that_knows_most
 /// stamp the far machine makes (round 000443, F1, F5).
 #[test]
 fn what_a_row_past_the_hour_held_still_counts_beside_a_row_that_judges() {
-    let carried = |ago: i64, holds: u8| {
-        let at = jiff::Timestamp::from_second(NOW - ago).expect("it is a time");
-        let held = format!(r#""measured_at":"{at}","holds":{holds},"#);
-        over("shared", "unreachable").replace(r#""holds":0,"#, &held)
-    };
+    let carried = |ago: i64, holds: u8| carried("shared", ago, holds);
     let none = r#"{"Ok":{"Sessions":[]}}"#;
     let read = |rows: &[&String]| {
         let each = |row: &&String| machines(std::slice::from_ref(*row));
@@ -294,19 +304,23 @@ fn what_a_row_past_the_hour_held_still_counts_beside_a_row_that_judges() {
     );
     let fresh = carried(60, 0).replace("cpu", "io");
     let (old, old_bare) = (carried(7200, 2), carried(7200, 0));
-    let by_link = "shared is over its room (io) as a link last carried it, while mac has room";
-    let now = (1.0, vec![line("shared")], SAYS.to_owned());
-    let linked = (1.0, vec![by_link.to_owned()], SAYS.to_owned());
+    let by = |over: &str| {
+        let line = format!("shared is over its room {over} {OTHERS}, while mac has room");
+        (1.0, vec![line], SAYS.to_owned())
+    };
+    let (now, linked) = (by("(cpu)"), by("(io) as a link last carried it,"));
     assert_eq!(
         [
             read(&[&bare, &old]),
             read(&[&old, &bare]),
             read(&[&bare, &halted, &old]),
             read(&[&old, &halted, &bare]),
+            read(&[&halted, &old, &bare]),
             read(&[&fresh, &old]),
             read(&[&old, &fresh]),
         ],
         [
+            now.clone(),
             now.clone(),
             now.clone(),
             now.clone(),
@@ -315,7 +329,8 @@ fn what_a_row_past_the_hour_held_still_counts_beside_a_row_that_judges() {
             linked
         ],
         "what a row past the hour held didn't count its machine beside a row that is \
-         judged and holds nothing, or the row that knows less worded the line"
+         judged and holds nothing, or the row that knows less worded the line, or the \
+         line didn't say another realm's row counted it"
     );
     let aside = |why: &str| (0.0, Vec::new(), format!("{SAYS} ({why})"));
     let empty = "shared is over with no session on it, not counted";
@@ -325,15 +340,149 @@ fn what_a_row_past_the_hour_held_still_counts_beside_a_row_that_judges() {
             read(&[&old, &halted]),
             read(&[&bare, &old_bare]),
             read(&[&old_bare, &bare]),
+            read(&[&bare, &halted, &old_bare]),
+            read(&[&halted, &old_bare, &bare]),
         ],
         [
             aside("shared was last carried over an hour ago, not judged"),
             aside("shared is off, not judged"),
             aside(empty),
+            aside(empty),
+            aside(empty),
             aside(empty)
         ],
         "a row past the hour was judged alone or beside a row that is off, or one that \
-         held nothing counted its machine"
+         held nothing counted its machine, or a row that is off, first or between, \
+         counted it beside rows that hold nothing (round 000446, F2)"
+    );
+}
+
+/// What a counted machine's line says where the row that words it
+/// says it holds nothing and another realm's row of it counted it.
+const OTHERS: &str = "counted by another realm's row of it";
+
+/// A machine counted though the row that words it says it holds
+/// nothing, with no session listed on it, says another realm's row
+/// counted it: worded by the plain line of now, its owner was sent to
+/// a machine whose own node holds nothing, with no word why (round
+/// 000443, F10, F16). The row that words it is the first of those
+/// that know most, so of two rows of now the line says so only where
+/// the first holds nothing.
+#[test]
+fn a_machine_another_realms_row_counted_says_so() {
+    let none = r#"{"Ok":{"Sessions":[]}}"#;
+    let read = |rows: &[&String]| {
+        let each = |row: &&String| machines(std::slice::from_ref(*row));
+        let answers: Vec<_> = rows.iter().map(each).collect();
+        crowded(&answers, &personal(none), &QUIET, "OWNER").behind
+    };
+    let bare = over("shared", "ready");
+    let unsaid = bare.replace(r#""holds":0,"#, "");
+    let held = carried("shared", 60, 2).replace("cpu", "io");
+    let others = format!("shared is over its room (cpu) {OTHERS}, while mac has room");
+    let last = "shared is over its room (io) as a link last carried it, while mac has room";
+    assert_eq!(
+        [
+            read(&[&bare, &unsaid]),
+            read(&[&unsaid, &bare]),
+            read(&[&bare, &held]),
+            read(&[&held]),
+        ],
+        [
+            vec![others.clone()],
+            vec![line("shared")],
+            vec![others],
+            vec![last.to_owned()]
+        ],
+        "a machine counted by another realm's row of it didn't say so, or one counted \
+         by the row that words it did"
+    );
+}
+
+/// A machine one realm says is off and another's link last carried is
+/// judged by which word is the later: a stop last said after the link
+/// carried it leaves it off, and one last said before doesn't, since a
+/// link carried the machine after its way in last said it stopped.
+/// Ranked above every last-carried row, a stop record left standing in
+/// one realm silenced another realm's fresh count of a machine that
+/// runs, each hour, for as long as the record stood (round 000446,
+/// F11; round 000439, F4, F12). A doubt counts the machine: the two
+/// said at one moment, a row a link last carried that says no time,
+/// and a stop that says none or none that reads.
+#[test]
+fn a_stop_last_said_before_a_link_carried_its_machine_leaves_it_judged() {
+    let none = r#"{"Ok":{"Sessions":[]}}"#;
+    let read = |rows: &[&String]| {
+        let each = |row: &&String| machines(std::slice::from_ref(*row));
+        let answers: Vec<_> = rows.iter().map(each).collect();
+        let m = crowded(&answers, &personal(none), &QUIET, "OWNER");
+        (m.now, m.says)
+    };
+    let stopped = |ago: i64| off_said("shared", &(NOW - ago).to_string());
+    let held = carried("shared", 60, 2);
+    let untimed = over("shared", "unreachable").replace(r#""holds":0,"#, r#""holds":2,"#);
+    let (before, after, with) = (stopped(600), stopped(30), stopped(60));
+    let unsaid = off("shared").replace(&format!(r#""said":{NOW},"#), "");
+    let in_words = off_said("shared", r#""now""#);
+    let counted = (1.0, SAYS.to_owned());
+    let unjudged = (0.0, format!("{SAYS} (shared is off, not judged)"));
+    assert_eq!(
+        [
+            read(&[&before, &held]),
+            read(&[&held, &before]),
+            read(&[&after, &held]),
+            read(&[&held, &after]),
+            read(&[&with, &held]),
+            read(&[&off("shared"), &untimed]),
+            read(&[&unsaid, &held]),
+            read(&[&in_words, &held]),
+        ],
+        [
+            counted.clone(),
+            counted.clone(),
+            unjudged.clone(),
+            unjudged,
+            counted.clone(),
+            counted.clone(),
+            counted.clone(),
+            counted
+        ],
+        "a stop last said before a link carried its machine left it unjudged, or one \
+         said after didn't, or a doubt between the two didn't count the machine"
+    );
+}
+
+/// A machine not judged stays so with a session listed on it: the
+/// laptop asleep all night is the machine a realm most likely still
+/// lists sessions on, and one read back in by the doubt that counts
+/// a machine would be asked about every hour again (round 000446,
+/// F8; round 000419, F2). Several are said as several, and the one
+/// machine a link last carried holding nothing by its own words
+/// (round 000439, F6, F11).
+#[test]
+fn a_machine_not_judged_stays_so_with_a_session_listed_on_it() {
+    let rows = [carried("asleep", 7200, 2), carried("asleep-too", 7200, 0)];
+    let listed = r#"{"Ok":{"Sessions":[{"machine":"asleep","state":"unreachable"},
+        {"machine":"asleep-too","state":"idle"}]}}"#;
+    let m = crowded(&[machines(&rows)], &personal(listed), &QUIET, "OWNER");
+    assert_eq!(
+        (m.now, m.says),
+        (
+            0.0,
+            format!("{SAYS} (asleep, asleep-too were last carried over an hour ago, not judged)")
+        ),
+        "a machine last carried over an hour ago was judged for a session listed on it, \
+         or two weren't said as several"
+    );
+    let none = r#"{"Ok":{"Sessions":[]}}"#;
+    let one = machines(&[carried("dropped", 60, 0)]);
+    assert_eq!(
+        crowded(&[one], &personal(none), &QUIET, "OWNER").says,
+        format!(
+            "{SAYS} (dropped is over with no session on it as a link last carried it, not \
+             counted)"
+        ),
+        "the one machine set aside on what a link last carried wasn't said so"
     );
 }
 
@@ -501,22 +650,26 @@ fn a_machine_named_in_the_line_is_said_by_a_names_letters_and_no_longer() {
 /// left out only where each row of it says it holds nothing, but one
 /// of a machine that is off, whichever realm's comes first. A row of a machine that
 /// is off says nothing beside one of now, and beside what a link
-/// last carried leaves the machine unjudged, as it does alone: one
-/// node's word that a machine is off is more than another's that
-/// no link reaches it (round 000419, F1). What a link last carried
+/// carried before its stop was last said leaves the machine
+/// unjudged, as it does alone: one node's word that a machine is
+/// off is more than another's that no link has reached it since
+/// (round 000419, F1). What a link last carried
 /// words nothing beside a row of now, but what it held still counts
 /// the machine: each realm's node counts its own held sessions, so
 /// a row of now holding nothing doesn't unsay another node's count
 /// (round 000439, F23). Which row worded a machine set aside is told
-/// by the whole of its words (F20).
+/// by the whole of its words (F20). Each row was measured a minute
+/// before the hour, where a stop is last said at it.
 #[test]
 fn a_machine_two_realms_list_is_judged_once() {
+    let at = jiff::Timestamp::from_second(NOW - 60).expect("it is a time");
     let row = |(holds, state): (&str, &str)| {
         let shared = match state {
             "off" => off("shared"),
             state => over("shared", state),
         };
-        machines(&[shared.replace(r#""holds":0,"#, holds)])
+        let stamped = format!(r#""measured_at":"{at}",{holds}"#);
+        machines(&[shared.replace(r#""holds":0,"#, &stamped)])
     };
     let none = r#"{"Ok":{"Sessions":[]}}"#;
     let of = |rows: &[(&str, &str)]| {
@@ -567,8 +720,8 @@ fn a_machine_two_realms_list_is_judged_once() {
             counted,
         ],
         "a machine two realms list was counted or left out twice, left out with a row \
-         of it that is judged saying it holds something or not saying, or judged by a \
-         row that knows less than another of it"
+         of it, but one that is off, saying it holds something or not saying, or judged \
+         by a row that knows less than another of it"
     );
     // Three realms, a row that is off between the two that are judged:
     // what a link last carried still counts under a row of now.
