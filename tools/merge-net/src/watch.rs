@@ -4755,6 +4755,14 @@ mod tests {
             "a round of {count}, {wide} wider, and a quick look of {count} beside it built \
              {most} here at once"
         );
+        // Each runs a score of builds, three at once, so they overlap
+        // for most of both: a quick look that waited at the round's
+        // gate would leave the two together at the round's own count.
+        assert!(
+            most > count,
+            "a quick look beside a round of {count} waited for the round's builds: {most} \
+             were built here at once"
+        );
     }
 
     #[test]
