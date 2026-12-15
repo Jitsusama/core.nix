@@ -204,8 +204,8 @@ The lines are:
    `biddings` says it takes a bidding the other end's node keeps
    (`Bidding`, frame 37) for its own node; an end older than it
    skips the frame, as one it can't read, so none is sent to an end
-   that doesn't say it. Each end says `"biddings": true`, and no
-   end sends one yet.
+   that doesn't say it. Each end says `"biddings": true`, and an
+   end its node keeps sends them.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3695,17 +3695,26 @@ The lines are:
     change (`Bid`, The Socket), told so the other end's node keeps
     it beside its own. `bidding` is the bidding as that node's file
     lays one out, and the end that hears it reads none of it. It is
-    owed only an end whose hello says `biddings`; each end's does,
-    and no end sends it yet. The end that hears one gives it to its
+    owed only an end whose hello says `biddings`; each end's does.
+    An end its node keeps in its own process sends them: its node
+    hands it every bidding that stands, as the node starts and each
+    time it keeps one, and the end sends each one it hasn't sent as
+    it stands now, all of them as the link opens, at once and ahead
+    of the shares that wait. It sends them only to an end that
+    would take one of it: one it tells its carries with, or a
+    machine it made (its way in says `releases` and the other
+    end's hello doesn't). One that stands no more is sent to
+    nobody, and an end the other machine dialled sends none. The
+    end that hears one gives it to its
     own node as `Bidden` (The Socket), saying the machine that told
     it as `from`, only where a key proved that machine and either
     the two ends tell each other their carries (both hellos say
     `shows`, neither says `releases` and the other end is no
     worker) or that machine made this one. So a worker's is
     dropped, and so is one a machine this one made tells: where
-    both hellos say `shows`, this end's says `releases` and the
-    other's doesn't, it is dropped by that alone, whatever else is
-    so of the link. One longer than 4096 bytes, written as JSON, is
+    this end's way in says `releases` and the other end's hello
+    doesn't, it is dropped by that alone, whatever either hello
+    says it shows. One longer than 4096 bytes, written as JSON, is
     dropped unread by its node. It gives the rest from its node's
     own process, one at a time in the order told, 64 waiting at the
     most and one told past them dropped, so 262,144 bytes wait at
