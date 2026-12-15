@@ -373,21 +373,8 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
     let runtime = home.0.join("run");
     std::fs::create_dir(&runtime).expect("a runtime folder");
     let _portal = begun(&home, &node.socket, &["--wait"]);
-    let waited = Timed::start();
     // Its door is there before its cell is.
-    let door = loop {
-        assert!(
-            waited.within(PATIENCE),
-            "no door of a portal that waits: it {}",
-            waited.said(PATIENCE)
-        );
-        let doors = std::fs::read_dir(runtime.join("portal/door")).ok();
-        let door = doors.and_then(|mut doors| doors.next()?.ok());
-        if let Some(door) = door {
-            break door.file_name().to_string_lossy().into_owned();
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
+    let door = door_of_one_that_waits(&runtime);
     // Its node holds no cell yet and none comes while it is asked,
     // so what its callers are told is the wait's own answer.
     let asked = Timed::start();
@@ -406,6 +393,26 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
         "a caller was held: the two {}",
         asked.said(portal::door::PATIENCE)
     );
+}
+
+/// The door of the one portal under `runtime`, named as its line
+/// names it, once that portal has opened it: one that waits has as
+/// it begins to.
+fn door_of_one_that_waits(runtime: &Path) -> String {
+    let waited = Timed::start();
+    loop {
+        assert!(
+            waited.within(PATIENCE),
+            "no door of a portal that waits: it {}",
+            waited.said(PATIENCE)
+        );
+        let doors = std::fs::read_dir(runtime.join("portal/door")).ok();
+        let door = doors.and_then(|mut doors| doors.next()?.ok());
+        if let Some(door) = door {
+            break door.file_name().to_string_lossy().into_owned();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// A portal begun on the gate, against a node standing in that
