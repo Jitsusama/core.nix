@@ -37,14 +37,16 @@ impl Journal {
         self.asked(Some(address), by, ("unanswered", Some(&why)));
     }
 
-    /// Says that a wait ended with `count` shows unsaid.
+    /// Says that a wait ended with `count` shows unsaid, in a
+    /// field of its own: a window's end counts its unsaid lines in
+    /// another, and a reader of either reads no other's count.
     fn left(&self, count: u64) {
         let shows = if count == 1 { "show" } else { "shows" };
         let message = format!(
             "the wait of this ostiole ended with {count} {shows} asked of it from outside \
              unsaid, each inside a minute of one like it that it said"
         );
-        let fields = [("PORTAL_ASKED_UNSAID", count.to_string())];
+        let fields = [("PORTAL_WAITED_UNSAID", count.to_string())];
         self.send(Weight::Odd, &message, &fields);
     }
 }
@@ -120,8 +122,10 @@ mod tests {
         let said = "MESSAGE=the wait of this ostiole ended with 3 shows asked of it from \
             outside unsaid, each inside a minute of one like it that it said\nPRIORITY=4\n";
         assert!(entry.starts_with(said), "what it says: {entry}");
-        let count = "\nPORTAL_ASKED_UNSAID=3\n";
+        let count = "\nPORTAL_WAITED_UNSAID=3\n";
         assert!(entry.contains(count), "the count as a field: {entry}");
+        let a_windows = "\nPORTAL_ASKED_UNSAID=";
+        assert!(!entry.contains(a_windows), "a window's field: {entry}");
         journal.waited(None, &Said::Left(1));
         let entry = next(&heard).expect("an entry for one unsaid");
         let one = "MESSAGE=the wait of this ostiole ended with 1 show asked ";
