@@ -3,7 +3,7 @@
  * it stands, in a clone of a bare origin with this harness's Biome and
  * vitest installed, the commit to merge as its last word. Each case
  * commits a change on a branch off a main that holds a Biome config, the
- * package.json pinning Biome, and the package's two count rules with
+ * package.json pinning Biome, and the package's count rules with
  * one script waiting on its suppression, so only the change's own files
  * are judged. A change that passes goes on to lent-check-gate.sh, whose
  * stand-in keeper here holds a passing check of every commit, and on to
@@ -49,11 +49,14 @@ import {
 	COUNT_RULES,
 	gateState,
 	judgedOnMain,
+	KEPT_TEST,
+	keptTest,
 	LONG_LIST,
 	LOOSE,
 	OLD,
 	PINNED,
 	packageJson,
+	SKIP_LIST,
 	SUPPRESSION_LIST,
 	suppressionList,
 	tooled,
@@ -163,6 +166,22 @@ async function change(
 		await git(checkout, "add", "--", file);
 	}
 	await git(checkout, "commit", "-q", "-m", "change");
+	return git(checkout, "rev-parse", "HEAD");
+}
+
+/**
+ * Commits on a branch of its own what git does to main's files when
+ * given `args`, as an `rm` or a `mv`, under `message`, answering the
+ * commit.
+ */
+async function reshaped(
+	checkout: string,
+	args: string[],
+	message = "change",
+): Promise<string> {
+	await git(checkout, "checkout", "-q", "-B", "work", "origin/main");
+	await git(checkout, ...args);
+	await git(checkout, "commit", "-q", "-m", message);
 	return git(checkout, "rev-parse", "HEAD");
 }
 
@@ -2412,6 +2431,204 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.code).toBe(1);
 		expect(answered.said).toContain("no vitest installed");
 		expect(answered.said).toContain("pnpm install --frozen-lockfile");
+	});
+
+	it("refuses a change that skips a test, naming the file", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, { [KEPT_TEST]: keptTest("it.skip") });
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`${KEPT_TEST}: 1, listed 0`);
+		expect(answered.said).toContain("main's count rules refuse");
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("refuses a change that lists its own new skip", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, {
+			[KEPT_TEST]: keptTest("it.skip"),
+			[SKIP_LIST]: suppressionList(`${KEPT_TEST} 1`),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`${KEPT_TEST} 1, main has 0`);
+		expect(answered.said).toContain("raises a list that only shrinks");
+	});
+
+	it("refuses a change that takes a test file out, naming the line that owns up to it", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, ["rm", "-q", KEPT_TEST]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a test file out that a commit of the head owns up to, saying which", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+		expect(answered.said).toContain(KEPT_TEST);
+	});
+
+	it("refuses a test file out that a commit owns up to by another's name", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes\n\nTest-Gone: ${KEPT_TEST}.bak`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+	});
+
+	it("takes the line that owns up as the gate prints it, indented", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes with its code\n\n  Test-Gone: ${KEPT_TEST}  `,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("refuses the one test file of two out that no commit owns up to", async () => {
+		const other = "tests/other.test.ts";
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest(), [other]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST, other],
+			`two checks go\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+		expect(answered.said).toContain(`Test-Gone: ${other}`);
+		expect(answered.said).not.toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	it("reads the line that owns up from an earlier commit of the head", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "work", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "rm", "-q", KEPT_TEST);
+		await git(checkout, "commit", "-q", "-m", "and goes");
+		const sha = await git(checkout, "rev-parse", "HEAD");
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("reads no line that owns up from a commit main holds", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "said", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`Test-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		await git(checkout, "fetch", "-q", "origin");
+		const sha = await reshaped(checkout, ["rm", "-q", KEPT_TEST]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	// The lanes run tests/**/*.test.ts and nothing else, so a test moved
+	// to another name or another place has stopped running as surely as
+	// one deleted.
+	it.each([
+		["a name no lane runs", "tests/kept.spec.ts"],
+		["a place no lane reads", "kept.test.ts"],
+	])("refuses a test file renamed to %s as one taken out", async (_, to) => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, ["mv", KEPT_TEST, to]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	it("says nothing of a test file the head only renames", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, [
+			"mv",
+			KEPT_TEST,
+			"tests/held.test.ts",
+		]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).not.toContain("test file(s)");
+	});
+
+	it("says nothing of a test file main took out since the head was cut", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, {
+			"lib/tidy.ts": "export const tidy = 1;\n",
+		});
+		await git(checkout, "checkout", "-q", "-B", "gone", "origin/main");
+		await git(checkout, "rm", "-q", KEPT_TEST);
+		await git(checkout, "commit", "-q", "-m", "main takes it out");
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).not.toContain("test file(s)");
 	});
 
 	// A rule the gate's list leaves out runs only under a whole pnpm test,

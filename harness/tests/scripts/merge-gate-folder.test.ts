@@ -35,6 +35,8 @@ import { folderRead, scriptsReading } from "./support/gate-folder.ts";
 import {
 	gateState,
 	judgedOnMain,
+	KEPT_TEST,
+	keptTest,
 	LOOSE,
 	OLD,
 	SUPPRESSION_LIST,
@@ -181,6 +183,38 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 		expect(answered.said).not.toContain("than its own changes there make");
 		expect(runs(on)).toBe(0);
 	});
+
+	it.each([
+		["refuses it, where no commit owns up to it", "the check goes", 1],
+		[
+			"lets it out, where a commit of the repository's owns up to it",
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+			0,
+		],
+	])(
+		"names a test file taken out under the folder from the package's top, and %s",
+		{ timeout: 60_000 },
+		async (_, message, code) => {
+			const on = await judging();
+			await changed(on, { [`${PKG}/${KEPT_TEST}`]: keptTest() }, "main");
+			await git(on.checkout, "push", "-q", "origin", "main");
+			await git(on.checkout, "fetch", "-q", "origin");
+			await git(on.checkout, "checkout", "-q", "-B", "work", "origin/main");
+			await git(on.checkout, "rm", "-q", `${PKG}/${KEPT_TEST}`);
+			await git(on.checkout, "commit", "-q", "-m", message);
+			const sha = await git(on.checkout, "rev-parse", "HEAD");
+
+			const answered = await answer(on, GATE(), sha);
+
+			expect(answered.code, answered.said).toBe(code);
+			expect(answered.said).toContain(
+				code === 1
+					? `  Test-Gone: ${KEPT_TEST}\n`
+					: `each owned up to in a commit's message; that passes, said here:\n  ${KEPT_TEST}\n`,
+			);
+			expect(answered.said).not.toContain(`${PKG}/${KEPT_TEST}`);
+		},
+	);
 
 	it.each([
 		["a folder that is no checkout", async (on: Machine) => on.state],
