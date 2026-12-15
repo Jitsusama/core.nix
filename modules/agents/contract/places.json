@@ -7133,6 +7133,34 @@
     }
   },
   {
+    "key": "row:machine/heron:footprint:up-since",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797076797000
+          },
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:footprint:up-since",
+      "kind": "figure",
+      "name": "Up Since",
+      "order": 27648,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797076797000
+        }
+      ]
+    }
+  },
+  {
     "key": "row:machine/heron:health",
     "kind": "row",
     "row": {
@@ -7148,7 +7176,7 @@
       "key": "row:machine/heron:health",
       "kind": "part",
       "name": "Health",
-      "order": 27648,
+      "order": 28672,
       "place": "machine/heron",
       "side": [
         {
@@ -7174,7 +7202,7 @@
       "key": "row:machine/heron:health:measured",
       "kind": "figure",
       "name": "Measured",
-      "order": 28672,
+      "order": 29696,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -7196,7 +7224,7 @@
       "key": "row:machine/heron:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 29696,
+      "order": 30720,
       "place": "machine/heron",
       "side": [
         {
@@ -7221,7 +7249,7 @@
       "key": "row:machine/heron:name",
       "kind": "figure",
       "name": "Name",
-      "order": 30720,
+      "order": 31744,
       "place": "machine/heron",
       "side": [
         {
@@ -7244,7 +7272,7 @@
       "key": "row:machine/heron:system",
       "kind": "figure",
       "name": "System",
-      "order": 31744,
+      "order": 32768,
       "place": "machine/heron",
       "side": [
         {
@@ -7273,7 +7301,7 @@
       "key": "row:machine/heron:act:start",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 32768,
+      "order": 33792,
       "place": "machine/heron"
     }
   },
@@ -7296,7 +7324,7 @@
       "key": "row:machine/heron:act:update",
       "kind": "act",
       "name": "Update It",
-      "order": 33792,
+      "order": 34816,
       "place": "machine/heron",
       "sure": true
     }
@@ -7317,7 +7345,7 @@
       "key": "row:machine/heron:act:copy-name",
       "kind": "act",
       "name": "Copy the Name",
-      "order": 34816,
+      "order": 35840,
       "place": "machine/heron"
     }
   },
