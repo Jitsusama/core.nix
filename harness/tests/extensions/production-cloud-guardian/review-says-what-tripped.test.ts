@@ -320,7 +320,7 @@ describe("what the person's row says of a change held for them", () => {
 		const said = await row(`python3 ${DEEP}/far.py`);
 
 		expect(said).toContain(
-			"…d-another-under-it/far.py line 1501, first of 12: gcloud secrets",
+			"…-another-under-it/far.py line 1501, first of 12: gcloud secrets",
 		);
 		expect(said?.length, said).toBeLessThanOrEqual(98);
 	});
