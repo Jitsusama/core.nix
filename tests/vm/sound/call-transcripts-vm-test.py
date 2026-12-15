@@ -58,8 +58,8 @@ DAEMON = "call-transcripts.service"
 # Where a process run as the model's is, that only waits, says its id.
 HELD_PID = "/home/joel/held-pid"
 # A call left written down with no summary, as a daemon stopped while its summary waited leaves
-# one, and how long the daemon started again has to take it up: it lets two minutes pass
-# first and looks each minute after (owed.rs), on a machine that may be busy.
+# one, and how long the daemon started again has to take it up: it lets half a minute pass
+# first and looks each half minute after (owed.rs), on a machine that may be busy.
 OWED = "Retro"
 TAKEN_UP_WITHIN = timedelta(minutes=10)
 # What a call's one file holds where its summary would be, as filed.rs has it.
@@ -351,12 +351,17 @@ def owed(joel: Joel, written: dict[str, Any], restarted: dict[str, Any]) -> dict
     # Asked for only so the model's group was read before the daemon is started once more.
     del restarted
     try:
+        # The meeting stopped is still on where this runs alone, and a summary waits out a call.
+        joel.run("systemctl --user stop call || true")
+        joel.wait_for(
+            f"{joel.listing()} | jq -e '.records[] | select(.key == \"call:e2\") | .ended != null'",
+            ANSWERS_WITHIN,
+        )
         whole = joel.run(f"cat {shlex.quote(written['folder'])}/transcript.md")
         said = whole.split("## Transcript\n\n", 1)[1]
         file = f"# {OWED}\n\n## Summary\n\n{PENDING}\n\n## Transcript\n\n{said}"
-        now = int(joel.machine.succeed("date +%s%3N"))
-        # Over five minutes ago, so it reads as plainly over once the daemon has settled.
-        ended = now - 300_000
+        # Over five minutes ago, so it reads as plainly over as soon as the daemon looks.
+        ended = int(joel.machine.succeed("date +%s%3N")) - 300_000
         meta = {"key": "call:owed", "title": OWED, "started": ended - 300_000, "ended": ended}
         joel.run(
             "mkdir -m 700 Documents/Calls/owed;"
@@ -431,16 +436,6 @@ def test_an_ended_call_lets_the_machine_go_idle(joel: Joel, call: dict[str, Any]
     joel.wait_for(
         "! systemd-inhibit --list --no-legend | grep -qF call-transcripts", ANSWERS_WITHIN
     )
-
-
-def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar(
-    summing: dict[str, str],
-) -> None:
-    """The model's process runs in a scope of its own in background.slice, held to its bar."""
-    group = summing["group"]
-    assert "/background.slice/" in group, f"the model's process runs in {group}"
-    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
-    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
 
 
 def test_a_summary_holds_off_sleep_while_it_runs(interrupted: dict[str, bool]) -> None:
@@ -573,10 +568,14 @@ def test_a_call_stopped_isnt_transcribed_again_once_rejoined(
         joel.run("systemctl --user stop call || true")
 
 
-def test_the_models_process_is_told_its_bar_is_its_own_and_may_lift_it(
-    restarted: dict[str, Any],
+def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar_it_may_lift(
+    summing: dict[str, str], restarted: dict[str, Any]
 ) -> None:
-    """A process run as the model's is told it's barred, and its account's write lifts the bar."""
+    """The model's process runs in a scope of its own, held to a bar it's told is its to lift."""
+    group = summing["group"]
+    assert "/background.slice/" in group, f"the model's process runs in {group}"
+    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
+    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
     assert restarted["told"] == "1", "the process isn't told the bar is its own"
     assert restarted["bar"] == str(BAR), f"its group's soft bar is {restarted['bar']}"
     assert restarted["lifted"] == "max", f"its bar after a lift is {restarted['lifted']}"
