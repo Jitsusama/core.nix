@@ -232,12 +232,15 @@ input pipeline or screen. No unit or running host is installed yet.
   no key. The cost is that a kept command's one failure, a slow
   machine's among them, puts the host on whatever its config says
   then: where that tells none, each request fails until it is
-  mended, and the journal says so once. A command the host hasn't
+  mended, and the journal says so once, and again where why none
+  is told changes. A command the host hasn't
   kept that gives no key, told as the host started or told late,
-  is said in the journal too, with what its request failed saying
-  (keyGaveNone): once for each command, until it prints a key, so
-  that a host with no key can be read from its journal by whoever
-  reads the machine, and not from its sessions' failures alone.
+  is said in the journal too (keyGaveNone): once for each command,
+  until it prints a key, so that a host with no key can be read
+  from its journal by whoever reads the machine, and not from its
+  sessions' failures alone. The journal says of a failed command
+  its program and how it ended, never a line of its own, which
+  the request that failed carries to its session alone.
   A key is one word of plain
   ASCII characters, 4,096 at most and the first no exclamation
   mark: a command that prints a blank, a second line or any other
