@@ -37,6 +37,8 @@ let standing: Standing | undefined;
 // What the page last said beside how it stands: a line copied, or one that couldn't be, kept
 // until the reader opens or shuts a row or the page's standing changes.
 let copied = "";
+// How many times the reader's way has moved, so words said a frame late are dropped once it has.
+let walks = 0;
 // What the watch couldn't read, said until net's records come whole again.
 const heard = new Heard();
 
@@ -89,6 +91,7 @@ function drawRows(): boolean {
 /** Writes in the address the device open, so a link back lands on it, or none. */
 function follows(): void {
   copied = "";
+  walks += 1;
   const [open] = walk.path;
   const device = open === undefined ? undefined : house?.places.find((each) => each.id === open);
   const hash =
@@ -135,14 +138,18 @@ const KEPT = "The browser kept the clipboard from the page; the line is on its r
 
 /**
  * Says `words` at the foot, cleared first for a frame so the same words said again, as a
- * second copy of one line, are told again rather than left as they stood.
+ * second copy of one line, are told again rather than left as they stood. A walk inside that
+ * frame cleared them for the row it went to, so they aren't written back under it.
  */
 function sayDone(words: string): void {
   copied = "";
   sayWhen();
+  const at = walks;
   requestAnimationFrame(() => {
-    copied = words;
-    sayWhen();
+    if (at === walks) {
+      copied = words;
+      sayWhen();
+    }
   });
 }
 

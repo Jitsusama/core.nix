@@ -65,7 +65,8 @@ interface Dialled {
 /**
  * The set point the house heads for: heating, the lowest, and cooling, the highest, which in
  * auto are the heat-below and cool-above ends. A thermostat runs on a little past its point, so
- * where the house is now never picks the other end.
+ * where the house is now never picks the other end: a house heating already past its point
+ * draws its short arc back to that point, as it is, rather than on to the cooling end.
  */
 function heading(points: readonly number[], doing: Doing): number | undefined {
   if (doing === "heating") {
