@@ -302,6 +302,30 @@ mod tests {
         );
     }
 
+    // The guard's status is read from its text, where a figure that
+    // can't be read at all, or one shaped as the map `serde_json`
+    // hands a word's text under, costs only itself.
+    #[test]
+    fn a_figure_past_reading_costs_a_guards_status_only_itself() {
+        let home = Path::new("/home/joel");
+        for free in [
+            "1e999",
+            "{\"$serde_json::private::RawValue\":\"7\"}",
+            "{\"$serde_json::private::RawValue\":7}",
+        ] {
+            let status = format!(
+                "{{\"version\":2,\"heartbeat\":{NOW},\"filesystems\":[{{\"path\":\"/\",\
+                 \"band\":\"critically-full\",\"free\":{free},\"nix_floor\":1,\
+                 \"exhausted\":false}}]}}"
+            );
+            assert_eq!(
+                says(status.as_bytes(), home),
+                Some(Band::CriticallyFull),
+                "{free} as the bytes free: its guard's word stands"
+            );
+        }
+    }
+
     #[test]
     fn a_guard_still_saying_the_old_words_is_banded_in_the_new() {
         let home = Path::new("/home/joel");

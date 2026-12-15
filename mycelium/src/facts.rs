@@ -2245,6 +2245,9 @@ mod tests {
     // A word another node said, read whatever its shape.
     mod hears_a_word_of_any_shape;
 
+    // Each key of a record that may come in a shape unknown here.
+    mod hears_each_key_in_any_shape;
+
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
@@ -2549,18 +2552,6 @@ mod tests {
             Some(None),
             "and left unsaid"
         );
-    }
-
-    #[test]
-    fn an_accelerator_that_says_no_driver_is_refused_whatever_its_kind() {
-        for kind in ["gpu", "tpu"] {
-            let mut machine = in_state("kestrel", "ready".into());
-            machine["accelerators"] = serde_json::json!([{"kind": kind}]);
-            assert!(
-                serde_json::from_value::<Machine>(machine).is_err(),
-                "a {kind} that names no driver"
-            );
-        }
     }
 
     #[test]
