@@ -21,6 +21,17 @@ use crate::record::bidding::Bidding;
 use crate::store::Store;
 use crate::wire::{Bid, Reply, Response, Sprout};
 
+/// The biddings `realm`'s node keeps, with every one that stands
+/// handed to `links`. A stand-in: the node hands its links none yet.
+#[cfg(test)]
+fn kept_beside(
+    _carries: &std::path::Path,
+    _realm: &str,
+    _links: &crate::link::starts::Asks,
+) -> std::sync::Arc<Biddings> {
+    todo!("the node's biddings, handed to its links")
+}
+
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 

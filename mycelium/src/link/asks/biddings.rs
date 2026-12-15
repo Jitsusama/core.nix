@@ -306,4 +306,9 @@ impl Unkepts {
 }
 
 #[cfg(test)]
+mod told;
+#[cfg(test)]
+use told::Woke;
+
+#[cfg(test)]
 mod tests;

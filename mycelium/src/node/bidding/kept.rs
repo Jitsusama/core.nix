@@ -21,6 +21,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::sync::Arc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
@@ -288,6 +290,20 @@ fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Bidding> {
         );
     }
     held
+}
+
+#[cfg(test)]
+impl Biddings {
+    /// These biddings with `tell` handed every one that stands. A
+    /// stand-in: nothing is handed on yet.
+    #[must_use]
+    pub fn telling(
+        self,
+        _now: Timestamp,
+        _tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static,
+    ) -> Self {
+        todo!("every one that stands, at once and each time one is kept")
+    }
 }
 
 #[cfg(test)]
