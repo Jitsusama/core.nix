@@ -411,6 +411,16 @@ Singleton {
     function layerLeft(whose) {
         layersUp = layersUp.filter(one => one.whose !== whose);
     }
+    // An end of a Go To, said to a test that waits on it (Report) and told
+    // to the journal whatever the reports option: on a person's own machine
+    // the reports are off, and a press that raised an ostiole, opened one
+    // or left a window where it stood said nothing there of how it ended
+    // (2026-12-15). `reported` is what the tests wait on where its words
+    // open with Go To themselves.
+    function goToEnded(words, reported) {
+        Report.say(reported ?? words);
+        console.info(`sessions: Go To ${words}`);
+    }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
     // or it came too late, either of which leaves it where it opened, said.
@@ -421,9 +431,11 @@ Singleton {
         goingTo = null;
         const waited = Date.now() - going.at;
         if (root.keysWent(going.from))
-            Report.say(`Go To's window ${window.id} left where it opened: the focus moved`);
+            goToEnded(`left window ${window.id} where it opened: the focus moved`,
+                `Go To's window ${window.id} left where it opened: the focus moved`);
         else if (waited >= goToPatience)
-            Report.say(`Go To's window ${window.id} left where it opened: it took ${waited} ms`);
+            goToEnded(`left window ${window.id} where it opened: it took ${waited} ms`,
+                `Go To's window ${window.id} left where it opened: it took ${waited} ms`);
         else
             Niri.act({ FocusWindow: { id: window.id } });
     }
@@ -5105,7 +5117,7 @@ Singleton {
             const words = session.attach;
             if (listed && (behind ?? "") !== "") {
                 // Listed while an ostiole was asked, his keys gone since.
-                Report.say(`left the viewer of ${session.address} where it is, `
+                goToEnded(`left the viewer of ${session.address} where it is, `
                     + `window ${listed.id}: ${behind}`);
             } else if (listed) {
                 Niri.act({ FocusWindow: { id: listed.id } });
@@ -5616,12 +5628,12 @@ Singleton {
             const why = moved();
             ostioleTurning = "";
             if (why !== "") {
-                Report.say(`left the ostiole ${how} ${address} where it is, `
+                goToEnded(`left the ostiole ${how} ${address} where it is, `
                     + `window ${one.window}: ${why}`);
                 return;
             }
             Niri.act({ FocusWindow: { id: one.window } });
-            Report.say(`raised the ostiole ${how} ${address}, window ${one.window}`);
+            goToEnded(`raised the ostiole ${how} ${address}, window ${one.window}`);
         };
         const otherwise = why => {
             const behind = moved();
@@ -5683,13 +5695,13 @@ Singleton {
         const named = portalNamed(session.address);
         const listed = listedNamed(named);
         if (listed && why !== "") {
-            Report.say(`left the ostiole opened on ${session.address} where it is, `
+            goToEnded(`left the ostiole opened on ${session.address} where it is, `
                 + `window ${listed.id}: ${why}`);
             return true;
         }
         if (listed) {
             Niri.act({ FocusWindow: { id: listed.id } });
-            Report.say(`raised the ostiole opened on ${session.address}, window ${listed.id}`);
+            goToEnded(`raised the ostiole opened on ${session.address}, window ${listed.id}`);
             return true;
         }
         if (Date.now() - (attaching[named] ?? 0) < viewPatience)
@@ -5698,7 +5710,7 @@ Singleton {
         const into = root.goesTo(session);
         root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
             why === "" ? into : root.unfocused(into), named);
-        Report.say(`opened an ostiole on ${session.address}, `
+        goToEnded(`opened an ostiole on ${session.address}, `
             + (session.here ? "held here" : `on ${session.machine}`)
             + (why === "" ? "" : `, left where it opened: ${why}`));
         return true;
