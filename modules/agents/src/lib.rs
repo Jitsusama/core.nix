@@ -87,6 +87,7 @@
 //!   says it, read only while that is a reading of now.
 //! - `heads`: cadence's two headlines, watched while Health is on screen.
 //! - `open_work`: open work's count, heard as its file lands.
+//! - `beside`: where the two are found, and whether each is on this machine.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
@@ -99,6 +100,7 @@ pub mod approval;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
+pub mod beside;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;

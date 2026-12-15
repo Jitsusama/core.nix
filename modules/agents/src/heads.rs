@@ -579,8 +579,8 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
         if self.away.as_ref() != Some(&why) {
             let socket = self.socket.display();
             (self.journal)(&format!(
-                "agents: cadence's headlines at {socket} aren't read, so Health's Spec and \
-                 what cadence counts in Asked For are unread: {why}"
+                "agents: cadence's headlines at {socket} aren't read, so Health's Spec is \
+                 unread and its Asked For says what open work counts as a floor: {why}"
             ));
             self.away = Some(why);
         }
@@ -1210,10 +1210,10 @@ mod tests {
         assert_eq!(
             ends(&noted),
             [
-                "aren't read, so Health's Spec and what cadence counts in Asked For are \
-                 unread: cadence hung up",
-                "aren't read, so Health's Spec and what cadence counts in Asked For are \
-                 unread: it can't be asked",
+                "aren't read, so Health's Spec is unread and its Asked For says what open \
+                 work counts as a floor: cadence hung up",
+                "aren't read, so Health's Spec is unread and its Asked For says what open \
+                 work counts as a floor: it can't be asked",
                 "are read again"
             ],
             "a cause that repeats is said once, another is said, and answering again is said \
@@ -1267,8 +1267,8 @@ mod tests {
         assert_eq!(
             ends(&noted.borrow()),
             [
-                "aren't read, so Health's Spec and what cadence counts in Asked For are \
-                 unread: it served more than the two headlines asked of it",
+                "aren't read, so Health's Spec is unread and its Asked For says what open \
+                 work counts as a floor: it served more than the two headlines asked of it",
                 "are read again"
             ],
             "two tries that served more are one line, and none says such a cadence answers"
