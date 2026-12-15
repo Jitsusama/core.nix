@@ -24,15 +24,21 @@
 # in the order the steps ended; each step's words in a file of its own;
 # and `rc`, with `rc.txt` saying the same. It ends 0 where every step
 # did, 1 where one didn't, where main couldn't be fetched, where the
-# head or its base couldn't be read, where the head's address is red, or
-# where main holds no whole watch of a step of tests, 2 where it was
+# head or its base couldn't be read, where the head's address is red,
+# where a count it is held to is over, or where main holds no whole
+# watch of a step of tests or no whole held count, 2 where it was
 # asked for nothing it could run, where it can't name its own text, as a
 # run read from stdin can't, or where git's list of its own names is
 # empty or holds a line that is no name of git's.
 #
-# THE STEPS. First what the head's `scripts/red-first.sh --pins` reads
-# ahead of any build, where its copy has the word: a no ends the run,
-# nothing built, in a line that opens `AHEAD IS RED`. Then, beside one
+# THE STEPS. First the head's counts, alone and merged with main, are
+# held to the figures tests/rules/held-counts.nix names, by
+# `scripts/writers-gate-held.sh`, read from origin's main: one over
+# ends the run, nothing built, in a line that opens `HELD IS RED`, and
+# where it can't count the run goes on. Then what the head's
+# `scripts/red-first.sh --pins` reads ahead of any build, where its
+# copy has the word: a no ends the run, nothing built, in a line that
+# opens `AHEAD IS RED`. Then, beside one
 # another, each on a target folder of its own under CARGO_TARGET_DIR
 # and each at the head, in the checkout:
 # `scripts/red-first.sh` over what the head adds; the library's own
@@ -160,38 +166,9 @@ aged=
 # `past`, tails of a key that git may say apart; and, where it is not said
 # at all, `unsaid`, the address whole, and `also`, the address as
 # git says it once it has cut what it reads as a key.
-# - `NAME::rest` is handed to git's helper NAME, which reads the
-#   rest as it likes: said as handed where no `@` stands in the
-#   rest, and not said where one does.
-# - `http`, `https`, `ftp` and `ftps`: the host is read where curl
-#   reads it, after the last `@` before the first slash, question
-#   mark or hash. Where an `@` stands past that and before the
-#   first slash, git and curl read two hosts, and a key that holds
-#   a question mark or a hash can't be told from none: not said.
-# - `ssh://`, `git+ssh://` and `ssh+git://`: git hands ssh what
-#   stands before the first slash, and ssh reads its host after the
-#   last `@` there, but for two things. Git reads a percent sign
-#   and the two letters after it as one letter before it looks for
-#   anything, so where one stands anywhere the host may be
-#   another: not said. And git looks for the first `@` with a
-#   bracket after it, or a bracket that opens the address, over
-#   the whole of it, and asks the host in those brackets, whatever
-#   follows their close: not said where a bracket stands before
-#   an `@` in the host, where one opens there and closes past the
-#   first slash, or where an `@` and then a bracket stand past it.
-# - any other `scheme://` names nobody before its host, or is a
-#   helper's: not said where an `@` or a percent sign stands
-#   before its first slash.
-# - `who@host:path`, ssh's short form, which git reads where a
-#   colon stands and no slash before it: the host after the last
-#   `@` before the first colon. Where no `@` stands before that
-#   colon and one stands past it, git asks the host before the
-#   colon, and what follows may be a key: not said. Brackets are
-#   read as in ssh's schemes, but that the host runs on to the
-#   close of a bracket that opens it, a colon in it or none, so
-#   that an address of numbers in brackets is said from its host.
-# - anything else, a folder or a name, is said as handed.
-# A key in a path or after a question mark is still said as handed.
+# Each shape an address takes, how git, curl or ssh reads its host
+# and where it is not said at all: the row of this script in
+# scripts/README.md, shape by shape.
 apart() {
   local whole=$1 kind rest host at
   bare=${whole} key='' plain='' more='' past='' unsaid='' also=''
@@ -668,6 +645,23 @@ left_count=$(grep -c . <<< "${left_there}")
   cut -c1-120 <<< "${left_there}" | sed -n '1,5p'
   git log -1 --format='signed %G? %ae' HEAD
 } >> "${L}" 2>> "${out}/said.git"
+# The held count is main's own as well, and is asked ahead of all
+# that is built: a head whose counts are over is turned away here
+# in seconds and not at step two's end. The part ends the run by
+# `held_red` on a count that is over, says in one line what kept
+# it from counting and goes on, and its last line tells the head
+# to `held_judged`.
+held_red() {
+  red HELD "$@"
+}
+uncounted="no count of ${H:0:12} would be held ahead of a build"
+part HELD held writers-gate-held.sh "the held count" "${uncounted}" "${uncounted}"
+counted=
+held_judged() {
+  counted=$1
+}
+eval "${part_words}"
+[[ ${counted} == "${H}" ]] || part_short
 # Ahead of any build: a head's copy that lacks the word is asked nothing.
 if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${out}/said.grep" &&
   ! step pins "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh --pins "${base}" "${H}"; then
