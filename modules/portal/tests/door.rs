@@ -139,7 +139,7 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
     let long = "a".repeat(65);
     let (_, code, said) = asks(&home.0, &["--to", "4243", &long], None);
     assert_eq!(code, Some(64), "65 letters ended otherwise: {said}");
-    let takes = "one cell's address";
+    let takes = "--to takes one cell's address of at most 64 letters";
     assert!(said.contains(takes), "65 letters said: {said}");
 }
 

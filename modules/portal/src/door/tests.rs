@@ -92,14 +92,14 @@ fn a_caller_is_told_what_the_window_says_came_of_the_cell_it_asked_for() {
     assert_eq!(opening, Reply::Shown, "a cell the window is opening");
     // A line the door itself refuses reads as a refusal too.
     let unplain = ask(&runtime.0, own, "../GATE01", PATIENCE);
-    let takes = "it takes one line, show and a cell's address".to_owned();
+    let takes = "it takes one line, show and a cell's address of at most 64 letters".to_owned();
     assert_eq!(unplain, Reply::Refused(takes), "an address that is a path");
     assert_eq!(told.try_iter().count(), 2, "what the window heard after");
 }
 
 #[test]
 fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothing() {
-    let takes = "refused: it takes one line, show and a cell's address\n";
+    let takes = "refused: it takes one line, show and a cell's address of at most 64 letters\n";
     let lines: [&[u8]; 7] = [
         b"open GATE01\n",
         b"GATE01\n",
