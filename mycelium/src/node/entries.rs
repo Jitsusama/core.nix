@@ -25,9 +25,9 @@
 //! where the node reads that machine as its maker, and only of
 //! this machine's own sessions ([`Shared::entries_for`]): a link's
 //! end asks so for each ask its frame brings it. A few are
-//! answered at once
-//! for each of the two and the next is refused, never held to
-//! wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
+//! answered at once for each of the two, and for those a link
+//! makes for a session apart ([`Turns`]), and the next is refused,
+//! never held to wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
 //!
 //! The node holds one of the reader's lines at a time, whole, and
 //! reads of it only the id of the entry it carries, so that where
