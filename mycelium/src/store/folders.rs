@@ -1938,7 +1938,7 @@ fn holding_marked(name: &str, bytes: &[u8]) -> bool {
 /// unrenewed, and far past the five seconds, or sixty where refused,
 /// at which one that says its leases to the node opens its connection
 /// again and says every lease it holds.
-const NOT_KNOWN_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
+pub const NOT_KNOWN_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 
 /// The subject of the lease such a file is read as: a background
 /// command's, which every reader of the holdings takes as its session
