@@ -9209,7 +9209,11 @@ Scope {
     // for, so one comes though nothing else changed. Each waits in
     // afterFrames until a frame begins, then in afterFramesDrawing until
     // that frame is swapped, so one queued while a frame is drawn waits for
-    // the next rather than running on a swap that began before it.
+    // the next rather than running on a swap that began before it. Which
+    // swap is that frame's is read from the frame's own times, since the
+    // swap of the frame before may be heard after this one began
+    // (Thread.swapHeard); each waiting there is kept with when its frame
+    // began, the number it was told and the swaps it was held through.
     property var afterFrames: []
     property var afterFramesDrawing: []
     function afterFrame(then) {
@@ -9221,7 +9225,8 @@ Scope {
         card.Window.window?.update();
     }
     function afterFramesDue() {
-        const due = Thrown.carriedLeft(afterFramesKept).concat(afterFramesDrawing, afterFrames);
+        const due = Thrown.carriedLeft(afterFramesKept).concat(afterFramesDrawing.map(wait =>
+            () => wait.then(wait.begun, wait.frame)), afterFrames);
         afterFramesDrawing = [];
         afterFrames = [];
         carriedSoon.stop();
@@ -17520,8 +17525,7 @@ Scope {
                         || root.afterFrames.includes(root.openShown)) && root.openBegun < 0)
                     root.openBegun = begun;
                 root.afterFramesDrawing = root.afterFramesDrawing
-                    .concat(root.afterFrames.map(then => (heard, carried) =>
-                        then(begun, frame, heard, carried)));
+                    .concat(root.afterFrames.map(then => ({ begun, frame, passed: 0, then })));
                 root.afterFrames = [];
             }
 
@@ -17543,10 +17547,15 @@ Scope {
                 const heard = KeyTimes.now();
                 Thrown.runEach([() => root.keysFrameSwapped(), () => root.actsFrameSwapped()],
                     said => console.warn(`launcher: timing a frame threw: ${said}`));
-                const due = root.afterFramesDrawing;
-                root.afterFramesDrawing = [];
-                root.afterFramesWithin(due.map(then => carried => then(heard, carried === true)));
-                if (root.afterFrames.length > 0)
+                // Each runs at its own frame's swap, told the frame it was
+                // drawn in; one whose frame is still to render is held for
+                // it, a frame asked so its swap comes (Thread.swapHeard).
+                const waited = Thread.swapHeard(root.afterFramesDrawing,
+                    frame => surface.FramePresentation.timesOf(frame));
+                root.afterFramesDrawing = waited.held;
+                root.afterFramesWithin(waited.due.map(({ wait, frame }) => carried =>
+                    wait.then(wait.begun, frame, heard, carried === true)));
+                if (root.afterFrames.length > 0 || waited.held.length > 0)
                     card.Window.window?.update();
             }
         }

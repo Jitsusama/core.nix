@@ -169,8 +169,59 @@ function drawingIsFrame(firstDrawn, begun, frameBegun) {
     return firstDrawn < 0 && begun === frameBegun;
 }
 
-// What waits on a frame as a swap is heard: each is due with the frame it
-// was told.
-function swapHeard(waits) {
-    return { due: waits.map((wait) => ({ wait, frame: wait.frame })), held: [] };
+// How many swaps a wait is held through for its own frame's before it runs
+// with the frame it was told, so nothing that waits on a frame waits on
+// one whose times are never said.
+const SWAPS_HELD = 2;
+
+// How many frames past the one a wait was told its own is looked for.
+const FRAMES_ON = 3;
+
+// Which frame a wait was drawn in, as a swap is heard, or -1 where that
+// frame isn't rendered yet, so the swap heard is an earlier frame's. A
+// wait is told its frame's number as the frame begins on the GUI thread,
+// one past those the render thread has begun, and hears a swap queued. The
+// render thread may still be drawing the frame before: its swap is then
+// heard after this frame began, and where it hadn't begun to render it
+// takes this frame's number too. An opening was so told of the swap of a
+// frame it wasn't in, its line timed to that frame and saying no drawing
+// apart: "18 ms to its frame ... 1 waiting for a frame and 2 drawing it,"
+// on a gate's machine with over half its tasks waiting for a processor
+// (2026-12-15). A frame's own times tell them apart, since the GUI thread
+// is held through each sync: the wait's frame is the first, from the one
+// it was told, whose sync began once the wait's frame had (`begun`). One
+// rendered with no sync, as a frame only exposed again is, is none's. A
+// frame rendered counts whether or not its swap is kept yet, since where
+// the GUI thread renders this may be asked before the swap is.
+function frameDrawn(wait, timesOf) {
+    if (wait.passed >= SWAPS_HELD) {
+        return wait.frame;
+    }
+    for (let frame = wait.frame; frame <= wait.frame + FRAMES_ON; frame++) {
+        const times = timesOf(frame);
+        if (!(times.rendered > 0)) {
+            return -1;
+        }
+        if (times.synchronizing >= wait.begun) {
+            return frame;
+        }
+    }
+    return -1;
+}
+
+// What waits on a frame as a swap is heard, in the order it waited: `due`,
+// each with the frame it was drawn in, and `held`, each for a later swap,
+// counted one more it was held through (frameDrawn).
+function swapHeard(waits, timesOf) {
+    const due = [];
+    const held = [];
+    for (const wait of waits) {
+        const frame = frameDrawn(wait, timesOf);
+        if (frame < 0) {
+            held.push(Object.assign({}, wait, { passed: wait.passed + 1 }));
+        } else {
+            due.push({ wait, frame });
+        }
+    }
+    return { due, held };
 }

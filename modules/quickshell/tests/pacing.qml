@@ -2029,19 +2029,19 @@ QtObject {
         // interval, never QML's Timer, which ends only at a frame), a shut
         // takes what was carried and stops that ask, and a drawer that was
         // carried ends its clock where its swap was heard.
-        const carried = ["root.afterFramesWithin(due.map(then => carried => then(heard,"
-            + " carried === true)));",
+        const carried = ["root.afterFramesWithin(waited.due.map(({ wait, frame }) => carried =>"
+            + " wait.then(wait.begun, frame, heard, carried === true)));",
             "const more = Thrown.carriedWithin(afterFramesKept, due, {"
             + " budget: afterFramesAlone ? 0 : wakeBudget, clock: () => KeyTimes.now(),"
             + " shut: () => !open && !opening }, said =>",
             "if (more) carriedSoon.restart(); else carriedSoon.stop(); }",
-            "const due = Thrown.carriedLeft(afterFramesKept).concat(afterFramesDrawing,"
-            + " afterFrames); afterFramesDrawing = []; afterFrames = []; carriedSoon.stop();"
+            "const due = Thrown.carriedLeft(afterFramesKept).concat(afterFramesDrawing.map("
+            + "wait => () => wait.then(wait.begun, wait.frame)), afterFrames);"
+            + " afterFramesDrawing = []; afterFrames = []; carriedSoon.stop();"
             + " afterFramesRun(due);",
             "WallTimer { id: carriedSoon interval: 0"
             + " onTriggered: root.afterFramesWithin([]) }",
-            ".concat(root.afterFrames.map(then => (heard, carried) => then(begun, frame,"
-            + " heard, carried)));",
+            ".concat(root.afterFrames.map(then => ({ begun, frame, passed: 0, then })));",
             "const now = carried && heard !== undefined ? heard : KeyTimes.now();"];
         check(failures, "the launcher hands what a swap brings to that rule, asks a turn of the"
             + " loop for what's left, and takes it all as it shuts",
