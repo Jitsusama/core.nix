@@ -83,7 +83,7 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
         (read.map(|said| json!([said])).to_vec(), every(&unread)),
         "of a day spend-watch read a cell says its amounts, and one it says nothing of \
          is unread, its month and its runs too: its spans name only those that spent \
-         in the last seven days"
+         this month or in the last seven days"
     );
     let under = contract::inputs_but(|realm| {
         let spans = json!({"today": {"said": ""}, "week": {"said": ""}, "month": {"said": "$40"}});

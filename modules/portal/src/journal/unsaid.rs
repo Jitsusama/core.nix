@@ -11,7 +11,7 @@ impl Journal {
     pub fn unsaid(&self, count: u64) {
         let lines = if count == 1 { "line" } else { "lines" };
         let message = format!(
-            "this window ended with {count} {lines} unsaid, of shows it refused or callers it \
+            "this window ended with {count} {lines} unsaid, of asks it refused or callers it \
              hung up on, each inside a minute of one like it that it said"
         );
         let fields = [("PORTAL_ASKED_UNSAID", count.to_string())];
@@ -29,7 +29,7 @@ mod tests {
         let (heard, journal, folder) = listening("left-unsaid");
         journal.unsaid(12);
         let entry = next(&heard).expect("an entry for what went unsaid");
-        let said = "MESSAGE=this window ended with 12 lines unsaid, of shows it refused or \
+        let said = "MESSAGE=this window ended with 12 lines unsaid, of asks it refused or \
             callers it hung up on, each inside a minute of one like it that it said\n\
             PRIORITY=4\n";
         assert!(entry.starts_with(said), "what it says: {entry}");
@@ -37,7 +37,7 @@ mod tests {
         assert!(count, "the count as a field: {entry}");
         journal.unsaid(1);
         let entry = next(&heard).expect("an entry for one unsaid");
-        let said = "MESSAGE=this window ended with 1 line unsaid, of shows ";
+        let said = "MESSAGE=this window ended with 1 line unsaid, of asks ";
         assert!(entry.starts_with(said), "what it says of one: {entry}");
         gone(&folder);
     }

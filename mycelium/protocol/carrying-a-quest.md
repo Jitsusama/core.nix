@@ -2371,7 +2371,15 @@ can write, and its time is passed on as written. A machine within
 another says its host's room, dated as its host said it, which may
 be two minutes before the machine measured. A room its node
 measures itself, as where it is told of a record another account
-keeps, is dated as it is measured. One that refuses outright, by
+keeps, is dated as it is measured. Nor does it carry to a machine
+that says more than seven tenths of its `work_disk` used, a byte
+past counting as past, since a carried session writes on that disk:
+the look says of each, with the rest, `NAME's work disk is more than
+70% used, so a session carried there may find no space to write`. A
+machine that says no `work_disk` is held by this to nothing: one
+whose home and work are one disk, which placement judges by its
+band, and one built before the key. A carry ordered to a machine by
+name is held by it to nothing either. One that refuses outright, by
 the cordon's key said as `never` or by any other, is refused in its
 own words, as any taint refuses, whatever it would rather not. And
 `no session runs on NAME`, said where the look has none to choose,

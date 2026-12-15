@@ -402,7 +402,6 @@ fn open(
             drop(knocks.send(Told::Outside(asked)));
         }
     };
-    let knock = move |show| knock(door::Outside::Show(show));
     // And how its window stands is said to each program that asks,
     // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
@@ -411,6 +410,7 @@ fn open(
     let served = Served::open(runtime.as_deref(), terminal);
     let served = served.begun_on(asked.cell.as_deref());
     shows.serves(served.taking(knock.clone()));
+    let knock = move |show| knock(door::Outside::Show(show));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();

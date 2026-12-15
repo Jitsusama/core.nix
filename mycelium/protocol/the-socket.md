@@ -1985,7 +1985,10 @@ word's own text, is read as the plain object it looks like under
 either kind of reader, and costs no record. Under `updated` and
 `taken`, which a record says again as they were said, a word that is
 or holds such an object is read as none said, so it is passed on to
-no reader. `built_from` is the machine's own word of itself, read
+no reader. So is one that nests deeper than 64 values: each word is
+read with a depth of its own, and a record that says a word so deep
+again is still read where it lies 63 deep in an answer.
+`built_from` is the machine's own word of itself, read
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
@@ -3111,7 +3114,12 @@ node tries each probe every 30 seconds, giving each 3 to answer (a
 command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
-network is unknown rather than stale while no node probes.
+network is unknown rather than stale while no node probes. A node
+that hears a machine's `reached` keeps each network said with
+`true` or `false` and leaves out the rest, a network under
+`$serde_json::private::RawValue` among them, since it says the word
+again; a word that is no object is none said. Neither costs the
+record anything else, and the node's log is told.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session

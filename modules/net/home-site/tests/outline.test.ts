@@ -4,6 +4,7 @@
 // apps and remote keys.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test as it } from "node:test";
 import { type Control, controlsOf, levels, placeSaid } from "../outline.ts";
 import { DECK, HALL, house, LIVING, mended, place, played, renamed, SWITCH } from "./house.ts";
@@ -215,37 +216,13 @@ it("names an app by its id where its name doesn't draw as written, and none by a
   );
 });
 
-// The ids net's own case takes and refuses (src/television/apps_tests.rs), copied by hand
-// until one list both read; then capitals, which net takes, and words a shell takes plain but
-// net doesn't, so the page's rule narrowing or widening fails here; and more that open well
-// and go wrong later.
-const TAKEN = ["3201907018807", "org.tizen.browser", "a_b", "a.", "A1.b", "Z"];
-const REFUSED = [
-  "a-b",
-  "-a",
-  "a:b",
-  "a=b",
-  "a+b",
-  "a@b",
-  "a,b",
-  "a%b",
-  "",
-  "../etc",
-  "a b",
-  "a?b",
-  "a/b",
-  "\u00fc",
-  ".",
-  "..",
-  ".a",
-  "_a",
-  "a\u00fc",
-  "1;x",
-  "1'x",
-  "1\n",
-  "1\u0007",
-  "1$(x)",
-];
+// The ids net takes and refuses, from the one list net's own case reads too
+// (src/television/apps_tests.rs), so the two rules can't drift with both green: capitals,
+// which net takes, words a shell takes plain but net doesn't, and more that open well and go
+// wrong later.
+const { taken: TAKEN, refused: REFUSED }: { taken: string[]; refused: string[] } = JSON.parse(
+  readFileSync(new URL("app-ids.json", import.meta.url), "utf8"),
+);
 
 it("names an app by an id only where net takes the id, as net's own rule does", () => {
   const ids = [...TAKEN, ...REFUSED];

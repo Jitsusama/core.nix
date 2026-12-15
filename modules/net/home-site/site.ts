@@ -21,7 +21,7 @@ import { outline, UNTOLD } from "./draw.ts";
 import { Away, Heard } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
-import { fragmentOf, namedBy } from "./words.ts";
+import { fragmentOf } from "./words.ts";
 
 const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
@@ -101,9 +101,13 @@ function drawRows(): boolean {
   return true;
 }
 
-/** Writes in the address the device open, so a link back lands on it, or none. */
+/**
+ * Writes in the address the device open, so a link back lands on it, or none. The reader's own
+ * walk says where they mean to be, so an address still waiting is spent, never to open later.
+ */
 function follows(): void {
   copied = "";
+  landing = "";
   walks += 1;
   const [open] = walk.path;
   const device = open === undefined ? undefined : house?.places.find((each) => each.id === open);
@@ -116,22 +120,21 @@ function follows(): void {
   }
 }
 
-// The address's device, opened once the house holds a device, then spent: the address is the
-// page's to keep after that, and only says what is open.
+// The address's device, opened once the house holds a device, then spent, as it is by the
+// reader walking first: the address is the page's to keep after that, and only says what is open.
 let landing = location.hash;
 
 /**
  * Opens the device the address names, the first time the house holds a device after it
  * changed, answering whether it did; a round that tells none leaves the address to try again,
- * as does one naming nothing before the consoles away have been told, since they come on a
- * watch of their own and the address may name one.
+ * as does one naming nothing while the consoles away aren't drawn (`Away.lands`).
  */
 function land(): boolean {
   if (house === undefined || landing === "" || house.places.length === 0) {
     return false;
   }
-  const device = namedBy(house, landing);
-  if (device === undefined && !away.told()) {
+  const device = away.lands(house, landing);
+  if (device === "waits") {
     return false;
   }
   landing = "";

@@ -21,6 +21,10 @@ What `../facts.rs` keeps apart from itself for its length:
   accelerators, each read as the nearest this build can act on where
   it is said in a word this build doesn't know, one past reading or
   one in another shape.
+- `made_by.rs`: which machine made one, as another machine's node
+  said it, and what reads as a machine's name.
+- `reached.rs`: the networks a machine reaches, as its record says
+  them and as another machine's node reads them.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `talked.rs`: how much a machine's cells talked, as another
