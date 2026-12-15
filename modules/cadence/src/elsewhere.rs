@@ -156,6 +156,15 @@ impl Crowded {
     pub fn bare(&self) -> bool {
         (self.ready || self.lost) && self.holds == Some(0)
     }
+
+    /// Whether it is over its room while another of its realm has
+    /// room. Every row named is, but one of a machine that is off,
+    /// which is named whatever it is over so its stop is weighed
+    /// beside another realm's row of its machine ([`crowded`]).
+    #[must_use]
+    pub fn crowds(&self) -> bool {
+        !self.over.is_empty() && !self.roomy.is_empty()
+    }
 }
 
 /// What ends the words a machine is said stopped by while it runs
@@ -224,6 +233,15 @@ pub fn with_sessions(sessions: &[(String, String)]) -> Result<BTreeSet<String>, 
 /// Each is named whatever it holds, a machine with room among them: which
 /// are empty is the caller's to say, by [`Crowded::bare`] and the machines
 /// sessions sit on ([`with_sessions`]).
+///
+/// A machine its row says is off is named too, whatever the row is
+/// over and whether any machine has room: its stop stands over what
+/// another realm's link last carried of it, which only the caller,
+/// reading every realm, can weigh. Left out here where its record's
+/// room was over nothing, as one idle when it was stopped, or where
+/// its realm had no machine with room, the stop was never weighed
+/// and the machine was counted on the other realm's row (round
+/// 000461, F6, F12). Such a row doesn't crowd ([`Crowded::crowds`]).
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -248,16 +266,14 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
         .filter(|m| takes(&m["room"]))
         .filter_map(|m| m["name"].as_str().map(str::to_owned))
         .collect();
-    if roomy.is_empty() {
-        return Some(Vec::new());
-    }
     Some(
         machines
             .iter()
             .filter_map(|m| {
                 let over = words(&m["room"]["over"]);
                 let (away, lost) = not_of_now(m);
-                (!over.is_empty()).then(|| Crowded {
+                let crowds = !over.is_empty() && !roomy.is_empty();
+                (crowds || away).then(|| Crowded {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
@@ -526,6 +542,53 @@ mod tests {
             ],
             "when a stop was last said wasn't read as its record says it, or one that \
              says no whole number, or the epoch or a time before it, was given a time"
+        );
+    }
+
+    /// A machine its row says is off is named whatever the row is over
+    /// and whether any machine of its realm has room: a stop stands
+    /// over what another realm's link last carried, so the hour's
+    /// measure must be handed it to weigh. A stopped record keeps the
+    /// room its node last heard, so one idle as it was stopped is over
+    /// nothing, and such a row was dropped here, as was every row of a
+    /// realm where none has room (round 000461, F6, F12). It says
+    /// whether it crowds, so the measure names no stop that nothing
+    /// crowded is beside. A row not off is named as before: only over
+    /// its room while another has room.
+    #[test]
+    fn a_machine_said_off_is_named_whatever_it_is_over_and_whoever_has_room() {
+        let stop = r#""holds":0,"state":"stopped","stopped":{"since":1,"said":7,"by":"X"},"#;
+        let resting = stop.replace(r#""X""#, r#""its link is let rest""#);
+        let rows = |mac: &str| {
+            format!(
+                r#"{{"Ok":{{"Machines":[{},{},{},{}{mac}]}}}}"#,
+                holding(&machine("off-idle", "", 0), stop),
+                holding(&machine("off-over", r#""cpu""#, 0), stop),
+                holding(&machine("resting-idle", "", 0), &resting),
+                holding(&machine("resting-over", r#""cpu""#, 0), &resting),
+            )
+        };
+        let read = |answer: &str| {
+            let named = crowded(answer).unwrap_or_default();
+            let said = |c: &Crowded| (c.machine.clone(), c.crowds(), c.away, c.stop_said);
+            named.iter().map(said).collect::<Vec<_>>()
+        };
+        let off = |name: &str, crowds: bool| (name.to_owned(), crowds, true, Some(7));
+        assert_eq!(
+            read(&rows(&format!(",{}", machine("mac", "", 10)))),
+            [
+                off("off-idle", false),
+                off("off-over", true),
+                ("resting-over".to_owned(), true, false, Some(7)),
+            ],
+            "beside a machine with room, a row said off and over nothing wasn't named, \
+             or one not off and over nothing was"
+        );
+        assert_eq!(
+            read(&rows("")),
+            [off("off-idle", false), off("off-over", false)],
+            "with no machine having room, a row said off wasn't named, or one not off \
+             was, or one was said to crowd"
         );
     }
 
