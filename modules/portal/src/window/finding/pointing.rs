@@ -25,18 +25,23 @@
 //! the key to the next that needs him, `:e` and `:b` of one he
 //! names, `:bn` and `:bp`, the key back to the one before and
 //! Return on a cell's row. Where that cell points him at a look
-//! that asks only to be seen, its session is told so as the cell
-//! is shown, since he came to it, whichever key it was, and
-//! nothing is opened: a key that goes to a cell throws no page or
-//! file up over his terminal. A look is told so once. A cell shown
-//! where a session ended, or as the window starts, is none he went
-//! to, and is told nothing.
-//! The line says the look and that `g x` opens what it points at,
-//! his editor's pair for what is under its cursor, which opens it
-//! as Return on its row would and tells nobody more. A look that
-//! asks more than to be seen is his to answer and is told nothing
-//! on any road; the line says it the same, with what answers it,
-//! and the pair opens it and leaves it waiting on him.
+//! that asks only to be seen and is read in that cell, its session
+//! is told so as the cell is shown, since he came to it, whichever
+//! key it was. A look is told so once. A cell shown where a
+//! session ended, or as the window starts, is none he went to, and
+//! is told nothing.
+//! A look at something that opens elsewhere, a page or a file, is
+//! not seen by his coming to its cell, and nothing is opened: a
+//! key that goes to a cell throws no page or file up over his
+//! terminal. The line says the look and that `g x` opens what it
+//! points at, his editor's pair for what is under its cursor,
+//! which opens it as Return on its row would and has its session
+//! told he saw it once it has opened, and no more than once. Where
+//! nothing here opens it the pair says where it is and tells
+//! nobody, and the line says what clears it. A look that asks more
+//! than to be seen is his to answer and is told nothing on any
+//! road; the line says it the same, with what answers it, and the
+//! pair opens it and leaves it waiting on him.
 //!
 //! Return on a look that offers choices goes a level in instead
 //! (levels.rs): its first row opens it as above and each row under
@@ -77,6 +82,11 @@ const PICKED: usize = 32;
 /// for `g x`: more than the node lists of looks its sessions have
 /// yet to hear were seen, and than the cells he goes between.
 const TOLD: usize = 32;
+
+/// What the line says after what `g x` does with a look that asks
+/// only to be seen and that nothing here opens: his coming tells
+/// its session nothing, so what clears it is said.
+const CLEARS: &str = " · dd in :Looks clears it";
 
 /// What the line says of a look opened by the words it carried,
 /// with why no copy of its file was made on the line under it.
@@ -171,12 +181,18 @@ impl<Out: Write> Window<Out> {
         let told = answer.clone();
         // A thread that has gone tells nobody: the look stays.
         if self.lowers.send(Tell { answer, by }).is_ok() {
-            // The node lists it until its session has heard: coming
-            // to its cell again before then tells it nothing more.
-            let all = &mut self.beheld.told;
-            all.push(told);
-            all.drain(..all.len().saturating_sub(TOLD));
+            self.told_once(told);
         }
+    }
+
+    /// Keeps that a look's session was told he saw it, by what it
+    /// was told: the node lists the look until its session has
+    /// heard, and neither coming to its cell again before then nor
+    /// the pair that opens it tells it more.
+    fn told_once(&mut self, told: answer::Answer) {
+        let all = &mut self.beheld.told;
+        all.push(told);
+        all.drain(..all.len().saturating_sub(TOLD));
     }
 
     /// Asks the node what its sessions point him at, as a key of
@@ -191,19 +207,23 @@ impl<Out: Write> Window<Out> {
 
     /// Tells the session of the look the cell shown points him at,
     /// among what the node's `sessions` say, that he saw it, where
-    /// being seen is all it asks and it wasn't told so already: a
-    /// key of his came to its cell, and a cell that only says its look
-    /// needed him still however often he came (Joel, 11 December
-    /// 2026: "i visit this, 20 times, and it doesn't go away").
-    /// Nothing is opened by a key that only goes on. What something
-    /// here would open is kept for `g x`, and the line says so. One
-    /// that asks more of him is his to answer and is told nothing:
-    /// it is kept for the pair and said the same, with what answers
-    /// it where its choices are answered from here, so the pair
-    /// that opens one look opens the other (he pressed it over a
-    /// picture with three choices, 12 December 2026, and nothing
-    /// opened). Where the cell waits on him for more looks than
-    /// one, it is the newest, whatever that asks.
+    /// being seen is all it asks, it is read in this cell and it
+    /// wasn't told so already: a key of his came to its cell, and
+    /// a cell that only says its look needed him still however
+    /// often he came (Joel, 11 December 2026: "i visit this, 20
+    /// times, and it doesn't go away"). One that opens elsewhere is
+    /// told nothing by his coming: told so, a page he had not seen
+    /// left his launcher unopened (15 December 2026). Nothing is
+    /// opened by a key that only goes on. It is kept whole for
+    /// `g x`, which tells its session once it has opened, and the
+    /// line says so, and what clears it where nothing here opens
+    /// it. One that asks more of him is his to answer and is told
+    /// nothing: it is kept for the pair and said the same, with
+    /// what answers it where its choices are answered from here,
+    /// so the pair that opens one look opens the other (he pressed
+    /// it over a picture with three choices, 12 December 2026, and
+    /// nothing opened). Where the cell waits on him for more looks
+    /// than one, it is the newest, whatever that asks.
     pub(super) fn sees_what_it_came_for(&mut self, sessions: &[Value]) {
         let all = cells::sessions(&self.held);
         let by = |id: &str| {
@@ -220,18 +240,20 @@ impl<Out: Write> Window<Out> {
         let Some(look) = looks.iter().find(waits) else {
             return;
         };
-        // One that asks more than to be seen is told nothing.
-        self.seen_there(look);
+        // One read here is seen as he comes; one that asks more
+        // than to be seen is told nothing.
         if self.led_by(look).is_some() {
+            self.seen_there(look);
             return;
         }
-        // Its session is told already, or isn't to be: what opens
-        // it later tells nobody.
-        let mut kept = look.clone();
-        kept.answer = None;
+        // One that opens elsewhere is seen once it has opened: it
+        // is kept whole, for the pair that opens it to tell.
+        let kept = look.clone();
         let mut opens = self.opens_by(&kept);
         if answer::offered(&kept) {
             opens.push_str(" · :Looks answers it");
+        } else if kept.answer.is_some() && self.handed(&kept).is_none() {
+            opens.push_str(CLEARS);
         }
         self.modes.note = Some(vec![format!("Look: {}", kept.title), opens]);
         // One look is kept for a cell, the last he came to it for.
@@ -278,14 +300,26 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Opens what the look he came to this cell for points at, at
-    /// his `g x`, as Return on its row would; with none, the line
-    /// says so and what lists every cell's.
+    /// his `g x`, as Return on its row would, and so has its
+    /// session told he saw it once it has opened, where that is
+    /// all it asks; with none, the line says so and what lists
+    /// every cell's.
     pub(in crate::window) fn opens_what_it_beheld(&mut self) {
-        let Some(look) = self.beheld_here().cloned() else {
+        let Some(mut look) = self.beheld_here().cloned() else {
             let none = "no look to open here".to_owned();
             self.modes.note = Some(vec![none, ":Looks lists them".to_owned()]);
             return;
         };
+        // Its session is told he saw it once: told already, or
+        // waiting on an opening to be, the pair tells it no more.
+        let waits = |answer: &answer::Answer| {
+            let same = |tell: &Tell| tell.answer == *answer;
+            let waiting = |(_, tell): &(String, Option<Tell>)| tell.as_ref().is_some_and(same);
+            self.beheld.told.contains(answer) || self.lowering.iter().any(waiting)
+        };
+        if look.answer.as_ref().is_some_and(waits) {
+            look.answer = None;
+        }
         self.points(&look);
     }
 
@@ -526,7 +560,14 @@ impl<Out: Write> Window<Out> {
             // A thread that has gone tells nobody: the look stays.
             Ok(()) => {
                 let aside = opened.uncopied.map(|why| [CARRIED.to_owned(), why]);
-                let told = seen.map(|tell| (tell.by.clone(), self.lowers.send(tell).is_ok()));
+                let told = seen.map(|tell| {
+                    let (by, answer) = (tell.by.clone(), tell.answer.clone());
+                    let sent = self.lowers.send(tell).is_ok();
+                    if sent {
+                        self.told_once(answer);
+                    }
+                    (by, sent)
+                });
                 self.beheld.aside = None;
                 match (aside, told) {
                     (Some(aside), Some((by, true))) => self.beheld.aside = Some((by, aside)),
