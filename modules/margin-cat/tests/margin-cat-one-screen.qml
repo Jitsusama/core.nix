@@ -37,6 +37,7 @@ QtObject {
         along(expect);
         straddled(expect);
         scrolled(expect);
+        swiped(expect);
         movedOff(expect);
         backOnIt(expect);
         carriedHereIt(expect);
@@ -489,6 +490,78 @@ QtObject {
         expect("carried by its seat's window, a window it was let go on, or on the floor none",
             [Carried.carriedBy(null, 2), Carried.carriedBy({ floats: false, id: 7 }, 2),
                 Carried.carriedBy({ floats: false, id: null }, 2)], [2, 7, null]);
+    }
+
+    // A view under his fingers and let go (Joel, 2026-12-14: "when i use my
+    // touchpad to move my window over and haven't committed to it yet, the
+    // cat stays fixed on the screen instead of staying in the window
+    // position it was in"): it's drawn as far aside as niri drags its
+    // window, a little ahead of niri's word by the speed niri says, and let
+    // go it comes to rest on niri's spring from where and as fast as the view
+    // was let go.
+    function swiped(expect) {
+        const spring = world().spring;
+        const slides = MarginCat.slides(spring);
+        const rests = Carried.undragged();
+        const still = Carried.dragHeard(rests, { workspace: 1, by: -120, velocity: 0,
+            held: true }, 1000, 40);
+        expect("under his fingers it's drawn as far aside as niri drags its window",
+            [Carried.dragged(rests, 1000, spring), Carried.dragged(still, 1000, spring),
+                Carried.dragged(still, 5000, spring), Carried.dragMoves(still, 1000, slides)],
+            [0, -120, -120, false]);
+        const moving = Carried.dragHeard(still, { workspace: 1, by: -120, velocity: -1000,
+            held: true }, 1000, 40);
+        expect("ahead of niri's word by its speed, for as long as that speed is fresh",
+            [1000, 1008, 1016, 1038, 1060, 1500].map(now =>
+                Math.round(Carried.dragged(moving, now, spring))),
+            [-160, -168, -176, -148, -120, -120]);
+        expect("and drawn each frame only while it is",
+            [1000, 1059, 1060].map(now => Carried.dragMoves(moving, now, slides)),
+            [true, true, false]);
+        const freed = Carried.dragHeard(moving, { workspace: 1, by: -130, velocity: -1400,
+            held: false }, 2000, 40);
+        const at = t => Carried.dragged(freed, 1960 + t, spring);
+        expect("let go, it sets off from where the view was, as fast as it was let go",
+            [freed.phase, at(0), Math.round((at(0.001) - at(0)) * 1e4)], ["freed", -130, -14]);
+        expect("goes on the way it was thrown before niri's spring brings it back",
+            [at(10) < -130, Math.abs(at(slides)) < 1, Carried.dragMoves(freed, 1960 + slides - 1,
+                slides), Carried.dragMoves(freed, 1960 + slides, slides)],
+            [true, true, true, false]);
+        // niri's spring, whatever its damping and however slowed: at any
+        // moment its pull and its drag answer where it is and how fast it goes.
+        const onSpring = one => {
+            const w2 = one.stiffness / (one.slowdown ?? 1) ** 2;
+            const b2 = 2 * one.damping * Math.sqrt(one.stiffness) / (one.slowdown ?? 1);
+            const x = t => -130 * (1 - MarginCat.slid(t, one)) - 1400 * Carried.thrown(t, one);
+            return [20, 60, 150].every(t => {
+                const h = 0.01;
+                const speed = (x(t + h) - x(t - h)) / (2 * h / 1000);
+                const pull = (x(t + h) - 2 * x(t) + x(t - h)) / (h / 1000) ** 2;
+                return Math.abs(pull + b2 * speed + w2 * x(t)) < w2 * 130 * 1e-3;
+            });
+        };
+        expect("on niri's own spring, damped just enough, less or more, and slowed",
+            [spring, { damping: 0.6, stiffness: 800, epsilon: 0.001 },
+                { damping: 1.5, stiffness: 1000, epsilon: 0.001 },
+                Object.assign({ slowdown: 3 }, spring)].map(onSpring), [true, true, true, true]);
+        const ride = t => MarginCat.lags({ x: 500, y: 0 }, t, spring).x + at(t);
+        expect("with the ride niri's layouts set off, one slide from where he let go",
+            [ride(0), Math.abs(ride(slides)) < 1], [370, true]);
+        const stale = Carried.dragHeard(rests, { workspace: 1, by: -130, velocity: -1400,
+            held: false }, 2000, 40);
+        expect("a view let go that it never saw held moves it nowhere",
+            [stale.phase, Carried.dragged(stale, 2000, spring)], ["rests", 0]);
+        expect("a clock stepped back draws it aside no longer",
+            [Carried.dragMoves(moving, 900, slides), Carried.dragMoves(freed, 1900, slides)],
+            [false, false]);
+        const windows = {
+            7: { id: 7, workspace_id: 1, is_floating: false },
+            8: { id: 8, workspace_id: 1, is_floating: true },
+            9: { id: 9, workspace_id: 2, is_floating: false }
+        };
+        expect("only a tiled window of the workspace dragged carries it with the view",
+            [7, 8, 9, 10, null].map(on => Carried.dragCarries(windows, on, 1)),
+            [true, false, false, false, false]);
     }
 
     // Carried off the screen's side, then moved to the workspace below, it's
