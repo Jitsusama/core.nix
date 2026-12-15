@@ -125,6 +125,17 @@ judged() {
 				elif type == "array"
 				then map(select((try .laidAgain catch null) != true))
 				else [.] end;
+		# What a session has standing to the person, as its harness lays
+		# it in its presence (`wanting`): a question, an approval or a
+		# block of theirs to answer. `unread` where that is no list or
+		# holds what is no object, since it may be one of those.
+		def stands: (try .presence.wanting catch null)
+			| if . == null then null
+				elif type != "array" or any(.[]; type != "object") then "unread"
+				else [.[] | select(.forPerson == true) | .kind
+					| {question: "a question", approval: "an approval",
+						blocked: "a block"}[tostring] // empty][0]
+				end;
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
 		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
@@ -150,6 +161,9 @@ judged() {
 			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
 			elif $all == 1 and $spoke == null and .presence.driven != false
 			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
+			elif stands == "unread"
+			then "what it has standing to the person can'"'"'t be read"
+			elif stands != null then "it has \(stands) standing to the person"
 			elif $waits == 0 and (kept | length) > 0
 			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])

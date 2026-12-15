@@ -58,6 +58,13 @@ that can't be read, or that it answers with no list in it, ends the run at
   on the machine or on another, is passed over with a line saying why. A
   lease a session holds is in no list: its carry is refused by the session
   itself, and nothing moves.
+- **It moves no session with something standing to the person.** One
+  whose presence lists a question, an approval or a block for them
+  (an entry of `presence.wanting` with `forPerson: true` and that `kind`)
+  is passed over, named or not, and no word asks past it: a carry is not
+  held to bring it across as the one it was, so they would be rung for it
+  a second time. A `wanting` that is no list, or holds what is no object,
+  is passed over as one that can't be read.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down

@@ -42,7 +42,9 @@
 # A session is passed over, with a line saying why, and never forced:
 # one in a turn, one that has a command out its harness doesn't say it
 # lays again where the session arrives (`laidAgain`), one a terminal is
-# joined to, one the person spoke to inside a day, one
+# joined to, one the person spoke to inside a day, one with a
+# question, an approval or a block standing to the person
+# (`wanting`), which no word here asks past, one
 # whose presence the list doesn't hold, one with no quest, one whose
 # quest has another session on the machine or on a second machine, and
 # one this program asked twice inside the hour, which it keeps in
