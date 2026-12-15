@@ -220,10 +220,12 @@ input pipeline or screen. No unit or running host is installed yet.
   command is run. The host starts either way. A host told no command
   reads that config again at each request its key is resolved for,
   so a machine given its settings after its host started needs no
-  second restart; it says the command once (commandToldLate) and
-  keeps it until it restarts. A failed command's own last line
-  reaches the request's failure only where it is short and doesn't
-  name the command by every word of it.
+  second restart; it says each command it is so told once
+  (commandToldLate), and keeps the first that prints a key until it
+  restarts, so one named wrongly is mended in the config alone. A
+  failed command's own last line reaches the request's failure, said
+  as the command's, only where it is short, plain and doesn't say
+  the command back whole.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:
@@ -362,8 +364,12 @@ input pipeline or screen. No unit or running host is installed yet.
   the gateway refuses the key. The host holds no command's name: one
   told none, with no key inherited, fails each request in words that
   say which setting names one, and never guesses a program. A command
-  that fails says its own last line; one whose program isn't found,
-  or that ends badly without a word, says its program and the setting
+  that fails says its own last line, as the command's, where that is
+  at most 200 characters, holds no character a plain line lacks and
+  doesn't say the command back whole; one stopped for running long
+  says so; one whose program isn't found, whose last line is kept
+  back or that ends badly without a word says its program and the
+  setting
   that names it, never its other words, since a request's failure is
   read by a model. Known wrong: the expiry stamp is still one
   launcher's cache path, so on a machine without it the command is

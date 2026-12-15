@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPackageConfigSync } from "../../../../lib/internal/config/loader.ts";
 import { deltaTokens } from "../../../../lib/internal/sandbox/delta-token.ts";
 import { toldChangeHost } from "../../../../lib/internal/workplace/change-host.ts";
 import {
@@ -200,10 +201,33 @@ describe("the home folder's own config", () => {
 		expect(toldChangeHost(named)).toBe(HOST);
 	});
 
+	// A config read past a link a command laid, and taken away again
+	// before the look after the read: by the disk alone no config then
+	// stands past the link, and such a link is let by. The config said
+	// a section, so it counts as standing though it is gone.
+	it("tells nothing where a config was read past a link out and is gone again by the second look", () => {
+		const outside = join(root, "writable");
+		const there = join(outside, "config.json");
+		mkdirSync(dirname(file), { recursive: true });
+		const swapped = (path: string) => {
+			rmSync(dirname(file), { recursive: true });
+			laid(there);
+			symlinkSync(outside, dirname(file));
+			const loaded = loadPackageConfigSync(path);
+			rmSync(there);
+			return loaded;
+		};
+
+		const own = ownConfig(home, LINKS_ON_DISK, swapped);
+
+		expect(
+			strayed(own),
+			"a config that said a section stands for the second look, gone or not",
+		).toBe(true);
+	});
+
 	// What a command lays while the file is read is judged by the look
-	// after the read, the config counted as standing since it said a
-	// section, though the command took it away again: by the disk alone
-	// no config stands past the link, and such a link is let by.
+	// after the read: a second walk of the links.
 	it("tells nothing where a folder on the way became a link out while the file was read", () => {
 		laid(file);
 		const outside = join(root, "writable");
@@ -235,7 +259,7 @@ describe("the home folder's own config", () => {
 
 	it("says why in fixed words that end on what mends it", () => {
 		expect(STRAYED).toBe(
-			"this machine's own package config is reached through a link that leads out of the home folder's settings, back into them by a second link, or nowhere, where a fenced command could have written it (the file itself, laid plain under the home folder's .config, mends it)",
+			"this machine's own package config is reached through a link that leads out of the home folder's settings, back into them by a second link, up out of a folder it names or nowhere, or that can't be followed, where a fenced command could have written it (the file itself, laid plain in plain folders under the home folder's .config, mends it)",
 		);
 	});
 

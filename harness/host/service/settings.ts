@@ -225,9 +225,9 @@ export function commandSaid(
 		: `The host can resolve no key: its environment holds none and ${why} (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it again at each request until then, and needs no restart.`;
 }
 
-/** What a host says once, of a command it was told after it started. */
+/** What a host says once, of each command it was told after it started. */
 export function commandToldLate(program: string, path: string): string {
-	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program}. The host started told none and read it at a request.`;
+	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, and keeps it then.`;
 }
 
 /**
@@ -299,7 +299,8 @@ export interface HostStart {
  * the others weren't told. The command the key is resolved by is read
  * beside it, from the home folder's own config, and said on a line of
  * its own. A host told none reads that config again at each request
- * its key is resolved for, and says once the command it is then told.
+ * its key is resolved for, until a command it is told prints a key,
+ * and says each command it is so told once, by its program.
  */
 export async function hostStart(options: {
 	readonly env: NodeJS.ProcessEnv;
@@ -318,6 +319,8 @@ export async function hostStart(options: {
 	const home = options.home ?? env.HOME ?? homedir();
 	const own = ownConfig(home);
 	const told = toldBy(own);
+	/** The program last said as told late, so each is said once. */
+	let saidLate: string | undefined;
 	const key = gatewayKey({
 		env,
 		keyVariables,
@@ -327,7 +330,10 @@ export async function hostStart(options: {
 			const again = ownConfig(home);
 			const now = toldBy(again);
 			const program = now.command?.[0];
-			if (program !== undefined) report(commandToldLate(program, again.path));
+			if (program !== undefined && program !== saidLate) {
+				saidLate = program;
+				report(commandToldLate(program, again.path));
+			}
 			return now;
 		},
 	});

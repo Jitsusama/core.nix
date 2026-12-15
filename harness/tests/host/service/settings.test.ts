@@ -415,8 +415,11 @@ describe("the host's settings", () => {
 	// A machine given its settings after its host started: the host
 	// would otherwise fail every request until a second restart. The
 	// program named isn't there, so no case starts one and the failure
-	// shows which command the key was handed.
-	it("reads a command named after it started at its next request, says so once, and keeps it", async () => {
+	// shows which command the key was handed. A program named wrongly
+	// that first time would cost the second restart all the same, were
+	// it kept: the host reads on until a command prints a key
+	// (gateway-key-command.test.ts holds that it is kept then).
+	it("reads a command named after it started at each request until one prints a key, saying each once", async () => {
 		const said: string[] = [];
 		const start = await hostStart({
 			env: { HOME: dir },
@@ -429,16 +432,24 @@ describe("the host's settings", () => {
 		written({
 			workplace: { tokenCommand: ["/opt/skiff/bin/never-there", "--cached"] },
 		});
-		const found =
-			"the launcher's command (/opt/skiff/bin/never-there), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host";
-		await expect(start.engine.key.current()).rejects.toThrow(found);
+		const unfound = (program: string) =>
+			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host; mend the program's name there, which the host reads at its next request, or the host's PATH, and restart the host`;
+		const never = "/opt/skiff/bin/never-there";
+		await expect(start.engine.key.current()).rejects.toThrow(unfound(never));
+		await expect(
+			start.engine.key.current(),
+			"the same command read again is said once",
+		).rejects.toThrow(unfound(never));
 		written({ workplace: { tokenCommand: ["/opt/skiff/bin/another"] } });
 		await expect(
 			start.engine.key.current(),
-			"a command once told is the host's until it restarts",
-		).rejects.toThrow(found);
+			"a command that printed no key is read again",
+		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
+		const late = (program: string) =>
+			`The host's key is resolved from now on by the launcher's command ${path} names: ${program}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, and keeps it then.`;
 		expect(said.slice(2)).toEqual([
-			`The host's key is resolved from now on by the launcher's command ${path} names: /opt/skiff/bin/never-there. The host started told none and read it at a request.`,
+			late(never),
+			late("/opt/skiff/bin/another"),
 		]);
 	});
 

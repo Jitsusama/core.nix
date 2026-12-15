@@ -13,7 +13,9 @@
  * same file holds to (`config-links.ts`): the fence keeps the entry
  * and not where a link in it leads, so a config reached out of it, or
  * back into it by a second link, is one a command may have written,
- * and a link that leads nowhere is a place a command may lay one. Such
+ * a link that leads nowhere is a place a command may lay one, and one
+ * that climbs back out of a folder it names, or can't be followed,
+ * leads where nothing here can tell. Such
  * a config tells nothing here, which costs its machine a token or a
  * key and never hands one out, and what reports a key says why.
  *
@@ -35,7 +37,7 @@ import { LINKS_ON_DISK, type LinkReader, strayedLink } from "./config-links.ts";
  * fixed words a model may read, with what mends it.
  */
 export const STRAYED =
-	"this machine's own package config is reached through a link that leads out of the home folder's settings, back into them by a second link, or nowhere, where a fenced command could have written it (the file itself, laid plain under the home folder's .config, mends it)";
+	"this machine's own package config is reached through a link that leads out of the home folder's settings, back into them by a second link, up out of a folder it names or nowhere, or that can't be followed, where a fenced command could have written it (the file itself, laid plain in plain folders under the home folder's .config, mends it)";
 
 /** Where the home folder's own config lies, under `home`. */
 export function ownConfigPath(home: string = homedir()): string {
@@ -61,11 +63,13 @@ function saidAnything(loaded: ConfigLoadResult): boolean {
  * it is gone since: a link moved, or a config laid, while it was read
  * is one the first look didn't judge. A file that isn't there, with no
  * link left where it goes, is a machine that names nothing. `links`
- * tells the links on the way, unless the disk itself.
+ * tells the links on the way, unless the disk itself, and `load`
+ * reads the file, unless the loader itself.
  */
 export function ownConfig(
 	home: string = homedir(),
 	links: LinkReader = LINKS_ON_DISK,
+	load: (path: string) => ConfigLoadResult = loadPackageConfigSync,
 ): ConfigLoadResult {
 	const path = ownConfigPath(home);
 	const untrusted: ConfigLoadResult = {
@@ -75,7 +79,7 @@ export function ownConfig(
 		error: STRAYED,
 	};
 	if (strayedLink(path, home, links) !== undefined) return untrusted;
-	const loaded = loadPackageConfigSync(path);
+	const loaded = load(path);
 	const after = strayedLink(path, home, links, saidAnything(loaded));
 	return after === undefined ? loaded : untrusted;
 }
