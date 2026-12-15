@@ -19,7 +19,8 @@
 //! WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
 //! WINDOWS the windows daemon's, SPEND spend-watch's collection (its
-//! budgets.json read from beside it), ORCHESTRATORS the harness's list of
+//! budgets.json and its status.json, for the heartbeat that says the
+//! watch runs, read from beside it), ORCHESTRATORS the harness's list of
 //! them, RESTORE its list of sessions to reopen, KEPT the daemon's own
 //! file of what Joel said of those (where each session's window sat is
 //! kept beside it, in arrangement.json, and where those moving onto pi's
@@ -613,6 +614,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     follow_windows(&args.windows, &to);
     let paths = Paths {
         budgets: args.spend.with_file_name("budgets.json"),
+        status: args.spend.with_file_name("status.json"),
         spend: args.spend,
         orchestrators: args.orchestrators,
         restore: args.restore,

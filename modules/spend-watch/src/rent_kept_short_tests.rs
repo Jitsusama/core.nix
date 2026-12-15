@@ -4,10 +4,10 @@
 
 use super::odd_tests::{a_line, lines};
 use super::said_tests::{
-    AGAIN, AHEAD_OF, HELD, PAST, STANDS, Told, freed, heard, heard_under_a_stamp_ahead, held_at,
-    left, let_go, within,
+    AGAIN, AHEAD_OF, HELD, NEVER, PAST, STANDS, Told, freed, heard, heard_as_stamped,
+    heard_under_a_stamp_ahead, held_at, left, let_go, within,
 };
-use super::tests::{NOW, add, renting_at};
+use super::tests::{NOW, add, renting_at, take};
 use super::*;
 
 /// What a pass says as it meets the file holding `to` bytes, fewer
@@ -102,6 +102,81 @@ fn a_file_cut_and_grown_again_inside_a_reading_is_said_by_the_length_it_has() {
          was met short, by where a line ends and by the length it was last held to, or \
          its first sample wasn't said by the length it has, with what that length can't \
          know, as it counted seventy to fifty-five a second time"
+    );
+}
+
+// The same cut and growth under a last sample that stands count
+// nothing again: seventy and fifty-five are at or before the last
+// sample counted and are passed over, so the month stays at its one
+// count where a stamp ahead made it two, and the pass that meets the
+// file short says so and no pass says a first sample. The case of
+// that line below runs over a history that had counted nothing, so
+// it held the words and no count (round 000459, F7).
+#[test]
+fn a_file_cut_and_grown_again_under_a_last_sample_that_stands_counts_nothing_again() {
+    let steps = [
+        (true, lines(&[85.0, 70.0, 55.0, 40.0, 25.0]), a_line()),
+        (true, lines(&[85.0]), MOST),
+        (false, lines(&[70.0, 55.0]), MOST),
+    ];
+    let forgot = (Ok(0), left(AGAIN.0, 2 * a_line(), AGAIN.1, STANDS));
+    let short = (Ok(0), vec![met_short(5 * a_line(), a_line(), STANDS)]);
+    assert_eq!(
+        heard_as_stamped(false, &steps),
+        (vec![forgot, short, (Ok(0), Vec::new())], 0.875),
+        "a file cut and grown again under a last sample that stands counted a span a \
+         second time, or a pass said a first sample of it, or the pass that met it \
+         short didn't say that none is counted again"
+    );
+}
+
+/// What comes of a file met short where no last sample counted is
+/// kept that reads: the reading goes on from where it stopped, so a
+/// second count turns on what the file holds past there.
+const UNREAD_ON: &str = "no last sample counted is kept that reads, so a span counted before \
+                         is counted again if the file holds it past where its reading stopped";
+
+/// A fresh history over the `five` lines of a file, its first read,
+/// then `marked` as a case would have its last sample, and the file
+/// cut to that `first` line: what the pass that meets it short did
+/// and said.
+fn cut_as_marked(five: &str, first: &str, marked: fn(&History)) -> Told<Result<usize, String>> {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, five.as_bytes());
+    let line = u64::try_from(first.len()).expect("a line's length is a count of bytes");
+    take(&history, &renting, NOW, line).expect("the first line is read");
+    marked(&history);
+    std::fs::write(&renting.samples, first).expect("the samples are cut");
+    heard(&history, &renting, |say| {
+        took(&history, &renting, NOW, MOST, say)
+    })
+}
+
+// Where no last sample counted is kept that reads, the line of a
+// file met short borrowed the words of a place forgotten: «if the
+// file read from its start holds it». Met short, the reading goes on
+// from where it stopped and nothing is read from the start, so the
+// line says what the file holds past there (round 000459, F13).
+// Where nothing was ever counted, as over lines that are no sample,
+// it says that none is counted again; no case heard either, every
+// one that met a file short keeping a last sample that reads.
+#[test]
+fn a_file_met_short_with_no_last_sample_that_reads_says_what_comes_where_it_goes_on() {
+    let junk = "not a sample\n";
+    let never = cut_as_marked(&junk.repeat(5), junk, |_| ());
+    let unread = cut_as_marked(&lines(&[70.0, 55.0, 40.0, 25.0, 10.0]), &lines(&[70.0]), {
+        |history| history.set_meta(LAST, "no sample").expect("it is kept")
+    });
+    let short = |line: u64, comes: &str| (Ok(0), vec![met_short(5 * line, line, comes)]);
+    let of_junk = u64::try_from(junk.len()).expect("a line's length is a count of bytes");
+    assert_eq!(
+        (never, unread),
+        (short(of_junk, NEVER), short(a_line(), UNREAD_ON)),
+        "a file met short where nothing was counted didn't say none is counted again, \
+         or one met short under a last sample that doesn't read said a count that \
+         turns on a reading from the file's start, where its reading goes on"
     );
 }
 

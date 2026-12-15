@@ -17,8 +17,10 @@
 //
 // Its glyph says what sort of row it is, so a thing to do never reads like
 // a figure (docs/design.md, Shape and Kinds): an act wears its glyph in its
-// hue, a row that holds more, an answer's parts or a collection, wears it
-// muted, as does one that does nothing, a part nothing reads yet, and a
+// hue, and so does one that holds more besides, as a cell's row does, whose
+// Return is an act of its own; a row that only holds more, an answer's
+// parts or a collection, wears it muted, as does one that does nothing, a
+// part nothing reads yet, and a
 // figure, a value an answer's part only says, wears none, its
 // name keeping the column the glyphs leave; but a warning's or an alert's
 // hue is kept, and a figure marked wears its mark, so a row says how it
@@ -189,6 +191,13 @@ Rectangle {
     // figure nothing reads yet: no act, so its mark is as quiet as a
     // holder's beside it rather than the one colour on the page.
     property bool idle: false
+    // Whether a row that holds more does an act of its own by Return, as a
+    // cell's goes to it, answers it or talks to it: an act, so its mark
+    // wears the hue served, a live cell's the program's and one not live
+    // muted. Muted with every row that holds more, a live cell and a paused
+    // one differed only by the word at the right, the first thing a narrow
+    // row cuts (B3QV1X, 2026-12-15).
+    property bool actsToo: false
     // Its glyph wears what it says, as a colour's swatch does, so it's
     // never dimmed or left off.
     property bool swatch: false
@@ -290,7 +299,7 @@ Rectangle {
         // cursor's ground all but hides (VKCF3Z, 2026-11-06); but for a
         // warning or an alert, which it keeps.
         color: row.flashed && !row.swatch ? row.flashInk
-            : (row.sort === "holds" || row.idle) && !row.swatch && !row.standing
+            : (row.sort === "holds" && !row.actsToo || row.idle) && !row.swatch && !row.standing
                 ? Theme.muted : row.hue
     }
 

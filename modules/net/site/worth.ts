@@ -21,6 +21,15 @@ const PERCENT = 100;
 const MEGA = 1e6;
 /** How far a channel may sit from the megahertz net says and be the one: a tenth's rounding. */
 const NEAR_MHZ = 0.051;
+/**
+ * net's kind for a thing of the house whose own pages have stopped answering, as the switch
+ * (modules/net/src/sources/switch.rs). net tells no device for it then, so it has no row.
+ */
+const UNANSWERED = "unanswered";
+/** What such a sentence opens with, up to its first stop: what is silent and for how long. */
+const CLAUSE = /^[^;.]*/u;
+/** Its subject, what it did, and for how long, as net words one. */
+const SILENT = /^(?<subject>.+?) (?<did>hasn't answered) for (?<span>.+)$/u;
 
 /** The row a concern is said on: a storey, by its point, or the line in. */
 type Place = { readonly storey: string } | "line";
@@ -46,7 +55,10 @@ function looksOf(network: Network): readonly Concern[] {
 
 /**
  * Where `concern` is said: the line in for the modem's, read or not, since net files the
- * router's cable to it on the modem by its id; else the storey its device is on.
+ * router's cable to it on the modem by its id; else the storey its device is on. A thing
+ * that stopped answering and has no row is said on the line in too, the one row that stands
+ * for the house's own wiring, rather than nowhere; any other concern about a device the
+ * house doesn't draw is left unsaid, since its words would name nothing a reader can find.
  */
 function placeOf(concern: Concern, house: House): Place | undefined {
   if (concern.device === MODEM || concern.device === house.modem?.id) {
@@ -54,7 +66,10 @@ function placeOf(concern: Concern, house: House): Place | undefined {
   }
   const row = house.rowOf(concern.device);
   const point = row === undefined ? undefined : house.storeys[row]?.point.id;
-  return point === undefined ? undefined : { storey: point };
+  if (point === undefined) {
+    return concern.kind === UNANSWERED ? "line" : undefined;
+  }
+  return { storey: point };
 }
 
 /** The concerns said on the storey of the point `id`, worst first. */
@@ -97,6 +112,11 @@ function signalOf(network: Network, device: Device): number | undefined {
   return linkBetween(network, device.id, via(network, device))?.signalDbm;
 }
 
+/** What net's sentence `says` opens with, up to its first stop. */
+function clauseOf(says: string): string {
+  return CLAUSE.exec(says)?.[0] ?? says;
+}
+
 /** `concern` in a few words, as its row says it shut. */
 function phraseOf(concern: Concern, house: House): string {
   const unread = concern.device === MODEM ? MODEM_NAMED : concern.device;
@@ -110,6 +130,8 @@ function phraseOf(concern: Concern, house: House): string {
       return `${name} is on a slow cable`;
     case "fills":
       return `${name} fills the line ${concern.on ?? ""}`.trim();
+    case UNANSWERED:
+      return clauseOf(concern.says);
     default:
       return concern.says.replace(STOP, "");
   }
@@ -201,10 +223,31 @@ function storeyLooks(network: Network, house: House, id: string): readonly Look[
 }
 
 /**
+ * A thing that stopped answering as a row on the line in: its name, that it hasn't answered,
+ * and for how long as its one figure, each from net's own sentence; or, where net words its
+ * silence another way, what that sentence opens with and no figure.
+ */
+function silentLook(concern: Concern): Look {
+  const said = clauseOf(concern.says);
+  const parts = SILENT.exec(said)?.groups;
+  return {
+    name: parts?.["subject"] ?? `The ${concern.device}`,
+    says: parts?.["did"] ?? said,
+    share: undefined,
+    figure: parts?.["span"] ?? "",
+    whole: concern.says,
+  };
+}
+
+/**
  * A concern on the line in as a row: a channel losing data by its number, or by where it sits
- * as net says it for a wide one, else net's words.
+ * as net says it for a wide one; a thing that stopped answering by its name and how long; else
+ * net's words.
  */
 function lineLook(concern: Concern, house: House): Look {
+  if (concern.kind === UNANSWERED) {
+    return silentLook(concern);
+  }
   const channel = channelOf(concern, house);
   const { modem } = house;
   const lost = channel?.uncorrectable;

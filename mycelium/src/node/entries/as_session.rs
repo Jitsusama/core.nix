@@ -12,7 +12,8 @@
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
 
-use super::{Asking, Begun, Shared, afar_busy, follows_afar_busy, say_on, unasked};
+use super::turns::{as_sessions_busy, follows_as_sessions_busy};
+use super::{Asking, Begun, Shared, say_on, unasked};
 use crate::node::starts::Began;
 use crate::store::Store;
 use crate::wire::{Entered, EntriesAs};
@@ -27,9 +28,11 @@ impl<S: Store> Shared<S> {
     /// machine that relayed it beside the session that asked it
     /// only of a relay taken as its maker's, so no other machine's
     /// ask can name a pair the book keeps. It takes a turn of the
-    /// asks made over links, as such an ask does
-    /// ([`Shared::entries_for`]), and a follow asked so never
-    /// stands.
+    /// asks made as sessions, which are their own
+    /// ([`super::turns::AS_SESSIONS_AT_ONCE`], and
+    /// [`super::turns::FOLLOWS_AS_SESSIONS_AT_ONCE`] of those that
+    /// follow), so agents' asks take none from the person's, and
+    /// a follow asked so never stands.
     ///
     /// # Errors
     ///
@@ -37,8 +40,11 @@ impl<S: Store> Shared<S> {
     /// in that shape's words; what [`Self::asked_the_start_of`]
     /// refuses with; [`super::recall::ONLY_ITS_MAKER`] of an asker
     /// that named a pair the book keeps and isn't read as its maker's;
-    /// and what an ask made for the person over a link is refused
-    /// with past that.
+    /// that the session runs on another machine, naming it; where
+    /// this node was given no reader; and in
+    /// [`as_sessions_busy`]'s words while as many are being
+    /// answered as it says, or [`follows_as_sessions_busy`]'s of
+    /// an ask that follows.
     async fn entries_as(&self, asked: &EntriesAs) -> Result<mpsc::Receiver<Entered>, String> {
         let EntriesAs {
             from,
@@ -57,11 +63,12 @@ impl<S: Store> Shared<S> {
                  of its own machine's sessions alone"
             ));
         }
-        let heard = if asked.follow {
-            self.read_by(asked.clone(), &self.follows_afar, follows_afar_busy, false)?
+        let (turns, busy): (_, fn() -> String) = if asked.follow {
+            (&self.entering.follows_as_sessions, follows_as_sessions_busy)
         } else {
-            self.read_by(asked.clone(), &self.entries_afar, afar_busy, false)?
+            (&self.entering.as_sessions, as_sessions_busy)
         };
+        let heard = self.read_by(asked.clone(), turns, busy, false)?;
         self.makers_answered("entries", from);
         Ok(heard)
     }

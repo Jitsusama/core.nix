@@ -181,6 +181,7 @@ fn kind_words(kind: ConcernKind) -> &'static str {
         // An adjective, as the others are, for a device filling the line.
         ConcernKind::Fills => "heavy",
         ConcernKind::Lost => "lost",
+        ConcernKind::Unanswered => "silent",
     }
 }
 

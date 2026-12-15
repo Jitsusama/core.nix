@@ -334,7 +334,7 @@ impl Lender {
     }
 
     /// Whether what it lends is what it was handed, which alone is
-    /// lent a room beside its machine, and never a file's.
+    /// lent a worker beside its machine, and never a file's.
     #[must_use]
     pub const fn lends_a_hand(&self) -> bool {
         matches!(self.source, Source::Handed(_))
