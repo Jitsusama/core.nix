@@ -449,6 +449,38 @@ QtObject {
                 `a gap her height, up from ${lengths} back`, back(snug[1], 1));
         expect("off a ledge's end up onto the side over it she reaches up, planted, at her pace",
             [reached.seen > 0, reached.wrong.slice(0, 5)], [true, []]);
+        // Set off again on a side she keeps to it. In a lane as wide as she is, as his
+        // laptop's are, she hangs by a side of each window along it, and was taken for one
+        // on the other window's: flipped belly for back in the one frame, then climbed it.
+        // And at the foot of a side over a ledge, head up, she was mirrored head for tail
+        // into her step down off it; she turns about there first (Joel, 2026-12-15, as
+        // above).
+        const apart = Object.assign({ cols: Paths.columns(close, 0) }, at);
+        const setOffIn = (there, drawn) => Object.assign({ hurried: true,
+            facedIn: drawn.facing }, there, Paths.setOffFrom(drawn));
+        const lane = Paths.walk(seatOf(close[1]), seatOf(close[2]), apart);
+        const inLane = lane.beats.find(beat => beat.name === "climbs");
+        const hung = Array.from({ length: 400 }, (_one, ms) => Paths.frame(lane,
+            (inLane.begins + inLane.ends) / 2 + ms)).find(one => one.pose === "walkingB");
+        const backUp = Paths.walk({ x: hung.x, y: hung.y }, seatOf(close[1]),
+            setOffIn(apart, hung));
+        const reach = Paths.walk(back(snug[2], 20), back(snug[1], 1), flush);
+        const foot = Paths.frame(reach, reach.beats.find(beat => beat.name === "climbs").begins);
+        const backDown = Paths.walk({ x: foot.x, y: foot.y }, back(snug[2], 20),
+            setOffIn(flush, foot));
+        check(backUp, close, "back up a lane her width", seatOf(close[1]), hung);
+        check(backDown, snug, "back down off a side's foot", back(snug[2], 20), foot);
+        const opens = route => [route.beats.slice(0, 2).map(beat => beat.name)]
+            .concat([0, 33, 99].map(ms => {
+                const one = Paths.frame(route, ms);
+                return [one.drawing, one.facing, one.turn];
+            }));
+        expect("set off again up a lane her width she keeps her side of it, turning about there",
+            [[hung.facing, hung.turn], opens(backUp)], [[-1, -1], [["turns", "climbs"],
+                ["turnedAbout", 1, -1], ["halfTurned", 1, -1], ["standing", 1, -1]]]);
+        expect("and at a side's foot, head up, she turns about before she steps down off it",
+            [[foot.facing, foot.turn], opens(backDown)], [[-1, 1], [["turns", "mantles"],
+                ["turnedAbout", 1, 1], ["halfTurned", 1, 1], ["walkingD", 1, 1]]]);
         expect("turned back partway up a side she turns about there, half round, then climbs down",
             [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
                 [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],

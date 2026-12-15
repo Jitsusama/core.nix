@@ -79,6 +79,8 @@ use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::reach::Asked;
 
+mod kept;
+
 /// How long the session shown is waited for once its join has ended:
 /// half as long again as the slowest of the sessions timed beginning
 /// again took, which was near forty seconds. A fail safe: a session
@@ -160,6 +162,8 @@ struct Waited {
     /// Whether he asked for it, over a session that ended and is
     /// shown still: asked of the node once, and never turned from.
     asked: bool,
+    /// What he typed to it since, kept to send (`kept`).
+    typed: kept::Typed,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -343,6 +347,10 @@ impl<Out: Write> Window<Out> {
         self.notes(&said.iter().map(String::as_str).collect::<Vec<_>>());
         let how = format!("{end}: {}", said[1]);
         self.journal.rejoined(&self.cell, &how);
+        // A wait for a cell he left a moment ago gives way to it.
+        if let Some(left) = self.rejoins.waited.take() {
+            self.says_unsent(&left.typed, &left.address);
+        }
         self.rejoins.waited = Some(Waited {
             address,
             went,
@@ -353,6 +361,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost,
             asked: false,
+            typed: kept::Typed::default(),
         });
         None
     }
@@ -436,6 +445,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost: false,
             asked: true,
+            typed: kept::Typed::default(),
         });
         true
     }
@@ -485,7 +495,8 @@ impl<Out: Write> Window<Out> {
         self.asks_a_held_turn_again(at);
         let waited = self.rejoins.waited.as_mut()?;
         if waited.address != self.cell.address {
-            self.rejoins.waited = None;
+            let left = self.rejoins.waited.take()?;
+            self.says_unsent(&left.typed, &left.address);
             return None;
         }
         if at < waited.next {
@@ -507,6 +518,7 @@ impl<Out: Write> Window<Out> {
         let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
         // A join that shows nothing has joined nothing yet.
         if joined && self.joined.shows() {
+            self.sends_kept();
             if lasted {
                 self.rejoins.waited = None;
                 if asked {
@@ -561,7 +573,9 @@ impl<Out: Write> Window<Out> {
                 "didn't begin again"
             };
             self.journal.rejoined(&self.cell, &after(how, took));
-            return self.outlives(waited.went, waited.fell);
+            let ended = self.outlives(waited.went, waited.fell);
+            self.says_unsent(&waited.typed, &waited.address);
+            return ended;
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.

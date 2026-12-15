@@ -898,7 +898,13 @@ does: turned about for two frames, half round for four, then her stand or the st
 goes on from. On a window's side too: set off again the other way along it, she was
 mirrored head for tail as she climbed; she holds there a turn's time now
 (`MarginCatFalls.js`'s `turnsBack()`), turned about with her feet to the window, then half
-round, then climbs. Only between a side and the level does she still twist, as she comes
+round, then climbs. At the foot of a side over a ledge, where there's no climb left and
+she goes straight into her step down off it, she was still mirrored into it, head up to
+head down; she turns about there first now. And in a lane as wide as she is, as his
+laptop's are, she hangs by a side of each window along it: set off again there she was
+taken for a cat on the other window's side, flipped belly for back in the one frame, and
+climbed that. She keeps the side she's drawn turned to (`MarginCatFalls.js`'s
+`holding()`). Only between a side and the level does she still twist, as she comes
 onto it or off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
 gets off began on her feet in the one frame, with no getting up: she turns there first,
 as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
@@ -992,6 +998,10 @@ before she walks along it (`lands()`).
   she climbs on"
 - Held by `margin-cat-journeys.qml`: "as in every journey thrown at it that's turned back
   on a side"
+- Held by `margin-cat-journeys.qml`: "set off again up a lane her width she keeps her side
+  of it, turning about there"
+- Held by `margin-cat-journeys.qml`: "and at a side's foot, head up, she turns about before
+  she steps down off it"
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between

@@ -300,8 +300,14 @@ impl<Out: Write> Window<Out> {
                         let why = why.to_owned();
                         self.modes.note = Some(vec![format!("nothing {kept}"), why]);
                     }
+                    // A wait keeps it, and it goes behind what
+                    // one kept (rejoined/kept.rs).
+                    None if self.keeps_typed() => self.keeps(bytes),
                     None if ended => self.says_it_ended(),
-                    None => rest.push(Does::Send(bytes)),
+                    None => {
+                        self.sends_kept();
+                        rest.push(Does::Send(bytes));
+                    }
                 },
                 other => rest.push(other),
             }
