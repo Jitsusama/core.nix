@@ -498,8 +498,17 @@ impl Seen {
     /// either, and otherwise by this refresh. One its asker can't see is
     /// left undated, as is GitHub itself.
     pub fn date_unread(&mut self, before: Option<&Seen>) {
-        let _ = before;
-        todo!()
+        let read_at = self.read_at;
+        self.unread_since = self
+            .unread
+            .iter()
+            .filter_map(|why| why.split_once(": "))
+            .filter(|(key, why)| key.starts_with("github:") && !is_unseen(why))
+            .map(|(key, _)| {
+                let since = before.and_then(|before| before.unread_since.get(key));
+                (key.to_owned(), since.copied().unwrap_or(read_at))
+            })
+            .collect();
     }
 
     /// What another way of asking saw, beside this one's.
@@ -737,6 +746,16 @@ pub fn merge_kept(record: &mut Record, file: &Path) {
             format!("{} isn't a refresh's record", file.display()),
         ),
     }
+}
+
+/// What the refresh kept at `file` saw, where it holds one; none where
+/// the file is missing, unreadable or no refresh's, as a first refresh
+/// finds it.
+pub fn kept_seen(file: &Path) -> Option<Seen> {
+    let text = std::fs::read_to_string(file).ok()?;
+    serde_json::from_str::<Seen>(&text)
+        .ok()
+        .filter(|seen| seen.schema == SCHEMA)
 }
 
 /// GitHub as a source no refresh's answer reached, for `why`.
