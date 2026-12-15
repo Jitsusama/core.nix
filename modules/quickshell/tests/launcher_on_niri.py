@@ -569,13 +569,17 @@ class Shell:
         """Wait until what the launcher shows passes the test.
 
         Each change the launcher reports is tested as it comes, so a state it passes through is
-        seen, and it's asked again now and then besides.
+        seen, and it's asked again now and then besides. One that never comes says the shell's
+        last lines, as the waits on its reports do: a red said only what the card last showed, and
+        why it showed that was found by a second run made to print them.
         """
         since = self.mark()
         deadline = time.monotonic() + timeout.total_seconds()
         shown = self.showing()
         while not test(shown):
-            assert time.monotonic() < deadline, f"the launcher never showed what's wanted: {shown}"
+            if time.monotonic() >= deadline:
+                failed = f"the launcher never showed what's wanted: {shown}\n{self.tail()}"
+                raise AssertionError(failed)
             reports, since = self.said_since(since)
             for said in reports:
                 if said.startswith("showing ") and test(json.loads(said[len("showing ") :])):
