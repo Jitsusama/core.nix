@@ -426,6 +426,38 @@ fn a_portal_waiting_on_a_node_that_says_nothing_answers_a_show_all_the_same() {
     told_at_once(&runtime, &door);
 }
 
+// A portal started to wait is a window like any other once its cell
+// is there: a show of another cell is its window's to answer, and
+// no longer let go as the wait let it.
+#[test]
+fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_there() {
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "moving");
+    let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([gate, mirror]), session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let _portal = begun(&home, &node.socket, &["--wait"]);
+    let door = door_of_one_that_waits(&runtime);
+    let asked = Timed::start();
+    // Its door is open before its wait is over, and an ask that
+    // comes first is let go: its caller asks again.
+    loop {
+        let (_, code, said) = asks(&runtime, &["--to", &door, "mirror"], None);
+        if code == Some(0) {
+            break;
+        }
+        assert!(
+            asked.within(PATIENCE),
+            "a portal that waited never showed the mirror: it {} and last said: {said}",
+            asked.said(PATIENCE)
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// The door of the one portal under `runtime`, named as its line
 /// names it, once that portal has opened it: one that waits has as
 /// it begins to.
