@@ -3492,7 +3492,7 @@ The lines are:
     as `HERE answers 8 asks by sessions to follow a session's
     entries over one link at once, the most: ask without following,
     and follow again once one has ended`. An end built before these
-    turns counts a session's asks among the machine's. It tells its
+    turns counts a session's asks among the person's. It tells its
     asks apart by `ask` alone and refuses none for its number: one
     said again while that number is answered is weighed as a new
     ask, and what the first had yet to send may come under the

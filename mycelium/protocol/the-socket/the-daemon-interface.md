@@ -1499,8 +1499,47 @@ node as `{"Entries": {"session", "after"}}` on its socket: `session`
 the session's id and `after`, where it is said, the id of an entry
 to read on from, each an `id` as a recall's is; an ask may say
 `follow` besides, as written below. The asker is judged
-as a recall's is and refused in a recall's words, with
-`read a session's entries` for what it may not do. An ask that
+as a recall's is, and the person's own login is answered any
+session's. Any other asker is answered only where the node proves
+it a session, as it proves which session reads a cell's tray
+(Receptors): by its own process, by the spawner its host said for
+it, or, as its host's own child where the node takes the host's
+word, by the session it names among those the host proves. A host
+may start a command its agent chose the same way, so a session a
+host runs may be read what another session of that host started.
+An asker the node proves no session for is refused as
+`this asker, judged a strictly fenced agent, can't read a session's
+entries: the person's own login reads any session's, a session reads
+those of a session it started, and no session is proved to ask here:
+WHY`, the fence as the node judged it, and WHY what kept a session
+from being proved. A session is answered the entries of a session it
+started, and of no other. One the record shows on no other machine
+is judged as an `EntriesAs` is judged, written below, with this
+node's own sockets for the machine that asks: the book must say
+that session asked the start here, and it is refused in the same
+lines. One the record shows on another machine is asked of that
+machine saying which session asks (A Link), whose node judges it
+so, and what that node refuses with is said after
+`that session runs on MACHINE: `. A session's asks take none of
+the person's turns. Each session has two reads answered at once
+and four follows, whichever machine's reader answers them, and
+its next is refused at once as
+`session ASKER has 2 asks for a session's entries being answered
+here already, the most one session has at once: ask again once one
+has ended`, or as
+`session ASKER has 4 asks to follow a session's entries being
+answered here already, the most one session has at once: ask
+without following, and follow again once one has ended`. Those
+this machine's reader answers take a turn of four reads and eight
+follows that all sessions here share besides, and the next is
+refused at once as
+`4 asks by sessions for a session's entries are being answered
+here already, the most at once: ask again once one has ended`, or
+as `8 asks by sessions to follow a session's entries are being
+answered here already, the most at once: ask without following,
+and follow again once one has ended`. A session here is judged
+before it takes a turn, so an ask the judge refuses is never told
+to ask again, and a follow a session asks never stands. An ask that
 names what is no such `id` is refused before any reader is run. A
 session the record shows on no other machine is read by this
 machine's reader, and a node started with no reader refuses an ask
@@ -1888,6 +1927,12 @@ Every other ask is refused and runs no reader:
 `session ASKER reads none of session SESSION's entries: MACHINE's
 node saw it begin in no hold; ask its quest for them` where that
 record gives the session no hold, as on a machine that keeps none;
+the same line with `node reads it as a host's conversation, which
+no start began` where the session said last that a host runs it;
+with `node keeps more than one session in its hold, begun by one
+start` where that record gives the hold another session too, since
+the book says who started a hold and never which session in it
+that start began;
 the same line with `book of starts says another asked its start`
 where a start of that hold names another session, another machine,
 or no machine, as one asked at this node does; with `book of starts
