@@ -124,8 +124,8 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         );
         let kept = kept_because(&device, unasked);
         let offered = match offer {
-            Offer::Again => Some("net devices mac:02:00:00:00:a0:00 forget"),
-            Offer::Here => Some("net devices mac:02:00:00:00:a0:00 forget here"),
+            Offer::Again => Some("home devices mac:02:00:00:00:a0:00 forget"),
+            Offer::Here => Some("home devices mac:02:00:00:00:a0:00 forget here"),
             Offer::Nothing => None,
         };
         assert_eq!(
@@ -155,7 +155,7 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
             "; if it keeps on, the same ask with the word \"here\" added forgets it here alone",
         );
         assert!(
-            !why.contains("net devices"),
+            !why.contains("home devices"),
             "{row} names a command outside the try line: {why:?}"
         );
         assert_eq!(

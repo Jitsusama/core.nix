@@ -23,9 +23,10 @@
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
 //! Where the best and each machine near it cost money, the draw is
-//! among machines that cost money instead, tightest first: the one with
-//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it and is
-//! fit to fill, and those near that one. Such a machine is paid for
+//! among machines that cost money instead, tightest first: the one that
+//! keeps the least, [`KEEPS_WEIGHT`] or more of its headroom with its
+//! disk counted as empty, and is fit to fill, and those near that one.
+//! Such a machine is paid for
 //! while it is up and stopped once it stands empty, so filling one
 //! leaves another to empty. Where none is fit to fill, the draw is
 //! among those near the best, as among the person's own machines, and
@@ -56,8 +57,10 @@ use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
+mod fill;
 mod said;
 mod saturation;
+use fill::{fills, tightest};
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -571,12 +574,13 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
-/// How much headroom a machine that costs money still has when it is the
-/// tightest one taken: 2.0 of the 2.5 an idle one weighs ([`CPU_WEIGHT`],
-/// [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`] together), since a start on one
-/// filled further is slow to begin. Filling one saves what the machine
-/// it empties costs, an empty one being stopped. Past 2.5 none is
-/// filled, which is the value to set where nothing stops an empty one.
+/// How much a machine that costs money still keeps when it is the
+/// tightest one taken, its disk counted as empty: 2.0 of the 2.5 an idle
+/// one weighs ([`CPU_WEIGHT`], [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`]
+/// together), since a start on one filled further is slow to begin.
+/// Filling one saves what the machine it empties costs, an empty one
+/// being stopped. Past 2.5 none is filled, which is the value to set
+/// where nothing stops an empty one.
 pub const KEEPS_WEIGHT: f64 = 2.0;
 
 /// The least share of its memory, and of its processors, a machine that
@@ -1630,7 +1634,7 @@ fn decide_at(
         let packed = weights
             .keeps
             .filter(|_| near.iter().all(|&at| fills(&machines[at])))
-            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
+            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights))
             .filter(|fits| !fits.is_empty());
         // Those near the best are most first, so the first left out.
         let passed = packed.as_ref().and_then(|fits| {
@@ -1712,50 +1716,6 @@ fn kits_weighed(
             }
         })
         .collect()
-}
-
-/// Whether `machine` is one to fill: a machine held for agents to share
-/// that declares it costs money while it is up. The person's own
-/// machine in the cloud costs money too, and is never emptied and let
-/// go, so filling it would only slow the person.
-fn fills(machine: &Machine) -> bool {
-    machine.held_for == HeldFor::Agents
-        && machine
-            .declared
-            .as_ref()
-            .is_some_and(|declared| declared.costs_money)
-}
-
-/// Of `alike`, the machines to fill ([`fills`]) that have room of every kind
-/// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
-/// those within `band` above it, tightest first, then by name. A machine
-/// that costs money is paid for by being up, so work fills the one with
-/// the least room that still keeps enough, and another is left to empty
-/// and be let go; none where no such machine keeps that much.
-fn tightest(
-    alike: &[usize],
-    machines: &[Machine],
-    judged: &[Judged],
-    keeps: f64,
-    band: f64,
-) -> Vec<usize> {
-    let mut fits: Vec<usize> = alike
-        .iter()
-        .copied()
-        .filter(|&at| {
-            let one = &judged[at];
-            fills(&machines[at]) && one.packs() && one.headroom >= keeps
-        })
-        .collect();
-    fits.sort_by(|&one, &other| {
-        let (one, other) = (&judged[one], &judged[other]);
-        one.headroom
-            .total_cmp(&other.headroom)
-            .then_with(|| one.name.cmp(&other.name))
-    });
-    let most = fits.first().map_or(keeps, |&at| judged[at].headroom) + band;
-    fits.retain(|&at| judged[at].headroom <= most);
-    fits
 }
 
 /// Which tier `one` ranks in, first first: heard and neither over nor
@@ -2240,9 +2200,9 @@ impl Judged {
     /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
     /// memory and of its processors free, and fewer than
     /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
-    /// is one sum, which idle processors and free disk alone lift past
-    /// what a machine keeps, and which each taint lowers as work would,
-    /// so neither may make a machine the one to fill.
+    /// is one sum, which idle processors alone lift past what a machine
+    /// is to keep, and which each taint lowers as work would, so neither
+    /// may make a machine the one to fill.
     fn packs(&self) -> bool {
         tier(self) == 0
             && self.rather_not.is_empty()
@@ -5589,9 +5549,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
-        // Three starts of a 16th each bring tern from 1.125 to under the
-        // 1.0 it keeps; wren, at 2.0, keeps its room through the rest.
-        let realm = [rented("wren", 48), pressed(rented("tern", 24), 50.0)];
+        // Its disk counted as empty, tern keeps 1.175: three starts of a
+        // 16th each bring it under the 1.0 it is to keep, and wren, which
+        // keeps 2.25, takes the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 24), 70.0)];
         let mut starts = Starts::default();
         let mut landed = Vec::new();
         let mut at = now();
@@ -5616,7 +5577,8 @@ pub(crate) mod tests {
     fn weights_kept_before_keeps_was_said_take_the_machine_with_the_most_room() {
         let kept: Weights = serde_json::from_str(r#"{"session": 0.5}"#).expect("weights");
         assert_eq!(kept.keeps, None, "a record's weights without it say none");
-        let realm = [rented("wren", 64), rented("tern", 48), rented("skiff", 44)];
+        // Their disks counted as empty, tern keeps 2.0625 and skiff 1.9375.
+        let realm = [rented("wren", 64), rented("tern", 36), rented("skiff", 28)];
         let chosen = |weights: &Weights| {
             let work = needing(Vec::new());
             let decision = decide_as(
@@ -5759,14 +5721,42 @@ pub(crate) mod tests {
             "nor is one with under a quarter of its processors idle, saturated or not"
         );
         assert_eq!(
-            taken(&[wren.clone(), pressed(rented("tern", 16), 50.0)], 0),
+            taken(&[wren.clone(), pressed(rented("tern", 16), 75.0)], 0),
             ("tern".to_owned(), 1),
-            "one reading exactly the headroom it keeps, 1.0 here, is taken"
+            "one that keeps exactly 1.0, its headroom of 0.75 with its disk counted as \
+             empty, is taken"
         );
         assert_eq!(
             taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
             ("wren".to_owned(), 1),
             "and where every one is saturated, the one with the most room takes it, as before"
+        );
+    }
+
+    // A disk filling or nearly full is a taint of its own, so counted in
+    // what a machine keeps as well it leaves one nearly idle, three
+    // quarters of its disk in use, nothing left to fill.
+    #[test]
+    fn a_paid_machine_keeps_its_room_whatever_its_disk_holds() {
+        let with_free = |mut one: Machine, free: u64| {
+            one.disk_free = Some(free);
+            one
+        };
+        let wren = rented("wren", 48);
+        let full = with_free(pressed(rented("tern", 16), 50.0), 1 << 37);
+        assert_eq!(
+            taken(&[wren.clone(), full], 0),
+            ("tern".to_owned(), 1),
+            "tern, an eighth of its disk free, keeps the 1.25 it would with none in use"
+        );
+        let empty = with_free(rented("tern", 48), 1 << 40);
+        assert_eq!(
+            (
+                taken(&[wren.clone(), empty.clone()], 0),
+                taken(&[wren, empty], 1)
+            ),
+            (("tern".to_owned(), 2), ("wren".to_owned(), 2)),
+            "nor is tern, its disk all free, the roomier of two that keep the same"
         );
     }
 

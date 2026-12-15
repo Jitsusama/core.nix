@@ -297,7 +297,9 @@ holding a space, as one broken across two lines does, is counted too.
   carried the machine after its stop was last said, at a time that reads, not ahead of the
   hour, and over ten minutes after, is over the stop, since the machine ran after it; a stop
   that says no time stands, and a machine counted on such a link says the stop in its line.
-  A stop is weighed whatever its own row is over. Each
+  A stop that says its time is weighed whatever its own row is over; one that says none, only
+  where its own row is over its room while another has room. A machine that is off is no room
+  for another. Each
   node counts its own realm's
   held sessions, so such a machine is set aside only where every row of it says it holds
   nothing, but one that says it is off: a row past the hour that held something still counts

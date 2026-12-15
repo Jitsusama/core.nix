@@ -40,6 +40,8 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			cwd: home,
 			env: { PATH: process.env.PATH, HOME: home, ...env },
 			encoding: "utf8",
+			// A gate that hung would otherwise hold the lane to its own limit.
+			timeout: 20_000,
 		});
 		return { status: ran.status, said: ran.stderr, out: ran.stdout };
 	};
@@ -93,7 +95,7 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(status).toBe(2);
 	});
 
-	it("refuses where no key is held, without saying one", () => {
+	it("refuses where no key is held", () => {
 		naming(BASE);
 
 		const { status, said } = asked({});
@@ -101,6 +103,20 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		expect(said).toContain(
 			"soak-real: usage: --real needs the key its requests carry, in PI_PROXY_API_KEY",
 		);
+		expect(status).toBe(2);
+	});
+
+	// A command for a key is no key to the gate, and it is the one
+	// value a refusal has in reach that is a person's command line.
+	it("refuses a command for a key, saying none of it", () => {
+		naming(BASE);
+
+		const { status, said, out } = asked({
+			PI_PROXY_API_KEY: "!osprey --print-key",
+		});
+
+		expect(said).toContain("as the key itself and not a command for one");
+		expect(said + out).not.toContain("osprey");
 		expect(status).toBe(2);
 	});
 
@@ -121,8 +137,9 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 	});
 
 	// The script finds the harness by where it lies itself, and asks
-	// before it waits on the machine's memory or makes its folder.
-	it("stops the slice's script before its wait, from any folder, where the machine names no base", () => {
+	// before it waits on the machine's memory or makes its folder. Only
+	// the folder is held here: a machine under no pressure waits none.
+	it("stops the slice's script before it makes its folder, from any folder, where the machine names no base", () => {
 		const out = join(home, "osprey");
 
 		const { status, said } = run(["bash", SCRIPT, "kestrel", out], {

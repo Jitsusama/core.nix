@@ -432,7 +432,7 @@ function frame(playing, t) {
     }
     const p = (t - beat.begins) / (beat.ends - beat.begins);
     const along = track.from + (track.to - track.from) * rolled(p);
-    const x = Posed.onCells(along, track.from, track.to, c);
+    const x = Posed.onCells(along, track.from, track.to, playing.grain ?? c);
     const way = Math.sign(track.to - track.from);
     const turns = stretches(Math.abs(x - track.from), stretch(track, beat, c));
     const up = track.aloft === "from" ? Math.max(p, 0.5)

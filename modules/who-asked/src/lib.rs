@@ -62,6 +62,9 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
 use serde_json::{Value, json};
 
+// Why a show was refused, as a journal says it.
+mod journalled;
+
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
 /// command of a session's own and the others for all a subagent runs.

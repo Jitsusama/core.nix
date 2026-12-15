@@ -61,7 +61,7 @@ fn only_a_pairing_that_wont_open_as_one_is_offered_forgetting() {
     for why in [Unopened::Unsealed, Unopened::Unread] {
         assert_eq!(
             unopened_for(&device, &why).then.as_deref(),
-            Some("net devices mac:02:00:00:00:a0:00 forget"),
+            Some("home devices mac:02:00:00:00:a0:00 forget"),
             "a damaged pairing"
         );
     }

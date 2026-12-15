@@ -304,7 +304,7 @@ const TIMES: [&str; 4] = ["collected_at", "read_at", "since", "at"];
 
 /// A value as an answer says it: each of net's times in RFC 3339. What a
 /// source said, under `detail`, stays in its own words.
-fn answered(value: Value) -> Value {
+pub fn answered(value: Value) -> Value {
     match value {
         Value::Object(fields) => Value::Object(
             fields

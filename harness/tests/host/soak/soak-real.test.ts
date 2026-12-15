@@ -200,6 +200,10 @@ describe("a real-model answer, as it comes back", () => {
 
 		expect(answer.status).toBe(502);
 		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(
+			side.refusals[0]?.said,
+			"a base that points elsewhere must not read as a network that is down",
+		).toMatch(/^fetch failed: .*redirect/u);
 		expect(elsewhere.seen, "nothing may reach where it pointed").toEqual([]);
 	});
 

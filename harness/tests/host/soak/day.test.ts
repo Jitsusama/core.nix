@@ -121,12 +121,19 @@ describe("a day's run", () => {
 		});
 	});
 
-	it("says a real-model slice's refusals and tokens", () => {
+	it("says a real-model slice's base, refusals and tokens", () => {
 		const usage = { hosted: { input: 30 }, plain: { input: 31 } };
 		const refusal = { tag: "c0-t1", status: 400, said: "no" };
-		const real = { model: "claude-haiku-5-5", refusals: [refusal], usage };
-		expect(figuresOf({ ...report, real }).real).toEqual({
+		const base = "https://models.tideline.example/apis";
+		const real = {
 			model: "claude-haiku-5-5",
+			base,
+			refusals: [refusal],
+			usage,
+		};
+		expect(figuresOf({ ...report, real }).real).toStrictEqual({
+			model: "claude-haiku-5-5",
+			base,
 			refusals: 1,
 			usage,
 		});

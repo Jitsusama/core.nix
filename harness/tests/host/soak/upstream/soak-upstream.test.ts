@@ -69,6 +69,11 @@ describe("where a real-model slice sends its requests", () => {
 		["with a port and a path", "https://models.tideline.example:8443/apis"],
 		["with a user", "https://osprey@models.tideline.example/apis"],
 		["with a user's key", "https://osprey:skiff@models.tideline.example/apis"],
+		["with a key and no user", "https://:skiff@models.tideline.example/apis"],
+		[
+			"past the longest taken",
+			`https://models.tideline.example/${"a".repeat(2048)}`,
+		],
 		["with a query", "https://models.tideline.example/apis?to=shoal"],
 		["with a fragment", "https://models.tideline.example/apis#shoal"],
 		// A closing ? or # parses as none at all, and would be sent on
@@ -195,17 +200,81 @@ describe("the key a real-model slice sends", () => {
 		);
 	});
 
+	/** What a slice with `env` is refused by, on the machine `config` describes. */
+	const refusalOf = (
+		env: Record<string, string>,
+		config: () => ConfigLoadResult,
+	): string => {
+		try {
+			keyOf(env, config);
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
+		}
+		return "a key was taken";
+	};
+
 	// A slip in the host section would otherwise read as a machine that
 	// named no variable, and send its reader to release a key it holds.
-	it("says a variable the host section names that the host won't take", () => {
-		expect(() =>
-			keyOf({ SHOAL: "shoal" }, naming(BASE, { keyVariables: ["SHOAL"] })),
-		).toThrow(
+	// The likeliest slip is a key written where its variable's name
+	// goes, so what was written is counted and never said.
+	it("says how many variables the host section names that the host won't take, never what was written", () => {
+		const refusal = refusalOf(
+			{ SHOAL: "shoal" },
+			naming(BASE, { keyVariables: ["SKIFF_KEY", "sk-osprey-kestrel"] }),
+		);
+
+		expect(refusal).toMatch(
 			new RegExp(
-				`never to a file\\. The host section of ${PATH_HELD} names "SHOAL" in keyVariables, which doesn't say by its name that it holds a credential.*, so it isn't looked in: mend it there\\.$`,
+				`never to a file\\. The host section of ${PATH_HELD} names 2 in keyVariables, of which the host takes 1: each is a variable's name that says it holds a credential, as one ending _KEY or TOKEN does, never a key itself, so the rest aren't looked in: mend it there\\.$`,
 				"u",
 			),
 		);
+		expect(refusal).not.toContain("sk-osprey-kestrel");
+	});
+
+	it("says a list of key variables in no shape the host reads", () => {
+		expect(
+			refusalOf({}, naming(BASE, { keyVariables: "sk-osprey-kestrel" })),
+		).toMatch(
+			new RegExp(
+				`never to a file\\. The host section of ${PATH_HELD} names its keyVariables in no shape the host reads, a list of variables' names, so the rest aren't looked in: mend it there\\.$`,
+				"u",
+			),
+		);
+	});
+
+	// A host with no key held runs the launcher's command for one, so
+	// a machine that names one is told where its key comes from.
+	it("says a machine's key command is where a key comes from, never the command", () => {
+		const refusal = refusalOf(
+			{},
+			loaded({
+				workplace: { modelProxy: BASE, tokenCommand: ["skiff", "print-key"] },
+			}),
+		);
+
+		expect(refusal).toMatch(
+			new RegExp(
+				`never to a file\\. A host on this machine gets one by the command sections\\.workplace\\.tokenCommand names in ${PATH_HELD}\\.$`,
+				"u",
+			),
+		);
+		expect(refusal).not.toContain("skiff");
+	});
+
+	// A slip elsewhere in the host section hides no key variable, and
+	// one named twice, or the harness's own named again, is no slip.
+	it("says nothing of a host section whose key variables the host takes whole", () => {
+		expect(
+			refusalOf(
+				{},
+				naming(BASE, {
+					keyVariables: ["SHOAL_KEY", "SHOAL_KEY", "PI_PROXY_API_KEY"],
+					launchSettingsVariable: "SHOAL_KEY",
+					collectWhenQuiet: "no",
+				}),
+			),
+		).toMatch(/never to a file\.$/u);
 	});
 });
 

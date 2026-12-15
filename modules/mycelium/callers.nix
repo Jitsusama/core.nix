@@ -42,7 +42,7 @@ let
 in
 [
   # The hourly paid tell and the balance unit.
-  (holds ./tells-paid.sh [ "balance --hours 1)" ] "balance" (
+  (holds ./tells/paid.sh [ "balance --hours 1)" ] "balance" (
     realm
     ++ [
       "balance"
@@ -50,7 +50,30 @@ in
       "1"
     ]
   ))
-  (holds ./tells-paid.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+  (holds ./tells/paid.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "fyi"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
+  (holds ./tells/unneeded.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--hours"
+      "2"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unneeded.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
     realm
     ++ [
       "send"

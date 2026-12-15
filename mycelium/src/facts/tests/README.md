@@ -24,7 +24,9 @@ The tests of what a machine says of itself past those in
   4096 bytes is read and one a byte longer is not. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
-  read from text only itself.
+  read from text only itself. A word is kept through each reader
+  that holds the record whole before it reads it: an untagged enum,
+  a flattened field and an enum tagged from within.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,
