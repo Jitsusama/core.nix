@@ -16,13 +16,18 @@
 //! doesn't read as one is refused before any window is looked for
 //! (`bad-address`), as the page orders the refusals. With none open,
 //! or none open as the one named, it refuses at once (`no-window`). A
-//! window whose socket can't be reached, or which hangs up with no
-//! answer, has ended since it was listed and is passed over for the
-//! next. One that takes the ask and says nothing, or nothing that is an answer, is waited on a
+//! window whose socket can't be reached has ended since it was listed
+//! and is passed over for the next, and so is one that hangs up with
+//! no answer where its socket listens no more. One that hangs up and
+//! listens on took the show and runs, so it may yet show the cell: the
+//! show is refused as one unanswered in time is (`too-slow`, the one
+//! code under which a window may yet move) and no other window is
+//! tried, or two would move for the one press. One that takes the ask
+//! and says nothing, or nothing that is an answer, is waited on a
 //! little past the five seconds a window itself allows a cell, then
-//! refused as `too-slow`, and no other is tried, since that one may yet
-//! show it. That wait is the whole show's, however many windows it
-//! tries, and bounds the connecting and the asking as it does the
+//! refused as `too-slow`, and no other is tried, for the same reason.
+//! That wait is the whole show's, however many windows it tries, and
+//! bounds the connecting and the asking as it does the
 //! answer, so a socket that takes no connection ends it the same way.
 //!
 //! A show is asked by a process that waits on its own connection for
@@ -111,6 +116,14 @@ fn passing(
         let message = match &came {
             Passed::Answered(answer) => return (answer.clone(), Some(process)),
             Passed::Gone => continue,
+            Passed::HungUp => {
+                let message = format!(
+                    "{key} took the show of {cell} and hung up with no answer, so the cell \
+                     may yet come up in it: list the kind \"window\" to read what it shows, \
+                     or ask again"
+                );
+                return (refused("too-slow", &message), Some(process));
+            }
             Passed::Silent => format!(
                 "{key} took the show of {cell} and said nothing for {} s, so the cell may \
                  yet come up in it: list the kind \"window\" to read what it shows, or \
@@ -169,8 +182,11 @@ enum Passed {
     /// What it answered, its id taken off.
     Answered(Value),
     /// It can't be reached, is another process's socket, or hung up
-    /// with no answer.
+    /// with no answer and listens no more.
     Gone,
+    /// It took the ask and hung up with no answer, and its socket
+    /// listens on.
+    HungUp,
     /// It took the ask and said nothing that answers it in time.
     Silent,
     /// It took the connection and not the ask, in time.
@@ -214,6 +230,7 @@ fn passed(
     loop {
         let line = match socket::line(&mut lines, Some(by)) {
             Line::Said(line) => line,
+            Line::Ended if listens(socket, process, by, its) => return Passed::HungUp,
             Line::Ended => return Passed::Gone,
             Line::Silent => return Passed::Silent,
             // What is no answer is passed over for one: its window took
@@ -227,6 +244,22 @@ fn passed(
         {
             return Passed::Answered(Value::Object(answer));
         }
+    }
+}
+
+/// Whether the window of `process` still listens at `socket`, asked by
+/// `by` of one that hung up on a show it took: one that ended listens
+/// no more, and one not heard from in time is taken to run on, since
+/// what may yet show the cell is asked of no second window.
+fn listens(
+    socket: &Path,
+    process: u32,
+    by: Instant,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> bool {
+    match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
+        Ok(stream) => its(&stream, process),
+        Err(why) => ran_out(&why),
     }
 }
 

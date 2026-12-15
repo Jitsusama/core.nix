@@ -46,8 +46,8 @@ const WORD: usize = 64;
 /// process of the window it was asked of, where one was.
 #[must_use]
 pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<&'static str> {
-    // A window that was asked and didn't answer in time may yet show
-    // the cell, so its line is said as one that did.
+    // A window that was asked and didn't answer, in time or at all,
+    // may yet show the cell, so its line is said as one that did.
     let may_yet_show = of.is_some() && said["error"]["code"] == "too-slow";
     if said.get("shown").is_some() || may_yet_show {
         return None;
@@ -65,6 +65,7 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
         Some("no-cell") => "a show refused as no-cell",
         Some("node-silent") => "a show refused as node-silent",
         Some("too-slow") => "a show refused as too-slow",
+        Some("no-answer") => "a show refused as no-answer",
         _ => "a show refused otherwise",
     })
 }
@@ -150,6 +151,7 @@ mod tests {
             "no-cell",
             "node-silent",
             "too-slow",
+            "no-answer",
         ] {
             assert_eq!(
                 paced_as(&refused_as(code), None, None),

@@ -288,7 +288,8 @@ fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried(
 
     let (said, of) = passing(&sockets, &windows, &asked, WAITS, &|_, _| true);
 
-    assert_eq!(code_of(&said), "no-answer", "{said}");
+    // The one code under which a window may yet move.
+    assert_eq!(code_of(&said), "too-slow", "{said}");
     assert!(
         words_of(&said).contains("window:11 took the show of K7QF2M and hung up"),
         "{said}"
