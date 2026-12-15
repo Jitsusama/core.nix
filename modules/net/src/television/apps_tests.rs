@@ -538,10 +538,8 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
         (Some("Netflix"), 1, Vec::<String>::new()),
         "a TV on wasn't looked at"
     );
-    let names = |tv: &samsung::Asked| -> Vec<String> {
-        tv.apps.iter().map(|app| app.name.clone()).collect()
-    };
-    assert_eq!(names(&tvs[0]), vec!["Netflix"], "its apps weren't named");
+    let names: Vec<&str> = tvs[0].apps.iter().map(|app| app.name.as_str()).collect();
+    assert_eq!(names, ["Netflix"], "its apps weren't named");
     let unowned = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
         Ok(Screen {
             installed: Some(vec!["3201907018807".to_owned()]),
@@ -549,18 +547,23 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
         })
     };
     screens.look(&mut tvs, false, unowned);
-    assert!(tvs[0].apps.is_empty(), "a cut-short sweep's asks were said as its apps");
+    assert!(tvs[0].apps.is_empty(), "a sweep's asks were its apps");
 }
 
 #[test]
 fn an_apps_name_is_the_one_apps_txt_gives_and_an_unnamed_id_is_left_out() {
     let ids = ["111299001912", "99", "11101200001"].map(str::to_owned);
-    let said: Vec<(String, String)> =
-        named(&ids).into_iter().map(|app| (app.id, app.name)).collect();
+    let said: Vec<_> = named(&ids)
+        .into_iter()
+        .map(|app| (app.id, app.name))
+        .collect();
     let pair = |id: &str, name: &str| (id.to_owned(), name.to_owned());
     assert_eq!(
         said,
-        [pair("111299001912", "YouTube"), pair("11101200001", "Netflix")],
+        [
+            pair("111299001912", "YouTube"),
+            pair("11101200001", "Netflix")
+        ],
         "apps weren't named from apps.txt in order, or an unnamed id was kept"
     );
 }

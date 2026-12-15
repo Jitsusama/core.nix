@@ -14,13 +14,19 @@ use serde_json::{Value, json};
 use super::act::{ASK, PRESSED};
 use super::words::Words;
 use super::{Control, Kind, POWER, Place, places};
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp};
 
 /// The place Home's rows are in, as the launcher watches it.
 pub const PLACE: &str = "home";
 
 /// The verb a value's row sets its control to.
 const SET: &str = "verb:home-set";
+
+/// The verbs an app's row opens and closes it by, and the thing its
+/// TV's Apps row is.
+const OPEN: &str = "verb:home-open";
+const CLOSE: &str = "verb:home-close";
+const APPS: &str = "home:apps";
 
 /// The verb a key's row presses it by, each as the launcher's media and
 /// sound rows word theirs: a step of the volume, or play and pause.
@@ -51,6 +57,10 @@ pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
                 match control {
                     Control::Keys { name, keys } => {
                         rows.extend(key_rows(place, name, keys, words));
+                    }
+                    Control::Apps { apps, now, .. } => {
+                        rows.push(control_row(place, control, None, words));
+                        rows.extend(app_rows(place, apps, now.as_deref(), words));
                     }
                     _ => rows.extend(control_rows(place, control, words)),
                 }
@@ -303,6 +313,67 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
         .collect()
 }
 
+/// What a TV's Apps row says: the app on its screen; that the TV isn't
+/// answering, as its apps aren't then offered; or that which it has isn't
+/// known yet, before it owned to any.
+fn apps_side(
+    place: &Place,
+    apps: &[ScreenApp],
+    now: Option<&str>,
+    words: &Words,
+) -> Option<String> {
+    if !place.answering {
+        return Some(words.said(APPS, "silent", &[]));
+    }
+    let shown = now.map(|id| {
+        let app = apps.iter().find(|app| app.id == id);
+        app.map_or_else(|| id.to_owned(), |app| app.name.clone())
+    });
+    shown.or_else(|| apps.is_empty().then(|| words.said(APPS, "unknown", &[])))
+}
+
+/// A row for each app a TV owned to having, a step into its Apps row,
+/// none while it isn't answering. Return opens it, the one on screen
+/// too, which brings it to the front; the one on screen is marked chosen,
+/// as a choice's current value is, and closes as its second act, never
+/// by Return. Its note is its device alone, as a key's is.
+fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words) -> Vec<Value> {
+    if !place.answering {
+        return Vec::new();
+    }
+    apps.iter()
+        .map(|app| {
+            let on_screen = now == Some(app.id.as_str());
+            let asked = |verb: &str, act: &str| {
+                let ask = json!({"ask": ASK, "do": act, "device": place.device, "app": app.id});
+                json!({"key": verb, "ask": ask})
+            };
+            let mut acts = vec![asked(OPEN, "open")];
+            if on_screen {
+                acts.push(asked(CLOSE, "close"));
+            }
+            let side: Vec<Value> = on_screen
+                .then(|| json!({"said": words.said("home:mode", "chosen", &[])}))
+                .into_iter()
+                .collect();
+            json!({
+                "key": key(place, &["apps", &app.id]),
+                "thing": "home:app",
+                "place": PLACE,
+                "kind": "choice",
+                "name": app.name,
+                "hue": "action",
+                "parent": key(place, &["apps"]),
+                "depth": 2,
+                "side": side,
+                "note": [{"said": place.name}],
+                "held": {"keywords": format!("apps {}", app.name)},
+                "acts": acts,
+            })
+        })
+        .collect()
+}
+
 /// A control's row, then a row for each value it may be set to.
 fn control_rows(place: &Place, control: &Control, words: &Words) -> Vec<Value> {
     let (name, values) = match control {
@@ -321,7 +392,7 @@ fn control_rows(place: &Place, control: &Control, words: &Words) -> Vec<Value> {
             now,
             ..
         } => (*name, levels(*least, *most, *step, *now)),
-        Control::Keys { .. } => return Vec::new(),
+        Control::Keys { .. } | Control::Apps { .. } => return Vec::new(),
     };
     let mut rows = vec![control_row(place, control, None, words)];
     rows.extend(
@@ -365,6 +436,7 @@ fn control_row(place: &Place, control: &Control, to: Option<&str>, words: &Words
             (*name, celsius.map(|celsius| degrees(words, celsius)))
         }
         Control::Keys { name, .. } => (*name, None),
+        Control::Apps { name, apps, now } => (*name, apps_side(place, apps, now.as_deref(), words)),
     };
     let thing = format!("home:{name}");
     json!({
@@ -392,7 +464,7 @@ fn value_row(
     words: &Words,
 ) -> Value {
     let (thing, named) = match control {
-        Control::Choice { .. } | Control::Keys { .. } => {
+        Control::Choice { .. } | Control::Keys { .. } | Control::Apps { .. } => {
             let thing = format!("home:{name}:{value}");
             let named = words.name(&thing, &[]);
             (thing, named)

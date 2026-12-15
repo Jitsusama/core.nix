@@ -108,6 +108,11 @@ fn a_tv_is_declared_with_its_power_and_the_keys_it_presses() {
                 choices: vec!["on", "standby"],
                 now: Some("on".into()),
             },
+            Control::Apps {
+                name: "apps",
+                apps: Vec::new(),
+                now: None,
+            },
             keys("volume", &["volume-down", "mute", "volume-up"]),
             keys(
                 "remote",
@@ -117,7 +122,7 @@ fn a_tv_is_declared_with_its_power_and_the_keys_it_presses() {
             ),
             keys("input", &["source"]),
         ],
-        "the TV, on, isn't declared with its power standing on and its keys"
+        "the TV, on, isn't declared with its power standing on, its apps and its keys"
     );
     for (_, keys) in TELEVISION_KEYS {
         for key in keys {
@@ -160,7 +165,7 @@ fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
         .iter()
         .filter_map(|control| match control {
             Control::Number { now, .. } => Some(*now),
-            Control::Choice { .. } | Control::Keys { .. } => None,
+            Control::Choice { .. } | Control::Keys { .. } | Control::Apps { .. } => None,
         })
         .collect();
     assert_eq!(

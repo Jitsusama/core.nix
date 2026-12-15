@@ -166,7 +166,7 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
 }
 
 #[test]
-fn a_done_power_change_is_served_at_once() {
+fn a_done_tv_change_is_served_at_once() {
     let served = serving(Some(Words::launchers()));
     let house = golden();
     served.network(&house);
@@ -175,7 +175,9 @@ fn a_done_power_change_is_served_at_once() {
         .iter()
         .find(|device| device.television.is_some())
         .expect("the golden record holds a TV");
-    served.mended(&television.id, Mend::Power("standby"));
+    let mut standby = television.television.clone().expect("its figures");
+    standby.power = Some("standby".to_owned());
+    served.mended(&television.id, Mend::Television(standby));
     let power = served
         .house()
         .and_then(|now| {
