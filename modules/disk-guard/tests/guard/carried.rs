@@ -7,13 +7,14 @@
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::carried::holds;
+use disk_guard::carried::{Here, holds};
 use disk_guard::config::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// A home holding quests and their workspaces, and a folder of sessions'
-/// records that holds none, so no quest is worked by a session here.
+/// A home holding quests and their workspaces, a folder of sessions'
+/// records that holds none, so no quest is worked by a session here, and
+/// its node's record of the machine's name, which says `home`.
 struct Home {
     _root: tempfile::TempDir,
     home: PathBuf,
@@ -26,6 +27,7 @@ impl Home {
         for folder in ["quests", "workspaces", "sessions"] {
             dir(&home.join(folder));
         }
+        file(&home.join("machine"), "home\n");
         Home { _root: root, home }
     }
 
@@ -42,7 +44,8 @@ impl Home {
         let home = self.home.display();
         config(&format!(
             r#""workspaces": {{ "kind": "workspaces", "path": "{home}/workspaces",
-                "quests": "{home}/quests", "sessions": "{home}/sessions" }}"#
+                "quests": "{home}/quests", "sessions": "{home}/sessions",
+                "machine": "{home}/machine" }}"#
         ))
     }
 }
@@ -50,8 +53,10 @@ impl Home {
 // A quest whose session a carry took to another machine keeps what it
 // left beside its `tmp/`, for as long as the carry's mark stands in its
 // scratch: either of the two files a carry leaves, named for the
-// session or for the quest, in the folder of any machine, and however
-// old. Its `tmp/` it gives up as a quest nobody works on does: held as
+// session or for the quest, in this machine's folder, by the name its
+// node recorded or by its hostname, and however old. One in another
+// machine's folder is a carry that left that machine, which the share
+// brought here, and holds nothing. Its `tmp/` it gives up as a quest nobody works on does: held as
 // a live quest's, the build roots in it never went, and each survey
 // read its old entries whole, for as long as a mark stood. With no mark
 // the quest gives up both, which is the other half of the order a
@@ -98,6 +103,10 @@ fn a_quest_a_carry_marked_keeps_what_it_left_and_one_with_no_mark_gives_it_up() 
         marked("QEST-20200101-FOLDER", &[]),
         marked("QEST-20200101-LNKMCH", &[]),
         marked("QEST-20200101-LNKHND", &[]),
+        marked(
+            "QEST-20200101-HOSTNM",
+            &[&format!("{}/s-10.going", hostname())],
+        ),
     ];
     written_ago(&quests[4].1.join("handover/home/s-4.going"), 60.0 * DAY);
     let machine = quests[8].1.join("handover/home");
@@ -131,23 +140,153 @@ fn a_quest_a_carry_marked_keeps_what_it_left_and_one_with_no_mark_gives_it_up() 
             ("GOINGA", held.clone()),
             ("DONEAA", held.clone()),
             ("BYQEST", held.clone()),
-            ("OTHERM", held.clone()),
-            ("OLDMRK", held),
+            ("OTHERM", gave.clone()),
+            ("OLDMRK", held.clone()),
             ("NOMARK", gave.clone()),
             ("BESIDE", gave.clone()),
             ("ABOVEM", gave.clone()),
             ("LINKED", gave.clone()),
             ("FOLDER", gave.clone()),
             ("LNKMCH", gave.clone()),
-            ("LNKHND", gave)
+            ("LNKHND", gave),
+            ("HOSTNM", held)
         ],
         "of the script in tmp/ and the lab beside it, a quest a carry marked gave up \
          its lab or kept its script, by either of its two files, by the quest's name, \
-         in another machine's folder or sixty days old; or one with no mark kept \
-         either: with none at all, with only what a carry leaves beside its marks, \
+         sixty days old or in the folder named for its hostname; or one with no \
+         mark kept either: with none at all, with one in another machine's folder \
+         alone, with only what a carry leaves beside its marks, \
          with a mark's name straight under the folder of handovers, on a link or on \
          a folder, or with a mark reached through a link at a machine's folder or at \
          the folder of handovers"
+    );
+}
+
+/// This machine's hostname up to its first dot, as the node names the
+/// folder it marks a carry in.
+fn hostname() -> String {
+    let system = rustix::system::uname();
+    let name = system.nodename().to_string_lossy();
+    name.split('.').next().unwrap_or_default().to_owned()
+}
+
+// A quest's handover is shared between the machines holding it, so a
+// mark stands on each, and only the machine a carry left is the one
+// whose quest is worked elsewhere: a mark holds in the folder named for
+// this machine, by what its node recorded or by its hostname, each by
+// its first label and in either case, as a Mac's hostname ends
+// `.local`. With no record yet the hostname alone names it. Where the
+// name can't be told every folder is this machine's, which keeps more
+// and never less: no record is named, it's a folder, a link or longer
+// than a name, it names no machine, or the hostname names none.
+#[test]
+fn a_mark_holds_in_this_machines_own_folder_and_in_any_where_its_name_cant_be_told() {
+    let kept = tempfile::tempdir().unwrap();
+    let home = real(kept.path());
+    let folders = [
+        "home", "HOME", "home.far", "host", "Host", "other", "ho", "homes",
+    ];
+    for folder in folders {
+        let handover = home.join("quests").join(folder).join("handover");
+        file(&handover.join(folder).join("s-1.going"), "s-1\nelsewhere\n");
+    }
+    let record = |name: &str, text: &str| {
+        file(&home.join(name), text);
+        home.join(name)
+    };
+    let named = record("named", " Home.lan \n");
+    let link = home.join("link");
+    std::os::unix::fs::symlink(&named, &link).unwrap();
+    let long = "a".repeat(300);
+    let (ours, all) = ("home HOME home.far host Host", folders.join(" "));
+    let rows = [
+        (
+            "by its record and its hostname",
+            Some(named.clone()),
+            "host.local",
+            ours,
+        ),
+        (
+            "with no record yet",
+            Some(home.join("none")),
+            "host.local",
+            "host Host",
+        ),
+        (
+            "with its record under a file",
+            Some(named.join("x")),
+            "host",
+            "host Host",
+        ),
+        ("with no record named", None, "host", &all),
+        (
+            "with an empty record",
+            Some(record("empty", "")),
+            "host",
+            &all,
+        ),
+        (
+            "with a record of two words",
+            Some(record("words", "ho me\n")),
+            "host",
+            &all,
+        ),
+        (
+            "with a record no name fits",
+            Some(record("odd", "ho_me\n")),
+            "host",
+            &all,
+        ),
+        (
+            "with a record past a name's length",
+            Some(record("long", &long)),
+            "host",
+            &all,
+        ),
+        (
+            "with a folder as its record",
+            Some(dir(&home.join("folder"))),
+            "host",
+            &all,
+        ),
+        ("with a link as its record", Some(link), "host", &all),
+        ("with no hostname", Some(named.clone()), "", &all),
+        (
+            "with a hostname no name fits",
+            Some(named),
+            "ho_st.local",
+            &all,
+        ),
+    ];
+    let held = rows.each_ref().map(|(what, record, system, _)| {
+        let here = Here::named(record.as_deref(), system);
+        let marked = |folder: &&&str| holds(&home.join("quests").join(folder), &here);
+        let held: Vec<_> = folders.iter().filter(marked).copied().collect();
+        (*what, held.join(" "))
+    });
+    assert_eq!(
+        held.each_ref().map(|(what, held)| (*what, held.as_str())),
+        rows.each_ref().map(|(what, _, _, held)| (*what, *held)),
+        "of quests each marked in the folder its name says, a machine named home by \
+         its record and host by its hostname held another's, or not its own by \
+         either name's first label in either case; or one whose name couldn't be \
+         told held less than all"
+    );
+}
+
+// The record of the machine's name is read from where it's named, so
+// one named relative would be read from wherever the guard was started.
+#[test]
+fn a_machines_record_named_relative_is_refused() {
+    let error = Config::parse(
+        r#"{ "version": 1, "scope": "user", "sources": { "ws": { "kind": "workspaces",
+            "path": "/home/u/ws", "quests": "/home/u/quests",
+            "machine": "mycelium/machine" } } }"#,
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("mycelium/machine is not an absolute path"),
+        "{error:?}"
     );
 }
 
@@ -168,7 +307,8 @@ fn a_handover_that_cannot_be_read_holds_its_quest_and_one_with_no_mark_holds_non
     file(&plain.join("handover"), "x");
     file(&empty.join("handover/home/s-1.started"), "x");
     assert_eq!(
-        [&absent, &plain, &empty, &home.join("gone")].map(|workspace| holds(workspace)),
+        [&absent, &plain, &empty, &home.join("gone")]
+            .map(|workspace| holds(workspace, &Here::default())),
         [false; 4],
         "a workspace with no folder of handovers, with a file by that name, with a \
          machine's folder holding no mark, or not there at all, was held as carried"
@@ -192,8 +332,8 @@ fn a_handover_that_cannot_be_read_holds_its_quest_and_one_with_no_mark_holds_non
     for (folder, mode) in &folders {
         shut(folder, *mode);
     }
-    let held =
-        ["closed", "machine", "unseen", "beside", "shut"].map(|name| holds(&home.join(name)));
+    let held = ["closed", "machine", "unseen", "beside", "shut"]
+        .map(|name| holds(&home.join(name), &Here::default()));
     for (folder, _) in &folders {
         shut(folder, 0o755);
     }
@@ -211,7 +351,8 @@ fn a_handover_that_cannot_be_read_holds_its_quest_and_one_with_no_mark_holds_non
 // survey offered beside the `tmp/` of a quest nobody worked is asked of
 // the carry's marks again just before it goes, and kept once one
 // stands, while what it offered in that `tmp/` goes, as does what a
-// quest with no mark offered. A pass reads who uses what through a
+// quest with no mark offered, or one marked in another machine's folder
+// alone, by the names the survey read. A pass reads who uses what through a
 // `/proc`, a stand-in here as in every test of one, so this runs on
 // Linux alone.
 #[cfg(target_os = "linux")]
@@ -221,22 +362,29 @@ fn what_a_carry_marked_since_its_survey_is_kept_at_the_pass() {
     let home = Home::new();
     let (carried, [script, lab]) = home.quest("QEST-20200101-SINCEA");
     let (_, [_, left]) = home.quest("QEST-20200101-NOCARY");
+    let (arrived, [_, here]) = home.quest("QEST-20200101-ARRIVD");
     let offers = offers(&home.source(), &[], &|_| false);
     file(&carried.join("handover/home/s-1.going"), "s-1\nelsewhere\n");
-    let outcomes = crate::host::outcomes(&offers, [&lab, &script, &left]);
+    file(&arrived.join("handover/other/s-2.going"), "s-2\nhome\n");
+    let outcomes = crate::host::outcomes(&offers, [&lab, &script, &left, &here]);
     let why = "a carry took a session of its quest elsewhere, or its handover can't be read";
     assert_eq!(
-        (outcomes, [&lab, &script, &left].map(|path| path.exists())),
+        (
+            outcomes,
+            [&lab, &script, &left, &here].map(|path| path.exists())
+        ),
         (
             [
                 Outcome::Kept(why.to_owned()),
                 Outcome::Reclaimed,
+                Outcome::Reclaimed,
                 Outcome::Reclaimed
             ],
-            [true, false, false]
+            [true, false, false, false]
         ),
         "a lab offered before a carry marked its quest went at the pass, or wasn't \
          said kept for the carry; or the script in that quest's tmp/ stayed; or a \
-         lab of a quest no carry marked did"
+         lab of a quest no carry marked did, or one of a quest marked since in \
+         another machine's folder alone"
     );
 }
