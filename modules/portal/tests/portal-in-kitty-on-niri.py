@@ -117,12 +117,14 @@ by its deadline:
   time and held to nothing else here, the crate's own tests holding it to
   its moment; once the stand-in node is told the cell that needs him wants
   its page seen again, Space and n have the window titled by that cell and
-  the row under the line say its session is being told he saw it and that g and x
-  open that page, by its address whole, nothing handed to the desktop's
-  opener until g and x hand it that page once, and Ctrl and 6 go back,
-  which takes the portal telling a look seen as the key to the next cell
-  that needs him comes to it, and opening nothing by a key that only goes
-  on; and after i the keys are the chosen cell's;
+  the row under the line say that look and that g and x open its page, by
+  its address whole, nothing handed to the desktop's opener until g and x
+  hand it that page once, the row then saying its session is being told he
+  saw it, and Ctrl and 6 go back, which takes the portal saying a look that
+  opens elsewhere as the key to the next cell that needs him comes to it,
+  opening nothing by a key that only goes on, and telling its session he
+  saw it once its page has opened; and after i the keys are the chosen
+  cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -1200,8 +1202,9 @@ def by_the_next_key(desk: Desk, pictures: Path, socket: Path, came_to: str) -> N
     """Come by the key to the next cell that needs him to a look that asks only to be seen.
 
     The cell that needed him wants its page seen again, so the key comes to it
-    from the cell he chose: its session is told he saw the look, and nothing is
-    handed to the opener until `g x` asks for it. Ctrl and 6 then go back.
+    from the cell he chose: the row under the line says the look, and nothing
+    is handed to the opener until `g x` asks for it, after which its session
+    is told he saw it. Ctrl and 6 then go back.
     """
     held, opens = desk.held, desk.opens
     pages = Path(os.environ["HOME"]) / PAGES
@@ -1211,14 +1214,14 @@ def by_the_next_key(desk: Desk, pictures: Path, socket: Path, came_to: str) -> N
     press(TO_THE_NEXT)
     held(lambda: titles() == [came_to], "Space and n hadn't gone to the cell that needs him")
 
-    def told() -> bool:
-        said = under(desk.listening)
-        return SAW_IT in said and OPENED_BY in said
+    def said() -> bool:
+        row = under(desk.listening)
+        return f"Look: {POINTED_AT}" in row and OPENED_BY in row
 
     held(
-        told,
-        "a look the next-cell key came to wasn't told seen, or the row under the line didn't "
-        "say so with the keys that open it and the page they open",
+        said,
+        "a look the next-cell key came to wasn't left said under the line, with the keys "
+        "that open it and the page they open",
     )
     held(
         lambda: pages.read_text().splitlines() == handed,
@@ -1229,6 +1232,11 @@ def by_the_next_key(desk: Desk, pictures: Path, socket: Path, came_to: str) -> N
     held(
         lambda: pages.read_text().splitlines() == [*handed, ITS_PAGE],
         "g x hadn't handed the page of the look he came to, once, to the desktop's opener",
+    )
+    held(
+        lambda: SAW_IT in under(desk.listening),
+        "the session of a look g x opened wasn't told he saw it, or the row under the line "
+        "didn't say so",
     )
     press(*CTRL_6)
     held(
