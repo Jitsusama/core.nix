@@ -1,0 +1,275 @@
+//! What Home shows a person: every device in the house as a line, and one
+//! in full, its controls first, then what it says now, then where it is
+//! on the network. Each is a function of the record, the time now, a pen
+//! and the room, as the network's views are (../views).
+
+use terminal_kit::failure::shell_word;
+use terminal_kit::layout::{self, Align, ITEMS, Room};
+use terminal_kit::{Pen, time};
+
+use super::{Control, Kind, Place, places};
+use crate::model::{Device, Network, Television, Thermostat};
+
+/// When `then` was, for a person: `4 s ago`.
+fn ago(now: u64, then: u64) -> String {
+    format!("{} ago", time::span(now.saturating_sub(then)))
+}
+
+/// A temperature as Joel reads it: Celsius to a tenth.
+fn degrees(celsius: f64) -> String {
+    format!("{celsius:.1}°C")
+}
+
+/// When what a place says was read, and whether it's answering now.
+fn read(place: &Place, now: u64) -> String {
+    match (place.answering, place.read_at) {
+        (true, Some(at)) => ago(now, at),
+        (false, Some(at)) => format!("{}, not answering now", ago(now, at)),
+        (_, None) => "not answering".to_owned(),
+    }
+}
+
+/// What a thermostat says the house is now, and what it's doing.
+fn thermostat_now(thermostat: &Thermostat) -> String {
+    let here = thermostat.temperature_c.map(degrees);
+    [here, thermostat.running.clone()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a TV says now: its power, and the app on its screen while it
+/// answers, since an old answer's app isn't on it now.
+fn television_now(television: &Television) -> String {
+    if !television.answering {
+        return "not answering as a TV".to_owned();
+    }
+    let power = television.power.clone();
+    let app = television.app.as_ref().map(|app| app.name.clone());
+    [power, app]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a control stands at now, in a few words.
+fn standing(control: &Control) -> Option<String> {
+    match control {
+        Control::Choice { now, .. } => now.clone(),
+        Control::Number { now, unit, .. } => now.map(|value| match *unit {
+            "°C" => degrees(value),
+            other => format!("{value} {other}"),
+        }),
+    }
+}
+
+/// What a thermostat is set to, by the controls its mode holds to.
+fn set_to(place: &Place) -> String {
+    let at = |name: &str| {
+        place
+            .controls
+            .iter()
+            .find(|control| matches!(control, Control::Number { name: its, .. } if *its == name))
+            .and_then(standing)
+    };
+    let mode = place.controls.iter().find_map(|control| match control {
+        Control::Choice {
+            name: "mode", now, ..
+        } => now.clone(),
+        _ => None,
+    });
+    match (mode.as_deref(), at("heat"), at("cool")) {
+        (Some("auto"), Some(heat), Some(cool)) => format!("auto, {heat} to {cool}"),
+        (Some(mode @ "heat"), Some(heat), _) => format!("{mode} to {heat}"),
+        (Some(mode @ "cool"), _, Some(cool)) => format!("{mode} to {cool}"),
+        (Some(mode), _, _) => mode.to_owned(),
+        (None, _, _) => String::new(),
+    }
+}
+
+/// `home devices`'s columns, and the order they give way in.
+const DEVICES: [(&str, Align); 5] = [
+    ("device", Align::Left),
+    ("is", Align::Left),
+    ("now", Align::Left),
+    ("set to", Align::Left),
+    ("read", Align::Right),
+];
+const DEVICES_GIVE_WAY: [usize; 3] = [4, 1, 3];
+
+/// `home devices`: every device in the house as a line of a table.
+pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
+    let rows: Vec<Vec<String>> = places(network)
+        .iter()
+        .map(|(place, device)| {
+            let said = match (&device.thermostat, &device.television) {
+                (Some(thermostat), _) => thermostat_now(thermostat),
+                (None, Some(television)) => television_now(television),
+                (None, None) => String::new(),
+            };
+            vec![
+                place.name.to_owned(),
+                place.kind.word().to_owned(),
+                said,
+                set_to(place),
+                read(place, now),
+            ]
+        })
+        .collect();
+    if rows.is_empty() {
+        return layout::joined(vec![vec![
+            pen.voice("No device in the house is known yet."),
+            pen.voice("A thermostat joins once paired, and a TV once it answers."),
+        ]]);
+    }
+    layout::joined(vec![layout::table_in(
+        &DEVICES,
+        &rows,
+        pen,
+        room,
+        &DEVICES_GIVE_WAY,
+    )])
+}
+
+/// Facts with a value, each beside its label; a figure the device doesn't
+/// give is left out rather than said as unknown.
+fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
+    let known: Vec<(&str, Option<&str>)> = facts
+        .iter()
+        .filter(|(_, value)| value.is_some())
+        .copied()
+        .collect();
+    layout::facts(&known, "unknown", pen, room)
+}
+
+/// Each control: where it stands, then what it takes.
+fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
+    let said: Vec<(&str, String)> = place
+        .controls
+        .iter()
+        .map(|control| {
+            let now = standing(control).unwrap_or_else(|| "not said".to_owned());
+            match control {
+                Control::Choice { name, choices, .. } => {
+                    (*name, format!("{now}{ITEMS}{}", choices.join(", ")))
+                }
+                Control::Number {
+                    name,
+                    least,
+                    most,
+                    step,
+                    ..
+                } => (
+                    *name,
+                    format!(
+                        "{now}{ITEMS}{} to {}, by {step}",
+                        degrees(*least),
+                        degrees(*most)
+                    ),
+                ),
+            }
+        })
+        .collect();
+    let facts: Vec<(&str, Option<&str>)> = said
+        .iter()
+        .map(|(name, value)| (*name, Some(value.as_str())))
+        .collect();
+    let mut block = vec![pen.label("controls")];
+    block.extend(layout::facts(&facts, "unknown", pen, room));
+    block
+}
+
+/// A thermostat's figures beyond its controls: the house now, what it's
+/// doing and each room sensor.
+fn thermostat_figures(thermostat: &Thermostat) -> Vec<(String, Option<String>)> {
+    let here = thermostat.temperature_c.map(|celsius| {
+        let humidity = thermostat
+            .humidity
+            .map(|humidity| format!(", {humidity:.0}% humidity"))
+            .unwrap_or_default();
+        format!("{}{humidity}", degrees(celsius))
+    });
+    let mut figures = vec![
+        ("temperature".to_owned(), here),
+        ("doing".to_owned(), thermostat.running.clone()),
+    ];
+    figures.extend(thermostat.sensors.iter().map(|sensor| {
+        let there = match sensor.occupied {
+            Some(true) => ", someone there",
+            Some(false) => ", empty",
+            None => "",
+        };
+        let said = sensor
+            .temperature_c
+            .map(|celsius| format!("{}{there}", degrees(celsius)));
+        (sensor.name.clone(), said)
+    }));
+    figures
+}
+
+/// A TV's acts, each as the line that does it, since what it has to choose
+/// from is asked of the TV as the act is made.
+fn television_acts(device: &Device) -> Vec<(String, Option<String>)> {
+    let name = shell_word(&device.name);
+    ["press KEY", "apps", "wake"]
+        .into_iter()
+        .map(|act| {
+            let word = act.split(' ').next().unwrap_or(act);
+            (word.to_owned(), Some(format!("home devices {name} {act}")))
+        })
+        .collect()
+}
+
+/// `home devices NAME`: its controls first, then what it says now, then
+/// where it is on the network.
+pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -> String {
+    let mut blocks = vec![vec![format!(
+        "{}{}",
+        pen.title(place.name),
+        pen.role("muted", &format!("{ITEMS}{}", place.kind.word()))
+    )]];
+    let mut figures = match (place.kind, &device.thermostat, &device.television) {
+        (Kind::Thermostat, Some(thermostat), _) => {
+            blocks.push(controls(place, pen, room));
+            thermostat_figures(thermostat)
+        }
+        (Kind::Television, _, Some(television)) => {
+            let acts = television_acts(device);
+            let facts: Vec<(&str, Option<&str>)> = acts
+                .iter()
+                .map(|(label, value)| (label.as_str(), value.as_deref()))
+                .collect();
+            let mut block = vec![pen.label("controls")];
+            block.extend(known(&facts, pen, room));
+            blocks.push(block);
+            let app = television
+                .app
+                .as_ref()
+                .filter(|_| television.answering)
+                .map(|app| app.name.clone());
+            let power = television.power.clone().filter(|_| television.answering);
+            vec![("power".to_owned(), power), ("on screen".to_owned(), app)]
+        }
+        _ => Vec::new(),
+    };
+    figures.push(("read".to_owned(), Some(read(place, now))));
+    let facts: Vec<(&str, Option<&str>)> = figures
+        .iter()
+        .map(|(label, value)| (label.as_str(), value.as_deref()))
+        .collect();
+    let mut block = vec![pen.label("now")];
+    block.extend(known(&facts, pen, room));
+    blocks.push(block);
+    let entry = format!("net devices {}", shell_word(&device.name));
+    let address = device.addresses.first().map(String::as_str);
+    let mut block = vec![pen.label("network")];
+    block.extend(known(
+        &[("address", address), ("its entry", Some(entry.as_str()))],
+        pen,
+        room,
+    ));
+    blocks.push(block);
+    layout::joined(blocks)
+}

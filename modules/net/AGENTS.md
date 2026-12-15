@@ -393,10 +393,39 @@ It listens on nothing and asks nothing outside the home network. Away
 from home the modem doesn't answer, and the record says so while eero's
 devices stay.
 
+## Home
+
+Joel, 15 Dec 2026: "most of these devices it makes no sense to have
+controls via our network interface, we need to have some concept of home
+like we do for desktop/machine/network that gives access to this shit and
+controls tailored for each device, though of course, they should also be
+cross-linked with the rest." So what is done to a device in the house is
+Home's, `src/home/`, and the network keeps links, addresses and traffic.
+net answers as `home` too, a link the package lays beside it, and as
+`net home`, where the network's help leads to it. `home` typed bare, or
+`home devices`, lists the thermostats and TVs in the record, as `net`
+bare shows the network; `home devices NAME` shows one,
+its controls first, then what it says now, then its entry on the network
+(`net devices NAME`); and each act is a leaf under it: `mode`, `heat`,
+`cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
+`pair` and `forget` for any HomeKit accessory. A setting typed with no
+value is told so with the line holding one, before the record is read;
+one too many the kit refuses. The acts once typed after `net devices
+NAME` are still taken there and handed to Home as typed, `thermostat`
+as Home's own setting words or a read, so no line typed before stops
+working; any other word after a name is one too many. Each control is
+declared
+rather than drawn by hand, `home::Control`: a choice with its words, or
+a number with its least, most, step and unit, and where it stands now,
+so the launcher and the page draw it alike from `net.home/1` and
+`net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
+not yet the accessory's own.
+
 ## The TV's Remote
 
-`net devices NAME press KEY`, `net devices NAME apps [open|close APP]` and
-`net devices NAME wake` (`src/television/`) act on a device the record names a television, or
+`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`
+and `home devices NAME wake` (`src/television/`, through Home's commands
+in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
 They run from the command rather than the daemon, since only a person or
@@ -542,8 +571,9 @@ Its tests talk to a TV played on a local socket without TLS
 
 ## HomeKit Accessories
 
-`net devices NAME pair [CODE]`, `net devices NAME forget [here]` and
-`net devices NAME thermostat` (`src/homekit/`) pair a HomeKit accessory
+`home devices NAME pair [CODE]`, `home devices NAME forget [here]`, and
+`home devices NAME read`, `mode`, `heat` and `cool` (`src/homekit/`) pair a
+HomeKit accessory
 with this machine directly, as a controller of its own rather than
 through an Apple home, unpair it, and read or set a thermostat through
 it. Like the TV's acts, they run from the command, not the daemon, and
