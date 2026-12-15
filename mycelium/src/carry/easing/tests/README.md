@@ -3,6 +3,14 @@
 The cases of `../../easing.rs` that stand in files of their own, each
 a module of that file's `mod tests`, whose helpers it shares.
 
+`empties.rs` holds what the look of a machine told to empty says of
+its sessions: where each would go or why it stays, that what marks a
+session the person's keeps none there and is said beside it, which
+mark tells a machine to empty, which machines a session would go to,
+that each look gives a line, and that what a line says of it is kept
+whole in a file of its own until a line says none, whatever becomes
+of the line in its day's file.
+
 `refused.rs` holds the two keys a session says ahead that it would
 refuse a carry under, `refusesCarry` and `refusesRooms`, the first
 said alone and the two beside each other; `../../easing.rs` holds

@@ -1347,6 +1347,7 @@ mod tests {
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
+    mod empties;
     mod refused;
     mod unread;
 
