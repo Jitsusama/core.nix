@@ -32,6 +32,16 @@ pub mod fed;
 /// is killed.
 pub const GRACE: Duration = Duration::from_secs(10);
 
+/// The one system a run a worker asks of the machine that dialled it
+/// is placed on, by a need of it that its link's end and that
+/// machine's node each add. A strictly fenced command on a Mac has
+/// written a session's files that the session's unfenced holder
+/// then ran, and a session on a worker reads strangers' text, so
+/// until a Mac's fence is read to close those files a worker's run
+/// reaches no Mac: not the one that dialled it, and none that
+/// machine reaches.
+pub const A_WORKERS_SYSTEM: &str = "linux";
+
 /// What a run is told names the session proved to ask for it.
 const SESSION: &str = "PI_SESSION_ID";
 

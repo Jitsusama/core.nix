@@ -242,6 +242,11 @@ module:
   arrival, by the judging the arrival itself meets, makes no mark,
   hands its node nothing and starts nothing, refuses any other start
   unweighed, and says a few refusals a link in its log.
+- `worker_runs.rs`: a run a worker asks of the machine that dialled
+  it. Its end hands the run to its own node as a strictly fenced
+  agent's, asked by no person and declaring no fence, and says so in
+  its log; one fed its asker's input or naming a folder is refused
+  in words that say what works, and the node is handed nothing.
 - `stands.rs`: how sessions stand on this machine, asked over its
   link. An end hands the ask to its own node as any asker's at its
   socket, only for an end something proved and only where it names no

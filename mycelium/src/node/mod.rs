@@ -186,6 +186,8 @@ mod rests;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
+mod run_dialled;
+mod run_temporary;
 mod secret;
 mod secret_asks;
 mod sensed;
@@ -17769,7 +17771,9 @@ impl<S: Store> Shared<S> {
     /// as a quest's is ([`temporary_of`]). The quest such a run names
     /// is its asking session's own word, which the machine that made
     /// this one gave that room no part in, so it is never begun in
-    /// that quest's scratch, shared here or not.
+    /// that quest's scratch, shared here or not. An agent's run from
+    /// any other machine that names no folder and no quest that counts
+    /// here is told the same ([`Self::temporary`]).
     async fn temporary_beside(
         &self,
         asked: &Run,
@@ -17792,72 +17796,6 @@ impl<S: Store> Shared<S> {
             }
             Err(why) => {
                 self.untemporary(started, why, true);
-                None
-            }
-        }
-    }
-
-    /// The temporary folder a run `asked` here as `by` is told, kept in
-    /// its record `started`. An agent's is its quest's scratch, as a
-    /// session of that quest is told, which is how pi-fence knows the one
-    /// scratch it may write; a person's keeps the node's own, as does an
-    /// agent's refused one, said once. A run whose quest doesn't count
-    /// here runs for none, whoever asked it, so its record keeps no quest;
-    /// one whose check couldn't finish is taken as refused. `beside`
-    /// says whether it was taken as a room beside's, whose quest
-    /// counts on the word of the link's end that let it
-    /// ([`counts_here`]).
-    async fn temporary(
-        &self,
-        by: By,
-        asked: &Run,
-        beside: bool,
-        started: &mut serde_json::Value,
-    ) -> Option<PathBuf> {
-        if beside && asked.made_alike {
-            return self.temporary_beside(asked, started).await;
-        }
-        let quest = asked.quest.clone()?;
-        let agent = matches!(by, By::Agent(_));
-        let (scratch, shares, far) = (
-            self.scratch.clone(),
-            self.shares.clone(),
-            asked.from.clone(),
-        );
-        let checked = quest.clone();
-        let told = tokio::task::spawn_blocking(move || {
-            let far = far.as_deref().map(|far| (far, beside));
-            if agent {
-                temporary_for(scratch.as_deref(), shares.as_deref(), far, &checked).map(Some)
-            } else {
-                counts_here(shares.as_deref(), far, &checked)
-                    .map(|()| None)
-                    .map_err(Untold::Quest)
-            }
-        })
-        .await
-        .unwrap_or_else(|error| {
-            Err(Untold::Quest(format!(
-                "{quest} couldn't be checked: {error}"
-            )))
-        });
-        match told {
-            Ok(Some(temporary)) => {
-                started["temporary"] = serde_json::json!(temporary);
-                Some(temporary)
-            }
-            Ok(None) => None,
-            Err(Untold::Quest(why)) => {
-                if let Some(kept) = started.as_object_mut() {
-                    kept.remove("quest");
-                }
-                if agent {
-                    self.untemporary(started, why, beside);
-                }
-                None
-            }
-            Err(Untold::Folder(why)) => {
-                self.untemporary(started, why, beside);
                 None
             }
         }
@@ -24169,14 +24107,10 @@ impl<S: Store> Shared<S> {
         // The word a room beside's run was let by is a link's end's,
         // and counts for nothing of a run taken as any other.
         asked.made_alike &= bounds;
-        // Only this node's link to another machine says a run came from
-        // there, and it asks as no agent, so an agent here saying so is refused:
-        // a run from elsewhere may stand in a tree shared with that machine.
-        if !bounds && asked.from.is_some() && matches!(judged, By::Agent(_)) {
-            let why = self.runs_nothing_from_elsewhere(judged, kept);
-            refused(&why);
-            return Err(why);
-        }
+        // A worker's this node dialled is counted, and an agent here
+        // saying its run came from another machine is refused.
+        let lent = (self.takes_its_workers(&mut asked, (judged, kept), bounds))
+            .inspect_err(|why| refused(why))?;
         // What it says of who asks only ever makes it stricter, and an
         // agent runs fenced at least.
         let by = match judged.max(asked.by.unwrap_or(By::Person)) {
@@ -24293,13 +24227,16 @@ impl<S: Store> Shared<S> {
         } else {
             run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
         };
+        if let Some(lent) = &lent {
+            lent.began();
+        }
         run::journal(&self.runs.journal, &started);
         let said = if bounds {
             run_beside::bounded(said)
         } else {
             said
         };
-        let said = while_it_runs(said, (counted, handed));
+        let said = while_it_runs(said, (counted, handed, lent));
         let said = run::journaled(self.runs.journal.clone(), (id, taken), said);
         Ok((machine, said))
     }
@@ -25974,8 +25911,8 @@ impl Drop for Counted {
     }
 }
 
-/// A run going here for a room beside this machine, counted among
-/// that room's ([`run_beside::Going`]) until this is dropped.
+/// A run going for a room beside this machine or a worker it dialled,
+/// counted among that machine's ([`run_beside::Going`]) until dropped.
 struct GoingBeside {
     inner: Arc<Mutex<Inner>>,
     from: String,
@@ -26005,13 +25942,14 @@ impl Drop for GoingBeside {
 }
 
 /// Hands on what a run says, from `said`, holding `counted`, its
-/// count against its machine and as one handed on to a room, until
+/// count against its machine, as one handed on to a room and among
+/// those of a worker this node dialled, until
 /// the run says how it ended, says no more, or its reader lets go,
 /// which lets `said` go in turn, as a run's asker that stops waiting
 /// does.
 fn while_it_runs(
     mut said: mpsc::Receiver<Ran>,
-    counted: (Counted, demand::Running),
+    counted: (Counted, demand::Running, Option<GoingBeside>),
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
     tokio::spawn(async move {
@@ -27055,6 +26993,8 @@ mod tests {
     mod runs_beside;
     // And one let on the word of which machine made both rooms.
     mod runs_made_alike;
+    // And one a worker asks of the machine that dialled it.
+    mod runs_dialled;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
     // And a start that names a folder this machine hasn't.
