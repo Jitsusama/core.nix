@@ -239,8 +239,8 @@ left Landed naming the change before.
     as a need. It tells no other cell and orders nothing.
   - It is given an hour on, then after twice the rest for each given
     in a row, three in a row at the most until something else is
-    written to the session, counted from its log and never from the
-    line's wording; six in a day for a cell by the record; none for a
+    written to the session (news said to a group at large is not),
+    counted from its log and never from the line's wording; six in a day for a cell by the record; none for a
     rest over a day old, which the flow reading tells.
   - A stop of the person's holds it, kept once, and the next look
     asks again; a paused session and one the mesh names no cell for

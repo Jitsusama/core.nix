@@ -92,6 +92,33 @@ describe("the turns a session's log says it was given in a row", () => {
 		expect(stillInLog([turn, reply, turn, reply, result, reply])).toBe(0);
 	});
 
+	it("pass over news said to a group at large, which is put to no cell", () => {
+		const said = (to: string[]) => ({
+			type: "custom_message",
+			customType: "mesh",
+			details: { messages: [{ from: "OSPREY", to }] },
+		});
+		const own = ["HARBOR"];
+		const news = said(["#repo/kelp"]);
+
+		expect(
+			stillInLog([turn, reply, news, turn, reply], own),
+			"a repository's news between two turns",
+		).toBe(2);
+		expect(
+			stillInLog([turn, reply, said(["@HARBOR"]), turn, reply], own),
+			"a word put to its own address",
+		).toBe(1);
+		expect(
+			stillInLog([turn, reply, said(["#quest/harbor"]), turn, reply], own),
+			"a word put to a hypha's group",
+		).toBe(1);
+		expect(
+			stillInLog([turn, reply, news, turn, reply]),
+			"told no address of its own",
+		).toBe(1);
+	});
+
 	it("pass over a note the harness keeps for itself, and what is no entry", () => {
 		const note = { type: "custom_message", customType: "reload", content: "x" };
 
