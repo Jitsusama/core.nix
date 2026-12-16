@@ -1173,8 +1173,8 @@ one account, as on the person's own machine, none of this tells one
 writer from another. Nothing
 else that reads that folder takes a name ending `.back`: the lines'
 read takes `ID.json` alone, the trees' sweep `ID.tree` alone, a
-line's write goes by `.ID.new`, and all else there goes by a hold's
-id; a build older than this leaves the files lying. KNOWING AN OLD
+line laid aside is `ID.past`, a line's write goes by `.ID.new`, and
+all else there goes by a hold's id; a build older than this leaves the files lying. KNOWING AN OLD
 ID GRANTS NOTHING: the row names a hold, as `held` and `returning`
 already do, and a join of that hold meets the judge every join
 meets. An end older than this reads the row and drops the field,
@@ -8227,8 +8227,9 @@ it.
 conversation under a new hold, as `mycelium regrow <session>` asks:
 the same session id, no fork and no new one.
 `session` names it by its id or the address its hold's line keeps,
-in 1 to 128 bytes, and one that names none or more is refused whole,
-`a regrow names one session`, before any session is looked for. The
+in 1 to 128 bytes, and one of none or more is refused whole, `a
+regrow names one session, by its id or its address, in 1 to 128
+bytes, and this one is N bytes long: nothing was looked for`. The
 ask says nothing else: a key beside it is no ask at all.
 Where it begins is what this node kept of its last hold, in that
 hold's line (What Is Kept): pi's bare resume of the session, in the
@@ -8251,9 +8252,12 @@ machine, `ask it there`.
 It regrows none, saying why, where:
 
 - no line here names the session, or the lines of two holds each
-  keep it. A line stands while its hold lies, and for two minutes
-  past an end nobody asked, so a session whose hold ended longer ago
-  is regrown by nothing here yet;
+  keep it. A line stands while its hold lies. One whose hold ended
+  with nobody asking is laid aside two minutes on, for a day, and a
+  regrow that finds no line of the session it names takes the
+  newest laid aside of it back and goes by that (A Held Session).
+  So a session whose hold ended as asked, or more than a day ago,
+  is regrown by nothing here;
 - its cell lives or left, as a boot's return reads that: it is
   present here or on another machine, another session stands by its
   address, or it was carried away;
