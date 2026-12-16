@@ -24,7 +24,7 @@ mod declares;
 mod hardware;
 mod keeps_unattended;
 mod kept_as_said;
-#[cfg(test)]
+#[cfg(any(target_os = "linux", test))]
 mod kept_for;
 mod kit;
 mod known_here;
@@ -36,7 +36,7 @@ mod runs_beside;
 mod sources;
 mod stopped;
 mod stops_and_starts;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(target_os = "linux")]
 mod sys_class;
 mod talked;
 mod work_disk;
@@ -1187,11 +1187,12 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
 /// one value.
 pub const FENCES_HELD: bool = cfg!(target_os = "macos");
 
-/// What this machine runs on now, read alone and as [`measure`] reads it:
-/// a machine within another has its host's power while its host's word
-/// stands. Not cheap: a laptop's battery is read from its embedded
-/// controller, and each read blocks until it answers, so the node reads it
-/// once a minute, never as each session changes.
+/// What this machine runs on, read alone and as [`measure`] reads it: a
+/// machine within another has its host's power while its host's word
+/// stands. Not cheap where it is read: a laptop's battery is read from its
+/// embedded controller, and each read blocks until it answers, so the node
+/// asks once a minute, never as each session changes, and Linux reads its
+/// supplies once in half a minute however often it is asked.
 #[must_use]
 pub fn power(sources: &Sources) -> Option<Power> {
     let host = sources
@@ -1226,9 +1227,7 @@ mod here {
     use std::io;
     use std::sync::OnceLock;
 
-    use super::{Accelerator, AcceleratorKind, Cpu, Power, Read, linux};
-
-    const SUPPLIES: &str = "/sys/class/power_supply";
+    use super::{Cpu, Power, Read, linux, sys_class};
 
     /// Each reading of the files that say what a boot fixes, for the
     /// test that holds them to one.
@@ -1252,11 +1251,7 @@ mod here {
             memory: fs::read_to_string("/proc/meminfo")
                 .ok()
                 .and_then(|text| linux::memory(&text)),
-            accelerators: Some(
-                drivers("/sys/class/drm", "card", AcceleratorKind::Gpu)
-                    .chain(drivers("/sys/class/accel", "accel", AcceleratorKind::Npu))
-                    .collect(),
-            ),
+            accelerators: Some(sys_class::accelerators()),
             power: power(),
         }
     }
@@ -1320,9 +1315,10 @@ mod here {
         }
     }
 
-    /// What it runs on now, as its power supplies say.
+    /// What it runs on, as its power supplies said when they were
+    /// last read, half a minute ago at the most.
     pub(super) fn power() -> Option<Power> {
-        supplies().and_then(|supplies| linux::power(&supplies))
+        sys_class::supplies().and_then(|supplies| linux::power(&supplies))
     }
 
     /// What the kernel has counted of its cores' time.
@@ -1333,57 +1329,6 @@ mod here {
     /// This boot's id, as procfs says it.
     pub(super) fn boot() -> Option<String> {
         fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()
-    }
-
-    /// Each power supply the kernel lists, or none where it can't list
-    /// them.
-    fn supplies() -> Option<Vec<linux::Supply>> {
-        let said = |entry: &fs::DirEntry, file: &str| {
-            fs::read_to_string(entry.path().join(file))
-                .map(|text| text.trim().to_owned())
-                .unwrap_or_default()
-        };
-        Some(
-            fs::read_dir(SUPPLIES)
-                .ok()?
-                .filter_map(Result::ok)
-                .map(|entry| linux::Supply {
-                    kind: said(&entry, "type"),
-                    scope: said(&entry, "scope"),
-                    online: said(&entry, "online") == "1",
-                    capacity: said(&entry, "capacity").parse().ok(),
-                })
-                .collect(),
-        )
-    }
-
-    /// The driver of each device in `class` named `prefix` and a number:
-    /// `card0`, not its outputs, `card0-eDP-1`.
-    fn drivers(
-        class: &str,
-        prefix: &str,
-        kind: AcceleratorKind,
-    ) -> impl Iterator<Item = Accelerator> {
-        let mut found: Vec<_> = fs::read_dir(class)
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry.file_name().to_str().is_some_and(|name| {
-                    name.strip_prefix(prefix)
-                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-                })
-            })
-            .filter_map(|entry| {
-                let driver = fs::read_link(entry.path().join("device/driver")).ok()?;
-                Some(Accelerator {
-                    kind,
-                    driver: driver.file_name()?.to_str()?.to_owned(),
-                })
-            })
-            .collect();
-        found.sort_by(|a, b| a.driver.cmp(&b.driver));
-        found.into_iter()
     }
 
     #[cfg(test)]
