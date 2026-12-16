@@ -18,10 +18,16 @@ import {
 	sessionFolders,
 	shownBesideRecords,
 } from "../../lib/core/work/busy-among.ts";
-import type { UseSigns } from "../../lib/core/work/in-use.ts";
+import { resolvedPath, type UseSigns } from "../../lib/core/work/in-use.ts";
 import { endedByNodes } from "../../lib/core/work/node-frees.ts";
 import type { NodeStands } from "../../lib/core/work/node-stands.ts";
 import { SWEEP_NUMBERS } from "../../lib/core/work/sweep-numbers.ts";
+import {
+	type AgedPark,
+	leftTrees,
+	type StoodAt,
+	stoodAt,
+} from "../../lib/core/work/tree-taken.ts";
 import {
 	type Booted,
 	machineBooted,
@@ -36,14 +42,28 @@ import {
 import type { Presence } from "../../lib/mesh/presence.ts";
 import { endedHereSign } from "./ended-here.ts";
 import { nodeSigns } from "./node-stands.ts";
+import { treeTakenRows } from "./tree-taken.ts";
+
+/** A parked session whose folder counted for nothing in a run. */
+export interface ParkLeftOut {
+	/** The rule that left it out. */
+	why: "aged" | "sealed";
+	/**
+	 * The folder the mesh showed it parked in, its links resolved while
+	 * whatever tree it lay in still stood; none for one left out by its
+	 * record alone, which no marker says can still be woken.
+	 */
+	stoodIn?: string;
+	/** Where the checkout that folder lay in stood then. */
+	stood?: StoodAt;
+}
 
 /**
  * The parked sessions whose folder counted for nothing in a run, by
- * session, each with the rule that left it out: one the mesh or a
- * host's roster still shows is not among them, as its folder counts
- * through that.
+ * session: one a host's roster still holds, or whose folder a session
+ * awake or an open record still counts, is not among them.
  */
-export type ParkedPassed = Map<string, "aged" | "sealed">;
+export type ParkedPassed = Map<string, ParkLeftOut>;
 
 /**
  * What a run heard of the sessions its records alone count: filled as
@@ -148,20 +168,47 @@ const SESSIONS_NAMED = 5;
  * What a run's line says of the parked sessions whose folders kept
  * nothing: how many days a park keeps one, how many were past it or on
  * a finished quest, and the first few by id, so whoever finds a tree
- * gone can tell whose folder stopped keeping it. Nothing where there
- * were none.
+ * gone can tell whose folder stopped keeping it; then how many of them
+ * the mesh still showed parked, and the first few of those, where
+ * there were any. Nothing where no session was left out.
  */
 export function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
 	if (passed.size === 0) return {};
-	const whys = [...passed.values()];
+	const whys = [...passed.values()].map((one) => one.why);
+	const shown = [...passed]
+		.filter(([, one]) => one.stoodIn !== undefined)
+		.map(([session]) => session)
+		.sort();
 	return {
 		parkedFolders: {
 			heldDays: SWEEP_NUMBERS.parkedFolderDays,
 			aged: whys.filter((why) => why === "aged").length,
 			sealed: whys.filter((why) => why === "sealed").length,
 			sessions: [...passed.keys()].sort().slice(0, SESSIONS_NAMED),
+			...(shown.length === 0
+				? {}
+				: {
+						shownParked: shown.length,
+						shownSessions: shown.slice(0, SESSIONS_NAMED),
+					}),
 		},
 	};
+}
+
+/**
+ * The parks of `passed` past their days that the mesh showed standing
+ * in a folder: those a sweep makes the folder again for, where the
+ * tree that folder lay in has gone. A finished quest's park is not
+ * among them: sealing a quest wakes each session parked with it, which
+ * ends itself while its tree still stands, and reopening the quest
+ * starts a session afresh.
+ */
+export function agedParks(passed: ParkedPassed): AgedPark[] {
+	return [...passed].flatMap(([session, { why, stoodIn, stood }]) =>
+		why === "aged" && stoodIn !== undefined
+			? [{ session, stoodIn, ...(stood === undefined ? {} : { stood }) }]
+			: [],
+	);
 }
 
 /**
@@ -213,9 +260,22 @@ export function useSigns(
 		sessionFolders: () =>
 			sessionFolders(onTheMesh, {
 				sealed,
-				passed: (session, why) => parkedPassed?.set(session, why),
+				passed: (session, why, stoodIn) => {
+					// As first heard: a later asking may come once its tree has
+					// gone, when neither its links nor its HEAD read as they stood.
+					if (parkedPassed === undefined || parkedPassed.has(session)) return;
+					const folder =
+						stoodIn === undefined ? undefined : resolvedPath(stoodIn);
+					const stood = folder === undefined ? undefined : stoodAt(folder);
+					parkedPassed.set(session, {
+						why,
+						...(folder === undefined ? {} : { stoodIn: folder }),
+						...(stood === undefined ? {} : { stood }),
+					});
+				},
 				ended: hearing("folders"),
 			}),
+		leftForParks: () => leftTrees(treeTakenRows()),
 		standingIn: () => {
 			standing ??= standingIn();
 			return standing;

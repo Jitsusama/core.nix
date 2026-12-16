@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Shared, json_of, millis_at, standing, worker};
+use super::{Shared, json_of, millis_at, standing};
 use crate::daemon;
 use crate::record::Session;
 use crate::store::Store;
@@ -68,7 +68,7 @@ impl<S: Store> Shared<S> {
     /// first, so nothing is asked of the node while the records are
     /// made.
     pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let parked = self.parks_here();
         let sessions = self.lock().state.sessions();
         let shown: Vec<(String, Shown)> = sessions
             .into_iter()

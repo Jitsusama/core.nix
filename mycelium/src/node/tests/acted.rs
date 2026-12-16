@@ -10,8 +10,10 @@
 
 use super::*;
 
-// Kept apart for this file's length: an act refused, and one whose
-// machine declares how far apart its runs are held.
+// Kept apart for this file's length: an act a worker this machine
+// dialled asks, an act refused, and one whose machine declares how
+// far apart its runs are held.
+mod dialled;
 mod held_apart;
 mod refused;
 

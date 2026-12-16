@@ -65,6 +65,9 @@ helpers:
   reads it, whose holder died: its session stands closed, and the
   log names the hold once; one no hold here wakes, or whose holds
   can't be listed, stands parked.
+- `read_once.rs`: which sessions are parked here is read once a
+  change: the kinds built after a judgement share one reading, and a
+  marker's move has it made again and wakes the sessions' watches.
 - `named_here.rs`: what that telling reads of a presence that
   names this machine itself as where its session runs: no machine's
   word, so a lead only such a file lists, or its id names, is one
