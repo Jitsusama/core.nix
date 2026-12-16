@@ -8,7 +8,7 @@ use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
 use super::http;
-use super::kept::{self, Pairing};
+use super::kept::{Pairing, Shelf};
 use super::pairing::{self, Missed};
 use super::{ANSWERED, address, mac, missed, said, unopened, unopened_for, verifying, word_for};
 use crate::model::Device;
@@ -28,7 +28,7 @@ pub fn here(words: &[&str]) -> Option<bool> {
 /// machine, then forgets the pairing here, as `forgetting` decides.
 pub fn forget(context: &Context, device: &Device, here: bool) -> Result<(), Failure> {
     let mac = mac(device)?;
-    let forgot = match kept::open(mac) {
+    let forgot = match Shelf::HOMEKIT.open(mac) {
         Ok(None) => {
             return Err(Failure::new(
                 Exit::Usage,
@@ -43,7 +43,7 @@ pub fn forget(context: &Context, device: &Device, here: bool) -> Result<(), Fail
         }
         Err(why) => return Err(unopened_for(device, &why)),
     };
-    kept::forget(mac).map_err(|error| {
+    Shelf::HOMEKIT.forget(mac).map_err(|error| {
         Failure::new(
             Exit::Failed,
             format!("net couldn't forget its pairing with {}", device.name),

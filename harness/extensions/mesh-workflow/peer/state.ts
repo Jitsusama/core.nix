@@ -723,6 +723,7 @@ export function createState(
 		atRunEnd: [],
 		keyedAt: Number.NEGATIVE_INFINITY,
 		unhearKeys: undefined,
+		keepAfterMove: undefined,
 		screen: createScreenSaying(),
 		unhearResize: undefined,
 		hostKey: undefined,

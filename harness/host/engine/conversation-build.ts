@@ -15,6 +15,7 @@ import {
 	firstPromptHandedOn,
 	noteFirstPrompt,
 } from "../../lib/internal/session/first-prompt-slot.ts";
+import { asksNoScreen } from "../../lib/internal/session/screen-variable.ts";
 import type {
 	AdoptRequest,
 	ConversationEvents,
@@ -27,11 +28,12 @@ import type { Checkpoints } from "./checkpoints.ts";
 import type {
 	ConversationTraits,
 	EngineOptions,
+	EngineScreens,
 	HostedView,
 } from "./contract.ts";
 import { FOLDER_GONE_TYPE, folderGoneLine, toldOfMove } from "./gone-folder.ts";
 import type { HarnessRequest } from "./harness-settings.ts";
-import { bindHeadless } from "./headless.ts";
+import { bindHeadless, headlessFaults } from "./headless.ts";
 import type { HeldLogs } from "./held-logs.ts";
 import type { HostPi } from "./host-pi.ts";
 import type { HostedAgent } from "./hosted-agent.ts";
@@ -157,6 +159,19 @@ export interface ConversationBuilds {
 	view(sessionId: string, record: Live): HostedView;
 	/** Something failed once its conversation's start had answered, so no open fails with it: report it, and show it on the screen if it has one. */
 	failedAfterStart(record: Live, error: unknown): void;
+	/**
+	 * The host's screens over a conversation, or none for one whose launch
+	 * asks for no screen of pi's (screen-variable.ts): that one is bound with
+	 * no interface beside the others, as every conversation of a host
+	 * without screens is.
+	 */
+	screensOf(record: Live): EngineScreens | undefined;
+	/**
+	 * Contain what the conversation `sessionId` threw where nothing caught
+	 * it, where it was bound with no interface and so has no screen to
+	 * (headless.ts); false for any other.
+	 */
+	faulted(sessionId: string, error: unknown): boolean;
 }
 
 /** Build each conversation on the host's pi, for the engine this context names. */
@@ -391,13 +406,19 @@ export function conversationBuilds(context: BuildContext): ConversationBuilds {
 		return { ...created, services, diagnostics: said };
 	}
 
+	const bare = headlessFaults(report);
+
+	function screensOf(record: Live): EngineScreens | undefined {
+		return asksNoScreen(record.launch) ? undefined : options.screens;
+	}
+
 	/**
 	 * How a conversation's start asks its person whether to trust its folder:
 	 * through its screen, only when it is attended and the screen can ask,
 	 * saying it asked so its start can answer while the person decides.
 	 */
 	function trustQuestion(record: Live): StartupQuestion | undefined {
-		const screens = options.screens;
+		const screens = screensOf(record);
 		const askProjectTrust = screens?.askProjectTrust;
 		if (!record.traits.attended || !screens || !askProjectTrust) return;
 		const { sessionId, cwd } = record.traits;
@@ -445,7 +466,7 @@ export function conversationBuilds(context: BuildContext): ConversationBuilds {
 				next.unsubscribe = runtime.session.subscribe((event) =>
 					context.heard(sessionId, event.type),
 				);
-				await options.screens?.rebound(view(sessionId, next), previousId);
+				await screensOf(next)?.rebound(view(sessionId, next), previousId);
 				const recovery = await agentOf(next).recover();
 				recovery.settled.catch(report);
 			});
@@ -526,16 +547,17 @@ export function conversationBuilds(context: BuildContext): ConversationBuilds {
 		record.unsubscribe = runtime.session.subscribe((event) =>
 			context.heard(sessionId, event.type),
 		);
-		if (options.screens)
-			await options.screens.opened(
+		const screens = screensOf(record);
+		if (screens)
+			await screens.opened(
 				view(sessionId, record, rolledNotice(sessionManager.getEntries())),
 				{
 					asking: () => record.asked?.(),
 				},
 			);
 		else {
-			runtime.setRebindSession(() => bindHeadless(runtime, host, report));
-			await bindHeadless(runtime, host, report);
+			runtime.setRebindSession(() => bindHeadless(runtime, host, report, bare));
+			await bindHeadless(runtime, host, report, bare);
 		}
 		mark?.("screen");
 		const recovery = await agent.recover(turn);
@@ -614,13 +636,13 @@ export function conversationBuilds(context: BuildContext): ConversationBuilds {
 		if (record.closing || !record.runtime) return;
 		const message = error instanceof Error ? error.message : String(error);
 		try {
-			options.screens?.failed?.(record.traits.sessionId, message);
+			screensOf(record)?.failed?.(record.traits.sessionId, message);
 		} catch (showing) {
 			report(showing);
 		}
 	}
 
-	return { build, view, failedAfterStart };
+	return { build, view, failedAfterStart, screensOf, faulted: bare.faulted };
 }
 
 /**

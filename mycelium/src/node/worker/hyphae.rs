@@ -104,6 +104,7 @@ use crate::share::ledger;
 use crate::store::Store;
 use crate::wire::{Document, Hypha, OPEN, View};
 
+pub(super) mod chemosense;
 pub(super) mod machines;
 
 use machines::{

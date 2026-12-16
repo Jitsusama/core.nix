@@ -30,6 +30,29 @@ pub(super) enum Sayer {
     /// a turn the cell pays for, until the node's own word says the
     /// same ([`rouse_for`]).
     Lanes,
+    /// The machine's that made this one, read there and asked of it
+    /// over the link ([`super::here`]): the node's own word as
+    /// [`Self::Own`] is, and no reading made on this machine.
+    Maker,
+}
+
+impl Sayer {
+    /// Whether a move it makes may wake a parked cell: any but a
+    /// lane's.
+    fn wakes(self) -> bool {
+        self != Self::Lanes
+    }
+
+    /// When a reading made on this machine last said a unit, once
+    /// this one says it at `now` where it was `before`: now, but for
+    /// the maker's word, which leaves it as it was.
+    fn read_here(self, before: Option<i64>, now: i64) -> Option<i64> {
+        if self == Self::Maker {
+            before
+        } else {
+            Some(now)
+        }
+    }
 }
 
 /// What became of the lines of one saying.
@@ -123,6 +146,9 @@ impl Tray {
     /// Each record it moves is marked as moved by a saying that may
     /// wake its cell where `by` is the node's own or the person's, as
     /// is each that a lane's move it finds again moved ([`rouse_for`]).
+    /// Each unit kept is marked as read on this machine as of `now`
+    /// where `by` is no word of the machine that made this one
+    /// ([`Tray::said_here`]).
     ///
     /// # Errors
     ///
@@ -173,6 +199,7 @@ impl Tray {
             }
             let was = units.get(&said.unit);
             let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
+            let here = by.read_here(was.and_then(|kept| kept.here), now);
             let was = was.map(|kept| kept.ended);
             // A line that says no state leaves a change that ended as it
             // ended: only a state that goes on opens it again.
@@ -181,9 +208,9 @@ impl Tray {
             if changed.is_empty() && was == Some(ends) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
-                    kept.said = now;
+                    (kept.said, kept.here) = (now, here);
                     *unrested = true;
-                    if by == Sayer::Own && kept.lanes_alone {
+                    if by.wakes() && kept.lanes_alone {
                         kept.lanes_alone = false;
                         roused |= rouse_for(records, &said.unit);
                     }
@@ -213,7 +240,7 @@ impl Tray {
             };
             let untold = *seq;
             for record in records.values_mut() {
-                if record.take(&event, ends, &at, *seq + 1, by == Sayer::Own) {
+                if record.take(&event, ends, &at, *seq + 1, by.wakes()) {
                     *seq += 1;
                     found.fed.insert(record.cell.clone());
                 }
@@ -227,6 +254,7 @@ impl Tray {
                 said: now,
                 moved: *seq,
                 lanes_alone: by == Sayer::Lanes,
+                here,
             };
             units.insert(said.unit, kept);
             *unrested = true;
