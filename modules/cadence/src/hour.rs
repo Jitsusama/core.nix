@@ -558,7 +558,10 @@ fn read_realms(
     measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
-    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    // A look laid on another machine never reaches this folder: it is on
+    // his list by its session's presence, which each realm's node names.
+    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"))
+        .map(|here| measures::with_carried(here, &sessions));
     measures.push(measures::unasked(
         // The measure judges the last 3 days alone, so older files
         // aren't opened.
