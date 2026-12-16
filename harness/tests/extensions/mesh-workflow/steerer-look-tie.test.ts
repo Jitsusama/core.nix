@@ -16,6 +16,7 @@ import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
+import { HELD_ASKS_DUE } from "../../../lib/internal/session/held-asks.ts";
 import {
 	forgetWants,
 	type GivenAnswer,
@@ -98,7 +99,10 @@ function sessionHolding(looks: string) {
 			on: () => undefined,
 			events: {
 				emit: (name: string) => {
-					emitted.push(name);
+					// Asked before every answer to an approval, a look's among
+					// them (held-asks.test.ts): these cases count what is said
+					// of the answer.
+					if (name !== HELD_ASKS_DUE) emitted.push(name);
 				},
 				on: () => () => undefined,
 			},

@@ -932,7 +932,11 @@ while it waits its turn leaves without running.
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
-  raised again dated and worded as it was, and answered once. A
+  raised again dated and worded as it was, and answered once.
+  Where the session parks, the row is named in its presence and
+  lowered (`heldAsks`, `lib/internal/session/held-asks.ts`), so
+  it stays on their list, and their answer wakes the session,
+  which raises the row before it takes the answer. A
   conclude with nothing open seals on no
   word of theirs and lowers the row. A session's quest, and
   any quest where nothing shows the session's rows to the

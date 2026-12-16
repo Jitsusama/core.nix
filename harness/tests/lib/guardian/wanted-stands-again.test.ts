@@ -36,6 +36,7 @@ import {
 	leftOnItsRow,
 	noteWanted,
 	raiseKeptRows,
+	restRows,
 	rowsHoldPark,
 	tellHeldThrough,
 	yesTo,
@@ -278,9 +279,8 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(parkAsked(started + MINUTE), "it parked minutes on").toEqual([
 			"an act waits on a row for the person's word",
 		]);
-		expect(standing(), "the park's ask lowered it").toBeDefined();
 		expect(parkAsked(started + 12 * HOUR), "it waited on").toEqual([]);
-		expect(standing(), "it stood on through the park").toBeUndefined();
+		expect(standing(), "an ask to park lowered it").toBeDefined();
 	});
 
 	it("comes back as its session wakes from a park that lowered it after half a day", () => {
@@ -288,6 +288,7 @@ describe("a row held for the person's word, through a start of its session", () 
 		holds(before.wants);
 		const was = before.standing();
 		const refusals = parkAsked(NOON + 12 * HOUR);
+		restRows(SESSION, () => {});
 		clock = NOON + 20 * HOUR;
 
 		const { standing } = startsAgain();
@@ -301,21 +302,21 @@ describe("a row held for the person's word, through a start of its session", () 
 		const { wants, standing } = rows();
 		holds(wants);
 		const was = standing();
-		parkAsked(NOON + 12 * HOUR);
+		restRows(SESSION, () => {});
 
 		raiseKeptRows(SESSION, { wants, now: () => clock });
 
 		expect(standing(), "it was counted or dated anew").toEqual(was);
 	});
 
-	it("stays in its file, lowered by a park, while another row of its session is answered", () => {
-		const { wants, pick } = rows();
+	it("stays in its file, lowered by a park, while another act of its session is let go", () => {
+		const { wants } = rows();
 		holds(wants, "seal:conclude:H1", NOON - HOUR);
 		holdsMerge(wants);
 		const [kept] = readKeptRows("s-1");
-		parkAsked(NOON + 11 * HOUR + MINUTE);
+		restRows(SESSION, () => {});
 
-		pick("Merge a#1");
+		dropWanted(SESSION, "merge:a#1");
 
 		expect(kept?.raised, "its count was never kept").toBeGreaterThan(0);
 		expect(readKeptRows("s-1"), "the park forgot its act").toEqual([kept]);

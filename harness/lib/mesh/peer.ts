@@ -38,6 +38,7 @@ import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
 import type { SaidCode } from "../internal/session/code.ts";
 import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
+import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
 import {
 	type Landing,
 	standing,
@@ -228,6 +229,14 @@ export interface Peer {
 	want(want: Want): void;
 	/** Say it no longer waits for this kind; answers whether it did. */
 	settle(kind: WantKind): boolean;
+	/**
+	 * Say which asks it holds for its person's word and says no more,
+	 * at once, in place of those it named before; none says it holds
+	 * none (see Presence's `heldAsks`). What its last presence named
+	 * stands until this is first said, so a session that wakes names
+	 * them until it has raised them again.
+	 */
+	holds(held: readonly HeldAsk[]): void;
 	/** What it wants word of from outside, oldest first (see sense.ts). */
 	readonly senses: readonly Sense[];
 	/** Say it wants word of this, in place of any sense of its id. */
@@ -838,6 +847,11 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	// Every want standing, the person's or not; presence says which.
 	const wanting = new Map<WantKind, Want>();
+	// The asks it holds and says no more, as its last presence named
+	// them: a session its person's pick woke holds its rows unraised
+	// until its start raises them, and a record that named none would
+	// read as the asks taken back. Whoever keeps the rows says them anew.
+	let heldAsks: readonly HeldAsk[] = heldAsksFrom(before?.heldAsks);
 	const forPerson = (want: Want) => wantsThePerson(want.kind);
 	const personal = () => [...wanting.values()].filter(forPerson);
 	// What it wants word of from outside, as its last presence said it,
@@ -931,6 +945,8 @@ export function localPeer(at: Surroundings): Peer {
 						],
 					}
 				: {}),
+			// An ended session holds nothing for its person's word.
+			...(heldAsks.length > 0 && !ended ? { heldAsks } : {}),
 			...(usage ? { usage } : {}),
 			...(load ? { load } : {}),
 			// An ended session runs nothing, whatever its job host last said.
@@ -1368,7 +1384,15 @@ export function localPeer(at: Surroundings): Peer {
 		settle(kind) {
 			if (!wanting.delete(kind)) return false;
 			publish();
+			// A park lowers a row after it says it parks, where it hears
+			// of the park second: what it leaves lands before the park too.
+			if (parked) at.presences.settle();
 			return true;
+		},
+		holds(held) {
+			heldAsks = heldAsksFrom(held);
+			publish();
+			if (parked) at.presences.settle();
 		},
 		sense(sense) {
 			senses.set(sense.id, sense);

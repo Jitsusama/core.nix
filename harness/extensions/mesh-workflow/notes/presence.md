@@ -104,7 +104,35 @@ still reaches the person only by its steward's line or a
 look; what a session that ended or put its quest down had
 waiting is said by nobody until one takes its quest up;
 `mesh_wait` does not say when an item is left out for its
-shape. Its `code` is what its harness runs and whether
+shape. Its `heldAsks` are the asks it holds for its person's
+word and says no more (`lib/internal/session/held-asks.ts`):
+a row that holds an act for their yes is an approval of its
+session, lowered as the session parks since a parked process
+answers nothing, and a reader that keeps an ask only while a
+presence says it took that for the ask taken back, so a park
+took the row off their list with no key of theirs. Each is a
+`want`, the id the row's want went by in `wanting`
+(`approval@` and its start), and `raised`, the count of its
+raising: the two a reader knows an ask by, beside the
+session's address. Several rows of one session share a
+`want` and differ in `raised`. They are named first in a
+record that still says the ask and on until the record after
+the one that says it again, so every record that lacks the
+ask names it: a park says them before it lowers the row,
+whichever of the park's word and the names lands first, and
+the session that wakes carries them from what the park left
+until its start has raised its rows. A presence that names
+one keeps its row on the person's list whatever its `state`;
+their answer is a steer that wakes a parked session, which
+raises the row as the ask it was before the answer is given
+to it. Missing while it holds none, never an empty list;
+none is said once the session ends; a reader takes the first
+50 and each pair once. Known wrong: a row beneath another
+ask of its session was never said, so a reader that knows an
+ask only once it is said keeps no row for it; an answer
+taken off the inbox between a park's word and its process's
+end finds the row lowered, as any steer taken then finds a
+session about to go. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
 them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
 version, a commit or the name of the folder it was loaded
