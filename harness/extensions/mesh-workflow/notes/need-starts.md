@@ -38,8 +38,8 @@ starts a cell of its own, with nobody's word
   keeps a need's words. A mark of ours or the node's closing quote
   inside either is folded, and the whole is held under the bytes a
   node takes as a sprout's words, the need's own words cut to fit.
-- **The count:** one asker's needs start at most 8 cells an hour, a
-  machine's at most 32 an hour and 96 a day, and the same words
+- **The count:** one asker's needs start at most 3 cells an hour, a
+  machine's at most 12 an hour and 36 a day, and the same words
   start no second cell within the hour, whoever asks. Each start is
   a line before the node is asked and a line as it ends, in
   `needs/started/<UTC day>.jsonl` under the mesh folder, beside the

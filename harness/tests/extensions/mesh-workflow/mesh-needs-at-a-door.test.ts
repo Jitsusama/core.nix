@@ -11,57 +11,30 @@
  * program its own environment finds, and nowhere a session has no door.
  */
 
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { fixture, peer, startSession } from "./support/mesh.ts";
 import {
 	asker,
 	askingNeed,
+	atADoor,
 	expectLostToNobody,
 	expectSentToNobody,
 	keptNeedFile,
+	standInNode,
 	tiedTo,
 } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/**
- * A session on a machine whose node's own socket is not its to open:
- * it is given the door alone, which lists `cells` and `ties`.
- */
-async function atADoor(
-	cells: object[],
-	ties: object[],
-	over: NodeJS.ProcessEnv = {},
-) {
-	const env = await node(cells, ties);
-	const door = join(env.XDG_RUNTIME_DIR ?? "", "mycelium", "work.sock");
-	return startSession({ MYCELIUM_WORKER_SOCKET: door, ...over });
-}
-
-/**
- * A stand-in for the node's program, alone on a PATH: it keeps the
- * door it was run with and what it was asked, and answers that a lane
- * began. Answers the PATH and where it kept what it was asked.
- */
-function standInNode(): { path: string; asked: string } {
-	const bin = join(fixture.root, "stand-in-bin");
-	const asked = join(bin, "asked");
-	mkdirSync(bin, { recursive: true });
-	writeFileSync(
-		join(bin, "mycelium"),
-		`#!/bin/sh\nprintf '%s\\n' "$MYCELIUM_WORKER_SOCKET" "$@" > '${asked}'\nprintf '%s' '{"Ok":{"Sprouted":{"held":"221afaaf","machine":"skiff"}}}'\n`,
+/** That a need was lost in the words it always was, the node's program asked nothing. */
+function expectLostUnasked(said: string, asked: string): void {
+	expect(said).toMatch(
+		/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
 	);
-	chmodSync(join(bin, "mycelium"), 0o755);
-	return { path: bin, asked };
+	expect(existsSync(asked), "the node's program was asked nothing").toBe(false);
 }
 
 describe("sending to a need on a worker machine", () => {
@@ -154,13 +127,7 @@ describe("sending to a need where the node's own socket is the session's", () =>
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expect(said).toMatch(
-			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
-		);
-		expect(
-			existsSync(standIn.asked),
-			"the node's program was asked nothing",
-		).toBe(false);
+		expectLostUnasked(said, standIn.asked);
 	});
 
 	// The node's program asks the node's own socket wherever one stands,
@@ -177,12 +144,6 @@ describe("sending to a need where the node's own socket is the session's", () =>
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expect(said).toMatch(
-			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
-		);
-		expect(
-			existsSync(standIn.asked),
-			"the node's program was asked nothing",
-		).toBe(false);
+		expectLostUnasked(said, standIn.asked);
 	});
 });

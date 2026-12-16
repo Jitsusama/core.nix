@@ -2,8 +2,8 @@
 # stands-alone-waits counts by file: the repository of what builds on
 # core as a path or a part of a longer name, its code host and the review
 # site before it, its build, dev and review programs, and the shape its
-# paths take. On 16 December 2026 they stood on some 2,400 lines of 47
-# top folders, most of them the agent harness's tests, and a change that
+# paths take. On 16 December 2026 they stood on 2,273 lines of 36 top
+# folders, half of them the agent harness's tests, and a change that
 # added one passed every check. Joel's word of 11 December was a shared
 # core with only the work's own outside it, so they leave too, a folder at
 # a time: stands-alone-holds-waiting/ keeps, for each folder two path
@@ -15,11 +15,10 @@
 # are in hundreds of files that many sessions change at once, and a row
 # that had to match would fail each writer who took a line out. So a row
 # can stand above what its folder says, and a line may come in under it
-# until it's lowered. A folder with no row isn't judged yet; rows come a
-# folder to a change, and once each folder that says a name has one, a
-# folder with none is held to none. Each row is a rise the lists' keeper
-# lands by hand, and `merge-net ready` is the keeper's to teach that these
-# rows only fall, as it holds the other two lists.
+# until it's lowered. Every folder that said a name that day has its row,
+# so a file under no row is held to none: a new folder starts clean, and
+# no row is added for a new line. `merge-net ready` is the lists' keeper's
+# to teach that these rows only fall, as it holds the other two lists.
 #
 # Each name is a pattern of PCRE2's, since several are a common word but
 # for their case or the marks beside them: the code host's name is one
