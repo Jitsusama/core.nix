@@ -591,8 +591,9 @@ impl<S: Store> Shared<S> {
                 NotPresenting::Until { at } => {
                     return Err(format!(
                         "{session} isn't regrown yet: the program in its hold {id} hasn't \
-                         presented, and a hold is ended only once that has lasted {} s, \
-                         which is at {at}. Ask again after that",
+                         presented, and a hold is ended only once the node judges it so: at {} s \
+                         where its program stands still, later where it works, next at {at}. \
+                         Ask again after that",
                         NOT_PRESENTING_AFTER.as_secs()
                     ));
                 }
