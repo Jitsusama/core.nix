@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::super::super::BuiltFrom;
-use super::super::super::built_from::{Looked, stands_at};
+use super::super::super::built_from::Looked;
 use super::{COMMIT, OTHER, laid, linked, pointed_at, profile};
 
 /// The commit a measure says its sessions start under where its
@@ -19,13 +19,7 @@ use super::{COMMIT, OTHER, laid, linked, pointed_at, profile};
 /// nothing fails here, in words of its own, since no case here asks
 /// for a reading that says none.
 fn read_after(link: &Path, moves: impl FnOnce() + Send + 'static) -> String {
-    let look = move |link: &Path| {
-        Looked::at_by(link, |link| {
-            let found = stands_at(link);
-            moves();
-            found
-        })
-    };
+    let look = move |link: &Path| Looked::at_by(link, moves);
     let read = BuiltFrom::starts_under_by(link, Duration::from_secs(30), look);
     let read = read.expect(
         "a reading done and a commit read: none is, where the case's own move failed, no \
