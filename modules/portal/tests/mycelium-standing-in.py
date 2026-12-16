@@ -22,6 +22,13 @@ started only in the one zone of that list, named by `--in=` as one word,
 and refused in any other place: the portal gave the node what he chose, or
 nothing starts.
 
+Two works are answered where the portal asks again with no repository
+(`--in=none`), by their words alone. One has no machine to run on, and is
+answered as the node answers that today, a line saying `Err` and the node's
+why. The other starts in no repository: it is said to the stand-in node as
+any work is, which answers only once the walk tells it to, so the walk
+reads what the portal says while work asked is on its way.
+
 Nothing here starts a session, so it says the work to the stand-in node
 (node-standing-in.py), whose socket is the realm's own under
 XDG_RUNTIME_DIR, by an ask no node has. That node holds a cell of the work
@@ -59,6 +66,13 @@ AFAR = "wren"
 # step before it.
 ZONE = "//system/reef"
 PLACES = ["~/src/core.nix", "//system/reef-build", ZONE]
+# What the portal names the place of work that begins in no repository; the
+# work that has no machine to run on, with the node's why; and the work that
+# starts there.
+NOWHERE = "none"
+NO_MACHINE = "Build Where Nothing Builds"
+WHY_NOT = "nowhere: kestrel isn't a cloud machine; and no provider offers a machine"
+UNHOUSED = "Count What the Gate Turned Away"
 
 
 def asked(words: list[str]) -> tuple[str, str | None] | None:
@@ -117,7 +131,10 @@ def main() -> None:
         why = "it needs a repository to work in: say which, as `mycelium sprout --in`"
         print(json.dumps({"Refused": {"code": "needs_folder", "why": why}}))
         return
-    if place != ZONE:
+    if (place, work) == (NOWHERE, NO_MACHINE):
+        print(json.dumps({"Err": WHY_NOT}))
+        return
+    if place != ZONE and (place, work) != (NOWHERE, UNHOUSED):
         why = f"no place of this node is named {place}"
         print(json.dumps({"Refused": {"code": "no_place", "why": why}}))
         return

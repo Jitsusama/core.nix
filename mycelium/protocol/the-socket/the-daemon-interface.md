@@ -1067,23 +1067,33 @@ what became of it, where it could only ask again of every hold. A
 record says `held`, the hold's id; `machine`, the machine it
 landed on; `at`, when the start was asked, in milliseconds since
 the epoch, which the record's `heard` says too; `reopens`, the
-session it reopens, where the start said one; and `ended`, how the
-hold ended, once the book keeps that: `after_ms` and `exit` or
+session it reopens, where the start said one; `first_session`, the
+first session the book kept as naming the hold, once it keeps one:
+`session`, its id, `address`, the address its presence goes by, and
+`at`, when the book was told of the naming, in milliseconds since
+the epoch, which is not when the session began; and `ended`, how
+the hold ended, once the book keeps that: `after_ms` and `exit` or
 `signal`, as the start's `ended` says them
-([The Socket](../the-socket.md#the-socket)). It says no folder,
+([The Socket](../the-socket.md#the-socket)). The address is the
+presence's own word and proves nothing. It says no folder,
 program or title a start names, nor the name it was asked under,
-which is its asker's own word. Its live field is `ended`, which a
-record gains once and never loses. A record with no `ended` says
+which is its asker's own word. Its live fields are `ended` and
+`first_session`, each of which a record gains once and never
+loses. A record with no `first_session` says only that the book
+kept none: a session may have named the hold all the same, as one
+does that names a hold whose start kept a session before, or one
+the node holds no address of. A record with no `ended` says
 only that the book keeps none: the hold may stand, a session may
 have named it, whose own end then tells of it, or its end may be
 one the book is told nothing of, as that paragraph says of a start
 relayed to another machine's node. The kind is told as the book
-keeps a start that began a hold, as it keeps how a hold ended, and
-as it lets the newest start of a hold go. It lists what the book
+keeps a start that began a hold, as it keeps the first session
+that named a hold, as it keeps how a hold ended, and as it lets the
+newest start of a hold go. It lists what the book
 holds: the newest 2,048 starts and, beside them, the newest start
 of each hold that lives, 40,960 at the most. A reader that began a
-hold watches its key, `when` its `ended` moves, and is sent
-nothing of the rest.
+hold watches its key, `when` its `first_session` or its `ended`
+moves, and is sent nothing of the rest.
 
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id
@@ -1674,8 +1684,9 @@ that session asked the start here, and it is refused in the same
 lines. One the record shows on another machine is asked of that
 machine saying which session asks, and that it runs looser than
 strictly fenced where this node judged it so (A Link). That
-machine's node judges it: said looser over a link its key proved,
-it is read a session that node keeps on a quest of its realm
+machine's node judges it: said looser over a link that proved
+its machine, by a key or by that node's own dial (A Link, frame
+33), it is read a session that node keeps on a quest of its realm
 whose documents it sends, and else what the book there says it
 started (`EntriesAs`, below). What that node
 refuses with is said after

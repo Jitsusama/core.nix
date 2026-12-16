@@ -8,13 +8,16 @@
   lock another holds are each a wait kept once in the record, as is each of those it can't read;
   a lock whose holder is gone or that is older than a build may run is taken, and one another
   took during the build is left; someone at the Mac holds the ask and not the build, and what
-  passed is asked for at a later look whatever the green then is, but not while the green is
-  behind it; an ask refused or unanswered is asked again at each look, and given up, kept and
-  told once that has gone on for a pace, so the green after it is built; one that fails, or whose
-  daemon stops answering after a switch began, is asked once more, then kept and told; a file
+  passed is asked for at a later look whatever the green then is, and given up for good and
+  told where the green is behind it; an ask refused or unanswered is asked again at each look,
+  and given up, kept and told with the why update-to-main gave once its refusals have counted
+  a pace, the time from one to the next for a sixth of it at the most, so the green after it
+  is built; one that fails, or whose daemon stops answering after a switch began, is asked
+  once more, then kept and told, with whether its switch began; a file
   named held holds every look and the ask of one it is laid under, as one line of the record;
-  the build's cache is made anew once it is as old as words are kept; a remote naming no commit,
-  wrong words, a record it can't write or a link among what it keeps build nothing; and, over git
+  the build's cache is made anew once it is as old as words are kept, by a time kept beside
+  it that a removal stopped part-way leaves; a remote naming no commit, wrong words, a record it can't write or a link among what it keeps build nothing; and, over git
   itself, a green on a side branch is neither built nor read, a main that moved is read again
-  with no tree, and a green behind what it asked for isn't built
+  with no tree, a green behind what it asked for isn't built, and a pass is given up or asked
+  for by whether the green holds it
 ''
