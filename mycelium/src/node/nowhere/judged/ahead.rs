@@ -32,7 +32,7 @@ use crate::made::Standing;
 use crate::mesh;
 use crate::node::{Shared, runs_in};
 use crate::store::{Presence, Store};
-use crate::wire::{Draft, Reply, Response};
+use crate::wire::{Draft, Reply, Response, Saying};
 
 /// Why a line goes no further than the machine it was said on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,21 +54,23 @@ impl NoFurther {
     }
 
     /// What a client is told of a line as `from` that `machine`
-    /// keeps none of, since it names no session there.
+    /// keeps none of, since it names no session there: the longer
+    /// of the two says less, so neither passes what a refusal may
+    /// hold under the longest names.
     fn refusal(self, machine: &str, from: &str) -> String {
-        let (why, way) = match self {
+        let (why, lacks) = match self {
             Self::HeldElsewhere => (
                 "only a session on another machine answers to that name",
-                "say it where that session is",
+                "session here, so it would reach nobody",
             ),
             Self::HeldNowhere => (
                 "no session holds that name, which a worker's line needs to be taken elsewhere",
-                "say it from a session",
+                "session here",
             ),
         };
         format!(
             "{machine} carries no line as {from} past itself: {why}, and the line names no \
-             session here, so it would reach nobody; {way}"
+             {lacks}; say it with --program NAME"
         )
     }
 }
@@ -89,14 +91,19 @@ fn hears(presence: &Presence, group: &Group) -> bool {
 }
 
 impl<S: Store> Shared<S> {
-    /// Sends a client's `draft` on the mesh; the store's change
+    /// Sends what a client `said` on the mesh; the store's change
     /// brings it back to every watch, as any session's message
     /// comes. One that would go no further than this machine
     /// ([`Self::held_to`]) is refused, with nothing kept, where no
     /// session standing here hears it, and else kept saying why
-    /// under [`mesh::NO_FURTHER`]. What the node says under its own
-    /// name goes by [`Self::say`] instead.
-    pub(in crate::node) fn sent(&self, draft: &Draft) -> Reply {
+    /// under [`mesh::NO_FURTHER`]. A program's line is the node's
+    /// to say ([`Self::said_by_a_program`]), and what the node says
+    /// of itself goes by [`Self::say`] instead.
+    pub(in crate::node) fn sent(&self, said: &Saying) -> Reply {
+        if let Some(label) = &said.program {
+            return self.said_by_a_program(&said.draft, label);
+        }
+        let draft = &said.draft;
         let (id, mut body) = self.drafted(draft)?;
         if let Some((why, heard)) = self.held_to(draft) {
             if !heard {
@@ -150,7 +157,7 @@ impl<S: Store> Shared<S> {
 
     /// Whether the process that asks runs in a hold kept here, as
     /// the kernel tells its forebears, or the kernel named none.
-    fn asker_is_held(&self) -> bool {
+    pub(in crate::node) fn asker_is_held(&self) -> bool {
         let Some(asker) = self.client else {
             return true;
         };

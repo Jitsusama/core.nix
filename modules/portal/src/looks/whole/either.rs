@@ -72,7 +72,7 @@ mod tests {
             words: words.to_owned(),
         };
         let short = || Short {
-            why: "it isn't in the quest's folder here yet".to_owned(),
+            why: "it isn't in the hypha's folder here yet".to_owned(),
             ended: Some(66),
         };
         // A copy that was made is what opens, and nothing is written.

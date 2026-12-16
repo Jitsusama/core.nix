@@ -1,1 +1,1 @@
-{ "harness/AGENTS.md" = 18; }
+{ "harness/AGENTS.md" = 17; }
