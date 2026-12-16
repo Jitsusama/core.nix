@@ -426,3 +426,123 @@ describe("a shedding's pieces", () => {
 		});
 	});
 });
+
+describe("what a shedding leaves right at its edges", () => {
+	it("leaves a row whose time reads as no day, sheds past it, and lets such a row be written after", async () => {
+		await store.recordCalls([
+			callAged("undated", 70, { timestamp: "" }),
+			callAged("old", 70),
+		]);
+		await store.recordTurns([
+			turnAged("undated", 70, 1, { timestamp: "" }),
+			turnAged("old", 70, 2),
+		]);
+
+		const shed = await shedLedger(path, { now: NOON });
+
+		expect(shed.tables.map((t) => [t.table, t.shed, t.whole])).toEqual([
+			["tool_calls", 1, true],
+			["inner_calls", 0, true],
+			["dropped_calls", 0, true],
+			["turns", 1, true],
+		]);
+		expect((await store.queryCalls()).map((c) => c.digest)).toEqual([
+			"undated",
+		]);
+		expect((await turnRows()).map((r) => [r.rolled, r.cost_total])).toEqual([
+			[null, 1],
+			[1, 2],
+		]);
+		expect(
+			await store.recordTurns([
+				turnAged("undated-later", 0, 4, { timestamp: "" }),
+			]),
+		).toMatchObject({ inserted: 1 });
+	});
+
+	it("moves no mark where it took nothing, so an old turn it never held is still written", async () => {
+		await shedLedger(path, { now: NOON });
+
+		expect(await store.shedMarks()).toEqual({});
+		expect(
+			await store.recordTurns([turnAged("never-seen", 61, 9)]),
+		).toMatchObject({ inserted: 1 });
+	});
+
+	it("moves no mark where a piece could not be handed over", async () => {
+		await store.recordTurns([turnAged("old", 70)]);
+
+		await expect(
+			shedLedger(path, {
+				now: NOON,
+				capture: () => {
+					throw new Error("The disk is full.");
+				},
+			}),
+		).rejects.toThrow("The disk is full.");
+
+		expect(await store.shedMarks()).toEqual({});
+	});
+
+	it("keeps how many turns had no cost", async () => {
+		await store.recordTurns([
+			turnAged("free", 70, 0, { cost: null }),
+			turnAged("paid", 70, 1),
+		]);
+		const before = await store.total();
+
+		await shedLedger(path, { now: NOON });
+
+		expect(await store.total()).toEqual(before);
+		expect(before.unmetered).toBe(1);
+	});
+
+	it("reads a rolled day as the day its turns had on a clock twelve hours east", async () => {
+		const zone = process.env.TZ;
+		process.env.TZ = "NZST-12";
+		try {
+			await store.recordTurns([turnAged("a", 70, 1), turnAged("b", 3, 2)]);
+			const before = await store.costBy("day");
+
+			await shedLedger(path, { now: NOON });
+
+			expect(await store.costBy("day")).toEqual(before);
+			expect(before.map((slice) => slice.key)).toEqual([
+				"2026-12-14",
+				"2026-10-08",
+			]);
+		} finally {
+			if (zone === undefined) delete process.env.TZ;
+			else process.env.TZ = zone;
+		}
+	});
+
+	it("reads no rolled row as the turn after a compaction it kept", async () => {
+		const at = (hour: string) => `2026-10-17T${hour}:00:00.000Z`;
+		await store.recordTurns([
+			turnAged("early", 0, 1, { timestamp: at("04") }),
+			turnAged("earlier", 0, 1, { timestamp: at("05") }),
+			turnAged("squeezed", 0, 1, {
+				timestamp: at("07"),
+				kind: "compaction",
+				droppedBefore: 1000,
+			}),
+			turnAged("after", 0, 1, { timestamp: at("13") }),
+		]);
+		const moments = () =>
+			readRows(path, "SELECT digest, next_at FROM compaction_moments");
+		const before = {
+			moments: await moments(),
+			payback: await store.paybackReplay(),
+		};
+
+		// Six hours before noon: the two early turns are old, the rest kept.
+		await shedLedger(path, { now: NOON - 6 * 3_600_000 });
+
+		expect({
+			moments: await moments(),
+			payback: await store.paybackReplay(),
+		}).toEqual(before);
+		expect(before.moments).toEqual([{ digest: "squeezed", next_at: at("13") }]);
+	});
+});

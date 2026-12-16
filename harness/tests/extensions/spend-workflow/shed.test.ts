@@ -153,7 +153,7 @@ describe("the ledger's shedding, settled", () => {
 
 	it("goes by itself once a first run's record stands", async () => {
 		await aged();
-		writeFileSync(join(dir, SHED_NAME), "{}\n");
+		writeFileSync(join(dir, SHED_NAME), '{"tables":[]}\n');
 
 		const settled = await run();
 
@@ -188,6 +188,56 @@ describe("the ledger's shedding, settled", () => {
 		});
 		expect(record().refused).toBe((settled as { why: string }).why);
 		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+	});
+
+	it("keeps its gate shut after a run by hand that was refused", async () => {
+		await aged();
+		await run({ byHand: true, room: () => 10 });
+
+		expect(await run()).toEqual({ kind: "none" });
+		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+	});
+
+	it("says a run that failed in its record, and opens no gate by it", async () => {
+		await aged();
+		// A file where the captures' folder goes: no piece can be handed over.
+		writeFileSync(join(dir, CAPTURES_FOLDER), "in the way");
+
+		await expect(run({ byHand: true })).rejects.toThrow();
+
+		expect(record().failed).toEqual({
+			at: new Date(NOON).toISOString(),
+			why: expect.any(String),
+		});
+		expect(await run()).toEqual({ kind: "none" });
+		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+	});
+
+	it("keeps an earlier run's record beside a later failure", async () => {
+		await aged();
+		await run({ byHand: true });
+		const first = record();
+		const store = await openTurnStore(join(dir, "ledger.db"));
+		await store.recordCalls([callAged("old-by-then", 15)]);
+		await store.close();
+		const later = NOON + 20 * DAY_MS;
+
+		await expect(
+			run({
+				now: () => later,
+				pause: () => {
+					throw new Error("The stops could not be read.");
+				},
+			}),
+		).rejects.toThrow("The stops could not be read.");
+
+		expect(record()).toEqual({
+			...first,
+			failed: {
+				at: new Date(later).toISOString(),
+				why: "The stops could not be read.",
+			},
+		});
 	});
 
 	it("leaves the ledger to a pass that holds the lease", async () => {
