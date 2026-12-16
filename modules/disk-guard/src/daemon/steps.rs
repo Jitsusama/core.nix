@@ -7,10 +7,12 @@ use super::relist::Relist;
 use super::spacing::survey_spacing;
 use super::{Explained, Guard, Places, Rest, Senses, held_off, predicates};
 use crate::anchor::Dir;
-use crate::band::{Band, Thresholds};
+use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, spare};
+use crate::decide::{
+    Decision, Situation, calm, charged, decide, overloaded, powered, roomy, spare,
+};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -290,17 +292,20 @@ impl Guard {
         // healthy is still answered, since its bands don't ask for a spare
         // moment.
         let overload = overloaded(senses.pressure);
-        let spare_moment =
-            spare(senses.power, senses.saver, &self.memory.awake, tick.wall) && !overload;
+        let (power, saver) = (senses.power, senses.saver);
+        let spare_moment = spare(power, saver, &self.memory.awake, tick.wall) && !overload;
+        // A disk its bands let past 70% used isn't left to a day off the
+        // charger, nor what an owner that ended left.
+        let charged_moment = charged(power, saver, &self.memory.awake, tick.wall) && !overload;
         let (mut due, mut forgot) = (Vec::new(), false);
-        let (heard, measure) = (self.system_heard, self.stepping());
-        let spaced = self.surveys_spaced(tick.wall);
+        let (heard, spaced) = (self.system_heard, self.surveys_spaced(tick.wall));
         let store = self.store().map(|(_, store)| store);
-        for (&device, watched) in &mut self.watched {
-            let Some(space) = watched.measured(tick, measure(&watched.path)) else {
+        let (measured, pressing) = self.measured(tick);
+        let spare = spare_moment || (charged_moment && pressing);
+        for (device, space, thresholds) in measured {
+            let Some(watched) = self.watched.get_mut(&device) else {
                 continue;
             };
-            let thresholds = Thresholds::new(&self.config.bands, space.total);
             watched.band = thresholds.band(&space, watched.spend_left());
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
@@ -314,7 +319,7 @@ impl Guard {
                 pass_seconds: self.memory.pass_seconds.unwrap_or(FIRST_PASS_SECONDS),
                 upkept: self.memory.upkept,
                 now: tick.wall,
-                spare: spare_moment,
+                spare,
             });
             // The spell a cut reach belonged to is over, and what it judged
             // kept may be free to clear when the disk fills again; not while
@@ -373,8 +378,11 @@ impl Guard {
         self.collects(tick);
         let asked = self.clear_asked(tick)?;
         let produced = self.produce(tick)?;
-        // First, so it runs whatever else passed.
-        let passed = self.clear_ended(tick, spare_moment)? || asked || produced || !due.is_empty();
+        // First, so it runs whatever else passed. On a battery over half
+        // too: its pass walks the ended tree alone and takes what is
+        // spent, where upkeep walks every source for what is due.
+        let ended = self.clear_ended(tick, spare_moment || charged_moment)?;
+        let passed = ended || asked || produced || !due.is_empty();
         if passed {
             // So a pass's heartbeat starts from what the disks are now. A
             // disk too full to hold the status is the one the pass is for,
@@ -562,6 +570,27 @@ impl Guard {
 
 /// The home a user's guard runs for, or none for the system's guard.
 impl Guard {
+    /// Every watched disk this step could measure, with its bands, and
+    /// whether upkeep can't wait for the charger on any of them. One
+    /// disk that can't wait brings upkeep to every disk, as the charger
+    /// does: when upkeep last ran is kept once for the guard, and its
+    /// survey walks every source. Upkept alone, it would put the
+    /// others' off six hours past the charger's coming.
+    fn measured(&mut self, tick: &Tick) -> (Vec<(u64, Space, Thresholds)>, bool) {
+        let measure = self.stepping();
+        let mut measured = Vec::new();
+        for (&device, watched) in &mut self.watched {
+            if let Some(space) = watched.measured(tick, measure(&watched.path)) {
+                let thresholds = Thresholds::new(&self.config.bands, space.total);
+                measured.push((device, space, thresholds));
+            }
+        }
+        let pressing = measured
+            .iter()
+            .any(|(_, space, thresholds)| thresholds.upkeep_cant_wait(space));
+        (measured, pressing)
+    }
+
     /// Whether a survey's spacing since the last has passed at `wall`.
     fn surveys_spaced(&self, wall: f64) -> bool {
         // As `space_surveys` reads it: a survey dated ahead of a clock set

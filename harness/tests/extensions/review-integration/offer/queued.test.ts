@@ -148,10 +148,43 @@ describe("a change sent to a queue", () => {
 					noticeKind: "none",
 					commit: "9c0ffee1",
 					onto: "main",
+					// Told when the queue lands it, which is when there is a
+					// commit to undo; how the queue made it isn't read.
+					undo: "revert 9c0ffee1 on main, with -m 1 where it is a merge commit",
 				}),
 			},
 		]);
 		expect(queuedHere()).toEqual([]);
+	});
+
+	it("says the merge's own words of what undoes it, where it gave some", async () => {
+		const told = bus();
+		noteQueued(
+			change("7"),
+			{ person: "Nothing to try.", undo: "put the setting back" },
+			NOW,
+		);
+
+		await settleQueued(
+			reading({
+				"7": {
+					state: "merged",
+					title: "Turn a Setting On",
+					url: "https://delta.example/quay/world/pull/7",
+					mergeCommit: "9c0ffee1",
+					base: "main",
+				},
+			}),
+			told,
+			NOW,
+		);
+
+		expect(told.said).toEqual([
+			{
+				event: SESSION_LANDED,
+				data: expect.objectContaining({ undo: "put the setting back" }),
+			},
+		]);
 	});
 
 	it("says the areas its files are in once it merges", async () => {
