@@ -8838,7 +8838,13 @@ whose session is done with it, is no start that waits. And no
 session of that id was ever present here, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
-ended has its later work here. Anything else fails saying which,
+ended has its later work here. Nor did this node carry the session
+on from here, by its record of carries: since the arrival's start
+in `held` was asked, as its book of starts keeps that, and else
+within a day. A session that leaves for a carry is let go as its
+hold ends and is kept among those that left only once that carry
+is done, so between the two that record alone says it ran here.
+Anything else fails saying which,
 `MACHINE can't say that arrival began no session: WHY`, and is no
 yes; a node that can't read what it keeps says no. Of a hold that
 is the arrival's or names the session, WHY is `the hold ID here,
