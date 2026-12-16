@@ -537,10 +537,18 @@ A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head
 main has moved past goes back to its writer only where git can't
 join the two. The main is one of origin's main's first parents that
-doesn't hold the head; the run ends 96 at any other. Git joins the
-two in the run's clone with no config of the account's, no
-attributes and no replaced object, by the words the script's opening
-gives, so it makes the same tree of them anywhere. Where the two
+doesn't hold the head; the run ends 96 at any other. It ends 96 too
+where the head holds a main past the one named, and where origin's
+main has moved a path its gate judges by since the main named, by
+main's own `scripts/judged-by-main.txt`, so whoever lays the run
+picks no older judge than main's. For a join alone, a head no branch
+holds any more is asked of origin by its id, and the result says it
+came so. Git joins the two in the run's clone, made from no
+template, with no `GIT_` variable of whoever started the run, no
+config of the account's, no attributes and no replaced object, by
+the words the script's opening gives, so a git that merges as this
+one does makes the same tree of them; the result names the git, and
+one under 2.42 ends the run 96. Where the two
 conflict the run ends 94, which no other end is, with no gate run
 and nothing installed, and `out/conflict.txt` names the first 200
 paths that conflict, a line each, then `more N` for the rest.
@@ -557,7 +565,10 @@ lines: `main MAIN`, `head HEAD`, `tree TREE`, each id whole. From
 those a repository's gate makes the tree and the commit again and
 reads the pass as that commit's; whether it lets the head merge on
 it is that gate's to say. No other end leaves a `join.txt`,
-whatever the head's own code wrote under that name. A join is asked
+whatever the head's own code wrote under that name, a refusal to
+start among them. A join that doesn't install ends 95 as any run
+does, and says that what was installed is git's join, since a
+lockfile joined of two sides is its writer's to mend. A join is asked
 only of a package in a folder, since only there is a pass left for
 its word to lie beside.
 

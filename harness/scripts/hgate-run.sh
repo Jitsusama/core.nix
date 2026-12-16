@@ -54,7 +54,15 @@
 # landings on paths they shared, each made again on main by its
 # writer for a join git makes with no conflict. The main is one of
 # origin's main's first parents that doesn't hold the head, or the
-# run ends 96. The tree is the first thing git says to
+# run ends 96. It ends 96 too where the head holds a main past the
+# one named, whose gate would judge main's own landings as the
+# head's, and where origin's main has since moved a path its gate
+# judges by (its scripts/judged-by-main.txt, which it must keep), so
+# whoever lays a run picks no older judge than main's own. The head
+# is asked of origin by its id where no branch the clone brought
+# holds it, as after a push that made its branch again, which the
+# result says: whoever names a head answers for it being a writer's.
+# No other run asks so. The tree is the first thing git says to
 #
 #   env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
 #     GIT_NO_REPLACE_OBJECTS=1 GIT_ATTR_NOSYSTEM=1 \
@@ -63,13 +71,17 @@
 #     merge-tree --write-tree MAIN HEAD
 #
 # in the run's clone (`bare`, below, which is asked for the paths of
-# a conflict besides): no config of the account's, no attributes and
-# no replaced object shape it, so git makes the same tree of the two
-# anywhere. Where the two conflict the run ends 94, a number no other
-# end has, having run no gate: out/conflict.txt names the first 200
-# paths, a line each, then `more N` for the rest. Otherwise the run
-# makes a commit of that tree in its clone, on no branch of the
-# writer's and pushed nowhere, since a gate judges a commit:
+# a conflict besides), with no GIT_ variable of whoever started the
+# run: no config of the account's, no attributes and no replaced
+# object shape it, and the clone is made from no template, so a git
+# that merges as this one does makes the same tree of the two. The
+# result names the git, and one under 2.42, which can't keep
+# attributes out, ends the run 96. Where the two conflict the run
+# ends 94, a number no other end has, having run no gate:
+# out/conflict.txt names the first 200 paths, a line each, then
+# `more N` for the rest. Otherwise the run makes a commit of that
+# tree in its clone, on no branch of the writer's and pushed
+# nowhere, since a gate judges a commit:
 #
 #   git commit-tree --no-gpg-sign TREE -p MAIN -p HEAD \
 #     -m "what git makes of main and the head"
@@ -167,7 +179,8 @@
 # owed, so the run doesn't stand for the whole gate; 95 where the
 # dependencies didn't install; 96 where the commit or main's gate
 # couldn't be had; 97 where main's gate was written to while it ran;
-# 99 where it couldn't start, with no earlier run's result left. A
+# 99 where it couldn't start, with no earlier run's result or
+# join.txt left. A
 # run that names a folder for a pass, as one of a head in a folder
 # does, also ends 1 where every check passed and origin's main moved
 # the package while the gates ran and gate_passed in gate-objects.sh
@@ -203,9 +216,10 @@ if [[ -e $here/merge-gate.sh ]]; then
   exit 99
 fi
 # Ends 99 saying `$*`, with no earlier run's result left to be read as
-# this one's.
+# this one's, nor its join.txt.
 refused() {
   rm -f "$here/out/result.txt"
+  rm -rf "$here/out/join.txt"
   echo "hgate-run: $*" >&2
   exit 99
 }
@@ -255,6 +269,22 @@ clock() { date -u +%FT%TZ; }
 # What the logs hold is the head's to print, so each read is bounded,
 # and no return or escape of its own reaches whoever reads the result.
 plain() { tr -d '\000-\010\013-\037\177'; }
+# Git as the gates ask it (`clean` in gate-objects.sh): no GIT_
+# variable of whoever started the run, no config of the account's, no
+# attributes of the head's and no replaced object shape what is read
+# or made, so the tree is the one the repository's gate makes of the
+# same two. Who makes a commit and when are fixed here, after the
+# variables are taken out, so a join's commit has one id.
+clean=(env)
+for name in "${!GIT_@}"; do clean+=(-u "$name"); done
+bare() {
+  "${clean[@]}" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
+    GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
+    GIT_AUTHOR_NAME=hgate-run GIT_AUTHOR_EMAIL=hgate-run@localhost \
+    GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_NAME=hgate-run \
+    GIT_COMMITTER_EMAIL=hgate-run@localhost GIT_COMMITTER_DATE='@0 +0000' \
+    git -c core.attributesFile=/dev/null "$@"
+}
 # Ends the run as `$1`, said last, with nothing of the clone left.
 ended() {
   cd "$here" && rm -rf work before.git gate
@@ -272,10 +302,17 @@ say "began $(clock) host $(hostname 2> /dev/null) cores $(nproc 2> /dev/null)"
 for tool in git node pnpm mycelium nix-store; do
   say "tool $tool $(command -v "$tool" || echo MISSING)"
 done
+# Which git, since what it makes of two commits is its own to say.
+version=$(git --version 2> /dev/null) || version=
+version=${version%%$'\n'*}
+version=${version//[[:cntrl:]]/}
+say "tool git is ${version:0:60}"
 
 # The clone, whole, at exactly the head. No tag is brought: one named
 # origin/main would answer for main where main is asked by that name.
-git clone --quiet --no-checkout --no-tags -- "$ORIGIN" work > out/clone.log 2>&1
+# It is made from no template, so no attributes or config the account
+# lays in every clone shape what git makes here.
+git clone --quiet --no-checkout --no-tags --template= -- "$ORIGIN" work > out/clone.log 2>&1
 rc=$?
 say "part clone rc=$rc"
 [[ $rc == 0 ]] || {
@@ -284,14 +321,20 @@ say "part clone rc=$rc"
 }
 cd work || ended 96
 git fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >> ../out/clone.log 2>&1
-# A head its branch has moved past is in no branch the clone brought,
-# so origin is asked for it by its id.
-git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null ||
-  git fetch --quiet --no-tags origin "$HEAD_SHA" >> ../out/clone.log 2>&1
+# A head its branch has moved past is in no branch the clone brought.
+# A join is of a head by its id, whatever its branch has done since,
+# so for one origin is asked for it by that. What origin gives by an
+# id may be on no branch of its own, so the result says it came so.
+# Any other run is of a head a branch holds, and ends 96 below.
+by_id=
+if [[ -n $MAIN_SHA ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
+  git fetch --quiet --no-tags origin "$HEAD_SHA" >> ../out/clone.log 2>&1 && by_id=1
+fi
 tip=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH")
 main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
 say "branch-tip ${tip:-unread} main ${main:-unread}"
 [[ $tip == "$HEAD_SHA" ]] || say "note: the branch isn't at the head asked, which is judged all the same"
+[[ -z $by_id ]] || say "note: no branch the clone brought holds the head, which origin gave by its id: whoever named it answers for it being one a writer pushed"
 git checkout -q -B gate-run "$HEAD_SHA" >> ../out/clone.log 2>&1 || {
   say "stopped: the head isn't in the clone"
   ended 96
@@ -370,6 +413,48 @@ if [[ -n $MAIN_SHA ]]; then
     say "stopped: the main named, $MAIN_SHA, holds the head already, so there is nothing to join"
     ended 96
   }
+  # A main behind where the head left main: its gate would judge
+  # every landing since as the head's own. The first main past the
+  # one named says it, since a head that holds a later one holds it.
+  past=$(git rev-list --first-parent --reverse "$MAIN_SHA..refs/remotes/origin/main" 2>> ../out/clone.log) || past=
+  past=${past%%$'\n'*}
+  [[ -z $past ]] || ! git merge-base --is-ancestor "$past" "$HEAD_SHA" 2>> ../out/clone.log || {
+    say "stopped: the head holds $past, a main past the one named, $MAIN_SHA, whose gate would judge main's own landings since as the head's: the join is with a main the head isn't on yet, as origin's main is"
+    ended 96
+  }
+  # The gate that judges a join is the main named's, so that main is
+  # held to judge as origin's main does: between the two main moved
+  # nothing its own list of what its gate judges by names, nor the
+  # list, each line asked of git as the gates ask it (judges_unmoved
+  # in gate-objects.sh). Whoever lays a run then picks no older judge.
+  # A merged run's rules are origin's main's own.
+  if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
+    list=$PACKAGE/scripts/judged-by-main.txt
+    named=()
+    if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then
+      while IFS= read -r line; do
+        line=${line#"${line%%[![:space:]]*}"}
+        line=${line%"${line##*[![:space:]]}"}
+        [[ -z $line || $line == \#* ]] || named+=(":(top,glob)$line")
+      done <<< "$text"
+    fi
+    [[ ${#named[@]} -gt 0 ]] || {
+      say "stopped: origin's main $main keeps no list of what its gate judges by, $list, or one that names no path, so nothing says the main named, $MAIN_SHA, judges as main does: the join is laid with origin's main itself"
+      ended 96
+    }
+    bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$list" "${named[@]}" \
+      > "$T/judges" 2>> ../out/clone.log || {
+      say "stopped: what origin's main $main moved of its judges since the main named, $MAIN_SHA, couldn't be read, out/clone.log may say why: the join is laid with origin's main itself"
+      ended 96
+    }
+    mapfile -d '' -t moved < "$T/judges"
+    if [[ ${#moved[@]} -gt 0 ]]; then
+      such=${moved[0]//[$'\n\t']/ }
+      such=${such//[[:cntrl:]]/}
+      say "stopped: since the main named, $MAIN_SHA, origin's main $main moved ${#moved[@]} path(s) its gate judges by, such as ${such:0:160} ($list names them), so the main named judges as main no longer does: the join is laid again with origin's main"
+      ended 96
+    fi
+  fi
   [[ -n $MERGED ]] || before=$MAIN_SHA
 fi
 
@@ -411,15 +496,10 @@ fi
 # of main and either.
 stands=$HEAD_SHA
 standing="the head"
-# Git as the gates ask it (gate-objects.sh): no config of the
-# account's, no attributes of the head's and no replaced object
-# shape what is read or made, so the tree is the one the
-# repository's gate makes of the same two.
-bare() {
-  env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
-    GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
-    git -c core.attributesFile=/dev/null "$@"
-}
+# What a merged run that weighed nothing says to ask in its place: of
+# a head, and of a join.
+own_run="the head's own run, told no MERGED,"
+again="the head is made again on main and run whole"
 
 # The join of the main named and the head, checked out in the head's
 # place, for a run told MAIN_SHA: a merged run then weighs what git
@@ -430,6 +510,14 @@ bare() {
 JOIN_PATHS_NAMED=200
 join_tree=
 if [[ -n $MAIN_SHA ]]; then
+  # GIT_ATTR_SOURCE came in git 2.42, and an older git ignores it
+  # unsaid, as merge-gate.sh says of its own: the head's attributes
+  # would then shape the join.
+  if [[ ! $version =~ ^git\ version\ ([0-9]+)\.([0-9]+) ]] ||
+    ((BASH_REMATCH[1] < 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] < 42))); then
+    say "stopped: this machine's git, '${version:0:60}', can't keep attributes out of what it joins, which needs git 2.42: that is the machine's and no fault of the head, so the run is laid where git is newer"
+    ended 96
+  fi
   bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
     > "$T/join" 2>> ../out/clone.log
   rc=$?
@@ -437,11 +525,15 @@ if [[ -n $MAIN_SHA ]]; then
   join_tree=${joining[0]-}
   if [[ $rc == 1 ]]; then
     # A path is said once however many of its stages conflict, on one
-    # line whatever its name holds, with no control character.
+    # line whatever its name holds, with no control character, and
+    # by no process of its own: the head sets how many there are.
     paths=()
+    prior=
     for path in "${joining[@]:1}"; do
-      path=$(plain <<< "${path//[$'\n\t']/ }")
-      [[ ${#paths[@]} -gt 0 && ${paths[-1]} == "$path" ]] || paths+=("$path")
+      [[ ${#paths[@]} == 0 || $path != "$prior" ]] || continue
+      prior=$path
+      path=${path//[$'\n\t']/ }
+      paths+=("${path//[[:cntrl:]]/}")
     done
     {
       printf '%s\n' "${paths[@]:0:JOIN_PATHS_NAMED}"
@@ -458,10 +550,7 @@ if [[ -n $MAIN_SHA ]]; then
   # The commit a gate judges, the same wherever it is made of the
   # same tree and parents: who made it and when are fixed, and nothing
   # signs it. It is the run's own, on no branch but the clone's.
-  stands=$(GIT_AUTHOR_NAME=hgate-run GIT_AUTHOR_EMAIL=hgate-run@localhost \
-    GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_NAME=hgate-run \
-    GIT_COMMITTER_EMAIL=hgate-run@localhost GIT_COMMITTER_DATE='@0 +0000' \
-    bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
+  stands=$(bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
     -m "what git makes of main and the head" 2>> ../out/clone.log) || stands=none
   git checkout -q -B gate-run "$stands" >> ../out/clone.log 2>&1 || {
     say "stopped: the tree git makes of the two, $join_tree, couldn't be checked out, out/clone.log says why"
@@ -472,6 +561,8 @@ if [[ -n $MAIN_SHA ]]; then
     ended 96
   }
   standing="what git made of the main named and the head"
+  own_run="the join's own run, told this MAIN_SHA and no MERGED,"
+  again="the head is joined with origin's main as it now is and run whole, by a run told that main as MAIN_SHA, or made again on it"
   say "join: what git makes of main $MAIN_SHA and the head $HEAD_SHA is the tree $join_tree, which stands as the commit $stands"
 fi
 
@@ -489,7 +580,7 @@ fi
 weighed=$stands
 if [[ -n $MERGED ]]; then
   ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
-    say "stopped: main's ${from} holds no scripts/merged-rules.sh among its gate's scripts, so it has no rules to run over a merged tree: the head is made again on main and run whole"
+    say "stopped: main's ${from} holds no scripts/merged-rules.sh among its gate's scripts, so it has no rules to run over a merged tree: $again"
     ended 96
   }
   parted=$(bare merge-base "$main" HEAD 2>> ../out/clone.log) || {
@@ -499,7 +590,7 @@ if [[ -n $MERGED ]]; then
   was=$(package_tree "$parted") || was=
   theirs=$(package_tree "$main") || theirs=
   [[ $theirs != "$was" ]] || {
-    say "stopped: origin's main $main holds the package as the head left it, so nothing was made of two: the head's own run, told no MERGED, is the one to ask"
+    say "stopped: origin's main $main holds the package as the head left it, so nothing was made of two: $own_run is the one to ask"
     ended 96
   }
   # Every path of the package that differs between `$1` and `$2`, into
@@ -523,7 +614,7 @@ if [[ -n $MERGED ]]; then
   }
   { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
   [[ $shared == 0 ]] || {
-    say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as ${such:0:160}, and the rules alone don't speak for a file two changes made: the head is made again on main and run whole"
+    say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as ${such:0:160}, and the rules alone don't speak for a file two changes made: $again"
     ended 96
   }
   made=$(bare merge-tree --write-tree "$main" HEAD 2>> ../out/clone.log)
@@ -531,7 +622,7 @@ if [[ -n $MERGED ]]; then
   [[ $rc == 0 ]] || {
     echo "$made" >> ../out/clone.log
     if [[ $rc == 1 ]]; then
-      say "stopped: git makes no one tree of origin's main $main and the head (merge-tree ended $rc, and out/clone.log holds what it said), so there is nothing to weigh: the head is made again on main and run whole"
+      say "stopped: git makes no one tree of origin's main $main and the head (merge-tree ended $rc, and out/clone.log holds what it said), so there is nothing to weigh: $again"
     else
       say "stopped: git couldn't make a tree of origin's main $main and the head (merge-tree ended $rc, and out/clone.log holds what it said): that is this machine's git or disk and no fault of the head, so the run is laid again as it is"
     fi
@@ -540,7 +631,7 @@ if [[ -n $MERGED ]]; then
   made=${made%%$'\n'*}
   { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
   [[ $shared == 0 ]] || {
-    say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole"
+    say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: $again"
     ended 96
   }
   # A commit of the run's own, signed by nobody and pushed nowhere:
@@ -578,7 +669,11 @@ else
   rc=$?
   say "part install rc=$rc"
   [[ $rc == 0 ]] || {
-    say "stopped: the install failed, out/install.log's end says why. It loads no pnpmfile and takes no pnpm but this machine's, so a head that needs a pnpmfile or pins another pnpm can't install here"
+    # A lockfile git joined of two sides is one neither wrote, and
+    # only the head's writer mends it.
+    joined_of=
+    [[ -z $MAIN_SHA ]] || joined_of=". What was installed is what git made of the main named and the head: where the head's own run installs, a lockfile joined of the two is the likely cause, and the head is made again on main"
+    say "stopped: the install failed, out/install.log's end says why. It loads no pnpmfile and takes no pnpm but this machine's, so a head that needs a pnpmfile or pins another pnpm can't install here$joined_of"
     ended 95
   }
 fi

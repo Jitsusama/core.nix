@@ -11,7 +11,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,6 +27,7 @@ import {
 	CHECK,
 	endedAs,
 	gateOf,
+	JUDGED,
 	type Kept,
 	kept,
 	keptGone,
@@ -35,6 +36,7 @@ import {
 	ran,
 	read,
 	SLOW,
+	told,
 } from "./support/hgate-run.ts";
 
 afterEach(keptGone);
@@ -42,13 +44,25 @@ afterEach(keptGone);
 const run = promisify(execFile);
 const PACKAGE = "pkg";
 const IN = { HGATE_PACKAGE: PACKAGE };
+/** Main's list of what its gate judges by, and the one path it names. */
+const JUDGES = `${PACKAGE}/scripts/judged-by-main.txt`;
+const JUDGE = `${PACKAGE}/scripts/gate-objects.sh`;
+/** A file of the package both a head and a main write, lines apart. */
+const LIST = `${PACKAGE}/list.txt`;
+const HEADS = { [LIST]: "the head's\ntwo\nthree\nfour\nfive\n" };
+const MAINS = { [LIST]: "one\ntwo\nthree\nfour\nmain's\n" };
+const BOTH = "the head's\ntwo\nthree\nfour\nmain's\n";
+/** What a head's own code does at the install to leave a join.txt. */
+const FORGES = "echo forged > ../../out/join.txt";
 
 /** A kept machine whose main holds the package, and its gate, in a folder. */
 const holding = (more: Record<string, string> = {}) =>
 	kept({
 		[`${PACKAGE}/scripts/lent-check.sh`]: CHECK,
-		[`${PACKAGE}/scripts/gate-objects.sh`]: `GATE_FOLDER=${PACKAGE}\n`,
+		[JUDGE]: `GATE_FOLDER=${PACKAGE}\n`,
+		[JUDGES]: `# What main's gate judges by.\n${JUDGE}\n`,
 		[`${PACKAGE}/package.json`]: "{}\n",
+		[LIST]: "one\ntwo\nthree\nfour\nfive\n",
 		host: "unowed\n",
 		...more,
 	});
@@ -146,8 +160,12 @@ const unjoined = (on: Kept, result: string): void => {
 
 describe("hgate-run.sh at what git makes of a main and a head", SLOW, () => {
 	it("makes the join, runs main's gate at it against the main named, and leaves join.txt's three lines beside the pass", async () => {
-		const on = await holding();
+		const on = await holding({
+			[`${PACKAGE}/scripts/judged-main.sh`]: JUDGED,
+		});
 		const { head, main, tree, joined } = await parted(on);
+		const inFolder = await git(on.checkout, "rev-parse", `${tree}:${PACKAGE}`);
+		const from = `file://${on.bare}`;
 
 		const { code, result, lines } = await joinedRun(on, head, main);
 
@@ -171,23 +189,29 @@ describe("hgate-run.sh at what git makes of a main and a head", SLOW, () => {
 		expect(result).toContain(
 			`join.txt: main ${main} head ${head} tree ${tree}\n`,
 		);
+		expect(result).toContain(`\ntree ${inFolder} main ${main} `);
+		expect(told(on)).toEqual([
+			`move in work from ${from}`,
+			`record ${inFolder} in work from ${from}`,
+			`move in work from ${from}`,
+		]);
+		expect(result).toMatch(/\ntool git is git version \d+\.\d+/);
 		expect(lines.at(-1)).toMatch(endedAs(0));
 	});
 
-	it("runs the gate at the tree git made, where what each brought lies, and not at the head", async () => {
+	it("runs the gate at the tree git made, where a file both wrote holds what each brought, and not at the head", async () => {
 		const on = await holding();
-		const { head, main, tree } = await parted(on);
+		const { head, main, tree } = await parted(on, HEADS, MAINS);
 		const at = join(on.bin, "installed-at");
 		const lay = join(on.bin, "lay");
 
-		const { result } = await joinedRun(on, head, main, {
-			FAKE_INSTALL_DOES: `git rev-parse 'HEAD^{tree}' > '${at}'; ls > '${lay}'`,
+		const { code, result } = await joinedRun(on, head, main, {
+			FAKE_INSTALL_DOES: `git rev-parse 'HEAD^{tree}' > '${at}'; cat list.txt > '${lay}'`,
 		});
 
+		expect(code).toBe(0);
 		expect(read(at)).toBe(`${tree}\n`);
-		expect(read(lay).split("\n")).toEqual(
-			expect.arrayContaining(["change.txt", "main.txt"]),
-		);
+		expect(read(lay)).toBe(BOTH);
 		expect(result).not.toContain(`main's gate judged ${head} `);
 	});
 
@@ -207,18 +231,21 @@ describe("hgate-run.sh at what git makes of a main and a head", SLOW, () => {
 		expect(result).not.toContain("a later main's gate judged");
 	});
 
-	it("takes the head by its id where its branch has moved past it", async () => {
+	it("takes the head by its id where its branch was made again, and says so, for a join alone", async () => {
 		const on = await holding();
 		const { head, main, tree } = await parted(on);
 		await git(on.checkout, "checkout", "-q", "work");
 		await git(on.checkout, "commit", "-q", "--amend", "-m", "made again");
 		await git(on.checkout, "push", "-q", "--force", "origin", "work");
 
+		const alone = await ran(on, head, IN);
 		const { code, result } = await joinedRun(on, head, main);
 
+		expect(alone.code).toBe(96);
+		expect(alone.result).toContain("stopped: the head isn't in the clone\n");
 		expect(code).toBe(0);
 		expect(result).toContain(
-			"note: the branch isn't at the head asked, which is judged all the same\n",
+			"note: no branch the clone brought holds the head, which origin gave by its id: whoever named it answers for it being one a writer pushed\n",
 		);
 		expect(left(on, "join.txt")).toBe(
 			`main ${main}\nhead ${head}\ntree ${tree}\n`,
@@ -253,7 +280,7 @@ describe("hgate-run.sh at what git makes of a main and a head", SLOW, () => {
 		});
 
 		const { code, result, lines } = await joinedRun(on, head, main, {
-			FAKE_INSTALL_DOES: "echo forged > ../../out/join.txt",
+			FAKE_INSTALL_DOES: FORGES,
 		});
 
 		expect(code).toBe(1);
@@ -269,11 +296,40 @@ describe("hgate-run.sh at what git makes of a main and a head", SLOW, () => {
 			nopass: "\n",
 		});
 
-		const { code, result } = await joinedRun(on, head, main);
+		const { code, result } = await joinedRun(on, head, main, {
+			FAKE_INSTALL_DOES: FORGES,
+		});
 
 		expect(code).toBe(0);
 		expect(result).toContain(
 			"join: no join.txt is left, since the gate left no pass that ends rc=0 for it to lie beside\n",
+		);
+		expect(left(on, "join.txt")).toBe("");
+	});
+
+	it("leaves no join.txt at a run told no main, though it passed and the head's own code left one", async () => {
+		const on = await holding();
+		const head = await pushed(on, { [`${PACKAGE}/change.txt`]: "a change\n" });
+
+		const { code } = await ran(on, head, { ...IN, FAKE_INSTALL_DOES: FORGES });
+
+		expect(code).toBe(0);
+		expect(left(on, "rc.txt")).toBe("rc=0\n");
+		expect(left(on, "join.txt")).toBe("");
+	});
+
+	it("ends 95 where the join doesn't install, saying what was installed, and leaves no join.txt", async () => {
+		const on = await holding();
+		const { head, main } = await parted(on);
+
+		const { code, result } = await joinedRun(on, head, main, {
+			FAKE_INSTALL: "1",
+			FAKE_INSTALL_DOES: FORGES,
+		});
+
+		expect(code).toBe(95);
+		expect(result).toContain(
+			"can't install here. What was installed is what git made of the main named and the head: where the head's own run installs, a lockfile joined of the two is the likely cause, and the head is made again on main\n",
 		);
 		expect(left(on, "join.txt")).toBe("");
 	});
@@ -287,11 +343,13 @@ describe("hgate-run.sh stopping at a join git can't make", SLOW, () => {
 			{
 				[`${PACKAGE}/change.txt`]: "the head's\n",
 				[`${PACKAGE}/other.txt`]: "the head's\n",
+				[`${PACKAGE}/two\nlines.txt`]: "the head's\n",
 				[`${PACKAGE}/apart.txt`]: "the head's alone\n",
 			},
 			{
 				[`${PACKAGE}/change.txt`]: "main's\n",
 				[`${PACKAGE}/other.txt`]: "main's\n",
+				[`${PACKAGE}/two\nlines.txt`]: "main's\n",
 			},
 		);
 
@@ -299,50 +357,60 @@ describe("hgate-run.sh stopping at a join git can't make", SLOW, () => {
 
 		expect(code).toBe(94);
 		expect(result).toContain(
-			`stopped: git makes no one tree of main ${main} and the head ${head}, where 2 path(s) conflict, such as ${PACKAGE}/change.txt: out/conflict.txt names each, a line a path, and the head goes back to its writer to be made again on main\n`,
+			`stopped: git makes no one tree of main ${main} and the head ${head}, where 3 path(s) conflict, such as ${PACKAGE}/change.txt: out/conflict.txt names each, a line a path, and the head goes back to its writer to be made again on main\n`,
 		);
 		expect(left(on, "conflict.txt")).toBe(
-			`${PACKAGE}/change.txt\n${PACKAGE}/other.txt\n`,
+			`${PACKAGE}/change.txt\n${PACKAGE}/other.txt\n${PACKAGE}/two lines.txt\n`,
 		);
 		unjoined(on, result);
 		expect(lines.at(-1)).toMatch(endedAs(94));
 	});
 
 	it("joins by git's own merge alone, whatever driver the head's attributes name", async () => {
-		const on = await holding({ [`${PACKAGE}/list.txt`]: "a line\n" });
+		const on = await holding({ [LIST]: "a line\n" });
 		const { head, main } = await parted(
 			on,
 			{
 				[`${PACKAGE}/.gitattributes`]: "list.txt merge=union\n",
-				[`${PACKAGE}/list.txt`]: "a line\nthe head's\n",
+				[LIST]: "a line\nthe head's\n",
 			},
-			{ [`${PACKAGE}/list.txt`]: "a line\nmain's\n" },
+			{ [LIST]: "a line\nmain's\n" },
 		);
 
 		const { code, result } = await joinedRun(on, head, main);
 
 		expect(code).toBe(94);
-		expect(left(on, "conflict.txt")).toBe(`${PACKAGE}/list.txt\n`);
+		expect(left(on, "conflict.txt")).toBe(`${LIST}\n`);
 		unjoined(on, result);
 	});
 
-	it("names the first 200 paths and counts the rest", async () => {
+	/** How a run ended where `count` paths conflict, and their names. */
+	async function conflicting(count: number) {
 		const on = await holding();
 		const names = Array.from(
-			{ length: 203 },
+			{ length: count },
 			(_, at) => `${PACKAGE}/f${String(at).padStart(3, "0")}.txt`,
 		);
 		const each = (whose: string) =>
 			Object.fromEntries(names.map((name) => [name, `${whose}\n`]));
 		const { head, main } = await parted(on, each("the head's"), each("main's"));
-
 		const { code, result } = await joinedRun(on, head, main);
+		return { code, result, names, named: left(on, "conflict.txt") };
+	}
+
+	it("names the first 200 paths and counts the rest", async () => {
+		const { code, result, names, named } = await conflicting(203);
 
 		expect(code).toBe(94);
 		expect(result).toContain("where 203 path(s) conflict, such as ");
-		expect(left(on, "conflict.txt")).toBe(
-			`${names.slice(0, 200).join("\n")}\nmore 3\n`,
-		);
+		expect(named).toBe(`${names.slice(0, 200).join("\n")}\nmore 3\n`);
+	});
+
+	it("names 200 paths and counts none more", async () => {
+		const { code, names, named } = await conflicting(200);
+
+		expect(code).toBe(94);
+		expect(named).toBe(`${names.join("\n")}\n`);
 	});
 });
 
@@ -399,16 +467,85 @@ describe("hgate-run.sh refusing a join", SLOW, () => {
 		unjoined(on, result);
 	});
 
-	it("ends 99 at a main named by no full commit id", async () => {
+	it("ends 96 where the head holds a main past the one named", async () => {
 		const on = await holding();
+		const named = await git(on.checkout, "rev-parse", "HEAD");
+		const past = await landed(on, { [`${PACKAGE}/main.txt`]: "main's\n" });
 		const head = await pushed(on);
+
+		const { code, result } = await joinedRun(on, head, named);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: the head holds ${past}, a main past the one named, ${named}, whose gate would judge main's own landings since as the head's: the join is with a main the head isn't on yet, as origin's main is\n`,
+		);
+		unjoined(on, result);
+	});
+
+	it("ends 96 where origin's main has moved a path its gate judges by since the main named", async () => {
+		const on = await holding();
+		const { head, main } = await parted(on);
+		const later = await landed(on, {
+			[JUDGE]: `GATE_FOLDER=${PACKAGE}\n# Moved since.\n`,
+		});
+
+		const { code, result } = await joinedRun(on, head, main);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: since the main named, ${main}, origin's main ${later} moved 1 path(s) its gate judges by, such as ${JUDGE} (${JUDGES} names them), so the main named judges as main no longer does: the join is laid again with origin's main\n`,
+		);
+		unjoined(on, result);
+	});
+
+	it("ends 96 at a main named behind origin's main, where that main's list of its judges names no path", async () => {
+		const on = await holding({ [JUDGES]: "# Nothing named.\n" });
+		const { head, main } = await parted(on);
+		const later = await landed(on, { [`${PACKAGE}/later.txt`]: "later\n" });
+
+		const { code, result } = await joinedRun(on, head, main);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: origin's main ${later} keeps no list of what its gate judges by, ${JUDGES}, or one that names no path, so nothing says the main named, ${main}, judges as main does: the join is laid with origin's main itself\n`,
+		);
+		unjoined(on, result);
+	});
+
+	it("ends 96 on a git that can't keep attributes out of a join", async () => {
+		const on = await holding();
+		const { head, main } = await parted(on);
+		const real = (await run("sh", ["-c", "command -v git"])).stdout.trim();
+		writeFileSync(
+			join(on.bin, "git"),
+			`#!/bin/sh\n[ "$1" != --version ] || { echo "git version 2.41.9"; exit 0; }\nexec '${real}' "$@"\n`,
+			{ mode: 0o755 },
+		);
+
+		const { code, result } = await joinedRun(on, head, main);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			"stopped: this machine's git, 'git version 2.41.9', can't keep attributes out of what it joins, which needs git 2.42: that is the machine's and no fault of the head, so the run is laid where git is newer\n",
+		);
+		unjoined(on, result);
+	});
+
+	it("ends 99 at a main named by no full commit id, with no earlier join's join.txt left", async () => {
+		const on = await holding();
+		const { head, main } = await parted(on);
+		const earlier = await joinedRun(on, head, main);
+		const lay = left(on, "join.txt");
 
 		const { code, err } = await joinedRun(on, head, "main");
 
+		expect(earlier.code).toBe(0);
+		expect(lay, "the earlier join left none to take out").not.toBe("");
 		expect(code).toBe(99);
 		expect(err).toContain(
 			`hgate-run: MAIN_SHA is 'main', no full commit id, so nothing judged ${head}.\n`,
 		);
+		expect(left(on, "join.txt")).toBe("");
 	});
 
 	it("ends 99 where a main is named to a net", async () => {
@@ -449,7 +586,7 @@ describe("hgate-run.sh weighing main beside a join", SLOW, () => {
 	 * tree git makes of it and the join, and the package's tree there.
 	 */
 	async function movedPast(on: Kept) {
-		const { head, main, joined } = await parted(on);
+		const { head, main, joined } = await parted(on, HEADS, MAINS);
 		const later = await landed(on, {
 			[`${PACKAGE}/later.txt`]: "a later main's own\n",
 		});
@@ -475,7 +612,10 @@ describe("hgate-run.sh weighing main beside a join", SLOW, () => {
 			`${later}:${PACKAGE}/scripts/merged-rules.sh`,
 		);
 
-		const { code, result } = await joinedRun(on, head, main, { MERGED: "1" });
+		const { code, result } = await joinedRun(on, head, main, {
+			MERGED: "1",
+			FAKE_INSTALL_DOES: FORGES,
+		});
 
 		expect(code).toBe(0);
 		expect(result).toContain(`which stands as the commit ${joined}\n`);
@@ -490,6 +630,35 @@ describe("hgate-run.sh weighing main beside a join", SLOW, () => {
 		);
 		expect(left(on, `merged-${head.slice(0, 8)}.log`)).toBe("");
 		expect(left(on, "join.txt")).toBe("");
+	});
+
+	it("sends whoever asked to the join's own run where origin's main holds the package as the main named does", async () => {
+		const on = await holding({
+			[`${PACKAGE}/scripts/merged-rules.sh`]: RULES,
+		});
+		const { head, main } = await parted(on, HEADS, MAINS);
+
+		const { code, result } = await joinedRun(on, head, main, { MERGED: "1" });
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: origin's main ${main} holds the package as the head left it, so nothing was made of two: the join's own run, told this MAIN_SHA and no MERGED, is the one to ask\n`,
+		);
+	});
+
+	it("sends the head to be joined with origin's main where that main moved a path the join did", async () => {
+		const on = await holding({
+			[`${PACKAGE}/scripts/merged-rules.sh`]: RULES,
+		});
+		const { head, main } = await parted(on, HEADS, MAINS);
+		await landed(on, { [LIST]: "one\ntwo\na later main's\nfour\nmain's\n" });
+
+		const { code, result } = await joinedRun(on, head, main, { MERGED: "1" });
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`both moved 1 path(s) of the package since the head left main at ${main}, such as ${LIST}, and the rules alone don't speak for a file two changes made: the head is joined with origin's main as it now is and run whole, by a run told that main as MAIN_SHA, or made again on it\n`,
+		);
 	});
 
 	it("ends 94 where git can't join the main named and the head, weighing nothing", async () => {
