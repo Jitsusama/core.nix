@@ -892,6 +892,23 @@ while it waits its turn leaves without running.
   sprouts there is handed no seed and makes its quest by calling
   create. It says none where the node names no cell or doesn't
   answer within three seconds, and in a conversation a host runs.
+  Beside it the quest says `split-at`, when the node counted the
+  start, as a UTC time. Where the node's answer names no word of
+  the person's (none asked it, none stands behind it, none was
+  typed), it also says `split-told`: when the cell it split from
+  was last told that its work had outgrown one cell, as that
+  cell's presence says on this machine, taken only where it is no
+  later than the start and no more than a day before it. Home
+  keeps every quest's folder, so a day's count of cells a cell
+  started on that telling, with no person's word, is the quests
+  at home whose `split-at` is in the day and that say a
+  `split-told`, each pair of `split-from` and `split-at` taken
+  once, since a session that makes a second quest with none
+  loaded says the same start again. It counts short otherwise: a cell told again
+  between the start and the quest's making, one that ended or
+  moved before then, and a started session that makes no quest
+  of its own leave no `split-told`; and a lead's word is told
+  from no record, so a start a lead asked for counts.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`

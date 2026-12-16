@@ -386,4 +386,13 @@ left out while none runs, so a node judging whether a lane is
 idle sees what it waits on, across a link too. At most 12 are
 said, each label with its credentials scrubbed, on one line
 and cut to 80 characters, since a command's label is the
-command as typed; an ended session says none.
+command as typed; an ended session says none. `outgrown` is
+the last time the session was told that its work has outgrown
+one cell: `toldAt`, a UTC time, and the `signs` that held
+then. The standing strip's extension says each telling on
+pi's bus and the peer keeps the last through a reload and a
+rollover, and says it once ended too, since a cell the
+session started may read it after. It is the harness's word
+about its own session, which grants nothing: the first quest
+a started session makes reads it from the presence of the
+cell it split from, and says it as `split-told`.

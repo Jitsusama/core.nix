@@ -87,6 +87,7 @@ import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
+import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
@@ -329,6 +330,12 @@ export interface Peer {
 	 * Say its footer as it stands, at once (see Presence's `footer`).
 	 */
 	setFooter(footer: SaidFooter): void;
+	/**
+	 * Say its last telling that its work has outgrown one cell, at
+	 * once (see Presence's `outgrown`). One out of shape leaves what
+	 * stood as it was.
+	 */
+	setOutgrown(toldAt: string, signs: readonly string[]): void;
 	/**
 	 * Say what the person said in it of themselves, at once: that they
 	 * left or are back, since when. One out of shape leaves what stood
@@ -854,6 +861,9 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever draws the footer says it again as
 	// the session starts (lib/internal/session/footer.ts).
 	let footer: Footer | undefined;
+	// Carried through a start: a session is told again only once it has
+	// compacted since or gained a sign, so nothing would say it anew.
+	let outgrown: Outgrown | undefined = before?.outgrown;
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
@@ -929,6 +939,9 @@ export function localPeer(at: Surroundings): Peer {
 			// gone until it is woken, so none is said for either: what
 			// one held from before would read as how it stands now.
 			...(footer && !ended && !parked ? { footer } : {}),
+			// Said by an ended session too: a cell it started may make its
+			// hypha after, and reads the telling its start came after here.
+			...(outgrown ? { outgrown } : {}),
 			// Said by an ended session too: it is the person's word, not
 			// the session's state.
 			...(person ? { person } : {}),
@@ -1267,6 +1280,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setFooter(next) {
 			footer = footerToSay(next);
+			publish();
+		},
+		setOutgrown(toldAt, signs) {
+			const next = outgrownToSay(toldAt, signs);
+			if (next === undefined) return;
+			outgrown = next;
 			publish();
 		},
 		setPerson(word) {
