@@ -133,10 +133,7 @@ export interface WorkerLinkOptions {
 	readonly socket: string;
 	/** Keep a message the watch heard where the session reads messages. */
 	readonly keep: (message: Message) => void;
-	/**
-	 * Hear a message the watch told, as the node said it and before it is
-	 * kept, for whoever tells the node's word from a file's (node-word.ts).
-	 */
+	/** Hear what the watch told, as said and before it is kept (node-word.ts). */
 	readonly told?: (message: Message) => void;
 	/**
 	 * The last message a session was handed under `address`, if any: its
