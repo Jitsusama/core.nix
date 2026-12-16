@@ -16,7 +16,6 @@ src/declared/trees.rs 2 FCF1K1
 src/forage.rs 1 KP0L6A
 src/hold/outcome.rs 1 VTE40Q
 src/lend/lender/allowed.rs 5 3FF1KI
-src/lend/lender/kept.rs 1 3FF1KI
 src/lend/lender/spend.rs 1 3FF1KI
 src/lend/mod.rs 1 3FF1KI
 src/link/before.rs 2 20JEF4
