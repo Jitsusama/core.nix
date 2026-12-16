@@ -11096,7 +11096,11 @@ that finds `runs.jsonl` past 64 MiB sets it aside whole as
 `runs.jsonl.1`, in place of any set aside before, and begins a new
 file, so whoever reads the record reads `runs.jsonl.1` and then
 `runs.jsonl`, and what was set aside twice is gone. A file that
-can't be set aside is kept on in, and the node logs why.
+can't be set aside is kept on in, and the node logs why. One set
+aside is let go by its age too: a line kept more than 14 days after
+`runs.jsonl.1` was last written removes it, and the log says so with
+its age, so a record a slow writer set aside doesn't wait on the next
+64 MiB to go.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 
