@@ -83,6 +83,8 @@ Every reader of a marker's boot, and what it judges by:
 | The mesh's liveness and its wakes, through `isParked`           | Token, else time             |
 | A host's hold (`../session/host-holds.ts`)                      | Token, else time             |
 | A carry's look (`../carry/log-in-use.ts`)                       | Token, else time             |
+| A sweep's aged parks (`../../core/work/busy-among.ts`)          | Token, else time             |
+| Its left folders (`extensions/work-integration/tree-taken.ts`)  | Token, else time             |
 | A log-out's spare (`../session-ending/here.ts`)                 | Token, else time; known only |
 | A host's rest at its start (`host/engine/given-up.ts`)          | Token, else time; known only |
 | The node's wake (`mycelium/src/wake.rs`), outside the harness   | Time alone                   |
