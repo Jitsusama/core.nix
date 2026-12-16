@@ -82,7 +82,9 @@ function quoted(text: string): string {
  * its why is never among those only counted. `from` is the machine
  * it came from, which holds what wasn't laid while it stands, and
  * `record` where the arrival's record lies, where one was written.
- * An archive that wasn't there yet is said to be laid once it lands.
+ * An archive that wasn't there yet is said to be laid once it lands,
+ * and by what, only where a `record` was written: the session's pi
+ * finds what to lay by that record alone (scratch-late.ts).
  */
 export function scratchLacksSaid(
 	session: string,
@@ -108,9 +110,10 @@ export function scratchLacksSaid(
 	const awaited = lacked.some(
 		({ path, why }) => path === archive && why.startsWith(ARCHIVE_ABSENT),
 	);
-	const later = awaited
-		? "An archive that lands later is laid as a run of this session next begins, and the session is told then; nothing else of it is laid later by itself"
-		: "Nothing lays any of it later by itself";
+	const later =
+		awaited && record !== undefined
+			? `Where the archive lands later, \`pi-carry lays --session ${session}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself`
+			: "Nothing lays any of it later by itself";
 	const unchecked =
 		"in the arrival's words, where a name is the archive's own and nothing checked it";
 	const parts = [

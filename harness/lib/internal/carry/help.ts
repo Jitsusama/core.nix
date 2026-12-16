@@ -29,7 +29,8 @@ couldn't. Begins prints nothing, and ends well, where a plain start
 reads what there is. Its answer is taken only when it exits 0 and
 prints one line that is a whole path.
 Left prints a JSON line for each session: left is carrying, flight,
-yes or no, and why says which no.
+yes or no, and why says which no. Lays prints a line where it read
+an archive or said one home, and none where it had nothing to do.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -41,6 +42,7 @@ Usage:
   pi-carry begins --session ID
   pi-carry takes
   pi-carry left [--session ID]
+  pi-carry lays --session ID
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -66,6 +68,11 @@ Forms:
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
            it arrived whole, not that nothing needed stayed here
+  lays     lay the archive of a scratch that landed after its
+           session started here without it, write the arrival's
+           record anew and, on a room, say the same home; the
+           session's pi asks it as a run begins, and a hand may
+           for any archive that record says wasn't laid
 
 A value starting with a dash goes in one word, as --why=-h.
 

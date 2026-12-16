@@ -1,0 +1,7 @@
+{
+	"name": "LAYS_WITHIN_MS",
+	"where": "lib/internal/carry/scratch-late.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long `pi-carry lays`, asked by a session's pi, is given to lay a scratch's archive that landed late before it is stopped: a scratch at its bounds, 448 MiB in 16,384 files, on a loaded room's disk. One stopped leaves what it laid and a record that still awaits the archive, which the next pi to start the session asks for again."
+}

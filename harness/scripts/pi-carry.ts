@@ -171,6 +171,7 @@ import {
 } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
+import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import {
 	holderIn,
 	type ProcessCwd,
@@ -252,6 +253,10 @@ if (positionals[0] === "takes") {
 	process.exit(0);
 }
 if (positionals[0] === "left") await leftAsked(positionals, values);
+if (positionals[0] === "lays") {
+	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
+	laysAsked(positionals, values, at);
+}
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;

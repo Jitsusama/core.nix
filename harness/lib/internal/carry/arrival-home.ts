@@ -153,6 +153,7 @@ export function sayArrivalHome(
 		| "unlaid"
 		| "copied"
 		| "scratch"
+		| "scratchLate"
 		| "treesLeft"
 	>,
 	lacking: readonly string[],
@@ -174,6 +175,11 @@ export function sayArrivalHome(
 					...(arrival.scratch === undefined
 						? {}
 						: { scratch: arrival.scratch }),
+					// When a scratch that landed late was laid (scratch-late.ts),
+					// which whoever emptied the machine left reads beside it.
+					...(arrival.scratchLate === undefined
+						? {}
+						: { scratchLate: arrival.scratchLate }),
 					...(arrival.treesLeft === undefined
 						? {}
 						: { treesLeft: arrival.treesLeft }),
