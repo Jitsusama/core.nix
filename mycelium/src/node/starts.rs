@@ -39,6 +39,7 @@ use crate::record::{Session, State};
 use crate::wire::{ArrivalKept, By};
 
 mod asked;
+mod landed;
 mod lives;
 mod named;
 mod new_pi;
@@ -667,11 +668,13 @@ pub struct Starts {
     file: PathBuf,
     stopped: PathBuf,
     book: Mutex<Book>,
+    /// What was last read of the book's lines ([`landed`]).
+    read: landed::Read,
 }
 
 #[derive(Debug, Default)]
 struct Book {
-    kept: VecDeque<Kept>,
+    kept: landed::Stamped<VecDeque<Kept>>,
     going: Vec<(u64, Kept)>,
     next: u64,
     /// The bytes its file has grown by since it was last written whole.
@@ -787,6 +790,7 @@ impl Starts {
             stopped: file.with_file_name("starts.stopped"),
             file,
             book: Mutex::new(book),
+            read: landed::Read::default(),
         }
     }
 
@@ -1212,77 +1216,6 @@ impl Starts {
         std::fs::write(&beside, &text)?;
         std::fs::rename(&beside, &self.file)?;
         Ok(text.len() as u64)
-    }
-
-    /// The cell that started each session this node started for one, as
-    /// its book says, by the machine and held id it landed as: the newest
-    /// line for each, read under one hold of the book, so a node judging
-    /// every session holds back no start while it does.
-    #[must_use]
-    pub fn starters(&self) -> Starters {
-        let mut starters = BTreeMap::new();
-        for one in self.lock().lines() {
-            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
-                continue;
-            };
-            let landed = (machine.clone(), held.clone());
-            // Only an agent's start names its starter, so no cell ends a
-            // start booked as the person's, whatever its line says of
-            // who asked. A carry's arrival names the cell its line keeps
-            // as its session's starter where it left: alone where the
-            // start is the person's, and before the cell that asked it
-            // where an agent's, which gains no end by carrying. So
-            // does the node's own resume of a session whose carry
-            // failed, where that carry's line keeps one. Where the
-            // carry's line keeps none, either start's line says so
-            // and names nobody, whichever cell it counts toward,
-            // and so takes away what an older line named for the
-            // same machine and hold. So does the line of an agent's
-            // start shaped as the arrival of a session this node
-            // carried that matched no carry it kept.
-            let left = one.left_started_by.as_ref();
-            let starter = match one.by {
-                By::Agent(_) => left.or(one.started_by.as_ref()),
-                By::Person => left,
-            };
-            let starter = starter.filter(|_| !one.says_no_starter());
-            match starter {
-                Some(by) => starters.insert(landed, by.clone()),
-                None => starters.remove(&landed),
-            };
-        }
-        Starters(starters)
-    }
-
-    /// What each session this node started was named, as its book says,
-    /// by the machine and held id it landed as: the newest line for
-    /// each, as [`Self::starters`] reads them, so a start again under the
-    /// same hold that names no title leaves it its window's name.
-    #[must_use]
-    pub fn named(&self) -> Named {
-        let mut named = BTreeMap::new();
-        for one in self.lock().lines() {
-            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
-                continue;
-            };
-            // The quest a line keeps is the asking cell's, which a
-            // carry's arrival names the starter only where it is the
-            // cell its session left with, and which a line that says
-            // its session left with no starter, or that its arrival
-            // matched no carry, names nobody's.
-            let left = one.left_started_by.as_ref();
-            let asked = left.is_none_or(|left| Some(left) == one.started_by.as_ref())
-                && !one.says_no_starter();
-            let naming = Naming {
-                title: one.title.clone(),
-                owner: one.owner.clone(),
-                quest: one.quest.clone().filter(|_| asked),
-                made_by: one.made_by.clone(),
-                asked_by: one.asked_by(),
-            };
-            named.insert((machine.clone(), held.clone()), naming);
-        }
-        Named(named)
     }
 
     /// Each hold on `machine` the book keeps as sprouted below another,
@@ -1760,12 +1693,12 @@ mod tests {
         let booked = |machine: &str, held: &str| {
             ((machine.to_owned(), held.to_owned()), "OAR001".to_owned())
         };
-        let starters = Starters(BTreeMap::from([
+        let booked = [
             booked("kestrel", "h-1"),
             booked("kestrel", "h-2"),
             booked("skiff", "h-1"),
-        ]))
-        .but_shared([
+        ];
+        let starters = Starters(BTreeMap::from(booked).into()).but_shared([
             ("kestrel", "h-1"),
             ("kestrel", "h-1"),
             ("kestrel", "h-2"),
