@@ -702,7 +702,9 @@ QtObject {
             // Go To's telling waits while the launcher is up, so the key is offered only in
             // an open thread with the launcher neither open nor opening.
             const launcherAt = (open, opening) => ({ open, opening });
-            Expect.same("Ctrl+] is offered only in an open thread with the launcher down",
+            // A line of the list to go from is asked the same way, by its key
+            // (tests/talk-void.qml).
+            Expect.same("Ctrl+] is offered only from a thread or a line, with the launcher down",
                 [Thread.followable(null, launcherAt(false, false)),
                     Thread.followable({ key: "k" }, launcherAt(true, false)),
                     Thread.followable({ key: "k" }, launcherAt(false, true)),
@@ -710,14 +712,17 @@ QtObject {
                 [false, false, false, true]);
             // Its word is the key's own, as every key's is: the thread above says who began
             // from the line or has it, and a name beside the other keys outgrows the foot.
-            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] follows it",
+            // Over the lines it's offered too, after how to open the one picked, since the
+            // line itself names the cell it goes to.
+            Expect.same("where Ctrl+] goes somewhere, the foot says it follows",
                 [footed({ threadOpen: true, typing: false, follows: true }),
                     footed({ threadOpen: true, follows: true }),
                     footed({ threadOpen: true, follows: false }),
                     footed({ threadOpen: false, opens: true, follows: true })],
                 [[["-", "back to the lines"], ["Ctrl+]", "follows it"]],
                     [["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"]],
-                    [["Esc -", "back to the lines"]], [["\u21b5", "opens it"]]]);
+                    [["Esc -", "back to the lines"]],
+                    [["\u21b5", "opens it"], ["Esc Ctrl+]", "follows it"]]]);
             // The widest foot, all three, in order, typing and in normal.
             const widest = typing => footed({ threadOpen: true, typing, follows: true,
                 takes: "Take It Back" });

@@ -219,6 +219,12 @@ function unanswered(served) {
 const KEPT_AFTER_MS = 30000;
 const SAID_BEFORE_MS = 2000;
 function same(here, served) {
+    // A line the program kept (TalkVoid.js's lines) is this one by when he pressed
+    // Return, which the program wrote as he said it; its record holds his words
+    // without what went with them, so the words alone would never match.
+    if (served.byLine === true) {
+        return here.since === served.since;
+    }
     const after = served.since - here.since;
     return here.sent === served.sent && after > -SAID_BEFORE_MS && after < KEPT_AFTER_MS;
 }
@@ -287,6 +293,12 @@ function keyed(lines, events) {
     const held = [];
     return lines.map(line => {
         const own = keyOf(line);
+        // A line the program did (TalkVoid.js) holds the key the program wrote it under,
+        // whatever became of it, so no routing is sought for it and none of another's taken.
+        if (line.byLine === true) {
+            held.push(own);
+            return line;
+        }
         const minute = line.since - (line.since % 60000);
         const free = one => !held.includes(one.key) && one.at >= minute;
         const owned = Date.parse(own.replace(" ", "T"));
@@ -385,8 +397,20 @@ function past(events, key) {
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
     // would read as work left for good (Joel, 2026-11-13 23:39), a cell begun before it too.
     const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length < 1);
-    return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
-        lastWho: midSentence(last.who) };
+    return { answers, last: last.event, waiting: waits ? holderOf(last) : "",
+        lastWho: midSentence(last.who), why: String(last.why ?? ""),
+        holding: HOLDING.includes(last.event) };
+}
+
+// Who an event says has a line, mid-sentence: whoever the void named, and where the
+// program wrote it (TalkVoid.js), the cell by its address and then what it's for, so he
+// reads which cell has his line and not only a name for it (Joel, 2026-12-09, five times
+// in one evening: "give me the cell id").
+function holderOf(event) {
+    const who = midSentence(event.who);
+    const address = event.by !== "line" ? ""
+        : String((event.event === "spawned" ? event.cell : event.owner) ?? "");
+    return address === "" ? who : who === "" ? address : `${address}, ${who}`;
 }
 
 // "Your orchestrator has it", as the void's first answer says who has a line.
@@ -426,10 +450,13 @@ function before(talk, words) {
         : { answers: [], waiting: worded(words, "waiting", holder) };
 }
 
-// How it stands where the last event ends it: undone, let go, or its only cell gone.
+// How it stands where the last event ends it: undone, let go, or its only cell gone; and
+// where the program found no cell for it (TalkVoid.js), that none has it yet, or why the
+// cell it was starting for it never began.
 function ended(heard, words) {
-    const name = { undone: "taken", "let-go": "letGo", ended: "gone" }[heard.last] ?? "";
-    return name === "" ? "" : worded(words, name, heard.lastWho);
+    const name = { undone: "taken", "let-go": "letGo", ended: "gone", unheld: "unheld",
+        unstarted: "unstarted" }[heard.last] ?? "";
+    return name === "" ? "" : worded(words, name, heard.lastWho).replace("{why}", () => heard.why);
 }
 
 // How a kept talk reads under his words: `answers`, each in the words, or else `waiting`, in
