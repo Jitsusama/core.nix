@@ -41,7 +41,7 @@
  * allow ({@link overBar}). The bars are read from the record, and the
  * figures behind each are beside it: the logs of the 50 cells on one
  * cloud machine from 9 to 15 December, 2,517 cell-hours, read on 16
- * December with `scripts/cell-load.ts 2026-12-15 --days 7`. Of the
+ * December from the notes each log keeps. Of the
  * 46,451 messages those cells were handed in full, 37,603 were ones
  * they had not asked for.
  */
