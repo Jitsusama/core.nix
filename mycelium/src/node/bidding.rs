@@ -7,7 +7,9 @@
 //! the instant itself, so no asker says either.
 //!
 //! One bid at another of the person's machines is kept as a link's end
-//! hands it over ([`heard`]), with the person and the instant that
+//! hands it over ([`heard`]), in this node's own process or as the end
+//! of its link with the machine that made it, with the person and the
+//! instant that
 //! machine's node wrote, and is told to no machine; and each bid here
 //! is handed to the node's links to tell the machines they reach
 //! ([`kept_beside`]).
@@ -25,14 +27,17 @@ use super::{Shared, asker};
 use crate::link::starts as link;
 use crate::record::bidding::Bidding;
 use crate::store::Store;
-use crate::wire::{Bid, Reply, Response, Sprout};
+use crate::wire::{Bid, Reply, Request, Response, Sprout};
 
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 
 /// What answers a bid and an arranging, which the node's plain answers
 /// never reach.
-pub(super) const ANSWERED_BY: &str = "answered by `bid_asked` or `arrange_asked`";
+pub(super) const ANSWERED_BY: &str = "answered by `of_a_surface`";
+
+/// What answers a bidding a link heard, which they never reach either.
+pub(super) const HEARD_ANSWERED_BY: &str = "answered by `bidden_asked`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
@@ -70,6 +75,17 @@ pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Ar
 }
 
 impl<S: Store> Shared<S> {
+    /// Answers what the person asks at a surface of a post in their
+    /// name: a bid ([`Self::bid_asked`]) or an arranging
+    /// ([`Self::arrange_asked`]).
+    pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
+        match asked {
+            Request::Bid(bid) => self.bid_asked(bid).await,
+            Request::Arrange(arranged) => self.arrange_asked(arranged).await,
+            _ => Err("only a bid and an arranging are answered so".to_owned()),
+        }
+    }
+
     /// Keeps what the person bids on a change as `asked` says it, and
     /// answers the bidding as kept. Refused, nothing kept, where the
     /// person's own login doesn't ask it, where the surface it names

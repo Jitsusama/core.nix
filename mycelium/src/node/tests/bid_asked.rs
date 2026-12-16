@@ -5,7 +5,9 @@
 //! the machine declares are the stand-ins a sprout's surface is
 //! proved against (`sprout_said::surface`).
 
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
+use super::starter_said::ends_link_with;
 use super::*;
 use crate::node::bidding::Biddings;
 use crate::record::bidding::{Bidding, Mode};
@@ -277,9 +279,34 @@ fn told(mode: Mode, at: jiff::Timestamp) -> Bidding {
 
 /// What `skiff` answers its link's end handing it `bidding` as osprey
 /// told it.
-fn handed(skiff: &Shared<Memory>, bidding: Value) -> Reply {
-    let from = "osprey".to_owned();
-    skiff.answer(Request::Bidden(Bidden { from, bidding }))
+async fn handed(skiff: &Shared<Memory>, bidding: Value) -> Reply {
+    at_socket(skiff, bidden("osprey", bidding)).await
+}
+
+/// What `asking` comes to, for a case that waits on nothing else.
+fn waited<T>(asking: impl Future<Output = T>) -> T {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    runtime.expect("a runtime starts").block_on(asking)
+}
+
+/// The ask a link's end hands its node with `bidding` as one `from`
+/// told.
+fn bidden(from: &str, bidding: Value) -> Request {
+    let from = from.to_owned();
+    Request::Bidden(Bidden { from, bidding })
+}
+
+/// What `skiff` answers `asked` as its socket's asks are answered, a
+/// line each.
+async fn at_socket(skiff: &Shared<Memory>, asked: Request) -> Reply {
+    let answer = tokio::time::timeout(PATIENCE, answered(skiff, Ok(asked)));
+    match answer.await.expect("answered within the case's patience") {
+        Answer::Ok(answer) => Ok(answer),
+        Answer::Err(why) => Err(why),
+        Answer::Refused(refused) => Err(refused.why),
+    }
 }
 
 /// Skiff as [`proving`] makes it, asked by its own process, as a link
@@ -290,26 +317,27 @@ fn hearing() -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
     (skiff, dir, kept)
 }
 
+/// What a node answers a bidding handed it by an asker that is no
+/// link's end it takes one from.
+const NO_END: &str = "no bidding is kept: a bidding a link heard is handed this node only by a \
+                      link's end in its own process or the end of its link with the machine \
+                      that made it, never by another client of its socket";
+
 // Any client could else bid a post in the person's name on any change
 // by saying a link heard it.
-#[test]
-fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
+#[tokio::test]
+async fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
     let (mut skiff, _, _dir) = proving(By::Person);
     let post = told(Mode::Post, jiff::Timestamp::now());
     let said = serde_json::to_value(&post).expect("a bidding writes");
     for client in [None, Some(1)] {
         skiff.client = client;
-        let why = refused(&skiff, handed(&skiff, said.clone()));
-        assert_eq!(
-            why,
-            "no bidding is kept: a bidding a link heard is handed this node only by its own \
-             link's end, never by a client of its socket",
-            "asked by {client:?}"
-        );
+        let why = refused(&skiff, handed(&skiff, said.clone()).await);
+        assert_eq!(why, NO_END, "asked by {client:?}");
     }
     skiff.client = i32::try_from(std::process::id()).ok();
     assert_eq!(
-        kept(handed(&skiff, said)),
+        kept(handed(&skiff, said).await),
         post,
         "the node's own process, as a link it keeps there, is taken"
     );
@@ -323,7 +351,7 @@ fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with()
     let show = told(Mode::Show, before);
     let said = serde_json::to_value(&show).expect("a bidding writes");
     assert_eq!(
-        kept(handed(&skiff, said)),
+        kept(waited(handed(&skiff, said))),
         show,
         "it is answered as told, the instant its own"
     );
@@ -340,7 +368,7 @@ fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with()
     let earlier = told(Mode::Post, before - jiff::SignedDuration::from_secs(1));
     let said = serde_json::to_value(&earlier).expect("a bidding writes");
     assert_eq!(
-        kept(handed(&skiff, said)),
+        kept(waited(handed(&skiff, said))),
         show,
         "one bid before the one held is answered the one held"
     );
@@ -388,7 +416,7 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
         ),
     ];
     for (said, wanted) in cases {
-        let why = refused(&skiff, handed(&skiff, said));
+        let why = refused(&skiff, waited(handed(&skiff, said)));
         assert_eq!(
             why,
             format!("no bidding is kept: {wanted}"),
@@ -411,7 +439,7 @@ async fn a_bid_here_after_one_a_link_brought_from_ahead_is_stamped_past_it() {
     let post = told(Mode::Post, ahead);
     let said = serde_json::to_value(&post).expect("a bidding writes");
     assert_eq!(
-        kept(handed(&link, said)),
+        kept(handed(&link, said).await),
         post,
         "the one from ahead is kept"
     );
@@ -426,6 +454,127 @@ async fn a_bid_here_after_one_a_link_brought_from_ahead_is_stamped_past_it() {
         Some(decline),
         "the decline bid here stands in place of the post from ahead"
     );
+}
+
+/// Skiff, a machine in `dir` keeping of its maker what `keeps` says, its
+/// biddings kept in that folder, asked by a process nothing proves a
+/// link's end, or by the end of its link with `linked`.
+fn a_made_machine(dir: &Path, keeps: Keeps, linked: Option<&str>) -> Shared<Memory> {
+    let (mut skiff, _) = a_machine(dir, keeps, false);
+    skiff.biddings = Arc::new(Biddings::beside(&dir.join("carries.jsonl"), "work"));
+    if let Some(linked) = linked {
+        ends_link_with(&mut skiff, dir, linked);
+    }
+    skiff
+}
+
+/// What `skiff` answers `bidding` handed it at its socket as one
+/// `from` told.
+async fn handed_as(skiff: &Shared<Memory>, from: &str, bidding: &Bidding) -> Reply {
+    let bidding = serde_json::to_value(bidding).expect("a bidding writes");
+    at_socket(skiff, bidden(from, bidding)).await
+}
+
+// The person bids at the machine their worker machines are made
+// from, which dials each: a worker machine's end of that link runs
+// apart from its node, in a process the login started. The node
+// takes what that end hands it as it takes a secret's value: from
+// the end of its link with the machine its own record says made it,
+// proved by the kernel's word and the claim it holds, and kept as
+// that machine's.
+#[tokio::test]
+async fn a_bidding_the_end_of_a_node_s_link_with_its_maker_hands_it_is_kept_as_that_machine_s() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = a_made_machine(dir.path(), Keeps::AsAWorker, Some(MAKER));
+    let post = told(Mode::Post, jiff::Timestamp::now());
+    assert_eq!(
+        kept(handed_as(&skiff, MAKER, &post).await),
+        post,
+        "the end of its link with its maker is taken from"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(post.clone()), "it is held");
+    let file = fs::read(dir.path().join("biddings-work.json")).expect("the file reads");
+    let listed: Value = serde_json::from_slice(&file).expect("it lists biddings");
+    assert_eq!(
+        listed[0]["from"],
+        json!(MAKER),
+        "the file says which machine told it"
+    );
+}
+
+// A session's process reaches this socket and can say a link's
+// words, and a machine beside is no place the person bids from yet: so
+// who the asker says told it counts for nothing, the asker is proved
+// the end of the link with that very machine, and that machine is
+// the one this node's record says made it.
+#[tokio::test]
+async fn a_bidding_handed_by_any_other_than_the_end_of_the_link_with_its_maker_is_refused() {
+    let post = told(Mode::Post, jiff::Timestamp::now());
+    let cases = [
+        (Keeps::AsAWorker, None, MAKER, "an asker nothing proves"),
+        (
+            Keeps::AsAWorker,
+            Some(BESIDE),
+            BESIDE,
+            "a machine beside's end",
+        ),
+        (
+            Keeps::AsAWorker,
+            Some(BESIDE),
+            MAKER,
+            "a machine beside's end that names the maker",
+        ),
+        (
+            Keeps::AsAWorker,
+            Some(MAKER),
+            BESIDE,
+            "the maker's end that names a machine beside",
+        ),
+        (
+            Keeps::None,
+            Some(MAKER),
+            MAKER,
+            "the end of a link with a machine no record says made this one",
+        ),
+    ];
+    for (keeps, linked, from, who) in cases {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = a_made_machine(dir.path(), keeps, linked);
+        let why = refused(&skiff, handed_as(&skiff, from, &post).await);
+        assert_eq!(why, NO_END, "{who}");
+    }
+}
+
+// What the person asks at a surface and what a link's end hands the
+// node are each answered apart from the node's plain answers, which
+// say so of all three and keep nothing.
+#[tokio::test]
+async fn a_bid_and_an_arranging_at_the_socket_are_each_answered_by_what_keeps_it() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let show = Request::Bid(bid(TIDE, "show", "launcher"));
+    assert_eq!(
+        kept(at_socket(&skiff, show.clone()).await).mode,
+        Mode::Show,
+        "a bid at the socket is kept"
+    );
+    let arranged = json!({"Arrange": {"host": "harbour.example", "author": "wren",
+        "repository": "harbour/tide", "paths": [], "mode": "show", "state": "stands",
+        "by": "press", "surface": "a surface no node proves"}});
+    let arranged: Request = serde_json::from_value(arranged).expect("an arranging reads");
+    let why = (at_socket(&skiff, arranged.clone()).await).expect_err("wanted a refusal");
+    assert!(
+        why.starts_with("no arrangement is kept: "),
+        "an arranging is refused in an arrangement's words: {why}"
+    );
+    let heard = bidden("osprey", json!("post"));
+    let (surface, end) = ("answered by `of_a_surface`", "answered by `bidden_asked`");
+    for (plain, by) in [(show, surface), (arranged, surface), (heard, end)] {
+        assert_eq!(
+            skiff.answer(plain),
+            Err(by.to_owned()),
+            "the node's plain answers reach none of the three"
+        );
+    }
 }
 
 /// Skiff as [`proving`] makes it over what `lay` leaves in its folder

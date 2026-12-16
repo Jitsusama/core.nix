@@ -1255,7 +1255,7 @@ async fn run_paced<S: Store>(
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
         said!("{said}");
     }
-    let (handed_on, handed) = asks::biddings::for_end(&other, releases);
+    let (handed_on, handed) = asks::biddings::for_end(&other, releases, starting.as_ref());
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine

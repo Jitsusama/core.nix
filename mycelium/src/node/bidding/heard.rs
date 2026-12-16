@@ -2,9 +2,12 @@
 //! link's end hands it to this node to keep.
 //!
 //! The end judges whether that machine's word is the person's. This
-//! node takes one only from its own process, where it keeps its links,
-//! never from another client of its socket, which could bid a post in
-//! the person's name on any change.
+//! node takes one from its own process, where it keeps its links, and
+//! from the end of its link with the machine that made it, which that
+//! machine dialled and so runs apart from the node: proved that end as
+//! the one that hands it a secret's value is. Never from another
+//! client of its socket, which could bid a post in the person's name
+//! on any change.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -12,32 +15,31 @@ use super::super::Shared;
 use super::{NONE_KEPT, PERSON};
 use crate::record::bidding::Bidding;
 use crate::store::Store;
-use crate::wire::{Bidden, Response};
+use crate::wire::{Bidden, Reply, Response};
 
 impl<S: Store> Shared<S> {
     /// Takes the bidding `heard` says a link heard, and answers the
     /// one then held for its change and person: that one where it was
     /// bid later than the one held, and else the one held, which
-    /// stays. Refused, nothing kept, from any asker but this node's
-    /// own process, which the log says once a run; where what was told
-    /// reads as no bidding or names another person than this node's;
-    /// and where the node's biddings don't keep it, saying why.
-    pub(in crate::node) fn bidden_asked(&self, heard: Bidden) -> Result<Response, String> {
+    /// stays. Refused, nothing kept, from any asker but a link's end
+    /// that may hand it one ([`Self::hands_biddings`]), which the log
+    /// says once a run; where what was told reads as no bidding or
+    /// names another person than this node's; and where the node's
+    /// biddings don't keep it, saying why.
+    pub(in crate::node) async fn bidden_asked(&self, heard: Bidden) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let Bidden { from, bidding } = heard;
-        let own = self
-            .client
-            .is_some_and(|pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id()));
-        if !own {
+        if !self.hands_biddings(&from).await {
             if !SAID.swap(true, Ordering::Relaxed) {
                 said!(
-                    "mycelium: a client of this node's socket, not a link's end, handed it a \
-                     bidding in {from:?}'s name, which is refused"
+                    "mycelium: a client of this node's socket, not a link's end that hands it \
+                     one, handed it a bidding in {from:?}'s name, which is refused"
                 );
             }
             return Err(format!(
-                "{NONE_KEPT}: a bidding a link heard is handed this node only by its own \
-                 link's end, never by a client of its socket"
+                "{NONE_KEPT}: a bidding a link heard is handed this node only by a link's \
+                 end in its own process or the end of its link with the machine that made \
+                 it, never by another client of its socket"
             ));
         }
         let bid: Bidding = serde_json::from_value(bidding).map_err(|error| {
@@ -53,5 +55,29 @@ impl<S: Store> Shared<S> {
         let held = self.biddings.bid(bid, &from, jiff::Timestamp::now());
         held.map(Response::Bidding)
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
+    }
+
+    /// Whether the process asking is a link's end that hands this
+    /// node what `from` told: this node's own process, where the
+    /// links it keeps run, or the end of its link with `from`, proved
+    /// as one that relays a start is ([`Shared::relays_as_end_of`]),
+    /// where `from` is the machine this node's record says made it.
+    /// A session's process can say a link's words at this socket, so
+    /// what the asker says of itself counts for nothing; and a
+    /// machine beside this one is taken from over no link it dialled
+    /// yet.
+    async fn hands_biddings(&self, from: &str) -> bool {
+        let own = |pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id());
+        if self.client.is_some_and(own) {
+            return true;
+        }
+        let maker = (self.shares.as_ref()).and_then(|shares| shares.maker().ok().flatten());
+        if maker.as_deref() != Some(from) {
+            return false;
+        }
+        let Ok((_, claims)) = self.judged().await else {
+            return false;
+        };
+        self.relays_as_end_of(from, &claims).await
     }
 }

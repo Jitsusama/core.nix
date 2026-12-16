@@ -6,9 +6,9 @@
 //! up and down, play and pause, the rest of its remote waiting for a
 //! surface of the launcher's own. A value or a key found from outside says
 //! whose it is in its note, and every row is a thing of its own, which the
-//! launcher keys it by, so no two devices share one. Every word is the launcher's own, handed to the
-//! daemon (src/home/words.rs), and no row reads the clock: when a device
-//! was read goes as a time the shell words.
+//! launcher keys it by, so no two devices share one. Every word is the
+//! launcher's own, handed to the daemon (src/home/words.rs), and no row
+//! reads the clock: when a device was read goes as a time the shell words.
 
 use serde_json::{Value, json};
 
@@ -93,9 +93,13 @@ fn key(place: &Place, more: &[&str]) -> String {
 /// drawn on it by that key and learns what is picked by it, so two
 /// thermostats, or two levels of a set point, are never one row; the id
 /// is the device's, which never moves, as a leased address can. A value's,
-/// a key's and an app's lead with their verb, since the launcher draws a
-/// row whose thing opens `verb:` as something to do. What a row is said
-/// as is its kind's thing's words, below, never this.
+/// a key's and an app's lead with their verb, since the launcher keys a
+/// row by its thing (`KeysServed.js`) and draws one whose key opens
+/// `verb:` as something to do (`Plate.js`'s `acts`). The parts are joined
+/// on bare colons, which is sound only because every device in the house
+/// is `mac:` and six octets, a fixed count of colons, and no control,
+/// value or app id holds one; the rows' tests hold the ids to that shape.
+/// What a row is said as is its kind's thing's words, below, never this.
 fn own(lead: &str, place: &Place, more: &[&str]) -> String {
     std::iter::once(place.device)
         .chain(more.iter().copied())

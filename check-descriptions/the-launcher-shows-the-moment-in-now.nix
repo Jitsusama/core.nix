@@ -110,7 +110,16 @@
   opening of a room's look its session raised another over is told so as an act's word is
   once the launcher is gone, never on the foot outright; a room's ask of its own window
   is a row under its title, its choice first, ending with Put It Off, which puts off the
-  ask it shows; what a session asks beside its first is a row of its own under its
+  ask it shows; what a session asked while that session is unheard is a row of its own
+  made of the agents daemon's record, saying so at its side and counted in what needs him
+  now, holding each answer, his own words and Put It Off and no way to a session, kept
+  while its record reads the same, a choice's Return asking the daemon to keep his answer
+  and the foot saying it is kept, the daemon's refusal as it said it, or that nothing
+  answered, a walk's answer refused in words and asked of nothing, its Put It Off naming
+  the ask its record says, none made for one whose session still stands among those
+  wanting him, one that offers no answers holding Put It Off alone, and its row and count
+  gone once it is kept no longer;
+  what a session asks beside its first is a row of its own under its
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,
   a session reached by its answers alone having it too, made again as its whole question

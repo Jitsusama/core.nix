@@ -27,7 +27,9 @@
 //! It writes hour.json each run, for cadence's hourly card: the pains
 //! heard and routed in the last hour, those still open however old, the
 //! one he hit most, the turns that stalled him, how many each cell was
-//! sent in the hour, and how many each has left unanswered past an hour.
+//! sent in the hour, how many each has left unanswered past an hour, and
+//! the pains he had to say again in the day and the week, with the
+//! latest of them in his words and how many each cell answers for.
 //!
 //! Long because a run's sends, to owners and to the ledgers' keeper,
 //! each keep the heard state before the next, and they share it here.
@@ -652,7 +654,8 @@ pub fn hear_putting(
     }
     let renamed = route::renamed(&cells, &idless, &routes);
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &renamed);
-    let mut hour = counted::at_addresses_now(hour_of(&kept, ears.at), &renamed);
+    let hour = hour_of(&kept, ears.at, &|h| !withheld(h));
+    let mut hour = counted::at_addresses_now(hour, &renamed);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
     hour.troubles = troubles(
