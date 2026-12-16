@@ -216,7 +216,7 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
             "count": len(found.asks or []),
             "target": 0,
             "as_of": kept.at.strftime("%Y-%m-%d"),
-            "means": "lines the person said in the list's last days to a session on a quest "
+            "means": "lines the person said in the list's last days to a session on a hypha "
             "that no live cell holds now, each read by nobody as an ask or as none",
         }
     }
@@ -230,7 +230,7 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
             "driving_or_active": by_mark["driving"] + by_mark["active"],
             "queued": by_mark["queued"],
             "bench_or_someday": by_mark["bench"] + by_mark["someday"] + by_mark["unmarked"],
-            "means": "open lines of open quests that no cell up to take a turn is on and no "
+            "means": "open lines of open hyphae that no cell up to take a turn is on and no "
             "live cell is kept as carrying, leaving out those put down by their owner",
         },
         # No figure is written where the list holds no lines of the person's: none said is
@@ -281,7 +281,7 @@ def nodes(told: argparse.Namespace, now: dt.datetime) -> tuple[list[Cell], int]:
     # Sessions with no quest among them are a node that says a quest in words this
     # doesn't read: every quest would be written as nobody's.
     if not any(one.quest for one in cells):
-        why = f"the nodes list {counted(len(cells), 'session')} and name no quest on any"
+        why = f"the nodes list {counted(len(cells), 'session')} and name no hypha on any"
         raise UnwrittenError(why)
     # A node that has just started, or is off the network, sees no machine but its own and
     # dates each cell elsewhere as gone since their last link, which may be days: every
@@ -342,7 +342,7 @@ def main() -> int:
         "--realm", action="append", required=True, help="a realm whose node is asked"
     )
     writes.add_argument(
-        "--words", type=pathlib.Path, help="a file of what was said of quests, where one is kept"
+        "--words", type=pathlib.Path, help="a file of what was said of hyphae, where one is kept"
     )
     writes.add_argument(
         "--counts", type=pathlib.Path, help="a file the record's figures go in, as JSON"
@@ -367,8 +367,8 @@ def main() -> int:
         return 1
     print(
         f"{tally(found.unheld)} with no live owner, {tally([*found.held, *found.worded])} held, "
-        f"{tally(found.left)} left by quests that ended, "
-        f"{counted(len(found.quiet), 'quest')} quiet, of {counted(found.sessions, 'session')}"
+        f"{tally(found.left)} left by hyphae that ended, "
+        f"{counted(len(found.quiet), 'hypha')} quiet, of {counted(found.sessions, 'session')}"
     )
     return 0
 

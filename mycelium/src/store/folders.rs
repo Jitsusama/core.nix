@@ -48,6 +48,7 @@ use crate::link::tally::Tally;
 mod gone;
 mod held;
 mod laid;
+mod leaves;
 pub(super) mod links;
 mod listed;
 pub(crate) mod plain;
@@ -127,8 +128,7 @@ const UNREACHABLE: &str = "unreachableSince";
 
 /// The field saying when, in milliseconds since the epoch, this run of the
 /// node first saw the machine of a session elsewhere out of reach, which
-/// is later than [`UNREACHABLE`] where the link dropped while the node was
-/// down.
+/// is later than [`UNREACHABLE`] where the link dropped with the node down.
 const UNREACHABLE_SEEN: &str = "unreachableSeen";
 
 /// The field saying how long, in milliseconds, earlier runs of the node saw
@@ -277,8 +277,7 @@ pub struct Folders {
     /// store opened, by its admission or its puts. That is the link's
     /// alone to say, and every link that says it runs in the node, so a
     /// machine read back is a worker only where it is named here, never
-    /// by its file, which any session running as this account could
-    /// write.
+    /// by its file, which any session of this account could write.
     workers: Arc<Mutex<BTreeSet<String>>>,
     /// When this store's node said each machine left, since it opened and
     /// until it made one of that name again, the earliest kept: the
@@ -291,14 +290,14 @@ pub struct Folders {
     /// process as its fence numbers it, a few milliseconds before the
     /// node writes over it; read in between, the session was ended, told
     /// so to every link, and back at the next reading. So what the node
-    /// holds is read from here while the file names an owner that isn't
-    /// running.
+    /// holds is read from here while the file names an owner not running.
     own: Arc<Mutex<BTreeMap<String, Own>>>,
     /// Each worker's messages that waited for their sender's presence
     /// as its link ended, until its next link takes them up.
     waited: super::waited::Kept,
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    leaves: super::leaves::Marks,
     /// What sessions are said to be stuck on ([`super::stuck`]).
     stuck: super::stuck::Kept,
     /// What the keeps of what was held back from each machine share
@@ -786,6 +785,7 @@ impl Folders {
             own: Arc::default(),
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
+            leaves: super::leaves::Marks::default(),
             stuck: super::stuck::Kept::default(),
             held_keeps: super::held_back::Keeps::default(),
             listing: Arc::default(),
