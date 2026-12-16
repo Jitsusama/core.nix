@@ -126,6 +126,19 @@ describe("a rebuild after a change", () => {
 		expect(documents?.map((d) => d.path)).toEqual([newPath]);
 	});
 
+	it("reads a document named by the mycelium's prefix beside one by the old", () => {
+		const newPath = join(root, ID, "plans", "RHIZ-20260604-CCC333.md");
+		writeSettled(newPath, plan("A Rhizomorph", "RHIZ-20260604-CCC333"));
+		const documents = discoverQuests(root).index.quests.get(ID)?.documents;
+		expect(documents?.map((d) => d.path).sort()).toEqual(
+			[planPath, newPath].sort(),
+		);
+		expect(documents?.map((d) => d.doc.frontMatter.kind)).toEqual([
+			"plan",
+			"plan",
+		]);
+	});
+
 	it("reports a README that no longer parses, every walk, until it does", () => {
 		discoverQuests(root);
 		writeSettled(readmePath, "no front matter\n");

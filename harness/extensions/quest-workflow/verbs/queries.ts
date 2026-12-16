@@ -10,6 +10,7 @@
 import { currentBootToken } from "../../../lib/internal/boot-token.ts";
 import { realmSegments } from "../../../lib/internal/machine/realm.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { documentFolderOf } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestIndex,
@@ -783,17 +784,5 @@ function renderTreeAsListing(
 
 /** Map a document id's prefix to its storage subdir. */
 export function subdirForDocumentId(id: string): string | undefined {
-	const prefix = id.split("-")[0];
-	switch (prefix) {
-		case "PLAN":
-			return "plans";
-		case "RSCH":
-			return "research";
-		case "BRIF":
-			return "briefs";
-		case "RPRT":
-			return "reports";
-		default:
-			return undefined;
-	}
+	return documentFolderOf(id);
 }

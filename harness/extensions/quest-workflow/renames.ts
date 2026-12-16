@@ -15,7 +15,10 @@ import {
 	saidPriority,
 	tagOf,
 } from "../../lib/core/quest/said.ts";
-import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
+import {
+	documentKindOf,
+	isHyphaId,
+} from "../../lib/internal/quest/creation/id.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 
 /** Actions renamed before the tool spoke mycelium, by their old name. */
@@ -38,9 +41,6 @@ const JUMPS: Readonly<Record<string, readonly [string, string]>> = {
 	defer: ["starve", saidPriority("someday")],
 };
 
-/** A document's id, as against a hypha's. */
-const DOCUMENT_ID = /^(?:PLAN|RSCH|BRIF|RPRT)-/u;
-
 /**
  * Which of the two words an old `conclude` or `retire` is said as now:
  * a document's where the call says so, names one document, or names
@@ -58,7 +58,9 @@ function endingSaid(
 		args.scope === "document" ||
 		(args.scope !== "quest" &&
 			args.scope !== "hypha" &&
-			(id === "" ? focused : DOCUMENT_ID.test(id) && !id.includes(",")));
+			(id === ""
+				? focused
+				: documentKindOf(id) !== undefined && !id.includes(",")));
 	return document ? ofDocument : ofHypha;
 }
 
