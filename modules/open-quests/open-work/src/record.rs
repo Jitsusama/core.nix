@@ -54,9 +54,13 @@ pub fn counted(first: &str) -> Option<(u64, u64)> {
     let (_, count) = first.rsplit_once(": ")?;
     let words: Vec<&str> = count.split_whitespace().collect();
     match words.as_slice() {
-        [items, "item" | "items", "in", quests, "hypha" | "hyphae" | "quest" | "quests"] => {
-            Some((items.parse().ok()?, quests.parse().ok()?))
-        }
+        [
+            items,
+            "item" | "items",
+            "in",
+            quests,
+            "hypha" | "hyphae" | "quest" | "quests",
+        ] => Some((items.parse().ok()?, quests.parse().ok()?)),
         _ => None,
     }
 }
