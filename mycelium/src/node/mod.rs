@@ -72945,8 +72945,9 @@ esac
         assert_eq!(
             refused,
             Err(Answer::Err(
-                "an agent's sprout is judged on the disk as it sees it, and the asker's \
-                 folders can't be read here; the person can start it"
+                "osprey judges an agent's sprout into a folder as its asker sees the disk, \
+                 and the asker's folders can't be read here; nothing was started: `--in \
+                 none` begins it with no repository"
                     .to_owned()
             ))
         );
