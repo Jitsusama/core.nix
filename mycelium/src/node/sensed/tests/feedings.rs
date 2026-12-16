@@ -67,7 +67,10 @@ fn a_node_that_starts_again_says_what_was_fed_that_day_before_it() {
         again.records("harbour", later).is_empty(),
         "which cells were fed isn't kept, so no tie is said until a find next feeds one"
     );
-    assert!(again.fed("slack", ["AAAAAA"], later + MINUTE));
+    assert!(
+        again.fed("slack", ["AAAAAA"], later + MINUTE),
+        "a cell the node started again feeds counts"
+    );
     again.keep(later + MINUTE).expect("kept");
     let last = NOON + 90 * MINUTE;
     let (third, _) = started(dir.path(), last);
@@ -82,7 +85,7 @@ fn a_node_that_starts_again_says_what_was_fed_that_day_before_it() {
 fn a_node_that_starts_past_midnight_counts_from_none() {
     let dir = tempfile::tempdir().expect("a folder");
     let (tied, _) = started(dir.path(), NOON);
-    assert!(tied.fed("slack", ["AAAAAA"], NOON));
+    assert!(tied.fed("slack", ["AAAAAA"], NOON), "a feeding counts");
     tied.keep(NOON).expect("kept");
     let midnight = NOON + 12 * HOUR;
     let (before, why) = started(dir.path(), midnight - 1000);
@@ -97,7 +100,10 @@ fn a_node_that_starts_past_midnight_counts_from_none() {
         (None, (0, 0)),
         "a file of the day before is dropped, which is no failure"
     );
-    assert!(after.fed("slack", ["AAAAAA"], midnight));
+    assert!(
+        after.fed("slack", ["AAAAAA"], midnight),
+        "the new day's first feeding counts"
+    );
     after.keep(midnight).expect("kept");
     let (next, _) = started(dir.path(), midnight + MINUTE);
     assert_eq!(
@@ -150,7 +156,10 @@ fn a_file_no_node_keeps_starts_the_count_from_none_and_says_why() {
     let why = why.expect("it says why");
     assert!(why.contains("is no file of its own"), "{why}");
     assert_eq!(tied.fed_of("slack", NOON), (0, 0));
-    assert!(tied.fed("slack", ["AAAAAA"], NOON));
+    assert!(
+        tied.fed("slack", ["AAAAAA"], NOON),
+        "a feeding counts beside the link"
+    );
     tied.keep(NOON).expect("kept");
     assert_eq!(
         fs::read_to_string(&elsewhere).expect("read"),
@@ -174,10 +183,13 @@ fn feedings_are_kept_as_one_counts_and_once_a_minute_at_the_most() {
         !file(dir.path()).exists(),
         "a node that fed no cell writes nothing"
     );
-    assert!(tied.fed("slack", ["AAAAAA"], NOON));
+    assert!(tied.fed("slack", ["AAAAAA"], NOON), "a feeding counts");
     tied.keep(NOON).expect("kept");
     let first = fs::read_to_string(file(dir.path())).expect("read");
-    assert!(tied.fed("slack", ["BBBBBB"], NOON + 1000));
+    assert!(
+        tied.fed("slack", ["BBBBBB"], NOON + 1000),
+        "another cell's counts a second on"
+    );
     tied.keep(NOON + 1000).expect("left");
     assert_eq!(
         fs::read_to_string(file(dir.path())).expect("read"),
@@ -192,7 +204,10 @@ fn feedings_are_kept_as_one_counts_and_once_a_minute_at_the_most() {
         "and is written a minute on"
     );
     let nowhere = Tied::default();
-    assert!(nowhere.fed("slack", ["AAAAAA"], NOON));
+    assert!(
+        nowhere.fed("slack", ["AAAAAA"], NOON),
+        "a node with no folder counts all the same"
+    );
     nowhere
         .keep(NOON)
         .expect("a node with no folder keeps none");
@@ -203,7 +218,10 @@ fn what_is_kept_of_a_day_is_a_minute_of_its_last_hour_and_an_hour_before() {
     let dir = tempfile::tempdir().expect("a folder");
     let (tied, _) = started(dir.path(), NOON);
     for minute in 0..180 {
-        assert!(tied.fed("slack", ["AAAAAA"], NOON + minute * MINUTE));
+        assert!(
+            tied.fed("slack", ["AAAAAA"], NOON + minute * MINUTE),
+            "a cell fed a minute on counts again: {minute}"
+        );
     }
     let now = NOON + 179 * MINUTE;
     tied.keep(now).expect("kept");
