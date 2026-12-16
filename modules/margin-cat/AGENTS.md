@@ -1610,6 +1610,8 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
   where the slide had it"
+- Held by `margin-cat-one-screen.qml`: "on a jump of several workspaces it stays on its window
+  as far as niri slides it"
 - Held by `margin-cat-games.qml`: "the yarn drops in from wholly over the screen's top, two
   cells short of its paws"
 - Held by `margin-cat-games.qml`: "sent off her window's side she pays its thread out in
@@ -1620,8 +1622,7 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   only sat at rest"
 - Held by `margin-cat-chases.qml`: "perched, a teal body lies under its wings and two
   feelers reach out before it"
-- Owed since 2026-12-16: the puppy on his mail round cut off at her top's end (at play
-  he's whole, A Little Puppy Too); the butterfly never a beetle; and the puppy's flow,
-  which The Puppy Brings the Letters holds with these words.
+- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, which The Puppy
+  Brings the Letters holds with these words.
 
 [design]: ../../docs/design.md
