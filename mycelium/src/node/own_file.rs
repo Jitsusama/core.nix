@@ -1,6 +1,7 @@
 //! A list the node keeps whole in one file of its own, across its
 //! restarts: read as the node starts, moved aside where it is no list,
-//! and written whole at each change, beside itself first.
+//! copied aside before a write that drops entries of it, and written
+//! whole at each change, beside itself first.
 
 use std::fs;
 use std::io;
@@ -79,6 +80,31 @@ fn set_aside(file: &Path, why: &str, words: &Words) -> bool {
         }
     }
     !file.exists()
+}
+
+/// Copies `file` as it stands beside it as `<file>.left-out.<millis>`,
+/// flushed to the disk, and says where: what a write is about to drop
+/// of it can still be seen there. None where `file` is gone, and
+/// nothing is left beside it where the copy fails.
+pub(super) fn copied_aside(file: &Path) -> io::Result<Option<PathBuf>> {
+    let mut from = match fs::File::open(file) {
+        Ok(from) => from,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let mut aside = file.as_os_str().to_owned();
+    aside.push(format!(".left-out.{}", Timestamp::now().as_millisecond()));
+    let aside = PathBuf::from(aside);
+    let mut to = fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(&aside)?;
+    let copied = io::copy(&mut from, &mut to).and_then(|_| to.sync_all());
+    if let Err(error) = copied {
+        let _ = fs::remove_file(&aside);
+        return Err(error);
+    }
+    Ok(Some(aside))
 }
 
 /// Writes `list` to `file` whole, beside it first, flushed to the disk

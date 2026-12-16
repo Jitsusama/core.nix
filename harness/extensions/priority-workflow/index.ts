@@ -96,7 +96,6 @@ import {
 	historyIn,
 } from "../../lib/internal/priority/room-darwin.ts";
 import {
-	placesNow,
 	sendsWholeRun,
 	takesKnown,
 	takesNow,
@@ -634,9 +633,8 @@ export function keepQueue(
 			session,
 			room: recent,
 			cgroupFor,
-			sendsWholeRun: (command, cwd, quest) =>
+			sendsWholeRun: (command, cwd) =>
 				sendsWholeRun(command, cwd, takesKnown(), undefined, undefined, {
-					...(quest === undefined ? {} : { quest }),
 					timedProjects: timed,
 				}),
 			timedProjects: () => timed,
@@ -667,10 +665,8 @@ export function keepQueue(
 	pi.on("session_shutdown", async () => stop());
 
 	// A changed-checks run asks what nix-offload takes before it spawns,
-	// so even a session's first is held to what a sent run needs, and an
-	// elsewhere run asks where its kind goes, so it is judged on a fresh
-	// answer. Heavy work has the room read for it, so its turn can be
-	// given as it asks.
+	// so even a session's first is held to what a sent run needs. Heavy
+	// work has the room read for it, so its turn can be given as it asks.
 	pi.on("tool_call", async (event, ctx) => {
 		if (!isToolCallEventType("bash", event)) return;
 		// A folder found here, between ticks, holds this very call to turns:
@@ -679,7 +675,6 @@ export function keepQueue(
 		if (!found()) return;
 		const { command } = event.input;
 		if (runsChangedChecks(command)) await takesNow();
-		await placesNow(command, ctx.cwd).catch(() => undefined);
 		const here = { cwd: ctx.cwd, home: homedir() };
 		if (mayBeTimed(command)) await timedNow(ctx);
 		const where = { ...here, timedProjects: timed };

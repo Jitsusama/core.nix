@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeDeps } from "../../../extensions/session-ending-interceptor/index.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 /** A node at `socket` holding one idle session on `machine`. */
 async function nodeAnswering(
@@ -33,7 +34,9 @@ async function nodeAnswering(
 			client.write(`${JSON.stringify(answer)}\n`);
 		});
 	});
-	await new Promise<void>((listening) => server.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		server.listen(socketName(socket), listening),
+	);
 	return server;
 }
 
@@ -194,7 +197,10 @@ describe("the node the interceptor reads by default", () => {
 
 			const silent = createServer(() => {});
 			await new Promise<void>((listening) =>
-				silent.listen(join(run, "mycelium", "quiet.sock"), listening),
+				silent.listen(
+					socketName(join(run, "mycelium", "quiet.sock")),
+					listening,
+				),
 			);
 			servers.push(silent);
 			const partly = await nodeDeps(env).sessions();
@@ -229,7 +235,7 @@ describe("the node the interceptor reads by default", () => {
 			});
 		});
 		await new Promise<void>((listening) =>
-			server.listen(join(run, "mycelium", "work.sock"), listening),
+			server.listen(socketName(join(run, "mycelium", "work.sock")), listening),
 		);
 		try {
 			const sessions = await nodeDeps({

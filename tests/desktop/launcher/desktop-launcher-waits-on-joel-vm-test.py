@@ -1012,7 +1012,7 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
                 and [fact for fact in shown["drawer"]["facts"] if fact in owned] == owned
                 and "Due" not in shown["drawer"]["facts"]
                 # Its quest is the eyebrow's, so no fact says it again.
-                and "Quest" not in shown["drawer"]["facts"]
+                and "Hypha" not in shown["drawer"]["facts"]
                 and shown["drawer"]["eyebrow"] == "from Reef Quest \u00b7 to-do"
             )
         )
@@ -1021,7 +1021,7 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
         # It Off, then its quest, which the index holds.
         desktop.step_in("ret")
         desktop.launcher_until(
-            lambda shown: shown["rows"] == ["Mark It Done", "Put It Off", "Open Its Quest"]
+            lambda shown: shown["rows"] == ["Mark It Done", "Put It Off", "Open Its Hypha"]
         )
         desktop.close_launcher()
     finally:
@@ -1786,7 +1786,7 @@ def looks_drawer(shown: dict[str, Any]) -> tuple[str, str | None, bool] | None:
     if not drawer.get("shown"):
         return None
     facts = dict(zip(drawer["drawnFacts"], drawer["values"], strict=True))
-    return drawer["eyebrow"], facts.get("Session"), "Quest" in facts
+    return drawer["eyebrow"], facts.get("Session"), "Hypha" in facts
 
 
 # A binding that throws or assigns the wrong type only warns, and

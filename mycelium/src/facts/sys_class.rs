@@ -115,11 +115,12 @@ fn listed(folder: &Path) -> Option<(Vec<linux::Supply>, bool)> {
 }
 
 /// The power supply whose folder is `folder`, and whether it is
-/// whole: each of its files that is there read. A peripheral's own
-/// battery is whole whatever its files answer: no measure says
-/// anything of one ([`linux::power`]), and a device that sleeps
-/// answers its charge with an error for as long as it does, which
-/// would else keep the machine's own supplies from ever being kept.
+/// whole: its kind said, and each of its files that is there read.
+/// One whose scope says it is a peripheral's own battery is whole
+/// whatever its other files answer: no measure says anything of one
+/// ([`linux::power`]), and a device that sleeps answers its charge
+/// with an error for as long as it does, which would else keep the
+/// machine's own supplies from ever being kept.
 fn supply(folder: &Path) -> (linux::Supply, bool) {
     let read = Cell::new(true);
     // A supply's folder holds the files of its kind alone, mains no
@@ -140,7 +141,11 @@ fn supply(folder: &Path) -> (linux::Supply, bool) {
         online: said("online") == "1",
         capacity: said("capacity").parse().ok(),
     };
-    let whole = read.get() || supply.scope == "Device";
+    // Every supply the kernel lists says its kind, so one that says
+    // none was caught as it came or went: its other files read as
+    // not there, which is no word of what it is.
+    let said_whole = read.get() || supply.scope == "Device";
+    let whole = !supply.kind.is_empty() && said_whole;
     (supply, whole)
 }
 
@@ -526,6 +531,113 @@ mod tests {
         assert!(
             after >= first,
             "the clock read again reads no earlier: {first:?} then {after:?}"
+        );
+    }
+
+    // The clock is the kernel's of time since boot. A wait between
+    // two readings is counted, as a clock of this process's own work
+    // or one that stood still would not count it, and both readings
+    // lie between what /proc/uptime said before them and after, as
+    // the wall's clock would not.
+    #[test]
+    fn the_clock_counts_a_wait_and_reads_as_the_kernels_time_since_boot() {
+        let uptime = || {
+            let said = fs::read_to_string("/proc/uptime").expect("the kernel's time since boot");
+            let first = said.split_whitespace().next().expect("its first word");
+            let (seconds, hundredths) = first.split_once('.').expect("seconds and hundredths");
+            let seconds = seconds.parse().expect("seconds in digits");
+            let hundredths: u32 = hundredths.parse().expect("hundredths in digits");
+            Duration::new(seconds, hundredths * 10_000_000)
+        };
+        let wait = Duration::from_millis(10);
+        let before = uptime();
+        let first = up();
+        // The wait passes here whole, which a clock that counts it
+        // reads as that much later at the least.
+        std::thread::sleep(wait);
+        let second = up();
+        // /proc/uptime says whole hundredths, so what it says after
+        // may be a hundredth short of the clock.
+        let after = uptime() + Duration::from_millis(10);
+        assert!(
+            second.saturating_sub(first) >= wait,
+            "a wait of {wait:?} is counted: {first:?} then {second:?}"
+        );
+        assert!(
+            before <= first && second < after,
+            "both lie in what /proc/uptime said: {before:?}, {first:?}, {second:?}, {after:?}"
+        );
+    }
+
+    // A class folder that is there and can't be listed, here a plain
+    // file in its place, is no whole listing: the other's cards are
+    // said, this once, and the next measure lists again.
+    #[test]
+    fn a_class_folder_past_listing_keeps_the_others_cards_from_being_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let (drm, accel) = (sys.path().join("drm"), sys.path().join("accel"));
+        card(&drm, "card0", Some("i915"));
+        fs::write(&accel, "").expect("a file where the neural processors' folder would be");
+        let kept = KeptFor::new(KEPT);
+        let said = |at: Duration| driven(&kept, &drm, &accel, at);
+        assert_eq!(said(Duration::ZERO), ["i915"], "the one card is said");
+        card(&drm, "card0", Some("xe"));
+        assert_eq!(
+            said(Duration::ZERO),
+            ["xe"],
+            "a measure at the same instant lists again, since a listing short a folder wasn't kept"
+        );
+    }
+
+    // A neural processor that says no driver tears the listing as a
+    // graphics card does: the cards that say theirs are said, this
+    // once, and the next measure lists again.
+    #[test]
+    fn a_neural_processor_that_says_no_driver_keeps_the_listing_from_being_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let (drm, accel) = (sys.path().join("drm"), sys.path().join("accel"));
+        card(&drm, "card0", Some("i915"));
+        card(&accel, "accel0", None);
+        let kept = KeptFor::new(KEPT);
+        let said = |at: Duration| driven(&kept, &drm, &accel, at);
+        assert_eq!(
+            said(Duration::ZERO),
+            ["i915"],
+            "the card with a driver is said"
+        );
+        card(&drm, "card0", Some("xe"));
+        assert_eq!(
+            said(Duration::ZERO),
+            ["xe"],
+            "a measure at the same instant lists again, since a listing short a driver wasn't kept"
+        );
+    }
+
+    // A supply that says no kind, as one whose folder went away
+    // between the listing and the reading of its files, was caught
+    // as it came or went: it is said as it was found, this once,
+    // and the listing isn't kept.
+    #[test]
+    fn a_supply_that_says_no_kind_is_said_once_and_the_listing_is_not_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        battery(sys.path(), "80");
+        supply(sys.path(), "usb-c", &[]);
+        let kept = KeptFor::new(KEPT);
+        let own = |at: Duration| {
+            let supplies = supplies_by(&kept, sys.path(), || at)?;
+            let own = supplies.iter().find(|supply| supply.kind == "Battery")?;
+            Some((supplies.len(), own.capacity))
+        };
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(80))),
+            "both are listed, the battery with its charge"
+        );
+        battery(sys.path(), "70");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(70))),
+            "a measure at the same instant reads again, since a supply of no kind kept nothing"
         );
     }
 

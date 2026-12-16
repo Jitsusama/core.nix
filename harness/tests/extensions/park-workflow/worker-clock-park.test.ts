@@ -19,7 +19,6 @@ import {
 	type Parkable,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
-import { WAKE_BEGINS_UNTOLD } from "../../../extensions/park-workflow/worker-clock.ts";
 import {
 	NAMED_PARK_AFTER_MS,
 	OLD_PARK_AFTER_MS,
@@ -30,6 +29,7 @@ import {
 	type ParkAsk,
 	parkSwitch,
 } from "../../../lib/internal/session/park.ts";
+import { WAKE_BEGINS_UNTOLD } from "../../../lib/internal/session/worker-clock.ts";
 import type { keepOwnHold } from "../../../lib/mesh/own-hold.ts";
 import { WINDOW_JOINED } from "../../../lib/mesh/own-joined.ts";
 import { quietFor, until } from "../../support/until.ts";
