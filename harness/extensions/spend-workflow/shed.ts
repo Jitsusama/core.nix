@@ -35,7 +35,7 @@ import {
 	mkdirSync,
 	openSync,
 	readFileSync,
-	writeSync,
+	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -189,7 +189,10 @@ function capturing(dir: string, at: number) {
 				.map((row) => `${JSON.stringify({ table, ...row })}\n`)
 				.join("");
 			const member = gzipSync(lines);
-			writeSync(fd, member);
+			// Every byte or a throw: one write may stop short on a full
+			// disk without saying so, and a member cut short hides those
+			// after it.
+			writeFileSync(fd, member);
 			// On the disk before the rows go, or it captured nothing.
 			fsyncSync(fd);
 			bytes += member.length;
@@ -205,6 +208,44 @@ function capturing(dir: string, at: number) {
 	};
 }
 
+/**
+ * The record beside the ledger in `dir` as it stands, less what an
+ * earlier refusal or failure said; nothing where none reads.
+ */
+function recordKept(dir: string): Record<string, unknown> {
+	try {
+		const kept: unknown = JSON.parse(
+			readFileSync(join(dir, SHED_NAME), "utf8"),
+		);
+		if (typeof kept !== "object" || kept === null) return {};
+		return Object.fromEntries(
+			Object.entries(kept).filter(
+				([key]) => key !== "refused" && key !== "failed",
+			),
+		);
+	} catch {
+		// No record yet, or one cut short: nothing was shed that it says.
+		return {};
+	}
+}
+
+/**
+ * Whether a shedding has taken the ledger in `dir` before, by the
+ * tables its record says it walked. A refusal's record or a failure's
+ * alone opens nothing: the first shedding is the one somebody watched.
+ */
+function shedBefore(dir: string): boolean {
+	return Array.isArray(recordKept(dir).tables);
+}
+
+/** Add `note` to the record in `dir`, what a shedding said there kept. */
+function noteRecord(dir: string, note: Record<string, unknown>): void {
+	writeWhole(
+		join(dir, SHED_NAME),
+		`${JSON.stringify({ ...recordKept(dir), ...note })}\n`,
+	);
+}
+
 /** Shed the ledger in `dir` on the terms above, and say what was done. */
 export async function settleShed(
 	dir: string,
@@ -214,18 +255,17 @@ export async function settleShed(
 	sweepCaptures(join(dir, CAPTURES_FOLDER), now);
 	const ledger = join(dir, LEDGER_NAME);
 	if (!existsSync(ledger)) return { kind: "none" };
-	if (!deps.byHand && !existsSync(join(dir, SHED_NAME)))
-		return { kind: "none" };
+	if (!deps.byHand && !shedBefore(dir)) return { kind: "none" };
 
 	const keptBefore = await keptBytes(dir);
 	const needed = 3 * keptBefore + SHRINK_SPARE_BYTES;
 	const had = (deps.room ?? freeBeside)(dir);
 	if (had < needed) {
 		const why = `A shedding needs ${needed} bytes free beside the ledger, and ${had} are.`;
-		writeWhole(
-			join(dir, SHED_NAME),
-			`${JSON.stringify({ at: new Date(now).toISOString(), refused: why })}\n`,
-		);
+		noteRecord(dir, {
+			...(shedBefore(dir) ? {} : { at: new Date(now).toISOString() }),
+			refused: why,
+		});
 		return { kind: "refused", why };
 	}
 
@@ -304,6 +344,16 @@ export async function settleShed(
 		};
 		writeWhole(join(dir, SHED_NAME), `${JSON.stringify(record)}\n`);
 		return { kind: "shed", record };
+	} catch (error) {
+		// A run that failed says so where the next reads it: pieces it
+		// took before it failed are gone, and nothing else would say.
+		noteRecord(dir, {
+			failed: {
+				at: new Date(now).toISOString(),
+				why: error instanceof Error ? error.message : String(error),
+			},
+		});
+		throw error;
 	} finally {
 		release();
 	}

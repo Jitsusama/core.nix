@@ -139,6 +139,7 @@ WITH next_turn AS (
 	JOIN turns AS n
 		ON n.session_id = c.session_id
 		AND n.kind = 'assistant'
+		AND n.rolled IS NULL
 		AND n.timestamp > c.timestamp
 	WHERE c.kind = 'compaction'
 	GROUP BY c.digest
@@ -198,8 +199,10 @@ FROM (
 			-- A rolled row holds a whole day of this machine's, so it is
 			-- here for every said day whose span touches that day.
 			OR (t.rolled IS NOT NULL
-				AND date(t.timestamp) >= date(e.counted_from, 'localtime')
-				AND date(t.timestamp) <= date(e.counted_to, 'localtime')))
+				AND date(t.timestamp, 'localtime')
+					>= date(e.counted_from, 'localtime')
+				AND date(t.timestamp, 'localtime')
+					<= date(e.counted_to, 'localtime')))
 	GROUP BY e.session_id, e.day
 )
 WHERE said_turns > turns_here;

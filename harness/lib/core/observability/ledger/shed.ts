@@ -150,6 +150,16 @@ export async function shedMarks(db: Db): Promise<ShedMarks> {
 	return marks;
 }
 
+/**
+ * A time that reads as a day and an hour, as a log's own stamps do. A
+ * row whose time does not (a log entry with none is kept with an empty
+ * one) is never old enough to shed: no day could count or roll it, and
+ * a guard that turned such rows away would lose every later one.
+ */
+const DATED = /^[12]\d{3}-[01]\d-[0-3]\dT/;
+/** {@link DATED} as the ledger's own statements test it. */
+const DATED_SQL = "GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]T*'";
+
 /** A row as a piece read it. */
 type Row = Readonly<Record<string, unknown>> & { readonly shed_rowid: number };
 
@@ -162,15 +172,8 @@ async function walk(
 ): Promise<ShedTable & { paused?: string }> {
 	const clock = options.clock ?? Date.now;
 	const size = options.pieceRows ?? PIECE_ROWS;
-	const taken = `rowid >= ? AND rowid <= ? AND ${plan.stamp} < ?${
-		plan.rolls ? " AND rolled IS NULL" : ""
-	}`;
-	await db.run(
-		`INSERT INTO shed_marks (what, before) VALUES (?, ?)
-			ON CONFLICT (what) DO UPDATE SET before = excluded.before
-			WHERE excluded.before > shed_marks.before`,
-		[plan.mark, before],
-	);
+	const taken = `rowid >= ? AND rowid <= ? AND ${plan.stamp} < ?
+		AND ${plan.stamp} ${DATED_SQL}${plan.rolls ? " AND rolled IS NULL" : ""}`;
 	const told = { shed: 0, pieces: 0, lockMs: 0, longestMs: 0 };
 	for (let from = 0; ; ) {
 		const rows = await db.all<Row>(
@@ -183,7 +186,10 @@ async function walk(
 		const first = rows[0]?.shed_rowid ?? from;
 		from = last.shed_rowid + 1;
 		const real = plan.rolls ? rows.filter((row) => row.rolled === null) : rows;
-		const old = real.filter((row) => String(row[plan.stamp]) < before);
+		const old = real.filter((row) => {
+			const stamp = String(row[plan.stamp]);
+			return stamp < before && DATED.test(stamp);
+		});
 		if (old.length === 0) {
 			// Only rows to keep: the walk's end. A piece of rolled rows
 			// alone is walked past, since turns written since stand after.
@@ -191,10 +197,20 @@ async function walk(
 			continue;
 		}
 		await options.capture?.(plan.table, old);
-		const began = clock();
 		await db.exec("BEGIN IMMEDIATE");
+		// From here, not from before the wait for it: what is told is how
+		// long a writer was kept out, not how long this one was.
+		const began = clock();
 		try {
 			const range = [first, last.shed_rowid, before];
+			// The mark moves with the first rows it speaks for and never
+			// before them: a run that takes nothing turns no row away.
+			await db.run(
+				`INSERT INTO shed_marks (what, before) VALUES (?, ?)
+					ON CONFLICT (what) DO UPDATE SET before = excluded.before
+					WHERE excluded.before > shed_marks.before`,
+				[plan.mark, before],
+			);
 			if (plan.leaves !== undefined) await db.run(plan.leaves, range);
 			const { changes } = await db.run(
 				`DELETE FROM ${plan.table} WHERE ${taken}`,
@@ -247,9 +263,10 @@ export async function oldRows(
 	try {
 		for (const plan of WALKS) {
 			const [row] = await db.all<{ n: number }>(
-				`SELECT COUNT(*) AS n FROM ${plan.table} WHERE ${plan.stamp} < ?${
-					plan.rolls ? " AND rolled IS NULL" : ""
-				}`,
+				`SELECT COUNT(*) AS n FROM ${plan.table}
+					WHERE ${plan.stamp} < ? AND ${plan.stamp} ${DATED_SQL}${
+						plan.rolls ? " AND rolled IS NULL" : ""
+					}`,
 				[before[plan.mark]],
 			);
 			old[plan.table] = row?.n ?? 0;

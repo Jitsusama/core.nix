@@ -395,15 +395,23 @@ call past thirty days or a turn past sixty (asked of each reader on
   goes is the turn itself: a rolled row has no document, thinking
   level, run or cache facts, so spend by document or thinking level
   shows it in the unnamed slice, and `misses`, `cycles`, `runs` and
-  `compaction_moments` hold nothing older. A day is the machine's own,
-  and a rolled row is stamped at its noon.
+  `compaction_moments` hold nothing older, and a run that began
+  before the sixty days reads from its first kept turn. Turns with no
+  cost are rolled apart from those with one, so how many had none
+  holds. A day is the machine's own, and a rolled row is stamped at
+  that day's noon by the machine's own clock.
+- **A row whose time reads as no day** (a log entry with none is kept
+  with an empty one) is never shed and never turned away.
 - **Never shed**: a session, a rolled row, a day's counts, and a
   session's days said from another machine.
 - **A shed row does not come back.** The time rows were shed before is
-  kept in `shed_marks`, and a trigger on each table ignores an insert
-  older than its mark, so a log read whole again adds nothing, on
-  older code too. The session logs still hold every row: indexing
-  them into a new ledger gives all of them again.
+  kept in `shed_marks`, moved with the first rows it speaks for, and
+  a trigger on each table ignores an insert older than its mark, so a
+  log read whole again adds nothing, on older code too. The cost: a
+  log older than the mark that the ledger first meets after a
+  shedding adds nothing either, and nothing says so. The session logs
+  still hold every row: indexing them into a new ledger gives all of
+  them again.
 - **In pieces.** Each table is walked from its lowest rowid, 2,000
   rows at a time. A piece is read, written to the capture, then taken
   in one transaction with what it leaves, so the write lock is held
@@ -420,8 +428,9 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **In one place**, the daily measure's unit, after its report: in the
   background slice, its memory bound, in no session, five minutes at
   the most, the rest left to the next morning. It takes nothing by
-  itself until a first run by hand has left `ledger-shed.json`:
-  `node scripts/shed-ledger.ts [--shrink] [--minutes N]`.
+  itself until a first run by hand has shed and left its record in
+  `ledger-shed.json`; a refusal's record or a failure's alone opens
+  nothing: `node scripts/shed-ledger.ts [--shrink] [--minutes N]`.
 - **A copy first**: `--dir FOLDER --agree` sheds a ledger copied to
   another folder and reads its sums on either side: the whole, and
   spend by model, day, session, kind, repo and hypha, with the rows
@@ -441,6 +450,9 @@ call past thirty days or a turn past sixty (asked of each reader on
   and after, the capture, the room, the process's peak memory and
   bytes written, the three stops as last read, and `overBound` where
   the ledger keeps more than 4 GiB with everything old enough shed.
+  A run refused or failed since adds `refused` or `failed` to it, with
+  why, and the next whole run takes that away. Lock time is counted
+  from when a piece had the lock, not from when it began to wait.
 - **A shrink at its end** only when a run by hand asks, once the walk
   is whole, whatever share of the file is free. Where it stalled the
   apps' memory more than 10,000 us it writes `ledger-shrink-held.json`,
