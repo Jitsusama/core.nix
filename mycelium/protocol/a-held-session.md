@@ -1270,6 +1270,37 @@ time; told no worker socket it writes the file beside the one
 `MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
 in no hold at all it marks nothing and says so.
 
+A start of a command that resumes a session, which nobody is sure
+to watch, is told `PI_STARTS_UNATTENDED=1`; every other start is
+told no `PI_STARTS_UNATTENDED` at all, whatever the person's
+environment or the holder's own holds under the name. The holder
+sees nobody at a window, so it goes by what began the start. A key
+typed in a joined window that wakes a parked program is a person
+there, and that start is not told. A word that wakes one, its wake
+file or a steer, needs nobody there, and that start is told. A start
+neither woke, a hold's first and one its program asked for by
+quitting, is told where the node began the hold, which runs it
+through the person's login shell, and not where a terminal did. It
+is not the `unattended` a start is asked with, and is said whatever
+that says.
+
+The word is pi's to read and mycelium only says it. A pi built to
+read it asks nothing as it starts that a person would have to
+answer: where it would have asked whether to fork a session found
+among another folder's records, it opens the session where it was
+made, and where that folder can't be entered it ends with code 65
+and a line saying why. So wherever these pages say a pi so started
+asks of nobody whether to fork its session, a pi built to read the
+word, told it, goes on or ends as said here. Its holder keeps that
+end as it keeps any program's, the code in its journal and the line
+among its last words, and no part of mycelium reads the line to say
+why the session ended. A pi built before
+the word starts as it did, and keeps the word for whatever it
+starts, as a wrapper that resumes a session does. A start a
+person's launcher asked of the node is told though the person joins
+it at once, and a program quitting to start again in a hold a
+terminal began is not told though the terminal may have left.
+
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
 rows then columns, two bytes each, sent on joining and on each change.

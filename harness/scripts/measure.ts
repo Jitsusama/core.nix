@@ -40,6 +40,11 @@
  * machine runs, as they stand when the measure is made, after the
  * one-call turns (`behind-green.ts`).
  *
+ * Just before the idle cells a day's measure says what each
+ * receptor of this machine's mycelium nodes fed its cells: how many
+ * cells sense each source and how often one was told of a change
+ * (`receptors-fed.ts`).
+ *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
  * unless `--out` names a file. The path is printed.
@@ -77,6 +82,7 @@ import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { receptorsSection } from "./receptors-fed.ts";
 import { runsSection } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
@@ -215,7 +221,7 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
-		purposeSection(opts.now),
+		await purposeSection(opts.now),
 		"",
 		oneCall.trimEnd(),
 		"",
@@ -226,6 +232,7 @@ export async function measure(opts: {
 		"",
 		missions.trimEnd(),
 		"",
+		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
 		idle.trimEnd(),
 		"",
 		sensed.trimEnd(),
@@ -289,25 +296,25 @@ async function leaseWithin(
 }
 
 /**
- * What a measure that couldn't index says of the figures it read: a
- * pass in a session held the ledger, so they stand as the last pass
- * left them.
- */
-/**
  * The section on what cells are for, of the day before `until` in a
  * week's report as in a day's; or a sentence where it could not be
  * counted, since it is read after every other section is made and a
  * count that throws must not lose them.
  */
-function purposeSection(until: number): string {
+async function purposeSection(until: number): Promise<string> {
 	try {
-		return formatPurposeCount(purposeCountHere(until)).trimEnd();
+		return formatPurposeCount(await purposeCountHere(until)).trimEnd();
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
 	}
 }
 
+/**
+ * What a measure that couldn't index says of the figures it read: a
+ * pass in a session held the ledger, so they stand as the last pass
+ * left them.
+ */
 export function unindexedSaid(stamp: ReturnType<typeof readStamp>): string {
 	const last =
 		stamp === undefined

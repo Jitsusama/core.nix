@@ -4897,39 +4897,10 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
     );
 }
 
-/// Makes `changed`'s machine one that builds for itself with its four
-/// turns here held, each naming this test's process as the run holding
-/// it, as a run here writes it: the turns, and the folder its marks are
-/// in.
-fn four_held_here(changed: &Changed) -> (Vec<fs::File>, PathBuf) {
-    use std::io::Write;
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    executable(&changed.bin.join("sh"), SH);
-    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    let config = changed.folder.path().join("nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(config.join("builds-itself"), "").unwrap();
-    // A runtime folder is used only when it's this account's alone, and
-    // a temp folder under one with a default ACL is made open to a group.
-    let alone = std::os::unix::fs::PermissionsExt::from_mode(0o700);
-    fs::set_permissions(changed.folder.path(), alone).unwrap();
-    let turns = changed.folder.path().join("nix-offload-there");
-    fs::create_dir_all(&turns).unwrap();
-    let held = (1..=4)
-        .map(|turn| {
-            let mut file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
-            file.lock().unwrap();
-            let pid = std::process::id();
-            writeln!(file, "pid {pid}, a changed-checks run here from 1000").unwrap();
-            file
-        })
-        .collect();
-    (held, config)
-}
-
-/// What has a changed-checks run wait for its turn here, as merge-net's
-/// gates and main's keeper set it.
-const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
+// The four turns held by a case, and a run that gives its own back.
+#[path = "there/turn_back.rs"]
+mod turn_back;
+use turn_back::{WAITS_HERE, four_held_here};
 
 #[test]
 fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {
@@ -9547,7 +9518,8 @@ fn a_run_here_gets_a_builders_shell_rather_than_its_callers() {
     fs::create_dir_all(&config).unwrap();
     fs::write(config.join("builds-itself"), "").unwrap();
     let (git_dir, index) = (run.tree.join(".git"), run.tree.join(".git/index"));
-    let callers: [(&str, &Path); 3] = [
+    let callers: [(&str, &Path); 4] = [
+        ("CHANGED_CHECKS_EVALUATED", &index),
         ("GIT_DIR", &git_dir),
         ("GIT_WORK_TREE", &run.tree),
         ("GIT_INDEX_FILE", &index),

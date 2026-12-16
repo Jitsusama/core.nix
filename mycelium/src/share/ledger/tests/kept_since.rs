@@ -9,6 +9,7 @@ use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
 mod passed_kept;
+mod read_unopened;
 
 const QUEST: &str = "QEST-20261216-SINCE1";
 

@@ -56,25 +56,52 @@ function env(): NodeJS.ProcessEnv {
 	return { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` };
 }
 
-/** Spawner operations that run each command through pi's own shell. */
+/**
+ * How long a stand-in's saying of its spawner takes where no read
+ * begins meanwhile: long enough that one not waiting on it would.
+ */
+const SAYING_MS = 50;
+
+/**
+ * Spawner operations that run each command through pi's own shell,
+ * counting each time they were asked to say their spawner again. A
+ * saying takes SAYING_MS and is noted as it ends, or as a command
+ * begins meanwhile, so a read that didn't wait on it shows before it.
+ */
 function spawner(commands: string[] = []): SpawnerOperations & {
 	retired: number;
+	resaid: number;
 } {
 	const local = createLocalBashOperations();
+	let begins: (() => void) | undefined;
 	const ops = {
 		retired: 0,
+		resaid: 0,
 		exec: (
 			command: string,
 			cwd: string,
 			settings: Parameters<SpawnerOperations["exec"]>[2],
 		) => {
 			commands.push(command);
+			begins?.();
 			return local.exec(command, cwd, settings);
 		},
 		retire: () => {
 			ops.retired += 1;
 		},
 		spares: async () => true,
+		resay: async () => {
+			ops.resaid += 1;
+			await new Promise<void>((said) => {
+				begins = said;
+				// A real pause is the point: that no read begins meanwhile is an
+				// absence, with no event to wait on.
+				setTimeout(said, SAYING_MS);
+			});
+			begins = undefined;
+			commands.push("said again");
+			return "taken" as const;
+		},
 	};
 	return ops;
 }
@@ -283,6 +310,7 @@ describe("a session's spawner", () => {
 				exec: (command, cwd, settings) => fallback.exec(command, cwd, settings),
 				retire: () => undefined,
 				spares: async () => true,
+				resay: async () => "unsaid",
 			}),
 		});
 		const run = runs.runFor("session-a");
@@ -291,6 +319,78 @@ describe("a session's spawner", () => {
 		expect(ran.stdout).toBe("ran\n");
 		expect(said).toHaveLength(1);
 		expect(said[0]).toContain("session-a: ");
+	});
+});
+
+describe("a read the node refuses for holding no word for its spawner", () => {
+	/** What the node says of a spawner its host hasn't said, in its own words. */
+	const NO_WORD =
+		"this asks below pi host process 7 through a pi-spawner this node can't tie to a session the host proves: it holds no word for the spawner, as where the host hasn't said it since this node started or its word was refused (the node's log says why), or a process on the line has changed since";
+
+	/** A read of session-a's through a spawner stand-in, and what that was asked. */
+	async function readBelow(name: string) {
+		vi.stubEnv("PATH", env().PATH);
+		const commands: string[] = [];
+		const runs = sensedRuns({
+			sharing: () => true,
+			spawnerFor: () => spawner(commands),
+		});
+		const ran = await runs.runFor("session-a")(name, [], {
+			cwd: "/",
+			timeoutMs: 10_000,
+		});
+		const asked = commands.map((one) => (one === "said again" ? one : "read"));
+		return { ran, asked };
+	}
+
+	it("has the spawner said again and is run once more, ending on what that says", async () => {
+		const once = join(bin, "refused-once");
+		await program(
+			"reader",
+			`[ -e '${once}' ] && { echo read; exit 0; }; : > '${once}'; echo "${NO_WORD}" >&2; exit 77`,
+		);
+
+		const { ran, asked } = await readBelow("reader");
+
+		expect(asked, "what the spawner was asked, in turn").toEqual([
+			"read",
+			"said again",
+			"read",
+		]);
+		expect(ran, "what the read came to").toEqual({
+			code: 0,
+			stdout: "read\n",
+			stderr: "",
+		});
+	});
+
+	it("ends on the second refusal, asking no third time", async () => {
+		await program("reader", `echo "${NO_WORD}" >&2; exit 77`);
+
+		const { ran, asked } = await readBelow("reader");
+
+		expect(asked, "what the spawner was asked, in turn").toEqual([
+			"read",
+			"said again",
+			"read",
+		]);
+		expect(ran, "what the read came to").toEqual({
+			code: 77,
+			stdout: "",
+			stderr: `${NO_WORD}\n`,
+		});
+	});
+
+	it("is run once where the node refuses it for anything else", async () => {
+		await program(
+			"reader",
+			`echo "the session that asks isn't the cell it names" >&2; exit 77`,
+		);
+
+		const { ran, asked } = await readBelow("reader");
+
+		expect(asked, "what the spawner was asked").toEqual(["read"]);
+		expect(ran.code, "how the read ended").toBe(77);
 	});
 });
 

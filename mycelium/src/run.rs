@@ -156,11 +156,55 @@ pub fn kept_command(command: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The most a record of runs holds before a line kept in it sets it
+/// aside. Nothing cut the record: the person's machine held 27 days of
+/// runs in one file of 940,542,583 bytes on 16 December 2026, and a
+/// count that read it whole failed on it. One set aside takes the
+/// place of the one before, so a machine keeps twice this at the most
+/// and a line more: 128 MiB.
+pub const RECORD_KEPT: u64 = 64 * 1024 * 1024;
+
+/// Held while a record of runs is measured and set aside, so of two
+/// lines kept at once only one sets it aside: the other would take the
+/// record just begun for the full one and put it in its place.
+static SETTING_ASIDE: Mutex<()> = Mutex::new(());
+
+/// Where the record of runs at `journal` lies once it is set aside:
+/// beside it, its name with `.1` after.
+fn set_aside(journal: &Path) -> PathBuf {
+    let mut aside = journal.as_os_str().to_owned();
+    aside.push(".1");
+    PathBuf::from(aside)
+}
+
+/// Sets the record of runs at `journal` aside whole where it is past
+/// [`RECORD_KEPT`], in place of any set aside before, so the line kept
+/// next begins a new one. A record that can't be set aside is kept on
+/// in, and the log says why.
+fn keep_to_bound(journal: &Path) {
+    let _one = SETTING_ASIDE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // A record that isn't there, or can't be measured, is past nothing.
+    if !std::fs::metadata(journal).is_ok_and(|kept| kept.len() > RECORD_KEPT) {
+        return;
+    }
+    if let Err(error) = std::fs::rename(journal, set_aside(journal)) {
+        said!(
+            "the record of runs {} is past {RECORD_KEPT} bytes and isn't set aside, \
+             so it grows on: {error}",
+            journal.display()
+        );
+    }
+}
+
 /// Keeps `line` in the record of runs at `journal`, and tells the
-/// machine's journal of it too.
+/// machine's journal of it too. A record past [`RECORD_KEPT`] is set
+/// aside first, its name with `.1` after, and the line begins a new one.
 pub fn journal(journal: &Path, line: &Value) {
     // As JSON escapes it, so a reader still parses it.
     crate::lines::say_json("run: ", line);
+    keep_to_bound(journal);
     let kept = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
