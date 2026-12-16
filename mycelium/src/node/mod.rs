@@ -27091,7 +27091,7 @@ mod tests {
     // And a document past one answer, asked of it a piece an ask.
     mod long_document;
     // And which of those links it says it would let rest.
-    mod rests;
+    pub(super) mod rests;
     mod rests_asked;
     mod rests_more;
     mod rests_weighed;

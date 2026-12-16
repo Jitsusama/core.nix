@@ -12,6 +12,11 @@ use super::*;
 use crate::balance::{Act, HELD_FROM, MEASURES, Pack, Verdict};
 use crate::facts::{Heard, Machine, Sources, measure};
 
+// What an armed node does by its look.
+mod acts;
+// And the file that arms it.
+mod armed;
+
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {
     format!("2026-12-15T15:{minute:02}:00Z")
