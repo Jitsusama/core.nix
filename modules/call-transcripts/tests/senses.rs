@@ -82,9 +82,15 @@ fn record(started: u64, ended: Option<u64>) -> Value {
 /// calls-senses run with `args`, `wanted` on its input and the runtime
 /// folder `runtime`.
 fn run(args: &[&str], wanted: &[&str], runtime: Option<&Path>) -> Output {
+    started(args, wanted, runtime, &std::env::temp_dir())
+}
+
+/// The same, started in the folder `within`.
+fn started(args: &[&str], wanted: &[&str], runtime: Option<&Path>, within: &Path) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_calls-senses"));
     command
         .args(args)
+        .current_dir(within)
         .env_remove("XDG_RUNTIME_DIR")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -176,6 +182,23 @@ fn each_wanted_unit_is_said_from_the_daemons_calls_and_no_word_of_one() {
     );
     let all = format!("{}{}", wrote(&output), erred(&output));
     assert!(!all.contains("planted"), "a call's word was said: {all}");
+}
+
+#[test]
+fn a_socket_is_never_looked_for_in_the_folder_it_was_started_in() {
+    let folder = Folder::new();
+    let asked = daemon(&folder.socket(), json!({"records": []}));
+    for runtime in [None, Some(Path::new("")), Some(Path::new("."))] {
+        let output = started(
+            &["read", "desk", "calls.sock"],
+            &["calls/desk"],
+            runtime,
+            &folder.0,
+        );
+        assert_eq!(output.status.code(), Some(69), "{}", erred(&output));
+        assert_eq!(wrote(&output), "");
+    }
+    assert!(asked.try_recv().is_err(), "the socket beside it was asked");
 }
 
 #[test]

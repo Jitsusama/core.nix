@@ -13,7 +13,10 @@
 //! It keeps nothing between rounds and needs no account: every call the
 //! daemon holds is Joel's, heard on this machine. Where the daemon
 //! doesn't answer it ends 69, which the reader takes as none read and
-//! says of the source; a round later reads again.
+//! says of the source; a round later reads again. A socket named from
+//! the runtime folder with no runtime folder said ends 69 too: it is
+//! never looked for under whatever folder the program was started in,
+//! where anything could have made one.
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit. Its lines are the reader's to parse, so
@@ -68,7 +71,7 @@ fn main() -> ExitCode {
         if read != "read" {
             return Err(usage());
         }
-        said(word, &rooted(Path::new(socket)))
+        said(word, &rooted(Path::new(socket))?)
     })
 }
 
@@ -78,12 +81,20 @@ fn usage() -> Failure {
 }
 
 /// `socket` from the runtime folder where it is named from there, as a
-/// unit's words can't say where that is.
-fn rooted(socket: &Path) -> PathBuf {
-    match std::env::var_os("XDG_RUNTIME_DIR") {
-        Some(runtime) if socket.is_relative() => Path::new(&runtime).join(socket),
-        _ => socket.to_owned(),
+/// unit's words can't say where that is. One named from there with no
+/// runtime folder said is no socket to ask: the folder the program
+/// runs in is never searched for it.
+fn rooted(socket: &Path) -> Result<PathBuf, Failure> {
+    if socket.is_absolute() {
+        return Ok(socket.to_owned());
     }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|runtime| Path::new(runtime).is_absolute())
+        .map(|runtime| Path::new(&runtime).join(socket))
+        .ok_or_else(|| {
+            Failure::new(Exit::Unavailable, "call-transcripts' daemon didn't answer")
+                .because("its socket is named from a runtime folder, and none is said")
+        })
 }
 
 /// Says each wanted unit of the calls `word`, read from the daemon at
