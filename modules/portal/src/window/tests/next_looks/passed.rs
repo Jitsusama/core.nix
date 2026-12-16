@@ -45,7 +45,7 @@ fn next_passes_a_cell_that_wants_only_a_look_read_in_it_and_the_line_counts_it_o
     let seen = json!([{"value": "seen"}]);
     // The mirror's session runs on another machine and points him
     // at a file there, asking nothing back: nothing here opens it.
-    let there = points_at("s2", "file", "/world/notes/changed.md", &seen);
+    let there = points_at("s2", "file", "/work/notes/changed.md", &seen);
     waited(&mut opened, &[there]);
     assert_eq!(counted(&opened), "", "a cell that asks nothing was counted");
     opened.struck_at(NEXT.0, NEXT.1, pressed);
@@ -78,7 +78,7 @@ fn next_stops_at_a_cell_whose_look_asks_him_to_pick_or_opens_from_here() {
     let stops = [
         (
             "a pick",
-            points_at("s2", "file", "/world/notes/changed.md", &picks),
+            points_at("s2", "file", "/work/notes/changed.md", &picks),
         ),
         (
             "a page",
@@ -102,7 +102,7 @@ fn next_stops_at_a_cell_whose_look_asks_him_to_pick_or_opens_from_here() {
 fn a_cell_passed_is_a_stop_again_once_it_asks_something_else() {
     let (mut opened, pressed) = before_the_mirror_says();
     let seen = json!([{"value": "seen"}]);
-    let there = points_at("s2", "file", "/world/notes/changed.md", &seen);
+    let there = points_at("s2", "file", "/work/notes/changed.md", &seen);
     waited(&mut opened, &[there]);
     assert_eq!(counted(&opened), "", "a cell that asks nothing was counted");
     // Its session asks him a question in the look's place: what
@@ -127,7 +127,7 @@ fn the_line_counts_a_cell_he_is_in_that_wants_only_a_look_as_any_he_is_in() {
     let mut gate = says("GATE01", "Gate on a Room", "needs-you");
     gate["id"] = json!("s1");
     node_says(&mut opened, &[gate]);
-    let there = points_at("s1", "file", "/world/notes/changed.md", &seen);
+    let there = points_at("s1", "file", "/work/notes/changed.md", &seen);
     waited(&mut opened, &[there]);
     assert_eq!(
         counted(&opened),

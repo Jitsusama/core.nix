@@ -67,10 +67,10 @@ mod tests {
         let seen = json!([{"value": "seen"}]);
         let picks = json!([{"value": "keep"}, {"value": "drop"}]);
         let sessions = [
-            wanting("s1", "/world/notes/seen.md", &seen, false),
-            wanting("s2", "/world/notes/picked.md", &picks, false),
-            wanting("s3", "/world/notes/worded.md", &seen, true),
-            wanting("s4", "/world/notes/unheld.md", &seen, false),
+            wanting("s1", "/work/notes/seen.md", &seen, false),
+            wanting("s2", "/work/notes/picked.md", &picks, false),
+            wanting("s3", "/work/notes/worded.md", &seen, true),
+            wanting("s4", "/work/notes/unheld.md", &seen, false),
             json!({"key": "session:s5", "kind": "session", "wants": {"kind": "question",
                 "since": "2026-12-16T19:57:40Z", "said": "Run it now?"}}),
         ];
