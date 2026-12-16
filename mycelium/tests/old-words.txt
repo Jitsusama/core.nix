@@ -44,7 +44,7 @@ src/node/tests/takes_said.rs 1
 src/node/worker/tests/park.rs 1
 src/node/worker/tests/stands/held_for.rs 4
 src/node/worker/tests/stands/outlived.rs 8
-src/rejoin.rs 19
+src/rejoin/tests/opens.rs 19
 src/rejoin/windows.rs 3
 src/share/exchange.rs 10
 src/starts_of.rs 2

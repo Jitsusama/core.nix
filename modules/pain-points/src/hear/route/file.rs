@@ -97,14 +97,14 @@ impl Routes {
 
     /// Why these routes can't be used, as the look that read them found
     /// them. Only a routes file that isn't there, on a listener that
-    /// never sent (`set_up` false), is a listener nobody set up; one
+    /// never had one (`set_up` false), is a listener nobody set up; one
     /// there but unreadable, naming no one to send as, or gone from a
-    /// listener that has sent, is a listener set up wrong, which must
+    /// listener that was set up, is a listener set up wrong, which must
     /// not read as a quiet hour.
     pub fn trouble(&self, set_up: bool) -> Option<String> {
         match &self.found {
             Found::Gone if set_up => Some(
-                "routes.json is gone from a listener that has sent, so nothing was sent".into(),
+                "routes.json is gone from a listener that was set up, so nothing was sent".into(),
             ),
             Found::Unread(why) => Some(format!(
                 "routes.json can't be read ({why}), so nothing was sent"
@@ -166,6 +166,35 @@ impl Routes {
 /// Whether a pain shows its listener was once set up: sent to a cell,
 /// or found said in one kept apart, which only a routes file that was
 /// there does.
-pub fn shows_set_up(pain: &Heard) -> bool {
+fn shows_set_up(pain: &Heard) -> bool {
     pain.apart_at.is_some() || pain.to.is_some() || pain.routed_at.is_some()
+}
+
+/// The file in the listener's state that says a routes file was once
+/// there. It is kept for good, where the pains that show as much leave
+/// with their age: routes gone after the last of them left read as a
+/// listener nobody set up, whose hour quotes him (HBZALA 95beafe0).
+const SET_UP: &str = "was-set-up";
+
+/// Whether the listener in `state` was ever set up: its mark says so,
+/// the look that read `routes` found a file there, or a pain of `kept`
+/// shows one was. The first run to find it so lays the mark; a listener
+/// nobody set up lays none, so it stays one.
+pub fn set_up(state: &Path, routes: &Routes, kept: &[Heard]) -> bool {
+    let mark = state.join(SET_UP);
+    // A mark that can't be asked after is as one not there: what this
+    // run finds decides, and lays it again.
+    if fs::symlink_metadata(&mark).is_ok() {
+        return true;
+    }
+    let shown = routes.found != Found::Gone || kept.iter().any(shows_set_up);
+    if shown {
+        // One that can't be laid is laid by the next run that finds the
+        // listener set up; this run is judged by what it found.
+        let _ = fs::write(
+            &mark,
+            "A routes.json was once beside this file, so the listener was set up.\n",
+        );
+    }
+    shown
 }
