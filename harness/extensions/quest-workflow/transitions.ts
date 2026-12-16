@@ -98,6 +98,7 @@ import {
 	sealHeld,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
+import { keepAwaitedAtSeal } from "./verbs/seal-awaits.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,
@@ -576,8 +577,18 @@ async function dispatch(
 				params,
 				signal,
 			);
+			const held = sealHeld(
+				state,
+				ctx,
+				params.action,
+				params,
+				undelivered,
+				askedAt,
+			);
+			// A conclude held by the merge alone is kept, so delivery gives it.
+			keepAwaitedAtSeal(state, params.action, held, undelivered);
 			return (
-				sealHeld(state, ctx, params.action, params, undelivered, askedAt) ??
+				held ??
 				saidWithSeal(
 					await concludeOrRetire(
 						state,
