@@ -184,10 +184,12 @@ reader.
   no person works on its machine and its sessions run as another
   account, and removing it unread anywhere else, its log saying why
   and never the key
-- `helped.rs`: `mycelium --help` within sixty columns through a pipe
-  and within a narrower terminal, the same by each way it is asked; a
-  command's own help laid as it was, and bare `mycelium` saying what
-  it said
+- `helped.rs`: `mycelium --help` setting the command's commands under
+  headings that name what each set holds, a line to each and none
+  past eighty columns at a terminal with the width, within sixty
+  through a pipe and within a narrower terminal, and closing on the
+  next help to run; the same by each way it is asked; a command's own
+  help laid as it was, and bare `mycelium` saying what it said
 - `here_marked.rs`: a node given `--here-mark` saying with its machine
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file

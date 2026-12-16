@@ -12,6 +12,18 @@ use std::time::{Duration, Instant};
 /// How long a command at a terminal is given to end.
 const PATIENCE: Duration = Duration::from_secs(30);
 
+/// The headings help sets its commands under, in the order it does.
+const HEADINGS: [&str; 8] = [
+    "Sessions:",
+    "Messages:",
+    "Networks:",
+    "Quests:",
+    "Work:",
+    "Machines:",
+    "Health:",
+    "The node:",
+];
+
 /// `mycelium` asked `words`, with no realm set and nothing inked.
 fn mycelium(words: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
@@ -82,6 +94,33 @@ fn wider(help: &str, columns: usize) -> Vec<&str> {
         .collect()
 }
 
+/// The lines of `help` that list its commands: those after its usage
+/// and before its options.
+fn listing(help: &str) -> Vec<&str> {
+    help.lines()
+        .skip_while(|line| !line.starts_with("Usage:"))
+        .skip(1)
+        .take_while(|line| *line != "Options:")
+        .collect()
+}
+
+/// Where in `lines` the line that is `line` whole stands.
+fn at(lines: &[&str], line: &str) -> usize {
+    lines
+        .iter()
+        .position(|each| *each == line)
+        .unwrap_or_else(|| panic!("help has the line {line:?}: {lines:#?}"))
+}
+
+/// Where in `lines` the line of the command `name` stands.
+fn row(lines: &[&str], name: &str) -> usize {
+    let opening = format!("  {name} ");
+    lines
+        .iter()
+        .position(|each| each.starts_with(&opening))
+        .unwrap_or_else(|| panic!("help lists {name}: {lines:#?}"))
+}
+
 // Help is read in panes sixty columns wide and by whatever is piped
 // it, so a pipe gets no line wider, and what stood around the list of
 // commands stands as it did.
@@ -142,4 +181,82 @@ fn bare_mycelium_says_what_it_is_an_example_and_where_its_help_is() {
 fn a_narrow_terminal_s_help_keeps_within_it() {
     let help = at_a_terminal(&["--help"], 50);
     assert_eq!(wider(&help, 50), Vec::<&str>::new(), "within fifty: {help}");
+}
+
+// One run of fifty-seven commands in the order they were written says
+// nothing of which to reach for. Each set stands under what it holds,
+// what a person asks most first.
+#[test]
+fn help_sets_its_commands_under_headings_that_name_what_each_set_holds() {
+    let help = piped(&["--help"]);
+    let lines = listing(&help);
+    assert!(!lines.contains(&"Commands:"), "no one run of them: {help}");
+    let stands: Vec<usize> = HEADINGS.iter().map(|heading| at(&lines, heading)).collect();
+    assert!(
+        stands.is_sorted(),
+        "the headings stand in their order: {stands:?}"
+    );
+    for (name, heading) in [
+        ("sessions", 0),
+        ("sprout", 0),
+        ("messages", 1),
+        ("unanswered", 1),
+        ("networks", 2),
+        ("hyphae", 3),
+        ("run", 4),
+        ("machines", 5),
+        ("health", 6),
+        ("node", 7),
+    ] {
+        let stood = row(&lines, name);
+        let ends = stands.get(heading + 1).copied().unwrap_or(lines.len());
+        assert!(
+            stands[heading] < stood && stood < ends,
+            "{name} stands under {}: {help}",
+            HEADINGS[heading]
+        );
+    }
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|line| line.starts_with("  sessions "))
+            .count(),
+        1,
+        "a command is listed once: {help}"
+    );
+}
+
+// At sixty columns half the commands' lines wrap, and the list runs
+// past a hundred lines. A terminal with the width for it gives each
+// command one line, and none wider than eighty.
+#[test]
+fn a_terminal_with_the_width_gives_each_command_one_line() {
+    let help = at_a_terminal(&["--help"], 120);
+    let lines = listing(&help);
+    let wrapped: Vec<&&str> = lines
+        .iter()
+        .filter(|line| line.starts_with("   "))
+        .collect();
+    assert!(wrapped.is_empty(), "no command's line wraps: {wrapped:#?}");
+    assert_eq!(
+        wider(&help, 80),
+        Vec::<&str>::new(),
+        "within eighty: {help}"
+    );
+    assert!(
+        lines.contains(&"  unanswered    Prints the questions and holds the mesh waits on"),
+        "a line that wrapped at sixty stands whole: {help}"
+    );
+}
+
+#[test]
+fn help_closes_on_the_next_help_to_run() {
+    let help = piped(&["--help"]);
+    assert!(
+        help.ends_with(
+            "\nExample:\n  mycelium networks\n\n\
+             Run 'mycelium COMMAND --help' for more on a command.\n"
+        ),
+        "{help}"
+    );
 }
