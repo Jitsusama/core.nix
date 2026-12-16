@@ -56,12 +56,14 @@ const packed = (
 	at: { readonly scratch: string; readonly into: string },
 	limits: Parameters<typeof packedWhole>[3] = {},
 	may = true,
+	lays: { readonly tmpGoes?: boolean } = {},
 ) =>
 	packedWhole(
 		{
 			scratch: at.scratch,
 			session: { id: SESSION },
 			...(may && { parts: MACHINE }),
+			...lays,
 		},
 		at.into,
 		[[], []],
@@ -229,6 +231,50 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 		);
 	});
 
+	it("leaves the temporary folder whole where parts with it would pass the disk's line, and sends the rest in parts", async () => {
+		const at = large();
+		wrote(at.scratch, "tmp/big.bin", "t".repeat(3000));
+		// Room for the rest in parts, 10752 bytes, and for no more.
+		const disk = async () => ({ used: 58_000, free: 42_000 });
+
+		const went = await packed(at, { disk }, true, { tmpGoes: true });
+
+		expect(went?.said).toMatchObject({
+			files: 3,
+			bytes: 6005,
+			parts: [partAt(at.scratch, 1), partAt(at.scratch, 2)],
+			stayed: [
+				{ path: "tmp/", why: "the quest's temporary folder", needed: true },
+			],
+			stayedNeeded: 1,
+			tmpNot: expect.stringMatching(
+				/^its 3 parts, \d+ bytes in all, would take the disk it leaves past 70 hundredths$/,
+			),
+		});
+		expect(went?.placed).toEqual([]);
+		expect(readdirSync(at.into), "the one archive").toEqual([]);
+	});
+
+	it("goes in the one archive, the temporary folder's excess staying, where the rest needs no parts", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "read\n");
+		wrote(at.scratch, "tmp/big.bin", "t".repeat(3000));
+		wrote(at.scratch, "tmp/out.log", "measured\n");
+		const disk = async () => ({ used: 69_900, free: 30_100 });
+
+		const went = await packed(at, { disk }, true, { tmpGoes: true });
+
+		expect(went?.said).toMatchObject({
+			file: ARCHIVE,
+			files: 2,
+			stayed: [
+				{ path: "tmp/big.bin", why: "larger than 2048 bytes", needed: true },
+			],
+			partsNot: expect.stringMatching(/past 70 hundredths$/),
+		});
+		expect(went?.placed).toEqual([ARCHIVE]);
+	});
+
 	it("writes no more parts than a done file names, and says so", async () => {
 		const at = large();
 
@@ -334,5 +380,32 @@ describe("what the machine a carry goes to lays of its scratch", () => {
 		});
 		const no = '{"takes":1,"roomTrees":false,"scratchTmp":"yes"}';
 		expect(laysFor({ to: "tern", takes: no }, MACHINE), "no true").toEqual({});
+	});
+
+	it("takes the temporary folder into a carry's archive by that word, and leaves it whole without", async () => {
+		for (const [takes, files] of [
+			[lays, 2],
+			[parts, 1],
+		] as const) {
+			const at = places();
+			wrote(at.scratch, "notes.md", "read\n");
+			wrote(at.scratch, "tmp/run/out.log", "measured\n");
+
+			const went = await packedWhole(
+				{
+					scratch: at.scratch,
+					session: { id: SESSION },
+					...laysFor({ to: "tern", takes }, MACHINE),
+				},
+				at.into,
+				[[], []],
+			);
+
+			expect(went?.said.files, takes).toBe(files);
+			expect(
+				Object.keys(heldIn(join(at.into, ARCHIVE))).includes("tmp/run/out.log"),
+				`the folder's file in the archive, for ${takes}`,
+			).toBe(files === 2);
+		}
 	});
 });

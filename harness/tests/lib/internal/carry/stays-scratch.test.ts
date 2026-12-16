@@ -55,11 +55,13 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		expect(await scratchIn(at, QUEST, [])).toBeUndefined();
 	});
 
-	it("counts what its tmp holds, less the cache the harness links there", async () => {
+	it("counts what its tmp holds, less what the harness itself keeps there", async () => {
 		const at = scratch();
 		written(at, "tmp/findings.md");
 		written(at, "tmp/run/log.txt");
 		mkdirSync(join(at, "tmp", "jiti"));
+		written(at, "tmp/arriving-Ab12Cd/01a2.jsonl");
+		written(at, "tmp/pi-web-chrome/41-ab12/Cookies");
 
 		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
@@ -81,6 +83,20 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			quest: QUEST,
 			folder: at,
 			names: ["tmp/run/.env", "tmp/target/"],
+			more: 0,
+			tmp: 0,
+		});
+	});
+
+	it("names its tmp where that stays whole for a machine that lays it", async () => {
+		const at = scratch();
+		written(at, "tmp/.git/HEAD");
+		written(at, "tmp/src/main.ts");
+
+		expect(await scratchIn(at, QUEST, [], true)).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: ["tmp/"],
 			more: 0,
 			tmp: 0,
 		});

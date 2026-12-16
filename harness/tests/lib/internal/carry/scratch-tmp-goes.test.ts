@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { keepIn } from "../../../../lib/internal/carry/scratch-keep.ts";
 import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
@@ -51,7 +52,11 @@ const places = (name = "goes"): Places =>
 	placesIn(folder(made, name), "QEST-20261216-TMPGOE");
 
 /** Packs for a machine that lays the temporary folder, unless `lays` says not. */
-const packed = (at: Places, bounds?: Bounds, lays = true) =>
+const packed = (
+	at: Places & { readonly apart?: string },
+	bounds?: Bounds,
+	lays = true,
+) =>
 	packScratch({
 		...at,
 		name: NAME,
@@ -115,7 +120,7 @@ describe("the quest's temporary folder, for a machine that lays it", () => {
 		expect(pathsIn(at)).toEqual(["notes.md", "tmp", "tmp/b.log"]);
 	});
 
-	it("takes no entry an entry named after it needs", async () => {
+	it("takes no entry an entry named after it needs, and leaves of it only what has no room", async () => {
 		const at = places();
 		wrote(at.scratch, "a.md");
 		wrote(at.scratch, "tmp/one.log");
@@ -123,10 +128,90 @@ describe("the quest's temporary folder, for a machine that lays it", () => {
 		wrote(at.scratch, "zeta.md");
 
 		expect(await packed(at, { ...WIDE, entries: 4 })).toMatchObject({
-			files: 2,
-			stayed: [{ path: "tmp/", why: "past 4 entries in all", needed: true }],
+			files: 3,
+			stayed: [
+				{ path: "tmp/two.log", why: "past 4 entries in all", needed: true },
+			],
 		});
-		expect(pathsIn(at)).toEqual(["a.md", "zeta.md"]);
+		expect(pathsIn(at)).toEqual(["a.md", "zeta.md", "tmp", "tmp/one.log"]);
+	});
+
+	it("leaves a folder of it with more entries than there is room for, and sends the rest", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md");
+		wrote(at.scratch, "tmp/a.log");
+		wrote(at.scratch, "tmp/unpacked/one");
+		wrote(at.scratch, "tmp/unpacked/two");
+		wrote(at.scratch, "tmp/unpacked/three");
+		wrote(at.scratch, "tmp/z.log");
+
+		expect(await packed(at, { ...WIDE, entries: 5 })).toMatchObject({
+			files: 3,
+			stayed: [
+				{ path: "tmp/unpacked/", why: "past 5 entries in all", needed: true },
+			],
+			stayedNeeded: 1,
+		});
+		expect(pathsIn(at)).toEqual(["notes.md", "tmp", "tmp/a.log", "tmp/z.log"]);
+	});
+
+	it("is the last of it to stay, what a list keeps, where the archive's bytes are passed", async () => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "tmp/run\n");
+		wrote(at.scratch, "notes.md", "n".repeat(1000));
+		wrote(at.scratch, "tmp/other.log", "o".repeat(1500));
+		// The largest file of the folder, which its session named.
+		wrote(at.scratch, "tmp/run/out.log", "k".repeat(2000));
+
+		expect(await packed(at, { ...WIDE, archiveBytes: 7500 })).toMatchObject({
+			files: 3,
+			stayed: [
+				{ path: "tmp/other.log", why: "past 7500 bytes in all", needed: true },
+			],
+		});
+		expect(pathsIn(at)).toEqual([
+			"KEEP",
+			"notes.md",
+			"tmp",
+			"tmp/run",
+			"tmp/run/out.log",
+		]);
+	});
+
+	it("is walked first, what a list keeps of it, where its entries are passed", async () => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "tmp/run\n");
+		wrote(at.scratch, "notes.md");
+		wrote(at.scratch, "tmp/a.log");
+		wrote(at.scratch, "tmp/run/out.log", "measured\n");
+		wrote(at.scratch, "tmp/z.log");
+
+		expect(await packed(at, { ...WIDE, entries: 5 })).toMatchObject({
+			files: 3,
+			stayed: [
+				{ path: "tmp/a.log", why: "past 5 entries in all", needed: true },
+				{ path: "tmp/z.log", why: "past 5 entries in all", needed: true },
+			],
+		});
+		expect(pathsIn(at)).toEqual([
+			"KEEP",
+			"notes.md",
+			"tmp",
+			"tmp/run",
+			"tmp/run/out.log",
+		]);
+	});
+
+	it("neither takes nor names what the harness itself keeps in it", async () => {
+		const at = places();
+		wrote(at.scratch, "tmp/arriving-Ab12Cd/01a2.jsonl", "another's log\n");
+		wrote(at.scratch, "tmp/jiti/compiled.cjs");
+		wrote(at.scratch, "tmp/jiti.old-41-1797450000/compiled.cjs");
+		wrote(at.scratch, "tmp/pi-web-chrome/41-ab12/Cookies", "signed in\n");
+		wrote(at.scratch, "tmp/run/out.log", "measured\n");
+
+		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
+		expect(pathsIn(at)).toEqual(["tmp", "tmp/run", "tmp/run/out.log"]);
 	});
 
 	it("leaves in it what stays anywhere, and says nothing of the harness's cache", async () => {
@@ -175,13 +260,36 @@ describe("the quest's temporary folder, for a machine that lays it", () => {
 		});
 	});
 
-	it("is said nowhere where it holds the harness's cache alone", async () => {
+	it.each([
+		true,
+		false,
+	])("names a link in it that a list keeps as needed (lays it: %s)", async (lays) => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "tmp/latest\n");
+		wrote(at.scratch, "tmp/run/out.log");
+		linked(at.scratch, "tmp/latest", "run");
+
+		const said = await packed(at, undefined, lays);
+
+		expect(said?.stayed).toContainEqual({
+			path: "tmp/latest",
+			why: "a link",
+			needed: true,
+		});
+	});
+
+	it("is said nowhere where it holds the harness's own alone", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md");
 		wrote(at.scratch, "tmp/jiti/compiled.cjs");
+		wrote(at.scratch, "tmp/jiti.old-41-1797450000/compiled.cjs");
 
-		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
-		expect(pathsIn(at)).toEqual(["notes.md"]);
+		for (const lays of [true, false]) {
+			const into = places("again").into;
+			const said = await packed({ ...at, into }, undefined, lays);
+			expect(said, `lays it: ${lays}`).toMatchObject({ files: 1, stayed: [] });
+			expect(pathsIn({ ...at, into })).toEqual(["notes.md"]);
+		}
 	});
 });
 
@@ -231,6 +339,91 @@ describe("the quest's temporary folder, for a machine that doesn't lay it", () =
 		});
 		expect(pathsIn(at)).toEqual(["KEEP", "tmp/run", "tmp/run/out.log"]);
 	});
+
+	it("is not needed where a list keeps all a session wrote in it", async () => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "tmp/run\n");
+		wrote(at.scratch, "tmp/run/out.log", "measured\n");
+		wrote(at.scratch, "tmp/jiti/compiled.cjs");
+
+		expect(await packed(at, undefined, false)).toMatchObject({
+			files: 2,
+			stayed: [{ path: "tmp/", why: TMP, needed: false }],
+			stayedNeeded: 0,
+		});
+	});
+
+	it("is not needed where it holds only what is made again or a run's leaving", async () => {
+		const at = places();
+		wrote(at.scratch, "tmp/node_modules/pkg/index.js");
+		wrote(at.scratch, "tmp/target/debug/app");
+		linked(at.scratch, "tmp/latest", "target");
+		execFileSync("mkfifo", [join(at.scratch, "tmp", "pipe")]);
+
+		expect(await packed(at, undefined, false)).toMatchObject({
+			stayed: [{ path: "tmp/", why: TMP, needed: false }],
+			stayedNeeded: 0,
+		});
+	});
+
+	it("is needed for a plain file named as build output is, and for a hidden name", async () => {
+		for (const name of ["tmp/result", "tmp/.env"]) {
+			const at = places();
+			wrote(at.scratch, name, "a session's own\n");
+
+			expect(await packed(at, undefined, false), name).toMatchObject({
+				stayed: [{ path: "tmp/", why: TMP, needed: true }],
+				stayedNeeded: 1,
+			});
+		}
+	});
+});
+
+describe("the quest's temporary folder, in the quest's folder apart from its scratch", () => {
+	/** The quest's folder under the cache's own workspaces, beside `at`. */
+	const apartOf = (at: Places) =>
+		join(at.into, "cache", "QEST-20261216-TMPGOE");
+
+	it("stays whole and needed where the scratch holds one too", async () => {
+		const at = places();
+		const apart = apartOf(at);
+		wrote(at.scratch, "tmp/out.log");
+		wrote(apart, "tmp/other.log");
+
+		expect(await packed({ ...at, apart })).toMatchObject({
+			files: 1,
+			stayed: [
+				{
+					path: `${apart}/tmp/`,
+					why: "a name the scratch holds too",
+					needed: true,
+				},
+			],
+		});
+	});
+
+	it("goes last, and leaves of it only what has no room, where the scratch holds none", async () => {
+		const at = places();
+		const apart = apartOf(at);
+		wrote(at.scratch, "notes.md");
+		wrote(apart, "tmp/one.log");
+		wrote(apart, "tmp/two.log");
+		wrote(apart, "zeta.md");
+
+		expect(await packed({ ...at, apart }, { ...WIDE, entries: 4 })).toMatchObject(
+			{
+				files: 3,
+				stayed: [
+					{
+						path: `${apart}/tmp/two.log`,
+						why: "past 4 entries in all",
+						needed: true,
+					},
+				],
+			},
+		);
+		expect(pathsIn(at)).toEqual(["notes.md", "zeta.md", "tmp", "tmp/one.log"]);
+	});
 });
 
 describe("a session's list of what it leaves, right in its quest's scratch", () => {
@@ -269,6 +462,72 @@ describe("a session's list of what it leaves, right in its quest's scratch", () 
 			stayed: [{ path: "target/", ...LEFT, bytes: 11 }],
 		});
 		expect(pathsIn(at)).toEqual(["KEEP", "LEAVE"]);
+	});
+
+	it("leaves a checkout it names, said as not needed: its session says it is made again", async () => {
+		const at = places("leaves");
+		wrote(at.scratch, "LEAVE", "clones/core\n");
+		wrote(at.scratch, "clones/core/.git/HEAD", "ref: refs/heads/main\n");
+		wrote(at.scratch, "clones/core/README.md", "r".repeat(79));
+
+		expect(await packed(at)).toMatchObject({
+			stayed: [{ path: "clones/core/", ...LEFT, bytes: 100 }],
+			stayedNeeded: 0,
+		});
+	});
+
+	it("still names as needed a tree its carry left under a path it names", async () => {
+		const at = places("leaves");
+		wrote(at.scratch, "LEAVE", "clones\n");
+		const left = join(at.scratch, "clones", "core");
+		wrote(left, ".git/HEAD", "ref: refs/heads/main\n");
+
+		const said = await packScratch({
+			...at,
+			name: NAME,
+			taken: [],
+			left: [left],
+			tmpGoes: true,
+		});
+
+		expect(said).toMatchObject({
+			stayed: [
+				{ path: "clones/core/", why: "a tree its carry left", needed: true },
+				{ path: "clones/", ...LEFT },
+			],
+			stayedNeeded: 1,
+		});
+	});
+
+	it("leaves by its good lines beside one that is no path", async () => {
+		const at = places("leaves");
+		wrote(at.scratch, "LEAVE", "../up\nlabs/data\n");
+		wrote(at.scratch, "labs/data/a.bin", "a".repeat(100));
+		wrote(at.scratch, "labs/x");
+
+		expect(await packed(at)).toMatchObject({
+			files: 2,
+			stayed: [{ path: "labs/data/", ...LEFT, bytes: 100 }],
+			stayedNeeded: 0,
+		});
+	});
+
+	it("is read only where the walk met it by its own name", async () => {
+		const at = places("leaves");
+		wrote(at.scratch, "KEEP", "target/app\n");
+		wrote(at.scratch, "LEAVE", "labs\n");
+
+		const keepOnly = await keepIn(at.scratch, { keep: true, leave: false });
+		const leaveOnly = await keepIn(at.scratch, { keep: false, leave: true });
+
+		expect(
+			[keepOnly.holds("target/app"), keepOnly.leaves("labs")],
+			"asked for KEEP alone",
+		).toEqual([true, false]);
+		expect(
+			[leaveOnly.holds("target/app"), leaveOnly.leaves("labs")],
+			"asked for LEAVE alone",
+		).toEqual([false, true]);
 	});
 
 	it("leaves nothing by a line that is no path under the scratch, and says nothing of it", async () => {

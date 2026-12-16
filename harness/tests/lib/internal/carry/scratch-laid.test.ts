@@ -181,6 +181,21 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			/a hidden name/,
 		],
 		["lies in the harness's cache", "tmp/jiti/x", /the harness keeps/],
+		[
+			"lies in a cache the harness set aside",
+			"tmp/jiti.old-41-1797450000/x",
+			/the harness keeps/,
+		],
+		[
+			"lies where an arriving log is unzipped",
+			"tmp/arriving-Ab12Cd/01a2.jsonl",
+			/the harness keeps/,
+		],
+		[
+			"lies in a fenced browser's profile",
+			"tmp/pi-web-chrome/41-ab12/Cookies",
+			/the harness keeps/,
+		],
 		["is build output", "labs/node_modules/x/index.js", /build output/],
 		["is the harness's own", "handover/skiff/x.done.json", /the harness keeps/],
 		["is the harness's own outbox", "outbox.from-skiff/x", /the harness keeps/],

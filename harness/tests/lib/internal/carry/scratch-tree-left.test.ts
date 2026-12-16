@@ -13,7 +13,12 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
+import { takesSaid } from "../../../../lib/internal/carry/arrival-takes.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
+import {
+	type Lays,
+	laysFor,
+} from "../../../../lib/internal/carry/scratch-parts-packed.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
@@ -56,7 +61,7 @@ interface Beside {
  */
 async function carriedWith(
 	others: (beside: Beside) => Promise<readonly string[]> = async () => [],
-	{ whole = false, bare = false } = {},
+	{ whole = false, bare = false, lays = {} as Lays } = {},
 ) {
 	const home = folder(made, "home");
 	const scratch = join(home, "scratch", QUEST);
@@ -75,6 +80,7 @@ async function carriedWith(
 		session: { id: SESSION, cwd: home },
 		trees: [...(taken === undefined ? [] : [taken]), ...beside],
 		...(whole ? { whole, optional: beside } : {}),
+		...lays,
 		scratch,
 	});
 	const said = JSON.parse(readFileSync(away.file, "utf8")).scratch;
@@ -129,13 +135,13 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 
 	// The walk stops at a folder that stays by its name, so it never
 	// meets a tree that lies under one. Build output is counted as made
-	// again; the temporary folder, for a machine that doesn't lay it,
-	// is needed itself.
+	// again, and the temporary folder, for a machine that doesn't lay
+	// it, is needed only for what it holds beside such a tree.
 	it.each([
-		["under the quest's temporary folder", "tmp/left", 2],
-		["under a name build output goes by", "result-left", 1],
-		["in a folder under such a name", "target/left", 1],
-	])("is counted as needed %s", async (_where, name, needed) => {
+		["under the quest's temporary folder", "tmp/left"],
+		["under a name build output goes by", "result-left"],
+		["in a folder under such a name", "target/left"],
+	])("is counted as needed %s", async (_where, name) => {
 		const { kinds, said } = await carriedWith(detachedAt(name));
 
 		expect(kinds).toEqual(["carried", "skipped"]);
@@ -144,7 +150,7 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 			why: LEFT,
 			needed: true,
 		});
-		expect(said.stayedNeeded).toBe(needed);
+		expect(said.stayedNeeded).toBe(1);
 	});
 
 	it("is named, and nothing of it packed, where git reads no tree in it", async () => {
@@ -199,6 +205,29 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 
 		expect(kinds).toEqual(["carried"]);
 		expect(said.stayed).toEqual([]);
+	});
+});
+
+describe("a carry to a machine whose own word says what it lays", () => {
+	const inTmp = async ({ scratch }: Beside) => {
+		wrote(scratch, "tmp/run/out.log", "measured\n");
+		return [];
+	};
+
+	it("takes the quest's temporary folder where that word says it is laid, and not without", async () => {
+		const takes = takesSaid({ isFolder: () => false });
+		const lays = laysFor({ to: "osprey", takes }, "kestrel");
+
+		const withWord = await carriedWith(inTmp, { bare: true, lays });
+		const without = await carriedWith(inTmp, { bare: true });
+
+		expect(withWord.said).toMatchObject({ files: 1, stayed: [] });
+		expect(without.said).toMatchObject({
+			files: 0,
+			stayed: [
+				{ path: "tmp/", why: "the quest's temporary folder", needed: true },
+			],
+		});
 	});
 });
 
