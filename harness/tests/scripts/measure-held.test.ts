@@ -201,4 +201,61 @@ describe("a measure beside a pass holding the ledger", () => {
 		},
 		PAST_EVERY_RETRY_MS,
 	);
+
+	it(
+		"ends a day by writing the runs as a count a run from another machine may read",
+		async () => {
+			const now = Date.now();
+			const day = new Date(now - 86_400_000).toISOString().slice(0, 10);
+			const nodes = join(home, ".local", "state", "mycelium");
+			mkdirSync(nodes, { recursive: true });
+			writeFileSync(join(nodes, "realm"), "work\n");
+			writeFileSync(
+				join(nodes, "runs.jsonl"),
+				`${JSON.stringify({
+					run: "kestrel.1",
+					at: `${day}T12:00:00Z`,
+					by: { Agent: "fence" },
+					sessions: [],
+					from: "kestrel",
+					on: "osprey",
+					folder: null,
+					command: ["true"],
+				})}\n`,
+			);
+
+			const out = await measure({
+				now,
+				span: "day",
+				out: join(home, "measure.md"),
+			});
+			const week = await measure({
+				now,
+				span: "week",
+				out: join(home, "week.md"),
+			});
+
+			const report = readFileSync(out, "utf8");
+			expect(report).toContain(
+				"\n## Counts a Run From Another Machine May Read\n",
+			);
+			expect(report).toContain("- runs-by-pair: written, ");
+			expect(readFileSync(week, "utf8")).not.toContain(
+				"Counts a Run From Another Machine May Read",
+			);
+			const written: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "runs-by-pair.json"),
+					"utf8",
+				),
+			);
+			expect(written).toMatchObject({
+				schema: "pi.counts/1",
+				section: "runs-by-pair",
+				day,
+				rows: [{ kind: "pair", began: 1, "no-end": 1 }],
+			});
+		},
+		PAST_EVERY_RETRY_MS,
+	);
 });

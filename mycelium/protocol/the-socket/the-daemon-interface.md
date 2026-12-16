@@ -80,12 +80,18 @@ session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
 presents, or one the node before this one left in such a hold that
 has not come back to this one, said 45 seconds after the node that
-says it first saw that program running so,
+says it first saw that program running so, where the program and
+what it started have used no processor for the 30 seconds before;
+one that works is said the first time it is read to have stood
+still for 30 seconds, and at three minutes whatever it uses, as
+still working. It is said
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
-turn. `since` is when the count began, `of` names the hold and how
-long it had run so, and this word alone says `weight`, what hangs
+turn. `since` is when the count began, `of` names the hold, how
+long it had run so and, where the kernel says, that its program
+had used no processor or was working still, and this word alone
+says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
 guesses nothing: `started`, how many living sessions the node's book
 of starts says it started; `orchestrates`, how many living sessions
@@ -358,13 +364,15 @@ is lost under another. One that can't be opened, or moved, is left
 as it is and never written, so what forms is kept only while the
 node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
-person as one JSON list's text: the bidding's six fields, heard at
-its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. The `arrangement` kind holds each
+person as one JSON list's text: the bidding's six fields and its
+`showing` where it names one, heard at its `at`. A reader finds a
+change's by its `change` and `person` fields and parses no key. The
+`arrangement` kind holds each
 arrangement kept, ended ones among them
 ([Arrangements](arrangements.md#arrangements)), keyed by its person
 and its host, author and repository in small ASCII letters as one
-JSON list's text: the arrangement's ten fields, heard at its `at`. A
+JSON list's text: the arrangement's ten fields, and `from` where a
+link brought it, heard at its `at`. A
 reader finds an author's by its `host`, `author` and `person` fields
 and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after

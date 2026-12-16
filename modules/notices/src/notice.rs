@@ -174,8 +174,19 @@ pub struct Notice {
     /// When the newest one for Joel that this took the place of unread
     /// came, one to him or a reply in a thread he follows, where it took
     /// such a one's place: the conversation's one notice lies for it from
-    /// then, as that one did (daemon.rs's notify).
+    /// then, as that one did (daemon.rs's notify). One to Joel that's
+    /// kept from knocking, since its conversation knocked and that lies
+    /// unread, stands for itself from when it came: it lies for him as it
+    /// would have had it knocked.
     pub stands_for: Option<i64>,
+    /// When a knock last sounded for its conversation with nothing of
+    /// it read since: as the shell said one did for it, else as the one
+    /// whose place it took unread says. For half an hour from then,
+    /// another of the conversation to him makes no sound (daemon.rs's
+    /// `one_knock`). Only a chat program's notice of a shape the
+    /// machine knows keeps one; a meeting's start is held to one knock
+    /// by the minutes since (daemon.rs's `once`).
+    pub knocked_at: Option<i64>,
 }
 
 /// How a session's link begins, as the mycelium names it.
@@ -701,6 +712,7 @@ mod tests {
             chimes: true,
             followed: true,
             stands_for: Some(5),
+            knocked_at: Some(4),
             notice_kind: Some(Kind::NoReaction),
             ..Notice::default()
         };

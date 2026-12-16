@@ -55,6 +55,9 @@ reader finds the file before reading any.
 - `kept.rs`: what a follower keeps of each reading, a line of its
   day and the latest whole, as `balance` and `vita` both do, and the
   days' files past a count of days taken away, as `vita` asks.
+- `unlisted.rs`, `unlisted/`: what a provider rents against what the
+  node's book names, read once an hour: the machines that run on no
+  list, and those held as running that don't.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
@@ -133,8 +136,9 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  a folder short enough for the sockets a test binds beneath it, and
-  a shared quest's ledger as another process finds and keeps it.
+  a folder short enough for the sockets a test binds beneath it, a
+  shared quest's ledger as another process finds and keeps it, and a
+  folder that says nothing in it was written for an hour.
 
 ## Where a New File Goes
 

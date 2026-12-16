@@ -6559,6 +6559,7 @@ ShellRoot {
         answersInPlace(forYou);
         nextLetterOpens(toDo);
         answeredLetterGoes();
+        answeredAskStandsUncounted(forYou);
         letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
@@ -8121,6 +8122,48 @@ ShellRoot {
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];
+    }
+
+    // For You's row for an ask he has answered, the node having put his answer, says so
+    // and that its session is yet to take it, and the ask is counted no more in what needs
+    // him, at For You's head or in who waits on his answer, by the test the pile leaves it
+    // on (E6N55C, 2026-12-16: "his count is one number everywhere, so Needs You must not
+    // list one more than the pile for those seconds"); one only sent, or one its session
+    // took nothing of, is counted and says what it takes as before.
+    function answeredAskStandsUncounted(forYou) {
+        const stood = Sessions.wanting;
+        const counts = () => [now.needsNow, now.toDoCount, ForYouHolds.asks];
+        Sessions.wanting = [];
+        const bare = counts();
+        Sessions.wanting = [{ address: "WANTH", title: "Session H",
+            presence: { session: "s-WANTH", addresses: ["WANTH"],
+                wants: { kind: "question", since: "2026-11-12T07:00:00Z", said: "Push it?" } } }];
+        agents.wants = { WANTH: { answers: { want: "question@2", own: true,
+            choices: [{ value: "yes", label: "Yes", description: "", recommended: true }] } } };
+        agents.asked = { WANTH: "Push it?" };
+        const his = fields => ({ WANTH: [Object.assign({ want: "question@2",
+            at: "2026-11-12T07:20:00.000Z", words: "Yes" }, fields)] });
+        const says = () => counts().map((count, at) => count - bare[at]).concat(
+            [forYou().find(row => row.key === "on:waiting:want:WANTH")?.side ?? "no row"]);
+        const asking = says();
+        agents.answeredTo = his({ stage: "sent" });
+        const sent = says();
+        agents.answeredTo = his({ stage: "answered" });
+        const put = says();
+        agents.answeredTo = his({ stage: "answered", untaken: true });
+        same("an ask he has answered is counted and says what it takes while his answer is "
+            + "only sent; once the node has put it the row stands, saying it is answered "
+            + "and waits for its session, counted in nothing that needs him; and it is "
+            + "counted again where its session took nothing of his answer",
+            [asking, sent, put, says()],
+            [[1, 1, 1, "needs your answer \u00b7 1 choice"],
+                [1, 1, 1, "needs your answer \u00b7 1 choice"],
+                [0, 0, 0, "answered \u00b7 waiting for its session"],
+                [1, 1, 1, "needs your answer \u00b7 1 choice"]]);
+        Sessions.wanting = stood;
+        agents.answeredTo = {};
+        agents.wants = {};
+        agents.asked = {};
     }
 
     // A letter's head as it's laid (launcher/Letter.qml): what led to it in three lines

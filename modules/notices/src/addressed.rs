@@ -131,10 +131,7 @@ impl Addressed {
     /// mention can't then be told from a thread's reply, and so is one
     /// from a group named by its people, which is a direct message.
     pub fn to(&self, summary: &str, body: &str) -> To {
-        let Some((_, said)) = summary
-            .strip_prefix('[')
-            .and_then(|rest| rest.split_once("] "))
-        else {
+        let Some(said) = said(summary) else {
             return To::Him;
         };
         if said.starts_with("from ") {
@@ -287,6 +284,20 @@ impl Addressed {
 /// Whether a place a notice says it's "in" is the people of a group's
 /// direct message: no channel's name holds a comma, so a list with no
 /// `#` before it is one.
+/// What a notice's summary says after its workspace, or none for one
+/// that names no workspace.
+fn said(summary: &str) -> Option<&str> {
+    let rest = summary.strip_prefix('[')?;
+    rest.split_once("] ").map(|(_, said)| said)
+}
+
+/// Whether a summary is a direct message's or a channel's, the shapes
+/// this knows, so the notices that share it are of one conversation:
+/// two in any other shape under one title may be unrelated.
+pub fn conversation(summary: &str) -> bool {
+    said(summary).is_some_and(|said| said.starts_with("from ") || said.starts_with("in "))
+}
+
 fn people(place: &str) -> bool {
     !place.starts_with('#') && place.contains(", ")
 }
@@ -504,6 +515,15 @@ mod tests {
     fn a_shape_it_doesnt_know_is_to_him() {
         assert_eq!(to("Slack", "You have a new message"), Him);
         assert_eq!(to("[work] said something", "Grace: hi"), Him);
+    }
+
+    #[test]
+    fn only_a_direct_messages_and_a_channels_notices_are_of_one_conversation() {
+        assert!(conversation("[work] from Grace Hopper"), "a direct message");
+        assert!(conversation("[work] in #random"), "a channel");
+        for unknown in ["Slack", "[work] said something", "from Grace", ""] {
+            assert!(!conversation(unknown), "{unknown:?} was of one");
+        }
     }
 
     #[test]

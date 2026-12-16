@@ -11,6 +11,8 @@
 //! reads the store's folder itself, as a session does, isn't the node's
 //! to vouch for.
 
+mod program;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use jiff::Timestamp;
