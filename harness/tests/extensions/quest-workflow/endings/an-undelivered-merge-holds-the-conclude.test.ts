@@ -65,7 +65,7 @@ const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
  * main at `mergedAt`, numbered from 51.
  */
 const quest = async (mergedAt: number, shown = true, changes = 1) => {
-	const { state, ctx, act, row, picks } = theirSession(
+	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
 		["make it so"],
 		shown,
@@ -111,6 +111,7 @@ const quest = async (mergedAt: number, shown = true, changes = 1) => {
 		becomesACells,
 		row,
 		picks,
+		startsAgain,
 	};
 };
 
@@ -283,6 +284,37 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row stood on over a cell's hypha").toBeUndefined();
 	});
+
+	it("is lowered by a retire that goes on since a cell asked for the hypha", async () => {
+		const { state, retires, becomesACells, row } = await quest(NOON - MINUTE);
+		await retires();
+		expect(row(), "no row stood to be lowered").toBeDefined();
+		becomesACells();
+
+		succeeded(await retires());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a retire's row stood on").toBeUndefined();
+	});
+
+	it.each(["conclude", "retire"] as const)(
+		"is raised by no later start of its session once a %s went on for a cell's hypha",
+		async (verb) => {
+			const asked = await quest(NOON - MINUTE);
+			if (verb === "conclude") asked.proposed("open");
+			const ends = verb === "conclude" ? asked.concludes : asked.retires;
+			await ends();
+			asked.becomesACells();
+			succeeded(await ends());
+
+			const next = asked.startsAgain();
+
+			expect(
+				next.row(),
+				"a start raised a row the seal lowered",
+			).toBeUndefined();
+		},
+	);
 });
 
 describe("concluding a quest that merged a change, where nothing holds it", () => {

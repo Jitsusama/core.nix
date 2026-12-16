@@ -249,6 +249,7 @@ describe("a session's own reading, at a landing", () => {
 			mission: "unstated",
 			unanswered: 1,
 			spent_7d: null,
+			not_known: 0,
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept()).toEqual([line]);
@@ -540,6 +541,50 @@ describe("how far a landing came, in a session's own reading", () => {
 		]);
 		expect(ghAsked.map((args) => args[3])).toEqual([
 			`repos/acme/widgets/compare/main...${KESTREL}`,
+		]);
+	});
+
+	it("is said again once a landing not known is known as not reached, though no other count moved, and not a third time", async () => {
+		const OSPREY = "2".repeat(40);
+		landed();
+		built = Promise.resolve([
+			{ machine: "kestrel", commit: KESTREL, since: NOON },
+			{ machine: "osprey", commit: OSPREY, since: NOON },
+		]);
+		keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
+		let answer: (said: string) => void = () => {};
+		gh = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		const session = loaded();
+
+		const first = await session.call({ landed: "The fix merged" });
+		answer(JSON.stringify({ status: "behind", made: "2026-12-15T10:00:00Z" }));
+		await settled();
+		vi.setSystemTime(NOON + 60_000);
+		const second = await session.call({ landed: "The fix merged" });
+		vi.setSystemTime(NOON + 120_000);
+		const third = await session.call({ landed: "The fix merged" });
+
+		expect(
+			[first, second, third].map((call) => call.reading?.split("\n")[2]),
+		).toEqual([
+			// A machine the host has not answered for holds the whole trunk back.
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel and osprey.",
+			"Landings this hypha's record holds: 1; merged and not reached: 1. Reach is read on kestrel and osprey.",
+			undefined,
+		]);
+		expect(
+			recorded().map((line) => [
+				line.open,
+				line.reached,
+				line.merged_only,
+				line.not_known,
+			]),
+		).toEqual([
+			[1, 0, 1, 1],
+			[1, 0, 1, 0],
 		]);
 	});
 

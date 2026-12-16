@@ -117,6 +117,7 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
 	judgedProviders,
 	logSweep,
@@ -448,7 +449,11 @@ export async function sweepOutside({
 	}
 	call.start();
 	const end = await sweepAndLog({
-		claimed: () => ({ held: [], ...liveQuestClaims(questsRoot) }),
+		claimed: async () => ({
+			held: [],
+			...liveQuestClaims(questsRoot),
+			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
+		}),
 		swept: (paths, branchesGone, asides) =>
 			forgetTrees(questsRoot, paths, branchesGone, asides),
 		fencedGit: true,

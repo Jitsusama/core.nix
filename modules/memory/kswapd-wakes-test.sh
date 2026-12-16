@@ -378,16 +378,36 @@ for _ in {1..100}; do
 done
 ((both == 2)) || wrong "two wakes with nothing after them were said as ${both}: $(<said.txt)"
 
+# since_start: the hundredths of a second since the machine started, which
+# no setting of the clock moves.
+since_start() {
+  local up
+  read -r up _ </proc/uptime
+  echo "$((10#${up/./}))"
+}
+
 # Wakes that keep coming, each sooner than a spell after the last, are
 # still said a spell at a time: no wait for a line runs out here, so it
-# is the clock's turning that brings the line.
+# is the clock's turning that brings the line. And a spell at a time is
+# all: two lines are a spell apart at the least, so the time the wakes
+# took holds one line for each whole spell in it and one more, however
+# long a loaded machine made that time. A line at each turn of the
+# clock's second would be four or more in these five seconds, not three.
+steady_from=$(since_start)
 for _ in {1..10}; do
   wake steady 8 GFP_NOWAIT >&7
   # A quarter of the spell, so that no wait runs out between two.
   sleep 0.5
 done
-grep -qF "by steady (GFP_NOWAIT)" said.txt ||
+# Counted before the time is read, so a line said between the two is in
+# the time and not in the count.
+steady=$(grep -cF "by steady (GFP_NOWAIT)" said.txt || true)
+steady_for=$(($(since_start) - steady_from))
+((steady > 0)) ||
   wrong "wakes that kept coming went unsaid while they came: $(<said.txt)"
+((steady <= steady_for / 200 + 1)) ||
+  wrong "wakes that kept coming for ${steady_for} hundredths of a second under a spell of two \
+seconds were said in ${steady} lines, oftener than once a spell: $(<said.txt)"
 
 # A line the time limit falls inside is one event, with its own size.
 printf '   rust-analyzer-7   [003] ..... 1.5: mm_vmscan_wakeup_kswapd: nid=0 ord' >&7
