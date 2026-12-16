@@ -68,6 +68,7 @@ import { createHearing } from "./peer/hearing.ts";
 import { watchHeavyWork } from "./peer/heavy.ts";
 import { registerLocal } from "./peer/local.ts";
 import { LOOK_AGAIN_MS, type MeshPaths, WAIT_CHECK_MS } from "./peer/mesh.ts";
+import { boundNeedCells } from "./peer/need-cell.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
 import { onSessionStart } from "./peer/start.ts";
@@ -160,7 +161,9 @@ export function meshWorkflow(
 		}
 		registerHands(pi.events);
 		holdSessionLog(pi);
-		declareGuards(GUARDS.meshEndHold);
+		declareGuards(GUARDS.meshEndHold, GUARDS.needCellSpend);
+		// A cell a need started is held to its spend bound (peer/need-cell.ts).
+		boundNeedCells(pi);
 		const m = createState(
 			pi,
 			paths,
