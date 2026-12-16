@@ -358,7 +358,15 @@ PanelWindow {
         : pose ? MarginCat.quartered(
             MarginCat.turned(Theme.pixels[drawing] ?? Theme.pixels[pose]
                 ?? window.scene.drawing, facing), turn)
+        : glancing !== "" ? Theme.pixels[glancing] ?? window.scene.drawing
         : window.scene.drawing
+    // Hailed by her puppy as it comes to her with the mail, or looked up at
+    // from its seat (the ledge's hails), she glances its way where she
+    // sits (MarginCat.glances): for as long as it does and GLANCES ms at
+    // the least, so the two are in one scene and her glance is no flicker
+    // of her eyes. Never as she plays, goes or sleeps, nor held still.
+    readonly property string glancing: MarginCat.glances(ledge.hails || glanced.running,
+        ledge.side, still && !ledge.unwatched)
     // Whether it wants every tile it crosses (MarginCat.travels), and as
     // which it wants them.
     readonly property bool travels: MarginCat.travels({
@@ -2149,6 +2157,21 @@ PanelWindow {
         });
     }
 
+    // Her glance at her puppy holds from its hail (glancing).
+    Timer {
+        id: glanced
+
+        interval: MarginCat.GLANCES
+    }
+    Connections {
+        function onHailsChanged() {
+            if (ledge.hails)
+                glanced.restart();
+        }
+
+        target: ledge
+    }
+
     // What lies on the ledge beside it (MarginCatLedge.qml): a letter for
     // each thing that's for Joel, and the puppy that brings them with its
     // bag, there for as long as one lies, where it sits on this screen. It says
@@ -2594,8 +2617,9 @@ PanelWindow {
 
     // Its ball of yarn and the puppy, where a play has them, in the cat's
     // own cells and shades, on the screen's own pixels as the cat is. The
-    // puppy is drawn only within its room, so it comes out from behind the
-    // room's edge and goes back behind it; the yarn and the butterfly over
+    // puppy is drawn only within its room, which ends at the screen's edge
+    // wherever it comes from behind one (MarginCatPuppy.comes), and over
+    // the screen's top it drops in by; the yarn and the butterfly over
     // the whole screen, which only its edge cuts (Joel, 2026-12-16:
     // "disappearing at a window edge instead of a screen edge").
     Companion {

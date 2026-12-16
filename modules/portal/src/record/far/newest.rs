@@ -8,8 +8,8 @@
 //!
 //! So the record is asked for lean, each entry without what a page
 //! never showed, and from its end: the last few hundred entries
-//! first, then the entries before them a block at a time, as whoever
-//! shows the talk asks for them. A session's own buffer draws what
+//! first, then all the log holds before them in one ask, once whoever
+//! shows the talk asks for it (`whole`). A session's own buffer draws what
 //! the model thought and where a picture stood, and a lean entry
 //! keeps both since the harness of 2026-12-14: a thought's words
 //! alone, and of a picture its kind, never its bytes. A machine
@@ -29,10 +29,6 @@ use super::wire::Wire;
 /// screens of the talk's end, which a node says in one piece.
 pub(super) const NEWEST: usize = 300;
 
-/// How many of the entries before those read are asked for at a
-/// time, which is the most a reader answers.
-pub(super) const BLOCK: usize = 2000;
-
 /// What an ask is for.
 pub(super) enum Wants {
     /// The record's newest entries, asked for before all else.
@@ -40,8 +36,9 @@ pub(super) enum Wants {
     /// What the record gained after the last entry read: all of it,
     /// where none was.
     Gained,
-    /// The entries before this one.
-    Before(String),
+    /// The log from its first entry, for the talk before the
+    /// newest read: on after this entry, where an answer was cut.
+    Rest(Option<String>),
 }
 
 impl Wire {
@@ -55,10 +52,11 @@ impl Wire {
                 ask["lean"] = json!(true);
                 ask["last"] = json!(NEWEST);
             }
-            Wants::Before(before) => {
+            Wants::Rest(after) => {
                 ask["lean"] = json!(true);
-                ask["last"] = json!(BLOCK);
-                ask["before"] = json!(before);
+                if let Some(after) = after {
+                    ask["after"] = json!(after);
+                }
             }
             Wants::Gained => {
                 if self.lean {
