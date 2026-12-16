@@ -113,6 +113,28 @@ describe("a want", () => {
 		expect(read(""), "empty").toBeUndefined();
 	});
 
+	// A reader shows what is there and guesses nothing from the whole.
+	it("reads the parts that make its ask whole, one line each, and none where none is said", () => {
+		const since = "2026-10-22T08:00:00Z";
+		const read = (parts: unknown) =>
+			wantFrom({ kind: "question", since, said: "Which?", parts });
+
+		expect(
+			read({
+				ledTo: "the gate\nfailed",
+				options: "a or b",
+				recommended: 4,
+				other: "x",
+			})?.parts,
+		).toEqual({ ledTo: "the gate failed", options: "a or b" });
+		expect(read({ holdsUp: "x".repeat(400) })?.parts?.holdsUp).toHaveLength(
+			300,
+		);
+		for (const none of [undefined, null, {}, { ledTo: "" }, "led to it"]) {
+			expect(read(none), JSON.stringify(none)).not.toHaveProperty("parts");
+		}
+	});
+
 	it("is nothing without a kind it knows, a time, or what was said", () => {
 		const since = "2026-10-22T08:00:00Z";
 		expect(wantFrom({ kind: "lunch", since, said: "hi" })).toBeUndefined();

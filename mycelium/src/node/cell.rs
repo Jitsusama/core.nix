@@ -22,7 +22,7 @@ use crate::networks::{self, Is};
 pub const KIND: &str = "cell";
 
 /// The fields of a cell that change while it lives.
-pub const LIVE: [&str; 41] = [
+pub const LIVE: [&str; 43] = [
     "title",
     "window",
     "footer",
@@ -56,6 +56,8 @@ pub const LIVE: [&str; 41] = [
     "paused_by",
     "counts",
     "wanted",
+    "sensed_by",
+    "fed",
     "networks",
     "started_by",
     "started_by_from",

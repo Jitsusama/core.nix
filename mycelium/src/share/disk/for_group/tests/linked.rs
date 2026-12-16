@@ -4,16 +4,15 @@
 //!
 //! These walk a whole quest, so each needs a folder that passes
 //! its group on, and says that it judged nothing where a system
-//! refuses that bit, as a build's sandbox does.
+//! refuses that bit, as a build's sandbox does, or keeps none.
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use super::judged::{QUEST, file_at, judged_nothing, mode_at};
 use crate::share::tree::Quest;
+use crate::stand_in::folder_set_to;
 
 /// The folder of its scratch a quest here names.
 const NAMED: &str = "notes";
@@ -31,21 +30,18 @@ fn quest_under(dir: &Path) -> (Quest, PathBuf) {
 }
 
 /// Whether the folder at `path`, made here, is one its group works
-/// in: not where this system refuses the bit that passes a folder's
-/// group on, which the case given then says it judged nothing by.
+/// in ([`folder_set_to`]): not where this system refuses the bit
+/// that passes a folder's group on, or keeps none, which the case
+/// given then says it judged nothing by.
 fn works<C: Fn() + Copy>(path: &Path, case: C) -> bool {
     fs::create_dir_all(path).expect("the folder made");
-    let passed_on = fs::Permissions::from_mode(0o2770);
-    let Err(refused) = fs::set_permissions(path, passed_on) else {
-        return true;
-    };
-    assert_eq!(
-        refused.kind(),
-        io::ErrorKind::PermissionDenied,
-        "a folder's mode is set, or the bit is refused: {refused}"
-    );
-    judged_nothing(case, "this system refuses the setgid bit on a folder");
-    false
+    match folder_set_to(path, 0o2770) {
+        Ok(()) => true,
+        Err(why) => {
+            judged_nothing(case, why);
+            false
+        }
+    }
 }
 
 // The control of the case beside it: a named folder of the scratch
