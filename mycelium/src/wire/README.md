@@ -59,6 +59,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.
+- `tends.rs`: what a session's tender says of itself to its
+  machine's node, which is the session it tends, and what a session
+  it may name is.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.

@@ -71,6 +71,8 @@ mod taking;
 pub use taking::Taking;
 mod tell;
 pub use tell::Tell;
+mod tends;
+pub use tends::Tends;
 mod typed;
 pub use typed::Typed;
 mod unattended;
@@ -2649,6 +2651,7 @@ mod tests {
     mod made_said;
     mod relayed_ended;
     mod senses;
+    mod spawned;
     mod steer;
     mod watch;
 
@@ -3077,25 +3080,6 @@ mod tests {
             read.map_err(|error| error.to_string()),
             Ok(answer.to_owned()),
             "and its answer is the recall's own, whole"
-        );
-    }
-
-    #[test]
-    fn a_spawner_is_said_and_answered_as_the_protocol_writes_it() {
-        let said = r#"{"Spawned":{"pid":82,"started":5,"session":"s-one"}}"#;
-        assert_eq!(
-            serde_json::from_str::<Request>(said).expect("a spawner's word reads"),
-            Request::Spawned {
-                pid: 82,
-                started: 5,
-                session: "s-one".to_owned(),
-            },
-            "{said}"
-        );
-        assert_eq!(
-            serde_json::to_string(&Response::Spawned).expect("its answer writes"),
-            r#""Spawned""#,
-            "the answer is the bare word"
         );
     }
 

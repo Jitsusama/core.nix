@@ -66,3 +66,37 @@ fn set_for_a_new_pi(word: &str) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::opens_a_new_pi;
+
+    // A pi told to draw no screen of its own is a new pi still: the
+    // word reopens nothing and loads no code, and any other value of
+    // it is one no harness sets.
+    #[test]
+    fn a_new_pi_told_to_draw_no_screen_is_a_new_pi_still() {
+        let owned =
+            |words: &[&str]| -> Vec<String> { words.iter().map(|&word| word.to_owned()).collect() };
+        for command in [
+            owned(&["env", "PI_SCREEN=none", "pi"]),
+            owned(&[
+                "env",
+                "PI_SANDBOX=fence",
+                "PI_SCREEN=none",
+                "sh",
+                "-c",
+                "pi",
+            ]),
+        ] {
+            assert!(opens_a_new_pi(&command), "{command:?}");
+        }
+        for command in [
+            owned(&["env", "PI_SCREEN=", "pi"]),
+            owned(&["env", "PI_SCREEN=tui", "pi"]),
+            owned(&["env", "PI_SCREEN=none", "pi", "--session", "s-gone"]),
+        ] {
+            assert!(!opens_a_new_pi(&command), "{command:?}");
+        }
+    }
+}

@@ -79,6 +79,10 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.
+- `spawned.rs`: a pi host's word for its spawner and a session's
+  tender's word of the session it tends, each read as asked with
+  its answer the bare word; and that a tender names a session in a
+  plain word of 256 bytes at most.
 - `steer.rs`: which surface asks a steer, as the socket reads the
   ask and its answer and writes each back: a key its reader doesn't
   know is passed over in both, a surface said is written back as it
