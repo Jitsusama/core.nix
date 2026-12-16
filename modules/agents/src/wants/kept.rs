@@ -1835,11 +1835,12 @@ mod tests {
     }
 
     /// Each thing a session's last word takes back says its own line,
-    /// by its address, kind and start, and an answer of his kept for
-    /// one says it was never given: what the word still names stands
-    /// and says nothing, the next of it the record's first.
+    /// by its address, kind and start; what the word still names
+    /// stands and says nothing. One he answered, the answer owed its
+    /// session still, is never let go so: his answer keeps the road
+    /// it has, and no line says it wasn't given (DM2UB0, 2026-12-16).
     #[test]
-    fn each_ask_a_last_word_takes_back_says_its_line_and_an_answer_its_own() {
+    fn a_last_word_takes_back_each_ask_but_one_whose_answer_is_owed() {
         let (mut kept, _, third) = unheard_with_two_beside();
         let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
         let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
@@ -1857,10 +1858,12 @@ mod tests {
         let lines = kept.taken_back("skiff", &word);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
         let first = after.first().cloned().unwrap_or_default();
+        let owed = kept.asks.iter().filter(|one| one.owed()).count();
         assert_eq!(
             (
                 unasked,
                 lines,
+                owed,
                 after.len(),
                 &first["known"],
                 &first["movedUp"]
@@ -1871,21 +1874,16 @@ mod tests {
                     "agents: let go what SKIFF asked (question) at 2026-12-15T12:00:05.000Z: \
                      its session ended and took it back"
                         .to_owned(),
-                    "agents: let go what SKIFF asked (question) at 2026-12-15T12:00:00.000Z: \
-                     its session ended and took it back"
-                        .to_owned(),
-                    "agents: his answer kept for SKIFF wasn't given: its session ended, \
-                     taking back what it asked at 2026-12-15T12:00:00.000Z"
-                        .to_owned(),
                 ],
                 1,
+                1,
                 &third["known"],
-                &Value::Null
+                &json!(true)
             ),
-            "a last word that names the third thing alone, as (the lines while no session \
-             is known to have asked, as of asks read from the file, the journal's lines, how \
-             many records are served after, the name of its first, whether it says it was \
-             moved up)"
+            "a last word that names the third thing alone, his answer to the first owed, \
+             as (the lines while no session is known to have asked, as of asks read from \
+             the file, the journal's lines, how many answers are owed after, how many \
+             records are served, the name of its first, whether it says it was moved up)"
         );
         assert!(
             kept.taken_back("SKIFF", &word).is_empty(),
