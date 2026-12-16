@@ -13,6 +13,33 @@
   shellFolderLint,
   ...
 }:
+let
+  # A machine whose one home is google's, its options as `settings`
+  # say them.
+  home =
+    settings:
+    account (bareNixos [
+      self.nixosModules.workstation
+      {
+        home-manager.sharedModules = [ self.homeModules.google ];
+        home-manager.users.someone.jitsusama = settings;
+      }
+    ]);
+  # Such a machine with a realm, which opens `unit` to fenced cells and
+  # reads it for the account it declares.
+  sensing =
+    unit:
+    home {
+      mycelium = {
+        realm = "harbour";
+        senses.fenced = [ unit ];
+      };
+      google = {
+        receptorAccount = "someone@work.example";
+        senseAccount = "work";
+      };
+    };
+in
 # google serves the Linux desktop's shell, and builds only on Linux.
 onLinux {
   # A switch restarts google after it reloads the units, so the program the
@@ -110,15 +137,6 @@ onLinux {
   # and the check says every one that failed.
   google-senses-only-a-calendar-the-machine-says =
     let
-      home =
-        settings:
-        account (bareNixos [
-          self.nixosModules.workstation
-          {
-            home-manager.sharedModules = [ self.homeModules.google ];
-            home-manager.users.someone.jitsusama = settings;
-          }
-        ]);
       warned =
         at:
         lib.filter (
@@ -247,26 +265,7 @@ onLinux {
   # run, and what the build's sandbox must allow).
   google-says-the-calendar-as-the-locked-node-takes-it =
     let
-      machine = account (bareNixos [
-        self.nixosModules.workstation
-        {
-          home-manager.sharedModules = [ self.homeModules.google ];
-          home-manager.users.someone.jitsusama = {
-            mycelium = {
-              realm = "harbour";
-              senses.fenced = [ "calendar/work" ];
-            };
-            google = {
-              receptorAccount = "someone@work.example";
-              senseAccount = "work";
-            };
-          };
-        }
-      ]);
-      # The table the machine's node is started on, by its store path.
-      started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
-      table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
-      mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      machine = sensing "calendar/work";
       plain = {
         id = "ABC123DEF";
         stamp = "20261216.150000";
@@ -329,21 +328,14 @@ onLinux {
           fields.guests = 1;
         })
       ];
-      lines = pkgs.writeText "sound" (lib.concatLines sound);
-      refused = pkgs.writeText "unsound" (lib.concatLines unsound);
     in
-    pkgs.runCommandLocal "google-says-the-calendar-as-the-locked-node-takes-it"
-      {
-        nativeBuildInputs = [
-          pkgs.bubblewrap
-          pkgs.coreutils
-        ];
-      }
-      ''
-        bash ${../slack/tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused} \
-          calendar "the calendar"
-        touch "$out"
-      '';
+    import ../mycelium/readers/taken.nix { inherit lib pkgs self; } {
+      name = "google-says-the-calendar-as-the-locked-node-takes-it";
+      inherit (machine.systemd.user) services;
+      source = "calendar";
+      reads = "the calendar";
+      inherit sound unsound;
+    };
 
   # The mail is read for cells only where a machine that says a realm,
   # the account and the account's word opens a unit of that word's mail:
@@ -364,15 +356,6 @@ onLinux {
   # one that failed.
   google-senses-the-mail-only-where-the-machine-opens-it =
     let
-      home =
-        settings:
-        account (bareNixos [
-          self.nixosModules.workstation
-          {
-            home-manager.sharedModules = [ self.homeModules.google ];
-            home-manager.users.someone.jitsusama = settings;
-          }
-        ]);
       warned =
         at:
         lib.filter (
@@ -481,26 +464,7 @@ onLinux {
   # refused, and the node still take a sound line after.
   google-says-the-mail-as-the-locked-node-takes-it =
     let
-      machine = account (bareNixos [
-        self.nixosModules.workstation
-        {
-          home-manager.sharedModules = [ self.homeModules.google ];
-          home-manager.users.someone.jitsusama = {
-            mycelium = {
-              realm = "harbour";
-              senses.fenced = [ "mail/work" ];
-            };
-            google = {
-              receptorAccount = "someone@work.example";
-              senseAccount = "work";
-            };
-          };
-        }
-      ]);
-      # The table the machine's node is started on, by its store path.
-      started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
-      table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
-      mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      machine = sensing "mail/work";
       plain = {
         id = "19B2C3D4E5F60718";
         count = 4;
@@ -559,21 +523,14 @@ onLinux {
           fields.messages = 1;
         })
       ];
-      lines = pkgs.writeText "sound" (lib.concatLines sound);
-      refused = pkgs.writeText "unsound" (lib.concatLines unsound);
     in
-    pkgs.runCommandLocal "google-says-the-mail-as-the-locked-node-takes-it"
-      {
-        nativeBuildInputs = [
-          pkgs.bubblewrap
-          pkgs.coreutils
-        ];
-      }
-      ''
-        bash ${../slack/tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused} \
-          mail "the mail"
-        touch "$out"
-      '';
+    import ../mycelium/readers/taken.nix { inherit lib pkgs self; } {
+      name = "google-says-the-mail-as-the-locked-node-takes-it";
+      inherit (machine.systemd.user) services;
+      source = "mail";
+      reads = "the mail";
+      inherit sound unsound;
+    };
 
   # Which meeting is next, when it is in words, or was once it's over, and
   # whether it's about to start are Calendar.js's, and which Meet call a

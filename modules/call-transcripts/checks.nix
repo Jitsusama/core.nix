@@ -239,10 +239,6 @@ onLinux {
           };
         }
       ]);
-      # The table the machine's node is started on, by its store path.
-      started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
-      table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
-      mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       plain = {
         stamp = "1797422400.000";
         count = 1;
@@ -303,21 +299,14 @@ onLinux {
           fields.underway = 1;
         })
       ];
-      lines = pkgs.writeText "sound" (lib.concatLines sound);
-      refused = pkgs.writeText "unsound" (lib.concatLines unsound);
     in
-    pkgs.runCommandLocal "calls-are-said-as-the-locked-node-takes-them"
-      {
-        nativeBuildInputs = [
-          pkgs.bubblewrap
-          pkgs.coreutils
-        ];
-      }
-      ''
-        bash ${../slack/tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused} \
-          calls "the calls"
-        touch "$out"
-      '';
+    import ../mycelium/readers/taken.nix { inherit lib pkgs self; } {
+      name = "calls-are-said-as-the-locked-node-takes-them";
+      inherit (machine.systemd.user) services;
+      source = "calls";
+      reads = "the calls";
+      inherit sound unsound;
+    };
 
   # How the shell says each call written down, when it was and for how
   # long, its drawer's words set from the markdown they're written in, and
