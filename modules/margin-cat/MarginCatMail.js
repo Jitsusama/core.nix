@@ -238,7 +238,8 @@ function borne(pose, x, faces) {
 
 // It steps to `x` beside the pile the way it faces, or backwards where
 // that's behind it, the letter in its jaws going with it; nothing where
-// it's there already; backwards in whole steps, four at the most (BACKS).
+// it's there already; backwards in whole steps, four at the most (BACKS);
+// in a hurry where the script is `brisk` (Trots.near, Follows.packs).
 function steps(to, x, beat) {
     const { x: from, faces } = to.now.puppy;
     const carrying = to.now.held !== null;
@@ -246,7 +247,7 @@ function steps(to, x, beat) {
     const backing = (x > from ? 1 : -1) !== faces;
     const back = Math.ceil(Math.abs(x - from) / Trots.STEP);
     const how = backing ? { backing, first: Trots.wrapped(Trots.LEAVES + back - 1) }
-        : { starts: true, stops: true };
+        : { starts: true, stops: true, brisk: to.brisk };
     for (const step of Trots.near(from, x, how)) {
         show(to, step.frames, beat, {
             puppy: posed(gait[step.stride], step.x, "afoot", faces),
