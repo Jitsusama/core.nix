@@ -166,9 +166,14 @@ judged() {
 					| {question: "a question", approval: "an approval",
 						blocked: "a block"}[tostring] // empty][0]
 				end;
+		# Whether a session is still there to carry: any but one that
+		# ended, and one that ended only where it waits parked for its
+		# holder to start it again. One ended for good is left where it
+		# lies by a carry of its quest, so it keeps no other from one.
+		def there: .state != "ended" or (try .presence.state catch null) == "parked";
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
-		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
+		| ([$every[] | select(.quest != null and .quest == $one.quest and there)]) as $kin
 		| (.presence.spoken_at // null) as $said
 		| (if $typed != null
 			then (if $typed | index($one.address // "" | tostring | ascii_upcase) then $day + 1 else 0 end)
@@ -182,6 +187,7 @@ judged() {
 		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
 			then "not named"
 			elif .quest == null then "it has no quest, and a carry names a quest"
+			elif (there | not) then "it ended and waits for no start, so a carry would find none of it"
 			elif ([$kin[] | select(.machine == $from)] | length) > 1
 			then "its quest has another session on this machine"
 			elif ([$kin[] | .machine] | unique | length) > 1

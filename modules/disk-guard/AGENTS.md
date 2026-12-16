@@ -55,6 +55,8 @@ or launchd, and [`home.nix`][2] the account's.
   its survey walks every source. What makes upkeep due at once, a new
   boot, a guard with new rules, a builds disk past its budget or a
   snapshot's builds an hour unused, waits for the charger with it.
+  Off the charger the status says what routine work waits for, and
+  three days bound the wait (`README.md`).
   Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
@@ -3859,6 +3861,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
+| `src/daemon/routine.rs`   | what routine work waits for, and the three days bounding it |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |

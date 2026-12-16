@@ -2,7 +2,8 @@
 //! where the other end is too old for an ask and where the person's
 //! run comes over a link nothing proved: how the same ask is asked so
 //! that it is answered, or that no ask of its asker's does it and
-//! whom its asker tells.
+//! whom its asker tells. And that an ask answered no because its
+//! asker is a worker is counted on this machine as it is refused.
 //!
 //! The owner's seat's order, 11 December 2026 (ce089263): a refusal
 //! that says only what was wrong leaves whoever asked to guess what
@@ -477,5 +478,89 @@ async fn a_persons_run_over_a_link_nothing_proved_reads_the_persons_road_first()
         )],
         "the person's run where skiff keeps no machine that made it, which reads as where \
          it keeps one, word for word"
+    );
+}
+
+// Nothing said how often this end answered a worker no where it
+// answers a machine made for the person, nor which asks: each was
+// found when a session met one and told of it (16 December 2026).
+#[tokio::test]
+async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = Places {
+        quests: dir.path().join("quests"),
+        scratch: dir.path().join("scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    std::fs::create_dir_all(&here.quests).expect("skiff's quests");
+    std::fs::create_dir_all(&here.state).expect("skiff's own folder");
+    let state = here.state.clone();
+    let starting = steering(dir.path());
+    let began = jiff::Timestamp::now().as_second();
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    tokio::spawn(async move {
+        let tern = Connection {
+            worker: true,
+            ..connection(reading, writing)
+        };
+        run(
+            Memory::default(),
+            &realm("skiff"),
+            tern,
+            Some(here),
+            Some(starting),
+        )
+        .await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    let start = |ask| Frame::Start {
+        ask,
+        start: Box::new(gate_start("QEST-20261124-SKIFF1", COMMIT)),
+        within: None,
+    };
+    let frames = [
+        Frame::Hello(realm("tern").hello()),
+        Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        },
+        start(1),
+        Frame::Update { ask: 2 },
+        start(3),
+    ];
+    says(&mut far_writing, &frames).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let mut answers = BTreeMap::new();
+    tokio::time::timeout(PATIENCE, async {
+        while answers.len() < 3 {
+            let line = lines.next_line().await.expect("the pipe reads");
+            let line = line.expect("skiff answers");
+            let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+            if let Frame::Started { ask, reply } = frame {
+                answers.insert(ask, reply);
+            }
+        }
+    })
+    .await
+    .expect("skiff answers each ask");
+    let refused: Vec<Reply> = ["starts", "updates", "starts"]
+        .iter()
+        .map(|does| Err(format!("skiff {does} nothing for a worker")))
+        .collect();
+    assert_eq!(
+        answers.into_values().collect::<Vec<_>>(),
+        refused,
+        "each is answered as it was, in the same words"
+    );
+    let kept = crate::unlike::read(&state, began);
+    let counts: Vec<(&str, u64)> = (kept.kinds.iter())
+        .map(|(name, counted)| (name.as_str(), counted.count))
+        .collect();
+    assert_eq!(
+        counts,
+        [("link:start", 2), ("link:update", 1)],
+        "and counted in skiff's own folder, by what was asked"
     );
 }

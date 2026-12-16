@@ -22,6 +22,7 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
@@ -76,6 +77,7 @@
   "Prompt.qml" = [
     "Bands.js"
     "Confirm.js"
+    "Crumbs.js"
     "Editing.js"
     "KeyActs.js"
     "KeyNames.js"
@@ -293,6 +295,10 @@
   ];
   "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
+  "launcher/Letter.qml" = [
+    "Bands.js"
+    "Reading.js"
+  ];
   "launcher/LetterPile.qml" = [
     "launcher/Ago.js"
     "launcher/ForYouAsks.js"

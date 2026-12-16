@@ -19,7 +19,7 @@ import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { writeWhole } from "../write-whole.ts";
-import { ASKED_CHARS, oneLine, wholeAsk } from "./wants.ts";
+import { ASKED_CHARS, firstSinceOf, oneLine, wholeAsk } from "./wants.ts";
 
 /** How long a file nothing wrote to is kept: its session is long gone. */
 export const KEPT_FOR_MS = 30 * 24 * 60 * 60 * 1000;
@@ -50,6 +50,12 @@ export interface KeptWant {
 	/** When it first stood, as an ISO time. */
 	readonly since: string;
 	/**
+	 * When its ask stood before this, as an ISO time earlier than
+	 * `since`: the person's words ended it then and it was asked again,
+	 * so it began anew at `since` and has waited from here in all.
+	 */
+	readonly firstSince?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -63,17 +69,26 @@ export interface KeptWant {
 }
 
 /**
- * A question its session took back by its own word, kept beside what
- * stands so the same ask said again soon after is known for the one
- * that stood, through a park as through a reload.
+ * A question that ended, by its session's own word or by a line of
+ * its person's, kept beside what stands so the same ask said again
+ * soon after is known for the one that stood, through a park as
+ * through a reload.
  */
 export interface TakenAsk {
 	/** Its one line, as it was kept. */
 	readonly said: string;
-	/** When it first stood, as an ISO time. */
+	/** When it began, as an ISO time. */
 	readonly since: string;
-	/** When it was taken back, as an ISO time. */
+	/** When it ended, as an ISO time. */
 	readonly at: string;
+	/** When its ask stood before `since`, where it did. */
+	readonly firstSince?: string;
+	/**
+	 * Set where a line of its person's ended it, and not its session's
+	 * own word: asked again it is raised anew, since by then it has
+	 * been off their list, and keeps only when it first stood.
+	 */
+	readonly by?: "word";
 }
 
 /** A taken ask read from a file, or nothing when it isn't one. */
@@ -85,7 +100,14 @@ function takenFrom(data: unknown): TakenAsk | undefined {
 	if (Number.isNaN(Date.parse(since)) || Number.isNaN(Date.parse(at))) {
 		return undefined;
 	}
-	return { said, since, at };
+	const firstSince = firstSinceOf(data.firstSince, since);
+	return {
+		said,
+		since,
+		at,
+		...(firstSince === undefined ? {} : { firstSince }),
+		...(data.by === "word" ? { by: data.by } : {}),
+	};
 }
 
 /** Where sessions' kept wants are, one file a session. */
@@ -105,11 +127,15 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isKept(kind)) return undefined;
 	if (typeof said !== "string" || typeof since !== "string") return undefined;
 	if (Number.isNaN(Date.parse(since))) return undefined;
+	// Only a question is asked again: a block that ends is over.
+	const firstSince =
+		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
 	return {
 		kind,
 		said,
 		...(typeof asked === "string" ? { asked } : {}),
 		since,
+		...(firstSince === undefined ? {} : { firstSince }),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),

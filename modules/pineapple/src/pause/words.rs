@@ -62,7 +62,7 @@ pub fn one_line(said: &str, gap: &str) -> String {
 /// reads one that holds a backslash otherwise; the one name this is
 /// said of is whole (src/pause/words/names.rs) and holds none.
 #[must_use]
-pub fn typed(word: &str) -> String {
+fn typed(word: &str) -> String {
     let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
     if !word.is_empty() && word.chars().all(plain) {
         word.to_owned()
@@ -78,7 +78,7 @@ pub fn typed(word: &str) -> String {
 pub const THIS_MACHINE: &str = "this machine";
 
 /// `text` as one word for sh, in single quotes.
-pub(super) fn quoted(text: &str) -> String {
+fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 

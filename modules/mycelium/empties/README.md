@@ -31,8 +31,9 @@ carry brought of a session's scratch,
 `../tests/empties-a-machine-keeps.sh` to what it keeps of what stayed and
 says of letting the machine go,
 `../tests/empties-a-machine-again.sh` to how it goes round its sessions
-again and `../tests/empties-a-machine-at-once.sh` to how many carries it
-has out at once, each on
+again, `../tests/empties-a-machine-at-once.sh` to how many carries it
+has out at once and `../tests/empties-a-machine-refused.sh` to what it
+says of a carry that failed at a step, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
@@ -132,10 +133,15 @@ between. A release is decided from that file, runs later.
 - **It forces nothing.** A session in a turn, one that has a command out
   its harness doesn't say it lays again where the session arrives (an entry
   of `presence.waits` with no `laidAgain: true`), one a terminal is joined
-  to, one whose presence the list doesn't hold, one with no quest and one
-  whose quest has a second session, on the machine or on another, is
-  passed over with a line saying why. A lease a session holds is in no
-  list: its carry is refused by the session itself, and nothing moves.
+  to, one whose presence the list doesn't hold, one with no quest, one
+  that ended and waits for no start and one whose quest has a second
+  session, on the machine or on another, is passed over with a line
+  saying why. A session that ended is no second session of its quest,
+  unless it waits parked for its holder to start it again: a carry
+  leaves one that ended for good where it lies. A lease a session holds
+  is in no list: its carry is refused by the session itself, and nothing
+  moves. A carry that failed at a step is said with the line it ended on
+  and that step's own words after it.
 - **It moves a session with something standing to the person only onto a
   machine that lays it again.** One whose presence lists a question, an
   approval or a block for them (an entry of `presence.wanting` with

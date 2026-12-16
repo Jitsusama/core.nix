@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+mod at_start;
+
 /// The commit of core a machine's system was built from, or the
 /// harness its sessions start under. Neither is its node's: a
 /// machine's `revision` is the build of mycelium its node runs, which
@@ -86,6 +88,19 @@ const FAULTS_SAID: usize = 8;
 const HARNESS_FAULTS_SAID: usize = 8;
 
 impl BuiltFrom {
+    /// The line the node of `machine` says as it starts of `link`,
+    /// the link it was told its sessions' harness stands at by a
+    /// flag or by `variable` in its unit: how the link stood at one
+    /// look ([`at_start::Stood`]). The look is held to a second
+    /// ([`at_start::WITHIN`]), so a place that never answers holds
+    /// the node's start that long and no more, and the line says
+    /// that no answer came.
+    #[must_use]
+    pub fn told_link(machine: &str, link: &Path, variable: &str) -> String {
+        use at_start::{Stood, WITHIN};
+        Stood::within(link, WITHIN, Stood::at).said(machine, link, variable)
+    }
+
     /// What the system whose files are `files` says it was built
     /// from. None where no file names a commit, which is no fault: a
     /// Mac lays none, nor does a system built from no commit. None

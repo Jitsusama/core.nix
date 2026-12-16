@@ -18,6 +18,7 @@ mod put_off;
 mod quest_trees;
 mod relist;
 mod revived;
+mod routine;
 mod runaways;
 mod running;
 mod short;
@@ -51,6 +52,7 @@ use crate::socket::Responder;
 use crate::state::Memory;
 use crate::writers::Writers;
 pub use hearing::LISTEN_TRIES;
+pub use routine::Waits;
 pub use status::{
     ClearedStatus, FilesystemStatus, LastPass, Passing, Preview, STATUS_VERSION, Status, Writing,
     news,

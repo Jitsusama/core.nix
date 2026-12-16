@@ -3167,16 +3167,21 @@ Scope {
     // category's Shortcuts) is said once. A collection standing in a place
     // of its own, as the file picker's lists /, says it after its title
     // while nothing below it is held, as each folder below says its own,
-    // so the path never loses where he is (VKCF3Z, 2026-11-05).
-    readonly property var path: {
+    // so the path never loses where he is (VKCF3Z, 2026-11-05). A step
+    // whose row `keeps` is one the path never folds (Crumbs.js), as the
+    // menu a thing that needs him is filed in.
+    readonly property var pathSteps: {
         const steps = held.reduce((said, step) => {
             const own = step.row.title ?? step.row.name;
-            const last = said.length > 0 ? said[said.length - 1] : "";
-            return own.toLowerCase() === last.toLowerCase() ? said : said.concat([own]);
+            const last = said.length > 0 ? said[said.length - 1].text : "";
+            return own.toLowerCase() === last.toLowerCase() ? said
+                : said.concat([{ text: own, keeps: step.row.keeps === true }]);
         }, []);
         const place = held.length === 1 ? held[0].row.from?.collection?.place : undefined;
-        return typeof place === "string" && place !== "" ? steps.concat([place]) : steps;
+        return typeof place === "string" && place !== ""
+            ? steps.concat([{ text: place, keeps: false }]) : steps;
     }
+    readonly property var path: pathSteps.map(step => step.text)
 
     // Words with their first letter a capital, as a row's name starts.
     function capitalised(words) {
@@ -4266,8 +4271,24 @@ Scope {
     readonly property var footWays: ({
         drawerKeys: mode => drawerKeys(mode),
         visualKeys: choice => visualKeys(choice),
-        rowKeys: choice => rowKeys(choice)
+        rowKeys: choice => placeKeyed(rowKeys(choice))
     })
+
+    // A row's keys with the one key the place stood in says of its own,
+    // as an opened letter says the chord that opens the one after it
+    // (LetterPile.qml's footKey): drawn just before the last of them, the
+    // way to every key, so short of room it outlasts - and the colon,
+    // which give way furthest from Return first (E6N55C, 2026-12-15: it
+    // "must be one obvious press", "in place of ': commands' if room is
+    // short"). A place says none, nearly always, and the keys are as they
+    // were.
+    function placeKeyed(keys) {
+        const own = held.length > 0 ? held[held.length - 1].row.footKey?.() ?? null : null;
+        if (own === null)
+            return keys;
+        const before = keys.length > 1 ? keys.length - 1 : keys.length;
+        return keys.slice(0, before).concat([own], keys.slice(before));
+    }
 
     // Visual's foot, for the selection rather than the cursor row.
     function visualKeys(choice) {
@@ -6009,8 +6030,24 @@ Scope {
     // for three when we often have only 1?").
     property int numberDigits: 1
 
+    // How many rows lead the list with no number, one or none: the row
+    // saying what an opened letter is, which is his to stand on but none
+    // of what he chooses among, so the rows under it count from one and
+    // its answers read 1, 2, 3 (E6N55C, 2026-12-15: "the question's row
+    // carries no number; the answers are 1, 2, 3"). A count goes by the
+    // numbers drawn, as Vim's does, so :2 and 2G reach the row numbered 2
+    // (numberedAt).
+    readonly property int leadsUnnumbered: matches.length > 0
+        && matches[0]?.unnumbered === true ? 1 : 0
+    // Where the row a count named stands, `at` as the rows were counted
+    // with every one numbered, never past the last.
+    function numberedAt(at) {
+        return Math.min(matches.length - 1, at + leadsUnnumbered);
+    }
+
     function noteDigits() {
-        const digits = String(Math.max(1, matches.length - headingsAt.length)).length;
+        const digits = String(Math.max(1,
+            matches.length - headingsAt.length - leadsUnnumbered)).length;
         if (digits > gutterDigits)
             gutterDigits = digits;
         numberDigits = typed === "" ? digits : Math.max(numberDigits, digits);
@@ -6032,18 +6069,20 @@ Scope {
         const from = shown.contentY;
         const placed = [];
         // Rows alone are numbered, and counted, past the headings among
-        // them (Headings.js).
+        // them (Headings.js) and a row leading them unnumbered.
         const headings = shown === list ? headingsAt : [];
+        const leads = shown === list ? leadsUnnumbered : 0;
         for (let at = Math.max(0, shown.indexAt(shown.width / 2, from));
             at < shown.count && placed.length < rowsGutter.slots; at += 1) {
             const entry = shown.itemAtIndex(at);
             if (!entry || entry.y - from >= shown.height)
                 break;
-            // A heading, or a row the view's edge would cut and so isn't
-            // drawn, has no number.
-            if (shown === list && (Headings.isHeading(matches[at]) || !list.draws(entry)))
+            // A heading, a row leading unnumbered, or a row the view's
+            // edge would cut and so isn't drawn, has no number.
+            if (shown === list && (Headings.isHeading(matches[at]) || at < leads
+                    || !list.draws(entry)))
                 continue;
-            placed.push({ at: headings.length > 0 ? Headings.rank(headings, at) : at,
+            placed.push({ at: (headings.length > 0 ? Headings.rank(headings, at) : at) - leads,
                 base: shown.y + entry.y - from + entry.nameBaseline });
         }
         rowsGutter.rows = placed;
@@ -6502,7 +6541,8 @@ Scope {
         }
         if (read.go !== undefined) {
             const last = matches.length - 1;
-            arrowed(read.go === "$" ? last : Headings.nth(headingsAt, read.go, last), ":");
+            arrowed(read.go === "$" ? last
+                : numberedAt(Headings.nth(headingsAt, read.go, last)), ":");
             return;
         }
         const entry = read.entry;
@@ -12430,6 +12470,23 @@ Scope {
     readonly property real headTall: rowTall
     // What words composed under the path take of the rows' room (Prompt's composes).
     readonly property real composedTall: composing ? prompt.wrapsTall : 0
+    // What the place stood in says of itself above its rows, as an opened
+    // letter says what led to it and how it stands (LetterPile.qml's
+    // head), read again as its rows are; and the room that takes of the
+    // rows', as composed words do: none, with no such place held.
+    readonly property var letterSays: {
+        void matches;
+        return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
+    }
+    readonly property real letterTall: letterHead.item?.tall ?? 0
+    // The room the place's rows leave over them, each as tall as it
+    // stands in the list (tallOf): what a letter may take to say itself
+    // in before a row of its own is hidden, so what ends it is never a
+    // scroll away (E6N55C, 2026-12-16: "the block gives a line back
+    // before a row is hidden").
+    readonly property real letterRoom: letterSays === null ? 0
+        : Math.max(0, tall - composedTall
+            - matches.reduce((sum, row, at) => sum + tallOf(row, at), 0))
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -12674,6 +12731,10 @@ Scope {
             questionWhole: prompt.askedWhole,
             questionShown: prompt.askedShown,
             placeSays: root.placeSays,
+            // What a letter says of itself above its rows, as it's drawn:
+            // its words, how many lines they take and whether they're cut,
+            // how it stands and since when; null with no letter.
+            letter: letterHead.item?.drawn ?? null,
             // What the mode word's room says: a count, a search, what's
             // chosen; and the foot's start, the mode in three capitals.
             modeSays: modeWord.visible ? modeWord.said : "",
@@ -12785,6 +12846,8 @@ Scope {
             completion: root.completion,
             // What the field asks while nothing's typed.
             hint: prompt.hint,
+            // Whether that's drawn whole, as a letter's count always is.
+            hintWhole: prompt.hintWhole,
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
@@ -15063,8 +15126,13 @@ Scope {
     // history), kept as the chords' are: only a chord's were, so each
     // shell's first Super+N opened them whole, 99 ms to its frame after
     // both of Joel's starts, while every later one drew from what was kept
-    // in 13 to 30 (2026-11-15 and 16).
-    readonly property var ledPlaces: ["onScreen", "notices"]
+    // in 13 to 30 (2026-11-15 and 16). The place an opened letter stands
+    // in is kept with them, since by default it's the one Super+N opens
+    // (LetterPile.qml), but never laid ahead: only a place listing
+    // notices is (ledNoticing), and a letter's rows are listed as they
+    // stand as it opens, as theirs are.
+    readonly property var ledNoticing: ["onScreen", "notices"]
+    readonly property var ledPlaces: ledNoticing.concat(["next"])
 
     // Keeps a place a source leads to as its walk would leave it, each row
     // it steps through held as a step, but stepping into none, since a
@@ -15103,7 +15171,7 @@ Scope {
     // it's laid once the shell has had a moment with it. With each laid
     // already it owes nothing (Wanted.ledAllLaid).
     function ledCame() {
-        if (Wanted.ledAllLaid(ledPlaces.map(name => ({ laid: ledLaid[name] === true })))) {
+        if (Wanted.ledAllLaid(ledNoticing.map(name => ({ laid: ledLaid[name] === true })))) {
             Report.say("laid ahead already");
             return;
         }
@@ -15153,7 +15221,7 @@ Scope {
     }
     function layLedAhead() {
         const stands = {
-            places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
+            places: ledNoticing.map(name => ({ name: name, kept: !!placesKept[name],
                 laid: ledLaid[name] === true })),
             warmed: warmingDone,
             // Clear, not `fading`, which stays set from a parting word's
@@ -18203,8 +18271,9 @@ Scope {
                         // words carrying lines, as a talk does, never run
                         // down over the rows.
                         chips: home ? [{ text: Words.field.home ?? "", yields: false }]
-                            : root.path.map(step => ({ text: step.replace(/\s+/g, " ").trim(),
-                                yields: /^[~/]/.test(step) }))
+                            : root.pathSteps.map(step => ({
+                                text: step.text.replace(/\s+/g, " ").trim(),
+                                yields: /^[~/]/.test(step.text), keeps: step.keeps }))
                         // Asked only where the line asks something in
                         // particular, as a name to save by or a file a
                         // program wants: on a find, the mark and the caret
@@ -18220,6 +18289,9 @@ Scope {
                         readonly property string asks: standsIn === null ? ""
                             : (standsIn.from?.heading ?? "") || (standsIn.ask ?? "")
                         hint: asks !== Words.anyAsk ? asks : ""
+                        // A letter's hint counts it among those waiting,
+                        // which its path never cuts (Prompt.qml).
+                        hintKept: root.letterSays !== null
                         ghost: root.completion
                         // An answer's headline, which y copies, is said in
                         // its ghost, so that flashes in its row's place.
@@ -18641,7 +18713,7 @@ Scope {
                                 return;
                             }
                             const view = list.inView();
-                            const to = Headings.moved(act, count, {
+                            const moved = Headings.moved(act, count, {
                                 at: root.current,
                                 highest,
                                 last: root.matches.length - 1,
@@ -18650,6 +18722,10 @@ Scope {
                                 screen: root.rows,
                                 runOf: at => root.runOf(at)
                             }, root.headingsAt);
+                            // A row named by its number, as 2G names one,
+                            // is the row drawn with it (numberedAt).
+                            const to = count > 0 && (act === "first" || act === "last")
+                                ? root.numberedAt(moved) : moved;
                             if (act === "halfDown" || act === "halfUp")
                                 list.scrollRows(to - root.current);
                             // Timed under the arrows' names, as they were
@@ -18756,6 +18832,25 @@ Scope {
                     opacity: root.wordsShown
                 }
 
+                // What an opened letter says of itself, under the head's
+                // hairline and over its rows, which give it its room
+                // (listBox), so the frame keeps its height: made only
+                // while a place that says one is held.
+                Loader {
+                    id: letterHead
+                    width: parent.width
+                    height: root.letterTall
+                    active: root.letterSays !== null
+                    opacity: root.wordsShown
+
+                    sourceComponent: Letter {
+                        says: root.letterSays
+                        roomFor: root.letterRoom
+                        inset: card.inset
+                        textAt: root.columns.text
+                    }
+                }
+
                 // The rows and the foot, from frame to frame: the rows' bands
                 // a tie from the head's hairline and from the foot's, so a
                 // ground never touches a rule (VKCF3Z, 2026-11-06), and the
@@ -18782,7 +18877,7 @@ Scope {
                         height: root.over !== null
                             ? Math.min(commandRows.count, 10) * root.rowTall
                             : root.talkAsked ? Math.min(root.tall, talksShown.tall)
-                            : root.tall - root.composedTall
+                            : root.tall - root.composedTall - root.letterTall
                         opacity: root.wordsShown
                         // It cuts the rows at its edges rather than the list
                         // at its own, so a row's ground reaches out over the
@@ -19058,8 +19153,9 @@ Scope {
                             // On the : line, its menu's chosen line, which
                             // its numbers count as the rows' are counted.
                             current: root.commanding !== null ? commandRows.chosen
-                                : root.headingsAt.length > 0
-                                ? Headings.rank(root.headingsAt, root.current) : root.current
+                                : (root.headingsAt.length > 0
+                                    ? Headings.rank(root.headingsAt, root.current)
+                                    : root.current) - root.leadsUnnumbered
                             relative: root.numbersCounted
                             digits: root.gutterDigits
                             // On the : line, as many as its lines need.
