@@ -109,6 +109,9 @@ pub(super) struct Focus {
     /// Whether he is taken to look at the window, which its
     /// terminal having the focus doesn't say by itself.
     look: Look,
+    /// Whether the terminal had the focus as the journal was last
+    /// told where he looks.
+    told: bool,
 }
 
 impl Focus {
@@ -116,12 +119,13 @@ impl Focus {
     /// place of one left in front.
     pub(super) fn taken(now: Instant) -> Self {
         let (has, said, looks) = (true, None, now + STILL);
-        let look = Look::Here;
+        let (look, told) = (Look::Here, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -130,12 +134,13 @@ impl Focus {
     /// opens, and is without the focus still.
     pub(super) fn left(now: Instant) -> Self {
         let (has, said, looks) = (false, None, now + AWAY);
-        let look = Look::Away;
+        let (look, told) = (Look::Away, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -202,6 +207,14 @@ impl Focus {
         due
     }
 
+    /// Whether the focus has changed hands since the journal was
+    /// last told where he looks, which it is taken as told now.
+    fn moved(&mut self) -> bool {
+        let moved = self.has != self.told;
+        self.told = self.has;
+        moved
+    }
+
     /// What the cell of this join is owed now, where anything:
     /// where the focus is, as it's first seen asking and as the
     /// focus changes. One that doesn't ask is owed nothing, and is
@@ -266,8 +279,13 @@ impl<Out: Write> Window<Out> {
     /// Has the journal say what the desktop's shell is told of
     /// where he looks, where that `changed`, so a bell rung for a
     /// cell can be judged by what the shell had been told by then.
+    /// The keys coming to the terminal or leaving it are said too,
+    /// though nothing told changes by them: a focus gained is his
+    /// look only once it has stood, and one that passed on sooner
+    /// is then told from none that came.
     pub(super) fn journals_his_look(&mut self, changed: bool) {
-        if changed {
+        let moved = self.focus.moved();
+        if changed || moved {
             let (looks, keys) = (self.shows.looked(), self.focus.has);
             self.journal.looked(&self.cell, looks, keys);
         }
