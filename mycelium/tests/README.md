@@ -898,8 +898,10 @@ reader.
   same drawn for a person, whether it is well on its first line and
   only the webs holding what is wrong named under the rows
 - `vita_kept.rs`: `mycelium vita --follow` keeping each count a line
-  of its day and the latest whole, with how long it took to count
-  and what the node served before it; `--kept` saying the count the
+  of its day and the latest whole, with how long it took to count,
+  what the node served before it and how many kept minutes running
+  each wrong has stood, a minute with no count adding none and
+  ending none; `--kept` saying the count the
   node serves, and that it serves none; and `--day` counting a day
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
