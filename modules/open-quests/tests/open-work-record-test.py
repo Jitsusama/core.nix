@@ -30,7 +30,7 @@ LONGEST = 30
 ENDS = "End of the record.\n"
 # The record's first two lines, as the page that shows it reads them (../open-work-page.py).
 COUNTS = re.compile(r"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in ([0-9]{1,9}) hyphae?")
-AMONG = re.compile(r"DRIVING OR ACTIVE AMONG THEM: ([0-9]{1,9}) items? in ([0-9]{1,9}) hyphae?")
+AMONG = re.compile(r"APICAL OR VEGETATIVE AMONG THEM: ([0-9]{1,9}) items? in ([0-9]{1,9}) hyphae?")
 # Where `open-work` ends the opening it shows: an empty line, then a line at the margin that
 # opens with a figure and a full stop (../open-work/src/record.rs, `opens_a_part`).
 OPENS_A_PART = re.compile(r"\n\n[0-9]+\. ")
@@ -248,14 +248,14 @@ def a_quest_no_cell_is_on_is_listed_with_what_it_leaves_open(kept: Kept) -> None
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     record = kept.written()
     assert counted(record) == ((3, 2), (2, 1))
-    assert "\n\n1. DRIVING OR ACTIVE: 2 items in 1 hypha\n" in record
+    assert "\n\n1. APICAL OR VEGETATIVE: 2 items in 1 hypha\n" in record
     assert (
         "\n  The Hypha AAAAAA  [AAAAAA]\n"
-        "    2 open, active, last touched Mon 5 Jan, no cell is on it\n"
+        "    2 open, vegetative, last touched Mon 5 Jan, no cell is on it\n"
         "    - Line 0 of AAAAAA.\n"
         "    - Line 1 of AAAAAA.\n"
     ) in record
-    assert "\n\n2. ON THE BENCH, SOMEDAY OR UNMARKED: 1 item in 1 hypha\n" in record
+    assert "\n\n2. SCLEROTIAL, LATENT OR UNMARKED: 1 item in 1 hypha\n" in record
     said = f"from its list of {LISTED} and what its nodes said of 1 session."
     assert said in prose(record)
 
@@ -382,7 +382,7 @@ def a_quest_its_owner_put_down_is_listed_apart_and_not_counted(kept: Kept) -> No
     assert (
         "\n\n2. PUT DOWN BY ITS OWNER: 4 items in 1 hypha\n\n"
         "  The Hypha AAAAAA  [AAAAAA]\n"
-        "    4 open, active\n"
+        "    4 open, vegetative\n"
         "    Said of it: Its owner put it down until the spring.\n"
     ) in record
     assert "Line 0 of AAAAAA" not in record
@@ -426,7 +426,7 @@ def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) 
     assert "\n\n1. ENDED WITH LINES LEFT AND NO OWNER: 18 items in 4 hyphae\n" in record
     assert (
         "\n  The Hypha AAAAAA  [AAAAAA]\n"
-        "    2 left, was active, ended Sun 4 Jan\n"
+        "    2 left, was vegetative, ended Sun 4 Jan\n"
         "    - Line 0 of AAAAAA.\n"
         "    - Line 1 of AAAAAA.\n"
     ) in record
@@ -516,8 +516,8 @@ def a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed(kept: Kept) 
     assert record.split("\n")[3] == (
         "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: 5 hyphae"
     )
-    quiet = "\n  The Hypha AAAAAA  [AAAAAA]\n    queued, last touched Fri 2 Jan, no cell is on it\n"
-    assert quiet in record
+    quiet = "    primordial, last touched Fri 2 Jan, no cell is on it\n"
+    assert f"\n  The Hypha AAAAAA  [AAAAAA]\n{quiet}" in record
     assert "last touched Mon 5 Jan, its cell ASLEEP is dormant on laptop\n" in record
     assert "[DDDDDD]" in record
     for held in ("BBBBBB", "CCCCCC", "KIDKID", "GRANDK"):
@@ -544,7 +544,7 @@ def quests_are_listed_by_their_mark_then_the_last_touched_first(kept: Kept) -> N
     assert order == ["DRIVEN", "NEWER1", "OLDER1", "NOTIME", "QUEUED", "SOMEDY", "ODDONE"]
     assert counted(record) == ((7, 7), (4, 4))
     assert "    1 open, unmarked, last touched Mon 5 Jan, no cell is on it\n" in record
-    assert "    1 open, active, no cell is on it\n" in record
+    assert "    1 open, vegetative, no cell is on it\n" in record
 
 
 def a_quest_shows_three_lines_and_counts_the_rest(kept: Kept) -> None:
@@ -560,9 +560,8 @@ def a_quest_shows_three_lines_and_counts_the_rest(kept: Kept) -> None:
     assert "Line 3 of AAAAAA" not in record
     assert "word word (and more)\n" in record
     assert "    - (a line withheld: it holds a secret's shape)\n" in record
-    assert (
-        "    1 open, active, last touched Mon 5 Jan, no cell is on it\n      and 1 more\n" in record
-    )
+    touched = "    1 open, vegetative, last touched Mon 5 Jan, no cell is on it\n"
+    assert f"{touched}      and 1 more\n" in record
     assert [line for line in record.split("\n") if len(line) > WIDTH] == []
 
 
@@ -917,7 +916,7 @@ def a_list_the_lists_own_program_wrote_is_read(kept: Kept) -> None:
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     record = kept.written()
     assert counted(record) == ((1, 1), (1, 1))
-    assert "\n  A Hypha the List Wrote  [LISTED]\n    1 open, driving, last touched " in record
+    assert "\n  A Hypha the List Wrote  [LISTED]\n    1 open, apical, last touched " in record
     assert "    - Say who carries it\n" in record
     assert "The list left 1 hypha unread, so this record is short of them." in prose(record)
     assert record.split("\n")[2] == "ENDED WITH LINES LEFT AND NO OWNER: 1 item in 1 hypha"

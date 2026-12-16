@@ -544,6 +544,7 @@ pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
 mod own_runtime;
+mod placed;
 #[cfg(target_os = "linux")]
 mod refused;
 mod refused_early;

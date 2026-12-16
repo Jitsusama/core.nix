@@ -6,6 +6,7 @@ use super::*;
 use crate::balance::{Emptiest, MEASURES, Reading, Verdict, VerdictHeld, Watch};
 
 mod abreast;
+mod passed_over;
 
 /// A pack whose watch holds `verdict` of `machine`, which it says
 /// holds `sessions`.

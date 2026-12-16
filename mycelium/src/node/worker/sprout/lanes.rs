@@ -76,6 +76,25 @@ pub(super) fn listed_on<'a>(
     }
 }
 
+/// Why which cell asks from `hold` on `machine` can't be told, where
+/// `sessions` list no one session there ([`listed_on`]) but `several`,
+/// or none: one line for every ask of that hold, which names no act.
+/// Where no session at all says the hold, its own may not have said
+/// its presence yet, so the line ends on asking again. Where one
+/// says it that ended, or that goes by no address, asking again
+/// changes nothing, and the line ends on no way.
+pub(super) fn untold(sessions: &[Session], machine: &str, hold: &str, several: bool) -> String {
+    let says = |one: &Session| one.machine == machine && one.held.as_deref() == Some(hold);
+    let (how_many, again) = if several {
+        ("more than one", "")
+    } else if sessions.iter().any(says) {
+        ("no", "")
+    } else {
+        ("no", "; ask again once its session is listed")
+    };
+    format!("{how_many} session is listed in {hold}, so which cell asks can't be told{again}")
+}
+
 /// Whether the lane held as `held` on `machine` ended, by what this
 /// node keeps of an end. Here, how it ended is kept among the held
 /// sessions, or neither its record nor its socket lies there; one

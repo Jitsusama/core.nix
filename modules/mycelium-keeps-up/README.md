@@ -76,16 +76,19 @@ another build holds its lock.
 It tells four things: a red kept, an ask kept or given up, a pass
 given up because the green was set back behind it, each once, and a
 node that doesn't answer where the machine has it read, once for each
-read: after an ask that went through, and after each of a commit's two
-asks that said it was switching and failed. What it
-tells goes to the command the machine names, within a minute,
-and what that answers is kept beside the build's words. The telling is
+read: after an ask that went through, and after each ask that said it
+was switching and failed, of which a commit has two unless
+update-to-main refused one having said so, which it doesn't write.
+What it tells goes to the command the machine names, within a minute
+and killed five seconds on where it doesn't end when told to, and what
+that answers is kept beside the build's words. The telling is
 judged by how the command ends, so a machine names one that ends
 unsuccessfully where nothing was sent; `mycelium send` alone ends well
 whatever its node answers.
 
-An ask that went through started the node again, as did one whose
-switch began and failed, twice, and a telling goes through that node,
+An ask that went through started the node again, as one that failed
+having said it was switching may have, twice, and a telling goes
+through that node,
 so one that didn't start would be told by nobody. A machine that names
 a command in `jitsusama.mycelium-keeps-up.reads`, one that ends well
 where its node answers, has the look run it once such an ask ends, and
@@ -95,14 +98,25 @@ it doesn't end when told to, so the reads take a minute where each
 fails at once, three minutes and twenty seconds where each hangs and
 three minutes and fifty-five where each has to be killed; a telling of
 a node that doesn't answer, which goes through that node, may take a
-minute more. What it found is a line of the record, which says whether
+minute and five seconds more. What it found is a line of the record, which says whether
 it came after an ask that went through (`asked`) or one that failed
 having said it was switching (`switching`), and which is where a node
 that didn't start is read; one that doesn't answer is said and told
-too, for what a telling through it is worth, a read stopped at its
-limit is told as one, and a command that couldn't be run is told as a
-node unread, with how it ended. A failed ask is kept before its read,
-so a look stopped while it reads doesn't forget the failure. The look
+too, for what a telling through it is worth, a read that ended as one
+stopped at its limit does is told so, and a command that couldn't be
+run is told as a node unread, with how it ended. A failed ask is kept
+before its read, and one given up is told before it too, so a look
+stopped while it reads forgets no failure and leaves no giving up
+untold. That telling goes through a node the failed switch had only
+just started again, so where it didn't end well it is made once more
+after the read, which waited for the node, where that read found the
+node answering, and no more: a giving up whose two tellings both
+failed, or whose node the read found silent, is in the record and the
+log alone, and so is one whose look was stopped while it read. The
+second telling's answer is kept apart from the first's, as
+`<commit>.again.tell.log`. A telling that ends 124 or 137, as one
+stopped at its limit does, is said as one that may have been sent, and
+is made again all the same, so it may be told twice. The look
 says that it asks before it does, since an ask may take
 as long as a system's build and says nothing meanwhile.
 
@@ -113,7 +127,10 @@ line that it was switching, which it writes before anything switches: a
 stop taken just after it switched nothing and is read as well. Where
 update-to-main's daemon stopped answering after that line, the switch
 may still run as the node is read, so a node that answers may be the
-one from before it; the commit's next ask reads again. What answers is
+one from before it, and one told silent may only not have started
+again yet; the commit's next ask reads again. A read that ends 124 or
+137 is said as one stopped at its limit, though a command may end so by
+itself. What answers is
 whatever node holds the socket, and nothing reads which build it is.
 And it is made once, by the look that asked: a look stopped while it
 reads leaves no line, and a node that stops answering later is read by
@@ -191,8 +208,9 @@ green passed that didn't or lay a file there that git would run:
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log`,
   `logs/<commit>.tell.log`, `logs/<commit>.read.log` and
   `logs/<commit>.read.tell.log`, the build's words, update-to-main's,
-  the telling's answer, what the last read of the node said and the
-  answer to what was told of that read, for thirty days;
+  the telling's answer, what the last read of the node said, which
+  the commit's next read writes over, and the answer to what was told
+  of that read, for thirty days;
 - `cache`, Nix's cache for the build alone: the account's own is one a
   fenced command writes, and a flake or an evaluation laid there could
   have another check read in this one's place. Nix removes nothing from

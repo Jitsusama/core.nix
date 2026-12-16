@@ -20,6 +20,20 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-tagged.ts` for a folder of it that a cache's tag marks,
+left as made again, and the bytes such a folder holds,
+`scratch-keep.ts` for the list a session writes of what it keeps
+of the folders left so (`KEEP`, right in its scratch, read to
+64 KiB and 256 lines, past either of which it keeps nothing and
+stays itself, named and needed, as each line that is no path is
+named; it takes a path out of «made again» alone, so a hidden name,
+a name for a secret, a link, a checkout and the harness's own names
+stay whatever it says; the bytes a walk read are the ones packed,
+first in the archive, and what it took out of a folder left goes
+last),
+`scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
+for a carry's parts and named as staying where it holds anything
+else,
 `above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,

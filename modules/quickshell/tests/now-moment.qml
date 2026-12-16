@@ -5902,6 +5902,28 @@ ShellRoot {
                 ["GONEA", { want: `question@${goneAt}`, value: "c" }]]),
             JSON.stringify(Sessions.unheardAnswered));
         Sessions.unheardAnswered = [];
+        // A bid that names the showing its row shows, by that showing's mark, has the
+        // mark said back with it, so the daemon holds his pick to the showing he read
+        // and the node keeps which one he bid on. A showing said any other way leaves
+        // the bid unread, and his pick says none.
+        const bidMark = "0123456789abcdef".repeat(4);
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: {
+            want: `question@${goneAt}`, own: false, choices: [
+                { value: "a", label: "Leave It", description: "nothing is posted",
+                    bid: { change: bidOn, mode: "post", showing: bidMark } },
+                { value: "b", label: "Approve", description: "it is approved",
+                    bid: { change: bidOn, mode: "post", showing: bidMark.toUpperCase() } }] } })];
+        const bidMarked = goneRow()?.verbs() ?? [];
+        bidMarked[0]?.run();
+        bidMarked[1]?.run();
+        expect("his pick of a choice that names the showing it bids on says that showing "
+            + "back with its bid, and of one whose showing is no mark says no bid",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([
+                ["GONEA", { want: `question@${goneAt}`, value: "a",
+                    bid: { change: bidOn, mode: "post", showing: bidMark } }],
+                ["GONEA", { want: `question@${goneAt}`, value: "b" }]]),
+            JSON.stringify(Sessions.unheardAnswered));
+        Sessions.unheardAnswered = [];
         Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
@@ -7618,7 +7640,7 @@ ShellRoot {
         // its want carries Yes and No, is answered in its row the same way.
         Sessions.wanting = [{ address: "WANTF", title: "Session F", presence: {
             session: "s-f", addresses: [], wants: { kind: "approval", since: since,
-                said: "Run tool_gateway_enable_backend" } } }];
+                said: "Run enable_a_backend_of_tools" } } }];
         agents.wants = { WANTF: { answers: { want: "approval@2026-11-12T07:00:00.000Z",
             own: false, choices: [{ value: "yes", label: "Yes", description: "",
                 recommended: false }, { value: "no", label: "No", description: "",
@@ -9529,7 +9551,7 @@ ShellRoot {
                 said: said } } });
         WaitingOnYou.now = [toDo("Sign In")];
         Sessions.wanting = [asks("WANTG", "question", "Which branch?"),
-            asks("WANTH", "approval", "Run tool_gateway_enable_backend"),
+            asks("WANTH", "approval", "Run enable_a_backend_of_tools"),
             asks("WANTI", "question", "Push it?")];
         agents.wants = {
             WANTH: { answers: { want: "approval@2026-11-17T07:00:00.000Z", own: false,
