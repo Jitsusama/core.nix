@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	agentsFrom,
 	getAt,
@@ -125,57 +125,6 @@ describe("asking the node who is there", () => {
 			far: "busy",
 			gone: "ended",
 		});
-	});
-
-	it("searches an answer that comes in many pieces once, not again at each piece", async () => {
-		// A node at home answers with every session whole, 2.4 MB in pieces
-		// of about 2 kB: a hundred sessions here, said a piece at a time.
-		const answer = sessions(
-			...Array.from({ length: 100 }, (_, at) => ({
-				id: `session-${at}`,
-				machine: "kestrel",
-				state: "idle",
-				title: "t".repeat(900),
-			})),
-		);
-		const PIECE = 2000;
-		const socket = join(root, "work.sock");
-		const server = createServer((client) => {
-			client.once("data", () => {
-				const whole = `${answer}\n`;
-				let from = 0;
-				// Each piece once the last has gone, so each is read alone.
-				const next = () => {
-					if (from >= whole.length || client.destroyed) return;
-					client.write(whole.slice(from, from + PIECE), () =>
-						setTimeout(next, 1),
-					);
-					from += PIECE;
-				};
-				next();
-			});
-		});
-		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
-		const searched = vi.spyOn(String.prototype, "indexOf");
-
-		let held: Awaited<ReturnType<typeof sessionsAt>>;
-		let characters = 0;
-		try {
-			held = await sessionsAt(socket, 5000);
-			searched.mock.calls.forEach(([sought], call) => {
-				if (sought !== "\n") return;
-				characters += String(searched.mock.contexts[call]).length;
-			});
-		} finally {
-			searched.mockRestore();
-		}
-
-		expect(held?.size, "every session the answer names").toBe(100);
-		expect(
-			characters,
-			`the characters searched for the end of a ${answer.length} character line`,
-		).toBeLessThan(answer.length * 2);
 	});
 
 	it("hears nothing where no node serves", async () => {

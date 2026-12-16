@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import {
 	FIRST_RECENT,
@@ -12,6 +12,7 @@ import {
 	isBareId,
 	replyFrom,
 } from "../../../lib/mesh/worker-said.ts";
+import { charactersSearched } from "../../support/searched.ts";
 import { quietFor, until } from "../../support/until.ts";
 import {
 	agreed,
@@ -126,19 +127,11 @@ describe("a worker's link to its node", () => {
 			return ['{"Ok":"Watching"}'];
 		});
 		const session = linked();
-		const searched = vi.spyOn(String.prototype, "indexOf");
 
-		let characters = 0;
-		try {
+		const characters = await charactersSearched("\n", async () => {
 			link?.present(presence());
 			await until("the long message is kept", () => session.kept.length === 1);
-			searched.mock.calls.forEach(([sought], call) => {
-				if (sought !== "\n") return;
-				characters += String(searched.mock.contexts[call]).length;
-			});
-		} finally {
-			searched.mockRestore();
-		}
+		});
 
 		expect(session.kept).toEqual([heardAs(long)]);
 		expect(
