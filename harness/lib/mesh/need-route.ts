@@ -120,7 +120,11 @@ export interface NeedAsked {
 	 * The cells this need already reached that said it is no work of
 	 * theirs (need-onward.ts): none is taken again, though each may be
 	 * found through, and once `MOST_NOT_MINE` said so no cell is, since
-	 * it is sent to no more. Kept as `notMine`.
+	 * it is sent to no more. Kept as `notMine`. An asker that names
+	 * itself here asks for another cell that works on what it works
+	 * on, as a cell does whose own load is the need (strain.ts): its
+	 * own hold of a word then counts for nothing, where otherwise a
+	 * need about its own work would come straight back as its own.
 	 */
 	readonly passed?: readonly string[];
 }
@@ -733,6 +737,12 @@ function routeAs(
 	// A cell that said the need is none of its own is there, so it is
 	// neither taken nor named as ended; once enough said so, none is.
 	const tried = said.passed ?? [];
+	// An asker that passed itself over stands among those that turned
+	// the need away, so a word only it works on is no word to go by.
+	const beyond = tried.some((address) => selves.has(address));
+	// The line kept says who turned the need away, and its asker never
+	// did: a count of needs cells turned away must not count this one.
+	const turned = tried.filter((address) => !selves.has(address));
 	const spent = tried.length >= MOST_NOT_MINE;
 	const passes = (address: string) => spent || tried.includes(address);
 	const takes = (address: string) =>
@@ -790,15 +800,14 @@ function routeAs(
 	// one it can go by, so it isn't kept: a need every holder turned
 	// away then keeps none, and reads as one no cell works on.
 	const turnedAway = (address: string) =>
-		!selves.has(address) &&
-		present(address) &&
-		!stops(address) &&
-		passes(address);
+		selves.has(address)
+			? beyond
+			: present(address) && !stops(address) && passes(address);
 	const asked = {
 		...said,
 		words: keptWords(said, reach.foragers, {
 			standing: (address) => takes(address) || ended(address),
-			self: (address) => selves.has(address),
+			self: (address) => !beyond && selves.has(address),
 			otherNumber: holdsOtherNumber,
 		}).filter(
 			(word) =>
@@ -829,10 +838,10 @@ function routeAs(
 		cells: reach.foragers.length,
 		...(named.size > 0 ? { ended: [...named] } : {}),
 		...(refusing.size > 0 ? { stopped: [...refusing] } : {}),
-		...(tried.length > 0 ? { notMine: [...tried] } : {}),
+		...(turned.length > 0 ? { notMine: turned } : {}),
 	});
 	const ownWord = (word: string) =>
-		[...selves].some((self) => worksOnWord(self, word));
+		!beyond && [...selves].some((self) => worksOnWord(self, word));
 	if (asked.words.length > 0 && asked.words.every(ownWord)) {
 		return record([], asked.asker);
 	}

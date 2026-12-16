@@ -142,7 +142,9 @@ export async function needSentOn(
 			path: [named],
 			fit: named,
 			cells: 0,
-			notMine: passed,
+			// Its asker may have passed itself over (strain-need.ts), and no
+			// line says an asker turned its own need away.
+			notMine: passed.filter((one) => !at.peer.addresses.includes(one)),
 			named: true,
 		});
 		return `${open} and named ${named} as holding it, so it was sent on to ${named} as [${shortId(sent)}]. Don't send it again.)`;

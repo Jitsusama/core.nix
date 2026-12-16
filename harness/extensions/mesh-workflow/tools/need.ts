@@ -223,7 +223,13 @@ export async function needRead(
 	// starts a cell where this peer may, and is sent to no cell more.
 	const spent = turned.length >= MOST_NOT_MINE;
 	if (spent || (turned.length > 0 && found.words.length === 0)) {
-		const why = `${turned.join(", ")} said it is no work of ${turned.length === 1 ? "its own" : "theirs"}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
+		// An asker that passed itself over said no such thing of its need.
+		const away = turned.filter((one) => one !== asker);
+		const said =
+			away.length === 0
+				? `${asker} asks it past itself`
+				: `${away.join(", ")} said it is no work of ${away.length === 1 ? "its own" : "theirs"}`;
+		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
 		const cell = await cellFor(saidAs(words, written).join(" "));
 		if (cell?.holds) return held(why, cell);
 		return refused(
