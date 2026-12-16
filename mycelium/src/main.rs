@@ -13349,6 +13349,9 @@ mod tests {
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
 
+    // The cases of the flag a send is said for a program by.
+    mod send_flags;
+
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {
         use super::run_once;

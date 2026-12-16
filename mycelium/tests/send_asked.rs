@@ -1,6 +1,6 @@
 //! `mycelium send`: what it asks its node, once, for a session's
-//! line, run as its own process against a stand-in node that keeps
-//! each ask it was given.
+//! line and for a program's, run as its own process against a
+//! stand-in node that keeps each ask it was given.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -101,5 +101,28 @@ fn a_send_that_names_no_sayer_asks_no_node() {
     assert!(
         said.ends_with("(ended Some(64))"),
         "it ends as a line typed wrongly does: {said}"
+    );
+}
+
+// A program that is no session says its line with a label, and its
+// node writes the sender: the ask names none, and carries the label
+// as the one key more than a session's send holds.
+#[test]
+fn a_programs_send_asks_its_node_to_say_it_naming_no_sender() {
+    let (asked, said) = asked_by(&[
+        "--program",
+        "nightly-backup",
+        "--text",
+        "the backup ran",
+        "peer.kelp01",
+    ]);
+    let program = concat!(
+        r#"{"Send":{"from":"","groups":["peer.kelp01"],"text":"the backup ran","#,
+        r#""program":"nightly-backup"}}"#,
+    );
+    assert_eq!(
+        asked,
+        [program.to_owned() + "\n"],
+        "asked once, with its label; the command said: {said}"
     );
 }

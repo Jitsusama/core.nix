@@ -533,8 +533,9 @@ reader.
   and a hold of its own account's that ended still told how it ended
 - `send_asked.rs`: `mycelium send` asking a stand-in node once: a
   session's line in the bytes it always was, the barest and one that
-  says each thing a send may; and one that names no sayer asking no
-  node and ending as a line typed wrongly does
+  says each thing a send may; one that names no sayer asking no node
+  and ending as a line typed wrongly does; and a program's line,
+  naming no sender, with its label as the one key more
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its

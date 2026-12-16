@@ -26808,7 +26808,8 @@ mod tests {
     mod nowhere;
     // And a line that would reach nobody, judged as it is said.
     mod no_further;
-    // And a send read as it always was.
+    // And a line a program says, and a send read as it always was.
+    mod program;
     mod send_read;
     // And who says how lines fare where a listing tells processes.
     mod fares_listed;
