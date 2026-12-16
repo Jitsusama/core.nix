@@ -2281,8 +2281,8 @@ mod tests {
             drawn(&Followed::default().reading(&alone)),
             format!(
                 "pack: this minute the 1 machine that costs money and takes work \
-                 wants one more, since 84 of its 96 cores are free, \
-                 fewer than the 96 kept free; 26% of its memory is in use{}",
+                 wants one more, since 12 of its 96 cores are taken, more than 0, \
+                 half of those left with 96 set aside; 26% of its memory is in use{}",
                 seldom(1)
             )
         );
