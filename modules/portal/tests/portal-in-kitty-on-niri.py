@@ -656,7 +656,7 @@ SEEN = "ROOMS1 2026-01-01T09:00:00\nOLDONE 2026-01-01T09:00:00\n"
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
 # it, which no row says but that cell's own.
-QUESTS = "each quest with a cell"
+QUESTS = "each hypha with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
 # A word he said to one of that quest's two cells, which neither goes by and
