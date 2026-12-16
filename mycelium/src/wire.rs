@@ -258,13 +258,13 @@ pub enum Request {
         from: String,
         /// What it was asked to start.
         start: Start,
-        /// Whether the link's key proved `from` the machine asking, or,
-        /// of a sibling room's start, this node's own dial of a line of
-        /// its SSH file reached it, said by the link's end. Only a room's
-        /// node takes it: one where no person works, or a worker's that
-        /// keeps which machine made it, of a relay its end doesn't say
-        /// that maker sent. It takes it only of an asker that speaks for a
-        /// link, where its sessions run as an account of their own,
+        /// Whether the link's key proved `from` the machine asking, or
+        /// this node's own dial reached it, a sibling by a line of its SSH
+        /// file or a worker that sprouts here by its provider's program,
+        /// said by the link's end. A node where no person works takes it,
+        /// or a worker's that keeps which machine made it, of a relay its
+        /// end doesn't say that maker sent, only of an asker that speaks
+        /// for a link, where its sessions run as an account of their own,
         /// so only its own account, as the link's end runs, opens its
         /// socket. Left out when not, so an older node still reads the
         /// start.

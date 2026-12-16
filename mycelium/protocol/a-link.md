@@ -4708,9 +4708,20 @@ Three seams shape a link:
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
-  asked and asks nothing back. Its end's starts, steers, updates,
-  carries, ends, runs and takes are refused (what it asks: a carry to a
-  worker is Carrying a Quest's to judge), its follows are ignored,
+  asked and asks nothing back, but for the lane a session on it
+  sprouts on this machine: a start whose command is a sprout's own
+  word for word, that declares a fence and begins strictly in a
+  sprout's own folder, naming no zone and marking no carry. It is
+  handed to this machine's node as relayed from the worker and said
+  proven, since this node's own dial reached that worker under the
+  name held to the dial; the node books it so, and takes that
+  worker's end of it for its starter (frame 18,
+  `{"Starter": address}`). The machine that keeps copies, a worker
+  by its way in too, is let neither. Each other of a worker's
+  starts, and its steers, updates, carries, ends, runs and takes
+  are refused (what it asks: a carry to a worker is Carrying a
+  Quest's to judge), a start in words that name the one taken; its
+  follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one whose own id a session
   living or parked here or through another link answers to. Any other
@@ -5735,8 +5746,9 @@ Three seams shape a link:
   machine ends on its sibling only what it began there. Each steer and
   update is refused as before, and so is an end for the person, or
   for an ended starter's orchestrator, and any end of a sibling
-  nothing proved, of a worker by its way in, or of one an end
-  answering gates hears.
+  nothing proved or of one an end answering gates hears. A worker
+  by its way in is taken that one end too, of the lane it sprouted
+  on the machine that dialled it, and refused each other.
   What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
