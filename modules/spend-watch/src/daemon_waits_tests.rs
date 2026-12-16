@@ -1,7 +1,7 @@
 //! How long the daemon waits: for its next pass, and before it starts a
 //! feed that stopped again.
 
-use super::{Refresh, backoff, before_any_pass, due, until_pass, wait_for};
+use super::{NextPass, Refresh, backoff, due, wait_for};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -11,23 +11,74 @@ use std::time::{Duration, Instant};
 // loop comes to ask.
 #[test]
 fn a_pass_falls_due_five_minutes_after_the_last_ended() {
+    let left = left_after(true);
     assert_eq!(
-        until_pass(Duration::ZERO),
+        left(0),
         Duration::from_mins(5),
         "a pass just ended didn't leave the next five minutes off"
     );
     assert_eq!(
-        until_pass(Duration::from_secs(296)),
+        left(296),
         Duration::from_secs(4),
         "the wait left didn't count down"
     );
     assert!(
-        until_pass(Duration::from_mins(5)).is_zero(),
+        left(300).is_zero(),
         "a pass wasn't due when its wait ran out"
     );
+    assert!(left(900).is_zero(), "a pass long overdue wasn't due");
+}
+
+/// How long is left until the pass after one that `worked` or didn't, so
+/// many seconds after it ended by both clocks.
+fn left_after(worked: bool) -> impl Fn(u32) -> Duration {
+    let ended = Instant::now();
+    let next = NextPass::after(worked, ended, 1_000.0);
+    move |gone: u32| {
+        next.left(
+            ended + Duration::from_secs(gone.into()),
+            1_000.0 + f64::from(gone),
+        )
+    }
+}
+
+// A pass that failed may have replaced nothing the shell or a session
+// reads, and five minutes more would carry `budgets.json` past the time
+// it is trusted for. So it is tried again half a minute on, the least
+// wait a pass had while pi's logs grew.
+#[test]
+fn a_pass_that_failed_is_tried_again_half_a_minute_on() {
+    let left = left_after(false);
+    assert_eq!(
+        [left(0), left(29), left(30)],
+        [30, 1, 0].map(Duration::from_secs),
+        "a pass that failed wasn't tried again half a minute on"
+    );
+}
+
+// The daemon's own clock stands still while the machine sleeps, and the
+// wall's can be set back. The wait is counted by whichever says more has
+// gone by: a laptop woken makes its pass at once, not five waking
+// minutes on with last night's figures drawn, and a clock set back puts
+// no pass off.
+#[test]
+fn a_sleep_counts_toward_the_wait_and_a_clock_set_back_takes_nothing_from_it() {
+    let ended = Instant::now();
+    let next = NextPass::after(true, ended, 1_000.0);
+    let at = |own: u64, wall: f64| next.left(ended + Duration::from_secs(own), 1_000.0 + wall);
     assert!(
-        until_pass(Duration::from_mins(15)).is_zero(),
-        "a pass long overdue wasn't due"
+        at(10, 8.0 * 3600.0).is_zero(),
+        "a pass wasn't due ten waking seconds after a night's sleep"
+    );
+    assert_eq!(
+        at(10, 200.0),
+        Duration::from_secs(100),
+        "a sleep of some three minutes didn't count toward the wait"
+    );
+    assert_eq!(
+        at(296, -3600.0),
+        Duration::from_secs(4),
+        "a wall's clock set back an hour put a pass off"
     );
 }
 
@@ -40,7 +91,7 @@ fn a_pass_falls_due_five_minutes_after_the_last_ended() {
 #[test]
 fn only_its_wait_or_a_refresh_brings_a_pass() {
     let now = Instant::now();
-    let short = Duration::from_secs(299);
+    let whole = Duration::from_mins(5);
     let (client, _answer) = mpsc::channel();
     let asked = |owed: &[&str], until: Instant| Refresh {
         waiting: vec![client.clone()],
@@ -53,24 +104,24 @@ fn only_its_wait_or_a_refresh_brings_a_pass() {
         until: now,
     };
     assert!(
-        !due(&unasked, short, now),
+        !due(&unasked, Duration::from_secs(1), now),
         "a pass was due a second short of its wait with no refresh waited on"
     );
     assert!(
-        due(&unasked, Duration::from_mins(5), now),
+        due(&unasked, Duration::ZERO, now),
         "a pass wasn't due once its wait ran out"
     );
     assert!(
-        due(&asked(&[], now + short), Duration::ZERO, now),
+        due(&asked(&[], now + whole), whole, now),
         "a refresh that asked no feed didn't bring a pass at once"
     );
     let later = now + Duration::from_secs(10);
     assert!(
-        !due(&asked(&["plan"], later), Duration::ZERO, now),
+        !due(&asked(&["plan"], later), whole, now),
         "a refresh brought a pass before the feed it asked had said anything back"
     );
     assert!(
-        due(&asked(&["plan"], later), Duration::ZERO, later),
+        due(&asked(&["plan"], later), whole, later),
         "a refresh that waited long enough on a feed didn't bring a pass"
     );
 }
@@ -79,15 +130,17 @@ fn only_its_wait_or_a_refresh_brings_a_pass() {
 // after the start.
 #[test]
 fn the_first_pass_after_a_start_is_due_at_once() {
+    let now = Instant::now();
     assert!(
-        until_pass(before_any_pass().elapsed()).is_zero(),
+        NextPass::at_once(now, 1_000.0).left(now, 1_000.0).is_zero(),
         "a start's first pass waited"
     );
 }
 
 // The loop sleeps until something is owed, and a pass is: with nothing
-// else owed sooner it wakes as the pass falls due, five minutes after
-// the last ended, and at once, by its least wait, for one overdue.
+// else owed sooner it wakes as the pass falls due, and at once, by its
+// least wait, for one that is. A refresh waiting on a feed wakes it
+// sooner, once it has waited long enough.
 #[test]
 fn the_loop_sleeps_until_a_pass_is_due() {
     let refresh = Refresh {
@@ -96,12 +149,23 @@ fn the_loop_sleeps_until_a_pass_is_due() {
         until: Instant::now(),
     };
     let secs = Duration::from_secs;
-    let wait = |since: u64| wait_for(&[], &refresh, secs(since), Duration::from_mins(10));
-    let least = Duration::from_millis(100);
+    let beat = Duration::from_mins(10);
+    let wait = |left: u64| wait_for(&[], &refresh, secs(left), beat);
     assert_eq!(
-        [wait(0), wait(200), wait(300), wait(900)],
-        [secs(300), secs(100), least, least],
+        [wait(300), wait(100), wait(0)],
+        [secs(300), secs(100), Duration::from_millis(100)],
         "with a beat owed in ten minutes the loop didn't sleep until a pass is due"
+    );
+    let (client, _answer) = mpsc::channel();
+    let asked = Refresh {
+        waiting: vec![client],
+        owed: vec!["plan".to_owned()],
+        until: Instant::now() + secs(10),
+    };
+    let waited = wait_for(&[], &asked, secs(300), beat);
+    assert!(
+        waited > secs(9) && waited <= secs(10),
+        "with a refresh waiting ten seconds on a feed the loop slept {waited:?}"
     );
 }
 

@@ -1,16 +1,17 @@
 //! The daemon: one per account, held by a lock on its state directory. It
-//! reads pi's logs as they grow, told by inotify, and the harness's runs
-//! and quests every few minutes; it runs each feed, hands its records to
-//! the history and restarts it when it stops; and five minutes after its
-//! last pass ended, whether pi's logs grow or not, or as soon as its
-//! socket is asked to `refresh`, it works out how things stand, settles
-//! its findings, writes the shell's files and gives notices. The first
-//! pass after a start comes at once. A heartbeat thirty seconds after
-//! the status was last written says it still runs, between passes and
-//! inside one, as it begins and as a step of it ends (`beats`). A socket
-//! in the runtime directory answers `refresh`, and tells the shell the
-//! collection as it changes (`interface`), taking its acts on it
-//! (`acts`).
+//! reads the harness's runs and quests every few minutes; it runs each
+//! feed, hands its records to the history and restarts it when it stops;
+//! and five minutes after its last pass ended, whether pi's logs grow or
+//! not, or as soon as its socket is asked to `refresh`, it reads what
+//! pi's logs have grown by, in the folders inotify or its poll said
+//! moved, works out how things stand, settles its findings, writes the
+//! shell's files and gives notices. The first pass after a start comes at
+//! once, and a pass that failed is tried again half a minute on. A
+//! heartbeat thirty seconds after the status was last written says it
+//! still runs, between passes and inside one, as it begins and as a step
+//! of it ends (`beats`). A socket in the runtime directory answers
+//! `refresh`, and tells the shell the collection as it changes
+//! (`interface`), taking its acts on it (`acts`).
 
 use crate::acts::{self, Act, Doer};
 use crate::config::{Config, FeedConfig};
@@ -67,8 +68,19 @@ const BETWEEN: Duration = Duration::from_secs(300);
 /// work between passes, it stays inside for passes up to two and a half
 /// minutes.
 const SLOW: Duration = Duration::from_secs(120);
+/// How long after a pass that failed the next is due. A pass that worked
+/// leaves `budgets.json` to last a whole wait and the pass after it; one
+/// that fails may replace nothing, and tried again only `BETWEEN` later
+/// would leave the file past `FAILING`, where every session that asks
+/// for the budgets makes a pass of its own over the whole history. Tried
+/// again this soon, one failed pass is outlasted for passes up to a
+/// minute and a half, with the same minute to spare. It is the least
+/// wait a pass had while pi's logs grew.
+const RETRY: Duration = Duration::from_secs(30);
 const HEARTBEAT: Duration = Duration::from_secs(30);
-/// Activity in pi's logs within this long counts as working.
+/// Activity in pi's logs within this long counts as working. Only a pass
+/// reads the logs, so the pace a feed is told follows pi by up to
+/// `BETWEEN` and a pass.
 const ACTIVE: f64 = 600.0;
 const HARNESS: Duration = Duration::from_secs(300);
 /// How long a refresh waits for each feed to say something back.
@@ -1218,7 +1230,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut kept = crate::picture::Kept::default();
     let mut feeds = feeds(config);
     let mut pace = Pace::Idle;
-    let mut last_pass = before_any_pass();
+    let mut next = NextPass::at_once(Instant::now(), time::now());
     let mut last_harness = Instant::now();
     let mut refresh = Refresh {
         waiting: Vec::new(),
@@ -1236,7 +1248,7 @@ pub fn run(config: &Config) -> Result<(), String> {
             harness(&history, config);
             last_harness = Instant::now();
         }
-        if due(&refresh, last_pass.elapsed(), Instant::now()) {
+        if due(&refresh, next.left(Instant::now(), now), Instant::now()) {
             let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
             let followed = watches.as_deref();
             read_stamped(&history, config, &mut walks, followed, &mut kept, time::now);
@@ -1247,8 +1259,9 @@ pub fn run(config: &Config) -> Result<(), String> {
                 hub: &hub,
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
+            let worked = came.is_ok();
             let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
-            last_pass = Instant::now();
+            next = NextPass::after(worked, Instant::now(), time::now());
             journalled(&steps, opening.as_ref());
             refresh.owed.clear();
             for reply in refresh.waiting.drain(..) {
@@ -1261,7 +1274,8 @@ pub fn run(config: &Config) -> Result<(), String> {
             *at = Instant::now();
         }
         let owed = until_next(last_status.as_ref(), Instant::now());
-        let timeout = wait_for(&feeds, &refresh, last_pass.elapsed(), owed);
+        let left = next.left(Instant::now(), time::now());
+        let timeout = wait_for(&feeds, &refresh, left, owed);
         let first = match inbox.recv_timeout(timeout) {
             Ok(first) => Some(first),
             Err(mpsc::RecvTimeoutError::Timeout) => None,
@@ -1476,8 +1490,8 @@ fn start_line(start: &Steps) -> String {
     )
 }
 
-/// How long the pass `steps` followed had taken at `now`, and what the
-/// journal is told of it, as `pass_line` says. `start` is what the daemon
+/// What the journal is told of the pass `steps` followed, which ended at
+/// `now`, as `pass_line` says. `start` is what the daemon
 /// did before its first pass, where this is the first to work: how long
 /// ago that began, and what lay between its last step and this pass's
 /// beginning, which is in no step of either: the feeds laid out and
@@ -1829,38 +1843,64 @@ fn major_faults(stat: &str) -> Option<u64> {
 /// Where the major faults sit among the fields after a process's name.
 const MAJOR_FAULTS: usize = 9;
 
-/// When the last pass ended, for a start that has made none: a whole wait
-/// ago, so its first is due at once. The monotonic clock reaches far
-/// enough back that it always is.
-fn before_any_pass() -> Instant {
-    Instant::now()
-        .checked_sub(BETWEEN)
-        .unwrap_or_else(Instant::now)
+/// When the next pass is due: `wait` after the last one ended, by the
+/// daemon's own clock or by the wall's, whichever says more has gone by.
+/// The daemon's own stands still while the machine sleeps, so by it alone
+/// a laptop woken from a night's sleep would draw last night's figures,
+/// and leave `budgets.json` past `FAILING`, for five minutes more; by the
+/// wall's alone a clock set back would put a pass off.
+#[derive(Clone, Copy)]
+struct NextPass {
+    ended: Instant,
+    wall: f64,
+    wait: Duration,
 }
 
-/// How long until the next pass is due, `since` the last one ended:
-/// `BETWEEN`, whatever that pass took and whether pi's logs grow or not.
-/// The loop asks this both to start a pass and to sleep until one, so the
-/// two can't disagree and spin.
-fn until_pass(since: Duration) -> Duration {
-    BETWEEN.saturating_sub(since)
+impl NextPass {
+    /// A start has made no pass, and its first is due at once.
+    fn at_once(now: Instant, wall: f64) -> Self {
+        Self {
+            ended: now,
+            wall,
+            wait: Duration::ZERO,
+        }
+    }
+
+    /// The pass after one that ended at `now`, by the wall's clock at
+    /// `wall`: `BETWEEN` on where it `worked`, whatever it took and
+    /// whether pi's logs grow or not, and `RETRY` on where it failed.
+    fn after(worked: bool, now: Instant, wall: f64) -> Self {
+        Self {
+            ended: now,
+            wall,
+            wait: if worked { BETWEEN } else { RETRY },
+        }
+    }
+
+    /// How long until it is due, at `now` and the wall's `wall`. The loop
+    /// asks this both to start a pass and to sleep until one, so the two
+    /// can't disagree and spin.
+    fn left(&self, now: Instant, wall: f64) -> Duration {
+        let own = now.saturating_duration_since(self.ended);
+        let walls = Duration::try_from_secs_f64(wall - self.wall).unwrap_or_default();
+        self.wait.saturating_sub(own.max(walls))
+    }
 }
 
-/// Whether a pass is due `since` the last one ended: once its wait has
+/// Whether a pass is due with `left` of its wait to go: once that has
 /// run out, or sooner for a `refresh` somebody waits on, once each feed
 /// it asked has said something back or it has waited long enough at `now`.
 /// Nothing else brings one sooner: not pi's logs moving, a feed's record
 /// or the harness's runs and quests read again.
-fn due(refresh: &Refresh, since: Duration, now: Instant) -> bool {
+fn due(refresh: &Refresh, left: Duration, now: Instant) -> bool {
     let answered = refresh.owed.is_empty() || now >= refresh.until;
-    until_pass(since).is_zero() || (!refresh.waiting.is_empty() && answered)
+    left.is_zero() || (!refresh.waiting.is_empty() && answered)
 }
 
-/// How long to wait for something, but never past when a pass is due
-/// `since` the last one ended, a feed may start again, a beat is `owed`
-/// or a refresh has waited long enough.
-fn wait_for(feeds: &[Feed], refresh: &Refresh, since: Duration, owed: Duration) -> Duration {
-    let until_pass = until_pass(since);
+/// How long to wait for something, but never past when a pass is due,
+/// `left` from now, a feed may start again, a beat is `owed` or a
+/// refresh has waited long enough.
+fn wait_for(feeds: &[Feed], refresh: &Refresh, left: Duration, owed: Duration) -> Duration {
     let until_feed = feeds
         .iter()
         .filter(|feed| feed.child.is_none())
@@ -1872,8 +1912,7 @@ fn wait_for(feeds: &[Feed], refresh: &Refresh, since: Duration, owed: Duration) 
     } else {
         refresh.until.saturating_duration_since(Instant::now())
     };
-    until_pass
-        .min(until_feed)
+    left.min(until_feed)
         .min(until_answered)
         .min(owed)
         .max(Duration::from_millis(100))
@@ -2358,13 +2397,25 @@ mod tests {
     // doesn't call slow that stays inside the time the command line trusts
     // it, with a minute to spare for the loop's own work between passes;
     // and so it does up to two and a half minutes, as `SLOW` says, and no
-    // further.
+    // further. A pass that fails between the two adds itself and the wait
+    // after it, which the file outlasts for passes up to a minute and a
+    // half, as `RETRY` says.
     #[test]
     fn the_budgets_last_from_one_pass_to_the_next() {
         let spare = Duration::from_mins(1);
-        let oldest =
-            |seconds: u64| Duration::from_secs(seconds) * 2 + until_pass(Duration::ZERO) + spare;
+        let now = Instant::now();
+        let wait = |worked: bool| NextPass::after(worked, now, 0.0).left(now, 0.0);
+        let oldest = |seconds: u64| Duration::from_secs(seconds) * 2 + wait(true) + spare;
         let lasts = |seconds: u64| oldest(seconds).as_secs_f64() <= crate::cli::WRITTEN_LASTS;
+        let failed = |seconds: u64| oldest(seconds) + Duration::from_secs(seconds) + wait(false);
+        assert!(
+            failed(90).as_secs_f64() <= crate::cli::WRITTEN_LASTS
+                && failed(91).as_secs_f64() > crate::cli::WRITTEN_LASTS,
+            "budgets.json no longer outlasts one failed pass for passes up to a minute and a \
+             half and no longer: passes of 90 s leave it {:?} old and of 91 s {:?}",
+            failed(90),
+            failed(91)
+        );
         for seconds in 0..=SLOW.as_secs() {
             assert!(
                 lasts(seconds),

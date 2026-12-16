@@ -816,6 +816,10 @@ feed speaks.
   settled at the price of one whole walk. It runs five
   minutes after its last pass ended, whether the logs grow or not, as
   soon as its socket is asked to `refresh`, and at once as it starts.
+  The five minutes are counted by its own clock, which stands still
+  while the machine sleeps, or by the wall's, whichever says more has
+  gone by, so a laptop woken makes its pass at once. A pass that failed
+  is tried again half a minute on.
   While the logs grew a pass once came four times the last one's length
   after it, 30 seconds at the least and two minutes at the most, and
   with some ninety sessions writing they always grow: on 16 December a
@@ -825,7 +829,9 @@ feed speaks.
   So the figures the shell draws, a feed's record and a warning come up
   to five minutes and a pass late. The harness's runs and quests are
   read each five minutes by a clock of their own and bring no pass, so
-  what they say reaches one up to five minutes after it is read. A pass
+  what they say reaches one up to five minutes after it is read. Only a
+  pass reads the logs, so the pace a feed is told, working or idle,
+  follows pi by up to five minutes and a pass. A pass
   reads its hours from the history, and once the machine drops them
   from memory each pass reads them from the disk again. On 24 November
   that was about 60 MB in a pass of 8 to 40 seconds, 1.3 to 3.6 MB a
@@ -834,7 +840,10 @@ feed speaks.
   starts, so it ages by that pass, the five minutes and the pass that
   replaces it: a pass of up to two minutes keeps it within nine, inside
   the eleven minutes below, and with a minute to spare it stays inside
-  them for passes up to two and a half. A pass longer than two minutes
+  them for passes up to two and a half, or up to a minute and a half
+  where one pass between fails. Past the eleven minutes every session
+  that asks for the budgets makes a pass of its own over the whole
+  history. A pass longer than two minutes
   says so in the journal, as past what a pass is given after the five
   minutes between passes, with each of
   its steps' time, the megabytes and page faults its thread waited on, and
