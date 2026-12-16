@@ -39,25 +39,29 @@ const UPS = [4, 3, 3];
 // most and the least, in its pixels, which are half her cells, the
 // gravity it comes down by, in pixels a second each second, as hers is
 // (Ways.GRAVITY), and the fewest frames it's in the air, two for each
-// drawing. The tucked ones stand TUCKS rows down in their square, on
-// its ground row as every drawing of the theme's must, so they're played
-// that much higher, its body level through the three, and the letter
-// that much lower in the square, where it was against the arc.
-const TUCKS = 3;
+// drawing. The three are drawn low in their square, its legs folded
+// flat under it and its bag pressed to its back, ten rows `clear` over
+// each, as her leap's are, so that under a screen's top with no room
+// over its square, as a top window's is on his laptop, it still rises:
+// its bag stood five rows over where they have it, so each is played
+// `lifts` up as it leaves, its bag where its trot had it, and half her
+// arc more, its paws clearing what hers do and its bag never cut off by
+// the screen's edge.
 const JUMPS = {
     bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
         reaches: "puppyPostingReaching", jaws: {} },
     both: { rises: "puppyBearingLeaping", tucks: "puppyBearingTucked",
-        reaches: "puppyBearingReaching",
-        jaws: { rises: -4, tucks: Mail.CARRIED, reaches: Mail.DIPS } }
+        reaches: "puppyBearingReaching", jaws: { rises: 1, tucks: 2, reaches: 3 } }
 };
-const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6 };
+const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 10, lifts: 5 };
 // How much further off her than the bag's place it keeps as it runs
 // after her, by what it's told of her way, so it's never seen bearing
 // down on her; and the frames it stands watching her go between the wags
-// of a long wait.
+// of a long wait; and to how many pixels it's found where its gallop to
+// close on her comes down to its trot.
 const CLEAR = 16;
 const LOOKS = 24;
+const CLOSES = 16;
 
 // Letters slide while the puppy does what the script already has it doing
 // from step `from` on: the pile as it lies in each of `piles`, a frame
@@ -251,16 +255,16 @@ function jumps(to, steps, gaps, bears) {
             Math.min(most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
         const fallen = (LEAPS.gravity * (frames / 60) * (frames / 60)) / 8;
         const room = Math.max(0, (to.screen?.top ?? Infinity) - Letters.SQUARE);
-        const high = Math.min(room, LEAPS.rises, Math.max(LEAPS.least, fallen));
+        const high = Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
         const facing = run[off].facing;
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
             const part = share < 0.4 ? "rises" : share < 0.6 ? "tucks" : "reaches";
-            const set = part === "tucks" ? TUCKS : 0;
             return Rounds.held(to, 1, { pose: drawn[part], facing,
-                jaws: bears ? drawn.jaws[part] + set : undefined,
+                jaws: bears ? drawn.jaws[part] : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),
-                y: Math.round(4 * high * share * (1 - share)) + set });
+                y: Math.min(LEAPS.lifts + Math.round(2 * high * share * (1 - share)),
+                    room + LEAPS.clear) });
         });
         const down = Rounds.held(to, Rounds.AIRS.lands,
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
@@ -312,6 +316,27 @@ function lacks(way, wait, her) {
     return Math.max(0, Math.ceil(her.sits + BEAT - frames));
 }
 
+// Whether a `way` begun `wait` frames from now keeps to `her` pace
+// wherever she walks within Trots.FAR ahead of it, by what her plan
+// said: it's faster only further behind her than that, to close, in
+// the air over a gap, or once she has sat, so it's never seen bearing
+// down on her.
+function trails(way, wait, her) {
+    let frames = wait;
+    let was = way[0]?.x ?? 0;
+    for (const step of way) {
+        const held = step.ms / her.tick;
+        frames += held;
+        const ahead = her.sits > 0 ? her.out * Math.max(0, 1 - frames / her.sits) : 0;
+        const quick = step.y === 0 && (was - step.x) / held > her.pace + 1e-6;
+        if (quick && frames < her.sits && step.x - ahead <= Trots.FAR) {
+            return false;
+        }
+        was = step.x;
+    }
+    return true;
+}
+
 // Packed and stood with its bag on, it runs after her in sight, along
 // the tops she crossed and over each gap in a jump where she jumped it
 // (jumps()), to the bag's place by her seat, where it halts, its hail,
@@ -321,9 +346,12 @@ function lacks(way, wait, her) {
 // `her` middle is now and the ms `left` till she sits. Turned to her
 // first where it faced away, it watches her go and sets off so that it's
 // never nearer her than the bag's place and never before her (lacks());
-// while she walks it trots, her walk's pace, and once she has sat it
-// gallops to HURRIES short of its stop (Trots.between), no pile lying
-// there yet. The letter somebody waits on goes in its jaws all the way.
+// while she walks it trails her at her `pace` (Trots.hers), galloping
+// first only to close where she's further ahead than Trots.FAR
+// (trails()), and once she has sat it gallops to HURRIES short of its
+// stop (Trots.between), no pile lying there yet: of the two, galloping
+// to close or once she has sat, it takes the way that's sooner there.
+// The letter somebody waits on goes in its jaws all the way.
 function runs(to, chase) {
     const begun = to.steps.length;
     const bears = to.now.held !== null;
@@ -333,15 +361,37 @@ function runs(to, chase) {
     const from = to.now.puppy.x;
     const tick = Trots.TICK * to.slow;
     const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
-    const her = { tick, out: chase.her, sits: Math.max(0, (chase.left - turned) / tick) };
+    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
+        sits: Math.max(0, (chase.left - turned) / tick) };
     const paced = Object.assign(Rounds.gaited(bears),
         { starts: true, stops: true, slowdown: to.slow });
-    const hurried = out => jumps(to, Trots.way(from, Mail.OVER,
-        Object.assign({ hurries: { out, back: 0 } }, paced)), chase.gaps, bears);
-    const trot = hurried(from);
-    // How far it trots before she sits, set off that many frames from now.
-    const planned = after => hurried(after >= her.sits ? 0
-        : from - Trots.read(trot, (her.sits - after) * tick).x);
+    const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
+        Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+    const trot = hurried(from, 0);
+    // Set off that many frames from now: at its trot till she sits and
+    // its gallop then, or, where she's far enough ahead, at its gallop
+    // first, down to its trot the least way back from its stop that
+    // keeps her pace behind her (trails()).
+    const planned = after => {
+        const late = hurried(after >= her.sits ? 0
+            : from - Trots.read(trot, (her.sits - after) * tick).x, 0);
+        const leads = her.sits > after ? her.out * (1 - after / her.sits) : 0;
+        if (after >= her.sits || from - leads <= Trots.FAR) {
+            return late;
+        }
+        let least = Trots.HURRIES;
+        let most = from - Mail.OVER;
+        while (most - least > CLOSES) {
+            const back = Math.floor((least + most) / 2);
+            if (trails(hurried(0, back), after, her)) {
+                most = back;
+            } else {
+                least = back;
+            }
+        }
+        const soon = hurried(0, most);
+        return Trots.lasts(soon) < Trots.lasts(late) ? soon : late;
+    };
     let wait = 0;
     let way = planned(wait);
     for (let more = lacks(way, wait, her); more > 0 && wait < her.sits;

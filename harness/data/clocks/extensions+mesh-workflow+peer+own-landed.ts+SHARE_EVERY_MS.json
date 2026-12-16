@@ -1,0 +1,7 @@
+{
+	"name": "SHARE_EVERY_MS",
+	"where": "extensions/mesh-workflow/peer/own-landed.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long a session leaves between two passes that share one quest's changes with the quest's other machines, so a change read again every half minute doesn't write beside the quest's record each time. A change proposed or heard landed is shared at once, whatever this says."
+}

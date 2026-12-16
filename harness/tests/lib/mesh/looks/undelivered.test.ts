@@ -8,6 +8,7 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saidElsewhereBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	ownChanges,
 	type Stands,
@@ -110,6 +111,22 @@ describe("what of a quest's landings is undelivered", () => {
 			notOn: [{ url: pull(2), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
 			landed: 1,
+		});
+	});
+
+	// A quest's sessions run on more than one machine, and its landings are its own.
+	it("names a change only another machine said the quest merged, as one of this machine's own", () => {
+		keepStanding(saidElsewhereBeside(join(dir, "looks")), QUEST, pull(4), {
+			...merged(NOON - MINUTE),
+			readAt: NOON,
+		});
+
+		expect(
+			undeliveredOf(kept(), [holding("kestrel", NOON - 5 * MINUTE)]),
+		).toEqual({
+			landed: 1,
+			notOn: [{ url: pull(4), machines: ["kestrel"], nowhere: true }],
+			unread: 0,
 		});
 	});
 

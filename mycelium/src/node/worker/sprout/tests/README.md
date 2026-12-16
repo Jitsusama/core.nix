@@ -57,6 +57,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asked; one that tolerates the mark, one on a machine that would
   only rather not, and one on a worker that costs nothing are left
   to the judge that places every start.
+- `placed.rs`: where a sprout that names no machine, no folder and
+  no zone begins. From a hold that stands in its sessions' home on
+  a cloud machine, the node places it among that machine and the
+  cloud machines beside it that a sprout may name: one placed
+  beside begins in a tree cut there for the zone its asker's tree
+  was cut for, or with no repository where its hold was cut none.
+  It is answered on its asker's machine where that hold stands in a
+  folder of its work, where the ask names that machine, where the
+  hold may sprout nothing looser than strict, where that machine
+  costs nothing, and where no machine beside may be named.
 - `behind.rs`: what a sprout's line keeps of its asker's word that
   the person is behind it. Kept beside the node's count of the
   asking hold's terminals, at a worker socket and at the node's own,

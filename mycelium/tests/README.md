@@ -38,6 +38,8 @@ reader.
   of a node from before it read them, a refusal that only quotes
   the parser's words said as that socket said it, and refused
   nothing where another account holds that socket
+- `as_a_node/`: a socket answered as a node's is, one answer an ask
+  and every machine it knows whenever asked, that `followed.rs` asks
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -82,7 +84,10 @@ reader.
   a launcher's hello and its one-act carry and running no step,
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
-  machine, or the person's to another, asking no such carry
+  machine, or the person's to another, asking no such carry. One
+  said with a reason asks its node where the quest's sessions run on
+  another machine, or on this one with no session running the
+  command, and runs its own steps where a session runs it
 - `calls.md`: each call the sources name in backticks, by its shape,
   with the case that runs it from where its words are said, or
   `unrun` and the keeper who owes that case, held to the sources by
@@ -158,7 +163,9 @@ reader.
   builds its records name, by the name the node says the machine has,
   keeping a refusal in mycelium's own folder and ending badly for it;
   following what the machine's `taken` fact says it took without
-  asking; and asking no node where no record names a build, while a
+  asking; asking no node for a build two other machines' facts say
+  they pointed back from; and asking no node where no record names
+  a build, while a
   record it can't read ends it badly; printing what a run did before
   its node went unanswered; and ending badly for a run that failed
   though nobody reads its lines. And `mycelium records` against a
@@ -296,7 +303,11 @@ reader.
   terminal a table under its heads, of the quests that haven't ended,
   the one changed last at its end, the rest counted in a closing line
   and listed with `--all`, when it changed going first at a narrow
-  one, and what a worker machine read elsewhere in a table of its own
+  one, and what a worker machine read elsewhere in a table of its
+  own, each status and priority in the word the hypha tool says for
+  the record's, by the crate's copy of the pairs, which it holds
+  whole, a word the pairs lack as written, and the help saying whose
+  words each reader gets
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut
@@ -905,8 +916,10 @@ reader.
   same drawn for a person, whether it is well on its first line and
   only the webs holding what is wrong named under the rows
 - `vita_kept.rs`: `mycelium vita --follow` keeping each count a line
-  of its day and the latest whole, with how long it took to count
-  and what the node served before it; `--kept` saying the count the
+  of its day and the latest whole, with how long it took to count,
+  what the node served before it and how many kept minutes running
+  each wrong has stood, a minute with no count adding none and
+  ending none; `--kept` saying the count the
   node serves, and that it serves none; and `--day` counting a day
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last

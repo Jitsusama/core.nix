@@ -228,11 +228,11 @@ in
   # hold is neither built nor read, nor one behind what it asked for
   # built; and it says it asks before it does, and where a command
   # reads the node it is run once an ask went through, or one failed
-  # having said it was switching and that failure is kept, twenty
-  # seconds a read and killed five on, seven reads at most while the
-  # node doesn't answer, with what it found and what it came after
-  # kept in the record and a node that doesn't answer told
-  # (keeps-up-test.sh).
+  # having said it was switching and that failure is kept and, where
+  # given up, told, twenty seconds a read and killed five on, seven
+  # reads at most while the node doesn't answer, with what it found
+  # and what it came after kept in the record and a node that doesn't
+  # answer told, by a telling killed as a read is (keeps-up-test.sh).
   a-macs-mycelium-moves-only-to-a-green-that-passed-there =
     pkgs.runCommandLocal "a-macs-mycelium-moves-only-to-a-green-that-passed-there"
       {
