@@ -17,8 +17,8 @@ design fails changes the design's detail, never its world: fix the
 contrast of the tint, not the tint into the kit's default.
 
 1. **What it says, read cold.** Strangers read the first screen, the
-   headings and the whole page once, and a judge who never sees the page
-   holds what they took to the message its builder wrote before designing
+   headings and the whole page once, and judges who never see the page
+   hold what they took to the message its builder wrote before designing
    it (`cold-read.md`). It's the one gate no look can pass, and a page
    that fails it isn't shown to him at all, as a draft either: it's
    rewritten from the message down. The voice is held beside it: plain
@@ -145,7 +145,7 @@ replace, and is held as it stands at rest besides (`rest.js`;
   ornament, a mark, a fold. Add each, or say why it's gone. A probe finds
   a part missing; only this finds one done thinly.
 - **Strangers before Joel.** The cold read's readers have never seen the
-  page, its message or the session, and its judge never sees the page
+  page, its message or the session, and its judges never see the page
   (`cold-read.md`). A reader the builder briefs, or hands one part, finds
   what the builder meant. They find words; they don't find space or
   craft, so they never replace looking.
