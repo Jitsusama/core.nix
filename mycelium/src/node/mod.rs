@@ -6755,6 +6755,8 @@ struct Shared<S> {
     held: PathBuf,
     /// Where the harness marks each session it parks here.
     parked: PathBuf,
+    /// Which sessions are parked here, as last read.
+    parks: Arc<worker::parks::Parks>,
     /// The boot this machine runs in, which says which sessions ended
     /// this boot.
     boot: Arc<standing::Boot>,
@@ -10411,6 +10413,7 @@ impl<S: Store> Shared<S> {
             to_dial,
             held: held_here,
             parked,
+            parks: Arc::default(),
             boot: Arc::new(standing::Boot::this()),
             steers,
             keeps: Arc::new(keeps),
