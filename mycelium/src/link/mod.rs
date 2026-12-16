@@ -8031,6 +8031,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod stood_dialled;
     mod stops_kept;
     mod successor;
     mod successor_stands;
@@ -57583,8 +57584,7 @@ mod tests {
     // Joel, 00:34 EST that day: "all of them need to be able to do
     // all the things". So a room says how its take went to whichever
     // machine its link proved, by a key or by its own dial of a line,
-    // a room beside it as readily as the machine that made it, and to
-    // no end nothing proved.
+    // a room beside as readily as its maker, to none let in unproved.
     #[tokio::test]
     async fn how_a_take_went_is_asked_of_the_node_for_any_end_its_link_proved_and_no_other() {
         let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
@@ -58584,13 +58584,6 @@ mod tests {
     #[tokio::test]
     async fn how_a_take_went_is_asked_over_this_nodes_own_dial_only_where_it_held_the_name() {
         type Shaped = fn(Connection) -> Connection;
-        /// A provider's program's dial of the place named tern.
-        fn placed_at_tern(connection: Connection) -> Connection {
-            Connection {
-                way: Some("lender tern".to_owned()),
-                ..dialled_by_a_program(connection)
-            }
-        }
         /// One of a place that is a host's name, which tern's opens.
         fn placed_at_a_host(connection: Connection) -> Connection {
             Connection {
@@ -58662,7 +58655,8 @@ mod tests {
         // rooms reaches each: asked, and its answer handed on.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
-        let (mut lines, mut far, asks) = skiff_a_made_asking_tern(&kept, placed_at_tern).await;
+        let (mut lines, mut far, asks) =
+            skiff_a_made_asking_tern(&kept, stood_dialled::placed_at_tern).await;
         let asking = tokio::spawn(async move { asks.stood("tern").await });
         let crossed = tokio::time::timeout(PATIENCE, async {
             loop {
