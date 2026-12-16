@@ -448,19 +448,22 @@ pub fn refused_again(realms: &[String]) -> String {
     refused_open(realms, " again")
 }
 
-/// As [`refused_again`], of realms no look has refused since one
-/// kept a pause afresh (src/pause/afresh.rs): no record says a
-/// press refused them under that pause, and a press whose pause
-/// took no write refused none, so the line doesn't say one did, at
-/// that look or at one after it. Where the record was lost after
-/// its press, that press did refuse them, and the line says less
-/// than is so. Whoever tends minds it from look to look
-/// (`Tending`), for every realm while any stop of the last look's
-/// stands: so a realm another stop's press did refuse is first
-/// said without the word as well, beside the stop kept afresh and
-/// after it for as long as a stop that stood beside it stands. A
-/// daemon started anew since that look, or a look between that
-/// reads nothing of the pause, minds none of it, and says again.
+/// As [`refused_again`], of realms no look has refused, at the
+/// look that keeps a pause afresh (src/pause/afresh.rs) or after
+/// it: no record says a press refused them under that pause, and a
+/// press whose pause took no write refused none, so the line
+/// doesn't say one did. Where the record was lost after its press,
+/// that press did refuse them, and the line says less than is so.
+/// Whoever tends minds it from look to look (`Tending`), for every
+/// realm and for as long as each look finds a stop of the look
+/// before standing: so a realm another stop's press did refuse is
+/// first said without the word as well, beside the stop kept
+/// afresh and after it. A daemon started anew since that look, or
+/// a look between that reads nothing of the pause, minds none of
+/// it, and says again. A look that finds the pause gone and keeps
+/// none afresh, as where it can't be written, counts no stop
+/// standing unless another stands, and forgets what looks refused:
+/// the look that then keeps one leaves the word off those realms.
 #[must_use]
 pub fn refused_afresh(realms: &[String]) -> String {
     refused_open(realms, "")

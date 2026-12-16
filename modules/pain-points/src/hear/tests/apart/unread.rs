@@ -6,16 +6,30 @@
 use super::*;
 
 /// Routes that send nothing: ones that can't be read, ones that aren't
-/// there, and ones read whole that name no cell never to send to and
-/// nothing apart.
-const UNSENDING: [(Option<&str>, &str); 3] = [
+/// there, ones read whole that name no cell never to send to and
+/// nothing apart, and ones naming a cell apart as a word where a list
+/// goes, which the parser's own words would echo.
+const UNSENDING: [(Option<&str>, &str); 4] = [
     (Some("{\"apart\":["), "couldn't be read"),
     (None, "were gone"),
     (
         Some(r#"{"from":"EAR001","apart":[]}"#),
         "named nothing apart and sent nothing",
     ),
+    (
+        Some(r#"{"from":"EAR001","never":["NEVER1"],"apart":"sec001"}"#),
+        "named a cell apart as a word, not a list",
+    ),
 ];
+
+/// Breaks the routes at `place` as a row of [`UNSENDING`] says.
+fn unsending(place: &Place, broken: Option<&str>) {
+    let routes = place.root.join("state/routes.json");
+    match broken {
+        Some(text) => fs::write(&routes, text).expect("routes broken"),
+        None => fs::remove_file(&routes).expect("routes gone"),
+    }
+}
 
 /// Routes that can't be read, or aren't there, keep nothing apart only
 /// for the run's sends, which they stop; they never take a mark away, as
@@ -35,11 +49,7 @@ fn routes_that_cant_be_read_take_no_apart_mark_away() {
             "the pain wasn't heard once and marked kept apart, so this case proves nothing: \
              {heard:?}"
         );
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
+        unsending(&place, broken);
         run_at(&place, CELLS, true, AT + 600_000);
         let heard = place.heard();
         assert!(
@@ -50,53 +60,199 @@ fn routes_that_cant_be_read_take_no_apart_mark_away() {
     }
 }
 
-/// Routes that are there and send nothing may have lost the cells they
-/// keep apart, so a run under them can't tell which pains the keeper
-/// may hear: a pain first heard then, in a cell the routes kept apart
-/// until they tore, bears no mark and is withheld by nothing. The
-/// ledger is safe, since such a run writes none; the hour was not, and
-/// quoted the pain as the worst and as the latest said again. Such an
-/// hour quotes his words nowhere and names no cell, and keeps its
-/// counts. A listener nobody set up, whose routes aren't there, keeps
-/// nothing apart and quotes as before (round 000587).
+/// Routes that send nothing on a listener that was set up may have lost
+/// the cells they keep apart, so a run under them can't tell which
+/// pains the keeper may hear. Its hour quotes his words nowhere and
+/// names no cell, though the run before sent the pain to one and counted
+/// it; it keeps its counts, the pains said again among them, as an hour
+/// that blanked those read to cadence as a clean day; and it says the
+/// routes as a trouble, in words that hold nothing the file said. Routes
+/// gone are such routes once a pain shows the listener has sent: read
+/// as a listener nobody set up, the hour named the cell and quoted him
+/// (rounds 000587 and 20261216T035852; F1, F3, F4, F16).
 #[test]
-fn an_hour_under_routes_that_are_there_and_send_nothing_quotes_and_names_nothing() {
+fn an_hour_under_routes_that_send_nothing_on_a_listener_set_up_quotes_and_names_nothing() {
     let words = "no, i keep saying the budget sheet is broken";
     for (broken, why) in UNSENDING {
-        let place = apart_place(
-            "routes-unread-quoted",
-            &[user("e1", "2026-11-16T19:50:00.000Z", words)],
-        );
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
-        let (hour, _) = run(&place, CELLS, true);
+        let place = Place::new("routes-unread-quoted");
+        routed(&place, r#""apart":[]"#);
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+        place.log("src", "s-live", Path::new("/home/j/src"), &said);
+        let (before, _) = run(&place, CELLS, true);
         let heard = place.heard();
         assert!(
-            heard.len() == 1 && heard[0].apart_at.is_none(),
-            "the pain wasn't heard once and unmarked, so this case proves nothing: {heard:?}"
+            heard.len() == 1
+                && heard[0].to.as_deref() == Some("ABC123")
+                && heard[0].apart_at.is_none()
+                && before.again == 1
+                && before.sent_to.contains_key("ABC123"),
+            "the pain wasn't sent to ABC123 unmarked and counted as said again, so this case \
+             proves nothing: {heard:?} {before:?}"
         );
-        let quoted = (hour.worst.as_deref(), hour.again_latest.as_deref());
-        let card = fs::read_to_string(place.root.join("state/hour.json")).expect("the hour");
-        if broken.is_none() {
-            assert_eq!(
-                quoted,
-                (Some(words), Some(words)),
-                "a listener nobody set up, whose routes {why}, quoted nothing of its hour"
-            );
-            continue;
-        }
+        unsending(&place, broken);
+        let (hour, _) = run_at(&place, CELLS, true, AT + 600_000);
         assert_eq!(
-            (quoted, hour.again, hour.again_of.len(), hour.open),
-            ((None, None), 0, 0, 1),
-            "an hour whose routes {why} quoted a pain no route could say the keeper may \
-             hear, or lost its count of it: {hour:?}"
+            (
+                hour.worst.as_deref(),
+                hour.again_latest.as_deref(),
+                hour.again_of.len(),
+                hour.sent_to.len(),
+                hour.unanswered.len()
+            ),
+            (None, None, 0, 0, 0),
+            "an hour whose routes {why} quoted a pain, or named a cell, that no route could \
+             say the keeper may hear of: {hour:?}"
+        );
+        assert_eq!(
+            (hour.again, hour.again_week, hour.open),
+            (1, 1, 1),
+            "an hour whose routes {why} lost a count it could keep: {hour:?}"
         );
         assert!(
-            !card.contains("budget sheet"),
-            "the hour's file held his words under routes that {why}: {card}"
+            hour.troubles.iter().any(|t| t.contains("routes.json")),
+            "an hour whose routes {why}, on a listener that had sent, read as a quiet one: \
+             {hour:?}"
+        );
+        let written = card(&place);
+        for kept_back in ["budget sheet", "ABC123", "sec001"] {
+            assert!(
+                !written.contains(kept_back),
+                "the hour's file held {kept_back} under routes that {why}: {written}"
+            );
+        }
+    }
+}
+
+/// A listener nobody set up, with no routes file and nothing ever sent,
+/// keeps nothing apart: its hour quotes his words as before, and no
+/// routes are its trouble.
+#[test]
+fn a_listener_nobody_set_up_quotes_its_hour_and_has_no_routes_trouble() {
+    let words = "no, i keep saying the budget sheet is broken";
+    let place = Place::new("never-set-up");
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+    place.log("src", "s-live", Path::new("/home/j/src"), &said);
+    let (hour, sent) = run(&place, CELLS, true);
+    assert_eq!(
+        (
+            hour.worst.as_deref(),
+            hour.again_latest.as_deref(),
+            hour.again
+        ),
+        (Some(words), Some(words), 1),
+        "a listener nobody set up quoted nothing of its hour: {hour:?}"
+    );
+    assert!(
+        sent.is_empty() && hour.troubles.iter().all(|t| !t.contains("routes.json")),
+        "a listener nobody set up sent, or said its routes as a trouble: {sent:?} {hour:?}"
+    );
+}
+
+/// A routes file that is a link to nothing is there and unread, never a
+/// listener nobody set up: following the link alone found no file, so
+/// the hour said no trouble and quoted him (round 20261216T035852, F15).
+#[test]
+fn routes_that_are_a_link_to_nothing_are_a_trouble_and_quote_nothing() {
+    let words = "no, i keep saying the budget sheet is broken";
+    let place = Place::new("routes-dangling");
+    std::os::unix::fs::symlink(
+        place.root.join("no-such-routes.json"),
+        place.root.join("state/routes.json"),
+    )
+    .expect("a link to nothing");
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+    place.log("src", "s-live", Path::new("/home/j/src"), &said);
+    let (hour, _) = run(&place, CELLS, true);
+    assert!(
+        hour.troubles
+            .iter()
+            .any(|t| t.contains("routes.json") && t.contains("a link to nothing")),
+        "routes that were a link to nothing were no trouble: {hour:?}"
+    );
+    assert_eq!(
+        (hour.worst.as_deref(), hour.again_latest.as_deref()),
+        (None, None),
+        "an hour whose routes were a link to nothing quoted him: {hour:?}"
+    );
+}
+
+/// A pain first heard under routes that send nothing bears no mark, and
+/// once they are mended nothing withheld it where its session had left
+/// the node's list and the wait for a blink was past: it was quoted as
+/// the worst though its cell was kept apart. Such a pain is no one's to
+/// hear of until a run that sends names its session's cell, which then
+/// judges it as any other: kept apart where that cell is, and its own
+/// cell's to be sent where it isn't (round 20261216T035852, F5, F22).
+#[test]
+fn a_pain_first_heard_under_routes_that_send_nothing_waits_for_a_run_that_places_it() {
+    let words = "no, i keep saying the budget sheet is broken";
+    let (others, _) = super::blink::UNPLACED[1];
+    for (apart, kept) in [(r#""apart":["abc123"]"#, true), (r#""apart":[]"#, false)] {
+        let place = Place::new("heard-unjudged");
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+        place.log("src", "s-live", Path::new("/home/j/src"), &said);
+        unsending(&place, UNSENDING[0].0);
+        run(&place, CELLS, true);
+        let heard = place.heard();
+        assert!(
+            heard.len() == 1 && heard[0].apart_at.is_none() && heard[0].to.is_none(),
+            "the pain wasn't heard once, unmarked and unsent, so this case proves nothing: \
+             {heard:?}"
+        );
+        routed(&place, apart);
+        // Half an hour after it was said, past the wait for a blink, by a
+        // node that doesn't name its session.
+        let (hour, sent) = run_at(&place, others, true, AT + 20 * 60_000);
+        assert_eq!(
+            (
+                hour.worst.as_deref(),
+                hour.again_latest.as_deref(),
+                hour.again,
+                hour.open
+            ),
+            (None, None, 0, 1),
+            "a pain no run that sends had placed was quoted, counted as said again or \
+             left the open count, with {apart}: {hour:?}"
+        );
+        assert!(
+            sent.is_empty() && !card(&place).contains("budget sheet"),
+            "a pain no run that sends had placed was sent, or its words written to the \
+             hour's file, with {apart}: {sent:?}"
+        );
+        let (hour, sent) = run_at(&place, CELLS, true, AT + 25 * 60_000);
+        let heard = place.heard();
+        assert_eq!(
+            (heard[0].apart_at.is_some(), heard[0].to.as_deref()),
+            (kept, Some("ABC123")),
+            "a pain wasn't judged by the run that named its session's cell, with {apart}: \
+             {heard:?} {sent:?}"
+        );
+        assert_eq!(
+            hour.worst.as_deref(),
+            (!kept).then_some(words),
+            "a pain placed at last was quoted against what the routes keep apart, with \
+             {apart}: {hour:?}"
+        );
+    }
+}
+
+/// Nor does a ledger line quoting such a pain carry it while no run has
+/// placed it, at the run that hears it or one after: carried, a pain
+/// said in a cell kept apart left the card as another owner's.
+#[test]
+fn a_pain_first_heard_under_routes_that_send_nothing_is_carried_by_no_ledger_line() {
+    let words = "the budget sheet is broken again";
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+    let place = apart_place("heard-unjudged-carried", &said);
+    place.carrying(words);
+    unsending(&place, UNSENDING[0].0);
+    for at in [AT, AT + 300_000] {
+        run_at(&place, CELLS, true, at);
+        let heard = place.heard();
+        assert!(
+            heard.len() == 1 && !heard[0].carried,
+            "a ledger line carried a pain no run that sends had placed, {} ms on: {heard:?}",
+            at - AT
         );
     }
 }
@@ -143,11 +299,7 @@ fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
              proves nothing: {heard:?}"
         );
         place.carrying("the budget sheet is broken");
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
+        unsending(&place, broken);
         run_at(&place, CELLS, true, AT + 600_000);
         let heard = place.heard();
         assert!(

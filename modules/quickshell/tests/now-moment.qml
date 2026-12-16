@@ -5793,6 +5793,41 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // As Super+N's letter it is said from that record too, the only place it
+        // stands: named for its session, saying its line and what led to it, each
+        // answer below saying what follows it, and held still, with no session
+        // heard to go to. Before, a letter read the session behind every ask, so
+        // one kept of a session unheard threw as the launcher showed it (a gate
+        // on main, 2026-12-16: the kept ask and the letter's head met at none).
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { whole: "The road forks past the mill.\n\nWhich way?",
+                answers: { want: `question@${goneAt}`, own: true, choices: [
+                    { value: "north", label: "North", description: "it takes the ridge" },
+                    { value: "south", label: "South" }] } })];
+        const pile = now.letters;
+        const keptLetter = pile.things().find(thing => thing.from === "session"
+            && thing.item.cell() === null);
+        expect("an ask kept of a session unheard is a thing of the pile's, with no session",
+            keptLetter !== undefined, JSON.stringify(pile.things().map(thing => thing.is)));
+        const goneSays = pile.saysOf(keptLetter);
+        same("its letter says its session's title, its line, what led to it and since when",
+            [goneSays.triggered, goneSays.is, goneSays.led, goneSays.holds, goneSays.since],
+            ["Session Gone", "Which way?", "The road forks past the mill.", "Session Gone",
+                goneAt]);
+        const pileWasOn = pile.on;
+        pile.on = keptLetter.is;
+        const keptRows = pile.rows();
+        same("its place is named for that session, and what it is stands still, saying "
+            + "what he can do is below",
+            [pile.named(), keptRows[0].name, keptRows[0].still, keptRows[0].stillWhy],
+            ["Session Gone", "Which way?", true,
+                "nowhere to go for this \u00b7 what you can do is below"]);
+        same("under it stand the answers its record offers, the first saying what follows "
+            + "it, then his own words and Put It Off",
+            keptRows.slice(1).map(row => [row.name, row.note ?? ""]),
+            [["North", "it takes the ridge"], ["South", ""], ["In Your Own Words", ""],
+                ["Put It Off", ""]]);
+        pile.on = pileWasOn;
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
             goneRow() === undefined && ForYouHolds.count === countBefore

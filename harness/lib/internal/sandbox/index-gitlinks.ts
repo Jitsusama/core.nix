@@ -15,6 +15,12 @@
  * Listing a large index takes seconds, and pi has one loop: a git pi
  * runs and waits for has them read ahead, off that loop
  * (`keptAhead`), so the look that follows finds them kept.
+ *
+ * The shell that runs a listing is the system's own, found where root
+ * alone keeps one (`listingShell`), never by PATH: a cloud machine's
+ * sweep ran with a PATH of the few programs its unit names, no `sh`
+ * among them, so no listing started, every git it asked of a tree was
+ * refused over an index it couldn't read, and no tree went for days.
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -31,9 +37,10 @@ import {
 	statfsSync,
 } from "node:fs";
 import { open } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { errnoOf } from "../files/errno.ts";
+import { systemProgram } from "./system-program.ts";
 
 /**
  * The paths an index names as gitlinks, for the repository `naming`
@@ -162,7 +169,7 @@ export function textOf(bytes: Uint8Array): string | undefined {
  * the top, whatever folder pi stands in.
  */
 export const listed: Gitlinks = (naming) => {
-	const ran = spawnSync("sh", listing(naming), {
+	const ran = spawnSync(listingShell(), listing(naming), {
 		timeout: LISTING_MS,
 		stdio: ["ignore", "pipe", "ignore"],
 		env: readingAt(undefined),
@@ -177,7 +184,7 @@ export const listed: Gitlinks = (naming) => {
  * that file, and the repository's own may name other folders since.
  */
 export const listedThere: Gitlinks = (naming, gitDir) => {
-	const ran = spawnSync("sh", listing(naming), {
+	const ran = spawnSync(listingShell(), listing(naming), {
 		timeout: LISTING_MS,
 		stdio: ["ignore", "pipe", "ignore"],
 		env: readingAt(join(gitDir, "index")),
@@ -205,6 +212,28 @@ const readingAt = (index: string | undefined): NodeJS.ProcessEnv => ({
 	GIT_NO_LAZY_FETCH: "1",
 	...(index === undefined ? {} : { GIT_INDEX_FILE: index }),
 });
+
+/**
+ * Where root alone puts a shell: the system's own profile on NixOS and
+ * nix-darwin, then the base system's. Never the person's profile, which
+ * a command of theirs fills.
+ */
+const SHELL_FOLDERS = ["/run/current-system/sw/bin", "/bin", "/usr/bin"];
+
+/**
+ * The shell a listing runs in: `sh` by its name in the first folder
+ * where root alone keeps one, links unfollowed, so a shell that is
+ * another's link still runs as `sh`. Where `keeps` finds none, the
+ * `sh` PATH finds, as every listing ran before: a machine whose own
+ * shell lies elsewhere lists as it did.
+ */
+export function listingShell(
+	keeps: (folder: string) => boolean = (folder) =>
+		systemProgram("sh", [folder]) !== undefined,
+): string {
+	const kept = SHELL_FOLDERS.find(keeps);
+	return kept === undefined ? "sh" : posix.join(kept, "sh");
+}
 
 /** The shell's words for the listing of the repository `naming` names. */
 const listing = (naming: readonly string[]) => [
@@ -308,7 +337,7 @@ function listingAhead(
 	return new Promise((resolve) => {
 		const chunks: Buffer[] = [];
 		let size = 0;
-		const child = spawn("sh", listing(naming), {
+		const child = spawn(listingShell(), listing(naming), {
 			detached: true,
 			stdio: ["ignore", "pipe", "ignore"],
 			env: readingAt(index),
