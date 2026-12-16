@@ -153,9 +153,16 @@ export function watchHeavyWork(m: MeshState) {
 		// its heavy work again, so its end above lets it go: the session it
 		// left let go of everything as it ended. Its label is its command's
 		// first line, which names its kind of work as the command did, and
-		// one running none still claims its background job.
-		onJobTakenUp(m.pi.events, ({ toolCallId, jobId, kind, label }) => {
+		// one running none still claims its background job. One taken up
+		// as work any machine takes up only waits, whatever a label cut
+		// short reads as, so it claims nothing and a carry reads it as a
+		// wait.
+		onJobTakenUp(m.pi.events, ({ toolCallId, jobId, kind, label, waits }) => {
 			if (toolCallId === undefined || kind !== "shell") return;
+			if (waits === true) {
+				m.waitingCalls.set(toolCallId, jobId);
+				return;
+			}
 			if (m.own && m.peer) heavyCalls.takenUp(toolCallId, jobId, label);
 			else m.takenUnowned.push([toolCallId, jobId, label]);
 		});
