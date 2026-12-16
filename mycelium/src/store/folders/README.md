@@ -4,7 +4,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
-  still known by who ran it.
+  still known by who ran it. They are kept between asks as the
+  machine rows are, so an ask opens only the files that moved; its
+  cases are under `gone/tests/`.
 - `held.rs`: the record of what was held back from a machine, read
   and written: the hour's file and the file of what is older. A file
   of what is older that can't be read is said by its name and takes
@@ -35,3 +37,5 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   a row is opened again only where its file's did; either is read
   again where it was read too soon after a change to be sure of. The
   node's marks are laid on what is answered, never on what is kept.
+  The files of another ending are kept by the same reading, each
+  ending by a keeping of its own: the sessions gone are kept so.
