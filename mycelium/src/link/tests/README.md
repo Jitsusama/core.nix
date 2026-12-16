@@ -41,6 +41,12 @@ module:
   of its quests answers one through its node; a link hands its node
   thirty a minute; and an end that never said the word is answered
   nothing.
+- `declared_before.rs`: what a machine's record declares through the
+  first words of a new link whose node has yet to answer. A word
+  that declares nothing, its node not having answered on that link,
+  is written with what the record declared; a declaration, or the
+  node's word that it declares nothing, is written as said at once;
+  and past the bound a silence is kept through, so is the silence.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
