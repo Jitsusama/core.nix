@@ -1,17 +1,22 @@
-// The letters beside the margin's cat and the puppy on duty (Joel,
-// 2026-12-14, of the letters, the puppy and the corner's things: "i
-// actually like that quite a bit more than what i have now"), as
-// MarginCatLetters.js lays and shows them, in Qt's own engine, with the
-// theme's own drawings of the letter and the puppy: where each lies, whole
-// and counted at a glance, how each comes up from behind the windows' edge
-// and goes back down, the puppy's coming, its stand and its leave, and
-// what her plays keep off.
+// The letters beside the margin's cat and the puppy that brings them (Joel,
+// 2026-12-15: "i want more attention on the dog. i hate how he just appears
+// when the kitty picks a spot, and he just starees at me. i also think he
+// should have like a mailbag and follow after the kitty when I move
+// windows"), as MarginCatLetters.js lays them, MarginCatMail.js and
+// MarginCatPosts.js script the puppy's round and MarginCatTrots.js its ways,
+// in Qt's own engine, with the theme's own drawings: the one pile and
+// where the bag and the puppy have their places, his coming, the bar his
+// every drawing keeps, what he does while somebody waits, how he follows
+// her and what he does as letters are dealt with, and what her plays keep
+// off.
 import QtQuick
 import "Cases.js" as Cases
-import "MarginCat.js" as MarginCat
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatLetters.js" as Letters
+import "MarginCatMail.js" as Mail
 import "MarginCatPlays.js" as Plays
+import "MarginCatPosts.js" as Posts
+import "MarginCatTrots.js" as Trots
 
 QtObject {
     // Cases.js runs them and keeps each that fails or throws, so qml ends failed on one.
@@ -19,9 +24,11 @@ QtObject {
         const failures = Cases.failed(expect => {
             lies(expect);
             sides(expect);
+            comes(expect);
+            bar(expect);
             waits(expect);
-            rises(expect);
-            duty(expect);
+            follows(expect);
+            answers(expect);
             seats(expect);
             plays(expect);
         });
@@ -31,79 +38,150 @@ QtObject {
     }
 
     // A cat 32 across, a pixel of its drawing a pixel of the screen, its
-    // middle at 400 on a window across the whole of a screen 1,000 wide,
-    // its feet 2 over the window's top edge at 34, with `more` over that.
+    // middle at 600 on a window across the whole of a screen 1,000 wide,
+    // with `more` over that.
     function sat(more) {
         return Object.assign({
-            seat: { x: 384, y: 0 }, wide: 32, tall: 32, pixel: 1, air: 2,
+            seat: { x: 584, y: 0 }, wide: 32, pixel: 1,
             column: { left: 0, top: 34, width: 1000 }, across: 1000, corner: null,
-            count: 0, duty: false, past: false
+            count: 0, side: 0
         }, more ?? {});
     }
 
-    // How long a thing takes to rise and to sink, as the theme's motion has
-    // them, and the row as it lies whole.
-    readonly property var pace: ({ rises: 150, sinks: 100, slowdown: 1 })
+    // The theme's pace, and her top ending 140 of her pixels out on the
+    // pile's side and 300 on her other.
+    readonly property var pace: ({ slowdown: 1, ends: 140, back: 300 })
 
-    function lying(count, onDuty) {
-        return Letters.shows(Letters.bare(), { laid: true, count, duty: onDuty }, pace).done;
+    // What's wanted of a ledge on her right: so many letters, somebody
+    // waited on or not, with `more` over that.
+    function want(count, waited, more) {
+        return Object.assign({ laid: true, count, waited, side: 1, gone: false, leaves: null,
+            enters: 0 }, more ?? {});
     }
 
-    // Each millisecond of a showing, as the screen would draw it.
-    function frames(showing) {
-        return Array.from({ length: Math.ceil(showing.ends) + 1 },
-            (_, t) => Letters.frame(showing, t));
+    function plan(from, count, waited) {
+        return Posts.shows(from, want(count, waited), pace);
     }
 
-    // The columns of a drawing's row that are inked.
+    // Every drawing of a showing in turn, each frame of a way among them:
+    // its gesture, how long it holds and how the ledge stands in it.
+    function drawn(showing) {
+        const all = [];
+        for (const step of showing.steps) {
+            for (const on of step.way ?? [null]) {
+                const stands = Mail.copied(step.stands);
+                if (on !== null)
+                    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot" };
+                all.push({ beat: step.beat, ms: on?.ms ?? step.ms, stands });
+            }
+        }
+        return all;
+    }
+
+    // A showing's gestures in turn, each named once as it begins.
+    function beats(showing) {
+        return showing.steps.map(step => step.beat)
+            .filter((beat, at, all) => at === 0 || beat !== all[at - 1]);
+    }
+
+    // How long a showing takes to the puppy sat, short of the wag it
+    // settles with, in ms.
+    function seated(showing) {
+        const last = showing.steps.map(step => step.rest).lastIndexOf(true);
+        return showing.steps.slice(0, last).reduce((ms, step) => ms + step.ms, 0);
+    }
+
+    // The puppy's pose in each of some drawings, with a mark where it
+    // faces away from her.
+    function posed(drawings) {
+        return drawings.map(on => on.stands.puppy.pose + (on.stands.puppy.faces > 0 ? ">" : ""));
+    }
+
+    // The columns of a drawing's row that are inked, and the first and the
+    // last column a pose is inked in, in its square.
     function inked(row) {
         return Array.from(row).map((pixel, x) => (pixel === "." ? -1 : x)).filter(x => x >= 0);
     }
 
-    // The row beside her: a letter for each thing that's for him, whole,
-    // on her ground line in her own pixels.
+    function across(pose) {
+        const cols = Drawings.poses[pose].map(inked).filter(found => found.length > 0);
+        return [Math.min(...cols.map(found => found[0])),
+            Math.max(...cols.map(found => found[found.length - 1]))];
+    }
+
+    // One pile beside her (Joel, 2026-12-14: "i think i would like to see
+    // the letters overlapping when there is more than one"), the bag past
+    // it and the puppy past the bag, each where it stays.
     function lies(expect) {
         const row = count => Letters.laid(sat({ count }));
         expect("a letter for each thing that's for him, up to four",
-            [0, 1, 2, 3, 4, 5, 9].map(count => row(count).letters.length), [0, 1, 2, 3, 4, 4, 4]);
-        expect("the first begins 14 pixels past her middle, each next 19 past the last",
-            row(4).letters, [414, 433, 452, 471]);
+            [0, 1, 2, 3, 4, 5, 9].map(count => row(count).fit), [0, 1, 2, 3, 4, 4, 4]);
+        const pile = Letters.places(4);
+        expect("one pile: the top letter 14 pixels past her middle, a sliver of five of each under",
+            [pile, Letters.places(9), Letters.places(0)], [[14, 19, 24, 29], [14, 19, 24, 29], []]);
         const letter = Drawings.things.letter;
-        const ink = letter.map(inked).filter(row => row.length > 0);
-        const left = Math.min(...ink.map(row => row[0]));
-        const right = Math.max(...ink.map(row => row[row.length - 1]));
-        expect("the letter's ink is where the row counts on it: 18 across, 11 on the ground line",
+        const ink = letter.map(inked).filter(found => found.length > 0);
+        const left = Math.min(...ink.map(found => found[0]));
+        const right = Math.max(...ink.map(found => found[found.length - 1]));
+        expect("the letter's ink is where the pile counts on it: 18 across, 11 on the ground line",
             [left, right, ink.length, inked(letter[letter.length - 1]).length > 0],
             [Letters.INK.left, Letters.INK.right, Letters.INK.tall, true]);
-        const apart = row(4).letters.slice(1).map((x, i) => x + left - (row(4).letters[i] + right));
-        expect("each whole, never overlapped: a pixel of air between two", apart, [2, 2, 2]);
-        expect("on her ground line, drawn as high as she is and standing where she stands",
-            [row(3).y, row(3).edge], [0, 34]);
-        // Each letter begins a whole number of her pixels from her seat.
-        // Her pixels are whole ones of the screen at 1.5 and at 2 and she
-        // sits on one (margin-cat.qml), so each letter begins on one too.
-        const whole = ratio => Letters.laid(sat({ seat: { x: 384 / ratio, y: 4 / ratio },
-            wide: 32 / ratio, tall: 32 / ratio, pixel: 1 / ratio, air: 2 / ratio, count: 4 }))
-            .letters.map(x => x * ratio);
+        const bagEnds = Letters.BAG + Letters.BAG_INK.right;
+        expect("the bag's mouth two clear pixels past a full pile, the puppy sat two clear of it",
+            [Letters.LIP - (pile[3] + Letters.INK.right) - 1,
+                Letters.BAG + Letters.BAG_INK.left - Letters.LIP,
+                Letters.SEAT + across(Mail.DRAWN.sits)[0] - bagEnds - 1], [2, 0, 2]);
+        const sat4 = [1, 2, 3, 4].map(count => plan(Mail.bare(), count, false).done);
+        expect("so the pile grows toward the bag and nothing else shifts as the count changes",
+            [sat4.map(done => [done.bag, done.puppy.x]), Letters.LIP],
+            [[[46, 66], [46, 66], [46, 66], [46, 66]], 56]);
+        const sits = [Mail.DRAWN.sits, Mail.DRAWN.wags, Mail.DRAWN.perks].map(across);
+        expect("and the room a ledge needs is out to the last ink of the puppy as it sits",
+            [Math.max(...sits.map(inks => inks[1])), Letters.REACH - Letters.SEAT - 1], [27, 27]);
+        const onLeft = Letters.laid(sat({ count: 4, side: -1 }));
+        expect("each drawing is put by how far out it begins, on her left as far the other way",
+            [Letters.put(row(4), 14), Letters.put(onLeft, 14)], [614, 554]);
+        // Each begins a whole number of her pixels from her seat. Her
+        // pixels are whole ones of the screen at 1.5 and at 2 and she sits
+        // on one (margin-cat.qml), so each begins on one too.
+        const whole = ratio => {
+            const scaled = Letters.laid(sat({ seat: { x: 584 / ratio, y: 4 / ratio },
+                wide: 32 / ratio, pixel: 1 / ratio, count: 4 }));
+            return pile.map(out => Letters.put(scaled, out) * ratio)
+                .every(x => Math.abs(x - Math.round(x)) < 1e-9);
+        };
         expect("each a whole number of her pixels from her seat, at 1.5 and at 2",
-            [whole(1.5), whole(2)].map(all => all.every(x => Math.abs(x - Math.round(x)) < 1e-9)),
-            [true, true]);
+            [whole(1.5), whole(2)], [true, true]);
+        expect("drawn no further than her top goes either way: the puppy comes from behind an end",
+            [row(2).ends, row(2).back, row(2).top, onLeft.ends, onLeft.back, row(2).y],
+            [400, 600, { from: 0, to: 1000 }, 600, 400, 0]);
         expect("with no seat, in fullscreen, the overview or a shared screen, nothing lies",
             Letters.laid(sat({ seat: null, count: 3 })), null);
     }
 
-    // On her right, or her left where only that side has the room, short
-    // of the corner's things.
+    // On the side of her that has the room, the nearer end's where both
+    // have, short of the corner's things.
     function sides(expect) {
-        const narrow = { left: 0, top: 34, width: 440 };
-        expect("on her right where there's room", Letters.laid(sat({ count: 4 })).side, 1);
-        expect("on her left where only that side has the room, as far from her",
-            [Letters.laid(sat({ count: 4, column: narrow })).side,
-                Letters.laid(sat({ count: 4, column: narrow })).letters],
-            [-1, [354, 335, 316, 297]]);
-        const tight = Letters.laid(sat({ count: 4, column: { left: 340, top: 34, width: 110 } }));
+        const side = more => Letters.laid(sat(Object.assign({ count: 4 }, more))).side;
+        expect("where both sides have room, on the side whose end is nearer, so his way is short",
+            [side({}), side({ seat: { x: 384, y: 0 } }), side({ seat: { x: 484, y: 0 } })],
+            [1, -1, 1]);
+        expect("where one side alone has room for the pile, the bag and the puppy, on that side",
+            [side({ column: { left: 0, top: 34, width: 640 } }),
+                side({ column: { left: 0, top: 34, width: 694 } }),
+                side({ column: { left: 520, top: 34, width: 480 } })], [-1, 1, 1]);
+        const tight = Letters.laid(sat({ count: 4, column: { left: 555, top: 34, width: 80 } }));
         expect("with room on neither side for all, as many as lie whole on the side with more",
-            [tight.side, tight.fit, tight.letters], [-1, 2, [354, 335]]);
+            [tight.side, tight.fit, tight.ends], [-1, 2, 45]);
+        // The bag and the puppy are past that top's end, unseen: no way in
+        // or out is drawn, and nobody's letter is held out where he can't
+        // see it, so it stays on the pile.
+        const short = { slowdown: 1, ends: tight.ends, back: 35 };
+        const cramped = Posts.shows(Mail.bare(), want(2, false), short);
+        expect("on a top too short for the puppy the letters lie, and none is held out unseen",
+            [beats(cramped)[0], beats(Posts.shows(cramped.done, want(0, false), short)),
+                Letters.wants(false, { here: true, waited: true, stands: true },
+                    { held: tight, free: tight }).waited], ["unloads", ["loads"], false]);
         // Things 50 pixels across stand 8 inside the right window's edge,
         // itself a gap of 32 from the screen's: their ink from 910.
         const corner = Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 50, pixel: 1 });
@@ -111,206 +189,401 @@ QtObject {
             [corner, Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 0, pixel: 1 })],
             [{ from: 906, below: 32 }, null]);
         const near = sat({ seat: { x: 838, y: 0 }, count: 4, corner });
-        expect("short of the corner's things, the row lies on her other side",
-            [Letters.laid(near).side, Letters.laid(sat({ count: 4, corner })).side], [-1, 1]);
+        const under = Letters.laid(sat({ count: 4, corner }));
+        expect("short of the corner's things, or her top cut short by them, it's on her other side",
+            [Letters.laid(near).side, under.side, under.top], [-1, -1, { from: 0, to: 906 }]);
+        // Their clear line is no end of her top: he'd come out of the open
+        // gap beside them. So he goes by her top's other end, however far.
+        const kept = Letters.laid(sat({ count: 4, corner, side: 1 }));
+        const cornered = closed => drawn(Posts.shows(Mail.bare(), want(1, false, { enters: -1 }),
+            { slowdown: 1, ends: 140, back: 3000, closed }))[0].stands.puppy;
+        expect("he never comes from behind the corner's line, which is no end of her top",
+            [under.closed, kept.closed, Letters.laid(sat({ count: 4 })).closed,
+                cornered(kept.closed).x < -3000, cornered(under.closed).x > 138],
+            [{ ends: false, back: true }, { ends: true, back: false },
+                { ends: false, back: false }, true, true]);
         expect("on a window under the gap the corner takes no room from it",
             Letters.laid(Object.assign({}, near, { seat: { x: 838, y: 300 } })).side, 1);
-        expect("she keeps off the corner and her row as she plays",
+        expect("she keeps off the corner and her ledge, the bag and the puppy's seat too",
             [Letters.kept(near.seat, 1000, corner, Letters.laid(near).spans),
-                Letters.kept({ x: 388, y: 300 }, 1000, corner, null)],
-            [[{ from: 906, to: 1000 }, { from: 758, to: 835 }], []]);
-        // A top 100 pixels past her middle: four letters fit closed up,
-        // and with the puppy among them only three.
-        const short = { left: 0, top: 34, width: 500 };
-        const held = Letters.laid(sat({ count: 4, duty: true, column: short, side: 1 }));
-        const free = Letters.laid(sat({ count: 4, duty: true, column: short }));
-        expect("with some of it up the row keeps its side, as many as lie whole there",
-            [held.side, held.fit, free.side, free.fit], [1, 3, -1, 4]);
-        expect("the puppy coming, every letter goes down first, so the row takes either side",
-            [Letters.wants(lying(2, false), true, true, { held, free }),
-                Letters.wants(lying(3, true), true, true, { held, free }),
-                Letters.wants(Letters.bare(), true, false, { held, free }),
-                Letters.wants(lying(3, true), false, true, { held, free })],
-            [{ laid: true, count: 4, duty: true, side: -1 },
-                { laid: true, count: 3, duty: true, side: 1 },
-                { laid: true, count: 4, duty: false, side: -1 },
-                { laid: false, count: 0, duty: true, side: 1 }]);
-        const over = Letters.shows(lying(2, false),
-            { laid: true, count: 4, duty: true, side: -1 }, pace);
-        const sided = name => Array.from(new Set(frames(over)
-            .filter(frame => frame.beat === name).map(frame => frame.side)));
-        expect("it changes sides only while all of it is down behind the edge",
-            [sided("clears"), sided("comes"), over.done.side], [[1], [-1], -1]);
+                Letters.kept({ x: 388, y: 300 }, 1000, corner, null),
+                Letters.laid(sat({ count: 0 })).spans],
+            [[{ from: 906, to: 1000 }, { from: 760, to: 835 }], [], null]);
+        const rows = { held: Letters.laid(sat({ count: 4, side: -1 })),
+            free: Letters.laid(sat({ count: 4 })) };
+        expect("with something on it the ledge keeps its side, as many as lie whole there",
+            [rows.held.side, rows.held.fit, rows.free.side, rows.free.fit], [-1, 4, 1, 4]);
+        const here = { here: true, waited: true, stands: true, left: null, came: -1 };
+        const away = more => Object.assign({ here: false, waited: true, stands: true, left: null,
+            came: -1 }, more);
+        expect("what's wanted: laid afresh on either side, kept on its side with something up",
+            [Letters.wants(false, here, rows), Letters.wants(true, here, rows),
+                Letters.wants(true, away({}), rows), Letters.wants(true, away({ left: 1 }), rows),
+                Letters.wants(true, away({ stands: false }), rows)],
+            [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1 },
+                { laid: true, count: 4, waited: true, side: -1, gone: false, leaves: null,
+                    enters: -1 },
+                { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: null,
+                    enters: -1 },
+                { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: 1,
+                    enters: -1 },
+                { laid: false, count: 0, waited: false, side: -1, gone: true, leaves: null,
+                    enters: -1 }]);
         expect("and what lies on either is on what she keeps off",
             [Letters.covers([{ from: 415, to: 473 }], 440, 24),
                 Letters.covers([{ from: 415, to: 473 }], 391, 24),
                 Letters.covers([], 440, 24)], [true, false, false]);
     }
 
-    // The puppy on duty: sitting a step back from the letter nearest her,
-    // that letter whole, and the rest of the row whole past it. Nothing of
-    // it touches a letter (Joel, 2026-12-14, of its forepaws on one: "it
-    // looks weird").
+    // He brings them (Joel, 2026-12-14: "I want to make sure that things
+    // don't ever just pop into view, I want them to be brought in").
+    function comes(expect) {
+        const one = plan(Mail.bare(), 1, false);
+        const all = drawn(one);
+        const during = name => all.filter(on => on.beat === name);
+        expect("in with his bag, the bag set down, the letter out, carried, set, nudged; he sits",
+            beats(one), ["comes", "unloads", "takes", "carries", "lowers", "sets", "backs",
+                "crouches", "nudges", "sits", "wags"]);
+        const first = all[0].stands;
+        expect("nothing appears: he comes along her top from behind its end, facing her",
+            [pace.ends - first.puppy.x <= 2, first.puppy.faces,
+                Mail.DRAWN.posts.includes(first.puppy.pose), during("comes").every(on => on.stands
+                    .lie.length === 0 && on.stands.bag === null && on.stands.held === null)],
+            [true, -1, true, true]);
+        expect("his trot stops over two shorter steps, and the bag is set down where it stays",
+            [during("comes").slice(-3).map(on => on.stands.puppy.x),
+                during("unloads").map(on => on.stands.bag), one.done.bag],
+            [[56, 55, 54], [null, null, 46], 46]);
+        const taken = during("takes").map(on => on.stands.held);
+        expect("the letter comes out of the bag in his jaws, seen nowhere before",
+            [taken.map(held => held !== null), taken[3], posed(during("takes"))],
+            [[false, false, false, true, true], { x: 41, y: -3, over: false },
+                Mail.DRAWN.bagNoses.concat(["puppyCarryingA", "puppyCarryingB"])]);
+        const set = during("sets")[0].stands;
+        expect("an empty ledge's letter is carried to her side and seated with three short nudges",
+            [during("lowers").map(on => [on.stands.held.x, on.stands.held.y]), set.lie,
+                during("nudges").map(on => on.stands.lie[0])],
+            [[[20, -2], [20, 0]], [20], [20, 18, 18, 16, 16, 14]]);
+        expect("he backs eight pixels off it, and crouches through each drawing between",
+            [during("backs").slice(-1)[0].stands.puppy.x - set.puppy.x, posed(during("crouches"))],
+            [8, ["puppyStanding", "puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"]]);
+        const sits = posed(during("sits"));
+        expect("to his seat he turns about through his sit, trots forwards and sits square on",
+            [sits.slice(0, 7), sits.slice(7, -3).every(pose => pose.endsWith(">")
+                && Mail.DRAWN.trots.includes(pose.slice(0, -1))), sits.slice(-3)],
+            [["puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA", "puppyStanding",
+                "puppySettling", "puppyWaiting", "puppySettling>"], true,
+                ["puppyStanding>", "puppySettling>", "puppyWaiting"]]);
+        expect("and there he sits, his bag beside him, for as long as a letter lies",
+            one.done, { side: 1, lie: [14], shut: null,
+                puppy: { pose: "puppyWaiting", x: 66, faces: -1, set: "sat" },
+                held: null, bag: 46, offers: false, seen: 0 });
+        const several = [2, 3, 4].map(count => plan(Mail.bare(), count, false));
+        expect("of several he lays all but the last out of the bag in one go",
+            [beats(several[0]), several.map(showing =>
+                drawn(showing).filter(on => on.beat === "sets").length),
+                several.map(showing => showing.done.lie)],
+            [["comes", "unloads", "unpacks", "takes", "carries", "lowers", "sets", "backs",
+                "crouches", "nudges", "sits", "wags"], [1, 1, 1],
+                [[14, 19], [14, 19, 24], [14, 19, 24, 29]]]);
+        const under = several.map(showing => drawn(showing).filter(on => on.beat === "nudges")
+            .map(on => on.stands.lie[on.stands.lie.length - 1]).filter((out, at) => at % 2 === 1));
+        expect("the last is set down clear of the bag's mouth and nudged under the pile's edge",
+            [under, several.map(showing => drawn(showing).find(on => on.beat === "sets").stands.lie
+                .slice(-1)[0] + Letters.INK.right < Letters.LIP)],
+            [[[29, 27, 25, 23, 21, 19], [28, 26, 24], [29]], [true, true, true]]);
+        expect("once he's in, no laying takes over seven seconds to the puppy sat",
+            [one].concat(several).map(showing => seated(showing) - showing.steps[0].ms < 7000),
+            [true, true, true, true]);
+        expect("every drawing he's shown in is one the theme has",
+            [].concat(...Object.values(Mail.DRAWN)).filter(pose => pose !== ""
+                && Drawings.poses[pose] === undefined), []);
+    }
+
+    // The bar every drawing keeps (Joel, 2026-12-14: "we also need to make
+    // sure animation speeds feel right, transitions between frames are
+    // smooth. we need to this to feel insanely polished and joyous"), over
+    // a round that has every gesture in it.
+    function bar(expect) {
+        const away = want(0, false, { laid: false, leaves: -1 });
+        const round = [want(2, false), want(3, false), want(3, true), away, want(3, true),
+            want(2, false), want(1, false), want(4, false), want(4, true), want(2, true),
+            want(3, true), away, want(4, false, { enters: -1 }), want(1, true), want(1, false),
+            want(0, false)];
+        const square = [Mail.DRAWN.fronts, Mail.DRAWN.offers];
+        const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.bagNoses[2]];
+        const broken = [];
+        let furthest = 0;
+        let backed = 0;
+        let from = Mail.bare();
+        for (const wanted of round) {
+            const showing = Posts.shows(from, wanted, pace);
+            let was = from;
+            for (const on of drawn(showing)) {
+                const now = on.stands;
+                const told = `${on.beat}, ${now.puppy?.pose}`;
+                if (Math.abs(on.ms / Trots.TICK - Math.round(on.ms / Trots.TICK)) > 1e-6)
+                    broken.push(`${told}: held a part of a frame`);
+                const stepped = was.puppy && now.puppy ? now.puppy.x - was.puppy.x : 0;
+                // Far off on his way he goes at her chase's pace (follows()).
+                const far = was.puppy
+                    && Math.abs(was.puppy.x - Mail.NOSES) >= Trots.FAR - Mail.TURNS;
+                if (Math.abs(stepped) > (far ? 4 : 2))
+                    broken.push(`${told}: the puppy moves ${stepped}`);
+                const backs = was.puppy?.faces === now.puppy?.faces
+                    && stepped * now.puppy.faces < 0;
+                backed = backs ? backed + Math.abs(stepped) : stepped === 0 ? backed : 0;
+                furthest = Math.max(furthest, backed);
+                const turned = square.includes(was.puppy?.pose) || square.includes(now.puppy?.pose);
+                if (was.held && now.held && !turned && (Math.abs(now.held.x - was.held.x) > 2
+                    || Math.abs(now.held.y - was.held.y) > 2))
+                    broken.push(`${told}: the letter in his jaws jumps`);
+                if (was.lie.length === now.lie.length) {
+                    const slid = now.lie.map((out, at) => Math.abs(out - was.lie[at]));
+                    if (slid.some(by => by > 2))
+                        broken.push(`${told}: a letter slides ${slid}`);
+                    // But out of the bag as he holds one out (waits()).
+                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose) && !now.offers)
+                        broken.push(`${told}: a letter moves with no nose on it or on the flap`);
+                }
+                // From the pile to his jaws or back, it's where it was.
+                const laid = now.lie.length - was.lie.length;
+                const jaws = laid === 1 && !now.held ? was.held
+                    : laid === -1 && !was.held ? now.held : null;
+                const lain = (laid === 1 ? now : was).lie.slice(-1)[0];
+                if (jaws && !jaws.over && (Math.abs(lain - jaws.x) > 2 || Math.abs(jaws.y) > 2))
+                    broken.push(`${told}: the letter jumps as it changes hands`);
+                was = now;
+            }
+            from = showing.done;
+        }
+        expect("every drawing holds whole frames, nothing by the pile moves over two pixels a "
+            + "drawing, nor on his way within 240 of it over two a frame, "
+            + "and a letter moves only in his jaws, by his nose, or as it holds the flap",
+            broken, []);
+        expect("he never backs more than eight pixels: any further he turns for",
+            [furthest, Mail.BACKS], [8, 8]);
+        const leaving = drawn(Posts.shows(plan(Mail.bare(), 1, false).done, want(0, false), pace))
+            .filter(on => on.beat === "goes");
+        expect("turned from her, his trot starts over two shorter steps, as it stops",
+            leaving.slice(0, 3).map(on => on.stands.puppy.x), [51, 52, 54]);
+        expect("the theme's slowdown stretches every drawing's hold",
+            Posts.shows(Mail.bare(), want(2, false), { slowdown: 2, ends: 140 }).ends,
+            2 * plan(Mail.bare(), 2, false).ends);
+        const whole = plan(Mail.bare(), 2, false);
+        const caught = Posts.frame(whole, 500);
+        expect("a showing is read a frame at a time, on his way in as beside the pile",
+            [caught.beat, caught.done, caught.puppy.faces, caught.puppy.x < 140, caught.lie],
+            ["comes", false, -1, true, []]);
+        expect("and it ends: read at its end it's done, and stands as it was planned to",
+            [Posts.frame(whole, whole.ends - 1).done, Posts.frame(whole, whole.ends)],
+            [false, Object.assign(Mail.copied(whole.done), { beat: "", done: true })]);
+    }
+
+    // Somebody waits on his answer: he sits up holding that letter out,
+    // rather than staring (Joel, 2026-12-15: "he just starees at me").
     function waits(expect) {
-        const row = Letters.laid(sat({ count: 4, duty: true, past: true }));
-        expect("its drawing begins 20 pixels past the first letter's, facing her",
-            [row.puppy.x - row.letters[0], row.puppy.facing], [20, -1]);
-        // The first and the last column a pose is inked in, in its square.
-        const across = pose => {
-            const cols = Drawings.poses[pose].map(inked).filter(found => found.length > 0);
-            return [Math.min(...cols.map(found => found[0])),
-                Math.max(...cols.map(found => found[found.length - 1]))];
-        };
-        const ends = row.letters[0] + Letters.INK.right;
-        expect("sitting, it's a pixel of air past that letter, which lies whole",
-            row.puppy.x + across("puppyWaiting")[0] - ends, 2);
-        expect("the other letters lie whole past it, two pixels clear of its tail",
-            [row.letters, row.letters[1] + Letters.INK.left
-                - (row.puppy.x + across("puppyWaiting")[1])], [[414, 456, 475, 494], 3]);
-        // On all fours its nose is the first column drawn of it, four
-        // clear before it in its square, and the letter's ink ends at
-        // its 25th.
-        expect("bowing, it stands where it sits, its nose at the letter's edge, the letter whole",
-            [across("puppyBowing")[0], row.puppy.x + across("puppyBowing")[0] - ends], [4, 0]);
-        const left = Letters.laid(sat({ count: 2, duty: true, past: true,
-            column: { left: 0, top: 34, width: 440 } }));
-        expect("on her left it's turned to face her, as far past the first letter",
-            [left.side, left.puppy.facing, left.letters[0] - left.puppy.x, left.letters],
-            [-1, 1, 20, [354, 312]]);
-        expect("the puppy takes its room: a row that fits without it may not with it",
-            [Letters.laid(sat({ count: 4, column: { left: 0, top: 34, width: 500 } })).side,
-                Letters.laid(sat({ count: 4, duty: true,
-                    column: { left: 0, top: 34, width: 500 } })).side], [1, -1]);
-    }
-
-    // A letter comes up from behind the windows' edge and goes back down.
-    function rises(expect) {
-        const row = Letters.laid(sat({ count: 3 }));
-        const coming = Letters.shows(Letters.bare(), { laid: true, count: 3, duty: false }, pace);
-        const all = frames(coming);
-        expect("letters come up together where they lie, in the time the corner's things take",
-            [coming.stages.map(stage => stage.name), coming.ends, all[0].up, coming.done.up],
-            [["lies"], 150, [0, 0, 0, 0], [1, 1, 1, 0]]);
-        // Its ink's top row is as far under her drawing's top as it sinks
-        // short of the edge.
-        const top = Drawings.things.letter.findIndex(line => inked(line).length > 0);
-        // The puppy's, in the drawing of it that stands tallest.
-        const tallest = Math.min(...[Letters.CARRYING, Letters.BOWING, Letters.WAITING]
-            .map(pose => Drawings.poses[pose].findIndex(line => inked(line).length > 0)));
-        expect("a letter comes up from behind the windows' edge, never appearing in open space",
-            [row.y + top * 1 + row.sinks.letter >= row.edge,
-                row.y + tallest * 1 + row.sinks.puppy >= row.edge,
-                all.every((frame, t) => t === 0 || frame.up[0] >= all[t - 1].up[0])],
-            [true, true, true]);
-        expect("nothing blinks: once up a letter lies till it's taken away",
-            [Letters.shows(coming.done, { laid: true, count: 3, duty: false }, pace).stages,
-                Letters.frame(coming, 1e6).up], [[], [1, 1, 1, 0]]);
-        const more = Letters.shows(coming.done, { laid: true, count: 4, duty: false }, pace);
-        expect("one more for him, and only it comes up",
-            [Letters.frame(more, 75).up.map(up => up === 1), more.done.up],
-            [[true, true, true, false], [1, 1, 1, 1]]);
-        const fewer = Letters.shows(coming.done, { laid: true, count: 1, duty: false }, pace);
-        const going = frames(fewer);
-        expect("one answered, the last goes back down behind the edge, and the rest lie still",
-            [fewer.ends, going.every(frame => frame.up[0] === 1),
-                going.every((frame, t) => t === 0 || frame.up[2] <= going[t - 1].up[2]),
-                fewer.done.up], [100, true, true, [1, 0, 0, 0]]);
-        expect("it goes down where it lay: each place holds though the count has dropped",
-            [Letters.laid(sat({ count: 1 })).letters, Letters.laid(sat({ count: 1 })).places],
-            [[414], [414, 433, 452, 471]]);
-    }
-
-    // The puppy comes for an ask that's waiting on him, stays until he
-    // answers or sends it off, and never walks in or out.
-    function duty(expect) {
-        const coming = Letters.shows(lying(2, false), { laid: true, count: 3, duty: true }, pace);
-        const all = frames(coming);
-        const during = name => all.filter(frame => frame.beat === name);
-        expect("the letters lying go down, and it comes up carrying one, sets it down and waits",
-            [coming.stages.map(stage => stage.name), coming.ends],
-            [["clears", "comes", "carries", "sets", "waits"], 1070]);
-        expect("it comes up from behind the edge with a letter in its mouth, no other lying",
-            [Array.from(new Set(during("comes").concat(during("carries"))
-                .map(frame => frame.puppy.pose))), during("comes")[0].puppy.up,
-                during("carries").every(frame => frame.puppy.up === 1),
-                during("comes").concat(during("carries")).every(frame =>
-                    frame.up.every(up => up === 0))],
-            [["puppyCarrying"], 0, true, true]);
-        expect("it bows to set the letter down nearest her, whole at once",
-            [Array.from(new Set(during("sets").map(frame => frame.puppy.pose))),
-                during("sets").every(frame => JSON.stringify(frame.up) === "[1,0,0,0]")],
-            [["puppyBowing"], true]);
-        expect("and sits beside it as the rest come up past it",
-            [Array.from(new Set(during("waits").map(frame => frame.puppy.pose))),
-                during("waits").every(frame => frame.past && frame.up[0] === 1),
-                coming.done], [["puppyWaiting"], true,
-                { up: [1, 1, 1, 0], past: true, puppy: { pose: "puppyWaiting", up: 1 },
-                    met: true, side: 1 }]);
-        expect("its coming under a second and a half, and it never walks in or out",
-            [coming.ends < 1500, Letters.laid(sat({ count: 3, duty: true })).puppy,
-                Letters.laid(sat({ count: 1, duty: true, past: true })).puppy],
-            [true, { x: 434, facing: -1 }, { x: 434, facing: -1 }]);
-        expect("it stays until he answers or sends it off: nothing more comes of waiting",
-            [Letters.shows(coming.done, { laid: true, count: 3, duty: true }, pace).stages,
-                Letters.frame(coming, 1e9).puppy], [[], { pose: "puppyWaiting", up: 1 }]);
-        const one = Letters.shows(Letters.bare(), { laid: true, count: 1, duty: true }, pace);
-        expect("with one letter and none lying, it only comes, carries, sets it down and waits",
-            [one.stages.map(stage => stage.name), one.done.up, one.done.puppy.pose],
-            [["comes", "carries", "sets"], [1, 0, 0, 0], "puppyWaiting"]);
-        const leaving = Letters.shows(coming.done, { laid: true, count: 2, duty: false }, pace);
-        const left = frames(leaving);
-        const then = name => left.filter(frame => frame.beat === name);
-        expect("answered or sent off, it bows and goes back down behind the edge",
-            [leaving.stages.map(stage => stage.name),
-                Array.from(new Set(then("bows").concat(then("goes"))
-                    .map(frame => frame.puppy.pose))),
-                then("bows").every(frame => frame.puppy.up === 1),
-                then("goes")[then("goes").length - 1].puppy.up < 0.01],
-            [["clears", "bows", "goes", "lies"], ["puppyBowing"], true, true]);
-        expect("the letters past it go down before it and come up closed to the first",
-            [then("goes").every(frame => frame.past && frame.up[0] === 1),
-                then("lies").every(frame => !frame.past && frame.puppy === null
-                    && frame.up[0] === 1), leaving.done],
-            [true, true, { up: [1, 1, 0, 0], past: false, puppy: null, met: false, side: 1 }]);
-        expect("as it bows none lies past it, where its hind legs stand",
-            [then("clears").every(frame => frame.puppy.pose === "puppyWaiting"),
-                then("bows").every(frame => JSON.stringify(frame.up) === "[1,0,0,0]")],
-            [true, true]);
-        const last = Letters.shows(lying(1, true), { laid: true, count: 0, duty: false }, pace);
-        expect("his last answered, its letter goes down with it",
-            [last.stages.map(stage => stage.name), last.done],
-            [["bows", "goes"], Letters.bare()]);
-        expect("its place holds with no letter left for him, so it bows where it stood",
-            Letters.laid(sat({ count: 0, past: true })).puppy, { x: 434, facing: -1 });
-        const caught = Letters.frame(coming, 150);
-        const again = Letters.shows(caught, { laid: true, count: 4, duty: true }, pace);
-        expect("one more for him as it comes, and it comes on as it was, bringing its letter once",
-            [caught.beat, again.stages.map(stage => stage.name), again.done.up],
-            ["comes", ["comes", "carries", "sets", "waits"], [1, 1, 1, 1]]);
-        expect("the theme's slowdown stretches its stand and its bows",
-            Letters.shows(Letters.bare(), { laid: true, count: 1, duty: true },
-                { rises: 300, sinks: 200, slowdown: 2 }).ends, 2 * one.ends);
-        const told = Letters.said(Object.assign({ beat: "" }, coming.done),
-            Letters.laid(sat({ count: 3, duty: true, past: true })), 3);
-        expect("her report says how many letters lie, where, and the puppy's pose",
-            told, { asked: 3, letters: 3, drawn: 3, side: 1, at: [414, 456, 475],
-                puppy: { pose: "puppyWaiting", x: 434, up: 1 }, beat: "" });
+        const sat3 = plan(Mail.bare(), 3, false).done;
+        const waiting = plan(sat3, 3, true);
+        expect("he fetches the pile's outermost letter, takes it up, and sits up holding it out",
+            [beats(waiting), waiting.done.lie, waiting.done.held, waiting.done.offers,
+                waiting.done.puppy],
+            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 55, y: -2, over: false }, true,
+                { pose: Mail.DRAWN.offers, x: 66, faces: -1, set: "offering" }]);
+        const carried = posed(drawn(waiting).filter(on => on.beat === "sits"));
+        expect("with it in his jaws he turns through the drawing that holds it square on",
+            [carried[0], carried.slice(1, -1).every(pose => pose.endsWith(">")
+                && Mail.DRAWN.carries.includes(pose.slice(0, -1))), carried[carried.length - 1]],
+            [Mail.DRAWN.fronts, true, `${Mail.DRAWN.fronts}>`]);
+        const row = Letters.laid(sat({ count: 3, side: 1 }));
+        expect("her report says the letters his to see, where they lie, and that he's offered one",
+            [Letters.said(Object.assign({ beat: "" }, waiting.done), row, 3),
+                Letters.said(Object.assign({ beat: "sits" }, sat3), row, 3)],
+            [{ asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619],
+                puppy: { pose: Mail.DRAWN.offers, x: 666, up: 1, offers: true }, beat: "" },
+                { asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619, 624],
+                    puppy: { pose: "puppyWaiting", x: 666, up: 1, offers: false }, beat: "sits" }]);
         expect("and nothing where she's nowhere",
-            Letters.said(Object.assign({ beat: "" }, Letters.bare()), null, 2),
+            Letters.said(Mail.bare(), null, 2),
             { asked: 2, letters: 0, drawn: 0, side: 0, at: [], puppy: null, beat: "" });
+        expect("it stays as it is while nothing changes: he's sat as he should be",
+            [plan(waiting.done, 3, true).steps, plan(sat3, 3, false).steps], [[], []]);
+        const straight = plan(Mail.bare(), 3, true);
+        expect("coming to somebody waiting, he lays two out and holds the last, with no ceremony",
+            [beats(straight), straight.done.lie, straight.done.offers],
+            [["comes", "unloads", "unpacks", "takes", "sits", "offers"], [14, 19], true]);
+        const joined = plan(waiting.done, 4, true);
+        const slipping = drawn(joined);
+        expect("one more as he holds one out: he keeps holding it, and it slides out to the pile",
+            [beats(joined), slipping.every(on => on.stands.offers && on.stands.held.x === 55
+                && on.stands.puppy.set === "offering"), slipping[0].stands.lie,
+                slipping.slice(0, -1).every(on => on.stands.shut === Letters.LIP), joined.done.lie,
+                joined.done.shut, joined.steps[joined.steps.length - 1].rest,
+                plan(plan(waiting.done, 2, true).done, 3, true).done.lie],
+            [["slips"], true, [14, 19, 48], true, [14, 19, 24], null, true, [19, 24]]);
+        // At ease he's never still for long, and never busy (ruling 3).
+        const idle = (from, roll) => posed(drawn(Posts.idles(from, roll, pace)));
+        expect("sat, he wags or pricks his ears now and then; holding a letter out, he wags",
+            [idle(sat3, 0.2), idle(sat3, 0.8), idle(waiting.done, 0.8),
+                Posts.idles(Mail.bare(), 0.2, pace)],
+            [["puppyWaitingWag", "puppyWaiting", "puppyWaitingWag", "puppyWaiting"],
+                ["puppyWaitingPerked", "puppyWaiting"],
+                [Mail.DRAWN.offersWag, Mail.DRAWN.offers, Mail.DRAWN.offersWag, Mail.DRAWN.offers],
+                null]);
+        expect("his rests between are four to eight seconds, at the theme's pace",
+            [Posts.rests(0, 1), Posts.rests(0.5, 1), Posts.rests(0.5, 2)], [4000, 6000, 12000]);
     }
 
-    // They lie where she sits: down as she leaves her seat, up beside her
-    // new one once she has sat.
+    // She leaves her seat and he follows with the mail (Joel, 2026-12-15:
+    // "follow after the kitty when I move windows").
+    function follows(expect) {
+        const held = plan(Mail.bare(), 3, true).done;
+        const away = more => want(0, false, Object.assign({ laid: false }, more));
+        const leaves = Posts.shows(held, away({}), pace);
+        const all = drawn(leaves);
+        const packing = all.filter(on => on.beat === "packs" && on.stands.shut !== null);
+        const laden = { pose: Mail.DRAWN.posts[Trots.STOOD], x: 54, faces: -1, set: "laden" };
+        expect("the letter he held goes back in the bag, the pile after it, and he takes it up",
+            [beats(leaves), leaves.steps[leaves.steps.length - 1].rest, leaves.done],
+            [["tucks", "packs", "loads"], true,
+                Object.assign(Mail.bare(), { side: 1, puppy: laden, seen: 3 })]);
+        expect("he's seen to pack: his nose holds the flap up from the first slide to the last",
+            [posed(packing.slice(0, 1)), Array.from(new Set(posed(packing.slice(1)))),
+                packing.every(on => on.stands.shut === Letters.LIP),
+                all[all.indexOf(packing[packing.length - 1]) + 1].stands.shut],
+            [[Mail.DRAWN.bagNoses[1]], [Mail.DRAWN.bagNoses[2]], true, null]);
+        const slid = packing.slice(1).map(on => on.stands.lie);
+        expect("the outermost goes in first, and the one after it only once that meets the lip",
+            [slid.slice(0, 5), slid[slid.length - 1]],
+            [[[14, 21], [14, 23], [14, 25], [14, 27], [14, 29]], []]);
+        const met = slid.findIndex(lie => lie[0] > 14);
+        expect("each is gone once it's wholly under the lip",
+            [slid[met - 1][1] >= Letters.LIP - Letters.INK.right - 1,
+                slid.every(lie => lie.every(out => out + Letters.INK.left < Letters.LIP))],
+            [true, true]);
+        // He stands with his bag on until she's off his top, and goes by
+        // the end on the side she left by: her right is the pile's side.
+        const going = by => {
+            const goes = Posts.shows(leaves.done, away({ leaves: by }), pace);
+            const last = drawn(goes).slice(-1)[0].stands.puppy;
+            return [beats(goes), last.faces, last.x, goes.done];
+        };
+        const packed = Object.assign(Mail.bare(), { seen: 3 });
+        expect("she left by the pile's side: he turns from her and trots out past that end",
+            going(1), [["turns", "goes"], 1, 140, packed]);
+        expect("she left by her other side: he trots after her, out past the end on that side",
+            going(-1), [["goes"], -1, -332, packed]);
+        expect("not knowing which, or with that end over five seconds off, by the pile's end",
+            [going(0)[0], beats(Posts.shows(leaves.done, away({ leaves: -1 }),
+                { slowdown: 1, ends: 140, back: 2000 }))], [["turns", "goes"], ["turns", "goes"]]);
+        const arriving = by => {
+            const comes = Posts.shows(packed, want(3, false, { enters: by }), pace);
+            const first = drawn(comes)[0].stands.puppy;
+            return [beats(comes), first.faces, first.x, comes.done.lie,
+                comes.done.seen, comes.done.puppy.faces];
+        };
+        // His first drawing is a step in from behind the end: the pile's,
+        // 140 out, or her other side's, his square whole past 300.
+        expect("where she sits next he comes by the end she came from and lays out what he's seen",
+            [arriving(1), arriving(-1)],
+            [[["comes", "unloads", "unpacks", "sits", "wags"], -1, 139, [14, 19, 24], 0, -1],
+                [["comes", "turns", "unloads", "unpacks", "sits", "wags"], 1, -330, [14, 19, 24],
+                    0, -1]]);
+        const out = drawn(Posts.shows(packed, want(3, false), pace))
+            .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
+        expect("out of the bag as they went in, the one nearest her first",
+            [out[2], out[out.length - 1]], [[48], [14, 19, 24]]);
+        const more = Posts.shows(packed, want(4, false), pace);
+        expect("one more for him since, and only that one is brought with the whole ceremony",
+            [beats(more).includes("nudges"), more.done.lie], [true, [14, 19, 24, 29]]);
+        expect("with new mail and nothing packed, he comes by the pile's end whatever her way",
+            drawn(Posts.shows(Mail.bare(), want(1, false, { enters: -1 }), pace))[0].stands.puppy
+                .faces, -1);
+        expect("she sits down again where she was: he sets his bag down and lays it all out again",
+            [beats(plan(leaves.done, 3, true)), plan(leaves.done, 3, true).done.offers],
+            [["unloads", "unpacks", "takes", "sits", "offers"], true]);
+        const gone = [held, leaves.done].map(from =>
+            Posts.shows(from, away({ gone: true }), pace));
+        expect("the ground itself gone from under it, all of it is gone at once; he keeps count",
+            gone.map(showing => [showing.steps, showing.done]), [[[], packed], [[], packed]]);
+        // Her laptop's widest top, 1,280 of her pixels: the ledge lies on
+        // the side whose end is nearer, 640 off at the most.
+        const ways = [1, -1].map(by => [100, 240, 400, 640].map(ends => Posts.shows(packed,
+            want(1, false, { enters: by }), { slowdown: 1, ends, back: 1280 - ends }).steps[0].ms));
+        expect("no way in is over five seconds there, by the pile's end or the one she came by",
+            [ways.map(by => by.every(ms => ms <= 5000)), ways[1][0] > ways[0][0]],
+            [[true, true], true]);
+        // His monitor's widest top, 3,840 of her finer pixels: its nearer end
+        // 1,920 off at the most.
+        const far = Trots.way(1920, 54, { gait: Mail.DRAWN.posts, stops: true, slowdown: 1 });
+        const sizes = far.map((step, at) => (at === 0 ? 1920 : far[at - 1].x) - step.x);
+        const within = off => Math.max(...sizes.filter((size, at) => far[at].x - 54 < off));
+        expect("far off he goes at her chase's pace, further off he bolts: no way there over six",
+            [Math.max(...sizes), within(480), within(240), Trots.lasts(far) <= 6000,
+                far.every(step => Mail.DRAWN.posts.includes(step.pose))], [10, 4, 2, true, true]);
+        // A drawing's frames, counted as the paces change under it.
+        const each = far.reduce((runs, step, at) => {
+            const frames = Math.round(step.ms / Trots.TICK);
+            return at > 0 && far[at - 1].pose === step.pose
+                ? runs.slice(0, -1).concat([runs[runs.length - 1] + frames])
+                : runs.concat([frames]);
+        }, []).slice(1);
+        expect("his trot keeps its beat where two paces meet: three frames a drawing, then four",
+            [Math.min(...each), Math.max(...each), each.indexOf(4) === each.lastIndexOf(3) + 1],
+            [3, 4, true]);
+        // She leaves as he's still about a letter: he stops at his next
+        // rest, never mid-gesture.
+        const coming = plan(Mail.bare(), 4, false);
+        const cut = Posts.cut(coming, 3000);
+        expect("a showing is cut short only where he rests, and planned on from there",
+            [cut.steps.length < coming.steps.length, cut.steps[cut.steps.length - 1].rest,
+                cut.steps.slice(0, -1).every(step => !step.rest || step.ms === 0),
+                beats(Posts.shows(cut.done, away({}), pace))[0],
+                Posts.cut(coming, coming.ends).steps.length],
+            [true, true, true, "packs", coming.steps.length]);
+        // She's off his top before his bag is on, the usual way of it.
+        expect("cut as he packs or as he lays out again, he keeps count of what he's seen laid",
+            [Posts.cut(leaves, 100).done.seen,
+                Posts.cut(Posts.shows(packed, want(3, false), pace), 100).done.seen], [3, 0]);
+    }
+
+    // A letter read or answered is gone at once and the pile closes up
+    // (ruling 5); with none left he takes his bag and goes.
+    function answers(expect) {
+        const held = plan(Mail.bare(), 3, true).done;
+        const answered = plan(held, 2, false);
+        expect("answered, the letter he held out goes back in his bag, and he sits at ease",
+            [beats(answered), answered.done.lie, answered.done.held, answered.done.puppy.set],
+            [["tucks", "sits", "wags"], [14, 19], null, "sat"]);
+        const read = plan(answered.done, 1, false);
+        const closing = drawn(read);
+        expect("one read from the pile is gone at once, and one gesture closes it to her side",
+            [closing[0].stands.lie, Array.from(new Set(closing.filter(on => on.beat === "nudges")
+                .map(on => on.stands.lie[0]))), read.done.lie], [[19], [19, 17, 15, 14], [14]]);
+        const kept = plan(plan(Mail.bare(), 4, true).done, 2, true);
+        expect("with a letter in his jaws the pile waits to close until they're free",
+            [kept.steps, kept.done.lie, kept.done.offers,
+                plan(kept.done, 1, false).done.lie], [[], [24], true, [14]]);
+        const last = plan(read.done, 0, false);
+        expect("his last dealt with, the letter is gone and he takes his bag and trots out",
+            [beats(last), drawn(last)[0].stands.lie, last.done],
+            [["loads", "turns", "goes"], [], Mail.bare()]);
+        const lastHeld = plan(plan(Mail.bare(), 1, true).done, 0, false);
+        expect("and the one in his jaws goes back in the bag first",
+            [beats(lastHeld), lastHeld.done], [["tucks", "loads", "turns", "goes"], Mail.bare()]);
+    }
+
+    // The ledge lies where she sits, and goes as she leaves her seat.
     function seats(expect) {
         const home = { x: 388, y: 0 };
         const doing = more => Object.assign({ home, place: home, sitting: true, departing: false,
             moving: false, held: false, landed: false, riding: false }, more ?? {});
-        expect("the row is laid beside her once she sits at her seat",
+        expect("the ledge is laid beside her once she sits at her seat",
             [Letters.holds(null, doing()), Letters.holds(null, doing({ sitting: false })),
                 Letters.holds(null, doing({ place: { x: 300, y: 0 } }))], [home, null, null]);
-        expect("with no edge to stand on they're gone with her",
-            [Letters.holds(home, doing({ home: null })), Letters.holds(home, doing({ place: null }))],
+        expect("with no edge to stand on it's gone with her",
+            [Letters.holds(home, doing({ home: null })),
+                Letters.holds(home, doing({ place: null }))],
             [null, null]);
         // Her workspace empty, she sits on the floor of a screen 800 high,
         // where something for him is for him still (Joel, 2026-12-14: "i need
@@ -318,69 +591,84 @@ QtObject {
         const floor = { x: 484, y: 768 };
         const empty = more => Object.assign({ emptied: true, still: true, height: 800, tall: 32 },
             more ?? {});
-        expect("on the screen's floor, with no window open, they lie beside her there",
+        expect("on the screen's floor, with no window open, it lies beside her there",
             [Letters.floor(floor, empty()), Letters.floor(floor, empty({ emptied: false })),
                 Letters.floor(floor, empty({ still: false })),
                 Letters.floor({ x: 484, y: 300 }, empty()), Letters.floor(null, empty())],
             [floor, null, null, null, null]);
         const low = Letters.laid(sat({ seat: floor, column: null, count: 2 }));
-        // Gone down, a letter's ink begins at the screen's bottom or under it.
-        const sunk = low.y + (32 - Letters.INK.tall) + low.sinks.letter;
-        expect("there they come up from below the screen's own edge, the whole floor theirs",
-            [low.letters, low.y, sunk >= 800, low.side], [[514, 533], 768, true, 1]);
+        expect("there the whole floor is its top, the puppy coming from the screen's own edge",
+            [low.y, low.side, low.ends, low.top], [768, 1, 500, { from: 0, to: 1000 }]);
         expect("walking to another window, moved, held, let go or carried by a scroll, it goes",
             ["departing", "moving", "held", "landed", "riding"].map(what =>
                 Letters.holds(home, doing({ [what]: true, sitting: false }))),
             [null, null, null, null, null]);
+        expect("he packs and trots off only where the top he's on stays put",
+            [Letters.grounded(doing({ departing: true })), Letters.grounded(doing({ held: true })),
+                Letters.grounded(doing({ moving: true })),
+                Letters.grounded(doing({ riding: true })), Letters.grounded(doing({ home: null })),
+                Letters.grounded(doing({ place: null }))],
+            [true, true, false, false, false, false]);
+        const walked = [388, 392, 392, 380].map(x => ({ place: { x, y: 0 } }));
+        const trail = walked.reduce((all, now) =>
+            all.concat([Letters.trails(all[all.length - 1], now)]), [{ x: 388, way: 0 }]);
+        expect("her way across the screen is read from where she's been, none as niri moves her",
+            [trail.map(at => at.way), Letters.trails({ x: 388, way: 1 }, doing({ moving: true })),
+                Letters.trails({ x: 388, way: 1 }, doing({ place: null })),
+                Letters.trails({ x: null, way: 0 }, walked[1])],
+            [[0, 0, 1, 1, -1], { x: 388, way: 0 }, { x: null, way: 0 }, { x: 392, way: 0 }]);
+        const top = Letters.laid(sat({ count: 2 }));
+        const walks = x => doing({ place: { x, y: 0 }, sitting: false, departing: true });
+        expect("he sets off only once she's off his top: past an end, off its line, sat elsewhere",
+            [Letters.off(top, walks(700), 32), Letters.off(top, walks(990), 32),
+                Letters.off(top, walks(-20), 32),
+                Letters.off(top, doing({ place: { x: 700, y: -9 }, sitting: false }), 32),
+                Letters.off(top, doing({ home: { x: 700, y: 0 }, place: { x: 700, y: 0 } }), 32),
+                Letters.off(top, doing({ place: null }), 32)],
+            [false, true, true, true, true, true]);
+        const went = (was, now, way) => Letters.went(was, top, now, { wide: 32, way });
+        const risen = doing({ place: { x: 700, y: -9 }, sitting: false });
+        const sitting = doing({ home: { x: 700, y: 0 }, place: { x: 700, y: 0 } });
+        expect("the end she left by is said once she's off his top and her way is known, and kept",
+            [went(null, walks(700), 1), went(null, walks(990), 1), went(null, risen, 0),
+                went(null, sitting, 0), went(-1, walks(990), 1)], [null, 1, null, 0, -1]);
         const moved = { x: 500, y: 0 };
         expect("her seat moved under her, it goes till she sits there",
             [Letters.holds(home, doing({ home: moved, sitting: false })),
                 Letters.holds(null, doing({ home: moved, place: moved }))], [null, moved]);
         const up = { laid: home, drawn: home, up: true };
-        const off = Letters.lays(up, doing({ departing: true, sitting: false }));
-        expect("she walks to another window: they go down where they lay",
-            off, { laid: null, drawn: home, here: false });
-        expect("still going down as she sits, they wait to be laid beside her",
+        expect("she walks to another window: it's drawn where it lay while he packs up",
+            Letters.lays(up, doing({ departing: true, sitting: false })),
+            { laid: null, drawn: home, here: false });
+        expect("drawn where she sat before, the ledge keeps the column it lay on, not her new one",
+            [Letters.bears(home, home, "hers", "kept"), Letters.bears(home, moved, "hers", "kept"),
+                Letters.bears(home, null, "hers", "kept")], ["hers", "kept", "kept"]);
+        expect("he's still packing as she sits, so it waits to be laid beside her",
             Letters.lays({ laid: null, drawn: home, up: true },
                 doing({ home: moved, place: moved })), { laid: moved, drawn: home, here: false });
-        expect("and come up beside her new seat once she has sat",
+        expect("and it's laid beside her new seat once he has gone from the old",
             Letters.lays({ laid: moved, drawn: home, up: false },
                 doing({ home: moved, place: moved })), { laid: moved, drawn: moved, here: true });
-        expect("her window dragged with her on it, they go with her at once",
+        expect("her window dragged with her on it, it goes with her at once",
             Letters.lays(up, doing({ home: moved, place: moved })),
             { laid: moved, drawn: moved, here: true });
-        const stood = lying(3, true);
-        const away = Letters.shows(stood, { laid: false, count: 0, duty: true }, pace);
-        expect("as she leaves, the row and the puppy go down at once, with no bow",
-            [away.stages.map(stage => stage.name), away.ends, away.done],
-            [["goes"], 100, { up: [0, 0, 0, 0], past: false, puppy: null, met: true, side: 0 }]);
-        const back = Letters.shows(away.done, { laid: true, count: 3, duty: true }, pace);
-        expect("coming up again beside her, the puppy sits already: it brings a letter once",
-            [back.stages.map(stage => stage.name), back.ends,
-                Array.from(new Set(frames(back).map(frame => frame.puppy.pose))), back.done],
-            [["returns"], 150, ["puppyWaiting"], stood]);
-        const answered = Letters.shows(stood, { laid: false, count: 0, duty: false }, pace);
-        expect("answered while she was away, no puppy comes up with them",
-            [answered.done.met, Letters.shows(answered.done,
-                { laid: true, count: 2, duty: false }, pace).done],
-            [false, { up: [1, 1, 0, 0], past: false, puppy: null, met: false, side: 1 }]);
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the
-    // animals playing"): the row keeps its place whatever she does from
+    // animals playing"): the ledge keeps its place whatever she does from
     // her seat, and there is one puppy.
     function plays(expect) {
         const home = { x: 388, y: 0 };
         const playing = { home, place: { x: 340, y: -2 }, sitting: false, departing: false,
             moving: false, held: false, landed: false, riding: false };
-        expect("her plays go on beside it: a hop, her yarn, a wander and back leave the row lying",
+        expect("her plays go on beside it: a hop, her yarn, a wander and back leave it lying",
             [Letters.holds(home, playing),
                 Letters.holds(home, Object.assign({}, playing, { sitting: true }))], [home, home]);
-        expect("so a puppy leaning on a letter keeps its place whatever she does",
+        expect("so the puppy sat by his bag keeps his place whatever she does",
             Letters.lays({ laid: home, drawn: home, up: true }, playing),
             { laid: home, drawn: home, here: true });
         // Every scene of a minute away, drawn over a spread of chances.
-        const drawn = onDuty => {
+        const visits = withMail => {
             const names = new Set();
             let state = 20261214;
             const draw = () => {
@@ -389,11 +677,11 @@ QtObject {
             };
             for (let i = 0; i < 4000; i++)
                 names.add(Plays.scene("idle", draw, "",
-                    { restsIn: Plays.restsLeft({}, 0, onDuty) }).name);
+                    { restsIn: Plays.restsLeft({}, 0, withMail) }).name);
             return names.has("puppy");
         };
-        expect("the puppy's visit at play waits while it's on duty, since there is one puppy",
-            [drawn(true), drawn(false), Plays.restsLeft({ puppy: 5000, yarn: 9000 }, 1000, true),
+        expect("the puppy's visit at play waits while he's by his mail, since there is one puppy",
+            [visits(true), visits(false), Plays.restsLeft({ puppy: 5000, yarn: 9000 }, 1000, true),
                 Plays.restsLeft({ yarn: 9000 }, 1000, false)],
             [false, true, { puppy: 4000, yarn: 8000 }, { yarn: 8000 }]);
     }

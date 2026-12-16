@@ -448,6 +448,10 @@
 # a case with no call on, and the network suite's four checks of where
 # agents' downloads land raise the call's flag around themselves: VM
 # tests' lines rose by 49, and what is held by as many, to 49700.
+# Agents' work is held to one processor on battery, which only the
+# kernel's stand-in battery and the account's own slices show: the
+# slices' test gains a case that takes the charger away and gives it
+# back: VM tests' lines rose by 31, and what is held by 24, to 49724.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -468,11 +472,11 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49700;
+    vm-test-lines = 49724;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    vm-test-lines = "2026-12-16";
   };
 }

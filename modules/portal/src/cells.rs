@@ -17,8 +17,10 @@ use terminal_kit::{Exit, Failure};
 
 use crate::called::called;
 
+mod addressed;
 mod standing;
 
+pub use addressed::addressed;
 pub use standing::Standing;
 
 /// One session's cell, as the node says it.
@@ -351,22 +353,11 @@ const NAMED: usize = 6;
 /// Not found, 66, where no cell answers; asked wrongly, 64, where
 /// several do, naming the first few.
 pub fn found(held: &Held, asked: &str) -> Result<Cell, Failure> {
-    let cells: Vec<Cell> = held
-        .records()
-        .filter_map(|(_, record)| cell(record))
-        .collect();
-    if let Some(cell) = cells
-        .iter()
-        .find(|cell| cell.address.eq_ignore_ascii_case(asked))
-    {
-        return Ok(cell.clone());
-    }
-    let mut own = cells.iter().filter(|cell| cell.was_present_as(asked));
-    if let (Some(cell), None) = (own.next(), own.next()) {
-        return Ok(cell.clone());
+    if let Some(cell) = addressed(held, asked) {
+        return Ok(cell);
     }
     let words: Vec<String> = asked.split_whitespace().map(str::to_lowercase).collect();
-    let mut matches = cells.into_iter().filter(|cell| {
+    let mut matches = sessions(held).into_iter().filter(|cell| {
         let name = cell.name.to_lowercase();
         !words.is_empty() && words.iter().all(|word| name.contains(word))
     });
