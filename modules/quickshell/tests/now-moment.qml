@@ -4936,6 +4936,43 @@ ShellRoot {
                 Sessions.putOffAsked.slice(putOffBefore)]));
         Sessions.putOffAsked = Sessions.putOffAsked.slice(0, putOffBefore);
         Sessions.knowns = {};
+        // A choice of a room's ask that bids of a post in his name is on its row in the
+        // launcher's words, the change at its side, whatever its session calls it, and
+        // his pick of it says back the bid the row showed (the daemon's wants/bid.rs
+        // holds the pick to it).
+        const bidLookOn = "https://example.test/pull/11";
+        Sessions.wanting = [{ address: "ROOMD4", title: "Room D", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:35:00.000Z", said: "Look: Bid Row",
+            asked: "It ran.\nOpen: 01a2-its-session",
+            ask: { look: { kind: "terminal", title: "Bid Row", target: "01a2-its-session" },
+                choices: [{ value: "go", label: "Skip It", description: "nothing happens",
+                    bid: { change: bidLookOn, mode: "post" } },
+                { value: "no", label: "Not Yet" }] } } } }];
+        const bidLook = now.looks.waiting.find(one => one.want?.address === "ROOMD4") ?? null;
+        const bidLookRow = bidLook === null ? null : now.lookRow(bidLook, Date.now());
+        const bidLookActs = bidLookRow?.verbs() ?? [];
+        const bidLookFacts = (bidLookRow?.drawer().facts ?? [])
+            .filter(one => one.value.includes(bidLookOn) || one.label === "Not Yet")
+            .map(one => [one.label, one.value]);
+        const bidLookFrom = agents.answered.length;
+        const bidLookKept = now.lookAnswers;
+        const bidLookFoot = theLauncher.said;
+        bidLookActs[0]?.run();
+        const bidLookSaid = JSON.stringify([
+            bidLookActs.slice(0, 2).map(act => [act.name, act.side ?? ""]), bidLookFacts,
+            agents.answered.slice(bidLookFrom)
+                .map(one => [one.address, one.fields.value, one.fields.bid])]);
+        expect("a room's ask names a choice that bids in the launcher's words, on its row with"
+            + " the change at its side and in its drawer, and his pick of it says back the bid"
+            + " its row showed",
+            bidLookSaid === JSON.stringify([
+                [["Post It in Your Name", bidLookOn], ["Not Yet", ""]],
+                [["Post It in Your Name", `posts in your name on ${bidLookOn}`],
+                    ["Not Yet", "it doesn't say what follows"]],
+                [["ROOMD4", "go", { change: bidLookOn, mode: "post" }]]]), bidLookSaid);
+        // The cases after read the answers and the foot as they stood before this look.
+        now.lookAnswers = bidLookKept;
+        theLauncher.said = bidLookFoot;
         // One that only shows him something is a thing to read, gone as he opens it, so its
         // row ends with no Put It Off.
         Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
