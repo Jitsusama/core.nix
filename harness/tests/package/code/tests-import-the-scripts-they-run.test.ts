@@ -21,9 +21,9 @@
  * and one under tests/, which only a test runs, is held to being
  * reached by some test's imports.
  *
- * It runs under a full `pnpm test` and the merge gate, which run
- * tests/package whole; `pnpm check` runs it only when a change reaches
- * it, so a test naming a new script without importing it fails there.
+ * It runs under `pnpm check`, a full `pnpm test` and the merge gate,
+ * which run tests/package whole, so a test naming a new script without
+ * importing it fails at each.
  *
  * A script naming another beside it by its own folder, as
  * `$(dirname "$0")/`, `$(cd "$(dirname "$0")" && pwd)/`, `${0%/*}/` or

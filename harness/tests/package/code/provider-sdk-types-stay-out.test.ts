@@ -26,12 +26,11 @@
  * growing. A new use of an SDK type inside a file already listed is
  * past what this sees.
  *
- * `pnpm check` runs the tests a change reaches, and an edit to
- * tsconfig.json or the stub alone reaches none of these, so there only
- * the typecheck stands guard: a dropped mapping costs time, not checks,
- * until the full suite in CI runs this. Rerunning every test on such an
- * edit means changing `vitest.config.ts`, which the merge gate counts
- * as host code and holds for an hour of host tests.
+ * An edit to tsconfig.json or the stub alone reaches none of these by
+ * its imports, so `pnpm check` runs this with the rest of
+ * tests/package, as the gates do. Rerunning every other test on such
+ * an edit means changing `vitest.config.ts`, which the merge gate
+ * counts as host code and holds for an hour of host tests.
  */
 
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
