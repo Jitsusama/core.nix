@@ -451,6 +451,7 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     if let Some(most) = most {
         eprintln!("notices: every notice reaches {most} at the most, as the machine's levels say");
     }
+    keep_set(&state);
     // Everything changed meanwhile is taken at once, so a burst is told
     // and written once; each burst is written as it's told, so a notice
     // that's arrived is never lost to a stop. It's written first, so a
@@ -478,6 +479,55 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Where a sender's daemon is asked, by the socket its sender names.
+fn daemon(posted: &str) -> PathBuf {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    posted::socket(posted, &runtime)
+}
+
+/// Asks each chat program's daemon, on a thread of its own for as long
+/// as this runs, what Joel set in the program, and judges its notices by
+/// that from then on: at once, then each time what it said has stood a
+/// while, and sooner after it couldn't say, when what it last said
+/// stands. The journal says what was read, by its counts, and each time
+/// a daemon stops saying or says again.
+fn keep_set(state: &Arc<Mutex<State>>) {
+    let asked: Vec<(String, String)> = {
+        let state = state.lock().unwrap_or_else(PoisonError::into_inner);
+        let senders = state.judge.addressed.iter();
+        senders
+            .filter_map(|(sender, addressed)| Some((sender.clone(), addressed.posted.clone()?)))
+            .collect()
+    };
+    for (sender, posted) in asked {
+        let state = Arc::clone(state);
+        std::thread::spawn(move || {
+            let socket = daemon(&posted);
+            let mut reads = posted::Reads::default();
+            loop {
+                let set = posted::set(&socket, posted::SETTING);
+                if let Some(line) = reads.line(&socket, set.as_ref()) {
+                    eprintln!("notices: {line}");
+                }
+                let rest = if set.is_some() {
+                    posted::STANDS
+                } else {
+                    posted::RETRY
+                };
+                if let Some(set) = set {
+                    let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some(addressed) = state.judge.addressed.get_mut(&sender) {
+                        addressed.set = set;
+                    }
+                }
+                std::thread::sleep(rest);
+            }
+        });
+    }
+}
+
 /// The senders' daemons that last went unheard (posted.rs's `Silences`).
 static SILENCES: posted::Silences = posted::Silences::new();
 
@@ -490,10 +540,7 @@ static SILENCES: posted::Silences = posted::Silences::new();
 /// daemon stops saying and when it says again.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        let socket = posted::socket(&asked.socket, &runtime);
+        let socket = daemon(&asked.socket);
         let say = || {
             let answer = posted::post(&socket, &asked, at, posted::PATIENCE);
             if let Some(line) = SILENCES.line(&socket, answer) {

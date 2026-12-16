@@ -1151,7 +1151,11 @@ in
               options.names = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                description = "The names a mention of Joel reads as, without the @, in any case.";
+                description = ''
+                  Names a mention of Joel reads as, without the @, in any
+                  case, beside those the program's daemon reads from his
+                  profile there (`posted`).
+                '';
               };
               options.bots = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -1161,7 +1165,11 @@ in
               options.everyMessage = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                description = "The channels Joel set to tell him every message, without the #.";
+                description = ''
+                  Channels that tell Joel every message, without the #,
+                  beside those the program's daemon reads that he set so
+                  in the program itself (`posted`).
+                '';
               };
             }
           );
@@ -1175,10 +1183,13 @@ in
             channel not set to tell him every message is a reply in a
             thread he follows: it reaches as far and lies for him the same
             way, and makes no sound, unless the program's daemon says it
-            was a post (`posted`). With no names given a mention can't be
-            told from such a reply, so both sound. The rest is counted,
-            without a card. A program without this is judged by its level
-            alone.
+            was a post (`posted`). His names and the channels he set to
+            every message are read from the program itself where its
+            daemon says them, so nothing here need be given; what is
+            given is held to as well. With no names given or read a
+            mention can't be told from such a reply, so both sound. The
+            rest is counted, without a card. A program without this is
+            judged by its level alone.
           '';
         };
         options.posted = lib.mkOption {
@@ -1189,7 +1200,10 @@ in
             channel's notice holding none of his names was one of the
             channel's posts or a reply in a thread he follows, under the
             runtime folder where it isn't absolute. Its module gives it,
-            and it bears only with `addressed`. From a channel Joel reads
+            and it bears only with `addressed`. The same daemon says what
+            Joel set in the program, his names and the channels that tell
+            him every message, asked as the notices daemon starts and
+            every ten minutes after. From a channel Joel reads
             every message of, a reply, or no answer in time, is kept for
             him as any other thread's reply is, and makes no sound. From
             any other channel a post is one the program told him of for

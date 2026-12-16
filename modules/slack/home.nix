@@ -218,7 +218,13 @@ in
 
     # Slack's daemon tells a busy channel's post from a reply in a thread
     # Joel follows, which its notices say alike, over its socket below.
-    jitsusama.quickshell.notices.senders.Slack.posted = "daemons/slack-unreads.sock";
+    # It says there what he set in Slack too, his names and the channels
+    # that tell him every message, so Slack's notices are judged by who
+    # he is in it with nothing typed on any machine.
+    jitsusama.quickshell.notices.senders.Slack = {
+      posted = "daemons/slack-unreads.sock";
+      addressed = { };
+    };
 
     # What in Slack wants Joel, wearing the chat mark; right after the mail,
     # as VKCF3Z placed it, since both keep.
