@@ -255,9 +255,10 @@ pub fn decide(situation: &Situation) -> Decision {
     if situation.band > Band::Healthy {
         return Decision::Reach(situation.band);
     }
-    let due = situation
-        .upkept
-        .is_none_or(|upkept| situation.now - upkept >= UPKEEP_EVERY);
+    // One dated ahead of the clock, by a clock since set back, is as
+    // none: it would otherwise wait until the clock caught up.
+    let due = (situation.upkept)
+        .is_none_or(|upkept| upkept > situation.now || situation.now - upkept >= UPKEEP_EVERY);
     if due && situation.spare {
         Decision::Upkeep
     } else {
@@ -306,6 +307,32 @@ fn settled(awake: &Awake, now: f64) -> bool {
 /// answered on a battery all the same.
 pub fn powered(power: Power, saver: bool) -> bool {
     power.on_charger && !saver
+}
+
+/// How long routine work waits for the charger before a battery over
+/// half does it.
+pub(crate) const CHARGER_BOUND: f64 = 3.0 * 86_400.0;
+
+/// What routine work waits for where the power can't spare it: the
+/// charger, on one, power saving's end, and off one saving power,
+/// both, since neither alone lets it go.
+#[must_use]
+pub fn waits_for(power: Power, saver: bool) -> Option<&'static str> {
+    match (power.on_charger, saver) {
+        (false, false) => Some("the charger"),
+        (false, true) => Some("the charger and for power saving to end"),
+        (true, true) => Some("power saving to end"),
+        (true, false) => None,
+    }
+}
+
+/// Whether routine work last done at `last`, or never, has waited out
+/// the bound at `now`. One dated ahead of the clock is as none, as a
+/// count begun after now is: a clock set back would otherwise keep
+/// it waiting until the clock caught up.
+#[must_use]
+pub fn waited_out(last: Option<f64>, now: f64) -> bool {
+    last.is_none_or(|last| last > now || now - last >= CHARGER_BOUND)
 }
 
 /// Whether a battery can spare the upkeep of a disk that can't wait for
