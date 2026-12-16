@@ -160,9 +160,9 @@ describe("where a copy of a tree's VM check runs", () => {
 
 		expect({
 			untold: await refusedHere("timed-untold", timed, repo),
-			told: await refusedHere("timed-told", timed, repo, undefined, [
-				"tideline",
-			]),
+			told: await refusedHere("timed-told", timed, repo, undefined, {
+				timedProjects: ["tideline"],
+			}),
 		}).toEqual({
 			untold: expect.stringContaining("nix-offload there"),
 			told: undefined,
@@ -190,9 +190,9 @@ describe("where a copy of a tree's VM check runs", () => {
 
 		const refused: Record<string, boolean> = {};
 		for (const [name, command] of Object.entries(beside)) {
-			const why = await refusedHere(name, command, repo, undefined, [
-				"tideline",
-			]);
+			const why = await refusedHere(name, command, repo, undefined, {
+				timedProjects: ["tideline"],
+			});
 			refused[name] = why?.includes("nix-offload there") === true;
 		}
 
@@ -217,7 +217,7 @@ describe("where a copy of a tree's VM check runs", () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
 		const wrapped =
 			"node tools/timed.mjs boot -- nix build --no-link -L .#checks.x86_64-linux.vm-a";
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 
 		expect({
 			inTheProject: await refusedHere("in", wrapped, project, undefined, told),
@@ -273,7 +273,7 @@ describe("where a copy of a tree's VM check runs", () => {
 	// still speaks for the rest.
 	it("reads a command holding a here-string whole, from no folder", async () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 		const timed = "node /src/tideline/tools/timed.mjs boot -- true";
 
 		expect({
@@ -303,7 +303,7 @@ describe("where a copy of a tree's VM check runs", () => {
 	// as no VM work at all (council 000037).
 	it("refuses whatever the whole reading refuses, however its steps read", async () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 		const shapes = {
 			aCaseArmsGroup: `case $x in a) ( npm test; ${LOOP} ) ;; esac`,
 			aTimedGroup: `time -p { npm test; ${LOOP}; }`,
@@ -402,7 +402,7 @@ describe("whether a changed-checks run sends itself to the builder", () => {
 			"changed-checks && node /src/tideline/tools/timed.mjs cold -- true";
 		const told = (timedProjects?: readonly string[]) =>
 			sendsWholeRun(beside, "/tree", TAKES, committed, undefined, {
-				...(timedProjects ? { timedProjects } : {}),
+				...(timedProjects ? { told: { timedProjects } } : {}),
 			});
 
 		expect(
@@ -415,7 +415,7 @@ describe("whether a changed-checks run sends itself to the builder", () => {
 	// tests elsewhere, which a step's text alone doesn't say: each step
 	// is read in the folder it runs in (council 000029, F2).
 	it("doesn't when a stamp goes beside it, known by the folder its step runs in", () => {
-		const told = { timedProjects: ["tideline"] };
+		const told = { told: { timedProjects: ["tideline"] } };
 		const sends = (command: string, cwd: string) =>
 			sendsWholeRun(command, cwd, TAKES, committed, undefined, told);
 

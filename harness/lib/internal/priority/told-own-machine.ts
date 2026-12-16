@@ -6,10 +6,7 @@
  */
 
 import type { AsideContext } from "../../ui/aside.ts";
-import {
-	type SettledWorkplace,
-	settledWorkplace,
-} from "../workplace/workplace.ts";
+import { type SettledPlace, settledPlace } from "../workplace/heavy.ts";
 import { type ToldWorkplace, toldWorkplace } from "./told-workplace.ts";
 
 /** The person's own machine, as a guard asks it for a call. */
@@ -26,7 +23,7 @@ export function ownMachineOf(told: ToldWorkplace): OwnMachine {
  * that can't be read is said once between them.
  */
 export function toldOwnMachine(
-	place: () => Promise<SettledWorkplace> = settledWorkplace,
+	place: () => Promise<SettledPlace> = settledPlace,
 ): OwnMachine {
 	return ownMachineOf(toldWorkplace(place));
 }

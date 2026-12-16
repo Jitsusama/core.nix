@@ -18,11 +18,11 @@
  * that is elsewhere's own to close.
  */
 
+import { type OwnMachineWhere, sendsBuildsAway } from "./builds-away.ts";
 import { reroutesElsewhere } from "./needs.ts";
 import { programsRun } from "./programs-run.ts";
 import { MOST_SHELLS_DEEP, shellBodies } from "./shell-bodies.ts";
 import { markedShellSteps, programPart } from "./steps.ts";
-import { type OwnMachineWhere, sendsBuildsAway } from "./world-builds.ts";
 import { nameOf, wrappedPrograms } from "./wrapped-program.ts";
 
 /** The program whose runs are read. */

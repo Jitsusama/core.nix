@@ -1,7 +1,7 @@
 /**
  * Where bwrap runs its program, read from its mounts: the folder its
  * `--chdir` names, or with none the caller's own path inside, each seen
- * through the last mount that shows it. The World-build refusal asks
+ * through the last mount that shows it. The heavy-build refusal asks
  * whether that folder, outside, is in World. bwrap's mounts change for
  * their own reasons, so they are read here, apart from the other
  * wrappers' folder options.

@@ -9,6 +9,7 @@ import {
 	whatOf,
 } from "../../../../lib/internal/priority/queue.ts";
 import { markedStepsOf } from "../../../../lib/internal/priority/step-variable.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { job } from "./queue-line.ts";
 
 describe("the kind of heavy work a command runs", () => {
@@ -192,7 +193,7 @@ describe("the kind of heavy work a command runs", () => {
 		// The package holds no project's name: a machine told none times
 		// none, and one told another's doesn't time this one.
 		expect(
-			kindOf("npm test", { home, cwd: `${home}/src/tideline` }),
+			kindOf("npm test", { ...BEFORE_TOLD, home, cwd: `${home}/src/tideline` }),
 			"told none",
 		).toBeUndefined();
 		expect(
@@ -274,22 +275,34 @@ describe("the kind of heavy work a command runs", () => {
 	it("reads a search of a whole World checkout as a build, and one of a zone not", () => {
 		const home = "/home/joel";
 		const root = `${home}/world/trees/root/src`;
-		expect(kindOf("rg -n 'foo bar'", { home, cwd: root })).toBe("build");
-		expect(kindOf("git grep -n needle", { home, cwd: root })).toBe("build");
-		expect(kindOf(`cd ${root} && rg -l -t ts needle .`, { home })).toBe(
+		expect(kindOf("rg -n 'foo bar'", { ...BEFORE_TOLD, home, cwd: root })).toBe(
 			"build",
 		);
-		expect(kindOf(`git -C ${root} grep needle`, { home })).toBe("build");
+		expect(
+			kindOf("git grep -n needle", { ...BEFORE_TOLD, home, cwd: root }),
+		).toBe("build");
+		expect(
+			kindOf(`cd ${root} && rg -l -t ts needle .`, { ...BEFORE_TOLD, home }),
+		).toBe("build");
+		expect(kindOf(`git -C ${root} grep needle`, { ...BEFORE_TOLD, home })).toBe(
+			"build",
+		);
 		// A zone, a path named, another repository: a look, as before.
-		expect(kindOf("rg needle areas/core", { home, cwd: root })).toBeUndefined();
 		expect(
-			kindOf("rg needle", { home, cwd: `${root}/areas/core` }),
+			kindOf("rg needle areas/core", { ...BEFORE_TOLD, home, cwd: root }),
 		).toBeUndefined();
 		expect(
-			kindOf("git grep needle -- areas", { home, cwd: root }),
+			kindOf("rg needle", { ...BEFORE_TOLD, home, cwd: `${root}/areas/core` }),
 		).toBeUndefined();
 		expect(
-			kindOf("rg needle", { home, cwd: `${home}/src/core.nix` }),
+			kindOf("git grep needle -- areas", { ...BEFORE_TOLD, home, cwd: root }),
+		).toBeUndefined();
+		expect(
+			kindOf("rg needle", {
+				...BEFORE_TOLD,
+				home,
+				cwd: `${home}/src/core.nix`,
+			}),
 		).toBeUndefined();
 	});
 
@@ -434,7 +447,9 @@ describe("the kind of heavy work a command runs", () => {
 			"flock --wait 5 /tmp/l tec build //a:b",
 			"flock --timeout=5 /tmp/l tec build //a:b",
 		]) {
-			expect(kindOf(build), build).toBe("build");
+			expect(kindOf(build, { ...BEFORE_TOLD, home: "/home/j" }), build).toBe(
+				"build",
+			);
 		}
 		expect(kindOf("cargo +nightly bench")).toBe("benchmark");
 		expect(
@@ -517,10 +532,15 @@ describe("the kind of heavy work a command runs", () => {
 		// Lean 000026 on #2707, E: 32 commands within are read, and no more.
 		const within = (count: number) =>
 			Array.from({ length: count }, () => "$(ls x)").join(" ");
-		expect(kindOf(`cp ${within(31)} $(tec build //a:b) out/`)).toBe("build");
-		expect(kindOf(`cp ${within(32)} $(tec build //a:b) out/`)).toBeUndefined();
+		const told = { ...BEFORE_TOLD, home: "/home/j" };
+		expect(kindOf(`cp ${within(31)} $(tec build //a:b) out/`, told)).toBe(
+			"build",
+		);
+		expect(
+			kindOf(`cp ${within(32)} $(tec build //a:b) out/`, told),
+		).toBeUndefined();
 		const options = Array.from({ length: 40 }, (_, at) => `--o${at}`);
-		expect(kindOf(`tec ${options.join(" ")} gps .`)).toBeUndefined();
+		expect(kindOf(`tec ${options.join(" ")} gps .`, told)).toBeUndefined();
 	});
 
 	it("reads a quoted word as the argument it is", () => {
@@ -720,7 +740,7 @@ describe("the kind of heavy work a command runs", () => {
 
 describe("the step of a command that runs its heavy work", () => {
 	const home = "/home/j";
-	const where = { home, cwd: `${home}/src/core.nix` };
+	const where = { ...BEFORE_TOLD, home, cwd: `${home}/src/core.nix` };
 	/** Where `command`'s heavy step is among its steps, as the queue reads them. */
 	const heavyAt = (command: string, at: Where = where) =>
 		heavyStepAt(markedStepsOf(command), command, at);

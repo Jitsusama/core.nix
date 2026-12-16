@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { whereItRuns } from "../../../lib/internal/priority/send.ts";
-import { timedProjectsFor } from "../../../lib/internal/priority/told-workplace.ts";
+import { toldByConfig } from "../../../lib/internal/priority/told-workplace.ts";
 import { onJobFinished, onJobTakenUp } from "../../../lib/jobs/host.ts";
 import {
 	LEASE_EVENT,
@@ -98,14 +98,12 @@ export function watchHeavyWork(m: MeshState) {
 						if (stopped) return stopped;
 					}
 					if (m.own && m.peer) {
-						// A timed run is known by the words this machine's config
-						// tells, read for a command that may be one.
+						// A timed run and a place's own builder are known by what
+						// this machine's config tells, read for each command.
 						heavyCalls.called(
 							event.toolCallId,
 							command,
-							typeof command === "string"
-								? await timedProjectsFor(command)
-								: [],
+							typeof command === "string" ? await toldByConfig() : {},
 						);
 					}
 					return undefined;

@@ -17,7 +17,7 @@ import { packageConfigPath } from "../paths.ts";
 import { offeredShellEnvironment } from "../shell/environment.ts";
 import { type Step, stepsOf, wordsOf } from "../shell/steps.ts";
 import { elsewhereKindOf, reroutesElsewhere } from "./needs.ts";
-import { kindOf, runsChangedChecks, type Where } from "./queue.ts";
+import { kindOf, runsChangedChecks, type Told, type Where } from "./queue.ts";
 import {
 	builderReady,
 	builderStands,
@@ -102,8 +102,8 @@ export function whereItRuns(
  * and prompts waited a minute. Anything else runs as written, a World
  * tree's VM tests included, and a run-subtests run asking for a prompt
  * or kept machines, which only work here, and a timed run, known by
- * the words `timedProjects` hands of the machine's config, which is
- * timed on this machine whatever it times.
+ * the words `told` hands of the machine's config, which is timed on
+ * this machine whatever it times.
  *
  * The command is read twice, and refused where either reading says so.
  * Whole and from no folder, as every command once was, so nothing that
@@ -118,10 +118,10 @@ export async function refusedHere(
 	command: string,
 	cwd: string,
 	signal?: AbortSignal,
-	timedProjects: readonly string[] = [],
+	told: Told = {},
 ): Promise<string | undefined> {
-	const whole = runsVmHere(command, timedProjects);
-	const alone = vmStepsHere(command, cwd, timedProjects) ?? [];
+	const whole = runsVmHere(command, told);
+	const alone = vmStepsHere(command, cwd, told) ?? [];
 	if (!whole && alone.length === 0) return undefined;
 	if ((await whereItRuns(callId, command, cwd, signal)) !== undefined) {
 		return undefined;
@@ -136,7 +136,7 @@ export async function refusedHere(
 	if (whole) {
 		// The steps the whole reading names, each read with no folder.
 		const steps = stepsOf(command, cwd, homedir()) ?? [];
-		readings.push(steps.filter((step) => runsVmHere(step.text, timedProjects)));
+		readings.push(steps.filter((step) => runsVmHere(step.text, told)));
 	}
 	if (alone.length > 0) readings.push(alone);
 	for (const vms of readings) {
@@ -441,10 +441,7 @@ export function sendsWholeRun(
 	home: string = homedir(),
 	far: Far = {},
 ): boolean {
-	const where = {
-		home,
-		...(far.timedProjects ? { timedProjects: far.timedProjects } : {}),
-	};
+	const where: Where = { ...far.told, home };
 	const heavy = (stepsOf(command, cwd, home) ?? []).filter(
 		(step) =>
 			kindOf(step.text, where) !== undefined ||
@@ -483,11 +480,12 @@ export interface Far {
 	/** Whether elsewhere places a kind of job on another machine now. */
 	readonly placedFar?: (kind: string) => boolean;
 	/**
-	 * The words that name a timed project's folder, as the machine's
-	 * config tells them: a timed run is heavy work that is never sent,
-	 * so a command that makes one doesn't send its whole run.
+	 * What the machine's config tells the queue of its place: a timed
+	 * run, known by the words that name a timed project's folder, and a
+	 * told builder's build are heavy work that is never sent, so a
+	 * command that makes one doesn't send its whole run.
 	 */
-	readonly timedProjects?: readonly string[];
+	readonly told?: Told;
 }
 
 /**

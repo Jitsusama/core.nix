@@ -1,7 +1,8 @@
 /**
- * The priority workflow's guard on a push of World that skips dev's
- * pre-push hooks: refused in block mode, its default, and waved through
- * when the person turns it off.
+ * The priority workflow's guard on a push from a heavy checkout that
+ * skips its pre-push hooks: refused in block mode, its default, waved
+ * through when the person turns it off, and left alone on a machine
+ * whose config tells no heavy checkout where it is pushed from.
  */
 
 import { homedir } from "node:os";
@@ -14,18 +15,20 @@ import {
 	setSessionMode,
 } from "../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { BEFORE_TOLD } from "../../../lib/internal/priority/told-before.ts";
+import type { Place } from "../../../lib/internal/priority/told-workplace.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
 type Handler = (event: unknown, ctx: { cwd: string }) => Promise<Verdict>;
 
-function guard(): Handler {
+function guard(place: Place = BEFORE_TOLD): Handler {
 	let handler: Handler | undefined;
 	const pi = {
 		on: (_name: string, fn: Handler) => {
 			handler = fn;
 		},
 	} as unknown as Pick<ExtensionAPI, "on">;
-	refuseSkippedPushHooks(pi);
+	refuseSkippedPushHooks(pi, async () => place);
 	if (!handler) throw new Error("no tool_call handler registered");
 	return handler;
 }

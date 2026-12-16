@@ -25,6 +25,7 @@ import {
 	KIND_SAID,
 	type Kind,
 	kindOf,
+	type Told,
 	whatOf,
 } from "../../../lib/internal/priority/queue.ts";
 import { scrubSecrets } from "../../../lib/internal/secrets/secrets.ts";
@@ -113,15 +114,11 @@ function isKind(subject: string): subject is Kind {
 export interface HeavyCalls {
 	/**
 	 * A bash call is starting: the heavy work it runs, if any.
-	 * `timedProjects` are the words this machine's config tells of the
-	 * projects whose runs are timed, by which a timed run is known;
+	 * `told` is what this machine's config tells the queue of its
+	 * place, by which a timed run and a place's own builder are known;
 	 * left out, none is one.
 	 */
-	called(
-		toolCallId: string,
-		command: unknown,
-		timedProjects?: readonly string[],
-	): string | undefined;
+	called(toolCallId: string, command: unknown, told?: Told): string | undefined;
 	/** A call answered, with these parts. */
 	answered(toolCallId: string, content: readonly unknown[]): void;
 	/** A job a call handed off has ended. */
@@ -166,7 +163,7 @@ export type WaitingCall = readonly [toolCallId: string, jobId: string];
  */
 export function createHeavyCalls(
 	heavy: (event: LeaseEvent) => void,
-	why: (command: string, timedProjects: readonly string[]) => string = whatOf,
+	why: (command: string, told: Told) => string = whatOf,
 	carried: readonly HeavyCall[] = [],
 	waiting: Map<string, string> = new Map(),
 ): HeavyCalls {
@@ -192,15 +189,11 @@ export function createHeavyCalls(
 		});
 	};
 	// The heavy work a command runs by its kind, claimed, if it runs any.
-	const ofKind = (
-		toolCallId: string,
-		command: string,
-		timedProjects: readonly string[] = [],
-	) => {
-		const subject = kindOf(command, { home: homedir(), timedProjects });
+	const ofKind = (toolCallId: string, command: string, told: Told = {}) => {
+		const subject = kindOf(command, { ...told, home: homedir() });
 		if (subject === undefined) return undefined;
 		calls.set(toolCallId, subject);
-		heavy({ take: { subject, why: why(said(command), timedProjects) } });
+		heavy({ take: { subject, why: why(said(command), told) } });
 		return subject;
 	};
 	const ended = (toolCallId: string) => {
@@ -210,10 +203,10 @@ export function createHeavyCalls(
 		if (![...calls.values()].includes(subject)) heavy({ release: subject });
 	};
 	return {
-		called(toolCallId, command, timedProjects = []) {
+		called(toolCallId, command, told = {}) {
 			if (typeof command !== "string") return undefined;
 			commands.set(toolCallId, command);
-			return ofKind(toolCallId, command, timedProjects);
+			return ofKind(toolCallId, command, told);
 		},
 		answered(toolCallId, content) {
 			const command = commands.get(toolCallId);

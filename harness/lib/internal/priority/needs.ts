@@ -17,8 +17,8 @@ export type Kind =
 	| "timed-run";
 
 /**
- * What a walk of World's objects does, as world-walk.ts's `walkOf` reads
- * it.
+ * What a walk of a heavy checkout's objects does, as heavy-walks.ts's
+ * `walkOf` reads it.
  */
 export type Walk = "push" | "main-fetch" | "branch" | "other";
 
@@ -140,12 +140,12 @@ export const EVALUATION_GIB = 20;
 export const EVAL_TESTS_GIB = 12;
 
 /**
- * A zone's evaluation tests: nix-unit, or `tec run` of an `evalTests`
- * target, which runs it. As programs, not a path or a name holding the
- * words.
+ * Evaluation tests: nix-unit, as a program, not a path or a name
+ * holding the word. A told builder's run of them is its config's to
+ * tell (told.ts's `evaluatesByTold`), and is read beside this
+ * wherever this is.
  */
-export const EVAL_TESTS =
-	/\bnix-unit(?![\w.*/-])|\btec\s+run\s+\S*:evalTests\b/;
+export const EVAL_TESTS = /\bnix-unit(?![\w.*/-])/;
 
 /**
  * core.nix's changed-checks, run as a command rather than named as a
@@ -527,10 +527,14 @@ const WHOLE_FLAKE = new RegExp(
 /**
  * The memory one job is held to need, in GiB: what it was judged to need
  * when it asked, from its whole step, or else from what it does, which a
- * job an older harness asked for carries alone.
+ * job an older harness asked for carries alone. `evalTests` is the
+ * pattern of a told builder's run of evaluation tests, where what
+ * judges a step is handed one: a job read back from the queue carries
+ * what it was judged to need, so nothing reads its step again.
  */
 export function needsGibOf(
 	job: Pick<Job, "kind" | "what"> & Pick<Partial<Job>, "needsGib">,
+	evalTests?: RegExp,
 ): number {
 	if (job.needsGib !== undefined) return job.needsGib;
 	const kind = NEEDS_GIB[job.kind];
@@ -538,6 +542,8 @@ export function needsGibOf(
 	if (EVERY_CHECK.test(job.what)) {
 		return appliesNamesOnly(job.what) ? kind : Math.max(kind, EVERY_CHECK_GIB);
 	}
-	if (EVAL_TESTS.test(job.what)) return Math.max(kind, EVAL_TESTS_GIB);
+	if (EVAL_TESTS.test(job.what) || evalTests?.test(job.what)) {
+		return Math.max(kind, EVAL_TESTS_GIB);
+	}
 	return WHOLE_FLAKE.test(job.what) ? Math.max(kind, EVALUATION_GIB) : kind;
 }

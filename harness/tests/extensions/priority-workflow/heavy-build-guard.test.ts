@@ -1,22 +1,24 @@
 /**
- * The priority workflow's guard on a World build on the person's own
+ * The priority workflow's guard on a heavy build on the person's own
  * machine: refused every time, naming where it goes, left alone on any
  * other machine and on one told no machine of the person's own, and
- * waved through when the person turns it off.
+ * waved through when the person turns it off. These configs tell no
+ * heavy builder, so each is read as the queue knew them before
+ * (`heavy-build-told.test.ts` holds a config that tells its own).
  */
 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
-import { refuseWorldBuildsHere } from "../../../extensions/priority-workflow/own-machine.ts";
+import { refuseHeavyBuildsHere } from "../../../extensions/priority-workflow/own-machine.ts";
 import {
 	restoreSessionModes,
 	setSessionMode,
 } from "../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
-import { toldOwnMachine } from "../../../lib/internal/priority/told-own-machine.ts";
-import type { SettledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
+import { toldWorkplace } from "../../../lib/internal/priority/told-workplace.ts";
+import type { SettledPlace } from "../../../lib/internal/workplace/heavy.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
 type Session = {
@@ -32,7 +34,7 @@ const read = { times: 0 };
 /** A guard on `machine`, its config telling `place`: tern is the person's. */
 function guard(
 	machine: string,
-	place: SettledWorkplace = { ownMachine: "tern" },
+	place: SettledPlace = { ownMachine: "tern" },
 ): Handler {
 	let handler: Handler | undefined;
 	const pi = {
@@ -40,10 +42,10 @@ function guard(
 			handler = fn;
 		},
 	} as unknown as Pick<ExtensionAPI, "on">;
-	refuseWorldBuildsHere(
+	refuseHeavyBuildsHere(
 		pi,
 		() => machine,
-		toldOwnMachine(async () => {
+		toldWorkplace(async () => {
 			read.times += 1;
 			return place;
 		}),
@@ -77,7 +79,7 @@ beforeEach(() => {
 	read.times = 0;
 });
 
-describe("a World build on the person's machine", () => {
+describe("a heavy build on the person's machine", () => {
 	it("is refused every time, naming a room", async () => {
 		const handler = guard("tern");
 		const command = bash("tec build //areas/tools/x:y");
@@ -111,10 +113,10 @@ describe("a World build on the person's machine", () => {
 		});
 	});
 
-	// Every shell call passes the guard and nearly none builds World,
-	// so the config is read only for one that does (council 000026,
-	// F22).
-	it("reads no config for a command that builds nothing of World", async () => {
+	// Which programs build heavily is the config's to say, so it is
+	// asked at every shell call; a command that names none of them goes
+	// ahead, and a config that can't be read is still said once.
+	it("asks the config of every command, and lets one that builds nothing heavy go", async () => {
 		const session = standing("/tmp");
 		const handler = guard("tern", { unread: { ownMachine: "shape" } });
 
@@ -122,22 +124,22 @@ describe("a World build on the person's machine", () => {
 			expect(await handler(bash(command), session), command).toBeUndefined();
 		}
 
-		expect(read.times).toBe(0);
-		expect(session.warned).toEqual([]);
+		expect(read.times).toBe(3);
+		expect(session.warned).toHaveLength(1);
 	});
 
 	it("reads the config at each build, so one set mid-session arms it", async () => {
-		const places: SettledWorkplace[] = [{}, { ownMachine: "tern" }];
+		const places: SettledPlace[] = [{}, { ownMachine: "tern" }];
 		let handler: Handler | undefined;
 		const pi = {
 			on: (_name: string, fn: Handler) => {
 				handler = fn;
 			},
 		} as unknown as Pick<ExtensionAPI, "on">;
-		refuseWorldBuildsHere(
+		refuseHeavyBuildsHere(
 			pi,
 			() => "tern",
-			toldOwnMachine(async () => places.shift() ?? { ownMachine: "tern" }),
+			toldWorkplace(async () => places.shift() ?? { ownMachine: "tern" }),
 		);
 
 		expect(await handler?.(bash("tec build //a:b"), HERE)).toBeUndefined();
@@ -157,16 +159,16 @@ describe("a World build on the person's machine", () => {
 				handler = fn;
 			},
 		} as unknown as Pick<ExtensionAPI, "on">;
-		refuseWorldBuildsHere(
+		refuseHeavyBuildsHere(
 			pi,
 			() => names.shift() ?? "tern",
-			toldOwnMachine(async () => ({ ownMachine: "tern" })),
+			toldWorkplace(async () => ({ ownMachine: "tern" })),
 		);
 
 		expect(await handler?.(bash("tec build //a:b"), HERE)).toBeUndefined();
 		const verdict = await handler?.(bash("tec build //a:b"), HERE);
 		expect(verdict).toMatchObject({ block: true });
-		expect(verdict?.reason).toContain("builds World on tern");
+		expect(verdict?.reason).toContain("is a heavy build, refused on tern");
 	});
 
 	it("goes ahead, unwarned, on a machine told no machine of the person's own", async () => {
@@ -188,7 +190,7 @@ describe("a World build on the person's machine", () => {
 
 		expect(session.warned).toHaveLength(1);
 		expect(session.warned[0]).toMatch(
-			/^warning: No World build and no elsewhere run is refused on this machine: /u,
+			/^warning: No heavy build and no elsewhere run is refused on this machine: /u,
 		);
 		expect(session.warned[0]).toContain("isn't in the shape read");
 	});

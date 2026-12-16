@@ -23,7 +23,7 @@
  */
 
 import { limited } from "./limited.ts";
-import { heavySteps, type Job, stepsOf } from "./queue.ts";
+import { heavySteps, type Job, stepsOf, type Told } from "./queue.ts";
 import { ASSIGNMENTS, markedShellSteps } from "./steps.ts";
 
 /** How long the shell's dry run may take. */
@@ -74,15 +74,12 @@ export interface Planned {
  * `nix build` naming checks in full, after nothing but `cd`s. A `cd`
  * the shell runs in a subshell the build is not in, as one a lone `&`
  * sends to the background, moves no folder the build reads, so the plan
- * leaves it out (steps.ts's `RunStep`). `timedProjects` are the
- * machine's config's words, by which a timed run beside the build is a
- * heavy step too.
+ * leaves it out (steps.ts's `RunStep`). `told` is what the machine's
+ * config tells the queue of its place, by which a timed run or a told
+ * builder's build beside the build is a heavy step too.
  */
-export function planFor(
-	command: string,
-	timedProjects: readonly string[] = [],
-): Planned | undefined {
-	const heavy = heavySteps(command, timedProjects);
+export function planFor(command: string, told: Told = {}): Planned | undefined {
+	const heavy = heavySteps(command, told);
 	const only = heavy[0]?.step;
 	if (heavy.length !== 1 || only === undefined) return undefined;
 	const steps = stepsOf(command);

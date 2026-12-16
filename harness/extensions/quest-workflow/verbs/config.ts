@@ -39,6 +39,7 @@ import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
 	STRAYED,
@@ -81,6 +82,7 @@ import {
 } from "../config.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
+import { heavySaid } from "./config-heavy.ts";
 import {
 	ok,
 	type QuestResult,
@@ -589,6 +591,7 @@ async function configReport(): Promise<QuestResult> {
 	lines.push(
 		ownMachineSaid(place),
 		timedProjectsSaid(place),
+		...heavySaid(settledHeavy(loaded)),
 		hiddenSaid(
 			machineHidden(home),
 			home,

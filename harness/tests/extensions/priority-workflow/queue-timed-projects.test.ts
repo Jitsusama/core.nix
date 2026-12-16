@@ -1,9 +1,9 @@
 /**
  * A session's queue times the runs of the projects its machine's
  * config tells, and the package names none: the words are read as the
- * session starts and again at each command that may be a timed run, so
- * a project told since counts at its next run, and the commands that
- * can't be one, which are nearly all, read nothing.
+ * session starts and again at each command, with the heavy builders
+ * and checkouts the same read tells, so a project told since counts at
+ * its next run.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -126,7 +126,7 @@ it("times the runs of a project the config tells as the session starts, and of n
 	}).toEqual({ toldNone: [false, false], told: [true, true] });
 });
 
-it("reads the config again at each command that may be a timed run, and at no other", async () => {
+it("reads the config again at each command, so a project told since counts at the next", async () => {
 	await fire("session_start", { reason: "startup" });
 	const atStart = config.read;
 
@@ -141,8 +141,8 @@ it("reads the config again at each command that may be a timed run, and at no ot
 		afterItsOwn: { read: config.read, queued: queued("npm test") },
 	}).toEqual({
 		atStart: 1,
-		afterOthers: { read: 1, queued: false },
-		afterItsOwn: { read: 2, queued: true },
+		afterOthers: { read: 2, queued: true },
+		afterItsOwn: { read: 3, queued: true },
 	});
 });
 
@@ -198,5 +198,5 @@ it("hands the words to what asks whether a command sends its whole run", async (
 
 	queuedCommand("npm test", tideline);
 
-	expect(sends.far).toEqual([{ timedProjects: ["tideline"] }]);
+	expect(sends.far).toEqual([{ told: { timedProjects: ["tideline"] } }]);
 });

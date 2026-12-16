@@ -24,6 +24,7 @@ import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { machineRecordOf } from "../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { toldOwnMachine } from "../../../lib/internal/priority/told-own-machine.ts";
+import { toldWorkplace } from "../../../lib/internal/priority/told-workplace.ts";
 import type { SettledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
@@ -225,7 +226,7 @@ describe("an elsewhere run on the person's machine", () => {
 
 		expect(asked).toEqual([]);
 		expect(WARNED).toEqual([
-			"warning: No World build and no elsewhere run is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
+			"warning: No heavy build and no elsewhere run is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
 		]);
 	});
 
@@ -283,7 +284,7 @@ describe("an elsewhere run on the person's machine", () => {
 		refuseWorkOnOwnMachine(pi, {
 			machine: () => "tern",
 			asked: asking(false).answers,
-			own: toldOwnMachine(async () => {
+			place: toldWorkplace(async () => {
 				read.times += 1;
 				return { unread: { ownMachine: "shape" } };
 			}),
