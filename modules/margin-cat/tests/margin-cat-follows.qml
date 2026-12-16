@@ -96,6 +96,15 @@ QtObject {
         const near = way(700, both).filter(on => on.x < 46 + 64);
         expect("he's down to his trot 64 pixels short of his stop, and steps in to it briskly",
             [most(near) <= 2, near.slice(-4).map(frames)], [true, [2, 2, 2, 3]]);
+        // Her walk is 120 pixels a second: two of his a frame where a pixel of his is
+        // one of the screen's, three where it's two thirds of one.
+        const trails = pace => way(700, { out: 700, back: 0, pace });
+        const turns = steps => steps.filter((on, at) => at > 0 && on.pose !== steps[at - 1].pose)
+            .length;
+        expect("on his desk's screen he trails her at three pixels a frame, no foot skating",
+            [[1, 2 / 3, 2].map(Trots.hers), most(trails(3)), took(trails(2)) - took(trails(3)),
+                turns(trails(2)) - turns(trails(3))],
+            [[2, 3, 2], 3, 107, 0]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -145,6 +154,21 @@ QtObject {
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
             [true, true, 86]);
+        // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
+        const far = ran(packed(1, false), 400, 3333);
+        const gone = went(far);
+        const sat = Math.round(3333 / Trots.TICK);
+        const lead = ends => 400 * Math.max(0, 1 - (ends * Trots.TICK) / 3333);
+        const quick = gone.filter(on => on.y === 0 && on.came / on.held > 2 && on.ends < sat);
+        const closed = quick[quick.length - 1].ends;
+        expect("she's over 240 pixels ahead: he gallops to close, then trails her at her pace",
+            [far.steps[0].way !== undefined, quick.length > 30,
+                quick.every(on => on.x - lead(on.ends) > 240),
+                gone.filter(on => on.ends > closed && on.ends < sat && on.y === 0)
+                    .every(on => on.came / on.held <= 2),
+                gone.some(on => on.ends > closed && on.ends < sat),
+                gone[gone.length - 1].ends - sat],
+            [true, true, true, true, true, 107]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
