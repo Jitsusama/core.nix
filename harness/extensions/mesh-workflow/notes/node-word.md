@@ -78,6 +78,10 @@ The count of a day's questions put to named cells
 machine or its node by that name alone. It reads records long after
 a node could vouch for one, and a name written falsely there only
 leaves a question out of a count: nothing is said or done on it.
+The reading of what flows to a session at rest
+(`lib/mesh/own-flow.ts`) goes by the name alone for the same reason:
+it reads the session's log, and a word signed so only fails to count
+as work brought, in a reading that orders nothing.
 
 This holds against whoever can only lay a message in the folder or
 sign one over a link. The record of the machine's name is the
