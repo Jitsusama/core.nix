@@ -1142,7 +1142,7 @@ mod tests {
                 "a line passed {width}:\n{drawn}"
             );
             for (start, word) in [
-                ("machine", "  state"),
+                ("MACHINE", "  STATE"),
                 ("kestrel", "  ready"),
                 (name.as_str(), "  ready"),
             ] {
@@ -1724,7 +1724,7 @@ mod tests {
             .collect();
         assert!(long.is_empty(), "lines past 20 columns: {long:?}");
         assert!(
-            drawn.starts_with("machine\na-machine-named-pas…\n"),
+            drawn.starts_with("MACHINE\na-machine-named-pas…\n"),
             "{drawn}"
         );
     }
