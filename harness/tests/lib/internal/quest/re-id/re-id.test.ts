@@ -127,7 +127,9 @@ describe("a pass over a machine's records", () => {
 
 	it("leaves an ended hypha its caller holds back, saying why", () => {
 		lay(ENDED, "retired");
-		const held = plan((id) => (id === ENDED ? "the node shares it" : undefined));
+		const held = plan((id) =>
+			id === ENDED ? "the node shares it" : undefined,
+		);
 		expect(held).toEqual({
 			moves: [],
 			stays: [{ id: ENDED, why: "the node shares it" }],
@@ -147,10 +149,7 @@ describe("a pass over a machine's records", () => {
 	it("moves an ended hypha with the ended one it names", () => {
 		lay(ENDED, "concluded");
 		lay(OTHER, "retired", ENDED);
-		expect(plan().moves.map((move) => move.to)).toEqual([
-			ENDED_NEW,
-			OTHER_NEW,
-		]);
+		expect(plan().moves.map((move) => move.to)).toEqual([ENDED_NEW, OTHER_NEW]);
 	});
 
 	it("leaves an ended hypha whose new id is a record's already", () => {
@@ -158,7 +157,9 @@ describe("a pass over a machine's records", () => {
 		lay(ENDED_NEW, "concluded");
 		expect(plan()).toEqual({
 			moves: [],
-			stays: [{ id: ENDED, why: `a record named ${ENDED_NEW} is here already` }],
+			stays: [
+				{ id: ENDED, why: `a record named ${ENDED_NEW} is here already` },
+			],
 		});
 	});
 
@@ -203,7 +204,7 @@ describe("one record moved", () => {
 		const moves = plan().moves;
 		const moving = new Set(moves.map((move) => move.from));
 		for (const move of moves) applyMove(move, moving, () => undefined);
-		expect(existsSync(dir)).toBeFalsy();
+		expect(existsSync(dir), "the old folder").toBeFalsy();
 		const after = read();
 		expect(after.errors).toEqual([]);
 		expect(after.index.quests.get(OTHER_NEW)?.doc.frontMatter.parent).toBe(
@@ -219,7 +220,10 @@ describe("one record moved", () => {
 		const applied = applyMove(move, new Set([ENDED]), () => "shared again");
 		expect(applied).toEqual({ left: move, why: "shared again" });
 		expect(readFileSync(join(dir, "README.md"), "utf8")).toBe(before);
-		expect(existsSync(join(root, ENDED_NEW))).toBeFalsy();
+		expect(
+			existsSync(join(root, ENDED_NEW)),
+			"a folder of the new id",
+		).toBeFalsy();
 	});
 
 	it("is left where a folder already stands under its new id", () => {
@@ -231,7 +235,7 @@ describe("one record moved", () => {
 			left: move,
 			why: `${join(root, ENDED_NEW)} is there already`,
 		});
-		expect(existsSync(dir)).toBeTruthy();
+		expect(existsSync(dir), "the old folder").toBeTruthy();
 	});
 
 	it("has a stopped pass's rename finished", () => {
@@ -239,7 +243,7 @@ describe("one record moved", () => {
 		const move = theMove();
 		const applied = applyMove(move, new Set([ENDED]), () => undefined);
 		expect(applied).toEqual({ moved: move, files: 0, mentions: 0 });
-		expect(existsSync(dir)).toBeFalsy();
+		expect(existsSync(dir), "the old folder").toBeFalsy();
 		expect(read().errors).toEqual([]);
 	});
 
@@ -253,7 +257,9 @@ describe("one record moved", () => {
 		writeFileSync(join(dir, "attachments", "chart.png"), bytes);
 		const move = theMove();
 		applyMove(move, new Set([ENDED]), () => undefined);
-		const kept = readFileSync(join(root, ENDED_NEW, "attachments", "chart.png"));
-		expect(kept.equals(bytes)).toBeTruthy();
+		const kept = readFileSync(
+			join(root, ENDED_NEW, "attachments", "chart.png"),
+		);
+		expect(kept.equals(bytes), "the bytes it held").toBeTruthy();
 	});
 });

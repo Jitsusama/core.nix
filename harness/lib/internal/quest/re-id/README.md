@@ -11,6 +11,9 @@ of it in its own record.
   that a record left behind names in its front matter.
 - `apply.ts`: one record moved on disk: its files rewritten under its
   lock, then its folder renamed.
+- `pass.ts`: one pass over a quests root, as `scripts/hypha-re-id.ts`
+  runs it: what the node still shares and what a session is still on
+  are left, and what it did is said.
 
 A hypha still growing is left: the node shares a record between
 machines by its id, and carrying a rename as the same record is the
