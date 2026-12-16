@@ -96,6 +96,13 @@ pub(super) fn place(one: &Load) -> Option<Result<(), Unfit>> {
     })
 }
 
+/// Whether a session could go to the machine of the row `one`, as
+/// it stands: it takes work, has room, refuses none by a taint and
+/// its facts aren't too old to place by ([`place`]).
+pub(crate) fn takes_a_session(one: &Load) -> bool {
+    place(one) == Some(Ok(()))
+}
+
 /// A row for another module's cases: the machine `name`, which
 /// takes work, its facts said now, spending `spent` of its
 /// processors, with room where `space`.
