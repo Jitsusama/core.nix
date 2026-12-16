@@ -274,7 +274,12 @@ not, is answered from its first piece, so none but the record's own
 places are made portable, is read whole to be sent. A file crossing
 in pieces is still read whole to be hashed: as it starts to cross,
 at most twice a minute while its size and time stand, and at each
-`Want` of it while they change. A worker older than `at`, if one is
+`Want` of it while they change. One longer than 10,000,000 bytes is
+named in the log, with its quest, its length and the machine it
+goes to, as it begins to cross: at its first piece where the node
+keeps no crossing of it at that length, and where it begins again
+from its start, which it does twice at most at one length until it
+has crossed whole. A worker older than `at`, if one is
 linked, is so sent a `Piece` of such a file where it was sent the
 file whole.
 At most 16 paths a link are named so, and one named again is said
