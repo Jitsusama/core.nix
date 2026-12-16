@@ -41,6 +41,7 @@ import {
 	mergedByLoop,
 } from "../../internal/session/handed-landing.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
+import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
 import { changeKeptIn, proposedFiles } from "./own-changes.ts";
 
@@ -249,6 +250,22 @@ function readKept(file: string): Kept {
 	};
 }
 
+/**
+ * `kept` of the change `file` keeps, with when it merged as the mark
+ * of the carry that brought it says, where it stands merged and its
+ * host gave no time: such a host is otherwise read as having merged it
+ * when it was first read merged, which after a carry is a time on
+ * this machine, so a landing weeks old would count as today's. That
+ * it merged is still only its host's to say.
+ */
+function mergedAsCarried(file: string, kept: Kept): Kept {
+	const { stands } = kept;
+	if (stands?.state !== "merged" || stands.mergedAt !== undefined) return kept;
+	const merged = carriedOf(file)?.merged;
+	if (merged === undefined) return kept;
+	return { ...kept, stands: { ...stands, mergedAt: merged } };
+}
+
 /** Whether a change's host need never be asked of it again. */
 function settled(stands: Stands | undefined): boolean {
 	return stands?.state === "merged" && stands.onTrunk === true;
@@ -274,7 +291,11 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 		if (remembered) return [remembered];
 		const url = changeKeptIn(file);
 		if (url === undefined) return [];
-		const change: OwnChange = { url, file, ...readKept(file) };
+		const change: OwnChange = {
+			url,
+			file,
+			...mergedAsCarried(file, readKept(file)),
+		};
 		if (settled(change.stands)) {
 			if (SETTLED.size >= MOST_REMEMBERED) SETTLED.clear();
 			SETTLED.set(file, change);
@@ -316,13 +337,16 @@ export function keepStands(
 
 /**
  * Keep that the ask of `change` begun `at` got no answer, and `why`,
- * beside how it last stood: one more try unanswered. A settled change
+ * beside how it last stood: one more try unanswered, unless it is not
+ * `counted` as one, as an ask off the clock's turns is not, since the
+ * tries say how long the clock waits to ask again. A settled change
  * keeps none, nor does one an ask begun later already read.
  */
 export function keepUnanswered(
 	change: Pick<OwnChange, "file">,
 	at: number,
 	why: string,
+	counted = true,
 ): void {
 	const kept = readKept(change.file);
 	if (settled(kept.stands)) return;
@@ -333,7 +357,7 @@ export function keepUnanswered(
 		...(kept.stands ? { stands: kept.stands } : {}),
 		unanswered: {
 			at,
-			tries: (kept.unanswered?.tries ?? 0) + 1,
+			tries: (kept.unanswered?.tries ?? 0) + (counted ? 1 : 0),
 			why: line.slice(0, MOST_WHY),
 		},
 	});
@@ -377,6 +401,21 @@ export interface Due {
 }
 
 /**
+ * `changes` by the host each is asked on, in the order given: every
+ * one of them, however many, since the caller says how many it asks.
+ */
+export function byHost(changes: readonly OwnChange[]): Due {
+	const pulls: (OwnChange & { pull: PullRef })[] = [];
+	const elsewhere: OwnChange[] = [];
+	for (const change of changes) {
+		const pull = pullOf(change.url);
+		if (pull) pulls.push({ ...change, pull });
+		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
+	}
+	return { pulls, elsewhere };
+}
+
+/**
  * The changes to ask of at `now`: each whose wait has passed, the one
  * asked longest ago first and those never asked before any, so every
  * one is asked in its turn however many there are. A settled change is
@@ -389,13 +428,7 @@ export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 				!settled(change.stands) && now - lastAsked(change) >= waits(change),
 		)
 		.sort((a, b) => lastAsked(a) - lastAsked(b));
-	const pulls: (OwnChange & { pull: PullRef })[] = [];
-	const elsewhere: OwnChange[] = [];
-	for (const change of due) {
-		const pull = pullOf(change.url);
-		if (pull) pulls.push({ ...change, pull });
-		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
-	}
+	const { pulls, elsewhere } = byHost(due);
 	return {
 		pulls: pulls.slice(0, MOST_PULLS_ASKED),
 		elsewhere: elsewhere.slice(0, MOST_ASKED_ELSEWHERE),

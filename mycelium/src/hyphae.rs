@@ -40,7 +40,7 @@ mod attached;
 mod drawn;
 mod whole;
 
-pub use drawn::{for_a_terminal, listed, read_from, shown};
+pub use drawn::{READ_ELSEWHERE, for_a_terminal, listed, more, read_from, rows, shown};
 
 /// The kind of a quest's record in the daemon interface.
 pub const KIND: &str = "hypha";

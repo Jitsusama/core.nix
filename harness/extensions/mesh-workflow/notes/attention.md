@@ -148,7 +148,14 @@ or more makes a glance. With no classifier,
 `PI_MESH_CLASSIFIER=off`, a failed call or one slower than
 2.5 s, a message is noted. A message that names this peer,
 something it owns or the path of a file it is changing is about
-its work without asking the classifier at all.
+its work without asking the classifier at all. News is the one
+exception: an fyi or a finding that names only a repository the
+peer works in is noted unjudged, as bearing on nothing it holds,
+since every peer working there owns that name alike. A landing's
+note to `#repo/<name>` is such news, so a cell whose hour has no
+room left reads it as one line (`damping.md`, What Is Shed). A
+question or a hold naming the repository is still about its
+work.
 
 While a peer is changing files, the classifier is shown them,
 latest first and at most twelve, and asked about what the peer

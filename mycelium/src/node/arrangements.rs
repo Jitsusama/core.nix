@@ -6,13 +6,24 @@
 //! an ask whose surface the node proves ([`super::asker::surface`]);
 //! any other is refused and nothing is kept. The node names its person
 //! and stamps the instant itself, so no asker says either.
+//!
+//! One arranged at another of the person's machines is kept as a
+//! link's end hands it over ([`heard`]), as a bidding is, with the
+//! person and the instant that machine's node wrote, and is told to
+//! no machine; and each arranged here is handed to the node's links
+//! to tell the machines they reach ([`kept_beside`]).
 
+mod heard;
 mod kept;
 
 pub(super) use kept::{Arrangements, KIND, LIVE};
 
+use std::path::Path;
+use std::sync::Arc;
+
 use super::Shared;
 use super::bidding::Asks;
+use crate::link::starts as link;
 use crate::record::arrangement::Arrangement;
 use crate::store::Store;
 use crate::wire::{Arrange, Reply, Response};
@@ -30,6 +41,17 @@ const ARRANGE: Asks = Asks {
     one: "an arrangement",
     ask: "an arrangement",
 };
+
+/// The arrangements `realm`'s node keeps, in its own file beside
+/// `carries`, with every one made here that it keeps handed to
+/// `links`, the links the node keeps in its own process, as it starts
+/// and each time those change: so each link tells the other end what
+/// the person arranged here, and nothing another machine told.
+pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Arc<Arrangements> {
+    let links = links.clone();
+    let kept = Arrangements::beside(carries, realm);
+    Arc::new(kept.telling(move |made| links.arrangements_told(made)))
+}
 
 impl<S: Store> Shared<S> {
     /// Keeps what the person arranges with an author as `asked` says

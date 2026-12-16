@@ -5,7 +5,7 @@
 //! the tests share are here, but nix-store's and strace's, each in a file
 //! of its own; the tests are beside this, a file to each of building, evaluating, a
 //! base got beside its tree, keeping a base, carrying one past a record,
-//! what each check read alone, and the command.
+//! sharing one between machines, what each check read alone, and the command.
 
 mod aging;
 mod alone;
@@ -26,6 +26,7 @@ mod pinning;
 mod probing;
 mod rooting;
 mod saying;
+mod sharing;
 mod strace;
 mod turning_away;
 
@@ -177,7 +178,8 @@ esac
 /// second; once one writes `base-chunk-fails`, the tree's first chunk
 /// leaves `tree-began` and waits for the base to fail, the base's first
 /// is killed once a second is under way, leaving `base-failed`, and that
-/// second goes on a second and a half more. Each chunk begun is kept in
+/// second goes on a second and a half more, each of the two once the
+/// run has had the killed one's end. Each chunk begun is kept in
 /// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
@@ -235,6 +237,14 @@ esac
 awaited() {
   tries=0
   until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
+# The killed chunk's end is had once nothing lists its process: a run
+# that was slow to have it gave the place a chunk left to the tree's.
+reaped() {
+  killed=$(cat "$STAND_IN/base-failed" 2>/dev/null); tries=0
+  while [ -n "$killed" ] && [ -e "/proc/$killed" ] && [ "$tries" -lt 1200 ]; do
+    tries=$((tries + 1)); sleep 0.05
+  done
 }
 case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
@@ -397,12 +407,13 @@ case "$5" in
       case "$5" in *"$(cat "$STAND_IN/holds")"*) awaited let-go ;; esac
     fi
     if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
-      : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
+      : > "$STAND_IN/tree-began"; awaited base-failed; reaped; sleep 0.3
     elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
       awaited base-second-began; sleep 0.2
-      echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+      echo "the base's chunk was killed" >&2; echo $$ > "$STAND_IN/base-killed"
+      mv "$STAND_IN/base-killed" "$STAND_IN/base-failed"; exit 1
     elif [ -e "$STAND_IN/base-chunk-fails" ]; then
-      : > "$STAND_IN/base-second-began"; awaited base-failed; sleep 1.5
+      : > "$STAND_IN/base-second-began"; awaited base-failed; reaped; sleep 1.5
     fi
     if [ -e "$STAND_IN/base-fails" ]; then
       tries=0
@@ -644,6 +655,9 @@ impl StandIn {
             // its letter on the pipe of a gate these tests run inside.
             .env_remove("NIX_OFFLOAD_WAITS_HERE")
             .env_remove("CHANGED_CHECKS_EVALUATED")
+            .env_remove("CHANGED_CHECKS_SHARE_TO")
+            .env_remove("CHANGED_CHECKS_COMING_WITHIN")
+            .env_remove("CHANGED_CHECKS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
