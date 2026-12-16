@@ -83,7 +83,7 @@ export interface Listings {
  */
 export function unlistedSaid(unlisted: Required<Listings>["unlisted"]): string {
 	const of = unlisted.of.map((path) => JSON.stringify(path)).join(", ");
-	return `its quest's record wasn't written for ${of}, so each the quest lists on another machine reads as that machine's still and a carry of the quest's trees onward leaves it here; quest tree-adopt with its folder as cwd lists one, forced where it is a clone: ${oneLine(unlisted.why)}`;
+	return `its hypha's record wasn't written for ${of}, so each the hypha lists on another machine reads as that machine's still and a carry of the hypha's trees onward leaves it here; hypha tree-adopt with its folder as cwd lists one, forced where it is a clone: ${oneLine(unlisted.why)}`;
 }
 
 /** A home as machines spell one, before what lies within it. */
