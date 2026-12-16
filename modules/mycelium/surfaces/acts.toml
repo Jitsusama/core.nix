@@ -307,10 +307,11 @@ why = "no command reads the look list"
 [act.session.has]
 tool = "/needs"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the map draws cells, and none of his looks"
+# The map shows each look that waits under the cell that pointed him at
+# it, and counts them in its foot; it opens and clears none.
+[act.map.has]
+file = "modules/mycelium/site/foot.ts"
+holds = '"look waits" : "looks wait"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/on.json"

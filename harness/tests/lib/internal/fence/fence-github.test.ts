@@ -29,6 +29,7 @@ import {
 	GITHUB_PLACEHOLDER,
 	githubDoorFolder,
 } from "../../../../lib/internal/fence/fence-github.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 const runtimeDir = "/run/user/1000";
 const folder = "/run/user/1000/pi-github/sessions/s-1";
@@ -181,7 +182,7 @@ describe("a fenced command with the GitHub door", () => {
 		writeFileSync(bundle, "");
 		server = createServer();
 		await new Promise<void>((settle) =>
-			server?.listen(join(session, "door.sock"), settle),
+			server?.listen(socketName(join(session, "door.sock")), settle),
 		);
 		const env = fencedEnv();
 		expect(env.get("HTTPS_PROXY")).toBe("http://127.0.0.1:4242");

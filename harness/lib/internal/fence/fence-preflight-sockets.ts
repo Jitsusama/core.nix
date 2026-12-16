@@ -12,12 +12,22 @@ import { CONNECTING_ASKS } from "./fence.ts";
 /**
  * What a node says of its connect to the socket at its argument:
  * `connected`, or the error's code, EACCES being Landlock's refusal.
+ * It goes into the socket's folder and connects by the file's name from
+ * there, which fits a Unix address however long the folder's path is,
+ * and is the socket's own file wherever the line runs: a short name
+ * made outside the fence would be a link the fence hides, and a hidden
+ * link would read as a socket kept out. A folder that can't be gone
+ * into says its own code, as a connect by the whole path would.
  */
 const CONNECT = [
-	'const s = require("node:net").connect(process.argv[1]);',
+	'const { basename, dirname } = require("node:path");',
 	'const say = (what) => process.stdout.write(what + "\\n", () => process.exit(0));',
+	"try {",
+	"process.chdir(dirname(process.argv[1]));",
+	'const s = require("node:net").connect("./" + basename(process.argv[1]));',
 	's.on("connect", () => say("connected"));',
 	's.on("error", (e) => say(e.code));',
+	"} catch (e) { say(e.code); }",
 ].join(" ");
 
 /** A line saying how a connect to `path` went, run outside or inside. */

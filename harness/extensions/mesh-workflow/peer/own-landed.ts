@@ -11,7 +11,8 @@
  * at a time here, and a landing heard meanwhile has it asked about
  * once more as that one ends. A host that can't be asked now leaves
  * how its changes stood, and keeps beside each why it gave no answer,
- * so the count says how many went unanswered and the record says why.
+ * so the count says how many went unanswered and the record says why
+ * (lib/mesh/looks/own-asked.ts asks, and keeps).
  *
  * The same read is where a merge made by any road is heard, so a
  * change found on trunk that nobody said landed is said here, once
@@ -43,6 +44,7 @@ import {
 	shareQuestChanges,
 } from "../../../lib/mesh/looks/changes-shared.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
+import { askHosts, type HostedOf } from "../../../lib/mesh/looks/own-asked.ts";
 import {
 	ownChangesBeside,
 	ownerFolder,
@@ -50,17 +52,8 @@ import {
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	changesKeptHere,
-	type Due,
 	dueToAsk,
-	keepStands,
-	keepUnanswered,
-	NO_ANSWER,
 	ownChanges,
-	ownQueryFor,
-	type Stands,
-	saidStands,
-	standsFrom,
-	standsOf,
 } from "../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
@@ -77,18 +70,6 @@ import type { MeshState } from "./mesh.ts";
 
 /** How long one ask of GitHub about a quest's changes may take. */
 const OWN_ASK_TIMEOUT_MS = 30_000;
-
-/** What a host other than GitHub said of a change, or none where nothing claims it. */
-export type HostedOf = (url: string) => Promise<
-	| {
-			readonly state: Stands["state"];
-			readonly base?: string;
-			readonly head?: string;
-			readonly title?: string;
-			readonly mergeCommit?: string;
-	  }
-	| undefined
->;
 
 /** One ask about a quest's own changes. */
 export interface OwnAsk {
@@ -117,108 +98,18 @@ export async function askAboutOwnChanges(ask: OwnAsk): Promise<void> {
 		if (due.pulls.length === 0 && due.elsewhere.length === 0) return;
 		const folder = ownerFolder(ask.dir, ask.quest);
 		if (!takeTurnToAsk(folder, ask.session, now) && !ask.whoeversTurn) return;
-		await Promise.all([
-			askGitHub(ask.pi, due.pulls, now),
-			askElsewhere(ask.hosted ?? hostedChangeOf, due.elsewhere, now),
-		]);
+		await askHosts(
+			due,
+			{
+				gh: (args) =>
+					ask.pi.exec("gh", [...args], { timeout: OWN_ASK_TIMEOUT_MS }),
+				hosted: ask.hosted ?? hostedChangeOf,
+			},
+			now,
+		);
 	} catch {
 		// The record unreadable or unwritable now: asked again next turn.
 	}
-}
-
-/** Why an ask failed, in a line. */
-function whyFailed(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
-/** Keep that none of `changes` was answered for at the ask begun `now`. */
-function noneAnswered(
-	changes: readonly { readonly file: string }[],
-	now: number,
-	why: string,
-): void {
-	for (const change of changes) {
-		try {
-			keepUnanswered(change, now, why);
-		} catch {
-			// Unwritable now: asked again next turn.
-		}
-	}
-}
-
-/** Ask GitHub, in one query, how the quest's pull requests stand. */
-async function askGitHub(
-	pi: Pick<ExtensionAPI, "exec">,
-	pulls: Due["pulls"],
-	now: number,
-): Promise<void> {
-	if (pulls.length === 0) return;
-	let said: unknown;
-	try {
-		const ran = await pi.exec(
-			"gh",
-			[
-				"api",
-				"graphql",
-				// The query names pull requests of github.com alone, whatever
-				// host gh would otherwise ask.
-				"--hostname",
-				"github.com",
-				"-f",
-				`query=${ownQueryFor(pulls.map((one) => one.pull))}`,
-			],
-			{ timeout: OWN_ASK_TIMEOUT_MS },
-		);
-		// Not on its exit: one pull request GitHub can't find makes gh
-		// exit 1 with the others' answers still in its data.
-		if (ran.stdout.trim() === "") {
-			noneAnswered(pulls, now, ran.stderr.trim() || NO_ANSWER);
-			return;
-		}
-		said = JSON.parse(ran.stdout);
-	} catch (error) {
-		// GitHub unreachable or its answer unreadable: asked again later.
-		noneAnswered(pulls, now, whyFailed(error));
-		return;
-	}
-	const read = standsFrom(pulls.length, said, now);
-	pulls.forEach((change, at) => {
-		const answered = read[at];
-		if (answered === undefined) return;
-		try {
-			if (saidStands(answered)) keepStands(change, answered);
-			else keepUnanswered(change, now, answered.why);
-		} catch {
-			// Unwritable now: asked again next turn.
-		}
-	});
-}
-
-/** Ask each other host, a change at a time, how the quest's changes stand. */
-async function askElsewhere(
-	hosted: HostedOf,
-	changes: Due["elsewhere"],
-	now: number,
-): Promise<void> {
-	const answers = await Promise.allSettled(
-		changes.map((change) => hosted(change.url)),
-	);
-	changes.forEach((change, at) => {
-		const answer = answers[at];
-		try {
-			if (answer?.status === "fulfilled" && answer.value !== undefined) {
-				keepStands(change, standsOf(answer.value, now));
-			} else {
-				keepUnanswered(
-					change,
-					now,
-					answer?.status === "rejected" ? whyFailed(answer.reason) : NO_ANSWER,
-				);
-			}
-		} catch {
-			// Unwritable now: asked again next turn.
-		}
-	});
 }
 
 /** How long a quest's changes go between two passes that share them. */

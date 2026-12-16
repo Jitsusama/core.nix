@@ -30,8 +30,14 @@ function sketch(shapes: string): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">${shapes}</svg>`;
 }
 
-/** The mark of each kind of row inside a cell but a cell's, which wears its own: a document, more of them. */
+/**
+ * The mark of each kind of row inside a cell but a cell's, which wears its own: a look
+ * that waits on him, a document, more of them.
+ */
 const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
+  look: sketch(
+    '<path d="M1.5 8c2-3 4.1-4.5 6.5-4.5S12.5 5 14.5 8c-2 3-4.1 4.5-6.5 4.5S3.5 11 1.5 8z"/><circle class="dot" cx="8" cy="8" r="1.7"/>',
+  ),
   document: sketch('<path d="M4 2h6l3 3v9H4zM6.5 7h4M6.5 10h4"/>'),
   more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
 };

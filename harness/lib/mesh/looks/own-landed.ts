@@ -320,13 +320,16 @@ export function keepStands(
 
 /**
  * Keep that the ask of `change` begun `at` got no answer, and `why`,
- * beside how it last stood: one more try unanswered. A settled change
+ * beside how it last stood: one more try unanswered, unless it is not
+ * `counted` as one, as an ask off the clock's turns is not, since the
+ * tries say how long the clock waits to ask again. A settled change
  * keeps none, nor does one an ask begun later already read.
  */
 export function keepUnanswered(
 	change: Pick<OwnChange, "file">,
 	at: number,
 	why: string,
+	counted = true,
 ): void {
 	const kept = readKept(change.file);
 	if (settled(kept.stands)) return;
@@ -337,7 +340,7 @@ export function keepUnanswered(
 		...(kept.stands ? { stands: kept.stands } : {}),
 		unanswered: {
 			at,
-			tries: (kept.unanswered?.tries ?? 0) + 1,
+			tries: (kept.unanswered?.tries ?? 0) + (counted ? 1 : 0),
 			why: line.slice(0, MOST_WHY),
 		},
 	});
@@ -381,6 +384,21 @@ export interface Due {
 }
 
 /**
+ * `changes` by the host each is asked on, in the order given: every
+ * one of them, however many, since the caller says how many it asks.
+ */
+export function byHost(changes: readonly OwnChange[]): Due {
+	const pulls: (OwnChange & { pull: PullRef })[] = [];
+	const elsewhere: OwnChange[] = [];
+	for (const change of changes) {
+		const pull = pullOf(change.url);
+		if (pull) pulls.push({ ...change, pull });
+		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
+	}
+	return { pulls, elsewhere };
+}
+
+/**
  * The changes to ask of at `now`: each whose wait has passed, the one
  * asked longest ago first and those never asked before any, so every
  * one is asked in its turn however many there are. This machine's own
@@ -399,13 +417,7 @@ export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 				Number(a.said === true) - Number(b.said === true) ||
 				lastAsked(a) - lastAsked(b),
 		);
-	const pulls: (OwnChange & { pull: PullRef })[] = [];
-	const elsewhere: OwnChange[] = [];
-	for (const change of due) {
-		const pull = pullOf(change.url);
-		if (pull) pulls.push({ ...change, pull });
-		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
-	}
+	const { pulls, elsewhere } = byHost(due);
 	return {
 		pulls: pulls.slice(0, MOST_PULLS_ASKED),
 		elsewhere: elsewhere.slice(0, MOST_ASKED_ELSEWHERE),

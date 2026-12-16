@@ -137,6 +137,16 @@ left Landed naming the change before.
     pairs, which are cells started on this sign with nobody's word.
     The start's answer is read as it passes, so the tool that starts
     a cell knows nothing of this.
+  - That record stays on the machine that told it, and home reads no
+    other machine's. So each telling is also said once on pi's bus
+    (`lib/internal/session/outgrown-told.ts`), its time and its signs
+    and no count, and the mesh keeps the last in the session's
+    presence as `outgrown`, which crosses every link. The harness of
+    a cell the session starts reads it where that cell runs, and the
+    hypha the cell makes says it as `split-told`
+    (`extensions/quest-workflow/sessions/split-at-birth.ts`), in a
+    folder home already keeps. A presence lost, as by a carry to
+    another machine, says no telling until the next one.
   - A rollover leaves every compaction but the last in the parent
     log, so each is also kept as an `own-compaction` entry, which a
     rollover carries, and the count is of both, each once. A session
@@ -232,8 +242,8 @@ left Landed naming the change before.
     as a need. It tells no other cell and orders nothing.
   - It is given an hour on, then after twice the rest for each given
     in a row, three in a row at the most until something else is
-    written to the session, counted from its log and never from the
-    line's wording; six in a day for a cell by the record; none for a
+    written to the session (news said to a group at large is not),
+    counted from its log and never from the line's wording; six in a day for a cell by the record; none for a
     rest over a day old, which the flow reading tells.
   - A stop of the person's holds it, kept once, and the next look
     asks again; a paused session and one the mesh names no cell for
