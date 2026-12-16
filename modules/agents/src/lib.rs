@@ -32,6 +32,7 @@
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
 //! - `peered`: the asks answered by the connection each came on.
+//! - `by_page`: a page's words, said to the node as pressed on a page.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `returning`: what this machine's node says of bringing each back
 //!   after a boot, laid on its record to reopen.
@@ -103,6 +104,7 @@
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
 //! - `delivered`: what a cell's own quest delivered, on its page.
 //! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
+//! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
 //! - `holds`: what each held session takes of this machine, by its scope.
@@ -115,10 +117,12 @@ pub mod arrangement;
 pub mod asker;
 pub mod asks;
 pub mod beside;
+pub mod by_page;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;
 pub mod causes;
+pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;

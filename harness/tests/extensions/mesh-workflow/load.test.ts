@@ -112,6 +112,30 @@ describe("a session's load", () => {
 		expect(sent[3]?.message.details).not.toHaveProperty("beside");
 	});
 
+	it("lays no presence again for a message heard that crosses nothing", async () => {
+		const { sent, fire } = await startSession({}, { isIdle: () => false });
+		// Its first word of a load is said at once.
+		await news(2, sent);
+		await vi.waitFor(() => expect(ownPresence()?.load).toBeDefined());
+		const laid = ownPresence()?.at;
+
+		for (const from of SENDERS.slice(2)) {
+			const before = sent.length;
+			fromElsewhere({ from, text: `main moved for ${from}` });
+			await vi.waitFor(() => expect(sent).toHaveLength(before + 1));
+		}
+		fromElsewhere({ to: ["@7M6JKG"], text: "the list you need" });
+		await vi.waitFor(() => expect(sent).toHaveLength(5));
+
+		expect(ownPresence()).toMatchObject({
+			at: laid,
+			load: { now: { heard: 1 } },
+		});
+		// Laid for another reason, the record says the count as it stands.
+		await fire("agent_start");
+		expect(ownPresence()?.load?.now.heard).toBe(5);
+	});
+
 	it("glances at news that bears on nothing it holds once its hour has no room", async () => {
 		const { sent, entries } = await startSession({}, { isIdle: () => false });
 		await news(MOST_UNASKED_AN_HOUR, sent);

@@ -1,11 +1,12 @@
 //! The quests daemon: follows the node's two lists of quests, the open
 //! and the ended, and its sessions, makes Quests' rows from all of it in
-//! one loop, and serves the open ones' to the launcher over the socket
-//! systemd holds for it, each watch told only the rows that moved. A
-//! search finds among every quest, ended ones too (search.rs). Beside
-//! them it says what moved for each open quest since Joel last looked
-//! (moved.rs), from the asks file, until `looked` gives back what he was
-//! shown of it.
+//! one loop, again only once something they read moved (making.rs), and
+//! serves the open ones' to the launcher over the socket systemd holds
+//! for it, each watch told only the rows that moved. A search finds
+//! among every quest, ended ones too (search.rs). Beside them it says
+//! what moved for each open quest since Joel last looked (moved.rs),
+//! from the asks file, until `looked` gives back what he was shown of
+//! it.
 //!
 //! Its unit alone starts it, in the terminal kit's shape, as
 //! `quests --help` says (`help()`): `--vocabulary` is the launcher's
@@ -24,14 +25,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
-use daemon_serve::watch::{Held, follow};
-use quests::folders;
+use daemon_serve::watch::follow;
+use quests::making::Making;
 use quests::moved::{self, Ask, Looked};
-use quests::quest::Quest;
 use quests::search::Searched;
-use quests::served::{self, Inputs};
 use quests::words::Words;
-use ready_rows::kept::Kept;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help, flags};
 
@@ -450,9 +448,7 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
     if let Some((asks, _)) = &args.asks {
         watch_asks(asks.clone(), to);
     }
-    let (mut open, mut ended, mut sessions) = (Held::default(), Held::default(), Held::default());
-    let mut asks: Vec<Ask> = Vec::new();
-    let mut kept = Kept::default();
+    let mut making = Making::new(home, words, Arc::clone(&searched));
     let looked_at = args.asks.as_ref().map(|(_, kept)| kept.as_path());
     // Whether the first asks are still to be taken as shown: only where
     // nothing was kept of what he looked at.
@@ -462,57 +458,38 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
         .is_none();
     let mut due = None;
     while let Ok(first) = next_heard(&heard, due) {
-        // Everything said meanwhile is taken before the rows are made, so
+        // A date What Moved shows came due, or may have while asleep. One
+        // that passed while something was being said is owed all the
+        // same, however much is said after it.
+        if first.is_none() || due.is_some_and(|at| at <= now_ms()) {
+            making.owes_what_moved();
+        }
+        // Everything said meanwhile is taken before anything is made, so
         // the node writing both lists at once makes the rows once.
-        let mut moved = first.is_none();
         for one in first.into_iter().chain(heard.try_iter()) {
-            moved |= match one {
-                Heard::Open(answer) => !open.took(&answer).is_empty(),
-                Heard::Ended(answer) => !ended.took(&answer).is_empty(),
-                // A session said again with only its times new moves no
-                // row, as none reads when a session was heard or said.
-                Heard::Sessions(answer) => sessions.took_moving(&answer),
+            match one {
+                Heard::Open(answer) => making.open(&answer),
+                Heard::Ended(answer) => making.ended(&answer),
+                Heard::Sessions(answer) => making.sessions(&answer),
                 Heard::Asks(now) => {
                     first_shown(&seen, &now, looked_at, &mut baseline);
-                    std::mem::replace(&mut asks, now) != asks
+                    making.asked(now);
                 }
                 Heard::Looked => {
-                    let_go(&seen, &asks, looked_at);
-                    true
+                    let_go(&seen, making.asks(), looked_at);
+                    making.owes_what_moved();
                 }
-            };
+            }
         }
-        if !moved {
+        if making.rests() {
             continue;
         }
-        let made = served::made(&Inputs {
-            open: &open,
-            ended: &ended,
-            sessions: &sessions,
-            home: &home,
-            words: &words,
-        });
-        *searched.lock().unwrap_or_else(PoisonError::into_inner) = Searched::of(&made);
-        let quests: Vec<Quest> = open.records().map(|(_, record)| Quest(record)).collect();
         let now = now_ms();
-        due = moved::next_due(&asks, now);
-        let beside = vec![
-            served::summary_record(&made.said),
-            folders::record(&made.open, &home),
-            moved::record(
-                &asks,
-                &seen
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone()
-                    .unwrap_or_default(),
-                &quests,
-                &words,
-                now,
-            ),
-        ];
-        if !kept.take(made.open, beside).is_empty() {
-            shared.change(kept.all().cloned().collect(), json!({}));
+        due = making.next_due(now);
+        let looked = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let told = making.made(&looked.unwrap_or_default(), now);
+        if !told.is_empty() {
+            shared.mend(told.changed, &told.gone, json!({}));
         }
     }
     Ok(())

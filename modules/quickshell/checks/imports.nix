@@ -170,6 +170,7 @@
     "PiSource.js"
     "QuestId.js"
   ];
+  "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"

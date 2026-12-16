@@ -270,8 +270,10 @@ reader.
   letters, going no further: a command that looks for no node and
   a node that serves no socket, its own socket named or not, each
   ending refused (77) and told which variable names the folder;
-  and a command that names its socket asking that one all the same,
-  as a node told a temporary folder alone serves its socket in it
+  and a command that names its socket asking that one all the same
+  and looking for the sessions held beside it, as a node told a
+  temporary folder alone serves its socket in it and a command told
+  one looks for the sessions held there
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
@@ -406,6 +408,11 @@ reader.
   counted, the memory it holds, the disk its state takes, nothing
   sent or received where it links with none, and the bar it is held
   to, with no rate while it has counted under a minute
+- `leaves-unjudged.txt`: the kinds of frame that bear what a session
+  wrote or read past no judge of what leaves a machine, a kind a
+  line, held to those `sources/leaves.rs` classes so and to main's
+  by `nix/counts.sh --name-raised`, so a head that sends a session's
+  words by a new kind of frame either has them judged or is refused
 - `library-readers.txt`: how many times each file hands a word
   another program said to `serde_json`'s own reader of a value, a
   path, a count and the keeper who owes its going a line, each held

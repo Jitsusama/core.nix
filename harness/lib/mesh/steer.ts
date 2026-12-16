@@ -77,6 +77,7 @@ import {
 	NO_RAISING,
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
+import { saysRegrown } from "./regrown-word.ts";
 import {
 	FROM_MACHINE,
 	FROM_PERSON,
@@ -304,6 +305,8 @@ export interface Steer {
 	 * is never an act of the person's.
 	 */
 	readonly ordered?: OrderedCarry;
+	/** Whether its words are its node's that it regrew the session (regrown-word.ts). */
+	readonly regrown?: true;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -466,6 +469,9 @@ export function steerFrom(
 		// A want and a look each keep their id as they are raised again.
 		...(act === "answer" && (want || look) && raised !== undefined
 			? { raised }
+			: {}),
+		...(!act && text !== "" && saysRegrown(parsed, from)
+			? { regrown: true as const }
 			: {}),
 		file,
 	};
