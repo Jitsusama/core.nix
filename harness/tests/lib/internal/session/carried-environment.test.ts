@@ -4,6 +4,7 @@ import {
 	carriedEnvironment,
 } from "../../../../lib/internal/session/carried-environment.ts";
 import { holderCommand } from "../../../../lib/internal/session/park.ts";
+import { asksNoScreen } from "../../../../lib/internal/session/screen-variable.ts";
 
 describe("the environment a session carries back", () => {
 	it("keeps the fence's and the spawner's settings, and nothing else", () => {
@@ -14,6 +15,20 @@ describe("the environment a session carries back", () => {
 				HOME: "/home/me",
 			}),
 		).toEqual({ PI_SANDBOX: "fence", PI_SPAWNER: "on" });
+	});
+
+	// 16 December: a session started with no screen of pi's comes back
+	// from a park, a restart or a move with none, as it was started.
+	it("keeps that a session has no screen of pi's", () => {
+		expect(carriedEnvironment({ PI_SCREEN: "none", TERM: "xterm" })).toEqual({
+			PI_SCREEN: "none",
+		});
+		expect(asCarriedEnvironment({ PI_SCREEN: "none" })).toEqual({
+			PI_SCREEN: "none",
+		});
+		expect(asksNoScreen({ PI_SCREEN: "none" }), "none says so").toBe(true);
+		for (const other of [{}, { PI_SCREEN: "" }, { PI_SCREEN: "pi" }])
+			expect(asksNoScreen(other), JSON.stringify(other)).toBe(false);
 	});
 
 	it("is nothing for a session started without either", () => {
