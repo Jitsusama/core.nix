@@ -45,9 +45,7 @@ import { rmSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
-import type { Look } from "../../mesh/looks/looks.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
-import type { KeptWant } from "../session/kept-wants.ts";
 import type { CarriedAbove } from "./above.ts";
 import { patchChanges } from "./changes.ts";
 import type { RanBehind } from "./current-code.ts";
@@ -73,7 +71,6 @@ import {
 	refusedAsUnread,
 } from "./last-copy.ts";
 import { copyBeside, SHARE_TAKES, sized, ZIPPED } from "./log-copy.ts";
-import type { LookingHandover } from "./looks-along.ts";
 import type { CarriedNote } from "./notes.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import {
@@ -87,9 +84,14 @@ import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
+import {
+	type StandingCarried,
+	type StandingHandover,
+	standingSaid,
+} from "./waiting-along.ts";
 
 /** What is carried, and where. */
-export interface Carrying {
+export interface Carrying extends StandingCarried {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;
@@ -137,21 +139,6 @@ export interface Carrying {
 	 * file names both, so whoever reads it knows which code made it.
 	 */
 	readonly harness?: RanBehind | undefined;
-	/**
-	 * What the session waits on its person for, as its kept file holds
-	 * it here (../session/kept-wants.ts), none where none stands: its
-	 * done file names them, so the machine it lands on keeps them as its
-	 * own. Left out where nothing is known of it, as for a session that
-	 * kept no file, and where it lands is then left as it was.
-	 */
-	readonly wants?: readonly KeptWant[] | undefined;
-	/**
-	 * The looks the session has standing on its person's list here
-	 * (looks-along.ts): its done file names them, so the machine it
-	 * lands on keeps each in its own looks folder. Left out where none
-	 * stands, and where it lands is then left as it was.
-	 */
-	readonly looks?: readonly Look[] | undefined;
 	/**
 	 * Its quest's scratch folder, which goes in one archive beside its
 	 * done file (scratch-packed.ts); left out, nothing of one goes.
@@ -293,7 +280,7 @@ async function carryAll(
 			: await watch.step("scratch", () =>
 					packedBeside(carrying.scratch, stage.folder, session.id, paths),
 				);
-	const said: LookingHandover = {
+	const said: StandingHandover = {
 		session: session.id,
 		quest: carrying.quest,
 		cwd: ranIn(session.cwd, home, handed),
@@ -306,8 +293,7 @@ async function carryAll(
 			: { notes: carrying.notes }),
 		...(carrying.above === undefined ? {} : { above: carrying.above }),
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
-		...(carrying.wants === undefined ? {} : { wants: carrying.wants }),
-		...(carrying.looks === undefined ? {} : { looks: carrying.looks }),
+		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
