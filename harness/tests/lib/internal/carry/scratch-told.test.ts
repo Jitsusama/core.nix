@@ -241,7 +241,7 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 
 		expect(told()).toEqual([]);
 		expect(warned.at(-1)).toBe(
-			`${SESSION} isn't steered of the scratch it lacks, since its arrival didn't end whole or a copy of it here may answer its address: they are named above, and in its arrival's record where one was written.`,
+			`${SESSION} isn't steered of the scratch it lacks, since its arrival didn't end whole or a copy of it here may answer its address: its arrival's record says what, where one was written.`,
 		);
 	});
 
