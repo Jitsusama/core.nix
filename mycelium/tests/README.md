@@ -38,6 +38,8 @@ reader.
   of a node from before it read them, a refusal that only quotes
   the parser's words said as that socket said it, and refused
   nothing where another account holds that socket
+- `as_a_node/`: a socket answered as a node's is, one answer an ask
+  and every machine it knows whenever asked, that `followed.rs` asks
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -158,7 +160,9 @@ reader.
   builds its records name, by the name the node says the machine has,
   keeping a refusal in mycelium's own folder and ending badly for it;
   following what the machine's `taken` fact says it took without
-  asking; and asking no node where no record names a build, while a
+  asking; asking no node for a build two other machines' facts say
+  they pointed back from; and asking no node where no record names
+  a build, while a
   record it can't read ends it badly; printing what a run did before
   its node went unanswered; and ending badly for a run that failed
   though nobody reads its lines. And `mycelium records` against a
