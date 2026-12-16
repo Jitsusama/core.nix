@@ -68,6 +68,7 @@ beforeEach(() => {
 	exits = [];
 	said = [];
 	kept = 0;
+	named = undefined;
 	node = async () => "its hold here is marked parked and named";
 	unwoken = undefined;
 	wakesAsked = 0;
@@ -94,8 +95,12 @@ const session = (): Parkable => ({
 	} as unknown as Parkable["sessionManager"],
 });
 
-const keepOwn: typeof keepOwnHold = async () => {
+/** What its node was last asked to start a wake with. */
+let named: readonly string[] | undefined;
+
+const keepOwn: typeof keepOwnHold = async (keeping) => {
 	kept += 1;
+	named = keeping.command;
 	return node();
 };
 
@@ -235,7 +240,7 @@ describe("a worker machine's session, idle", () => {
 		expect(kept).toBe(0);
 	});
 
-	it("is parked though its launcher started it with flags of its own, which a wake gets again", async () => {
+	it("is parked though its launcher started it with flags of its own, its wake named by its id and model alone", async () => {
 		// What every session of one worker machine ran with on 16
 		// December, when the clock read them as lost and parked none.
 		const { clock, watched } = clocked(WORKER, {
@@ -249,9 +254,11 @@ describe("a worker machine's session, idle", () => {
 				"--skill",
 				"/harness/skills",
 				"--tools",
-				"read,bash",
+				"+codemode,+tool_search",
 				"--session",
 				SESSION,
+				"--model",
+				"a/b",
 			],
 		});
 		clock.at += PARK_AFTER_MS;
@@ -259,6 +266,20 @@ describe("a worker machine's session, idle", () => {
 		expect(watched.look(), "nothing holds it").toBeUndefined();
 		await until("it to exit as parked", () => exits.length > 0);
 		expect(kept, "its node was asked to keep its hold").toBe(1);
+		expect(
+			named,
+			"the launcher's words are its to give again, so the wake names none",
+		).toEqual(["pi", "--session", SESSION, "--model", "a/b"]);
+	});
+
+	it("is not parked where its starter named a flag its wake would drop", () => {
+		const { clock, watched } = clocked(WORKER, {
+			args: ["--no-extensions", "--tools", "+codemode", "--no-tools"],
+		});
+		clock.at += PARK_AFTER_MS;
+
+		expect(watched.look()).toBe("its wake would drop --no-tools");
+		expect(kept).toBe(0);
 	});
 
 	it("starts no program while something else holds the park, or its log isn't written", () => {

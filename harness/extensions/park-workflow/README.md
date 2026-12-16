@@ -242,17 +242,21 @@ this. Its awake note says which:
 
 - **A wake that would not come back as itself**
   ([`worker-clock.ts`](worker-clock.ts)), read each look from the
-  machine alone: a folder gone, a sprout's tree moved off the
-  branch its worker machine cut, and a wake nothing says begins in
-  the folder its conversation was made in
-  (`PI_ROOM_BEGINS_WHERE_HELD`, a carry's own launcher or its
-  sprout's tree). Its holder starts a wake as it starts one made
-  again, and pi stops at a question nobody answers where it finds
-  the conversation among another folder's. The flags its pi runs
-  with are not asked after: a wake names the session with its
-  model flags alone and the machine's launcher adds the rest again,
-  as at its start. Read as lost, they kept all 50 idle sessions of
-  the first machine switched on awake, on 16 December.
+  machine alone: a flag its starter named that a wake drops, a
+  folder gone, a sprout's tree moved off the branch its worker
+  machine cut, and a wake nothing says begins in the folder its
+  conversation was made in (`PI_ROOM_BEGINS_WHERE_HELD`, a carry's
+  own launcher or its sprout's tree). Its holder starts a wake as
+  it starts one made again, and pi stops at a question nobody
+  answers where it finds the conversation among another folder's.
+  A wake names the session with its model flags alone, and the
+  machine's launcher adds its own words again as at its start
+  (`--no-extensions`, `--no-approve`, `--session-dir`, each `-e`,
+  `--skill` and one `--tools`), so those are not lost: read as
+  lost, they kept all 50 idle sessions of the first machine
+  switched on awake, on 16 December. A flag beyond them, such as
+  `--no-tools` or a second `--tools`, is its starter's, and holds
+  the park.
 - **A sense it holds,** which the mesh refuses: its node wakes a
   parked session each time what it senses moves, and that wake is a
   turn, where the same word reaching it awake starts none. It holds

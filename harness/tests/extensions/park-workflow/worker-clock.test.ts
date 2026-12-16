@@ -1,8 +1,9 @@
 /**
  * What holds the idle clock's park of a worker machine's session for
- * its wake: a folder gone, a sprout's tree moved off its branch, and
- * a wake nothing says begins where its conversation was made; over
- * real folders. And an answer kept only
+ * its wake: a flag its starter named that the wake would drop, a
+ * folder gone, a sprout's tree moved off its branch, and a wake
+ * nothing says begins where its conversation was made; over real
+ * folders. And an answer kept only
  * while it holds the park.
  */
 
@@ -21,6 +22,7 @@ import {
 	WAKE_BEGINS_UNTOLD,
 	type Woken,
 	wakeAstray,
+	wakeDrops,
 } from "../../../extensions/park-workflow/worker-clock.ts";
 import { FOLDER_GONE } from "../../../lib/internal/reload/laid.ts";
 
@@ -40,8 +42,28 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** A session in `folder`, its record where a start reads. */
+/**
+ * What a worker machine's launcher gave every session there on 16
+ * December, before its starter's own words.
+ */
+const LAUNCHED = [
+	"--no-extensions",
+	"--no-approve",
+	"--session-dir",
+	"/sessions",
+	"-e",
+	"/harness",
+	"-e",
+	"builtin:tool-search",
+	"--skill",
+	"/skills",
+	"--tools",
+	"+codemode,+tool_search",
+];
+
+/** A session in `folder`, started plainly, its record where a start reads. */
 const seat = (folder: string, more: Partial<Woken> = {}): Woken => ({
+	args: [],
 	folder,
 	record: join(root, "sessions", "session.jsonl"),
 	reads: join(root, "sessions"),
@@ -83,6 +105,53 @@ describe("a wake of a worker machine's session the clock would park", () => {
 
 	it("does not where the folder it runs in is gone", () => {
 		expect(wakeAstray(seat(join(root, "removed")), TOLD)).toBe(FOLDER_GONE);
+	});
+
+	it("comes back as itself started with its launcher's words, its id and its model", () => {
+		const started = seat(root, {
+			args: [
+				...LAUNCHED,
+				"--session",
+				"0a1b2c3d",
+				"--model",
+				"a/b",
+				"--thinking",
+				"low",
+			],
+		});
+
+		expect(wakeAstray(started, TOLD)).toBeUndefined();
+	});
+
+	it.each([
+		{ named: "no tools", words: ["--no-tools"], drops: "--no-tools" },
+		{
+			named: "a palette of its own, after its launcher's",
+			words: ["-t", "read"],
+			drops: "-t",
+		},
+		{
+			named: "no skills and a mode",
+			words: ["--no-skills", "--mode", "json"],
+			drops: "--no-skills, --mode",
+		},
+	])(
+		"does not where its starter named $named, which a wake drops, said first",
+		({ words, drops }) => {
+			const started = seat(join(root, "removed"), {
+				args: [...LAUNCHED, "--model", "a/b", ...words],
+			});
+
+			expect(wakeAstray(started, TOLD)).toBe(`its wake would drop ${drops}`);
+		},
+	);
+
+	it("reads a palette as its starter's where its launcher gave none", () => {
+		expect(wakeDrops(["--tools", "read"]), "the launcher's one").toEqual([]);
+		expect(
+			wakeDrops(["--tools", "+codemode", "--tools", "read"]),
+			"the second is its starter's",
+		).toEqual(["--tools"]);
 	});
 });
 
