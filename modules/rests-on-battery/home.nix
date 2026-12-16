@@ -41,12 +41,27 @@ let
     text = builtins.readFile ./rests-on-battery.sh;
   };
   # The file whose age says how long a unit has rested: the one it names,
-  # or one the look keeps for it and touches at each run it lets go.
-  asked =
-    name: unit:
-    if unit.ran != null then "--ran ${unit.ran}" else "--let-go %S/rests-on-battery/${name}";
+  # or one the look keeps for it and touches at each run it lets go. %N
+  # is the unit's name as systemd has it, so each instance of a template
+  # named `tidy@` keeps a file, and is told of, by its own name.
+  asked = unit: if unit.ran != null then "--ran ${unit.ran}" else "--let-go %S/rests-on-battery/%N";
+  # A name ending as a unit's kind does names no service, so its drop-in
+  # would lie beside nothing.
+  kinds = [
+    ".automount"
+    ".device"
+    ".mount"
+    ".path"
+    ".scope"
+    ".service"
+    ".slice"
+    ".socket"
+    ".swap"
+    ".target"
+    ".timer"
+  ];
   dropIn =
-    name: unit:
+    unit:
     if unit.longestHours == null then
       ''
         # Rests off the charger (jitsusama.rests-on-battery.units).
@@ -58,7 +73,7 @@ let
         # Rests off the charger, ${toString unit.longestHours} hours at most
         # (jitsusama.rests-on-battery.units).
         [Service]
-        ExecCondition=${lib.getExe look} ${name} ${toString (unit.longestHours * 3600)} ${asked name unit}
+        ExecCondition=${lib.getExe look} %N ${toString (unit.longestHours * 3600)} ${asked unit}
       '';
 in
 {
@@ -75,6 +90,11 @@ in
       start by hand off the charger is skipped too, in silence but for
       `systemctl status`, so name only work nobody asks for and waits on.
       A machine with no battery is always on its charger.
+
+      Only a unit of the account's own manager rests: a name no such
+      service has, a misspelt one or the machine's own unit, is given a
+      drop-in nothing reads, and nothing says so here, so a machine's
+      check holds the names to its timers.
     '';
     example = {
       tidy = { };
@@ -106,7 +126,9 @@ in
               account's state folder. The rest is then counted from that
               file's time, and every run due past it goes until the file
               is written again. Null counts from the last run the look
-              let go, on the charger or off it, whatever that run did.
+              let go, on the charger or off it, whatever that run did,
+              in a file the look keeps in the account's state folder; a
+              unit that may not write there is never seen to have run.
               It means nothing without `longestHours`.
             '';
             type = lib.types.nullOr (lib.types.strMatching "[^[:space:]\"'\\;]+");
@@ -127,14 +149,15 @@ in
       # A drop-in's folder is named for the unit, and the look is told the
       # name on a command line systemd reads.
       ++ lib.mapAttrsToList (name: _: {
-        assertion = builtins.match "[A-Za-z0-9:_.@-]+" name != null && !lib.hasSuffix ".service" name;
-        message = "rests-on-battery: ${name} isn't a service's name without its .service";
+        assertion =
+          builtins.match "[A-Za-z0-9:_.@-]+" name != null && !lib.any (kind: lib.hasSuffix kind name) kinds;
+        message = "rests-on-battery: ${name} isn't a service's name without its .service, as the timer that starts it or another unit's name is not";
       }) units;
 
     xdg.configFile = lib.mapAttrs' (
       name: unit:
       lib.nameValuePair "systemd/user/${name}.service.d/rests-on-battery.conf" {
-        text = dropIn name unit;
+        text = dropIn unit;
       }
     ) units;
   };

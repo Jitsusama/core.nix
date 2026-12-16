@@ -4,9 +4,10 @@
 # bound, fold, bounded at 72 hours by the look's own file, and repack, at
 # one hour by a file of its own. It is told the drop-ins written and
 # those wanted, those of an account naming none, whether a laptop's
-# account can name any, and the three files. No machine's supplies are
-# in a build, which systemd takes as on the charger, so the condition
-# succeeds and the look lets each start go.
+# account can name any, the three files, and how many times each of
+# four namings is refused. No machine's supplies are in a build, which
+# systemd takes as on the charger, so the condition succeeds and the
+# look lets each start go.
 set -euo pipefail
 
 written=$1
@@ -16,6 +17,7 @@ on_laptop=$4
 tidy=$5
 fold=$6
 repack=$7
+refused=$8
 
 fail() {
   echo "✕ $1" >&2
@@ -25,6 +27,8 @@ fail() {
 [[ $written == "$wanted" ]] || fail "the drop-ins written are «$written», not «$wanted»"
 [[ -z $none ]] || fail "an account naming no unit is given $none"
 [[ $on_laptop == 1 ]] || fail "a laptop's account can't name the units that rest"
+[[ $refused == "1 1 1 0" ]] ||
+  fail "a file with no bound, a timer's name and a service's whole name are each refused once and a template not, and were: $refused"
 
 # Each drop-in beside a service of its name, as an account's units lie.
 work=$(mktemp -d)
@@ -51,13 +55,26 @@ for unit in fold repack; do
   fi
 done
 
-# The look as systemd would run it, %S being the account's state.
+# systemd reads every line of each drop-in where it is: a key in a
+# section it isn't read in is one it says it ignores, naming the file.
+# Its verify fails all the same, for want of the targets a unit starts
+# beside, which a build has none of.
+for unit in tidy fold repack; do
+  said=$(systemd-analyze --user verify "units/$unit.service" 2>&1) || true
+  if grep -qF rests-on-battery.conf <<<"$said"; then
+    fail "systemd doesn't read $unit's drop-in whole: $said"
+  fi
+done
+
+# The look as systemd would run it, %S being the account's state and %N
+# the unit's name.
 asked() {
   local line
   line=$(grep -m1 '^ExecCondition=' "units/$1.service.d/rests-on-battery.conf") ||
     fail "$1 has a bound, and no look is asked before it starts"
   line=${line#ExecCondition=}
-  echo "${line//%S/$work/state}"
+  line=${line//%S/$work/state}
+  echo "${line//%N/$1}"
 }
 # Runs the look, split at its spaces as systemd splits it, keeping how
 # it ended and what it said.

@@ -5,9 +5,11 @@
 # charger; off it only once the file is as old as the bound or missing,
 # on batteries over half between them, a device's own left out; a start
 # let go rests the bound again where the file is the look's, and every
-# start goes until the unit writes its own; a look asked wrongly lets the
-# start go. It runs the script with errexit, nounset and pipefail set, as
-# its package does.
+# start goes until the unit writes its own; a look that can't tell lets
+# the start go, naming the unit: one asked wrongly, one told nothing of
+# the power, one past its bound reading no battery, and one that can't
+# keep its file; and it answers its help. It runs the script with
+# errexit, nounset and pipefail set, as its package does.
 set -euo pipefail
 
 script=$1
@@ -23,23 +25,32 @@ fail() {
   exit 1
 }
 
-# systemd-ac-power, ending as the file `charger` says: 0 on the charger.
-# It is run by the bash running this, since a build has no /usr/bin/env.
-# shellcheck disable=SC2016 # The stand-in expands its own name as it runs.
-printf '#!%s\nexit "$(<"${0%%/*}/../charger")"\n' "$BASH" >bin/systemd-ac-power
+# systemd-ac-power as it answers --verbose: it says the word the file
+# `charger` holds and ends 0 only for yes, so a read that failed says
+# nothing and ends as a no does. It is run by the bash running this,
+# since a build has no /usr/bin/env.
+printf '#!%s\n' "$BASH" >bin/systemd-ac-power
+cat >>bin/systemd-ac-power <<'EOF'
+word=$(<"${0%/*}/../charger")
+[[ -z $word ]] || echo "$word"
+[[ $word == yes ]]
+EOF
 chmod +x bin/systemd-ac-power
 PATH=$work/bin:$PATH
 
-on_charger() { echo 0 >charger; }
-on_battery() { echo 1 >charger; }
+on_charger() { echo yes >charger; }
+on_battery() { echo no >charger; }
+unsaid() { : >charger; }
 
-# A supply of the machine's by name, a battery at the charge given, or
-# with a third word a device's own.
+# A supply of the machine's by name, a battery at the charge given, which
+# says no scope, as a laptop's own often doesn't, unless a third word
+# gives one.
 battery() {
   mkdir -p "supplies/$1"
   echo Battery >"supplies/$1/type"
   echo "$2" >"supplies/$1/capacity"
-  echo "${3:-System}" >"supplies/$1/scope"
+  rm -f "supplies/$1/scope"
+  [[ -z ${3:-} ]] || echo "$3" >"supplies/$1/scope"
 }
 no_batteries() { rm -rf supplies/*; }
 
@@ -135,7 +146,7 @@ battery BAT0 20
 battery mouse 100 Device
 look tidy "$bound" --let-go state/tidy
 ends 1 "a full mouse beside a low battery"
-battery BAT1 70
+battery BAT1 70 System
 look tidy "$bound" --let-go state/tidy
 ends 1 "two batteries at 45% between them"
 says "the battery is at 45%" "two batteries at 45% between them"
@@ -143,11 +154,57 @@ battery BAT1 90
 look tidy "$bound" --let-go state/tidy
 ends 0 "two batteries at 55% between them"
 
-# No battery read is no charge, so the unit waits.
+# A unit rested exactly its bound starts, and one a second short rests.
+battery BAT0 80
+now=$(date +%s)
+touch -d "@$((now - bound - 1))" state/tidy
+look tidy "$bound" --let-go state/tidy
+ends 0 "rested its bound"
+touch -d "@$((now - bound + 60))" state/tidy
+look tidy "$bound" --let-go state/tidy
+ends 1 "a minute short of its bound"
+
+# A file dated ahead of the clock says nothing of when the unit ran.
+touch -d "2 hours" state/tidy
+look tidy "$bound" --let-go state/tidy
+ends 0 "a file dated ahead of the clock"
+says "tidy starts off the charger, its file dated ahead of the clock" "a file dated ahead of the clock"
+written state/tidy under 60 "a file dated ahead of the clock: the start let go wasn't kept"
+
+# Past its bound a unit that can read no battery starts, saying so: with
+# no battery, and with one that says no charge. Within its bound it
+# rests all the same.
 aged state/tidy 4
 no_batteries
 look tidy "$bound" --let-go state/tidy
-ends 1 "no battery read"
+ends 0 "no battery"
+says "tidy starts off the charger, rested 4 hours of 3 hours at most, since no battery could be read" "no battery"
+aged state/tidy 4
+battery BAT0 80
+rm supplies/BAT0/capacity
+look tidy "$bound" --let-go state/tidy
+ends 0 "a battery that says no charge"
+says "no battery could be read" "a battery that says no charge"
+aged state/tidy 1
+look tidy "$bound" --let-go state/tidy
+ends 1 "no battery read, an hour off the charger"
+
+# Told nothing of the power, the start goes, whatever its rest.
+unsaid
+battery BAT0 20
+aged state/tidy 1
+look tidy "$bound" --let-go state/tidy
+ends 0 "told nothing of the power"
+says "tidy starts, since nothing says where the power comes from" "told nothing of the power"
+
+# A look that can't keep its file lets the start go, naming the unit:
+# the folder it would make is a file.
+on_battery
+battery BAT0 80
+touch blocked
+look tidy "$bound" --let-go blocked/tidy
+ends 0 "a file that can't be kept"
+says "tidy starts, since its look failed at line" "a file that can't be kept"
 
 # A look asked wrongly lets the start go and says so.
 look tidy "$bound" state/tidy
@@ -155,3 +212,9 @@ ends 0 "asked wrongly"
 says "its look was asked wrongly" "asked wrongly"
 look tidy soon --let-go state/tidy
 ends 0 "asked a bound that is no number"
+
+# Its help opens with its name and starts nothing.
+look --help
+ends 0 "asked its help"
+opening=${said%%$'\n'*}
+[[ $opening == "rests-on-battery  "* ]] || fail "asked its help: it opens «$opening»"
