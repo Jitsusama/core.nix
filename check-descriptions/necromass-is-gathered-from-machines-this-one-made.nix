@@ -23,6 +23,8 @@
   as written and only as one object within its bytes that names itself and its file's day,
   under the machine the run reached, the newest seven a pass, one kept asked for no more and
   none holding a machine being let go,
+  greets the node before it asks to be told of ends, says a node that takes the ask for
+  another or answers it nothing and dials it again,
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
   watches on past a pass that fails, soon again and said once where the node didn't answer,

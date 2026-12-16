@@ -155,7 +155,7 @@ ShellRoot {
 
             const parts = house.verbs();
             expect("a step in says what the queue knows of it",
-                names(parts) === "Quest, Session, Command, Class, Needs, Memory, Since, Last Run",
+                names(parts) === "Hypha, Session, Command, Class, Needs, Memory, Since, Last Run",
                 names(parts));
             // The doors into Agents, stood in, naming the cell a row would open
             // and placing it by the doors' own rule and the verb it's told.
@@ -164,11 +164,11 @@ ShellRoot {
             theLauncher.sources = [quests, { settings: { name: "doors" }, withCell: cell }];
             expect("in a launcher that holds the doors, its cell is ahead of all but the Session "
                 + "row the launcher leads its step with, as what Return does",
-                names(house.verbs()).startsWith("Its Cell QUEUE1, Quest, Session, Command, "),
+                names(house.verbs()).startsWith("Its Cell QUEUE1, Hypha, Session, Command, "),
                 names(house.verbs()));
             const stepped = names(Catalogue.leading(house, house.verbs(), ""));
             expect("and second in the step once the launcher leads it with that row",
-                stepped.startsWith("Session, Its Cell QUEUE1, Quest, Command, "), stepped);
+                stepped.startsWith("Session, Its Cell QUEUE1, Hypha, Command, "), stepped);
             // A running job's quest most often has its session up, and Quests
             // then says "go to" of its row, the verb the Session row says
             // too: the step leads with the first of them, and the cell is
@@ -176,7 +176,7 @@ ShellRoot {
             quests.all[0].verb = "go to";
             const up = names(Catalogue.leading(house, house.verbs(), ""));
             expect("and second where its quest's row goes to a session too",
-                up.startsWith("Quest, Its Cell QUEUE1, Session, Command, "), up);
+                up.startsWith("Hypha, Its Cell QUEUE1, Session, Command, "), up);
             quests.all[0].verb = "open";
             theLauncher.sources = [quests];
             expect("its quest by its title", parts[0].side === "Make Tea", parts[0].side);

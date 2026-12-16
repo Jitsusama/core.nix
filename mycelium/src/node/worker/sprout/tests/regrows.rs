@@ -332,3 +332,292 @@ async fn a_hold_run_not_presenting_for_the_judges_bound_is_ended_and_its_session
         "it is told once what was ended and who asked: {told:?}"
     );
 }
+
+/// Has the stand-in for `/proc` in `dir` say the process `pid`, a
+/// child of `parent`, has used `ticks` clock ticks of processor.
+fn uses(dir: &Path, pid: u32, parent: u32, ticks: u64) {
+    let process = dir.join("proc").join(pid.to_string());
+    fs::create_dir_all(&process).expect("its folder is made");
+    let stat = format!("{pid} (pi) S {parent} 1 1 0 -1 0 0 0 0 0 {ticks} 0 0 0 20 0 1 0 50 0\n");
+    fs::write(process.join("stat"), stat).expect("its stat is written");
+}
+
+/// Has the session `01a1` present in hold `5e551011` and hang up
+/// there, its hold's program running on.
+fn hangs_up(machine: &Shared<Memory>) {
+    let present = connects(machine);
+    let answer = present.be(its_presence());
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    present.leave();
+}
+
+/// Has `seconds` pass on the node's clock alone, and the node look
+/// as it does when what is held changes.
+async fn looks_after(machine: &Shared<Memory>, seconds: u64) {
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(seconds)).await;
+    machine.lanes.let_go_ended(machine);
+    tokio::time::resume();
+}
+
+/// Whether `is` comes to hold within twenty seconds: past the
+/// fifteen a regrow waits for the presence of an ended hold to go.
+async fn comes(is: impl Fn() -> bool) -> bool {
+    let waited = tokio::time::timeout(Duration::from_secs(20), async {
+        while !is() {
+            // A look at what a task of the node's does meanwhile.
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    waited.await.is_ok()
+}
+
+/// Has the session `01a1` hang up and the node look as its judge's
+/// timer has it look at a program that stands still: as it first
+/// reads what that program uses, and as it judges it.
+async fn is_judged_still(machine: &Shared<Memory>) {
+    hangs_up(machine);
+    looks_after(machine, 16).await;
+    looks_after(machine, 30).await;
+}
+
+/// Has the session `01a1` hang up and its hold's program stand
+/// still for thirty seconds past its judgement, and waits for the
+/// log to say what the regrow its node then asks came to.
+async fn stands_still_and_is_refused(machine: &Shared<Memory>, dir: &Path) {
+    uses(dir, P4242, 1, 35);
+    is_judged_still(machine).await;
+    looks_after(machine, 31).await;
+    assert!(
+        comes(|| its_own().len() == 2).await,
+        "its node asks, and is refused: {:?}",
+        crate::lines::said()
+    );
+}
+
+/// Each line this node's log says of a regrow it asked of itself.
+fn its_own() -> Vec<String> {
+    let mut said = crate::lines::said_holding("this node asks the regrow of ");
+    said.extend(crate::lines::said_holding("this node's own regrow of "));
+    said
+}
+
+// The judgement says and ends nothing, and the node itself regrows
+// only on proof the program isn't still starting. A pi that stands
+// at a question uses no processor: measured, 0.35 s to reach the
+// question and none in 75 s after. So a program that still uses it
+// past its judgement is left, and one that has used none for thirty
+// seconds is regrown by the node, asked by nobody.
+#[tokio::test]
+async fn a_session_whose_program_stands_still_past_its_judgement_is_regrown_by_its_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    keeps_its_line(&mut machine, dir.path());
+    let hold = machine.held.join("5e551011.json");
+    uses(dir.path(), P4242, 1, 35);
+    uses(dir.path(), P5151, P4242, 7);
+
+    // It is judged, and its program still reads: a process below it
+    // used the processor since.
+    is_judged_still(&machine).await;
+    uses(dir.path(), P5151, P4242, 62);
+    looks_after(&machine, 31).await;
+    looks_after(&machine, 29).await;
+    assert!(
+        its_own().is_empty() && hold.exists() && !given.exists(),
+        "a program that used the processor within thirty seconds is left: {:?}",
+        its_own()
+    );
+
+    // Thirty seconds on from when it last moved, it has used none.
+    looks_after(&machine, 2).await;
+    assert!(
+        comes(|| given.exists()).await,
+        "its node begins it again, asked by nobody: {:?}",
+        crate::lines::said()
+    );
+    machine.store.start_here("01a1", its_presence(), true);
+    machine.read_sessions();
+    assert!(
+        comes(|| !steered(dir.path()).is_empty()).await,
+        "and it is told once it is present"
+    );
+
+    assert!(!hold.exists(), "the hold that stood still is ended");
+    let told = steered(dir.path());
+    let [once] = told.as_slice() else {
+        panic!("it is told once: {told:?}");
+    };
+    assert!(
+        once.contains(
+            ", asked by this node itself: your hold 5e551011 ran a program that was not \
+             presenting, and was ended with it. "
+        ),
+        "it is told that its node asked: {once}"
+    );
+    let asked = its_own();
+    let [proof] = asked.as_slice() else {
+        panic!("it is asked once: {asked:?}");
+    };
+    assert!(
+        proof.starts_with(
+            "this node asks the regrow of 01a1, not presenting in the hold 5e551011: its \
+             program used 0 clock ticks of processor in the last 3"
+        ),
+        "the log says on what proof: {proof}"
+    );
+    assert!(
+        proof.ends_with(" s, so it is starting nothing"),
+        "and what that shows: {proof}"
+    );
+}
+
+// The node's own regrow ends no hold on a guess. Where nothing
+// proves the program
+// stands still, as on a machine whose kernel says no processor time
+// of it, the node regrows nothing however long that lasts, and no
+// longer bound asks it all the same; it is regrown once the kernel
+// does show it standing still for thirty seconds.
+#[tokio::test]
+async fn a_program_the_kernel_says_nothing_of_is_regrown_only_once_it_is_shown_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    keeps_its_line(&mut machine, dir.path());
+    hangs_up(&machine);
+
+    looks_after(&machine, 46).await;
+    for _ in 0..16 {
+        looks_after(&machine, 60).await;
+    }
+    assert!(
+        its_own().is_empty() && !given.exists(),
+        "sixteen minutes past its judgement it is left: {:?}",
+        its_own()
+    );
+
+    uses(dir.path(), P4242, 1, 35);
+    looks_after(&machine, 1).await;
+    looks_after(&machine, 31).await;
+    assert!(
+        comes(|| given.exists()).await,
+        "shown still for thirty seconds, its node begins it again: {:?}",
+        crate::lines::said()
+    );
+}
+
+// The same ruling: the node ends no hold whose program is using the
+// processor, at either of its judge's bounds. One that works past
+// the three minutes it is judged at whatever it uses is left for as
+// long as it works, and regrown once it has stood still for thirty
+// seconds.
+#[tokio::test]
+async fn a_program_that_works_past_its_judgement_is_regrown_only_once_it_stands_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    keeps_its_line(&mut machine, dir.path());
+    let hold = machine.held.join("5e551011.json");
+    uses(dir.path(), P4242, 1, 35);
+    hangs_up(&machine);
+
+    // Five minutes of work, a look each ten seconds: judged at
+    // three, and working two more.
+    for look in 1..=30 {
+        uses(dir.path(), P4242, 1, 35 + look * 150);
+        looks_after(&machine, 10).await;
+    }
+    assert!(
+        its_own().is_empty() && hold.exists() && !given.exists(),
+        "a program that works is left, judged or not: {:?}",
+        its_own()
+    );
+
+    looks_after(&machine, 29).await;
+    assert!(
+        its_own().is_empty() && hold.exists(),
+        "and inside thirty seconds of its last work: {:?}",
+        its_own()
+    );
+    looks_after(&machine, 2).await;
+    assert!(
+        comes(|| given.exists()).await,
+        "still for thirty seconds, its node begins it again: {:?}",
+        crate::lines::said()
+    );
+}
+
+// The ruling's last word: the node's own regrow must not bring back
+// a cell that ended itself. Its program standing still is then no
+// reason: the regrow the node asks is refused as any is, the log
+// says so, and the node asks no more.
+#[tokio::test]
+async fn a_session_that_ended_itself_is_begun_again_by_no_look_of_its_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    keeps_its_line(&mut machine, dir.path());
+    let hold = machine.held.join("5e551011.json");
+    let at = jiff::Timestamp::now().to_string();
+    let folder = dir
+        .path()
+        .join("worker/.local/state/pi/agentic-harness.pi/fallow");
+    fs::create_dir_all(&folder).expect("the record's folder");
+    let ended = json!({"kind": "end", "by": "itself", "session": "01a1", "at": at});
+    fs::write(
+        folder.join(format!("{}.jsonl", &at[..10])),
+        format!("{ended}\n"),
+    )
+    .expect("its day");
+
+    stands_still_and_is_refused(&machine, dir.path()).await;
+    for _ in 0..3 {
+        looks_after(&machine, 60).await;
+    }
+
+    let said = its_own();
+    let [_, refused] = said.as_slice() else {
+        panic!("asked once and refused once, and asked no more: {said:?}");
+    };
+    assert!(
+        refused.starts_with(
+            "this node's own regrow of 01a1 came to nothing: 01a1 isn't regrown: it ended \
+             itself at "
+        ),
+        "refused for its own end: {refused}"
+    );
+    assert!(
+        hold.exists() && !given.exists(),
+        "its hold stands and nothing began"
+    );
+}
+
+// The node names the hold it judged as it asks, which no other
+// asker does: where the line this node keeps of the session says
+// another hold by then, the hold judged holds it no longer, and is
+// ended for no regrow.
+#[tokio::test]
+async fn a_hold_that_holds_its_session_no_longer_is_ended_by_no_regrow_of_the_nodes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    keeps_its_line(&mut machine, dir.path());
+    let hold = machine.held.join("5e551011.json");
+    let lines = dir.path().join("comes-back");
+    let was = fs::read(lines.join("5e551011.json")).expect("its line reads");
+    let mut line: Value = serde_json::from_slice(&was).expect("a line");
+    line["id"] = json!("b0b0d1ce");
+    fs::write(lines.join("b0b0d1ce.json"), line.to_string()).expect("its line, moved");
+    fs::remove_file(lines.join("5e551011.json")).expect("the old line goes");
+
+    stands_still_and_is_refused(&machine, dir.path()).await;
+
+    let said = its_own();
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "this node's own regrow of 01a1 came to nothing: 01a1 isn't regrown: the hold \
+             5e551011 holds it no longer"
+        )
+    );
+    assert!(
+        hold.exists() && !given.exists(),
+        "the hold judged stands and nothing began"
+    );
+}

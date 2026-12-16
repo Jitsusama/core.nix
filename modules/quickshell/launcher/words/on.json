@@ -1081,7 +1081,8 @@
       "id": "verb:on:waiting:quest",
       "command": "open",
       "in": "on",
-      "name": "Open Its Quest",
+      "name": "Open Its Hypha",
+      "also": "quest",
       "verb": "open",
       "glyph": "agent"
     },

@@ -281,6 +281,11 @@ export const NEVER_THROUGH = [
 	"clipboard-history.sock",
 	"clipboard-history",
 	"bus",
+	// The account's user manager, by its private socket and its varlink
+	// ones: it starts a unit as the person, outside every fence, for
+	// whatever reaches it, as the session bus beside it does
+	// (`systemd-run --user`; tried on two machines, 16 December).
+	"systemd",
 	"/run/dbus/system_bus_socket",
 	"pipewire-*",
 	"pulse",

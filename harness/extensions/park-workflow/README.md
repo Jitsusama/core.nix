@@ -236,12 +236,23 @@ and by an answer to a question it had asked in 16.3 s, with what it
 was told kept, and a line that gives no turn left it parked and was
 read at its next wake.
 
+Its person's Park there is held to one thing more than any park
+([`worker-asked.ts`](worker-asked.ts)): a wake that begins in the
+folder its conversation was made in, by the proof a start made again
+is held to, the folder its node said its hold was begun in among it
+(asked once as the session starts). Where nothing vouches for that,
+it parks nothing, since the session would wake at a question nobody
+answers and be lost to them, and the refusal names the folder the
+wake would begin in, that it stays awake and nothing is lost, and
+what they can do: park it again once it has moved to a newer cloud
+machine. A refused Park is not kept and tried again.
+
 The idle rule parks unasked, with nobody at the machine, so more
 holds it there than holds its person's Park, which asks none of
-this. Its awake note says which:
+what follows. Its awake note says which:
 
 - **A wake that would not come back as itself**
-  ([`worker-clock.ts`](worker-clock.ts)), read each look from the
+  ([`worker-clock.ts`](../../lib/internal/session/worker-clock.ts)), read each look from the
   machine alone: a flag its starter named that a wake drops, a
   folder gone, a sprout's tree moved off the branch its worker
   machine cut, and a wake nothing says begins in the folder its

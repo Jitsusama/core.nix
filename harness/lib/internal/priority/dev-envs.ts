@@ -1,12 +1,12 @@
 /**
- * A zone's dev environment as a step runs it: `dev up`, or Nix's
- * `develop`, `print-dev-env` and `shell`. Built on the desktop, its Nix
- * daemon sends the build to a lent builder with its inputs, about 580 MB
- * over the home line for one zone on 4 December (K205V7, WCJQSG
- * 3c1bf535). It is read word by word, never by a pattern that could
- * backtrack, and each doubt reads as a dev environment built here, since
- * over-refusing is the safe way for this guard to fail (1OGSE7, 4
- * December).
+ * A dev environment as a step runs it: a told builder's verb that
+ * builds one (`lib/internal/workplace/heavy.ts`), or Nix's `develop`,
+ * `print-dev-env` and `shell`. Built on the desktop, its Nix daemon
+ * sends the build to a lent builder with its inputs, about 580 MB over
+ * the home line for one on 4 December (K205V7, WCJQSG 3c1bf535). It is
+ * read word by word, never by a pattern that could backtrack, and each
+ * doubt reads as a dev environment built here, since over-refusing is
+ * the safe way for this guard to fail (1OGSE7, 4 December).
  */
 
 import { nameOf, wrappedPrograms } from "./wrapped-program.ts";
@@ -18,14 +18,14 @@ import { nameOf, wrappedPrograms } from "./wrapped-program.ts";
 export const NAMED_ELSEWHERE =
 	/^(?:(?:github|gitlab|sourcehut|flake|https?|git\+(?:https?|ssh)|tarball\+https?|file\+https?):|[A-Za-z][\w-]*(?:#|$)|(?:path:|git\+file:(?:\/\/)?)?(?:\/|~|\$HOME\b|\$\{HOME\}))/;
 
-/**
- * The programs that run a dev environment: past a wrapper, the first
- * `dev` or `nix` is read as the program run (`wrapped-program.ts`), so
- * `/usr/bin/timeout -s KILL 600 dev up` and `env -C dir dev up` count.
- * One a wrapper's option names (`env -C /x/dev up`) is refused too;
- * that is the doubt read as a build.
- */
-const DEV_PROGRAMS: ReadonlySet<string> = new Set(["dev", "nix"]);
+/** Nix, which runs a dev environment on any machine. */
+const NIX = "nix";
+
+/** The verbs by which each told builder builds a dev environment, by its name. */
+type Environments = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** A machine told no builder of dev environments. */
+const NIX_ALONE: Environments = new Map();
 
 /** Nix's verbs into a dev environment. */
 const NIX_DEV_VERBS: ReadonlySet<string> = new Set([
@@ -99,9 +99,9 @@ const OPTION_WORDS: ReadonlyMap<string, number> = new Map([
 /** A dev environment a step runs. */
 interface DevEnv {
 	/**
-	 * Its own words, before what it runs (`-c`), which may name a World
-	 * flake from outside World; none for `dev up`, which builds the zone
-	 * it stands in.
+	 * Its own words, before what it runs (`-c`), which may name a heavy
+	 * checkout's flake from outside it; none for a told builder's, which
+	 * builds the one of the folder it stands in.
 	 */
 	readonly own?: string;
 	/** Whether it builds the flake where the shell stands. */
@@ -116,30 +116,52 @@ function asksHelp(word: string): boolean {
 /**
  * The dev environment `program` runs, or nothing: its first program,
  * past assignments and a lone `--` (what the queue leaves of `env --`),
- * or each `dev` or `nix` past a wrapper ({@link DEV_PROGRAMS}) before
- * any program that sends work away.
+ * or each program that runs one past a wrapper, before any program
+ * that sends work away. The programs that run one are Nix and the
+ * told builders `environments` names with their verbs: past a wrapper,
+ * the first of them is read as the program run (`wrapped-program.ts`),
+ * so one run under `/usr/bin/timeout -s KILL 600` or `env -C dir`
+ * counts. One a wrapper's option names, as a folder whose last part is
+ * its name, is refused too; that is the doubt read as a build.
  */
-export function devEnvOf(program: string): DevEnv | undefined {
-	for (const words of wrappedPrograms(program, DEV_PROGRAMS)) {
-		const env = devEnvRun(words);
+export function devEnvOf(
+	program: string,
+	environments: Environments = NIX_ALONE,
+): DevEnv | undefined {
+	const programs = new Set([NIX, ...environments.keys()]);
+	for (const words of wrappedPrograms(program, programs)) {
+		const env = devEnvRun(words, environments);
 		if (env !== undefined) return env;
 	}
 	return undefined;
 }
 
 /** The dev environment `words` run, from their program on. */
-function devEnvRun(words: readonly string[]): DevEnv | undefined {
+function devEnvRun(
+	words: readonly string[],
+	environments: Environments,
+): DevEnv | undefined {
 	const rest = words.slice(1);
 	const name = nameOf(words[0]);
-	if (name === "dev") return devUp(rest);
-	if (name === "nix") return nixDevEnv(rest);
-	return undefined;
+	const verbs = name === undefined ? undefined : environments.get(name);
+	// Nix's own are read whatever a config tells of a builder so named.
+	const told = verbs === undefined ? undefined : toldDevEnv(rest, verbs);
+	if (told !== undefined) return told;
+	return name === NIX ? nixDevEnv(rest) : undefined;
 }
 
-/** `dev` given `rest`, past its options: a dev environment when it is `up`. */
-function devUp(rest: readonly string[]): DevEnv | undefined {
+/**
+ * A told builder given `rest`, past its options: a dev environment
+ * when its verb is one of `verbs`, built where the shell stands.
+ */
+function toldDevEnv(
+	rest: readonly string[],
+	verbs: ReadonlySet<string>,
+): DevEnv | undefined {
 	const verb = rest.find((word) => !word.startsWith("-"));
-	if (verb !== "up" || rest.some(asksHelp)) return undefined;
+	if (verb === undefined || !verbs.has(verb) || rest.some(asksHelp)) {
+		return undefined;
+	}
 	return { here: true };
 }
 
