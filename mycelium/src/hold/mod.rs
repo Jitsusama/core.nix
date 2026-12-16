@@ -560,6 +560,7 @@ mod record_tests;
 #[cfg(test)]
 mod tests {
     mod kit_followed;
+    mod listed_anew;
     mod start_ends;
 
     use super::*;

@@ -9,13 +9,17 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
-use super::connects;
+use serde_json::json;
+
 use super::kept::{rests, said_as};
 use super::unheld::{machine, parked_in_a_hold};
+use super::{connects, records};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::node::{cell, network, team};
+use crate::stand_in::{Process, stood_an_hour};
 use crate::store::memory::Memory;
 
 /// The kinds built here, each of which says how a session stands.
@@ -48,6 +52,37 @@ fn listed_to_build(shared: &Shared<Memory>, folder: &Path) -> usize {
     let before = crate::hold::counted::listings(folder);
     built(shared);
     crate::hold::counted::listings(folder) - before
+}
+
+/// Has the folder of holds the record `hold` lies in stand as one
+/// long unmoved: the record says its count of joins, as a holder of
+/// today writes one, and the folder and all in it say they were
+/// last written an hour ago.
+fn long_held(hold: &Path) {
+    records(hold, "joined", json!(0));
+    stood_an_hour(hold.parent().expect("the folder of holds"));
+}
+
+// A holder killed where it stands writes nothing: its folder stands
+// as it was listed but for the process, and the judgement after has
+// the parks read again, so its park is read as ended.
+#[tokio::test]
+async fn a_judgement_after_a_park_s_holder_ended_has_the_parks_read_again() {
+    let (_dir, shared) = machine();
+    let _watching = watching(&shared);
+    let hold = parked_in_a_hold(&shared);
+    let holder = Process::start(Command::new("sleep").arg("3600"));
+    records(&hold, "holder", json!(holder.pid()));
+    long_held(&hold);
+    shared.read_sessions();
+    let before = shared.parks_here();
+    assert!(before.contains("0n4p"), "its holder runs, so it is parked");
+
+    holder.end();
+    shared.read_sessions();
+
+    let after = shared.parks_here();
+    assert!(!after.contains("0n4p"), "its holder gone, so is its park");
 }
 
 // A judgement is what every change under the folder of holds and
