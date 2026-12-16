@@ -479,6 +479,6 @@
   setOn = {
     duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    vm-test-lines = "2026-12-16";
   };
 }
