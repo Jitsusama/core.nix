@@ -30,6 +30,7 @@ use crate::homekit;
 use crate::homekit::heard::Reading;
 use crate::model::{Device, Network, ScreenApp, Television};
 use crate::serve::{Mend, Served, Vouched};
+use crate::television::apps::open::{self as app_acts, Patience};
 use crate::television::apps::plain_id;
 use crate::television::power::{self, Set};
 
@@ -438,9 +439,10 @@ fn ran_app(
     let act = if open { "open" } else { "close" };
     let words = ["devices", &television.id, "apps", act, app];
     ran_with(&television.id, &words, |context| {
-        took = Some(crate::television::apps::open::act(
-            context, network, television, act, app,
-        )?);
+        // Under the TV's turn, so a TV just woken is listed once, not
+        // waited on for a caller that stopped waiting at five seconds.
+        let acted = app_acts::act(context, network, television, (act, app), Patience::Turn);
+        took = Some(acted?);
         Ok(())
     })?;
     took.ok_or_else(|| {

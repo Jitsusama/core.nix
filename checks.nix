@@ -650,7 +650,6 @@ gather {
     ./modules/disko/checks.nix
     ./modules/du/checks.nix
     ./modules/eero/checks.nix
-    ./modules/elsewhere/checks.nix
     ./modules/ergodox/checks.nix
     ./modules/file-link-keys/checks.nix
     ./modules/find/checks.nix
