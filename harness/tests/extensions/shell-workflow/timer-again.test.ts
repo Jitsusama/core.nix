@@ -33,6 +33,7 @@ import {
 	type JobOutcome,
 	type JobSpec,
 } from "../../../lib/jobs/index.ts";
+import { said } from "../../support/bash-said.ts";
 import { until } from "../../support/until.ts";
 
 const SESSION = `timer-${process.pid}`;
@@ -44,18 +45,6 @@ const SECOND = 1000;
 const disposers: (() => void)[] = [];
 afterEach(() => {
 	for (const dispose of disposers.splice(0)) dispose();
-});
-
-const said = (text: string, exit = 0): AgentToolResult<undefined> => ({
-	content: [{ type: "text", text }],
-	details: undefined,
-	structuredContent: {
-		output: text,
-		truncated: false,
-		exit_code: exit,
-		wall_time_seconds: 1,
-	},
-	...(exit !== 0 ? { isError: true } : {}),
 });
 
 /** A job as its host hands one out, keeping what it was finished with. */
