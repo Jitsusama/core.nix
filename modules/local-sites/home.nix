@@ -16,7 +16,7 @@
 # the mounts and the feeds alone, never a document or the home, so a page
 # there shares its origin with nothing a session wrote. Only such a page
 # may ask a feed to act, and only an act the feed names (acts); the node's
-# feed names three, for the map. A browser can't say another page's origin,
+# feed names six, for the map. A browser can't say another page's origin,
 # but any process on this machine that reaches the port can, so on Linux
 # the server takes an act only from a browser proven as Joel's: one that
 # holds a word the server keeps in a folder of its own (proof), which the
@@ -527,22 +527,22 @@ in
       # question waiting or a hold any more, and none of those is passed.
       #
       # The map acts too: from a cell it opens, a session can be paused,
-      # resumed and woken, as the launcher's row does each
-      # (modules/mycelium/site/acting.ts). Each is the server's own steer,
-      # from Joel, for the address the page names; only a page on the
-      # acting name in a browser proven as his may ask it, and the server
-      # keeps a line of each asked. A command in a fence can still read
-      # that browser's own store on a machine whose fence doesn't hide it,
-      # so the feed names nothing that ends a session's turn or the
-      # session, nor a park: stop, close and park wait until such a
-      # command is seen to read neither the word nor the browser's copy
-      # of it, and no words can be said to one yet.
+      # resumed, parked, woken, stopped and closed, as the launcher's row
+      # does each (modules/mycelium/site/acting.ts). Each is the server's
+      # own steer, from Joel, for the address the page names; only a page
+      # on the acting name in a browser proven as his may ask it, and the
+      # server keeps a line of each asked. A command in a fence reads
+      # neither the word nor that browser's own copy of it, which the
+      # harness hides from one; no words can be said to a session yet.
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
           "pause"
           "resume"
+          "park"
           "wake"
+          "stop"
+          "close"
         ];
         kinds = {
           forage.fields = [

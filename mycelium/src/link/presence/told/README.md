@@ -33,7 +33,9 @@ its own machine, a file for each part of it.
   its presence: read from the store's reading for a session of this
   machine and for a stub of one it relays, due at once as it moves,
   and, for an end run apart from its node, read from a watch of the
-  node's records and said into that end's own store.
+  node's records and said into that end's own store. That watch's
+  connection asks too what the node's judge of what leaves a
+  machine answered of each message, for `messages/sent/leaves.rs`.
 - `watched.rs`: the sessions a worker's viewers show, as its end
   names them: the bound a frame of them is held to, and the telling
   of each whose naming moved, with its status line while it is

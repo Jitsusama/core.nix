@@ -137,6 +137,26 @@ describe("a machine's grants inside the fence", () => {
 		});
 	});
 
+	it("takes back no grant that is, holds or lies in the agents' or the windows' daemon sockets or the portal's folder", () => {
+		const within = (name: string) => `${place.runtimeDir}/${name}`;
+		const hidden = grantsTheFenceHides(
+			{
+				read: [
+					within("daemons/agents.sock"),
+					within("daemons/ostioles.sock"),
+					within("portal"),
+					within("daemons/weather.sock"),
+				],
+				write: [within("portal/windows"), within("portal/windows/4711")],
+			},
+			place.runtimeDir,
+		);
+		expect(hidden, "a door the fence keeps out was bound back").toEqual({
+			read: [within("daemons/weather.sock")],
+			write: [],
+		});
+	});
+
 	it("lays a granted device, never a folder or link under /dev nor what the fence lays there of its own", () => {
 		const refused = [
 			"/dev/bus/usb",

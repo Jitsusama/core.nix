@@ -403,9 +403,9 @@ UNTAKEN = {ord(GAP): None, ord(GONE): None}
 # The codes a line may hold and be weighed, an order one and such a mark one, in an order or
 # out of it: a word in a colour is two, and each more doubles the readings a line is weighed in.
 MOST_ORDERS = 2
-NO_QUEST = "it was said to a session with no quest"
-NOT_LISTED = "its quest has ended or is not listed"
-AT_HOME = "its quest keeps its documents home"
+NO_QUEST = "it was said to a session with no hypha"
+NOT_LISTED = "its hypha has ended or is not listed"
+AT_HOME = "its hypha keeps its documents home"
 WITHHELD = "it holds something shaped like a secret"
 UNSEEN = "it shows as nothing for longer than a line is gone through"
 ORDERED = (
@@ -413,7 +413,7 @@ ORDERED = (
 )
 NO_PLAIN_FILE = "it is no plain file"
 NO_FOLDER = "it is no folder of its own"
-NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
+NO_QUESTS = "it holds no hypha now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NOT_KEPT = "what this pass read can't be kept, so the next reads it again"
 FAILED_UNKEPT = "its list is laid, and it is failed for what it couldn't keep"
@@ -421,7 +421,7 @@ NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
 NO_TIME = "this pass had gone on too long to read it afresh, so the next takes it up"
 AHEAD_TWICE = (
-    "an ended quest whose README is dated ahead of the clock, by the system too, is put no "
+    "an ended hypha whose README is dated ahead of the clock, by the system too, is put no "
     "later than this pass's time, and that is not kept, since the clock is wrong now or was "
     "as the file was written; one written again under a right clock is kept as any is"
 )
@@ -429,12 +429,12 @@ AHEAD_TWICE = (
 MOST_AHEAD_NAMED = 3
 # Of these a pass names every one: each has a file of its own that told.
 ANEW = (
-    "an ended quest is shown as ended when its README was last written, which no write "
+    "an ended hypha is shown as ended when its README was last written, which no write "
     "of it since told, since it holds a document that the record of its end doesn't hold so"
 )
 BEHIND = (
     "this pass's clock reads behind the last pass's, so it takes nothing anew of what an "
-    "ended quest held where its end was kept, and one it lists as ended anew is listed "
+    "ended hypha held where its end was kept, and one it lists as ended anew is listed "
     "so once more at its README's next write"
 )
 TOO_DEAR = "it alone takes over half the time a pass reads in, so none reads it until it changes"
@@ -2014,9 +2014,9 @@ def main() -> int:
         prog="open-quests", description=(__doc__ or "").split("\n", maxsplit=1)[0]
     )
     does = asked.add_subparsers(dest="does", required=True)
-    writes = does.add_parser("write", help="read the quests and write what each leaves open")
+    writes = does.add_parser("write", help="read the hyphae and write what each leaves open")
     writes.add_argument(
-        "--quests", type=pathlib.Path, required=True, help="the folder the quests are kept in"
+        "--quests", type=pathlib.Path, required=True, help="the folder the hyphae are kept in"
     )
     writes.add_argument(
         "--into", type=pathlib.Path, required=True, help="the folder the index and its parts go in"
@@ -2046,7 +2046,7 @@ def main() -> int:
     told = asked.parse_args()
     if not told.quests.is_dir():
         print(
-            f"open-quests: {told.quests} is no folder, so there are no quests to read",
+            f"open-quests: {told.quests} is no folder, so there are no hyphae to read",
             file=sys.stderr,
         )
         return 1
@@ -2062,15 +2062,15 @@ def main() -> int:
         print(f"open-quests: the list can't be written: {why}{where}", file=sys.stderr)
         return 1
     print(
-        f"{index['quests']} open quests, {index['with_open_lines']} of them with "
+        f"{index['quests']} open hyphae, {index['with_open_lines']} of them with "
         f"{index['open_lines']} open lines, in {len(index['parts'])} parts; "
         f"{index['kept_home']} kept home, {index['withheld']} lines withheld, "
-        f"{len(index['unread'])} quests and {index['unread_documents']} documents unread, "
+        f"{len(index['unread'])} hyphae and {index['unread_documents']} documents unread, "
         f"{index['files_read']} files read"
     )
     left = index["left"]
     print(
-        f"{left['quests']} quests ended in the last {left['days']} days, "
+        f"{left['quests']} hyphae ended in the last {left['days']} days, "
         f"{left['with_open_lines']} of them leaving {left['open_lines']} lines unticked; "
         f"{left['kept_home']} kept home, {left['withheld']} lines withheld, "
         f"{left['unread_documents']} documents unread"

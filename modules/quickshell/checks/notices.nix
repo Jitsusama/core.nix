@@ -91,7 +91,9 @@
   # a good read behind either is held as before, and a message held
   # while the read throws is still held; and each knock, and each one
   # held, is said once in the journal with why
-  # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order);
+  # and only a knock whose player was started, no call being heard, tells
+  # the notices daemon it sounded, with its notices' numbers,
   # as modules/quickshell/tests/knocks.qml drives Knocks.qml
   # through Quickshell itself, its first knock on the clocks a desktop
   # runs and the rest at a time the cases say, with niri, the shell's
@@ -113,6 +115,11 @@
           property bool markedAway: false
           property bool behindTheLock: false
           property bool stillAnHour: false
+        '';
+        "CallHeard.qml" = singleton "CallHeard.qml" "property bool on: false";
+        "Notices.qml" = singleton "Notices.qml" ''
+          property var told: []
+          function knocked(ids) { told = told.concat([ids]); }
         '';
       };
     in

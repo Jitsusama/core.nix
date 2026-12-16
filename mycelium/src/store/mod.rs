@@ -23,6 +23,7 @@ mod far;
 pub(crate) mod folder;
 pub mod folders;
 mod held_back;
+pub mod leaves;
 mod left;
 #[cfg(test)]
 pub mod memory;
@@ -451,7 +452,7 @@ impl Changes {
 pub type Claim = Box<dyn Send>;
 
 /// Where a node keeps the mesh's messages and presence.
-pub trait Store: Clone + Send + Sync + 'static {
+pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// The ids of the messages held that were sent at or after `since`, in
     /// milliseconds since the epoch, in the order of their ids: an id
     /// starts with when it was sent, so the oldest first while each
@@ -685,8 +686,7 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// The far ends a link noted as having the message `id`
     /// ([`Self::note_far_has`]), none where no link did; or nothing
-    /// where what is kept can't say, as more were noted than it
-    /// keeps.
+    /// where what is kept can't say, as more were noted than kept.
     fn far_has(&self, id: &str) -> Option<FarEnds>;
 
     /// Hands `leavings`, what a link with `machine` left to be

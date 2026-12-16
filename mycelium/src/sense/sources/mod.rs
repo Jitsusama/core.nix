@@ -32,6 +32,16 @@
 //! naming a kind this build has none of, is refused whole, as one
 //! naming what is no unit is.
 //!
+//! A source may say `stays`, a list of words: a unit whose first part
+//! is one of them is told to cells of this machine alone, and to no
+//! machine this one made, whatever fence that machine says its cell
+//! runs in ([`Sources::stays`]). It is for what is read of the person
+//! on the machine they sit at, as that they typed a line there, where
+//! a made machine's own table would otherwise be the only judge of
+//! whether to ask. Each word is one a first part of some shape of the
+//! source may be, so a word misspelt refuses the table, not the
+//! staying.
+//!
 //! A reader's line of a said source is held to its source as a line
 //! of `changes` is: its unit one of the shapes, whole, and each field
 //! one the source has, holding what its kind may. One thing outside
@@ -207,6 +217,9 @@ struct Source {
     shapes: Vec<Vec<Level>>,
     /// Each field, and what it may hold.
     fields: BTreeMap<String, Kind>,
+    /// The first parts whose units are told to no machine this one
+    /// made.
+    stays: BTreeSet<String>,
 }
 
 impl Source {
@@ -279,6 +292,18 @@ pub(super) struct Written {
     units: Vec<Vec<Value>>,
     /// Each field: a kind's name or a list of words.
     fields: Named<Value>,
+    /// The first parts whose units stay on this machine: a list of
+    /// words, where it is said.
+    #[serde(default, deserialize_with = "said_at_all")]
+    stays: Option<Value>,
+}
+
+/// A value the file says, whatever it is: a `null` is kept as one,
+/// where serde's own reading of an `Option` would take it as nothing
+/// said, so a `stays` of `null` is refused and not read as no word
+/// staying.
+fn said_at_all<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    crate::heard::word(deserializer).map(Some)
 }
 
 impl Sources {
@@ -296,8 +321,10 @@ impl Sources {
     /// a level that is neither `id`, `stamp` nor a list of words; when
     /// it has no field or more than [`MOST_FIELDS`], a field not named
     /// as a term's key is, named `on` or twice, or one whose kind this
-    /// build has none of; or when a list holds no word, more than
-    /// [`MOST_WORDS`], or what is no word.
+    /// build has none of; when a list holds no word, more than
+    /// [`MOST_WORDS`], or what is no word; or when `stays` is no such
+    /// list, or holds a word no first part of a shape of its source
+    /// may be.
     pub(super) fn written(written: Named<Written>) -> Result<Self, String> {
         let Named(written) = written;
         if written.len() > MOST_SOURCES {
@@ -339,6 +366,22 @@ impl Sources {
     #[must_use]
     pub fn says(&self, source: &str) -> bool {
         self.said.contains_key(source)
+    }
+
+    /// Whether `unit` stays on this machine: its source says, under
+    /// `stays`, the word its first part is. Such a unit is told to no
+    /// machine this one made, whatever list opens it here and whatever
+    /// fence that machine says: a made machine's own table is its
+    /// sessions' to change, and so no judge of what may leave here.
+    /// The node answers it as any unit that isn't open, so the answer
+    /// says nothing of why.
+    #[must_use]
+    pub fn stays(&self, unit: &Unit) -> bool {
+        let first = unit.parts().first();
+        self.said
+            .get(unit.source())
+            .zip(first)
+            .is_some_and(|(shaped, first)| shaped.stays.contains(&first[..]))
     }
 
     /// What `line`, one a reader of `source` said, holds: the unit and
@@ -550,9 +593,27 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
             return Err(format!("{name} says the field {field} twice"));
         }
     }
+    let stays = match &written.stays {
+        None => BTreeSet::new(),
+        Some(listed) => words(listed).ok_or_else(|| {
+            format!("`stays` of {name} is a list of 1 to {MOST_WORDS} words, none twice")
+        })?,
+    };
+    let opens = |word: &String| {
+        shapes
+            .iter()
+            .any(|shape| matches!(shape.first(), Some(Level::Words(first)) if first.contains(word)))
+    };
+    if let Some(word) = stays.iter().find(|word| !opens(word)) {
+        return Err(format!(
+            "`stays` of {name} says {word}, which opens no unit of {name}: a word that stays is \
+             one a unit's first part may be"
+        ));
+    }
     Ok(Source {
         shapes,
         fields: kinds,
+        stays,
     })
 }
 
