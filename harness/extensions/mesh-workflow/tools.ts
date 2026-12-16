@@ -100,6 +100,7 @@ import {
 import { MOST_READ, read } from "./tools/read.ts";
 import { RECALL_TOOL, recall } from "./tools/recall.ts";
 import {
+	asAModelSaid,
 	type SendParams,
 	send,
 	sendAcross,
@@ -242,7 +243,7 @@ export function registerTools(
 			unsentIsAnError(
 				await (params.realm?.trim()
 					? sendAcross(at, params)
-					: send(at, params)),
+					: send(at, asAModelSaid(params))),
 			),
 		),
 		// Under /mesh quiet the session's own sends leave the screen too.
@@ -617,7 +618,7 @@ export function registerTools(
 
 	pi.registerTool({
 		...sproutTool(),
-		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
+		execute: async (id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.
 			const at = local();
@@ -628,7 +629,7 @@ export function registerTools(
 				at?.peer.signature,
 				undefined,
 				signal,
-				await seatOf(ctx),
+				await seatOf(ctx, id),
 			);
 		},
 	});

@@ -25,6 +25,20 @@ export type EndTarget =
 	| { readonly refused: string };
 
 /**
+ * What a refused own end ends on: the ways that still work. KP0L6A,
+ * 14 December [ceaaa4bb]: a session refused its own end was left at
+ * the refusal, and one whose hypha must stay open had no call to run.
+ * A session a hold runs ends that hold by a command it runs itself,
+ * though it holds no presence (mycelium's protocol, The Worker
+ * Socket); the call is the last thing said and the one thing in
+ * backticks, since a reader takes the first such for the call to run.
+ * It is said of a pi of its own alone: a host's process is no one
+ * conversation's to end.
+ */
+export const OWN_END_OTHERWISE =
+	"its window or its holder ends it, or it ends itself once its hypha is concluded or retired, and, its hypha left open and what it holds put to its web first, a pi of its own that a hold runs ends by `mycelium holds self end`";
+
+/**
  * The conversation the session running as `self`, by `address`, may
  * end of its own, among those `present`. WCJQSG, 1 December
  * [babe4600]: the missing door for a session with no orchestrator, and
@@ -49,14 +63,12 @@ export function selfEndTarget(
 	// told it runs as a pi of its own (round 000014 on #2803, F1).
 	if (!one) {
 		return {
-			refused:
-				"this session's presence doesn't read here, so whether it runs in a pi host is not known and there is nothing to close; its window or its holder ends it, or it ends itself once its quest is concluded or retired",
+			refused: `this session's presence doesn't read here, so whether it runs in a pi host is not known and there is nothing to close; ${OWN_END_OTHERWISE}`,
 		};
 	}
 	if (!one.owner) {
 		return {
-			refused:
-				"this session's presence names no process, so there is nothing to close",
+			refused: `this session's presence names no process, so there is nothing to close; ${OWN_END_OTHERWISE}`,
 		};
 	}
 	if (!one.hosted) {

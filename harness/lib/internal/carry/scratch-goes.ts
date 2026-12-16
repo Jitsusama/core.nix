@@ -197,7 +197,7 @@ const CARRIED_ENDS = [".bundle", ".patch", ".jsonl", ".done.json"];
  * name that doesn't end as a carry's own files do. These are the
  * names a node refuses to hand a worker.
  */
-function namesASecret(name: string): boolean {
+export function namesASecret(name: string): boolean {
 	const lower = name.toLowerCase();
 	const ends = (end: string) => lower.endsWith(end);
 	const privateKey =

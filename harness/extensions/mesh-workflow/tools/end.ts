@@ -20,7 +20,7 @@ import {
 	endConversation,
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
-import { selfEndTarget } from "../../../lib/mesh/end.ts";
+import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
 import {
@@ -98,7 +98,7 @@ async function endSelf(
 	const plain = target.owner.session === undefined;
 	if (plain && !ctx && !at.endProcess) {
 		return answer(
-			"Nothing ended: this pi gave the call nothing to quit by, so its window or its holder ends it.",
+			`Nothing ended: this pi gave the call nothing to quit by, so ${OWN_END_OTHERWISE}.`,
 		);
 	}
 	// Filled once its record is read, which the close then writes to.

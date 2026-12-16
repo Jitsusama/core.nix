@@ -215,6 +215,11 @@ areas sharing one would hide one from a reader:
   a pi host that is none of the realm's, or as a conversation that
   is no plain word, is given no words either, and the log says
   which, once.
+- `fold_hears.rs`: the fold of the day's messages as one more
+  comes. The fold kept hears a message come after the last it
+  folded, read many at once or one alone, and says what a fold of
+  the day whole says; a receptor's feeding has no message read
+  again.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock
@@ -479,6 +484,11 @@ areas sharing one would hide one from a reader:
   ends no seat the node sees in a hold that lives here or running in
   none, one kept as ended that runs again in any living hold is
   forgotten, and a host's hold's end ends no conversation it ran.
+- `ended_reopens.rs`: a session that record keeps as ended is
+  reopened here, though the node let its presence go as its hold
+  ended and none of its sessions says it ended. One that went on to
+  another machine, and one that never stood here, is refused as
+  never ended here.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
@@ -815,6 +825,13 @@ areas sharing one would hide one from a reader:
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in
   the log only where its line is kept.
+- `arrival_kept.rs`: the word a node says on a carry's arrival it
+  relays, that it kept the carry. What a node says afar is what its
+  own record of carries reads, never what the ask said. The node an
+  arrival is relayed to keeps it on its book's line only of a
+  carry's arrival from the machine relaying it, asked by the end
+  holding its claim on that machine over a link a key proved. On the
+  wire it is said only where it is so.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
@@ -1137,7 +1154,10 @@ areas sharing one would hide one from a reader:
   by the sprout's id. Where its start went, then what its seed left
   out, then that a session of it is present, each line beginning
   with the first; a start refused, said as begun nowhere with the
-  refusal's words; a sprout no session of which was present in
+  refusal's words, and one that needs the cloud where no machine
+  takes it and none is made answered by one code, `no_machine`,
+  whichever way no provider had one, its words and that line kept;
+  a sprout no session of which was present in
   time, said with the words its asker was answered; and one that
   says a taint it tolerates, said with each key in quotes, a line's
   end in one escaped, before its start is asked, so the line stands
@@ -1154,7 +1174,7 @@ areas sharing one would hide one from a reader:
   or names a folder that isn't here, a home folder or a forge
   unknown here, so no word it named is said; and an agent's whose
   folders can't be read in the refusal's own words. The clause of
-  each of the ten codes is held word for word. And a sprout judged
+  each of the eleven codes is held word for word. And a sprout judged
   while what its machine declares isn't known, its file having
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id
@@ -1185,7 +1205,12 @@ areas sharing one would hide one from a reader:
   an agent's, and one whose name, word or path an arrangement can't
   hold are each refused saying why, a path by its place, and nothing
   is kept; and one the node's file can't take is refused, the
-  arrangement it held standing.
+  arrangement it held standing. In its `arrange_asked/heard.rs`, an
+  arrangement a link's end hands the node: one from its own process
+  or the end of its link with the machine that made it is kept with
+  the machine that told it where it takes the place of the one
+  held, and any other, one in a name that is no machine's and one
+  that reads as no arrangement are each refused saying why.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
@@ -1722,6 +1747,22 @@ areas sharing one would hide one from a reader:
   the line is the node's own to write. A line naming none, one
   another account could write, or one holding a later build's
   word, begins its session as left with no starter.
+- `regrown.rs`: a session regrown as its machine's node is asked.
+  One gone whose line stands is begun as pi's bare resume in the
+  folder and on the model its line keeps, answered once present
+  with how long it took, its new hold's line laid and the old one
+  taken away, and told so once by the machine. None is regrown,
+  each in its own words, where no line names it, it is another
+  machine's, two lines keep it, it is present, it ended itself and
+  took that back in no later line, its hold was ended as asked, the
+  node set out to regrow it three times within the hour, a strictly
+  fenced session asks, a cell asks while the person has stopped
+  agents' starts, or the ask names no session or one past 128
+  bytes. A line whose hold ended with nobody asking is laid aside
+  once its machine has outlived that end, begun by no boot and no
+  look, and regrown by when asked within the day; one laid aside is
+  believed only as the node's own, and goes after a day, as a line
+  names its session again, where it doesn't read and past 256.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun
@@ -1963,15 +2004,26 @@ areas sharing one would hide one from a reader:
   word named in its first 64 characters with its control characters
   escaped, and the reason as the asker read it, apostrophes as they
   are.
+- `tends.rs`: a tender's word that it tends a session a pi host
+  here holds. The hold the tender runs in holds that session from
+  the word until the tender hangs up, and from when a presence
+  names it hosted where the word came first; a word naming no plain
+  word, one from a process in no hold here and one from a hold
+  that runs a session of its own are refused, the machine first
+  and what to do last, and hold nothing.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
   pins and when it was written) lists no hold and is passed on to
   each watch as a whole judgement would make it, a session on
-  another machine too, the hold found of it kept. Any other word
-  moved, and a session come or ended, judges whole. Words passed on
+  another machine too, the hold found of it kept. So is one that
+  moves a word no judgement reads, as its machine's load, the jobs
+  it waits on or a word no harness says yet. A word a judgement
+  reads moved, one a link wrote among them, and a session come or
+  ended, judge whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once. A word only a session's own
+  A judgement lists what is held once, and not at all while the
+  folder of holds stands as it was listed. A word only a session's own
   cell reads (its step, its footer, what it has used), said or taken
   back, makes no model again: that cell alone says it, heard when
   its session said it, and every other record is the one it was. A
@@ -1986,9 +2038,33 @@ areas sharing one would hide one from a reader:
   machine that declares no worker or that made one still standing,
   one to the whole machine and one said while the presences read
   short each go as any line does.
+- `kept_read.rs`: what a making reads again of what the node holds.
+  A model of the cells and the networks made for one session's word
+  reads that session for the networks and no other, one made though
+  no session moved reads none, and the teams made for a session's
+  word copy no quest the node serves until the quests are served
+  anew.
 - `held_shared.rs`: what reading the sessions costs the node. The
   kinds a session's word wakes (its own, the teams, the events, the
   cells, the networks, the networks of ties and the carries), the
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+- `program.rs`: a line a program of this machine says that is no
+  session. A worker's node says it under its own name, each `-` of
+  the machine an `_`, with the program's label under `program`,
+  held as its own and said on by each end; a label is at most 32 of
+  few letters, and one that isn't is refused whole; and a process in
+  a hold, one of another account or of none the kernel names, a
+  line that names a sender and one for another realm, at the
+  node's socket too, are each refused whole with nothing kept.
+- `send_read.rs`: a client's `Send` that names no program, written
+  and read in the bytes it always was, one with a key the node
+  doesn't read answered as one without it, and one that can't be
+  read refused in the words it was.
+- `others_copied.rs`: what reading the other machines costs a node
+  whose store keeps a row for each. The node's own row and the row
+  of a machine that left, by its own word or by the node's, are
+  copied for nobody; one the node said left that declares nothing
+  is copied still and reads out of reach, and one whose leaving
+  the node let go of is copied again, each as its row says it.

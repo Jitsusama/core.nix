@@ -57,6 +57,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asked; one that tolerates the mark, one on a machine that would
   only rather not, and one on a worker that costs nothing are left
   to the judge that places every start.
+- `placed.rs`: where a sprout that names no machine, no folder and
+  no zone begins. From a hold that stands in its sessions' home on
+  a cloud machine, the node places it among that machine and the
+  cloud machines beside it that a sprout may name: one placed
+  beside begins in a tree cut there for the zone its asker's tree
+  was cut for, or with no repository where its hold was cut none.
+  It is answered on its asker's machine where that hold stands in a
+  folder of its work, where the ask names that machine, where the
+  hold may sprout nothing looser than strict, where that machine
+  costs nothing, and where no machine beside may be named.
 - `behind.rs`: what a sprout's line keeps of its asker's word that
   the person is behind it. Kept beside the node's count of the
   asking hold's terminals, at a worker socket and at the node's own,
@@ -200,6 +210,17 @@ to an area, each a module of `tests.rs` that shares its helpers:
   says a typed word or a key, and nothing is started. Sixty-one
   refused so in an hour are each answered, and the log says sixty
   lines and one that at most one a minute is said until when.
+- `regrows.rs`: a regrow asked through the worker socket, which is
+  no sprout and is asked as one is, from a hold the node started,
+  so its cases share a sprout's machine. It is heard from a hold
+  the node said it started in the agent fence, refused from one it
+  said it started strictly fenced or says no fence of, and no ask
+  at all where it names more than its session; nothing is started.
+  And the hold it ends, which only a machine whose sessions speak
+  at its worker socket shows: none the judge counts nothing of, a
+  session presents in, parked or inside its bound, and the one run
+  not presenting for that bound, its session begun by its line in
+  the line's fence and told what was ended and who asked.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

@@ -156,7 +156,9 @@ it("lets a pi of its own end itself by quitting once its turn ends, saying who a
 	expect(
 		await end("AAAAAAAA"),
 		"a call handed nothing to quit by ends nothing",
-	).toContain("gave the call nothing to quit by");
+	).toMatch(
+		/gave the call nothing to quit by, so its window or its holder ends it, or .* by `mycelium holds self end`\.$/,
+	);
 	expect(await end("AAAAAAAA", undefined, ctx)).toContain(
 		"closes once this turn ends; nothing is signalled",
 	);

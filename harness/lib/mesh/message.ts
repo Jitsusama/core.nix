@@ -98,6 +98,32 @@ export interface Message {
 	 * each later state of it. Older readers ignore it and read the text.
 	 */
 	readonly omni?: Omni;
+	/**
+	 * What of the person's it bears, said by its sender to narrow where
+	 * it may go: a node that reads it asks its judge of what leaves a
+	 * machine before it carries the message over a link, and one from
+	 * before it carries the message as any other. Only the harness's own
+	 * road for a carried line sets it (lib/mesh/need-road.ts), never a
+	 * model's send. Not `typed`, which is a steer's and the node's alone
+	 * to lay.
+	 */
+	readonly bears?: Bears;
+}
+
+/** That a message bears a line the person typed, whole. */
+export const BEARS_TYPED_LINE = "typed-line";
+
+/** What a message may say it bears: one word a node knows, or it refuses. */
+export type Bears = typeof BEARS_TYPED_LINE;
+
+/**
+ * What `message` says it bears, for one that sends its words on: a
+ * need sent on past a cell carries the same line, so it says the same.
+ */
+export function stillBears(
+	message: Pick<Message, "bears">,
+): Pick<Message, "bears"> {
+	return message.bears === undefined ? {} : { bears: message.bears };
 }
 
 /** What a sender says; the mesh adds the rest. */
@@ -115,6 +141,7 @@ export type Draft = Pick<
 	| "endsHold"
 	| "proposes"
 	| "omni"
+	| "bears"
 >;
 
 /**
@@ -211,6 +238,7 @@ export function messageFrom(value: unknown): Message | undefined {
 			? { fromRealm: one.fromRealm }
 			: {}),
 		...(omni !== undefined ? { omni } : {}),
+		...(one.bears === BEARS_TYPED_LINE ? { bears: BEARS_TYPED_LINE } : {}),
 	};
 }
 

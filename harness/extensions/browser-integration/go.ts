@@ -34,6 +34,7 @@ import {
 	CookieSetupNeeded,
 } from "../../lib/core/web/session.ts";
 import { renderDialogs } from "../../lib/core/web/telemetry/index.ts";
+import { lending } from "../../lib/internal/web/tokens.ts";
 import type { GoParams } from "./go-tool.ts";
 import { DEFAULT_SESSION, type SessionRegistry } from "./registry.ts";
 import { answer, refusal } from "./result.ts";
@@ -432,8 +433,16 @@ export async function runGo(
 		if (!params.url) {
 			return answer(name, kind, `Opened browser '${name}'.`);
 		}
-		const { status, failure } = await session.navigate(params.url);
-		if (failure) return refusal(name, kind, arrivalFailed(failure));
+		// The token of where the browser is sent, where the machine's
+		// config names one for it, asked for at each going; what went
+		// unsent is said under whatever the going answers with.
+		const lent = lending();
+		const { status, failure } = await session.navigate(params.url, (url) =>
+			lent.tokenFor(url, signal),
+		);
+		if (failure) {
+			return refusal(name, kind, lent.said(arrivalFailed(failure)));
+		}
 		// An error page looks like a page. Saying the status up
 		// front is the difference between checking the site and
 		// checking its 404, which every later check would
@@ -443,6 +452,10 @@ export async function runGo(
 				? `The server answered ${status}. What follows is that ` +
 					"response, not the page you asked for.\n\n"
 				: "";
-		return answer(name, kind, `${arrival}${await pageView(ctx, session)}`);
+		return answer(
+			name,
+			kind,
+			lent.said(`${arrival}${await pageView(ctx, session)}`),
+		);
 	});
 }

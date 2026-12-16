@@ -17,6 +17,7 @@ use std::path::Path;
 use super::super::holding::Holding;
 use super::address;
 use super::judge::Counted;
+use super::works::Found;
 use crate::node::hyphae;
 use crate::node::{Shared, stood};
 use crate::record::State;
@@ -168,23 +169,31 @@ fn priority<S: Store>(shared: &Shared<S>, quest: &str) -> Option<String> {
 
 /// What the record of the session `answered` holds says of it, as
 /// it is judged not presenting in the hold `wake` wakes by
-/// `counted`: since when its hold's program has run so, the hold and
-/// how long, and what hangs on it by `reading`.
+/// `counted` and found as `found` says: since when its hold's
+/// program has run so, the hold, how long and what that program was
+/// found to use, and what hangs on it by `reading`.
 pub(super) fn stuck<S: Store>(
     shared: &Shared<S>,
     reading: &Reading,
     answered: &Holding,
     wake: &str,
-    counted: Counted,
+    (counted, found): (Counted, Found),
 ) -> Stuck {
     let held = Path::new(wake).file_stem().and_then(OsStr::to_str);
     let which = held
         .and_then(stood::repeated)
         .map_or_else(|| "its hold".to_owned(), |held| format!("the hold {held}"));
-    let of = format!(
-        "{which} has run a program {} s with nothing presenting",
-        counted.seconds()
-    );
+    let ran = counted.seconds();
+    let of = match found {
+        Found::Unread => format!("{which} has run a program {ran} s with nothing presenting"),
+        Found::Still(still) => format!(
+            "{which} has run a program {ran} s with nothing presenting, the last {still} s \
+             using no processor"
+        ),
+        Found::Working => {
+            format!("{which} is still working after {ran} s with nothing presenting")
+        }
+    };
     let weight = Web::of(shared, reading, answered).weight();
     Stuck::by_node(Why::NotPresenting, counted.at.as_millisecond(), Some(&of)).weighing(weight)
 }

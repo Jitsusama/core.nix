@@ -18,5 +18,9 @@
   holds them; and one that lists no answer, takes his own words and says the one it would
   choose has Go With Its Choice first under its question, on the glass however long its
   options, one Return on it sending its session his yes with that choice as his own words
-  and nothing else of his, its letter gone once that's in its session's inbox
+  and nothing else of his, its letter gone once that's in its session's inbox; and once
+  its session says it took that answer and asks the same still, the letter stays out twenty
+  seconds more and then opens again, saying last under what led to it what he answered
+  and when, out once more while its want says a line of his
+  reached its session, and back as it says so no more
 ''

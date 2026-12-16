@@ -4,6 +4,7 @@
 //! too old for it.
 
 use crate::lend::Lent;
+use crate::link::asks::arrangements;
 use crate::link::asks::biddings::{self, FromEnd};
 use crate::link::asks::older;
 use crate::link::asks::running::knows_no_run;
@@ -47,6 +48,8 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// either way ([`biddings::to_node`]): from the node's own process
 /// for a link it keeps, and from this end's for one `machine`
 /// dialled, which the node takes where `machine` made this one.
+/// Each arrangement it tells goes the same way
+/// ([`arrangements::to_node`]).
 ///
 /// `copies` is whether this link's membership says `machine` keeps
 /// copies of the quests shared with it, which a link `machine`
@@ -86,11 +89,15 @@ pub(in crate::link) async fn asked_of(
             reaching.hears_twice(twice);
             let handing = hands::to_node(starting.node.clone(), machine, handed.hands);
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
-            let held = (reaching, kept, handing, bidding);
+            let arranging =
+                arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
+            let held = (reaching, kept, handing, bidding, arranging);
             (Some(asked), Some(Box::new(held)), None)
         }
         Some(Asking::Dialled) => {
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
+            let arranging =
+                arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
             let handed = (handed.hands, twice);
             let (asked, carrying, taken) =
                 carried::from_node(starting.node.clone(), (machine, copies), handed);
@@ -111,7 +118,7 @@ pub(in crate::link) async fn asked_of(
             let asking = (node, carrying.left());
             (
                 Some(asked),
-                Some(Box::new((carrying, again, bidding))),
+                Some(Box::new((carrying, again, bidding, arranging))),
                 Some(asking),
             )
         }
@@ -216,7 +223,7 @@ impl<S: Store> End<S> {
     /// ([`Self::takes_no_word_because`]).
     fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
         match asked {
-            Asked::Hypha { .. } => {
+            Asked::Hypha { .. } | Asked::Chemosense(_) => {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
@@ -345,6 +352,7 @@ impl<S: Store> End<S> {
                 after,
                 fences,
             }),
+            Asked::Chemosense(sought) => Frame::Chemosense { ask: id, sought },
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
             Asked::Entries(..) => unreachable!("entries are asked above"),

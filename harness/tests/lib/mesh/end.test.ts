@@ -57,19 +57,35 @@ describe("a session ending its own conversation", () => {
 		});
 	});
 
-	it("is refused where its presence names no process, or doesn't read", () => {
-		const refused = (present: Parameters<typeof selfEndTarget>[2]) => {
-			const target = selfEndTarget("hosted-session", "HOSTED", present);
-			return "refused" in target ? target.refused : undefined;
-		};
-		const { owner: _owner, ...unowned } = inHost;
+	/** Why its own end is refused among those present; nothing where it isn't. */
+	const refused = (present: Parameters<typeof selfEndTarget>[2]) => {
+		const target = selfEndTarget("hosted-session", "HOSTED", present);
+		return "refused" in target ? target.refused : "";
+	};
+	const { owner: _owner, ...unowned } = inHost;
 
+	it("is refused where its presence names no process, or doesn't read", () => {
 		expect(refused([unowned])).toMatch(/names no process/);
 		expect(refused([]), "no presence of its own").toMatch(
 			/doesn't read here, so whether it runs in a pi host is not known/,
 		);
 		expect(refused([]), "no presence of its own").not.toMatch(
-			/a pi of its own/,
+			/runs as a pi of its own/,
 		);
+	});
+
+	// KP0L6A, 14 December [ceaaa4bb]: a session refused its own end
+	// was left at the refusal, and one whose hypha must stay open had
+	// no call to run. Each refusal ends on the one that works.
+	it("ends each refusal on the way that still works, with its hypha left open", () => {
+		for (const why of [refused([unowned]), refused([])]) {
+			expect(why).toMatch(
+				/nothing to close; its window or its holder ends it, or it ends itself once its hypha is concluded or retired, and, .* a pi of its own that a hold runs ends by `mycelium holds self end`$/,
+			);
+			expect(
+				why.split("`").length,
+				"the one thing in backticks is the call that works",
+			).toBe(3);
+		}
 	});
 });

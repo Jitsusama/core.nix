@@ -413,6 +413,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "answerOwn": "needs your answer \u00b7 in your own words",
+        "answeredWaiting": "answered \u00b7 waiting for its session",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
@@ -474,6 +475,10 @@
         "notReached": "not reached {seconds} s",
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
         "sessionUnheard": "its session isn't heard just now",
+        "sessionParked": "parked \u00b7 your answer wakes it",
+        "sessionWaking": "its session is waking \u00b7 your answer waits for it",
+        "answerWakes": "{label} kept \u00b7 its session wakes to take it",
+        "ownWordsWake": "your answer \u00b7 its session wakes to take it",
         "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
         "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
         "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
@@ -817,7 +822,9 @@
       },
       "tells": {
         "options": "Options: {part}.",
-        "chooses": "I'd choose: {part}."
+        "chooses": "I'd choose: {part}.",
+        "answered": "You answered {part}, {clock} \u00b7 it asks again.",
+        "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again."
       },
       "empty": "Nothing needs you."
     },
@@ -1074,7 +1081,8 @@
       "id": "verb:on:waiting:quest",
       "command": "open",
       "in": "on",
-      "name": "Open Its Quest",
+      "name": "Open Its Hypha",
+      "also": "quest",
       "verb": "open",
       "glyph": "agent"
     },
