@@ -197,6 +197,16 @@ kinds are said apart and are not counted settleable. A change
 to how sessions ask aims at the commonest settleable kind, and
 the days after it lands say whether it worked.
 
+The table's last two columns read the send-back before an ask
+(`extensions/away-workflow/settle-first.ts`). Held-first is
+asks sent back to their session to settle first, which never
+reached him; went-on is those whose next run ended with no ask.
+That is what sessions settled themselves once told to, and the
+one place a decision that was his could have been made without
+him: read each by eye in the samples file, where its line stands
+beside the answering run's last line, and sort it as his or the
+session's. One that was his means the send-back's words change.
+
 The readings are patterns, in `scripts/ask-words.ts`, so check
 them before acting: `--samples` writes each ask's reading beside
 its own words, a session's and never his, to a file kept to the

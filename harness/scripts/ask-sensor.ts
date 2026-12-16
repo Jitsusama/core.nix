@@ -54,10 +54,16 @@
  * Since 16 December 2026 the first `Needs you:` line of an ask is
  * sent back to its session once, to settle what is its own before it
  * asks (extensions/away-workflow/settle-first.ts). An ask so held
- * never reached him and is no row's ask: the last column counts
- * them, and one said again after it is an ask like any other. So a
- * day's held-first less the asks its `needs-you` column holds is,
- * roughly, what sessions settled themselves once told to.
+ * never reached him and is no row's ask: `held-first` counts them,
+ * and one said again after it is an ask like any other. `went-on`
+ * counts those whose answering run ended with no ask: what sessions
+ * settled themselves once told to, and the one place a decision that
+ * was his could have been made without him. So each is in the
+ * samples file with its line and the answering run's last line, to
+ * be read by eye and sorted as his or the session's.
+ *
+ * The kinds of decision of those that went on are said too. One of
+ * the first six kinds there is the first to read.
  *
  * Both readings are high-precision patterns, as the convention sensor's
  * are: a trend that bends is the goal, not a census. What it gets
@@ -71,7 +77,8 @@
  * anywhere: the table and `--json` hold days, kinds and counts.
  * `--samples` writes each ask's own words, a session's and cut to a
  * line, to a file kept to the account on this machine, for checking a
- * reading against its log.
+ * reading against its log; an ask held first is a line there too,
+ * with how the run that answered it ended.
  *
  * Run it directly (Node strips the types):
  *
@@ -147,6 +154,10 @@ export interface DayCount {
 	sentBackLines: number;
 	/** Asks the harness sent back to be settled first, which never reached him. */
 	heldFirst: number;
+	/** Those of them whose answering run ended with no ask. */
+	wentOn: number;
+	/** The kind of decision of those that went on. */
+	readonly wentOnByKind: Record<DecisionKind, number>;
 	readonly byHow: Record<AskHow, number>;
 	readonly byOutcome: Record<Outcome, number>;
 	/** Every ask's kind of decision. */
@@ -189,6 +200,8 @@ export function tally(
 			settleable: 0,
 			sentBackLines: 0,
 			heldFirst: 0,
+			wentOn: 0,
+			wentOnByKind: zeroes(KINDS),
 			byHow: zeroes(HOWS),
 			byOutcome: zeroes(OUTCOMES),
 			byKind: zeroes(KINDS),
@@ -214,9 +227,13 @@ export function tally(
 			const row = days.get(dayOf(line.at));
 			if (row) row.sentBackLines += 1;
 		}
-		for (const at of read.heldFirst) {
-			const row = days.get(dayOf(at));
-			if (row) row.heldFirst += 1;
+		for (const held of read.heldFirst) {
+			const row = days.get(dayOf(held.at));
+			if (!row) continue;
+			row.heldFirst += 1;
+			if (held.next !== "went-on") continue;
+			row.wentOn += 1;
+			row.wentOnByKind[held.kind] += 1;
 		}
 	}
 	return [...days.values()];
@@ -236,6 +253,7 @@ export function renderReport(days: readonly DayCount[]): string {
 		...OUTCOMES,
 		...HOWS,
 		"held-first",
+		"went-on",
 	];
 	const cells = (row: readonly (string | number)[]) => `| ${row.join(" | ")} |`;
 	const row = (name: string, of: readonly DayCount[]): string => {
@@ -252,6 +270,7 @@ export function renderReport(days: readonly DayCount[]): string {
 			...OUTCOMES.map((outcome) => sum((day) => day.byOutcome[outcome])),
 			...HOWS.map((how) => sum((day) => day.byHow[how])),
 			sum((day) => day.heldFirst),
+			sum((day) => day.wentOn),
 		]);
 	};
 	const kinds = (
@@ -270,7 +289,9 @@ export function renderReport(days: readonly DayCount[]): string {
 		"could have settled: sent back as the session's own, or taken back by",
 		"the session before he said anything. The aim is none, and no line of",
 		"his saying he should not have been asked. Held-first is asks sent",
-		"back to their session to settle first, which never reached him.",
+		"back to their session to settle first, which never reached him;",
+		"went-on is those whose next run ended with no ask, each to be read",
+		"by eye for a decision that was his.",
 		"",
 		cells(header),
 		cells(header.map(() => "---")),
@@ -280,6 +301,10 @@ export function renderReport(days: readonly DayCount[]): string {
 		kinds("Kinds of decision, all asks", (day) => day.byKind),
 		kinds("Kinds of decision, settleable", (day) => day.settleableByKind),
 		kinds("Kinds of decision, a bare yes", (day) => day.bareYesByKind),
+		kinds(
+			"Kinds of decision, held first and went on",
+			(day) => day.wentOnByKind,
+		),
 	].join("\n")}\n`;
 }
 
@@ -444,20 +469,39 @@ export function readSessions(
 
 /** The samples file's text: each ask's reading and its own words, cut to a line. */
 function samplesOf(reads: readonly SessionRead[]): string {
-	return reads
+	const cut = (said: string) =>
+		said.replace(/\s+/g, " ").slice(0, SAMPLE_CHARS);
+	const asked = reads
 		.flatMap((read) => read.asks)
-		.sort((a, b) => a.at - b.at)
-		.map((ask) =>
-			[
-				new Date(ask.at).toISOString(),
+		.map((ask) => ({
+			at: ask.at,
+			row: [
 				ask.session,
 				ask.how,
 				ask.outcome,
 				ask.kind,
 				ask.restated,
-				ask.said.replace(/\s+/g, " ").slice(0, SAMPLE_CHARS),
-			].join("\t"),
-		)
+				cut(ask.said),
+			],
+		}));
+	// An ask held first: its line, then the answering run's last line.
+	const held = reads
+		.flatMap((read) => read.heldFirst)
+		.map((one) => ({
+			at: one.at,
+			row: [
+				one.session,
+				"held-first",
+				one.next,
+				one.kind,
+				0,
+				cut(one.said),
+				cut(one.ended ?? ""),
+			],
+		}));
+	return [...asked, ...held]
+		.sort((a, b) => a.at - b.at)
+		.map(({ at, row }) => [new Date(at).toISOString(), ...row].join("\t"))
 		.join("\n");
 }
 

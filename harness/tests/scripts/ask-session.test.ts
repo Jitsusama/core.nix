@@ -138,7 +138,13 @@ describe("sessionReader", () => {
 			reply(0.1, "Merged; a revert undoes it."),
 		]);
 		expect(settled.asks).toHaveLength(0);
-		expect(settled.heldFirst).toHaveLength(1);
+		expect(settled.heldFirst).toMatchObject([
+			{
+				said: "may I merge the change.",
+				next: "went-on",
+				ended: "Merged; a revert undoes it.",
+			},
+		]);
 		const his = read([
 			reply(0, "Needs you: may I deploy."),
 			held,
@@ -146,7 +152,9 @@ describe("sessionReader", () => {
 			...typed(1, "yes"),
 		]);
 		expect(his.asks.map((ask) => ask.outcome)).toEqual(["bare-yes"]);
-		expect(his.heldFirst).toHaveLength(1);
+		expect(his.heldFirst.map((held) => held.next)).toEqual(["asked-again"]);
+		const unanswered = read([reply(0, "Needs you: may I deploy."), held]);
+		expect(unanswered.heldFirst.map((one) => one.next)).toEqual(["open"]);
 		expect(
 			eventOf({
 				type: "custom",

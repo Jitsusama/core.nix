@@ -89,6 +89,24 @@ export interface SentBack {
 	readonly at: number;
 }
 
+/**
+ * An ask the harness sent back to its session to be settled first,
+ * and how the run that answered it ended. One that went on with no
+ * ask is where a decision that was his could have been made without
+ * him, so each is kept with its words to be read by eye.
+ */
+export interface HeldFirst {
+	readonly session: string;
+	readonly at: number;
+	/** What it asked, in the session's own words. */
+	readonly said: string;
+	readonly kind: DecisionKind;
+	/** How the answering run ended: on an ask, with none, or not yet. */
+	next: "asked-again" | "went-on" | "open";
+	/** The answering run's last line, in the session's own words. */
+	ended?: string;
+}
+
 /** What a log's entry says that the sensor reads, each kind by its own shape. */
 export type LogEvent =
 	| { readonly is: "typed"; readonly chars: number }
@@ -236,10 +254,10 @@ export interface SessionRead {
 	readonly asks: Ask[];
 	readonly sentBack: SentBack[];
 	/**
-	 * When each ask was sent back to its session to be settled first,
-	 * before it reached him: none of these is among `asks`.
+	 * Each ask sent back to its session to be settled first, before it
+	 * reached him: none of these is among `asks`.
 	 */
-	readonly heldFirst: number[];
+	readonly heldFirst: HeldFirst[];
 	/** Lines he said to it, of any kind. */
 	readonly lines: number;
 }
@@ -267,7 +285,9 @@ export function sessionReader(
 } {
 	const asks: Ask[] = [];
 	const sentBack: SentBack[] = [];
-	const heldFirst: number[] = [];
+	const heldFirst: HeldFirst[] = [];
+	// The ask held first whose answering run has yet to end.
+	let answering: HeldFirst | undefined;
 	let lines = 0;
 	// Marks of typed messages whose user message is yet to be saved: one
 	// typed while a run worked is saved once the run reaches it.
@@ -293,6 +313,14 @@ export function sessionReader(
 	};
 
 	const replied = (at: number, text: string): void => {
+		if (answering) {
+			const asks =
+				!needsNothing(text) &&
+				(needsYouLine(text) ?? blockedLine(text)) !== undefined;
+			answering.next = asks ? "asked-again" : "went-on";
+			answering.ended = lastLine(text);
+			answering = undefined;
+		}
 		if (needsNothing(text)) {
 			if (closing) closing.ask.outcome = "taken-back";
 			closing = undefined;
@@ -456,9 +484,17 @@ export function sessionReader(
 			} else if (event.is === "held-first") {
 				// The reply before it asked, and the harness kept the ask
 				// from him: said again, the next reply raises it.
+				const said = closing?.ask.said ?? "";
 				if (closing) asks.splice(asks.indexOf(closing.ask), 1);
 				closing = undefined;
-				heldFirst.push(event.at);
+				answering = {
+					session,
+					at: event.at,
+					said,
+					kind: kindOfDecision(said),
+					next: "open",
+				};
+				heldFirst.push(answering);
 			} else {
 				picked(event.text);
 			}
