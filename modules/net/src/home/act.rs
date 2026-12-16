@@ -193,9 +193,8 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             to,
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            if let Some(heard) = powered(to, || (acting.power)(&network, television, to))? {
-                mended(served, &television.id, |said| set_to(said, to, heard));
-            }
+            let heard = powered(to, || (acting.power)(&network, television, to))?;
+            mended(served, &television.id, |said| set_to(said, to, heard));
             Ok(())
         }
         Asked::Set {
@@ -238,16 +237,52 @@ fn held_house(served: &Served) -> Result<Network, Refusal> {
         .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))
 }
 
-/// A TV's figures once its power was set to `to`. One `heard` is said to
-/// answer, as the launcher drew its row: one woken from a standby it
-/// doesn't answer in, left not answering, would serve no power. One not
-/// heard, sent a wake with no address to hear it at, keeps all the round
-/// said, its power too, which its own row would draw beside its silent
-/// mark as a claim nobody heard. One put in standby shows no app, as no
-/// round of it says one.
-fn set_to(said: &mut Television, to: &str, heard: bool) {
-    if !heard {
-        return;
+/// What a TV's power set leaves the TV served as, from what the step
+/// came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Heard {
+    /// The TV said it stands as asked: by its page after a wake, by the
+    /// connection its key went over, or by its page saying it's in
+    /// standby already.
+    As,
+    /// Something was sent it and nothing heard, as a wake with no address
+    /// to hear it at.
+    Unheard,
+    /// Nothing was sent, as its page went unanswered when asked whether
+    /// it's on: a TV in standby and one out of reach alike give that.
+    Silent,
+}
+
+impl Heard {
+    /// What `came` heard of the TV.
+    fn of(came: &Set) -> Self {
+        match (came.sent, came.heard) {
+            (_, true) => Self::As,
+            (true, false) => Self::Unheard,
+            (false, false) => Self::Silent,
+        }
+    }
+}
+
+/// A TV's figures once its power was set to `to`. One heard as asked is
+/// said to answer, as the launcher drew its row: one woken from a standby
+/// it doesn't answer in, left not answering, would serve no power. One
+/// unheard keeps all the round said, its power too, which its own row
+/// would draw beside its silent mark as a claim nobody heard. One silent
+/// when asked is said not to answer, its power and app unknown, so its row
+/// doesn't go back to the on the round read once the launcher stops
+/// holding what it drew. One put in standby shows no app, as no round of
+/// it says one.
+fn set_to(said: &mut Television, to: &str, heard: Heard) {
+    match heard {
+        Heard::As => {}
+        Heard::Unheard => return,
+        Heard::Silent => {
+            said.power = None;
+            said.answering = false;
+            said.app = None;
+            return;
+        }
     }
     let on = to == "on";
     said.power = Some(if on { "on" } else { "standby" }.to_owned());
@@ -304,23 +339,16 @@ fn found<'a>(
 /// Sets the TV's power to `to` by `power`, the step `home devices NAME
 /// power` takes, which asks the TV now, under a turn of its own, before
 /// its power key, which turns it either way, is pressed: what the record
-/// last said decides nothing. Whether the TV was heard, where it stands
-/// as asked by what was sent it or by its own word that it's in standby;
-/// none where nothing was sent and nothing answered, which a TV in
-/// standby and one out of reach alike give. A word no row offers is
-/// refused before anything runs.
-fn powered(
-    to: &str,
-    power: impl FnOnce() -> Result<Set, Refusal>,
-) -> Result<Option<bool>, Refusal> {
+/// last said decides nothing. It answers what was heard of the TV. A word
+/// no row offers is refused before anything runs.
+fn powered(to: &str, power: impl FnOnce() -> Result<Set, Refusal>) -> Result<Heard, Refusal> {
     if !POWER.contains(&to) {
         return Err((
             "bad-ask",
             format!("a TV's power is {}, not {to}", POWER.join(" or ")),
         ));
     }
-    let came = power()?;
-    Ok((came.sent || came.heard).then_some(came.heard))
+    Ok(Heard::of(&power()?))
 }
 
 /// Sets `television`'s power to `to` by the step `home devices NAME power`

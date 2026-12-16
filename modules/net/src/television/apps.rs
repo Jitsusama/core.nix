@@ -386,12 +386,24 @@ pub fn found<'a>(
     by: Instant,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Sweep {
+    found_after(ids, by, false, ask)
+}
+
+/// `found`, after a round that `heard` the TV answer where it did, so
+/// a TV known to be awake isn't taken for a silent one by failures alone:
+/// its asks that fail each fail on their own, and the rest are asked.
+fn found_after<'a>(
+    ids: &[&'a str],
+    by: Instant,
+    heard: bool,
+    ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
+) -> Sweep {
     let count = ids.len().clamp(1, AT_ONCE);
     let dealt: Vec<Vec<&'a str>> = (0..count)
         .map(|first| ids.iter().skip(first).step_by(count).copied().collect())
         .collect();
     let hearing = Hearing {
-        answered: AtomicBool::new(false),
+        answered: AtomicBool::new(heard),
         failed: AtomicUsize::new(0),
         shares: dealt.iter().filter(|some| !some.is_empty()).count(),
     };
@@ -468,8 +480,8 @@ fn asked_in_turn<'a>(
 /// sweep left to make again, so most minutes' looks are a few asks and a
 /// TV woken straight into an app still learns the apps it has.
 /// Otherwise the apps the TV said it has are asked, but those the first
-/// round heard of; or, at the first look and the
-/// `RESWEEP`th since, every one net knows, which says which it has, as
+/// round heard of; or, at the first look and the `RESWEEP`th since,
+/// whatever is on screen, every one net knows, which says which it has, as
 /// at each look a power of two since the TV first said it has none, or
 /// while it owns to none and holds only a cut-short sweep's asks.
 /// So a TV showing an input asks after its own apps each minute, not
@@ -502,10 +514,12 @@ fn looked_by<'a>(
     };
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
     let first = found(&likeliest, by, &ask);
-    if first.apps.iter().any(|app| app.on_screen) {
+    let next = last.since_swept + 1;
+    // The hour's look sweeps whole whatever is on screen, so an app a
+    // watched look dropped on one wrong answer is asked after again.
+    if first.apps.iter().any(|app| app.on_screen) && next < RESWEEP {
         return Ok(watched(ids, last, first, &likeliest, by, &ask));
     }
-    let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
         // A TV that said it has none may have said so just after it
         // woke, so it's asked again at gaps that double from when it
@@ -590,9 +604,10 @@ fn looked_by<'a>(
 /// into an app, whose first sweep was cut short, would list only the few
 /// that answered in time for as long as that app held its screen. An id
 /// asked now that the TV says it hasn't leaves its own, and with them
-/// what it answered as an app. Every `RESWEEP` looks those it answered
-/// are asked too, so one it then fails to answer as an app leaves its
-/// list, as at the hourly look an app on no screen gets.
+/// what it answered as an app, until the hour's look, which sweeps whole.
+/// An ask that fails, or isn't reached by `by`, stays held and is made
+/// again at the next look. The TV has just answered the first round, so
+/// the held asks failing don't stop the rest as a silent TV's would.
 fn watched<'a>(
     ids: &[&'a str],
     last: &Screen,
@@ -602,16 +617,14 @@ fn watched<'a>(
     ask: &(impl Fn(&'a str) -> Result<Option<App>, String> + Sync),
 ) -> Screen {
     let own = last.installed.as_deref().unwrap_or_default();
-    let next = last.since_swept + 1;
-    let whole = next.is_multiple_of(RESWEEP);
     let answered_before = |id: &&str| last.has.iter().any(|one| one == id);
     let held: Vec<&'a str> = ids
         .iter()
         .copied()
-        .filter(|id| own.iter().any(|one| one == id) && (whole || !answered_before(id)))
+        .filter(|id| own.iter().any(|one| one == id) && !answered_before(id))
         .filter(|id| !likeliest.contains(id))
         .collect();
-    let sweep = first.and(found(&held, by, ask));
+    let sweep = first.and(found_after(&held, by, true, ask));
     let asked = |id: &str| likeliest.iter().chain(&held).any(|one| *one == id);
     let gone = |id: &String| {
         asked(id)
@@ -625,9 +638,9 @@ fn watched<'a>(
         screen.installed.as_deref().unwrap_or_default(),
         &sweep,
         last,
-        whole,
+        false,
     );
-    screen.since_swept = next;
+    screen.since_swept = last.since_swept + 1;
     screen.owned = true;
     screen
 }
@@ -666,8 +679,10 @@ fn screen_of(apps: &[App], installed: Option<Vec<String>>) -> Screen {
 }
 
 /// The screen of the TV at `address` now, asked through `agent` after
-/// `last`: about a second at its first look, an ask or two while it shows
-/// the same app, and one for each app it has while it shows another.
+/// `last`: about a second at its first look; while it shows the same app,
+/// an ask or two and those a cut-short sweep left to make again, in what
+/// is left of the look; and one for each app it has while it shows
+/// another.
 pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Screen, String> {
     let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
     looked(&ids, last, LOOKED, |id| asked(agent, address, id))
@@ -828,6 +843,10 @@ mod tests;
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
+
+#[cfg(test)]
+#[path = "watched_tests.rs"]
+mod watched_tests;
 
 #[cfg(test)]
 #[path = "names_tests.rs"]

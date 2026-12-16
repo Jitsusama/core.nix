@@ -912,9 +912,9 @@ mod tests {
         // Return, which would give the cell the keys as normal's, is refused, and so
         // is Insert, which begins nothing over his editor's selection. I and A give
         // them, as his editor's end a selection and type; O, which gives them with
-        // nothing selected, is said to change nothing there. A put over a selection
+        // nothing selected, goes to a selection's other end. A put over a selection
         // is a change, and said to be none, by each of its three keys.
-        let not = ["Return", "Insert", "O", "p", "P", "Ctrl+V"].map(one);
+        let not = ["Return", "Insert", "p", "P", "Ctrl+V"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
