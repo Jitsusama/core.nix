@@ -14954,9 +14954,7 @@ impl<S: Store> Shared<S> {
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
-            Request::Place(_) | Request::PlaceToStart(_) => {
-                Err("a placement is answered by `place_asked`".to_owned())
-            }
+            Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
             Request::Flows => Ok(self.flows_told()),
@@ -14966,9 +14964,7 @@ impl<S: Store> Shared<S> {
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
-            Request::Takes(_) => {
-                Err("whether a start is taken is answered by `would_take`".to_owned())
-            }
+            Request::Takes(_) => Err("answered by `would_take`".into()),
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
@@ -15015,9 +15011,12 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) | Request::StartsOf(_) => {
-                Err("answered by `of_an_end`".to_owned())
-            }
+            Request::Unbegun(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)
+            | Request::RelayedEnded(_)
+            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -25415,12 +25414,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
-        Ok(
-            of @ (Request::Unbegun(_)
-            | Request::Secret(_)
-            | Request::Stops(_)
-            | Request::StartsOf(_)),
-        ) => shared.of_an_end(of).await.into(),
+        Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),

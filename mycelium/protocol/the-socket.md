@@ -83,6 +83,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
+| `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
+| `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -8320,6 +8322,59 @@ hands on (frame 27) is refused in that end's words. The node's log
 says what it answered of an arrival once in ten minutes for each
 answer it gives, and then how many went unsaid since, the asking
 machine and the session escaped.
+
+`"RelayedEnded"` asks how the holds ended that starts relayed from
+the machine `from` began on this one. A relayed start is counted by
+the node that relayed it and begun by the node it went to, and only
+the second is told how its hold ended, so only its book says a
+program that left as it began. The node answers by that book, of
+each hold on its own machine whose newest start `from` relayed.
+`ended` holds those whose start says an end,
+the newest start first and 64 at the most, each as `{"held",
+"after_ms", "exit"?, "signal"?}`: the hold's id here, how long after
+its holder held it the program left, and the code it left with or
+the signal that ended it, as the book keeps them. `cut` is how many
+more say an end and stand unsaid, left out where none does.
+`unsettled` is how many say no end yet and are named by no session,
+and `at` when the newest of those was asked, in milliseconds since
+1970, left out where none is. A hold a session named counts as
+neither: that session's own end tells of it. The answer is said
+whole each time it is asked, the book keeping no word of what it
+said before. It answers only the end of its link with `from`, by
+the proof `"Unbegun"` is answered by: how another session's hold
+ended is no session's to read. An ask with no `from` is refused,
+`MACHINE says how the holds of relayed starts ended only to the end
+of its link with the machine that relayed them`, and any other
+asker in those words and `, and this asker isn't proved that end`:
+each one fixed line that names nothing the asker chose. The node's
+log says nothing of an ask.
+
+`"EndedFrom"` tells a node how holds ended on the machine `from`,
+`ended` being what that machine's node answered a `"RelayedEnded"`.
+The node keeps each as it keeps the end of a hold of its own: on
+the newest start its book holds of that hold on `from`, where that
+start keeps no session and says no end yet, by one line of the
+book's file. An end of a hold the book holds no start of is
+dropped, and none is held for a start still landing: what a machine
+says is said whole each time, so such an end is told again. It
+answers `"Noted"` once each is kept or needed no keeping, and told
+the same again changes nothing. A telling is refused whole,
+`MACHINE takes no telling of how holds ended that is sent so: WHY`,
+where `from` could be no machine's name, where it tells of more
+than 64 holds, where it names no hold or one past 64 bytes, and
+where a hold it tells of ended by both a code and a signal; nothing
+is cut to fit. It is taken only from the end of this node's link
+with `from`, by the same proof, and from any other asker refused,
+`MACHINE is told how holds ended on a machine only by the end of
+its link with that machine, and this asker isn't proved that end`:
+a hold's end is its machine's to say. Where the book's file took no
+line of an end, the start keeps it while the node runs and the
+telling fails once, `MACHINE keeps how N of those holds ended only
+while its node runs: its book's file took no line of them, and says
+each when it is next written whole, so none need be told again`.
+The node's log says nothing of a telling. No link carries either
+word yet: until one does, a node that relayed a start says nothing
+of how its hold ended.
 
 `"Secret"` hands the node a secret's value the person released at
 the machine that made this one, with the one command he approved for
