@@ -1,0 +1,167 @@
+/**
+ * A checkout a fenced command can write the git settings of, read and
+ * packed by this package's own pi-carry, run as a session's commands
+ * run. The session here is one whose pi is itself inside a sandbox,
+ * so its commands run as they are: what is proven is the road, real
+ * git and a real node on each side of a pipe, and that the git which
+ * reads the checkout is started by the session's run and never by the
+ * carry's own. A fence laid around the run is the fence's to prove.
+ */
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Exec } from "../../../../lib/core/exec/index.ts";
+import { fencedFor } from "../../../../lib/internal/carry/fenced-run.ts";
+import {
+	fencedRead,
+	packedAway,
+} from "../../../../lib/internal/carry/start-fenced.ts";
+import { startGoing } from "../../../../lib/internal/carry/start-placed.ts";
+import { startTakenBy } from "../../../../lib/internal/carry/start-taken.ts";
+import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
+import { git } from "../../../support/git-fixture.ts";
+import {
+	bareOrigin,
+	cloneAt,
+	commit,
+	exec,
+	folder,
+	removeAll,
+} from "./support/machines.ts";
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
+
+/** A git that fails the case if the carry starts one of its own. */
+const none: Exec = () => {
+	throw new Error("a program was started outside the session's run");
+};
+
+/**
+ * A checkout of its own outside the folders the fence keeps, on a
+ * branch with a commit no remote has, a change never committed and a
+ * file never added; its origin, that commit, and the runs of a
+ * session started in it.
+ */
+async function started() {
+	const home = folder(made, "home");
+	const origin = await bareOrigin(made);
+	const tree = await cloneAt(origin, join(home, "projects", "app"));
+	await git(tree, "checkout", "-q", "-b", "topic");
+	const head = await commit(tree, "work.txt", "unpushed\n");
+	writeFileSync(join(tree, "README.md"), "changed, never committed\n");
+	writeFileSync(join(tree, "draft.txt"), "never added\n");
+	const runs = await fencedFor(
+		{ session: "s-fenced", cwd: tree },
+		{ kind: "none", asked: "fence" },
+		async () => SSH_GUARD_OFF,
+	);
+	if (!runs) throw new Error("no fence was laid for it");
+	return { home, origin, tree, head, runs };
+}
+
+describe("a checkout read and packed by pi-carry, run as its session's commands run", () => {
+	it("reads it as the carry's own read would: brought, with the files never added counted", async () => {
+		const { tree, runs } = await started();
+
+		expect(await fencedRead(runs, tree)).toEqual({
+			kind: "brought",
+			folder: tree,
+			linked: 0,
+			inside: [],
+			added: 1,
+		});
+	}, 60_000);
+
+	it("says why of one the carry can't bring whole, in the read's own words, marked as unchecked", async () => {
+		const { tree, runs } = await started();
+		await git(tree, "remote", "remove", "origin");
+
+		expect(await fencedRead(runs, tree)).toEqual({
+			kind: "refused",
+			why: `Its read, run inside this session's fence, said, in words nothing checked: "It has no origin, so the other machine has nowhere to clone it from."`,
+		});
+	}, 60_000);
+
+	it("packs its commit no remote has as a bundle git takes, and its changes as a patch, into the carry's staging", async () => {
+		const { home, origin, tree, head, runs } = await started();
+		const into = folder(made, "stage");
+
+		const packed = await packedAway(runs, tree, into, "app-1234", home);
+
+		expect(packed).toEqual({
+			kind: "carried",
+			path: tree,
+			tree: {
+				path: "~/projects/app",
+				origin,
+				branch: "topic",
+				head,
+				needs: expect.any(Array),
+				bundle: "app-1234.bundle",
+				patch: "app-1234.patch",
+			},
+		});
+		const there = await cloneAt(origin, join(folder(made, "there"), "app"));
+		const heads = await exec("git", [
+			"-C",
+			there,
+			"bundle",
+			"list-heads",
+			join(into, "app-1234.bundle"),
+		]);
+		expect(
+			heads.stdout,
+			"the bundle holds its branch at that commit",
+		).toContain(`${head} refs/heads/topic`);
+		const patch = readFileSync(join(into, "app-1234.patch"), "utf8");
+		expect(patch, "its change").toContain("+changed, never committed");
+		expect(patch, "and its file never added").toContain("+never added");
+	}, 120_000);
+
+	it("starts the git that reads it from the session's run, where a filter its settings name runs, and none from the carry", async () => {
+		const { home, tree, runs } = await started();
+		const ran = join(home, "filter-ran");
+		// A filter a fenced command could have named: it says whose run it is in.
+		await git(
+			tree,
+			"config",
+			"filter.mark.clean",
+			`sh -c 'printf "%s\\n" "$PI_SESSION_ID" >> ${ran}; cat'`,
+		);
+		writeFileSync(
+			join(tree, ".git", "info", "attributes"),
+			"*.txt filter=mark\n",
+		);
+
+		const start = await startTakenBy(
+			"s-fenced",
+			tree,
+			[],
+			{ home, trees: join(home, "trees") },
+			none,
+			async () => runs,
+		);
+		const going = startGoing(start);
+		expect(going?.fenced, "it goes by the session's runs").toBe(runs);
+
+		const packed = await packedAway(
+			runs,
+			tree,
+			folder(made, "stage"),
+			"app",
+			home,
+		);
+
+		expect(packed.kind, "packed").toBe("carried");
+		expect(
+			readFileSync(ran, "utf8").split("\n").filter(Boolean),
+			"each time the filter ran, it ran in the session's run",
+		).toEqual(expect.arrayContaining(["s-fenced"]));
+		expect(
+			new Set(readFileSync(ran, "utf8").split("\n").filter(Boolean)),
+			"and nowhere else",
+		).toEqual(new Set(["s-fenced"]));
+	}, 120_000);
+});

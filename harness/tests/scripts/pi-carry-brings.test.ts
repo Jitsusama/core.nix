@@ -7,7 +7,14 @@
  * changes nothing in the checkout.
  */
 
-import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -18,7 +25,7 @@ import {
 	removeAll,
 } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
-import { machineIn, piCarrySaid } from "./support/carry-machines.ts";
+import { machineIn, PI_CARRY, piCarrySaid } from "./support/carry-machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -99,27 +106,78 @@ describe("pi-carry brings", () => {
 		expect(said.stdout).toContain("a bisect is half done in it");
 	});
 
-	it("exits 1 for a folder in no checkout, one that is gone, a checkout's own git folder, and a checkout whose settings the fence doesn't keep", async () => {
+	it("exits 1 for a folder in no checkout, one that is gone, and a checkout's own git folder", async () => {
 		const { env, home, tree } = await machine();
 		mkdirSync(join(home, "notes"));
+
+		const plain = await piCarrySaid(env, "brings", join(home, "notes"));
+		const gone = await piCarrySaid(env, "brings", join(home, "nowhere"));
+		const inside = await piCarrySaid(env, "brings", join(tree, ".git"));
+
+		const all = [plain, gone, inside];
+		expect(all.map((said) => said.code)).toEqual([1, 1, 1]);
+		expect(
+			all.map((said) => linesOf(said.stdout).length),
+			"each in one line",
+		).toEqual([1, 1, 1]);
+	});
+
+	// It runs as the person, with no session's fence to read such a
+	// checkout in, and git started in it would start what a fenced
+	// command wrote in its settings.
+	it("exits 0 for a checkout whose git settings the fence doesn't keep, starting no git, and says its session's carry reads it inside that session's fence", async () => {
+		const { env, home } = await machine();
 		const unkept = await cloneAt(
 			await bareOrigin(made),
 			join(home, "projects", "app"),
 		);
 		writeFileSync(join(unkept, "draft.txt"), "never added\n");
+		// A git first on its PATH that says it was started.
+		const bin = join(home, "bin");
+		mkdirSync(bin);
+		writeFileSync(
+			join(bin, "git"),
+			`#!/bin/sh\necho started >> ${join(home, "git-started")}\nexit 1\n`,
+			{ mode: 0o755 },
+		);
 
-		const plain = await piCarrySaid(env, "brings", join(home, "notes"));
-		const gone = await piCarrySaid(env, "brings", join(home, "nowhere"));
-		const inside = await piCarrySaid(env, "brings", join(tree, ".git"));
-		const outside = await piCarrySaid(env, "brings", unkept);
+		const said = await piCarrySaid(
+			{ ...env, PATH: `${bin}:${env.PATH}` },
+			"brings",
+			unkept,
+		);
 
-		const all = [plain, gone, inside, outside];
-		expect(all.map((said) => said.code)).toEqual([1, 1, 1, 1]);
-		expect(
-			all.map((said) => linesOf(said.stdout).length),
-			"each in one line",
-		).toEqual([1, 1, 1, 1]);
-		expect(outside.stdout).toContain("a sandboxed command can write");
+		expect(said.code, said.stderr).toBe(0);
+		expect(linesOf(said.stdout), "one line").toHaveLength(1);
+		expect(said.stdout).toContain("inside that session's fence");
+		expect(said.stdout).toContain("no git was started in it here");
+		expect(existsSync(join(home, "git-started")), "a git was started").toBe(
+			false,
+		);
+	});
+
+	it("exits 1 for such a checkout with a merge half done, which it tells with no git", async () => {
+		const { env, home } = await machine();
+		const unkept = await cloneAt(
+			await bareOrigin(made),
+			join(home, "projects", "app"),
+		);
+		writeFileSync(join(unkept, ".git", "MERGE_HEAD"), "0".repeat(40));
+
+		const said = await piCarrySaid(env, "brings", unkept);
+
+		expect(said.code, said.stderr).toBe(1);
+		expect(said.stdout).toContain("a merge is half done in it");
+	});
+
+	it("says how many files never added go with a checkout it brings", async () => {
+		const { env, tree } = await machine();
+
+		const said = await piCarrySaid(env, "brings", tree);
+
+		expect(said.stdout).toContain(
+			"and its changes, 1 file never added among them, go as a tree",
+		);
 	});
 
 	it("exits 66, with why on stderr and nothing on stdout, for a checkout git can't read", async () => {
@@ -159,4 +217,102 @@ describe("pi-carry brings", () => {
 			before,
 		);
 	});
+});
+
+describe("pi-carry reads and pi-carry packs, which a session's carry runs inside that session's fence", () => {
+	/** What pi-carry wrote to its standard output, as bytes, and exited with. */
+	function wrote(env: NodeJS.ProcessEnv, ...words: string[]) {
+		return new Promise<{ code: number | null; stdout: Buffer }>((done) => {
+			execFile(
+				"node",
+				["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", PI_CARRY, ...words],
+				{ env, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 },
+				(error, stdout) =>
+					done({
+						code: error === null ? 0 : ((error.code as number) ?? null),
+						stdout,
+					}),
+			);
+		});
+	}
+
+	it("reads: one JSON line saying what a carry would do with the checkout, and exit 0 whatever it says", async () => {
+		const { env, home, tree } = await machine();
+		mkdirSync(join(home, "notes"));
+
+		const brought = await wrote(env, "reads", tree);
+		const none = await wrote(env, "reads", join(home, "notes"));
+
+		expect([brought.code, none.code], "each said, so each ends 0").toEqual([
+			0, 0,
+		]);
+		expect(JSON.parse(brought.stdout.toString())).toEqual({
+			kind: "brought",
+			folder: tree,
+			linked: 0,
+			inside: [],
+			added: 1,
+		});
+		expect(JSON.parse(none.stdout.toString()).kind, "no checkout").toBe(
+			"unread",
+		);
+	});
+
+	it("packs: one JSON line, then the bundle and the patch at the sizes it gives, and nothing after", async () => {
+		const { env, tree } = await machine();
+
+		const said = await wrote(env, "packs", tree);
+
+		expect(said.code).toBe(0);
+		const end = said.stdout.indexOf(0x0a);
+		const line = JSON.parse(said.stdout.subarray(0, end).toString());
+		expect(line).toMatchObject({
+			kind: "packed",
+			branch: "topic",
+			head: await git(tree, "rev-parse", "HEAD"),
+		});
+		expect(line.bundle, "a bundle").toBeGreaterThan(0);
+		expect(line.patch, "a patch").toBeGreaterThan(0);
+		expect(said.stdout.length, "the whole of what it wrote").toBe(
+			end + 1 + line.bundle + line.patch,
+		);
+		expect(
+			said.stdout
+				.subarray(end + 1 + line.bundle)
+				.toString()
+				.includes("+never added"),
+			"the patch last",
+		).toBe(true);
+		expect(filesIn(tree).length, "the checkout stands").toBeGreaterThan(0);
+	});
+
+	it("packs: the read's own line, and no bytes, for a checkout a carry would not bring", async () => {
+		const { env, tree } = await machine();
+		await git(tree, "remote", "remove", "origin");
+
+		const said = await wrote(env, "packs", tree);
+
+		expect(said.code).toBe(0);
+		expect(JSON.parse(said.stdout.toString())).toEqual({
+			kind: "refused",
+			why: "It has no origin, so the other machine has nowhere to clone it from.",
+		});
+	});
+
+	it.each([
+		["reads", []],
+		["reads", ["projects/app"]],
+		["packs", ["/a", "/b"]],
+		["packs", ["/a", "--session", "s-1"]],
+	])(
+		"exits 64 with a JSON line when %s is asked wrongly",
+		async (form, words) => {
+			const { env } = await machine();
+
+			const said = await wrote(env, form, ...words);
+
+			expect(said.code).toBe(64);
+			expect(JSON.parse(said.stdout.toString()).kind).toBe("failed");
+		},
+	);
 });

@@ -15,8 +15,8 @@
  * untouched and on no record, and what the carry can't bring whole
  * keeps the session where it is, saying why. Each checkout lies under
  * `src`, where the fence keeps a repository's settings read-only: the
- * carry's git runs outside the fence, and takes no checkout whose
- * settings a fenced command could have written.
+ * carry's own git runs outside the fence, and is started in no
+ * checkout whose settings a fenced command could have written.
  */
 
 import {
@@ -435,13 +435,6 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			"~/src/app",
 		],
 		[
-			// A fenced command writes its settings, and the carry's git,
-			// outside the fence, would start what they name.
-			"in a checkout whose git settings the fence doesn't keep",
-			async (home: string) => (await started(home, "projects/app")).tree,
-			"~/projects/app",
-		],
-		[
 			"in the folder a room's shared trees are reached through",
 			async (home: string) =>
 				(await started(home, join(...ROOM_TREES_LINK, "app", "src"))).tree,
@@ -491,4 +484,30 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			expect(done?.cwd, "and its folder is named as it stood").toBe(ran ?? cwd);
 		},
 	);
+
+	// A fenced command writes its settings, and git started in it
+	// outside a fence would start what they name. The sessions here run
+	// their commands in no fence, so there is nothing to read it in;
+	// one that has a fence is carrying-start-fenced.test.ts's.
+	it("goes without a checkout whose git settings the fence doesn't keep, where its commands run in no fence, and is told it stays and why", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home, "projects/app");
+		const before = await stoodAs(tree);
+
+		const { done, told } = await carriedFrom(home, tree);
+
+		expect(done?.trees, "no tree is named").toEqual([]);
+		expect(done?.cwd, "and its folder is named as it stood").toBe(
+			"~/projects/app",
+		);
+		const stays = told.filter((text) =>
+			text.includes("a carry left the checkout it was started in"),
+		);
+		expect(stays, "told once").toHaveLength(1);
+		expect(stays[0]).toContain(`${tree}, on no record of the work tool's`);
+		expect(stays[0]).toContain("this session's commands run in none");
+		expect(await stoodAs(tree), "and the checkout stands as it stood").toBe(
+			before,
+		);
+	});
 });
