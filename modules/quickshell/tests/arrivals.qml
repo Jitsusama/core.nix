@@ -7,11 +7,15 @@
 // something new, "start", is said again, its earlier notice, one this
 // shell never said, taken back first and no other mark's, while the camera
 // isn't said again; and the meeting going takes back whichever of its
-// notices is up, by its mark. Then the tokens running out are said, and
-// as their minutes count down their card is said again in place, by the
-// id the server gave it, with no card taken back; a level lower says the
-// same card again, urgent, and raises it; once Joel has put it away a new
-// count says nothing, and the next level is a new card. The stand-in
+// notices is up, by its mark. What the meeting says of how it stands,
+// that he's in it with others and that it has begun, rides on its notice
+// as hints, and the camera, which says nothing, carries none. Then the
+// tokens running out are said, and as their minutes count down their
+// card is said again in place, by the id the server gave it, with no
+// card taken back; what they say of how they stand changing says it
+// again in place too; a level lower says the same card again, urgent,
+// and raises it; once Joel has put it away a new count says nothing,
+// and the next level is a new card. The stand-in
 // notify-send gives each new notice an id from 101 up (the camera's first,
 // then the meeting's, then the tokens'), and one replaced the id it
 // replaces, written after `=>`.
@@ -103,6 +107,7 @@ ShellRoot {
         property string hint: "Standup in 10 min"
         property string context: ""
         property var actions: []
+        property var says: ({ "x-meeting-others": true, "x-meeting-begun": false })
     }
 
     QtObject {
@@ -119,6 +124,7 @@ ShellRoot {
         property string hint: "Tokens Run Out in About 50 Min"
         property string context: "at this hour's rate"
         property var actions: [{ name: "See What Spends" }]
+        property var says: ({})
     }
 
     Component.onCompleted: {
@@ -180,6 +186,8 @@ ShellRoot {
             if (root.waiting === "the camera said once" && lines.length === 1) {
                 expect("the camera is said as before", lines[0].includes("--app-name=Camera")
                     && !lines[0].includes("x-arrival"), lines[0]);
+                expect("saying nothing of how it stands, it carries no hint of it",
+                    !lines[0].includes("--hint=boolean"), lines[0]);
                 expect("by its own summary rather than its hint",
                     lines[0].includes("Zoom has the camera") && !lines[0].includes("Camera on"),
                     lines[0]);
@@ -192,11 +200,15 @@ ShellRoot {
                 };
                 root.waiting = "the meeting said again";
                 meeting.hint = "Standup now";
+                meeting.says = { "x-meeting-others": true, "x-meeting-begun": true };
                 meeting.telling = "start";
             } else if (root.waiting === "the meeting said again" && lines.length === 2) {
                 expect("the meeting is said anew", lines[1].includes("--app-name=Calendar")
                     && lines[1].includes("Standup now")
                     && lines[1].includes("x-arrival:meeting"), lines[1]);
+                expect("saying how it stands by now, a yes or a no to each hint",
+                    lines[1].includes("--hint=boolean:x-meeting-begun:true "
+                        + "--hint=boolean:x-meeting-others:true"), lines[1]);
                 expect("its earlier notice was taken back, read, and no other",
                     JSON.stringify(root.dismissed) === "[7]"
                     && JSON.stringify(Notices.marked) === "[7]",
@@ -261,11 +273,18 @@ ShellRoot {
                     && last.includes("--action=0=See What Spends") && root.idOf(last) === 103, last);
                 expect("no card was taken back for it",
                     JSON.stringify(root.dismissed) === "[7,10]", JSON.stringify(root.dismissed));
+                root.waiting = "how it stands said in place";
+                tokens.says = { "x-running": true };
+            } else if (root.waiting === "how it stands said in place" && lines.length === 5) {
+                expect("what it says of how it stands replaces the notice by its id too",
+                    last.includes("--replace-id=103") && last.includes("About 49 Min")
+                    && last.includes("--hint=boolean:x-running:true")
+                    && root.idOf(last) === 103, last);
                 root.waiting = "a level lower raises the same card";
                 tokens.hint = "Tokens Run Out in About 14 Min";
                 tokens.now = true;
                 tokens.telling = "minutes";
-            } else if (root.waiting === "a level lower raises the same card" && lines.length === 5
+            } else if (root.waiting === "a level lower raises the same card" && lines.length === 6
                 && Notices.raisedIds.length > 0) {
                 expect("a level lower says the same card again, urgent",
                     last.includes("--replace-id=103") && last.includes("About 14 Min")
@@ -280,7 +299,7 @@ ShellRoot {
                 tokens.hint = "Tokens Run Out in About 13 Min";
                 counting.stop();
                 putAway.start();
-            } else if (root.waiting === "a level lower said anew" && lines.length === 6) {
+            } else if (root.waiting === "a level lower said anew" && lines.length === 7) {
                 expect("once put away, a level lower is a new notice",
                     last.includes("Tokens Ran Out") && !last.includes("--replace-id")
                     && last.includes("--urgency=critical") && root.idOf(last) === 104, last);
@@ -298,7 +317,7 @@ ShellRoot {
         interval: 1000
         onTriggered: {
             try {
-                root.expect("a count after it's put away says nothing", root.said().length === 5,
+                root.expect("a count after it's put away says nothing", root.said().length === 6,
                     root.said().join(" | "));
                 root.waiting = "a level lower said anew";
                 tokens.hint = "Tokens Ran Out";

@@ -111,6 +111,12 @@ Item {
     // it `withdraws`, is taken back, as a meeting is at each of its
     // reminders and as it starts. Empty, it's said once.
     property string telling: ""
+    // What more its notice says of how it stands, each a yes or a no by
+    // the name of the hint it rides on, for the notices daemon to judge
+    // it by: a meeting's says whether Joel is in it with others and
+    // whether it has begun. One that changes while its card is open is
+    // said again in place.
+    property var says: ({})
     // Whether another piece's mark stands for it, so the margin leaves its
     // own out while Now still lists it: quiet turned on by a share is
     // the share's, whose words say notices are held.
