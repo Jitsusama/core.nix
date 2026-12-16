@@ -6,7 +6,7 @@
 use super::{Entry, Folders, Walked, records};
 use crate::accounting::Counted;
 use crate::config::Class;
-use rustix::fs::{Mode, OFlags};
+use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io;
@@ -39,6 +39,20 @@ fn held(fd: OwnedFd) -> io::Result<Folder> {
     Ok(Folder { fd, device })
 }
 
+/// What opening `name` in `within` as a folder failed with: for a link
+/// the kernel says only that it is no folder, as it says of a file, so
+/// a link is asked after and said as one.
+fn unopened(within: &OwnedFd, name: &OsStr, error: rustix::io::Errno) -> io::Error {
+    let found = rustix::fs::statat(within, name, AtFlags::SYMLINK_NOFOLLOW);
+    let linked =
+        found.is_ok_and(|found| FileType::from_raw_mode(found.st_mode) == FileType::Symlink);
+    if linked {
+        io::Error::from_raw_os_error(libc::ELOOP)
+    } else {
+        error.into()
+    }
+}
+
 impl Folders for Bulk {
     type Folder = Folder;
 
@@ -48,7 +62,8 @@ impl Folders for Bulk {
         let mut at = rustix::fs::open("/", LISTED, Mode::empty())?;
         for part in path.components() {
             if let Component::Normal(name) = part {
-                at = rustix::fs::openat(&at, name, LISTED, Mode::empty())?;
+                at = rustix::fs::openat(&at, name, LISTED, Mode::empty())
+                    .map_err(|error| unopened(&at, name, error))?;
             }
         }
         held(at)
@@ -60,6 +75,10 @@ impl Folders for Bulk {
 
     fn device(&self, folder: &Folder) -> u64 {
         folder.device
+    }
+
+    fn disk(&self, folder: &Folder) -> io::Result<u64> {
+        crate::pool::pool_held(&folder.fd)
     }
 
     fn list(&self, folder: &Folder) -> io::Result<Vec<Entry>> {
@@ -98,7 +117,9 @@ impl Folders for Bulk {
 
 /// Counts the disk `path` is on by walking each of `declared`'s roots
 /// that lie on it, as `who`: none where `stop` said to stop before the
-/// walk's end. A class with no root on this disk is another disk's.
+/// walk's end. A class with no root on this disk is another disk's,
+/// and a disk no class has a root on isn't counted: a walk of nothing
+/// learns nothing, and kept it would read as a count made.
 pub fn disk(
     path: &Path,
     declared: &BTreeMap<String, Class>,
@@ -107,28 +128,23 @@ pub fn disk(
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
     let disk = crate::pool::pool(path)?;
-    // A root whose disk can't be said is walked, and says there why it
-    // can't be read.
-    let elsewhere = |root: &Path| crate::pool::pool(root).is_ok_and(|on| on != disk);
-    let here: BTreeMap<String, Class> = declared
-        .iter()
-        .map(|(name, class)| {
-            let mut class = class.clone();
-            class.roots.retain(|root| !elsewhere(root));
-            (name.clone(), class)
-        })
-        .filter(|(name, class)| !class.roots.is_empty() || declared[name].roots.is_empty())
-        .collect();
     let Some(Walked {
         classes,
         notes,
         files,
         roots,
         read,
-    }) = super::count(&Bulk, &here, who, stop)
+    }) = super::count(&Bulk, declared, disk, who, stop)
     else {
         return Ok(None);
     };
+    if roots == 0 {
+        let said = format!(
+            "no class declares a root on the disk {} is on, so a walk has nothing to count",
+            path.display()
+        );
+        return Err(io::Error::new(io::ErrorKind::Unsupported, said));
+    }
     Ok(Some(Counted {
         disk,
         at: SystemTime::now()

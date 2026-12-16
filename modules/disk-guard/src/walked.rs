@@ -10,10 +10,21 @@
 //! theirs, so the same copy is the first one every night. A file with
 //! more than one name is counted at the first one met.
 //!
+//! A copy written to is a clone of its own from then on, and still
+//! shares what wasn't written with the file it was copied from: both
+//! say they hold less alone than they take, and nothing says with whom
+//! they share the rest. That rest is laid to no class, since laid to
+//! each it would be counted twice, and its class says how much it is.
+//!
 //! So a class is said to hold what the walk met, once: bytes a file
 //! shares with a clone under no root are counted too, and what deleting
 //! a class would give back isn't answered. A root that can't be read is
 //! said so and its class left out, never said to hold nothing.
+//!
+//! Which disk a root is on is asked of the folder the walk holds open,
+//! never of its path: a root on another disk is another count's, and
+//! nothing put in a path's place between the asking and the walk is
+//! counted as this disk's.
 
 pub mod records;
 
@@ -69,6 +80,9 @@ pub trait Folders {
     fn open(&self, parent: &Self::Folder, name: &OsStr) -> io::Result<Self::Folder>;
     /// The filesystem `folder` is on.
     fn device(&self, folder: &Self::Folder) -> u64;
+    /// The disk `folder` is on, as its free space is shared: one for
+    /// every filesystem that shares it.
+    fn disk(&self, folder: &Self::Folder) -> io::Result<u64>;
     /// Every entry of `folder`.
     fn list(&self, folder: &Self::Folder) -> io::Result<Vec<Entry>>;
 }
@@ -91,8 +105,17 @@ pub struct Walked {
 }
 
 /// How deep beneath a root a walk goes: each folder on the way down is
-/// held open, and no tree a class counts is deeper.
-const DEEPEST: usize = 256;
+/// held open, and a Mac lets a command hold 256 files open.
+const DEEPEST: usize = 128;
+
+/// Why a folder on another filesystem of the disk counted isn't walked
+/// into: its bytes are this disk's, and no class was declared for it.
+const VOLUME: &str = "it is on another volume of this disk, which a walk doesn't cross: \
+                      declare it as a root";
+
+/// What a root that is a link, or lies past one, is said to be.
+const LINKED: &str = "it is a link or reached through one, and a count walks through \
+                      none: declare the path the link leads to";
 
 /// What every walk says of its figures.
 pub const ONCE: &str = "each class holds what a walk of its roots met, the bytes a clone's \
@@ -108,23 +131,30 @@ struct Place {
     bytes: u64,
 }
 
-/// What of a class couldn't be read beneath its roots.
+/// What of a class couldn't be read beneath its roots, and what of it
+/// couldn't be laid.
 #[derive(Default)]
 struct Unread {
     folders: u64,
     first: Option<(PathBuf, String)>,
+    /// The bytes its files share with files that are no copies of
+    /// their clone, each file's counted: at most this much lies in no
+    /// class.
+    shared: u64,
 }
 
 struct Walk<'a, F: Folders> {
     folders: &'a F,
+    /// The disk counted.
+    on: u64,
     /// Every class's roots: a walk stops at another root, which is
     /// walked for its own class.
     roots: BTreeSet<&'a Path>,
     stop: &'a dyn Fn() -> bool,
     places: Vec<Place>,
-    /// Each clone met, by the place its first copy lies in and the most
-    /// any copy of it shares.
-    clones: HashMap<u64, (usize, u64)>,
+    /// Each clone met, by filesystem and number, with the place its
+    /// first copy lies in and the most any copy of it shares.
+    clones: HashMap<(u64, u64), (usize, u64)>,
     /// The files of more than one name met, by filesystem and number.
     named: HashSet<(u64, u64)>,
     unread: Vec<Unread>,
@@ -144,23 +174,25 @@ impl<F: Folders> Walk<'_, F> {
         self.places.len() - 1
     }
 
-    /// Lays a file's bytes to `place`, what it shares with its clone's
-    /// other copies only so far as no copy met before shared as much.
+    /// Lays a file's bytes to `place`: what it holds alone, and what it
+    /// shares with its clone's other copies only so far as no copy met
+    /// before shared as much. What it shares with no copy of its clone
+    /// is laid nowhere.
     fn tally(&mut self, device: u64, entry: &Entry, place: usize) {
         if entry.links > 1 && !self.named.insert((device, entry.id)) {
             return;
         }
         self.files += 1;
-        let Some(clone) = entry.clone else {
-            self.places[place].bytes += entry.allocated;
-            return;
-        };
         let private = entry
             .private
             .map_or(entry.allocated, |private| private.min(entry.allocated));
         self.places[place].bytes += private;
         let shares = entry.allocated - private;
-        let (first, most) = self.clones.entry(clone).or_insert((place, 0));
+        let Some(clone) = entry.clone else {
+            self.unread[self.places[place].class].shared += shares;
+            return;
+        };
+        let (first, most) = self.clones.entry((device, clone)).or_insert((place, 0));
         if shares > *most {
             self.places[*first].bytes += shares - *most;
             *most = shares;
@@ -173,12 +205,23 @@ impl<F: Folders> Walk<'_, F> {
         unread.first.get_or_insert((path, why));
     }
 
-    /// Walks `folder`, which `path` names, laying what it holds to
-    /// `place`, or to an item each for the folders straight in it where
-    /// `each` says so.
+    /// Why the folder `inner`, on another filesystem than the one it
+    /// lies in, isn't walked into, where its bytes are this disk's.
+    fn crossed(&self, inner: &F::Folder) -> Option<String> {
+        match self.folders.disk(inner) {
+            Ok(disk) if disk == self.on => Some(VOLUME.to_owned()),
+            // Another disk's bytes are another count's.
+            Ok(_) => None,
+            Err(error) => Some(error.to_string()),
+        }
+    }
+
+    /// Walks `folder`, which `path` names and which holds `entries`,
+    /// laying what it holds to `place`, or to an item each for the
+    /// folders straight in it where `each` says so.
     fn walk(
         &mut self,
-        folder: &F::Folder,
+        (folder, mut entries): (&F::Folder, Vec<Entry>),
         path: &Path,
         place: usize,
         each: bool,
@@ -188,13 +231,6 @@ impl<F: Folders> Walk<'_, F> {
             return Err(Stopped);
         }
         let class = self.places[place].class;
-        let mut entries = match self.folders.list(folder) {
-            Ok(entries) => entries,
-            Err(error) => {
-                self.missed(class, path.to_owned(), error.to_string());
-                return Ok(());
-            }
-        };
         entries.sort_by(|one, other| one.name.cmp(&other.name));
         let device = self.folders.device(folder);
         for entry in entries {
@@ -212,20 +248,29 @@ impl<F: Folders> Walk<'_, F> {
                 Kind::Folder if depth >= DEEPEST => {
                     self.missed(class, child, "too deep to walk".to_owned());
                 }
-                Kind::Folder => match self.folders.open(folder, &entry.name) {
-                    // Another filesystem's bytes are another disk's.
-                    Ok(inner) if self.folders.device(&inner) != device => {}
-                    Ok(inner) => {
-                        let place = if each {
-                            let name = entry.name.to_string_lossy().into_owned();
-                            self.place(class, Some(name))
-                        } else {
-                            place
-                        };
-                        self.walk(&inner, &child, place, false, depth + 1)?;
+                Kind::Folder => {
+                    let inner = self.folders.open(folder, &entry.name);
+                    let listed = inner.and_then(|inner| {
+                        if self.folders.device(&inner) != device {
+                            return Ok(Err(self.crossed(&inner)));
+                        }
+                        Ok(Ok((self.folders.list(&inner)?, inner)))
+                    });
+                    match listed {
+                        Ok(Ok((entries, inner))) => {
+                            let place = if each {
+                                let name = entry.name.to_string_lossy().into_owned();
+                                self.place(class, Some(name))
+                            } else {
+                                place
+                            };
+                            self.walk((&inner, entries), &child, place, false, depth + 1)?;
+                        }
+                        Ok(Err(None)) => {}
+                        Ok(Err(Some(why))) => self.missed(class, child, why),
+                        Err(error) => self.missed(class, child, error.to_string()),
                     }
-                    Err(error) => self.missed(class, child, error.to_string()),
-                },
+                }
             }
         }
         Ok(())
@@ -235,19 +280,36 @@ impl<F: Folders> Walk<'_, F> {
 /// Why a root wasn't walked, where it is there to walk: none for one
 /// that isn't there, which holds nothing.
 fn refused(error: &io::Error) -> Option<String> {
+    if error.raw_os_error() == Some(libc::ELOOP) {
+        return Some(LINKED.to_owned());
+    }
     (error.kind() != io::ErrorKind::NotFound).then(|| error.to_string())
 }
 
-/// Counts `classes` through `folders`, as `who` (the guard that walks):
-/// none where `stop` said to stop before the walk's end.
+/// What a walk made of a class.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fate {
+    /// A root of it was read, or it names none: it is said.
+    Counted,
+    /// It has roots on this disk, and none was read.
+    Unread,
+    /// Every root of it is on another disk, whose count says it.
+    Elsewhere,
+}
+
+/// Counts what of `classes` lies on the disk `on` through `folders`,
+/// as `who` (the guard that walks): none where `stop` said to stop
+/// before the walk's end.
 pub fn count<F: Folders>(
     folders: &F,
     classes: &BTreeMap<String, crate::config::Class>,
+    on: u64,
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> Option<Walked> {
     let mut walk = Walk {
         folders,
+        on,
         roots: classes
             .values()
             .flat_map(|class| class.roots.iter().map(PathBuf::as_path))
@@ -265,27 +327,36 @@ pub fn count<F: Folders>(
     for (number, (name, class)) in classes.iter().enumerate() {
         let place = walk.place(number, None);
         // A class that names no root holds nothing, and says so.
-        let mut any = class.roots.is_empty();
+        let mut fate = if class.roots.is_empty() {
+            Fate::Counted
+        } else {
+            Fate::Elsewhere
+        };
         for root in &class.roots {
-            given += 1;
-            match root_of(folders, root) {
-                Ok(Root::Folder(folder)) => {
-                    walk.walk(&folder, root, place, class.each, 0).ok()?;
+            match root_of(folders, root, on) {
+                Ok(None) => continue,
+                Ok(Some(Root::Folder(folder, entries))) => {
+                    let held = (&folder, entries);
+                    walk.walk(held, root, place, class.each, 0).ok()?;
                 }
-                Ok(Root::File(device, entry)) => walk.tally(device, &entry, place),
-                Ok(Root::Nothing) => {}
+                Ok(Some(Root::File(device, entry))) => walk.tally(device, &entry, place),
                 Err(error) => {
                     if let Some(why) = refused(&error) {
                         let root = root.display();
                         notes.push(format!("{name}'s root {root} wasn't read by {who}: {why}"));
+                        given += 1;
+                        if fate == Fate::Elsewhere {
+                            fate = Fate::Unread;
+                        }
                         continue;
                     }
                 }
             }
+            given += 1;
             read += 1;
-            any = true;
+            fate = Fate::Counted;
         }
-        counted.push(any);
+        counted.push(fate);
     }
     let files = walk.files;
     Some(Walked {
@@ -300,11 +371,12 @@ pub fn count<F: Folders>(
 /// The classes as the account says them, each with what `walk` laid to
 /// it and its items, the one holding most first; one none of whose
 /// roots was read (`counted`) is left out, and `notes` says so, with
-/// what of each couldn't be read beneath its roots.
+/// what of each couldn't be read beneath its roots; one that lies on
+/// another disk is left out without a word.
 fn said<F: Folders>(
     classes: &BTreeMap<String, crate::config::Class>,
     walk: Walk<'_, F>,
-    counted: &[bool],
+    counted: &[Fate],
     who: &str,
     notes: &mut Vec<String>,
 ) -> Vec<Class> {
@@ -343,7 +415,15 @@ fn said<F: Folders>(
                 path.display()
             ));
         }
-        if !counted {
+        if unread.shared > 0 && *counted == Fate::Counted {
+            notes.push(format!(
+                "up to {} more of {} is shared with files that are no copies of one clone \
+                 any more, as a copy written to since isn't: it is laid to no class",
+                crate::units::shown(unread.shared),
+                class.name
+            ));
+        }
+        if *counted == Fate::Unread {
             notes.push(format!(
                 "{} is left out, none of its roots read: what it holds is in what no \
                  class counted",
@@ -352,43 +432,59 @@ fn said<F: Folders>(
         }
     }
     let mut kept = counted.iter();
-    said.retain(|_| kept.next().is_some_and(|counted| *counted));
+    said.retain(|_| kept.next() == Some(&Fate::Counted));
     said
 }
 
 /// What a root is.
 enum Root<F> {
-    Folder(F),
+    /// A folder, and what it holds.
+    Folder(F, Vec<Entry>),
     /// A file, on the filesystem its folder is.
     File(u64, Entry),
-    /// Gone since it was asked for: it holds nothing.
-    Nothing,
 }
 
-/// Why a root that is neither a folder nor a file isn't read: a link
-/// could lead anywhere, and whatever else it is holds nothing a class
-/// was declared for.
-const NEITHER: &str = "it is a link or the like, and a count walks through none";
+/// Why a root that is neither a folder nor a file isn't read: it holds
+/// nothing a class was declared for.
+const NEITHER: &str = "it is neither a folder nor a file";
 
-/// Opens the root `path`: a folder by itself, a file through the
-/// folder it is in.
-fn root_of<F: Folders>(folders: &F, path: &Path) -> io::Result<Root<F::Folder>> {
-    match folders.root(path) {
-        Ok(folder) => return Ok(Root::Folder(folder)),
-        Err(error) if error.kind() != io::ErrorKind::NotADirectory => return Err(error),
-        Err(_) => {}
-    }
-    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-        return Ok(Root::Nothing);
+/// Why a root isn't read that is no folder and that the folder it is
+/// in doesn't list by the name declared: something is there, so it is
+/// never said to hold nothing.
+const UNLISTED: &str = "the folder it is in lists no such name, though something is \
+                        there: declare it as the disk spells it";
+
+/// Opens and reads the root `path`, a folder by itself and a file
+/// through the folder it is in: none where it lies on another disk than
+/// `on`. A folder that opens and can't be listed isn't read.
+fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<Root<F::Folder>>> {
+    let no_folder = match folders.root(path) {
+        Ok(folder) if folders.disk(&folder)? != on => return Ok(None),
+        Ok(folder) => {
+            let entries = folders.list(&folder)?;
+            return Ok(Some(Root::Folder(folder, entries)));
+        }
+        Err(error) => error,
     };
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(no_folder);
+    };
+    if no_folder.kind() != io::ErrorKind::NotADirectory {
+        return Err(no_folder);
+    }
     let within = folders.root(parent)?;
+    if folders.disk(&within)? != on {
+        return Ok(None);
+    }
     let found = folders
         .list(&within)?
         .into_iter()
         .find(|entry| entry.name == name);
     match found {
-        None => Ok(Root::Nothing),
-        Some(entry) if entry.kind == Kind::File => Ok(Root::File(folders.device(&within), entry)),
+        None => Err(io::Error::other(UNLISTED)),
+        Some(entry) if entry.kind == Kind::File => {
+            Ok(Some(Root::File(folders.device(&within), entry)))
+        }
         Some(Entry {
             kind: Kind::Unread(error),
             ..

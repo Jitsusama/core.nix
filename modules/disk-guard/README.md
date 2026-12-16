@@ -4036,19 +4036,36 @@ asked.
   says. No file is opened or read, and no folder is opened through a link.
 - **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
   whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
-  their names' order and a folder's entries in theirs, so it is the same copy every time. A file
-  of several names is counted at the first.
+  their names' order and a folder's entries in theirs, so it is the same copy every time. A
+  clone is known by its filesystem and its number, as a file of several names is, which is
+  counted at the first.
+- **A copy written to.** macOS makes a copy that is written to a clone of its own, and it and
+  the file it was copied from then each say they hold less alone than they take, with nothing
+  to say they share the rest with each other. Laid to each, that rest would be counted twice,
+  so it is laid to no class and stays in what no class counted; a note says how much of each
+  class it is at most.
 - **What the figures mean.** A class holds what the walk met, once. Bytes a file shares with a
   clone under no root are counted too, and what deleting a class would give back isn't said: the
   count's first note says so every time. Nothing is said as shared, within a class or between
   classes.
-- **What can't be read.** A root the walk can't open, or that is a link or reached through one,
-  is named in a note with why, and a class
-  none of whose roots was read is left out, so its bytes stay in what no class counted and never
-  read as nothing. What can't be read beneath a root is counted and the first named: its class
-  holds more than is said. A root that isn't there holds nothing.
+- **What can't be read.** A root the walk can't open or can't list, one that is a link or
+  reached through one, one that is neither a folder nor a file, and one its folder lists under
+  another spelling than the one declared, is named in a note with why, and a class none of
+  whose roots was read is left out, so its bytes stay in what no class counted and never read
+  as nothing. What can't be read beneath a root is counted and the first named: its class
+  holds more than is said. A file that doesn't say what it takes is such a one, and an answer
+  that ends before what it says it holds fails its whole folder. A root that isn't there holds
+  nothing.
+- **Which disk.** A root's disk is asked of the folder the walk holds open, never of its path,
+  so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
+  every root is on another disk is that disk's to count and isn't said here; a disk no class
+  has a root on isn't counted at all, and the command says so.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
-  filesystem, whose bytes are another disk's; and 256 folders down.
+  disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
+  with the word to declare it as a root; and 128 folders down, each folder on the way being
+  held open. A root inside another class's root is known by its path as declared: on a
+  filesystem that opens a folder under more than one spelling, declare it as the disk spells
+  it, or its files are counted in both classes.
 
 For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
 given and the roots read.

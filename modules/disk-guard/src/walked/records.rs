@@ -3,7 +3,10 @@
 //! the order the kernel packs them, four bytes to a boundary. It is read
 //! by what each record says it returned and never by what was asked, so
 //! a filesystem that keeps no clones, and says nothing of them, reads as
-//! one whose files share nothing.
+//! one whose files share nothing. A record that ends before what it
+//! says it returned, or is named by no plain name, fails its whole
+//! answer, and an entry that doesn't say what a count needs of it is
+//! one that couldn't be read: neither is ever a file that holds nothing.
 //!
 //! Kept apart from the call that fills the buffer, which only a Mac can
 //! make, so a case holds the reading on any machine.
@@ -38,6 +41,15 @@ const COPIES: u32 = 0x1000;
 const REGULAR: u32 = 1;
 const FOLDER: u32 = 2;
 
+/// The error an entry is said to have failed with where its record
+/// leaves out what a count needs of it: its kind or, for a file, its
+/// number and the bytes it takes.
+const UNSAID: i32 = libc::ENOTSUP;
+
+/// A record that ends before what it says it holds, or names itself
+/// from outside its own bytes or by no plain name.
+struct Cut;
+
 /// One record, read from its start.
 struct Record<'a> {
     bytes: &'a [u8],
@@ -67,7 +79,9 @@ impl Record<'_> {
     }
 
     /// The name a reference at the record's place points to: so many
-    /// bytes from the reference itself, up to their first nought.
+    /// bytes from the reference itself, up to their first nought. One
+    /// that is empty, a dot or two, or holds a slash names no entry of
+    /// its folder.
     fn name(&mut self) -> Option<OsString> {
         let from = self.at;
         let offset = self.take().map(i32::from_ne_bytes)?;
@@ -75,48 +89,68 @@ impl Record<'_> {
         let start = from.checked_add(usize::try_from(offset).ok()?)?;
         let held = self.bytes.get(start..start.checked_add(length)?)?;
         let name = held.split(|byte| *byte == 0).next().unwrap_or_default();
-        Some(OsString::from_vec(name.to_vec()))
+        let plain = !matches!(name, b"" | b"." | b"..") && !name.contains(&b'/');
+        plain.then(|| OsString::from_vec(name.to_vec()))
     }
 
-    fn entry(&mut self) -> Option<Entry> {
-        let [common, _volume, _folder, file, extended] =
-            [(); 5].map(|()| self.word().unwrap_or_default());
-        let has = |group: u32, attribute: u32| group & attribute != 0;
-        let error = has(common, ERROR).then(|| self.word()).flatten();
-        let name = if has(common, NAME) {
-            self.name()?
+    /// What `read` gives of an attribute: none where the record
+    /// didn't return it, and the record cut where it says it did and
+    /// ends before it.
+    fn returned<T>(
+        &mut self,
+        returned: bool,
+        read: fn(&mut Self) -> Option<T>,
+    ) -> Result<Option<T>, Cut> {
+        if returned {
+            read(self).map(Some).ok_or(Cut)
         } else {
-            OsString::new()
-        };
-        let kind = has(common, OBJTYPE).then(|| self.word()).flatten();
-        let id = has(common, FILEID).then(|| self.long()).flatten();
-        let links = has(file, LINKCOUNT).then(|| self.word()).flatten();
-        let allocated = has(file, ALLOCSIZE).then(|| self.size()).flatten();
-        let private = has(extended, PRIVATESIZE).then(|| self.size()).flatten();
-        let clone = has(extended, CLONEID).then(|| self.long()).flatten();
-        let copies = has(extended, COPIES).then(|| self.word()).flatten();
+            Ok(None)
+        }
+    }
+
+    fn entry(&mut self) -> Result<Entry, Cut> {
+        let mut groups = [0_u32; 5];
+        for group in &mut groups {
+            *group = self.word().ok_or(Cut)?;
+        }
+        let [common, _volume, _folder, file, extended] = groups;
+        let has = |group: u32, attribute: u32| group & attribute != 0;
+        let error = self.returned(has(common, ERROR), Self::word)?;
+        // Asked of every entry, and what an entry is counted or opened
+        // by.
+        let name = self.returned(has(common, NAME), Self::name)?.ok_or(Cut)?;
+        let kind = self.returned(has(common, OBJTYPE), Self::word)?;
+        let id = self.returned(has(common, FILEID), Self::long)?;
+        let links = self.returned(has(file, LINKCOUNT), Self::word)?;
+        let allocated = self.returned(has(file, ALLOCSIZE), Self::size)?;
+        let private = self.returned(has(extended, PRIVATESIZE), Self::size)?;
+        let clone = self.returned(has(extended, CLONEID), Self::long)?;
+        let copies = self.returned(has(extended, COPIES), Self::word)?;
         let kind = match (error.filter(|error| *error != 0), kind) {
             (Some(error), _) => Kind::Unread(i32::try_from(error).unwrap_or(i32::MAX)),
-            (None, Some(REGULAR)) => Kind::File,
+            (None, Some(REGULAR)) if id.is_some() && allocated.is_some() => Kind::File,
+            (None, Some(REGULAR) | None) => Kind::Unread(UNSAID),
             (None, Some(FOLDER)) => Kind::Folder,
-            (None, _) => Kind::Other,
+            (None, Some(_)) => Kind::Other,
         };
-        Some(Entry {
+        Ok(Entry {
             name,
             kind,
             id: id.unwrap_or_default(),
             links: links.unwrap_or(1),
             allocated: allocated.unwrap_or_default(),
             private,
-            // A file that is the one copy of its clone shares nothing.
+            // A file that is the one copy of its clone shares nothing
+            // with a copy of it.
             clone: clone.filter(|_| copies.is_none_or(|copies| copies > 1)),
         })
     }
 }
 
 /// The `count` records `buffer` opens with, each an entry of the folder
-/// asked of. One that runs past the buffer, or names itself from
-/// outside its own bytes, fails the whole answer.
+/// asked of. One that runs past the buffer, ends before what it says
+/// it returned, or names itself from outside its own bytes or by no
+/// plain name, fails the whole answer.
 pub fn read(buffer: &[u8], count: usize) -> io::Result<Vec<Entry>> {
     let cut = || io::Error::new(io::ErrorKind::InvalidData, "a record ran past its answer");
     let mut entries = Vec::with_capacity(count);
@@ -132,7 +166,7 @@ pub fn read(buffer: &[u8], count: usize) -> io::Result<Vec<Entry>> {
         let end = at.checked_add(length).ok_or_else(cut)?;
         let bytes = buffer.get(at..end).ok_or_else(cut)?;
         let mut record = Record { bytes, at: 4 };
-        entries.push(record.entry().ok_or_else(cut)?);
+        entries.push(record.entry().map_err(|Cut| cut())?);
         at = end;
     }
     Ok(entries)

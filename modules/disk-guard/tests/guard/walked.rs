@@ -17,6 +17,11 @@ const WHO: &str = "the machine's guard";
 #[derive(Default)]
 struct Made {
     folders: BTreeMap<PathBuf, Result<(u64, Vec<Entry>), i32>>,
+    /// The folders that open and whose listing fails, with its error.
+    unlisted: BTreeMap<PathBuf, i32>,
+    /// The filesystems that share another's disk, and whose: every
+    /// other is a disk of its own.
+    volumes: BTreeMap<u64, u64>,
 }
 
 impl Made {
@@ -47,6 +52,12 @@ impl Made {
         self
     }
 
+    /// A folder that opens and refuses its listing with `error`.
+    fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
+        self.unlisted.insert(PathBuf::from(path), error);
+        self.folder(path, 1)
+    }
+
     fn file(&mut self, path: &str, allocated: u64) -> &mut Self {
         self.entry(path, named(path, Kind::File, allocated));
         self
@@ -58,6 +69,17 @@ impl Made {
         let entry = Entry {
             private: Some(private),
             clone: Some(clone),
+            ..named(path, Kind::File, allocated)
+        };
+        self.entry(path, entry);
+        self
+    }
+
+    /// A copy written to since, which holds `private` alone and is no
+    /// copy of any clone that stands.
+    fn written(&mut self, path: &str, allocated: u64, private: u64) -> &mut Self {
+        let entry = Entry {
+            private: Some(private),
             ..named(path, Kind::File, allocated)
         };
         self.entry(path, entry);
@@ -115,7 +137,15 @@ impl Folders for Made {
         self.folders[folder].as_ref().unwrap().0
     }
 
+    fn disk(&self, folder: &PathBuf) -> io::Result<u64> {
+        let device = self.device(folder);
+        Ok(*self.volumes.get(&device).unwrap_or(&device))
+    }
+
     fn list(&self, folder: &PathBuf) -> io::Result<Vec<Entry>> {
+        if let Some(error) = self.unlisted.get(folder) {
+            return Err(io::Error::from_raw_os_error(*error));
+        }
         Ok(self.folders[folder].as_ref().unwrap().1.clone())
     }
 }
@@ -176,7 +206,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
         ("trees", &["/w/trees"], false),
         ("work", &["/w"], false),
     ]);
-    let walked = count(&made, &declared, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.files, walked.roots, walked.read),
         (
@@ -196,7 +226,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
          root that is a file wasn't its class's"
     );
     let declared = classes(&[("trees", &["/w/trees"], true), ("work", &["/w"], false)]);
-    let walked = count(&made, &declared, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked).0,
         [
@@ -217,6 +247,7 @@ fn what_a_clone_s_copies_share_is_counted_once_where_the_first_copy_lies() {
         .name_of("/a/name", 40, 9)
         // One said to hold more alone than it takes holds what it takes.
         .copy("/a/odd", 30, 50, 8)
+        .written("/a/written", 40, 10)
         .folder("/b", 1)
         .copy("/b/copy", 100, 10, 5)
         .copy("/b/larger", 120, 0, 5)
@@ -227,27 +258,44 @@ fn what_a_clone_s_copies_share_is_counted_once_where_the_first_copy_lies() {
         .folder("/c/two", 1)
         .copy("/c/two/copy", 10, 0, 7)
         .folder("/c/one", 1)
-        .copy("/c/one/copy", 10, 0, 7);
+        .copy("/c/one/copy", 10, 0, 7)
+        // Another filesystem of the disk numbers its clones and its
+        // files by itself.
+        .folder("/d", 2)
+        .copy("/d/copy", 100, 0, 5)
+        .name_of("/d/name", 40, 9);
+    made.volumes.insert(2, 1);
     let declared = classes(&[
         ("a", &["/a"], false),
         ("b", &["/b"], false),
         ("c", &["/c"], true),
+        ("d", &["/d"], false),
     ]);
-    let walked = count(&made, &declared, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
     assert_eq!(
-        (held(&walked).0, walked.files),
+        (held(&walked), walked.files),
         (
-            vec![
-                row("a", 190, &[]),
-                row("b", 40, &[]),
-                row("c", 10, &[("one", 10), ("two", 0)])
-            ],
-            8
+            (
+                vec![
+                    row("a", 200, &[]),
+                    row("b", 40, &[]),
+                    row("c", 10, &[("one", 10), ("two", 0)]),
+                    row("d", 140, &[])
+                ],
+                vec![
+                    "up to 30 B more of a is shared with files that are no copies of one \
+                     clone any more, as a copy written to since isn't: it is laid to no class"
+                        .to_owned()
+                ]
+            ),
+            11
         ),
         "the first copy's class wasn't laid the most any copy of its clone shares, \
          once; or a later copy was laid more than it holds alone; or another \
          clone's bytes weren't its own class's; or a file of two names was counted \
-         at both; or the first copy wasn't the first by its folder's name"
+         at both; or the first copy wasn't the first by its folder's name; or a \
+         clone or a file of another filesystem was taken for this one's by its \
+         number; or what a copy written to shares was laid, or left unsaid"
     );
 }
 
@@ -259,23 +307,40 @@ fn a_root_that_cant_be_read_is_said_and_its_class_left_out() {
         .folder("/open", 1)
         .file("/open/x", 8)
         .refusing("/open/shut", libc::EACCES)
+        .unlisted("/open/tacit", libc::EIO)
         .folder("/open/mounted", 2)
-        .file("/open/mounted/elsewhere", 1_000);
+        .file("/open/mounted/elsewhere", 1_000)
+        // As a reader says a link, or what lies past one.
+        .refusing("/linked", libc::ELOOP)
+        .unlisted("/mute", libc::EIO);
     made.entry(
         "/open/unsaid",
         named("/open/unsaid", Kind::Unread(libc::EIO), 0),
     );
-    made.entry("/link", named("/link", Kind::Other, 0));
+    made.entry("/socket", named("/socket", Kind::Other, 0));
+    // There, and no folder, under a name its folder lists otherwise.
+    let spelled = PathBuf::from("/Spelled");
+    made.folders.insert(spelled, Err(libc::ENOTDIR));
     let declared = classes(&[
         ("absent", &["/absent"], false),
-        ("linked", &["/link"], false),
+        ("linked", &["/linked"], false),
         ("locked", &["/locked"], false),
+        ("mute", &["/mute"], false),
         ("open", &["/open"], false),
         ("rootless", &[], false),
+        ("socket", &["/socket"], false),
+        ("spelled", &["/Spelled"], false),
     ]);
-    let walked = count(&made, &declared, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
     let denied = io::Error::from_raw_os_error(libc::EPERM);
     let shut = io::Error::from_raw_os_error(libc::EACCES);
+    let failed = io::Error::from_raw_os_error(libc::EIO);
+    let left_out = |class: &str| {
+        format!(
+            "{class} is left out, none of its roots read: what it holds is in what no \
+             class counted"
+        )
+    };
     assert_eq!(
         (held(&walked), walked.roots, walked.read),
         (
@@ -287,29 +352,102 @@ fn a_root_that_cant_be_read_is_said_and_its_class_left_out() {
                 ],
                 vec![
                     format!(
-                        "linked's root /link wasn't read by {WHO}: it is a link or the \
-                         like, and a count walks through none"
+                        "linked's root /linked wasn't read by {WHO}: it is a link or \
+                         reached through one, and a count walks through none: declare \
+                         the path the link leads to"
                     ),
                     format!("locked's root /locked wasn't read by {WHO}: {denied}"),
-                    "linked is left out, none of its roots read: what it holds is in \
-                     what no class counted"
-                        .to_owned(),
-                    "locked is left out, none of its roots read: what it holds is in \
-                     what no class counted"
-                        .to_owned(),
+                    format!("mute's root /mute wasn't read by {WHO}: {failed}"),
                     format!(
-                        "2 of what lies beneath open's roots weren't read by {WHO}, the \
+                        "socket's root /socket wasn't read by {WHO}: it is neither a \
+                         folder nor a file"
+                    ),
+                    format!(
+                        "spelled's root /Spelled wasn't read by {WHO}: the folder it is \
+                         in lists no such name, though something is there: declare it \
+                         as the disk spells it"
+                    ),
+                    left_out("linked"),
+                    left_out("locked"),
+                    left_out("mute"),
+                    format!(
+                        "3 of what lies beneath open's roots weren't read by {WHO}, the \
                          first /open/shut: {shut}: it holds more than is said"
                     ),
+                    left_out("socket"),
+                    left_out("spelled"),
                 ]
             ),
-            4,
+            7,
             2
         ),
-        "a class whose root couldn't be read, or is a link, was said to hold nothing, \
-         or wasn't said as left out with why; or one whose root isn't there, or that names \
-         none, wasn't said as holding nothing; or what couldn't be read beneath a \
-         root wasn't counted and named; or another filesystem's files were counted"
+        "a class whose root couldn't be opened or listed, is a link or neither a file \
+         nor a folder, or is spelled as its folder doesn't list it, was said to hold \
+         nothing, or wasn't said as left out with why; or one whose root isn't there, \
+         or that names none, wasn't said as holding nothing; or what couldn't be \
+         opened, listed or read beneath a root wasn't counted and named; or another \
+         disk's files were counted"
+    );
+}
+
+#[test]
+fn a_root_on_another_disk_is_that_disk_s_to_count() {
+    let mut made = Made::default();
+    made.folder("/", 1)
+        .folder("/here", 1)
+        .file("/here/x", 5)
+        .folder("/here/far", 9)
+        .file("/here/far/z", 1_000)
+        // Another filesystem of the disk counted.
+        .folder("/here/volume", 3)
+        .file("/here/volume/v", 70)
+        .folder("/far", 9)
+        .file("/far/y", 1_000)
+        .folder("/further", 9)
+        .folder("/lone", 9)
+        .file("/lone/f", 300);
+    made.volumes.insert(3, 1);
+    let declared = classes(&[
+        ("away", &["/far"], false),
+        ("one", &["/lone/f"], false),
+        ("split", &["/further", "/here"], false),
+    ]);
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    assert_eq!(
+        (held(&walked), walked.roots, walked.read),
+        (
+            (
+                vec![row("split", 5, &[])],
+                vec![format!(
+                    "1 of what lies beneath split's roots weren't read by {WHO}, the \
+                     first /here/volume: it is on another volume of this disk, which a \
+                     walk doesn't cross: declare it as a root: it holds more than is said"
+                )]
+            ),
+            1,
+            1
+        ),
+        "a class whose every root is on another disk was said, or said as left out; \
+         or a root on another disk, a folder or a file, was walked or counted \
+         among those given; or a folder on another disk was walked into; or one on another filesystem of \
+         this disk was walked into, or passed over without a word"
+    );
+    let walked = count(&made, &declared, 9, WHO, &|| false).unwrap();
+    assert_eq!(
+        (held(&walked), walked.roots, walked.read),
+        (
+            (
+                vec![
+                    row("away", 1_000, &[]),
+                    row("one", 300, &[]),
+                    row("split", 0, &[])
+                ],
+                Vec::new()
+            ),
+            3,
+            3
+        ),
+        "the other disk's count didn't say what lies on it"
     );
 }
 
@@ -321,7 +459,7 @@ fn a_walk_told_to_stop_says_nothing() {
     let asked = Cell::new(0);
     let stop = || asked.replace(asked.get() + 1) == 1;
     assert_eq!(
-        (count(&made, &declared, WHO, &stop), asked.get()),
+        (count(&made, &declared, 1, WHO, &stop), asked.get()),
         (None, 2),
         "a walk told to stop at its second folder went on, or said what it had \
          counted so far as the whole"
@@ -332,13 +470,13 @@ fn a_walk_told_to_stop_says_nothing() {
 fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
     let mut made = Made::default();
     let level = |deep: usize| format!("/d{}", "/d".repeat(deep));
-    for deep in 0..=257 {
+    for deep in 0..=129 {
         made.folder(&level(deep), 1);
     }
-    made.file(&format!("{}/within", level(256)), 5)
-        .file(&format!("{}/beyond", level(257)), 9);
+    made.file(&format!("{}/within", level(128)), 5)
+        .file(&format!("{}/beyond", level(129)), 9);
     let declared = classes(&[("deep", &["/d"], false)]);
-    let walked = count(&made, &declared, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked),
         (
@@ -346,10 +484,10 @@ fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
             vec![format!(
                 "1 of what lies beneath deep's roots weren't read by {WHO}, the first \
                  {}: too deep to walk: it holds more than is said",
-                level(257)
+                level(129)
             )]
         ),
-        "a folder 257 beneath its root was walked, or one 256 beneath wasn't, or the \
+        "a folder 129 beneath its root was walked, or one 128 beneath wasn't, or the \
          one left unwalked wasn't said"
     );
 }
@@ -421,7 +559,30 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     // An entry that failed still names itself, after its error.
     let named_and_failed = 0x8000_0000 | 0x2000_0000 | 0x1;
     let failed = record([named_and_failed, 0, 0, 0, 0], Some(13), "bad", &[]);
-    let answer = [cloned, alone, folder.clone(), failed].concat();
+    // One that read says so with an error of nought, and the rest.
+    let read = record(
+        [common, 0, 0, file, 0],
+        Some(0),
+        "read",
+        &[
+            &1_u32.to_ne_bytes(),
+            &80_u64.to_ne_bytes(),
+            &1_u32.to_ne_bytes(),
+            &512_i64.to_ne_bytes(),
+        ],
+    );
+    // A file that doesn't say what it takes can't be counted.
+    let sizeless = record(
+        [no_error, 0, 0, 0x1, 0],
+        None,
+        "sizeless",
+        &[
+            &1_u32.to_ne_bytes(),
+            &81_u64.to_ne_bytes(),
+            &1_u32.to_ne_bytes(),
+        ],
+    );
+    let answer = [cloned, alone, folder, failed, read, sizeless].concat();
     let entry = |name: &str, kind, id, links, allocated, private, clone| Entry {
         name: OsString::from(name),
         kind,
@@ -432,23 +593,85 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
         clone,
     };
     assert_eq!(
-        records::read(&answer, 4).unwrap(),
+        records::read(&answer, 6).unwrap(),
         [
             entry("copy", Kind::File, 77, 1, 4096, Some(96), Some(5)),
             entry("alone", Kind::File, 78, 3, 8192, Some(8192), None),
             entry("inner", Kind::Folder, 79, 1, 0, None, None),
             entry("bad", Kind::Unread(13), 0, 1, 0, None, None),
+            entry("read", Kind::File, 80, 1, 512, None, None),
+            entry(
+                "sizeless",
+                Kind::Unread(libc::ENOTSUP),
+                81,
+                1,
+                0,
+                None,
+                None
+            ),
         ],
         "a record wasn't read by the attributes it says it returned, in the \
-         kernel's order"
+         kernel's order; or one that read with an error of nought was said \
+         unread; or a file that doesn't say what it takes was said to take nothing"
+    );
+}
+
+#[test]
+fn a_record_that_isnt_whole_fails_its_folder_s_answer() {
+    let (file, no_error) = (records::FILE, records::COMMON & !0x2000_0000);
+    let folder = record(
+        [no_error, 0, 0, 0, 0],
+        None,
+        "inner",
+        &[&2_u32.to_ne_bytes(), &79_u64.to_ne_bytes()],
     );
     // Whole but for its length, which says four bytes more than came.
     let mut long = folder.clone();
     long[..4].copy_from_slice(&u32::try_from(folder.len() + 4).unwrap().to_ne_bytes());
-    let cut = records::read(&long, 1).map_err(|error| error.kind());
-    assert_eq!(
-        cut,
-        Err(io::ErrorKind::InvalidData),
-        "a record that runs past its answer was read"
+    // Its name's place, the first thing after what it returned, aimed
+    // past its end and before its start.
+    let aimed = |offset: i32| {
+        let mut aimed = folder.clone();
+        aimed[24..28].copy_from_slice(&offset.to_ne_bytes());
+        aimed
+    };
+    // Says it returned what a file holds alone, and ends at its name,
+    // which is too short to be read as that.
+    let short = record(
+        [no_error, 0, 0, file, 0x8],
+        None,
+        "c",
+        &[
+            &1_u32.to_ne_bytes(),
+            &82_u64.to_ne_bytes(),
+            &1_u32.to_ne_bytes(),
+            &512_i64.to_ne_bytes(),
+        ],
     );
+    let slashed = record(
+        [no_error, 0, 0, 0, 0],
+        None,
+        "a/b",
+        &[&2_u32.to_ne_bytes(), &83_u64.to_ne_bytes()],
+    );
+    let refused = [
+        (long, 1, "runs past its answer"),
+        (aimed(4096), 1, "names itself from past its end"),
+        (aimed(-8), 1, "names itself from before its start"),
+        (short, 1, "ends before what it says it returned"),
+        (slashed, 1, "is named by more than one name"),
+        (
+            folder,
+            2,
+            "isn't there, the answer holding fewer than were said",
+        ),
+    ];
+    for (answer, count, what) in refused {
+        let cut = records::read(&answer, count).map_err(|error| error.kind());
+        assert_eq!(
+            cut,
+            Err(io::ErrorKind::InvalidData),
+            "a record that {what} was read"
+        );
+    }
 }

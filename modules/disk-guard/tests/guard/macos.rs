@@ -148,24 +148,38 @@ fn a_process_holds_the_store_paths_its_command_line_names() {
 }
 
 // Only a Mac's own filesystem says what a clone's copies share, so the
-// walk's reading of it is held here, on a clone and a second name made
-// for the case. The file is written through to the disk first: until
-// then the filesystem says it takes nothing.
+// walk's reading of it is held here, on clones and a second name made
+// for the case. Each file is written through to the disk first: until
+// then the filesystem says it takes nothing. The folder is named as the
+// disk spells it, since TMPDIR lies under a link and a walk goes through
+// none.
 #[test]
 fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
     let dir = tempfile::tempdir().unwrap();
-    let (first, second) = (dir.path().join("a"), dir.path().join("b"));
-    fs::create_dir(&first).unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let (first, second) = (dir.join("a"), dir.join("b"));
+    // More names than one answer of the kernel's holds.
+    fs::create_dir_all(first.join("inner")).unwrap();
+    for number in 0..2_000 {
+        fs::File::create(first.join(format!("inner/{number}"))).unwrap();
+    }
     fs::create_dir(&second).unwrap();
     let mut file = fs::File::create(first.join("file")).unwrap();
     file.write_all(&vec![7; 1 << 20]).unwrap();
     file.sync_all().unwrap();
     let named = |path: &Path| CString::new(path.as_os_str().as_bytes()).unwrap();
-    let (from, to) = (named(&first.join("file")), named(&second.join("copy")));
-    // SAFETY: both paths are nul-ended strings that outlive the call.
-    let cloned = unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) };
-    let refused = io::Error::last_os_error();
-    assert_eq!(cloned, 0, "this Mac's filesystem made no clone: {refused}");
+    for copy in ["copy", "written"] {
+        let (from, to) = (named(&first.join("file")), named(&second.join(copy)));
+        // SAFETY: both paths are nul-ended strings that outlive the call.
+        let cloned = unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) };
+        let refused = io::Error::last_os_error();
+        assert_eq!(cloned, 0, "this Mac's filesystem made no clone: {refused}");
+    }
+    // A copy written to is a clone of its own from then on.
+    let mut written = fs::OpenOptions::new();
+    let mut written = written.write(true).open(second.join("written")).unwrap();
+    written.write_all(&vec![9; 1 << 16]).unwrap();
+    written.sync_all().unwrap();
     fs::hard_link(first.join("file"), second.join("name")).unwrap();
     let class = |root: &Path| Class {
         roots: vec![root.to_owned()],
@@ -175,7 +189,7 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted = disk_guard::walked::disk(dir.path(), &classes, "this case", &|| false);
+    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(first.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted
@@ -183,12 +197,75 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
         .iter()
         .map(|class| (class.name.as_str(), class.own))
         .collect();
+    let unlaid = counted
+        .notes
+        .iter()
+        .filter(|note| note.contains("960.0 KiB"));
     assert!(whole >= 1 << 20, "the file takes {whole} bytes of the disk");
     assert_eq!(
-        (held, counted.runs, counted.subvolumes, counted.read),
-        (vec![("a", whole), ("b", 0)], 2, 2, 2),
-        "a clone's bytes weren't laid once, to the class its first copy lies in; \
-         or a file's second name was counted again: {:?}",
+        (
+            held,
+            unlaid.count(),
+            counted.runs,
+            counted.subvolumes,
+            counted.read
+        ),
+        (vec![("a", whole), ("b", 1 << 16)], 1, 2_003, 2, 2),
+        "a clone's bytes weren't laid once, to the class its first copy lies in; or \
+         a copy written to wasn't laid what it holds alone, the rest said as laid \
+         nowhere; or a file's second name was counted again; or a folder of more \
+         names than one answer holds wasn't read whole: {:?}",
         counted.notes
+    );
+}
+
+// What keeps a walk run as root inside its roots: no link is gone
+// through, on the way to a root or beneath one, which only a real
+// folder's opening shows.
+#[test]
+fn this_mac_s_walk_goes_through_no_link() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let (real, outside) = (dir.join("real"), dir.join("outside"));
+    fs::create_dir_all(real.join("inner")).unwrap();
+    fs::create_dir(&outside).unwrap();
+    for file in [real.join("file"), outside.join("large")] {
+        let mut file = fs::File::create(file).unwrap();
+        file.write_all(&vec![7; 1 << 16]).unwrap();
+        file.sync_all().unwrap();
+    }
+    symlink(&outside, real.join("aside")).unwrap();
+    symlink(&real, dir.join("link")).unwrap();
+    let class = |root: &Path| Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    let classes = BTreeMap::from([
+        ("linked".to_owned(), class(&dir.join("link"))),
+        ("past".to_owned(), class(&dir.join("link/inner"))),
+        ("real".to_owned(), class(&real)),
+    ]);
+    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted = counted.unwrap().unwrap();
+    let whole = fs::metadata(real.join("file")).unwrap().blocks() * 512;
+    let held: Vec<_> = counted
+        .classes
+        .iter()
+        .map(|class| (class.name.as_str(), class.own))
+        .collect();
+    let linked = "it is a link or reached through one";
+    let said = counted.notes.iter().filter(|note| note.contains(linked));
+    assert_eq!(
+        (held, said.count(), counted.subvolumes, counted.read),
+        (vec![("real", whole)], 2, 3, 1),
+        "a root that is a link, or lies past one, was walked or wasn't said as \
+         one; or a link beneath a root was gone through: {:?}",
+        counted.notes
+    );
+    let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), "this case", &|| false);
+    assert!(
+        classless.is_err(),
+        "a disk no class has a root on was counted: {classless:?}"
     );
 }
