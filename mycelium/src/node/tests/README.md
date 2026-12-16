@@ -2006,6 +2006,12 @@ areas sharing one would hide one from a reader:
   machine that declares no worker or that made one still standing,
   one to the whole machine and one said while the presences read
   short each go as any line does.
+- `kept_read.rs`: what a making reads again of what the node holds.
+  A model of the cells and the networks made for one session's word
+  reads that session for the networks and no other, one made though
+  no session moved reads none, and the teams made for a session's
+  word copy no quest the node serves until the quests are served
+  anew.
 - `held_shared.rs`: what reading the sessions costs the node. The
   kinds a session's word wakes (its own, the teams, the events, the
   cells, the networks, the networks of ties and the carries), the
