@@ -9,8 +9,9 @@ session the person's keeps none there and is said beside it, which
 mark tells a machine to empty, which machines a session would go to,
 and that each look gives a line. `empties/` holds its cases of what
 keeping a line leaves in the folder, of a session that neither runs
-nor is parked this boot, of which of those that stay have ended, and
-of a machine whose work disk is nearly full.
+nor is parked this boot, of which of those that stay have ended, of
+a machine whose work disk is nearly full, and of a node that may
+carry to no machine it hears of.
 
 `refused.rs` holds the two keys a session says ahead that it would
 refuse a carry under, `refusesCarry` and `refusesRooms`, the first
