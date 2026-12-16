@@ -12,6 +12,7 @@
 //! on its own machine: those lines are carried back, whole lines only, in
 //! their order, each end knowing how far it has by the file's length.
 
+mod acts;
 mod answering;
 mod asked;
 mod waking;
@@ -28,6 +29,8 @@ use crate::carry::ordered;
 use crate::hold;
 use crate::record::{Session, State};
 
+pub use acts::acts;
+use acts::{ACTS, ANSWERING, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use waking::wake;
 
@@ -53,59 +56,6 @@ pub const TAKES: &str = "takes";
 /// What an ordered carry's [`TAKES`] says where the machine it goes to
 /// declares no such line, or isn't known.
 pub const TAKES_UNSAID: &str = "unsaid";
-
-/// What the person may do besides talk, as the harness's `STEER_ACTS`
-/// says: close ends a session for good, where stop only interrupts it,
-/// and carry ends it here once its work is carried for the machine `to`
-/// names; fill puts its words in the session's prompt for the person to
-/// send, and move takes it into a host or back out of one, as `to` says;
-/// answer answers an open ask, by the `want` it raised, with a choice's
-/// `value` or the person's words as `other`, or a look on the person's
-/// list, by its `look` id, with a choice's `value` only; park puts a
-/// session to sleep until something wakes it, saying when it was asked
-/// as `at` and nothing else. An ordered carry is an orchestrator's, never
-/// the person's (`carry::ordered`).
-const ACTS: [&str; 10] = [
-    "pause",
-    "resume",
-    "fill",
-    "stop",
-    "close",
-    "carry",
-    "move",
-    "answer",
-    PARK,
-    ordered::ACT,
-];
-
-/// Every act a node takes in a steer: those it delivers, the wake it
-/// keeps to itself, and the carry a session asks of itself, so what says
-/// them, such as `mycelium steer`'s help, can be held to them.
-pub fn acts() -> impl Iterator<Item = &'static str> {
-    ACTS.into_iter().chain([WAKE, ordered::ITSELF])
-}
-
-/// The act that parks a session, as the harness's parking steer reads it:
-/// `{"act": "park", "at": <when>, "from": <who>}`, and nothing more.
-const PARK: &str = "park";
-
-/// The `from` of a steer a program of the machine's wrote, as the
-/// harness reads it: in these letters and no others. Only such a steer
-/// says `by` outside an ordered carry, naming that program
-/// ([`is_program`]).
-const MACHINE: &str = "machine";
-
-/// The fields only an answer carries.
-const ANSWERING: [&str; 4] = ["want", "look", "value", "other"];
-
-/// Where a move goes, as the harness's `MOVE_TARGETS` says: a host of
-/// its realm, by kind, or plain pi.
-const MOVES: [&str; 3] = ["attended", "background", "pi"];
-
-/// The act that only wakes a parked session, as the launcher's Wake
-/// does: nothing goes in its inbox, since the harness has no such act,
-/// and its holder's wake file is written on the machine it is parked on.
-const WAKE: &str = "wake";
 
 /// The stages that end a talk; after one, nothing more is followed.
 const ENDED: [&str; 2] = ["replied", "failed"];
@@ -177,18 +127,7 @@ impl Steer {
         if act == Some("fill") && text.trim().is_empty() {
             return Err("a fill has words to put in the prompt".to_owned());
         }
-        if act == Some(PARK) {
-            let at = body.get("at").and_then(Value::as_str).unwrap_or("");
-            if at.trim().is_empty() {
-                return Err("a park says when it was asked, as `at`".to_owned());
-            }
-            if let Some(other) = body
-                .keys()
-                .find(|field| !["act", "at", "from"].contains(&field.as_str()))
-            {
-                return Err(format!("a park carries only act, at and from, not {other}"));
-            }
-        }
+        acts::bare_as_said(&body, act)?;
         // Only words go into a turn under way, so only a talk says now,
         // and only as true, since words wait for the turn without it.
         if let Some(now) = body.get("now")
@@ -253,7 +192,7 @@ impl Steer {
                 .get("text")
                 .and_then(Value::as_str)
                 .is_some_and(|text| !text.trim().is_empty()),
-            Some(act) => ACTS.contains(&act) && act != PARK,
+            Some(act) => ACTS.contains(&act) && !acts::bare(Some(act)),
         }
     }
 
