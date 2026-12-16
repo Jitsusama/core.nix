@@ -1,0 +1,7 @@
+{
+	"name": "BOOT_TIME_AGAIN_MS",
+	"where": "lib/internal/machine/booted.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long a Mac's boot time that couldn't be read is let be before sysctl is asked again: each ask can hold its caller for the boot token's three seconds, so a Mac under load is asked twice a minute at most, and until an ask answers every park marker and parked session's tree is kept."
+}

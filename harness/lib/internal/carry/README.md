@@ -20,6 +20,20 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-tagged.ts` for a folder of it that a cache's tag marks,
+left as made again, and the bytes such a folder holds,
+`scratch-keep.ts` for the list a session writes of what it keeps
+of the folders left so (`KEEP`, right in its scratch, read to
+64 KiB and 256 lines, past either of which it keeps nothing and
+stays itself, named and needed, as each line that is no path is
+named; it takes a path out of «made again» alone, so a hidden name,
+a name for a secret, a link, a checkout and the harness's own names
+stay whatever it says; the bytes a walk read are the ones packed,
+first in the archive, and what it took out of a folder left goes
+last),
+`scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
+for a carry's parts and named as staying where it holds anything
+else,
 `above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,
@@ -44,12 +58,21 @@ another harness than its machine has in place, and
 a session may have left with its node not seeing it go, by one look
 at every quest's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
-carry, which whoever would stop the machine asks), arriving
+carry, which whoever would stop the machine asks,
+`start-folder.ts` for whether a carry would bring the checkout a
+session was started in, which is only one whose git settings the
+fence keeps from a sandboxed command, `start-taken.ts` for that checkout as the session's
+own carry takes it by its folder, `start-placed.ts` for where its
+done file names it and the session's folder,
+`brings.ts` for `pi-carry brings`, which whoever moves idle
+sessions off a machine asks of a folder, and `asked-to-read.ts`
+for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `scratch-laid.ts` for the archive laid where its session lands,
+`scratch-told.ts` for the session told what of its scratch it lacks,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the quest's record of a tree that came, written

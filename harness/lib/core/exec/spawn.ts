@@ -50,6 +50,14 @@ export const EXIT_SAID_TOO_MUCH = 141;
  */
 const MAX_OUTPUT_CHARS = 128 * 1024 * 1024;
 
+/**
+ * How many turns of the loop must read nothing of a command that has
+ * exited before all it said is taken as read (`endsAtExit`). What it
+ * wrote is in its pipes by its exit, and a turn reads what is there;
+ * the second is for a turn that began before the pipes were looked at.
+ */
+const QUIET_TURNS = 2;
+
 /** How long a stopped command has to exit before it is killed outright. */
 export const KILL_GRACE_MS = 2000;
 
@@ -87,6 +95,13 @@ export interface SpawnExecOptions {
 	 * off Linux, the clock ends it as it would without.
 	 */
 	whileWorking?: boolean;
+	/**
+	 * End the call when the command itself exits, with all it said by
+	 * then, rather than once its output closes: for a command whose
+	 * answer is whole at its exit, which something it left running
+	 * with its output held open would otherwise keep waited on.
+	 */
+	endsAtExit?: boolean;
 	/** How long a stopped command may take to exit before it is killed. */
 	killGraceMs?: number;
 	/** How much of each stream may be held before the command is stopped. */
@@ -155,6 +170,7 @@ function runUnattended(
 		});
 		let stdout = "";
 		let stderr = "";
+		let chunks = 0;
 		let stopped: { code: number; why: string } | undefined;
 		let killer: NodeJS.Timeout | undefined;
 		const ceiling = options.maxOutputChars ?? MAX_OUTPUT_CHARS;
@@ -170,9 +186,11 @@ function runUnattended(
 			return room > 0 ? said + chunk.slice(0, room) : said;
 		};
 		child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+			chunks += 1;
 			stdout = held(stdout, chunk, "stdout");
 		});
 		child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+			chunks += 1;
 			stderr = held(stderr, chunk, "stderr");
 			clock?.heard(stderr);
 		});
@@ -216,9 +234,10 @@ function runUnattended(
 		child.on("error", (error) => {
 			settle({ code: 1, stdout, stderr: `${stderr}${error.message}` });
 		});
-		// `close` rather than `exit`, so the output is all read; a stopped
-		// group's pipes close once the group is gone.
-		child.on("close", (code, killedBy) => {
+		const ended = (
+			code: number | null,
+			killedBy: NodeJS.Signals | null,
+		): void => {
 			const said =
 				stderr === "" || stderr.endsWith("\n") ? stderr : `${stderr}\n`;
 			if (stopped !== undefined) {
@@ -236,7 +255,27 @@ function runUnattended(
 				return;
 			}
 			settle({ code: code ?? 1, stdout, stderr });
-		});
+		};
+		// `close` rather than `exit`, so the output is all read; a stopped
+		// group's pipes close once the group is gone.
+		child.on("close", ended);
+		if (options.endsAtExit) {
+			// What the command left running may hold its pipes open long
+			// past it, so the call ends once the loop has read all the
+			// command wrote, not when the pipes close.
+			child.on("exit", (code, killedBy) => {
+				let heard = chunks;
+				let quiet = 0;
+				const turn = (): void => {
+					if (settled) return;
+					quiet = chunks === heard ? quiet + 1 : 0;
+					heard = chunks;
+					if (quiet < QUIET_TURNS) setImmediate(turn);
+					else ended(code, killedBy);
+				};
+				setImmediate(turn);
+			});
+		}
 	});
 }
 

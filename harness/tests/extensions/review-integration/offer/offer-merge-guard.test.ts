@@ -49,7 +49,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const CLAIMED = "b8210c7409c9c25e5c62ac0cbe0d84d8c2ea0d33";

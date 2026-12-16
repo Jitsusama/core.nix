@@ -30,7 +30,18 @@ the calendar couldn't be read or Google has gone unheard, and the
 words tell a cell to hold to that as it would to `yes`: the cell is
 on another machine and can't see that the reader stopped, and the
 laptop's own meeting gate counts a calendar that doesn't answer as a
-meeting near. And they name
+meeting near. They name the mail, as core's reader says it (its
+`modules/google/senses-mail.json`): the mail that wants the person
+(`mail/WORD/inbox`, with `waiting`, `latest` and `thread`) and one
+conversation (`mail/WORD/threads/ID`, with `messages`, `latest`,
+`from` and `state`), never who wrote, a subject or a word of one.
+Joel asked for his mail to be sensed on 16 December, and anyone at
+all can write to him, so the words say beside the unit what the
+cell told may do: read it and tell him, and nothing more from a
+mail's own words, reading the body through a subagent that holds
+only the mail's read. The limit is said there because those words
+are all a session knows of the unit, and no cell stands by to say
+it. And they name
 the calls a machine writes down, as core's reader says them (its
 `modules/call-transcripts/senses.json`): the calls whole
 (`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)
@@ -102,7 +113,8 @@ things alone: its line in the index of tools to load, the line
 `mesh_send` says of it, and what a search of tools matches, its
 description. Its own line and its description's opening carry
 the words a person asks in (receptor, watch, monitor, pull
-request, PR, Slack thread, meeting, calendar, call), and `mesh_send`'s
+request, PR, Slack thread, meeting, calendar, mail, email, call), and
+`mesh_send`'s
 line says receptor,
 monitors, pull request, PR and Slack, after Joel wrote on 11
 December that he found it "very hard to tell cells to setup

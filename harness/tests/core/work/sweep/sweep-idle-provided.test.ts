@@ -121,6 +121,23 @@ const sweep = (
 		...more,
 	});
 
+/**
+ * A provider whose release of the tree at `stuck` fails saying the tree
+ * stands and of any other removes it, with the paths it was asked to
+ * release, in order.
+ */
+function standing(stuck: string): { provider: TreeProvider; asked: string[] } {
+	const asked: string[] = [];
+	const provider = elsewhere(undefined, async (held) => {
+		asked.push(held.path);
+		if (held.path === stuck) {
+			throw Object.assign(new Error("it stands"), { treeStands: true });
+		}
+		rmSync(held.path, { recursive: true, force: true });
+	});
+	return { provider, asked };
+}
+
 describe("a provider's snapshot a live session holds", () => {
 	it("goes through its provider once nobody has asked for it in a day, saying whose it was", async () => {
 		const setup = await setUp();
@@ -443,11 +460,12 @@ describe("a provider's snapshot a live session holds", () => {
 	// The memory clears no mark to a record naming nobody, which the
 	// ended rules could never read as spent: it names whoever tried,
 	// this process here, so they judge the tree once that has ended.
+	// It rests as any snapshot whose release left it standing does.
 	it.each(NAMING_NOBODY)(
-		"is kept, its record naming nobody by %s, when its provider fails saying the tree stands, and names whoever tried, going once that has ended",
+		"is kept, its record naming nobody by %s, when its provider fails saying the tree stands, and names whoever tried, going once that has ended and its rest is over",
 		async (_how, how) => {
 			const setup = await setUp();
-			const path = unownedSnapshot(setup, "stuck", how);
+			const path = unownedSnapshot(setup, "stuck", how, 3 * DAY_MS);
 
 			const outcome = await sweep(
 				setup,
@@ -482,17 +500,34 @@ describe("a provider's snapshot a live session holds", () => {
 				stands: true,
 			});
 
-			// A later run, in a process of this number started since: the
+			// Later runs, in a process of this number started since: the
 			// one that tried reads as ended.
-			const later = await sweep(setup, elsewhere(undefined), {
+			const since = {
 				facts: {
 					alive: machineWithUs.alive,
-					startedAt: async (pid) =>
+					startedAt: async (pid: number) =>
 						pid === process.pid ? US_STARTED + 1 : undefined,
 				},
+			};
+			const resting = await sweep(setup, elsewhere(undefined), since);
+
+			expect(resting.taken, "taken while it rests").toEqual([]);
+			expect(resting.kept).toContainEqual({
+				path,
+				why: "it rests a day at most, since at an earlier run its release left it standing: it stands",
 			});
 
-			expect(later.taken.map((one) => one.path)).toEqual([path]);
+			// Its rest is over once a session has asked for it since.
+			askedAgo(setup, keyOf("stuck"), 2 * DAY_MS);
+			const later = await sweep(setup, elsewhere(undefined), since);
+
+			// Said as a tree with a holder is: its record names one now.
+			expect(later.taken).toEqual([
+				expect.objectContaining({
+					path,
+					why: "unasked for 48 h while its session stayed open",
+				}),
+			]);
 			expect(setup.memory.recall(), "its record is gone").toEqual([]);
 		},
 	);
@@ -667,33 +702,57 @@ describe("a provider's snapshot a live session holds", () => {
 		expect(records.get(newer)?.going, "the one behind it").toBeUndefined();
 	});
 
-	it("is kept, its record naming its session again, when its provider fails saying the tree stands, and the run takes no more", async () => {
+	it("is kept, its record naming its session again, when its provider fails saying the tree stands, and the run goes on to the one behind it", async () => {
+		// Until this the run took no more: the one left standing is the
+		// oldest, so it was tried first at every run and ended each run's
+		// takes again, for good.
 		const setup = await setUp();
 		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
-		heldSnapshot(setup, "behind");
-		const byPath = (records: ReturnType<typeof setup.memory.recall>) =>
-			[...records].sort((one, two) => (one.path < two.path ? -1 : 1));
-		const before = byPath(setup.memory.recall());
-		let asked = 0;
+		const newer = heldSnapshot(setup, "behind");
+		const before = setup.memory.recall().filter((one) => one.path === older);
+		const { provider, asked } = standing(older);
 
-		const outcome = await sweep(
-			setup,
-			elsewhere(undefined, async () => {
-				asked += 1;
-				throw Object.assign(new Error("it stands"), { treeStands: true });
-			}),
-		);
+		const outcome = await sweep(setup, provider);
 
 		expect(outcome.refused).toEqual([]);
 		expect(outcome.kept).toContainEqual({
 			path: older,
 			why: "its release left it standing: it stands",
 		});
-		expect(asked, "the releases asked").toBe(1);
+		expect(asked, "the releases asked, oldest first").toEqual([older, newer]);
+		expect(outcome.taken.map((one) => one.path)).toEqual([newer]);
 		expect(
-			byPath(setup.memory.recall()),
-			"the records, as before the mark",
+			setup.memory.recall(),
+			"its record, as before the mark, and the other's gone",
 		).toEqual(before);
+	});
+
+	it("rests once its release left it standing, later runs saying so and asking no release of it", async () => {
+		const setup = await setUp();
+		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
+		const { provider, asked } = standing(older);
+
+		await sweep(setup, provider);
+		const second = await sweep(setup, provider);
+
+		expect(asked, "one release across both runs").toEqual([older]);
+		expect(second.kept).toContainEqual({
+			path: older,
+			why: "it rests a day at most, since at an earlier run its release left it standing: it stands",
+		});
+		expect(second.idleProvidedStood, "passed over the second time").toBe(1);
+	});
+
+	it("is tried again, its rest over, once a session has asked for it since and left it a day", async () => {
+		const setup = await setUp();
+		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
+		const { provider, asked } = standing(older);
+		await sweep(setup, provider);
+		askedAgo(setup, keyOf("stuck"), 2 * DAY_MS);
+
+		await sweep(setup, provider);
+
+		expect(asked, "a release at each run").toEqual([older, older]);
 	});
 
 	it("refuses its own session while it is being removed, as any other", async () => {

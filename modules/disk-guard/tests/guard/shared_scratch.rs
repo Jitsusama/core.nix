@@ -84,7 +84,7 @@ impl Home {
         let config = self.config(&[&self.ledgers, &self.further]);
         offers(&config, &[], &|_| false)
             .into_iter()
-            .filter(|offer| offer.candidate.class != Class::QuestTemp)
+            .filter(|offer| !matches!(offer.candidate.class, Class::QuestTemp { .. }))
             .collect()
     }
 
