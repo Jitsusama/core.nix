@@ -151,7 +151,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 		return toldAtEnd(
 			tell,
 			"the scratch it lacks",
-			"its arrival's record says what, where one was written.",
+			record === undefined
+				? "its arrival's record says what, where one was written."
+				: `its arrival's record says what, at ${JSON.stringify(record)}.`,
 			() =>
 				tellScratchLacks(steers, session, lacking.laid, lacking.from, record),
 		);
