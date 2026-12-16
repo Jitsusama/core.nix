@@ -1,0 +1,7 @@
+{
+	"name": "ANSWERS_WITHIN_MS",
+	"where": "lib/internal/quest/discovery/left-behind.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long a pass that writes the desktop's list of open quests waits on the node's answer of which quests it took up from worker machines. Past it the pass reads no answer and writes the list as it did, so a node that is slow or stuck holds the list back by this much at most and never fails it."
+}

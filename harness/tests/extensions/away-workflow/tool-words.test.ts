@@ -325,6 +325,17 @@ describe("what the away tool teaches of an ask that no longer needs them", () =>
 		);
 	});
 
+	// A reply to their line that ends unmarked ends the ask (here.ts),
+	// so the line must not teach that every unmarked reply keeps it.
+	it("says a reply to their line keeps the ask only by ending on it again", () => {
+		expect(line).toContain(
+			"through every reply to a peer or to background work that ends unmarked",
+		);
+		expect(line).toContain(
+			"A reply to a line of theirs that left the ask unanswered ends on its `Needs you:` line again, word for word, with the lines under it: ended unmarked, that reply is read as the ask answered.",
+		);
+	});
+
 	it("says it ends no Blocked:", () => {
 		expect(line).toContain(
 			"It ends no `Blocked:`, which stands until they write or a run ends `Done:` or `Waiting:`",

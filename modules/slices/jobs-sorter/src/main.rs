@@ -4031,12 +4031,28 @@ fn reviver(root: &Path, settings: &Settings, lists: lists::Lists) -> Option<revi
 
 /// The lists the kernel whose switch is the file at `switch` ranks pages
 /// by, which say what a group counts of idle cache (src/lists.rs): read
-/// once, for the reviver and the giver of ended work's cache alike, with
-/// the line that names the count taken where `settings` have either ask.
+/// as the sorter starts, for the reviver and the giver of ended work's
+/// cache alike, with the line that names the count taken where
+/// `settings` have either ask. Each of the two reads the switch again at
+/// its looks (`lists::Followed`).
 fn ranked_by(settings: &Settings, switch: &Path) -> (lists::Lists, Option<String>) {
     let (lists, line) = lists::Lists::read(switch);
     let asks = settings.revive.is_some() || settings.ceiling.is_some();
     (lists, asks.then_some(line))
+}
+
+/// Starts the sorter's two askers for idle cache under `root`, each
+/// where `settings` have it: the reviver and the giver of ended work's
+/// cache, both counting by `lists`, as read at the start, and by what
+/// the kernel's switch reads at each of their looks after.
+fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
+    let ranked = lists::Followed::from(Path::new(lists::SWITCH), lists);
+    if let Some(reviver) = reviver(root, settings, lists) {
+        revive::watch(reviver, lists, ranked.clone());
+    }
+    if let Some((held_down, _)) = &settings.ceiling {
+        leftovers::watch(&root.join(held_down), lists, ranked);
+    }
 }
 
 fn run(settings: &Settings) -> Result<(), String> {
@@ -4057,12 +4073,7 @@ fn run(settings: &Settings) -> Result<(), String> {
     if let Some(line) = counted {
         eprintln!("{line}");
     }
-    if let Some(reviver) = reviver(&root, settings, lists) {
-        revive::watch(reviver);
-    }
-    if let Some((held_down, _)) = &settings.ceiling {
-        leftovers::watch(&root.join(held_down), lists);
-    }
+    ask_for_idle_cache(&root, settings, lists);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()

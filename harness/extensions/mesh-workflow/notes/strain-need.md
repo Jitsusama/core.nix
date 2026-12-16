@@ -46,8 +46,13 @@ one need, with no turn of its model and nobody's word
   The cell it reached may turn it away, and it goes on as any need
   does ([A Need Sent On](need-sent-on.md)), past two cells and not
   three: the asker's pass over itself takes one of the three places
-  a need carries. It is an offer: it orders nothing, and asks no
-  answer.
+  a need carries. It goes on only while the cell is still put as
+  much: turned away once the cell's hour reads as eased, it is sent
+  to nobody and starts no cell, and a line says so, kept as held.
+  On 16 December a need two cells had turned away started a cell
+  two hours after it was put, when what it named had ended, and
+  that cell found nothing to take up. It is an offer: it orders
+  nothing, and asks no answer.
 - **What holds it:** one need in twenty-four hours for a cell, and
   only while both bars are met again; three tries in a day that the
   network answered with none, then it is left until the next; none

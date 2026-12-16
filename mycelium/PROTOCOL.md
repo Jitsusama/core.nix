@@ -12,6 +12,7 @@ Its pages, one for each subject, read in this order:
 - [A Link](protocol/a-link.md)
 - [A Shared Quest](protocol/a-shared-quest.md)
 - [Carrying a Quest](protocol/carrying-a-quest.md)
+- [The Bulk Road](protocol/the-bulk-road.md)
 - [Realm Flows](protocol/realm-flows.md)
 - [The Socket](protocol/the-socket.md)
   - [Borrowing a Lend](protocol/the-socket/borrowing-a-lend.md)

@@ -506,7 +506,13 @@ pub fn stood(
     if said_unreachable(session) {
         return Standing::Unreachable;
     }
-    if !put_off && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
+    // An ask he has written to its session about waits on the session's
+    // reply, not on him (`cell_ask.rs`), where the session runs to make
+    // one: parked or paused it makes none, and still needs him.
+    let rests = session.stands_wanting_nothing(jobs);
+    let runs = !matches!(rests, Stands::Parked | Stands::Paused);
+    let replies = runs && crate::cell_ask::awaits_reply(session);
+    if !(put_off || replies) && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
         return Standing::Needs;
     }
     if out_of_reach(session) {
@@ -515,7 +521,7 @@ pub fn stood(
     if stuck(session, beside).is_some() {
         return Standing::Stuck;
     }
-    match session.stands_wanting_nothing(jobs) {
+    match rests {
         Stands::Needs | Stands::Listening => Standing::Quiet,
         Stands::Working | Stands::InLine => Standing::Moving,
         Stands::Paused => Standing::Paused,

@@ -8,11 +8,13 @@ use std::os::unix::fs::PermissionsExt;
 use super::{BASE, GATING, StandIn, WORKING, text};
 
 /// git as such a run asks it, before the stand-in every case shares:
-/// the list at the base is `left-list`, where a case wrote one; the
-/// paths the change moves are `moved` and its lines `lines`, each ask
-/// for either kept as a line of `gate-asks`.
+/// the list at the base is `left-list`, where a case wrote one, and no
+/// other file is read from a commit; the paths the change moves are
+/// `moved` and its lines `lines`, each ask for either kept as a line of
+/// `gate-asks`.
 const GIT: &str = r#"#!/bin/sh
 if [ "$1" = -C ] && [ "$3" = cat-file ]; then
+  case "$5" in *:tools/merge-net/left-to-the-gate.txt) ;; *) exit 128 ;; esac
   cat "$STAND_IN/left-list" 2>/dev/null || exit 128
 elif [ "$1" = -C ] && [ "$3 $4" = "diff --no-ext-diff" ]; then
   echo "$*" >> "$STAND_IN/gate-asks"

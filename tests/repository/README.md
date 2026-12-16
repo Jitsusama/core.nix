@@ -12,6 +12,7 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `names.{nix,py}`                            | no name says a word the glossary replaces    |
 | `names-kept.nix`                            | the names that check keeps, each with why    |
 | `glossary.py`                               | the glossary gives each thing one word       |
+| `said-words.{nix,py}`                       | each copy of a hypha's said words is equal   |
 | `every-vm-test-keeps-to-the-pyramid.py`     | no VM test grows past twenty subtests        |
 | `every-pattern-names-a-file.py`             | every tool's path pattern still names a file |
 | `every-module-meets-the-others.sh`          | an example machine brings every module       |
