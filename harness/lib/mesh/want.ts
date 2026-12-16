@@ -20,6 +20,7 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { panelFrom, type SaidPanel } from "../internal/session/said-panel.ts";
 import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
@@ -70,6 +71,14 @@ export interface Want {
 	 * by writing the answer to the session's steer folder (see steer.ts).
 	 */
 	readonly ask?: WantAsk;
+	/**
+	 * The panel it waits on, whole, where its session's pi draws
+	 * nothing: its title and every line of its content, for a window
+	 * that reads the session from its node to draw over the choices
+	 * (lib/internal/session/said-panel.ts). Absent from a session with
+	 * a screen of pi's, and from older harnesses.
+	 */
+	readonly panel?: SaidPanel;
 	/**
 	 * Set where it is a call held while the person is away, which waits
 	 * for them to be back, rather than an approval open at a screen.
@@ -135,6 +144,7 @@ export function wantFrom(value: unknown): Want | undefined {
 			? wholeAsk(one.asked, said)
 			: undefined;
 	const firstSince = firstSinceOf(one.firstSince, began);
+	const panel = panelFrom(one.panel);
 	const parts = partsOf(one.parts);
 	return {
 		id: wantId(one.kind, began),
@@ -143,6 +153,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		said,
 		...(asked === undefined ? {} : { asked }),
 		...(ask ? { ask } : {}),
+		...(panel ? { panel } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
 		...(firstSince === undefined ? {} : { firstSince }),

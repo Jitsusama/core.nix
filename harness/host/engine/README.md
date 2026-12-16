@@ -205,7 +205,9 @@ conversation with pi's own runtime (pi-session.ts declares what it uses,
 and judges whether a held conversation's session file is gone).
 A conversation is registered with SessionHost, then its extensions load,
 bound by its screen or, with none, as pi's RPC mode binds them
-(headless.ts), its session is built and its first words are sent, all
+(headless.ts), which marks its session as drawing nothing so a
+prompt it raises is said with its want rather than dropped, its
+session is built and its first words are sent, all
 under its id.
 Its model runtime reads keys through an auth context over the
 conversation's own environment (auth-context.ts, and the auth-context

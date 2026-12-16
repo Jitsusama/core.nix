@@ -82,6 +82,25 @@ describe("a want", () => {
 		expect(read(undefined), "an older harness's").not.toHaveProperty("asked");
 	});
 
+	// 16 December: a session whose pi draws nothing says its panel with
+	// its want, and a presence is where a node reads it.
+	it("reads its panel from outside, whole or not at all", () => {
+		const since = "2026-12-16T06:30:00Z";
+		const read = (panel: unknown) =>
+			wantFrom({ kind: "approval", since, said: "Commit", panel });
+		const panel = { title: "Commit", body: ["fix(cache): drop rows"], cut: 2 };
+
+		expect(read(panel)?.panel).toEqual(panel);
+		expect(
+			read({ body: ["one\ntwo"] }),
+			"a line that is two",
+		).not.toHaveProperty("panel");
+		expect(read("Commit"), "one that is no panel").not.toHaveProperty("panel");
+		expect(read(undefined), "a session with a screen").not.toHaveProperty(
+			"panel",
+		);
+	});
+
 	it("keeps its id as what it says changes", () => {
 		// The launcher keys its notice by the id: keyed by the words, each new
 		// count of calls held posted the notice and its sound again.

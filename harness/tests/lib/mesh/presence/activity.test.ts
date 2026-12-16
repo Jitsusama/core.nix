@@ -687,6 +687,33 @@ describe("this session's peer", () => {
 		expect(kept?.wanting).toMatchObject([{ held: true, forPerson: true }]);
 	});
 
+	// 16 December: a session whose pi draws nothing has no screen to show
+	// a panel on, so the presence its node reads is where the panel goes.
+	it("says the panel a want carries whole, where a node reads it", () => {
+		const peer = localPeer(surroundings());
+		const since = "2026-12-16T06:30:00.000Z";
+		const panel = {
+			title: "Commit",
+			body: ["fix(cache): drop stale rows", "", "  3 files changed"],
+			cut: 2,
+		};
+
+		peer.want({
+			id: wantId("approval", since),
+			kind: "approval",
+			since,
+			said: "Commit",
+			ask: { choices: [{ value: "__enter__", label: "Approve" }], raised: 3 },
+			panel,
+		});
+
+		const kept = surroundings().presences.of(session);
+		expect(kept?.wants?.panel, "as a fresh reading of the file has it").toEqual(
+			panel,
+		);
+		expect(kept?.wanting).toMatchObject([{ panel }]);
+	});
+
 	it("says what it waits on its person for, longest first, until each is settled", () => {
 		const peer = localPeer(surroundings());
 		const asked = {
