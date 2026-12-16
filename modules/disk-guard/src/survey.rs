@@ -261,6 +261,8 @@ pub struct World<'a> {
     pub now: f64,
     /// Whether a checkout's work is finished, as its predicate says.
     pub finished: &'a mut dyn FnMut(&Path) -> bool,
+    /// Whether git tracks a file in a folder of a checkout, each given.
+    pub tracked: &'a dyn Fn(&Path, &Path) -> bool,
     /// Whether a checkout is a snapshot a broker pinned at a commit.
     pub pinned: &'a dyn Fn(&Path) -> bool,
     /// When each source's command last ran, in wall seconds, by name.

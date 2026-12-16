@@ -164,8 +164,9 @@ fn kind(look: &Look) -> &'static str {
 /// What Return does with a look on the row the side is drawn for:
 /// in the list of looks it opens it, or lists its answers where
 /// they're picked from here; a level in it opens it or picks the
-/// row's answer. Nothing where its session calls opening it
-/// nothing and it is opened from the list.
+/// row's answer, said after how much of what it tells was cut, so
+/// none is picked over a body taken for whole. Nothing where its
+/// session calls opening it nothing and it is opened from the list.
 fn returns(look: &Look, on: On) -> Option<String> {
     let act = look.offers.act.as_deref();
     let does = match on {
@@ -174,7 +175,9 @@ fn returns(look: &Look, on: On) -> Option<String> {
         On::Within(None) => act.unwrap_or(OPENS).to_owned(),
         On::Within(Some(nth)) => {
             let choice = look.offers.choices.get(nth)?;
-            format!("pick \"{}\"", choice.label)
+            let cut = look.offers.cut();
+            let cut = cut.map(|cut| format!("{ITEMS}{cut}"));
+            format!("pick \"{}\"{}", choice.label, cut.unwrap_or_default())
         }
     };
     Some(format!("Return: {does}"))
@@ -196,8 +199,14 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     let rest = stood.map(|line| Row::Said(Tone::Text, inset, line));
     side.rows.extend(rest);
     side.part();
+    // An empty line is the break its writer left between two
+    // parts, as a panel's body has them.
     for told in &look.offers.told {
-        side.say(Tone::Text, 0, told);
+        if told.is_empty() {
+            side.part();
+        } else {
+            side.say(Tone::Text, 0, told);
+        }
     }
     side.part();
     if let Some(does) = returns(look, on) {
@@ -371,6 +380,17 @@ mod tests {
         // One whose instant can't be read says no age.
         let undated = read(&said(&look(&json!({"at": "then"})), On::Listed, 60));
         assert_eq!(undated[1], "W page");
+    }
+
+    #[test]
+    fn an_empty_line_of_what_a_look_tells_is_a_gap_between_two_parts() {
+        let mut asked = look(&json!({}));
+        asked.offers.told = ["The tree is clean.", "", "", "It takes ten minutes."]
+            .map(str::to_owned)
+            .to_vec();
+        let side = read(&said(&asked, On::Listed, 60));
+        let told = ["", "The tree is clean.", "", "It takes ten minutes.", ""];
+        assert_eq!(side[2..7], told, "two parts, one gap between: {side:?}");
     }
 
     #[test]
@@ -597,5 +617,34 @@ mod tests {
         assert_eq!(read(&held(rows(6), 6, 3)), read(&rows(6)));
         assert_eq!(turned(9, 2, 0, 1), 1);
         assert_eq!(read(&held(rows(9), 1, 8)), ["9 lines above"]);
+    }
+
+    #[test]
+    fn a_pick_over_what_was_cut_says_how_much_before_it() {
+        let told = json!({"asks": true, "act": "Try the Bar",
+            "choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]});
+        let mut asked = look(&told);
+        // A side wide enough that the row is said on one.
+        let does = |look: &Look, on: On| {
+            let side = read(&said(look, on, 72));
+            side.into_iter().find(|row| row.starts_with("Return: "))
+        };
+        asked.offers.left = 3;
+        let many = "Return: pick \"Roll It Back\" \u{b7} 3 more lines were cut from this";
+        let picks = does(&asked, On::Within(Some(1)));
+        assert_eq!(picks.as_deref(), Some(many), "three lines cut");
+        asked.offers.left = 1;
+        let one = "Return: pick \"Keep It\" \u{b7} 1 more line was cut from this";
+        let picks = does(&asked, On::Within(Some(0)));
+        assert_eq!(picks.as_deref(), Some(one), "one line cut");
+        // Opening it, and going in to its answers, pick nothing.
+        let opens = does(&asked, On::Within(None));
+        assert_eq!(opens.as_deref(), Some("Return: Try the Bar"), "no pick");
+        let lists = does(&asked, On::Listed);
+        assert_eq!(lists.as_deref(), Some("Return: pick an answer"), "no pick");
+        // One told whole says the pick alone.
+        asked.offers.left = 0;
+        let picks = does(&asked, On::Within(Some(0)));
+        assert_eq!(picks.as_deref(), Some("Return: pick \"Keep It\""), "whole");
     }
 }

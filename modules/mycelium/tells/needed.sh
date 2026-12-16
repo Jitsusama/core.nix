@@ -12,15 +12,26 @@
 #
 # What the work needed is worked out here each hour, never a number set by
 # hand: the machines the busiest minute's busy cores would fill, a machine
-# full at six tenths of the cores a machine has on average, or the
-# machines the sessions held on average would at forty a machine,
-# whichever is more, and two beside them for work that arrives before a
-# machine can start. The readings keep no busiest minute of sessions, so
-# theirs is the two hours' mean. A machine that was up and didn't say its
-# cores is counted as needed, so a fact that is missing never reads as a
-# machine to spare. More than two past that, by the whole numbers the
-# line says, is more than the work needed. The figures are those a replay
-# of two days' readings ran no minute short on.
+# full at half the cores a machine has on average, or the machines the
+# sessions held on average would at forty a machine, whichever is more,
+# and two beside them for work that arrives before a machine can start.
+# The readings keep no busiest minute of sessions, so theirs is the two
+# hours' mean. A machine that was up and didn't say its cores is counted
+# as needed, so a fact that is missing never reads as a machine to spare.
+# More than two past that, by the whole numbers the line says, is more
+# than the work needed.
+#
+# Half, since the cores a machine rented today says are its processors,
+# two threads to a core, so past half of them no run has a core to
+# itself: what a session ran beside 58 busy of 96 took 2.3 times what it
+# took beside 32 (16 Dec 2026, one machine). It is the load at which the
+# door a cloud machine keeps before its runs, which another repository
+# holds, turns a run away, so a machine this counts full takes no more.
+# A machine with one thread to a core is counted full early, which keeps
+# a machine and never drops one. The forty sessions, the two beside, the
+# two past and the two hours are those a replay of two days' readings
+# ran no minute short on with a machine counted fuller than half, where
+# the need is never more than it is here.
 #
 # Where spend-watch keeps what is rented on this machine, that is what
 # all of it costs an hour and a day; where it keeps none, or can't say
@@ -57,7 +68,8 @@ mycelium-says-needed  say how many machines work needed
 
   Reads the last two hours of a realm's machines that cost
   money and works out how many the work needed: what its
-  busiest minute would fill, and two beside. Prints that,
+  busiest minute would fill, a machine full at half its
+  cores, and two beside. Prints that,
   how many were up and what is rented in one record of
   JSON. The hour's line and the telling of too many read
   it.
@@ -125,7 +137,7 @@ fi
 judged=$(jq -c --arg realm "$realm" --argjson rented "${rented:-null}" \
 	--argjson fewest "$fewest" --argjson now "$now" --argjson recent "$recent" '
 	# A machine counts as full at this share of its cores.
-	0.6 as $full
+	0.5 as $full
 	# The sessions a machine holds.
 	| 40 as $sessions
 	# The machines kept beside what the work fills.

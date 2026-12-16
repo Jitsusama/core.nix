@@ -48,6 +48,16 @@
     # the speed the view's animation began at, before the layouts that say
     # where it comes to rest. It adds no setting.
     #
+    # niri says a workspace active once a gesture lets go onto it, so
+    # workspaces held between two under his fingers were said nowhere, and
+    # the cat, her puppy and her mail stayed on the glass as her window
+    # went up or down (Joel, 16 December). The patch
+    # (says-a-dragged-switch.patch, made on the rest) says in an event of
+    # its own how far below its rest the active workspace's tiles are
+    # drawn, and how fast, and says its letting go with the speed the
+    # switch's animation began at, before the workspace it comes to rest
+    # on is said active. It adds no setting.
+    #
     # niri casts a screen in every pixel of its mode, so a call took the
     # 4K monitor as 3840x2160, and Tuple, which ignores the size its viewer
     # asks for, squeezed it into 10 Mbit/s. The patch
@@ -364,6 +374,7 @@
         ./blur-kept-for-its-size.patch
         ./renders-a-first-buffer-at-once.patch
         ./says-a-dragged-view.patch
+        ./says-a-dragged-switch.patch
       ];
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.

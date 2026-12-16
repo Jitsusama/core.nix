@@ -143,6 +143,21 @@ function wantNamed(address, kind, since) {
     return [`${WANT}${String(address).toUpperCase()}`, kind ?? "", since ?? ""].join(":");
 }
 
+// Since when an ask has waited on him: when it was first asked where its
+// session says it asks the same thing again (the harness's `firstSince`,
+// on a question alone and a time earlier than this asking's start, as the
+// agents daemon serves it), else its start. For You weighs and ages an ask
+// by this, so one he left an hour isn't a minute old for being said again;
+// its name is of its start still (wantNamed), which an answer finds it by.
+// `kind` is the ask's, `one` the want or the daemon's record of it: a
+// session heard is read from its presence, another program's writing, so
+// what the daemon drops is dropped here too.
+function waitedSince(kind, one) {
+    const first = typeof one?.firstSince === "string" ? Date.parse(one.firstSince) : NaN;
+    const earlier = kind === "question" && first < Date.parse(String(one?.since ?? ""));
+    return (earlier ? one.firstSince : one?.since) || null;
+}
+
 // Those of the things a session asks him beside what it leads with (`things`,
 // Sessions.qml's, each one the agents daemon serves in its want record's
 // `also`, marked `beside`) that For You lists as rows of their own: every

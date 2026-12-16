@@ -21,7 +21,7 @@ use crate::store::Store;
 
 /// Whether `named` is the machine this node reads for itself as the
 /// one that made this one.
-fn made_this<S: Store>(shared: &Shared<S>, named: &str) -> bool {
+pub(in crate::node::worker) fn made_this<S: Store>(shared: &Shared<S>, named: &str) -> bool {
     shared.reads_its_maker().is_ok_and(|maker| maker == named)
 }
 

@@ -59,7 +59,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
+| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of any session this node keeps where it runs looser than strictly fenced, and where it is strictly fenced those of a session it started, judged as `EntriesAs` is; of a session on another machine it is judged by that machine's node; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
 | `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
@@ -97,7 +97,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
-| `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
+| `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
@@ -696,6 +696,12 @@ none, the want's `id`, `<kind>@<since>`, a name of at most 200
 characters; the `ask` it may be answered by, in the harness's names:
 `choices`, 16 at most, each a `value` of at most 200 characters and,
 where it says them, a `label` and a `description`, each cut to 200,
+and what picking it bids of a post in the person's name, a `bid` of
+exactly a `change`, held as a bidding's is, and a `mode`, `post`,
+`show` or `decline` ([Biddings](the-socket/biddings.md#biddings)),
+kept whole or left out with its choice standing, which the node
+carries and bids nothing by (from 16 December 2026; a node from
+before leaves it out);
 then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
@@ -1931,7 +1937,10 @@ it does for 180 s from its own first look, when a link may not yet
 have spoken of a machine that looks. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
-stood since it was first met, and said again changed it is heard. A
+stood since it was first met, and said again changed it is heard.
+One whose record the judging node's store holds no longer stays met
+so for 180 s from the last look that held it, and is then forgotten
+and met anew at its return. A
 node sees it only of a machine its own
 link reaches, since a machine's record is written by the end of the
 link with that machine and passed on by no third; so two such nodes
@@ -2091,23 +2100,60 @@ by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the
 node's log is told as it is of the system's files, by eight lines
-an hour that are its own; from a node built before the word; and
-where a node hears a word that names no commit whole. A node told
+an hour that are its own; where the link or its build gives a
+measure's reading no answer within a second, for that measure and
+each after it until that reading ends, which the node's log is
+told as it is of a work disk not read in time; where that reading
+can't be begun or ends with no answer, which no log is told; from
+a node built before the word; and where a node hears a word that
+names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
 nothing, with its first hop as the link says it, in quotes and
 escaped, or a place it can't look at. It says how the place stood
 as it started, and no measure says any of the four, so one that
 comes to be after is said by nothing. Where the place gives its
-look no answer within a second the node says that and starts all
-the same, the look left to end by itself. A link whose target
-can't be reached for any other reason is said at the start as one
-that stands, and why it isn't read is the measure's to say. A
-reader takes its absence as not known. It is the machine's own
-word of itself, as `built_from` is.
+look no answer within a second, or the look ends with none, the
+node says that and starts all the same, the look left to end by
+itself. A link whose target can't be reached for any other reason
+is said at the start as one that stands, and why it isn't read is
+the measure's to say. A reader takes its absence as not known. It
+is the machine's own word of itself, as `built_from` is.
 Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
+
+Its `unlike` is what its node of the realm refused sessions because
+they run on a worker machine, that a session on a machine made for
+the person is given, counted as each was refused: `day`, the UTC day counted, as
+`2026-12-16`; `since`, the second that day's first was counted, absent
+of a day with none; `bar`, how many of one kind in a day is a strain,
+3; `kinds`, each kind refused that day under its name, absent where
+none was; and `before`, the `day` and `kinds` of the day before,
+absent where no count was kept then. A kind's name says where it is
+refused and what, as `link:start`, `lend:model` or
+`socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
+bytes at the most, and the list of them is the build's own
+(`src/unlike/kinds.rs`). Each kind says
+`count`, how often; `first` and `last`, the seconds since 1970 began
+of the day's first and last; `about`, up to 8 plain words of what the
+refused act is of; and `by`, the address of the session last refused,
+where it was known: letters and digits alone, 64 at the most, a name
+and never a word of what the session said. Whatever measures the
+machine for itself reads the count then from the realm's file in
+mycelium's own state folder, `work.unlike.json` for the realm `work`:
+the nodes of a machine's realms share that folder and each keeps its
+own count. The node's worker socket, its lend and the end of a link
+that hears a worker add to the file as they refuse, so no clock keeps
+it. A machine that counts and refused nothing says `day` and `bar`
+alone. A refusal whose count can't be written within 20 tries of the
+file's lock, a millisecond apart, is refused all the same and left
+out, so the count is a floor. `unlike` is absent
+from a node built before the word, from a measure that stands in for
+another machine, where mycelium's folder doesn't stand, and where a
+node hears a count in a shape it doesn't know, under a name no kind
+is counted by, or of more than 64 kinds. A reader takes its absence
+as not counted, never as none refused.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -3279,7 +3325,7 @@ its last line, and never a word the machine said. The keys are
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
-`updated` and `work_disk`: each where its word says something and
+`unlike`, `updated` and `work_disk`: each where its word says something and
 is in a shape the node doesn't read or is past reading;
 `accelerators` and `reached` where a part is left out too,
 `declared` where a rule of its `needs_in` or `prefers_in` is, and
@@ -10992,6 +11038,16 @@ A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
 and `Message`. A client that falls too far behind is let go, and connects
 again for the whole state.
+
+A watch that says `"messages_only": true` is sent no session: its first
+state is `MessagesChanged` alone, and the one change it is sent is
+`Message`. A session's watch of its own messages reads no session, and
+was sent every one whole as it opened and each again as it changed,
+which among thousands of sessions on one node was most of what the node
+wrote. The word is left out where it is false, and a watch that leaves
+it out is sent sessions as every watch was before the word. A node from
+before the word reads past it and sends sessions all the same, so a
+watcher that asks it still reads past a session it is sent.
 
 A watcher reads a change of a kind it doesn't know as `Otherwise`, a
 change of nothing it keeps, and reads on: a watch stands longer than the

@@ -571,6 +571,7 @@ off.
 | chosen | of a setting's choices, the one it's at, whoever picked it: Joel, the charger or a profile | | |
 | in use | held by a program, as a camera Chrome has open or a microphone in a call | | |
 | charger | the power cable, and what it's plugged into | mains | AC |
+| rest on battery | of a timed unit that isn't the person's own, starting no run while the machine is off the charger, or none until it has rested the longest it names | | `jitsusama.rests-on-battery.units`, `ConditionACPower` |
 | Keep Awake | the setting that keeps the machine from sleeping or locking while it's on | Caffeinate | |
 | sleep | the machine paused with its memory kept, until it wakes | suspend | `systemctl suspend`, s2idle |
 | wake | coming back from sleep, as the machine does, from a park, as a session does, or from standby, as a television does when net wakes it | | `home devices NAME wake` |

@@ -79,7 +79,11 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import { packedBeside, scratchArchiveOf } from "./scratch-packed.ts";
+import {
+	packedBeside,
+	scratchArchiveOf,
+	wentThenLeft,
+} from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
@@ -274,11 +278,14 @@ async function carryAll(
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [one.tree] : [],
 	);
+	// Only a tree that went is passed over unsaid where it lies in the
+	// scratch: one this carry left there is named as staying.
+	const tried = wentThenLeft(trees);
 	const scratch =
 		carrying.scratch === undefined
 			? undefined
 			: await watch.step("scratch", () =>
-					packedBeside(carrying.scratch, stage.folder, session.id, paths),
+					packedBeside(carrying.scratch, stage.folder, session.id, ...tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,

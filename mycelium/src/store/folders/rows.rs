@@ -81,7 +81,7 @@ thread_local! {
 /// Now, in nanoseconds since the epoch, as a file's times are counted.
 /// A clock that can't say reads as the epoch, before any file's times,
 /// so nothing is kept by it.
-fn now() -> i128 {
+pub(super) fn now() -> i128 {
     #[cfg(test)]
     if let Some(asked) = ASKED.get() {
         return asked;
@@ -105,7 +105,7 @@ fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
 /// What the system says of a file or a folder, by which one state of it
 /// is told from another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Stamp {
+pub(super) struct Stamp {
     /// The device it lies on, which with its inode says which file it
     /// is: a link may come to lead to another.
     device: i128,
@@ -124,7 +124,7 @@ struct Stamp {
 
 impl Stamp {
     /// The stamp a stat says.
-    fn of(stat: &Stat) -> Self {
+    pub(super) fn of(stat: &Stat) -> Self {
         Self {
             device: i128::from(stat.st_dev),
             inode: stat.st_ino,
@@ -139,7 +139,7 @@ impl Stamp {
     /// [`FRESH_FINE`] where its modified time shows a part of a second,
     /// or after `now`: so lately that another change may bear the same
     /// stamp.
-    fn fresh(&self, now: i128) -> bool {
+    pub(super) fn fresh(&self, now: i128) -> bool {
         let within = if self.modified % 1_000_000_000 == 0 {
             FRESH
         } else {

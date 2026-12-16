@@ -200,6 +200,9 @@
   # dated list, each held to a row (stands-alone.nix).
   inherit (import ./stands-alone.nix { inherit lib pkgs; }) stands-alone stands-alone-dated;
   stands-alone-waits = import ./stands-alone-waits.nix { inherit lib pkgs; };
+  # Nor does a top folder say more of the names no other list holds than its
+  # row keeps (stands-alone-holds.nix).
+  stands-alone-holds = import ./stands-alone-holds.nix { inherit lib pkgs; };
 
   # No hardware address here could be a real device's, since one copied
   # beside the network a test names says where a machine has been
