@@ -27,11 +27,12 @@
  * Three fields say their person sets them by hand, with a key: the
  * model, how hard it thinks and the panel's height. A presence holds
  * a line's words to a pace of its own, half a minute, and tells
- * these at once (lib/mesh/presence-pace.ts), since a key that isn't
- * echoed on the line reads as broken.
+ * these with no wait of its own (lib/mesh/presence-pace.ts), since a
+ * key that isn't echoed on the line reads as broken.
  *
  * `paced` says them no oftener than a presence should be written: the
- * meter moves with every message.
+ * meter moves with every message. It holds a part set by hand as any
+ * other, so one is up to that pace late in reaching the presence.
  */
 
 import { stripVTControlCharacters } from "node:util";

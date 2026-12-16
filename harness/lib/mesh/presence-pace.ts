@@ -1,6 +1,7 @@
 /**
- * The pace a session tells its presence's words at: those only a
- * person reads, on a strip or a line, which no node acts on.
+ * The pace a session tells its presence's words at: those a person
+ * reads on a strip or a line, which no node judges a running session
+ * by.
  *
  * Every telling of a presence costs its node a round of each watch
  * that reads it. On 16 December 2026 one node was told a presence
@@ -12,12 +13,20 @@
  * telling itself is held, here, where it starts.
  *
  * The words are a footer's words, the usage and the step, in short
- * and in full. They are told at most once in {@link WORDS_EVERY_MS}:
- * at once where none were told in that long, and otherwise when that
- * long is up, as they then stand, so a run of changes is told as its
- * first and its last. Anything else that moves is told at once and
- * carries the words with it, so they are exact at each start and end
- * of a run, and at each job, want, pause, park and end.
+ * and in full. A telling made for them alone goes at most once in
+ * {@link WORDS_EVERY_MS}: at once where none went in that long, and
+ * otherwise when that long is up, as they then stand, so a run of
+ * changes is told as its first and its last. Anything else that moves
+ * is told at once and carries the words with it, so they are exact at
+ * each start and end of a run, and at each job, want, pause, park and
+ * end. Such a telling is not counted as the words' own: a run's start
+ * nearly always carries some, and its first step would wait on them.
+ *
+ * A node does read the usage: it dates a session's idleness by its
+ * last turn. That holds because a run's end is told at once and
+ * carries it, so usage is exact whenever no run goes on; whoever
+ * holds another key here, or judges a running session by its usage,
+ * has that to keep.
  *
  * A footer is not all words. Who draws the line, each part's rank
  * and tone and which parts there are, are read back by the session
@@ -27,12 +36,13 @@
  * told at once.
  *
  * Known wrong: a word that moves within the pace of the last told
- * is up to {@link WORDS_EVERY_MS} late where a window draws it from
- * the node: a branch switched to, a status an extension says, the
- * meter. A telling that carries words counts as theirs, so a run
- * begun within the pace of words told says busy at once and its
- * first step that much later. A process killed while it holds words
- * never tells them.
+ * for itself is up to {@link WORDS_EVERY_MS} late where a window
+ * draws it from the node: a branch switched to, a status an
+ * extension says and the count in it, the meter. A run begun in that
+ * time says busy at once and its first step when the time is up, and
+ * one that ends sooner says no step. A process killed while it holds
+ * words never tells them, and its usage is then that much short for
+ * whoever carries on from it.
  */
 
 import type { SaidFooter } from "../internal/session/footer.ts";
@@ -55,11 +65,11 @@ export type SaidPresence = Omit<Presence, "at">;
 /** What a session's tellings are paced by. */
 export interface WordsPace {
 	/**
-	 * How long `said` waits before it is told, in milliseconds: none
-	 * where it moves more than words from what was last told, or no
-	 * words were told in {@link WORDS_EVERY_MS}.
+	 * How long `said` is held before it is told, in milliseconds: not
+	 * at all where it moves more than words from what was last told, or
+	 * no telling was made for words alone in {@link WORDS_EVERY_MS}.
 	 */
-	waits(said: SaidPresence): number;
+	holdsFor(said: SaidPresence): number;
 	/** Take `said` as told now. */
 	told(said: SaidPresence): void;
 }
@@ -103,16 +113,6 @@ function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
 	});
 }
 
-/** The words of `said`, as one text to tell a change by. */
-function wordsOf({
-	footer,
-	usage,
-	step,
-	stepDetail,
-}: Pick<SaidPresence, "footer" | "usage" | "step" | "stepDetail">): string {
-	return JSON.stringify({ footer, usage, step, stepDetail });
-}
-
 /**
  * A pace for one session's tellings, on the clock `now` reads.
  * `byHand` answers the ranks of its footer's parts that its person
@@ -123,22 +123,21 @@ export function wordsPace(
 	byHand: () => ReadonlySet<number>,
 ): WordsPace {
 	let acted: string | undefined;
-	// A session that has said no words holds none, so its first go at once.
-	let words = wordsOf({});
+	// When a telling was last made for words alone: none yet, so a
+	// session's first goes at once.
 	let wordsAt = Number.NEGATIVE_INFINITY;
 	return {
-		waits(said) {
+		holdsFor(said) {
 			if (actedOn(said, byHand()) !== acted) return 0;
 			const since = now() - wordsAt;
 			// A clock set back reads as a time before any telling.
 			return since < 0 ? 0 : Math.max(0, WORDS_EVERY_MS - since);
 		},
 		told(said) {
-			acted = actedOn(said, byHand());
-			const next = wordsOf(said);
-			if (next === words) return;
-			words = next;
-			wordsAt = now();
+			const next = actedOn(said, byHand());
+			// One that moved more than words is no telling of theirs.
+			if (next === acted) wordsAt = now();
+			acted = next;
 		},
 	};
 }

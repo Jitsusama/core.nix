@@ -316,24 +316,35 @@ process has first read the records.
 
 A presence is told when something in it moves, and each telling
 costs the session's node a round of every watch that reads it.
-Four of its keys are words only a person reads, on a strip or a
-line, and a working session moves them every few seconds:
-`footer`, `usage`, `step` and `stepDetail`. On 16 December 2026
+Four of its keys are words a person reads, on a strip or a line,
+which no node judges a running session by, and a working session
+moves them every few seconds: `footer`, `usage`, `step` and
+`stepDetail`. On 16 December 2026
 one node was told a presence anew 293 times in 60 seconds by 70
 sessions; the keys that moved were `footer` 215 times, `usage`
 175, `step` 114 and `stepDetail` 111, against 43 of `state`, and
 the tellings took 18.8% of the node's processor (KP0L6A).
 
-So those words are told at most once in 30 seconds a session
-(`WORDS_EVERY_MS` in `lib/mesh/presence-pace.ts`): at once where
-none were told in that long, and otherwise when that long is up,
-as they then stand, so a run of changes is told as its first and
-its last. Anything else that moves is told at once and carries
-the words with it: the start and end of a run, a job it waits
-on, a want, a pause, a park, an end. Thirty seconds is the pace a
-step always had, and the age usage already reached mid-run: a
-meter, a total and a step that old read the same at a glance,
-and each is exact once the run ends.
+So a telling made for those words alone goes at most once in 30
+seconds a session (`WORDS_EVERY_MS` in
+`lib/mesh/presence-pace.ts`): at once where none went in that
+long, and otherwise when that long is up, as they then stand, so
+a run of changes is told as its first and its last. Anything else
+that moves is told at once and carries the words with it: the
+start and end of a run, a job it waits on, a want, a pause, a
+park, an end. Such a telling is not counted as the words' own,
+since a run's start nearly always carries some and its first
+step would wait on them. Thirty seconds is the pace a step always
+had, and the age usage already reached mid-run: a meter, a total
+and a step that old read the same at a glance, and each is exact
+once the run ends.
+
+A node does read `usage`: it dates a session's idleness by its
+last turn (`mycelium/src/node/idle.rs`), and another machine's
+ledger counts cost from it. That holds because a run's end is
+told at once and carries the usage, so it is exact whenever no
+run goes on. Whoever holds another key to this pace, or judges a
+running session by its usage, has that to keep.
 
 Not all of a footer waits. Who draws the line (`drawn`), each
 part's rank and tone, and which parts there are, are told at
@@ -343,25 +354,33 @@ seconds to learn who draws its line and whether a tone is taken
 part its person sets by hand, which whoever says the footer marks
 (`byHand` on the bus, never in a presence): the status line marks
 the model, how hard it thinks and the panel's height, since a
-key that isn't echoed on the line reads as broken.
+key that isn't echoed on the line reads as broken. The presence
+adds no wait to such a part; the status line's own pace of five
+seconds still holds it before the presence hears it.
 
 A session that parks or ends tells what it holds with that word,
 and holds nothing after, since no clock of its own runs on; one
-put down with words held, as a reload puts it down, tells them
-first. A presence whose file a refresh finds gone, or written by
-another process, is told whole at once. The one timer is the
-peer's own, cleared as the peer goes, and keeps no process alive.
+put down, as a reload puts it down, first tells whatever is
+untold, the usage of its last model call with it. So does a peer
+whose session is started again with no shutdown between, as a
+host starts one given a screen: the next peer is made only once
+the one that stood has told its last and says no more. A presence
+whose file a refresh finds gone, or written by another process,
+is told whole at once. The one timer is the peer's own, cleared
+as the peer goes, and keeps no process alive. A step taken while
+words are held is kept with a quest kept home as one told is.
 
 Known wrong: where a window draws the line from the node, a word
-that moves within 30 seconds of the last told is up to that late:
-a branch switched to, a status an extension says, the meter. A
-telling that carries words counts as theirs, so a run that begins
-within 30 seconds of words told says it is busy at once and its
-first step up to that much later. A
-process killed while it holds words never tells them. The pace
-is each session's own, so a node hears as many tellings as it
-has working sessions, twice a minute each, beside every move of
-what it acts on.
+that moves within 30 seconds of the last told for itself is up
+to that late: a branch switched to, a status an extension says
+and the count in it, the meter. A run that begins in that time
+says it is busy at once and its first step when the time is up,
+and one that ends sooner says no step. A process killed while it
+holds words never tells them, and the usage a start then carries
+on from is up to 30 seconds of model calls short. The pace is
+each session's own, so a node hears as many tellings as it has
+working sessions, twice a minute each, beside every move of what
+it acts on.
 
 ## The Presence Folder
 
