@@ -38,6 +38,9 @@ What `../facts.rs` keeps apart from itself for its length:
   said it, and what reads as a machine's name.
 - `reached.rs`: the networks a machine reaches, as its record says
   them and as another machine's node reads them.
+- `runs_beside.rs`: the runs a machine takes for the machines beside
+  it, as its node counts them and as another machine's node reads
+  them.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `stops_and_starts.rs`: which node stops and starts machines. The
