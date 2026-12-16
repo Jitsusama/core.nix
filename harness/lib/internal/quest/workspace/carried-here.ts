@@ -11,11 +11,15 @@
  * nothing gave back.
  *
  * So a hypha's end asks after them. A tree is the hypha's where a
- * carry's record names one of its sessions, and is taken only where
+ * carry's record names one of its sessions, or stands at a folder the
+ * hypha lists among its trees: a hypha keeps a session's record only
+ * so long, and its list of trees for good. It is taken only where
  * every doubt is settled by this machine's own files and by git:
  *
- * - Every session the record names is the hypha's. One more is
- *   another's claim on the folder, which the hypha's end doesn't end.
+ * - Every session the record names is the hypha's, or the hypha
+ *   lists the folder. A session of another's on a folder the hypha
+ *   doesn't list is that one's claim, which this hypha's end doesn't
+ *   end.
  * - The record says which folder its arrival made, and that folder
  *   stands there still (../../carry/stands-as.ts). An arrival that
  *   fetched into a folder that stood before says none, and such a
@@ -76,18 +80,23 @@ function carried(dir: string): HeldTree[] {
 }
 
 /**
- * The trees a carry brought to this machine whose records name one of
- * `sessions`, a hypha's own, each once by its folder.
+ * The trees a carry brought to this machine that are a hypha's: those
+ * whose records name one of `sessions`, its own, and those standing
+ * at one of `listed`, the folders its list of trees names here, each
+ * once by its folder.
  */
 export function carriedTo(
 	sessions: readonly string[],
+	listed: readonly string[] = [],
 	dir: string = treeRecordDir(),
 ): CarriedHere[] {
 	const ours = new Set(sessions);
+	const lists = new Set(listed.map(real));
 	const found = new Map<string, CarriedHere>();
 	for (const { path, sessions: named = [] } of carried(dir)) {
-		if (!named.some((one) => ours.has(one))) continue;
-		const other = named.find((one) => !ours.has(one));
+		const claimed = lists.has(real(path));
+		if (!claimed && !named.some((one) => ours.has(one))) continue;
+		const other = claimed ? undefined : named.find((one) => !ours.has(one));
 		const others =
 			other === undefined
 				? found.get(path)?.others

@@ -304,7 +304,12 @@ async function carriedGivenBack(
 		...(signal ? { signal } : {}),
 	});
 	const sessions = readSessionsFromQuest(state).map((one) => one.id);
-	for (const { path, others } of carriedTo(sessions)) {
+	const listing = listTreesOnQuest(questDir);
+	const listed = listing.ok ? listing.trees : [];
+	// A record written for another machine names a folder here only
+	// where the two spell it alike, as cloud machines do.
+	const folders = listed.flatMap((tree) => [tree.path, join(tree.path, "src")]);
+	for (const { path, others } of carriedTo(sessions, folders)) {
 		if (signal?.aborted) break;
 		if (seen.has(path)) continue;
 		const why =
@@ -315,8 +320,6 @@ async function carriedGivenBack(
 		removeTreeFromQuest(questDir, path);
 		if (basename(path) === "src") removeTreeFromQuest(questDir, dirname(path));
 	}
-	const listing = listTreesOnQuest(questDir);
-	const listed = listing.ok ? listing.trees : [];
 	for (const tree of listed) {
 		if (signal?.aborted) break;
 		if (seen.has(tree.path) || seen.has(join(tree.path, "src"))) continue;
