@@ -17,6 +17,10 @@
  *   (claim.ts) is sent it as a carried line and the answer names that
  *   cell; a line nothing claims is answered `unheld`, and the shell
  *   starts a cell with the words whole, as a start typed on the line.
+ *   The answer names the id minted for that cell's hypha (`as`), for
+ *   the start to say, and whether the last cell begun under one came
+ *   up answering to it (`proven`, minted.ts), so the line names the
+ *   address ahead of the cell only where that held.
  * - `started` and `unstarted`: how that start went, written to the
  *   record in place of telling the void's session.
  * - `reply` and `take`: a reply in a line's thread, and taking a line
@@ -32,6 +36,7 @@ import { holdsLineMark } from "../../mesh/line-need.ts";
 import { isRecord } from "../record.ts";
 import { readLine } from "../void-owner.ts";
 import type { Claimed } from "./claim.ts";
+import { mintedStood } from "./minted.ts";
 import { claimedText, replyText, takenText } from "./need.ts";
 import {
 	eventsOf,
@@ -70,6 +75,8 @@ export interface Door {
 	/** This machine, as its realm names it. */
 	readonly machine: string;
 	readonly now: () => number;
+	/** A fresh id for the hypha of a cell begun now. */
+	readonly mint: () => string;
 	/** The live cell that claims a line, his words with their rows. */
 	readonly claim: (line: string) => Promise<Claimed>;
 	/** What the cell the node lists at an address is for, if it lists one. */
@@ -192,17 +199,28 @@ function unheld(
 	found: Claimed,
 ): Answer {
 	const near = found.near ?? [];
+	// Read before this line is kept, so it speaks of the cells before it.
+	const proven = mintedStood(eventsOf(door.dir)) !== undefined;
+	const as = door.mint();
 	keep(door.dir, {
 		line: line.key,
 		event: "unheld",
 		tried: found.tried,
 		near,
+		as,
 		at: timeOf(new Date(door.now())),
 		words: line.words,
 		...waited(door, line.at),
 	});
 	return {
-		void: { went: "unheld", line: line.key, tried: found.tried, near },
+		void: {
+			went: "unheld",
+			line: line.key,
+			tried: found.tried,
+			near,
+			as,
+			proven,
+		},
 	};
 }
 

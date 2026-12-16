@@ -20,6 +20,10 @@ agents daemon runs at each Return.
 - **`need.ts`**: what the cell is sent: his words whole as a carried
   line (`lib/mesh/line-need.ts`) under one fixed sentence, with what
   the launcher attached told apart from what he typed.
+- **`minted.ts`**: the id minted for the hypha of a cell a line
+  starts, so the line can name the cell's address at his Return, and
+  whether the record shows the last such cell came up answering to
+  it, which alone lets the line say the address ahead.
 - **`record.ts`**: the void's own record as the program writes it:
   the day file a line is written down in first, and the events
   appended to `answers.jsonl`, each saying how long he had waited.

@@ -36,6 +36,8 @@ const TIDES: Claimed = {
 	tried: [],
 };
 const NOBODY: Claimed = { tried: ["the words alone"] };
+/** The id the door mints for a cell it has the shell start. */
+const MINTED = "QEST-20261216-0SPREY";
 
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "void-door-"));
@@ -52,6 +54,7 @@ function door(over: Partial<Door> = {}): Door {
 		dir,
 		machine: "kestrel",
 		now: () => clock,
+		mint: () => MINTED,
 		claim: async () => NOBODY,
 		title: async (address) =>
 			address === "0SPREY" ? "Oars counted" : undefined,
@@ -176,6 +179,8 @@ describe("a line nothing claims", () => {
 			line: KEY,
 			tried: ["the words alone"],
 			near: [],
+			as: MINTED,
+			proven: false,
 		});
 		expect(dayFile()).toBe("- 14:05 weather has no drawer → ?\n");
 	});
@@ -190,6 +195,7 @@ describe("a line nothing claims", () => {
 				event: "unheld",
 				tried: ["the words alone"],
 				near: [],
+				as: MINTED,
 				at: "14:05",
 				words: "weather has no drawer",
 				since: AT,
@@ -197,6 +203,38 @@ describe("a line nothing claims", () => {
 				by: "line",
 			},
 		]);
+	});
+
+	it("says the address ahead only once a cell begun so came up at it", async () => {
+		await say("weather has no drawer");
+		const cell = { address: "0SPREY", machine: "osprey" };
+		await asked({ does: "started", line: KEY, at: AT, cell }, door());
+		clock = AT + 120_000;
+
+		const next = went(
+			await asked(
+				{ does: "say", text: "and the tide?", at: clock, hears: VOID },
+				door({ mint: () => "QEST-20261216-T3RN02" }),
+			),
+		);
+
+		expect(next).toMatchObject({ as: "QEST-20261216-T3RN02", proven: true });
+	});
+
+	it("says none ahead after a cell came up at another address", async () => {
+		await say("weather has no drawer");
+		const cell = { address: "K3STRL", machine: "osprey" };
+		await asked({ does: "started", line: KEY, at: AT, cell }, door());
+		clock = AT + 120_000;
+
+		const next = went(
+			await asked(
+				{ does: "say", text: "and the tide?", at: clock, hears: VOID },
+				door(),
+			),
+		);
+
+		expect(next).toMatchObject({ proven: false });
 	});
 
 	it("says the cells found near it by a guess, and sends them nothing", async () => {

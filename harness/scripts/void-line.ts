@@ -42,6 +42,7 @@ import {
 	asked,
 	type Door,
 } from "../lib/internal/void-line/door.ts";
+import { mintedAt } from "../lib/internal/void-line/minted.ts";
 import { homeOf } from "../lib/mesh/group.ts";
 import { senderIdentity, shortId } from "../lib/mesh/message.ts";
 import { homeNodeSocket, listAt } from "../lib/mesh/node.ts";
@@ -151,6 +152,7 @@ export function doorAt(
 		dir: places.record,
 		machine: thisMachine(env),
 		now: () => Date.now(),
+		mint: () => mintedAt(Date.now()),
 		claim: async (line) => {
 			const live = await once();
 			return claimOf(line, {

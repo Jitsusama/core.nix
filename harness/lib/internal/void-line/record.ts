@@ -188,10 +188,11 @@ export function keep(dir: string, event: EventOf): void {
 }
 
 /**
- * Every event kept of the line under `key`, in the order written. A
- * line of the file that is no event, as one half written, is left out.
+ * Every event kept of the line under `key`, or of every line where
+ * none is named, in the order written. A line of the file that is no
+ * event, as one half written, is left out.
  */
-export function eventsOf(dir: string, key: string): Kept[] {
+export function eventsOf(dir: string, key?: string): Kept[] {
 	let text: string;
 	try {
 		text = readFileSync(join(dir, ANSWERS), "utf8");
@@ -205,7 +206,8 @@ export function eventsOf(dir: string, key: string): Kept[] {
 			const event: unknown = JSON.parse(row);
 			if (!isRecord(event)) return [];
 			const { line, event: kind } = event;
-			if (line !== key || typeof kind !== "string") return [];
+			if (typeof line !== "string" || typeof kind !== "string") return [];
+			if (key !== undefined && line !== key) return [];
 			return [{ ...event, line, event: kind }];
 		} catch {
 			// Half written, or not ours: no event of this line.
