@@ -78,7 +78,10 @@ describe("what the person said, on a machine that names a worker socket", () => 
 
 		expect(said).toMatchObject({ ok: false });
 		expect(said).not.toHaveProperty("elsewhere");
-		expect(whollyRead({ needs: read, looks: noLooks, said })).toBe(false);
+		expect(
+			whollyRead({ needs: read, looks: noLooks, said }),
+			"a failed read leaves it not wholly read",
+		).toBe(false);
 	});
 
 	it("reads what a worker machine's node does list, should one answer", async () => {
