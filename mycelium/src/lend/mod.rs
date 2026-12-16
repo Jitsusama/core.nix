@@ -20,6 +20,9 @@ pub mod forge;
 pub mod lender;
 pub mod serve;
 
+#[cfg(test)]
+mod tests;
+
 use serde::{Deserialize, Serialize};
 
 /// How many [`Lent`]s wait between a lend and its reader at most, at each
