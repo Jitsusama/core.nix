@@ -1794,7 +1794,16 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
     opens afresh there too; a second of either would draw what the first kept. Each says its
     first frame's drawing apart as a kept opening does, since its frame is told it as it's
     swapped, and says which reason refused its card: kept with nothing sharing.
+
+    The case before it leaves a shell just started (shells_ended), so this one first waits
+    until that shell has heard niri's casts and kept home, its places with it. Its chord was
+    said into whatever the shell had come to by then: looped with nothing between the two
+    cases it found On not yet kept sixteen times of sixteen, and the check passed only while
+    the shell took two seconds to reach the stand-in again; twice it found On kept and the
+    screen read unshared (16 December 2026, at e18e1efb71e3 and c9788f5b1cf2).
     """
+    shell.unshared()
+    shell.launcher_until(lambda shown: shown.get("kept"))
     with casts_stood_in(shell, said=False):
         since = shell.mark()
         into_on = opened_by(shell, "collection", "on")
