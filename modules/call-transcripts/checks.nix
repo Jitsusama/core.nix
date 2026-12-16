@@ -77,16 +77,22 @@ onLinux {
       serviceOf = modules: (account (bareNixos modules)).systemd.user.services.call-transcripts.Service;
       service = serviceOf xps;
       given = modules: toString (serviceOf modules).ExecStart;
+      # The room root makes is sized by the model its unit names, so
+      # that one follows the model the account's service asks.
+      room =
+        modules: (bareNixos modules).config.systemd.services."summarizer-room@".serviceConfig.ExecStart;
       asks = model: "${pkgs.callPackage ../dictation/package.nix { }}/bin/call-transcripts ask ${model}";
       barred = model: pkgs.callPackage ./barred.nix { } (asks model);
       smaller = pkgs.callPackage ./barred-smaller.nix { } (asks smallerModel);
       has = words: lib.hasInfix (builtins.unsafeDiscardStringContext words);
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first."
       (
         has "${barred smallerModel} %h/" (given xps)
         && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
+        && has " room ${smallerModel} " (room xps)
+        && has " room ${larger} " (room (xps ++ [ both ]))
         && lib.elem "SUMMARIZER_CACHE=%C/call-transcripts/gemma" service.Environment
         && lib.elem "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller" service.Environment
       );

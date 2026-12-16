@@ -76,12 +76,14 @@ in
   options.jitsusama.call-transcripts.summarizerSmallerModel = lib.mkOption {
     type = lib.types.nullOr lib.types.path;
     default = null;
-    example = lib.literalExpression "pkgs.callPackage ./summarizer-smaller.nix { }";
     description = ''
       The folder of a smaller model for the calls summarizerModel's has
-      no memory for or fails, on a machine that names a larger one
-      there, or null for none. The machine makes no room for it: it
-      asks its own account's groups (barred-smaller.nix).
+      no memory for or fails, or null for none. Only for a machine
+      that names a larger model as summarizerModel (summarizer.nix's,
+      say), beside which summarizer-smaller.nix's is the one to name
+      here: a machine that names summarizerModel and none here has no
+      smaller to turn to. The machine makes no room for it: it asks
+      its own account's groups (barred-smaller.nix).
     '';
   };
 
