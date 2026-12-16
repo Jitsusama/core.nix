@@ -1691,6 +1691,29 @@ mod tests {
         );
     }
 
+    /// A daemon that starts on an answer lost has the loss to write
+    /// back though nothing else of the file is new: left unwritten,
+    /// every later start would say the same loss again.
+    #[test]
+    fn a_start_on_a_lost_answer_writes_the_loss_back_with_nothing_else_new() {
+        let mut kept = answered_unheard("aa");
+        let folder = std::env::temp_dir().join(format!("wants-back-{}", std::process::id()));
+        let path = folder.join(FILE);
+        kept.unwritten = true;
+        kept.write(&path)
+            .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
+        let (mut read, first) = Kept::read(&path);
+        read.write(&path)
+            .unwrap_or_else(|why| panic!("the loss wasn't written back: {why}"));
+        let (_, second) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (first.len(), second.len()),
+            (1, 0),
+            "a loss read at a start wasn't written back by that start: {first:?} {second:?}"
+        );
+    }
+
     /// As many asks as are kept at most, of S0 on, each a millisecond
     /// after the last.
     fn the_most() -> Vec<Value> {
