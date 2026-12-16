@@ -744,6 +744,7 @@ gather {
     ./modules/pi/fence-display/checks.nix
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
+    ./modules/pi/harness-whole/checks.nix
     ./modules/pi/recall-reader/checks.nix
     ./modules/pi-keys/checks.nix
     ./modules/pi-packages/checks.nix

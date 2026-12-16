@@ -22,7 +22,8 @@ const LEFT_ALONE: [&str; 2] = [
 /// [`LEFT`].
 const LEFT_SPREAD: [&str; 4] = [
     "machines apart: every node runs on the one machine, each link a pipe between two \
-     processes there, so no network's delay, loss or cost is in any figure",
+     processes there, so no network's delay or loss is in any figure, and of its cost \
+     only the bytes each node says it sent",
     "cells beside the person: every cell is on a worker, none on the person's machine",
     "a worker's hold of its sessions: each cell is a connection of this one process, \
      with no account, fence or process of its own",

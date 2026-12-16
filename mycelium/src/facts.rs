@@ -12,7 +12,6 @@ use crate::busy;
 use crate::declared::{self, Declared};
 use crate::disk::{self, Band};
 use crate::own_health::{self, Health};
-use crate::place;
 use crate::reach;
 use crate::room::{self, Room};
 use crate::update;
@@ -32,6 +31,7 @@ pub(crate) mod misread;
 mod own_node;
 mod reached;
 mod runs_beside;
+mod sources;
 mod stopped;
 mod stops_and_starts;
 mod talked;
@@ -45,6 +45,7 @@ pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
 pub use own_node::{Bar, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
+pub use sources::Sources;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
@@ -676,75 +677,7 @@ pub(crate) const SYSTEM: &str = std::env::consts::OS;
 #[cfg(test)]
 pub(crate) const SYSTEM: &str = "linux";
 
-/// Where a machine's facts are read from, beyond the machine itself.
-#[derive(Debug, Clone)]
-pub struct Sources {
-    /// Its account's home, whose disk is the one measured.
-    pub home: PathBuf,
-    /// Its queue's record, if it keeps one anywhere.
-    pub queue: Option<PathBuf>,
-    /// A queue's record its node is told of, which another account than
-    /// the node's keeps, as the worker on a worker machine does.
-    pub told_queue: Option<PathBuf>,
-    /// Where a queue's record another account keeps is looked for by a node
-    /// told of none, as a worker machine's door keeps one in the data home
-    /// its node and its worker share; none where nothing is looked for.
-    pub found_queue: Option<PathBuf>,
-    /// Its disk guard's status, if it keeps one anywhere.
-    pub disk_guard: Option<PathBuf>,
-    /// What its configuration declares, or none where nothing it declares
-    /// is to be trusted, so its facts say only what is measured.
-    pub declared: Option<PathBuf>,
-    /// Its node's record of which probed networks answered.
-    pub reached: PathBuf,
-    /// Its updater's last update's ending.
-    pub updated: PathBuf,
-    /// Its node's last take's ending.
-    pub taken: PathBuf,
-    /// Its kernel's folder of what it says, `/proc` or a stand-in, whose
-    /// processor pressure over the last minute its room carries.
-    pub procs: PathBuf,
-    /// Its kernel's root of control groups, `/sys/fs/cgroup` or a
-    /// stand-in, below which a ceiling names the groups its disk pressure
-    /// is read from.
-    pub cgroups: PathBuf,
-    /// Its system's files of what it was built from.
-    pub system: SystemFiles,
-    /// Whether how busy its processors are is counted from what its system
-    /// says. Unlike its other facts the count moves with the work beside
-    /// it, so a machine measured to stand in for another leaves it unsaid.
-    /// A caller measuring the machine it runs on keeps it as
-    /// [`Sources::here`] sets it: false drops the count from what the
-    /// machine says, and nothing says it was dropped.
-    pub busy: bool,
-}
-
 impl Sources {
-    /// Where this machine's account keeps each. A machine measured in
-    /// this crate's own tests looks for no record in its data home: one
-    /// a door keeps on the machine building the tests would say that
-    /// machine's runs for every node such a test starts, so such a test
-    /// looks only where it has its thread look ([`find_at`]). A test
-    /// outside the crate gives what it starts a data home of its own.
-    #[must_use]
-    pub fn here() -> Self {
-        Self {
-            home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
-            queue: place::queue(),
-            told_queue: None,
-            found_queue: found_here(),
-            disk_guard: place::disk_guard(),
-            declared: Some(place::declared()),
-            reached: place::reached(),
-            updated: place::updated(),
-            taken: crate::take::kept_in(&place::state()),
-            procs: "/proc".into(),
-            cgroups: "/sys/fs/cgroup".into(),
-            system: SystemFiles::here(),
-            busy: true,
-        }
-    }
-
     /// Why the queue's record this node is told of can't be read as of
     /// `now`, where one is told and can't be ([`room::told`]), one that
     /// isn't there among them: nothing
@@ -758,75 +691,6 @@ impl Sources {
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
         let told = self.kept_by_another()?;
         room::told(told, now.as_second()).err()
-    }
-
-    /// The queue's record another account keeps that says this machine's
-    /// room, of the two it may have: the one its node is told of, there
-    /// or not, and told of none the one found where it looks for one
-    /// ([`Sources::found_queue`]), once anything of that name is there.
-    /// A link, a folder or a record gone stale is something there, so
-    /// one found that says nothing still speaks ahead of its own
-    /// login's: a door that stopped never reads as an idle room. So is
-    /// one that can't be looked for, as behind a fault of its folder's.
-    /// Nothing is there where the name isn't, or sits below a plain
-    /// file.
-    fn kept_by_another(&self) -> Option<&Path> {
-        self.told_queue.as_deref().or_else(|| self.found())
-    }
-
-    /// The queue's record found where this looks for one
-    /// ([`Sources::found_queue`]) that speaks for this machine's room:
-    /// none where its node is told of one, which wins, or where nothing
-    /// of that name is there.
-    #[must_use]
-    pub fn found(&self) -> Option<&Path> {
-        if self.told_queue.is_some() {
-            return None;
-        }
-        let found = self.found_queue.as_deref()?;
-        let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
-            matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            )
-        });
-        (!absent).then_some(found)
-    }
-
-    /// Nothing beyond the machine itself: no queue, guard, declaration,
-    /// reached networks or update, and no disk. A machine measured
-    /// from them still says its own processors, memory and power, but
-    /// not how busy those processors are or how much of a disk is free,
-    /// since a test's machine judged by either would turn on whatever
-    /// else its builder runs: two measured a moment apart from the
-    /// root's disk differed by the bytes written between them.
-    #[cfg(test)]
-    pub(crate) fn nowhere() -> Self {
-        Self {
-            home: "/nowhere".into(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
-            declared: None,
-            reached: "/nowhere".into(),
-            updated: "/nowhere".into(),
-            taken: "/nowhere".into(),
-            procs: "/nowhere/proc".into(),
-            cgroups: "/nowhere/cgroup".into(),
-            system: SystemFiles::nowhere(),
-            busy: false,
-        }
-    }
-
-    /// What `declared` declares, and otherwise nothing beyond the machine
-    /// itself, as [`Sources::nowhere`] says.
-    #[cfg(test)]
-    pub(crate) fn declaring(declared: PathBuf) -> Self {
-        Self {
-            declared: Some(declared),
-            ..Self::nowhere()
-        }
     }
 }
 
@@ -1261,7 +1125,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .disk_guard
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
-        work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
+        work_disk: WorkDisk::read(sources),
         stops_and_starts: None,
         accelerators: read.accelerators,
         power,
@@ -2112,10 +1976,10 @@ thread_local! {
 }
 
 /// Where [`Sources::here`] looks for a record found: in the data home
-/// ([`place::found_queue`]).
+/// ([`crate::place::found_queue`]).
 #[cfg(not(test))]
 fn found_here() -> Option<PathBuf> {
-    place::found_queue()
+    crate::place::found_queue()
 }
 
 /// Where [`Sources::here`] looks for a record found in the crate's own
@@ -3281,6 +3145,7 @@ mod tests {
                 cgroups: home.path().join("cgroup"),
                 system: SystemFiles::nowhere(),
                 busy: true,
+                reads_within: std::time::Duration::from_secs(30),
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -4412,6 +4277,7 @@ mod tests {
                 cgroups: home.path().join("cgroup"),
                 system: SystemFiles::nowhere(),
                 busy: false,
+                reads_within: std::time::Duration::from_secs(30),
             },
         );
         assert_eq!(
@@ -4449,6 +4315,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -4900,6 +4767,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -4967,6 +4835,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

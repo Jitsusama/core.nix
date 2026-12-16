@@ -219,7 +219,12 @@ in
   ]
   # What update-to-main must be told for an ask of this to move anything:
   # left out, each green would be built for half an hour and its ask
-  # refused, at every look.
+  # refused, at every look. A machine that doesn't import it at all has
+  # no update-to-main to ask, so it is refused too.
+  ++ lib.optional (!(options.jitsusama ? update-to-main)) {
+    assertion = false;
+    message = "jitsusama.mycelium-keeps-up asks update-to-main for the node: import darwinModules.update-to-main beside it.";
+  }
   ++ lib.optionals (options.jitsusama ? update-to-main) [
     {
       assertion = asks.follows ? ${cfg.input} && asks.follows.${cfg.input}.asked;
