@@ -375,13 +375,21 @@ QtObject {
     // As what stands changes while a letter's place is the one held: the
     // letter opened having left, the next opens by itself, and with none
     // left For You does, the foot saying so, never the launcher shut on
-    // nothing (Y2YBTS, 2026-12-15).
+    // nothing (Y2YBTS, 2026-12-15). What opens so opened under him by no
+    // key of his, at a moment its source chose, so the launcher is told
+    // and holds the Return pressed next, once, saying why: a Return meant
+    // for the letter that left never goes into the next one's session or
+    // joins its call (E6N55C, 2026-12-16, from Joel's "it is quite
+    // dangerous", 2026-11-04, as Launcher.qml's unchosen quotes it whole).
+    // It holds after his own answer too, since when its session takes it
+    // is no moment he chose.
     function followed() {
         const steps = now.launcher?.held ?? [];
         if (!up || on === "" || standing.includes(on)
                 || steps[steps.length - 1]?.row?.key !== place.key)
             return;
         open();
+        now.launcher.unchosen();
         if (on === "")
             now.launcher.say([[said.none ?? "", ""]], true);
     }

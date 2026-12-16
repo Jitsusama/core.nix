@@ -386,6 +386,13 @@ ShellRoot {
             ledOn = ledOn.concat([[name, normal === true]]);
             landsOn = wanted;
         }
+        // How often it was told a place was opened by no key of his
+        // (Launcher.qml's unchosen), which holds the Return pressed next.
+        property int unchosenTold: 0
+
+        function unchosen() {
+            unchosenTold += 1;
+        }
         // Whether a talk line is up, whether an act walked from outside runs
         // once its walk has answered, and who heard that an act did nothing,
         // by the rule Launcher.qml's hearsNothing reads too (Reached.heard,
@@ -7480,17 +7487,20 @@ ShellRoot {
             [place.name, theLauncher.ledOn.length, theLauncher.said],
             ["Session H", 3, [["nothing waits before this", ""]]]);
         pile.followed();
-        same("what stands changing leaves a letter that still stands where it is",
-            [place.name, theLauncher.ledOn.length], ["Session H", 3]);
+        same("what stands changing leaves a letter that still stands where it is, and "
+            + "holds no Return",
+            [place.name, theLauncher.ledOn.length, theLauncher.unchosenTold],
+            ["Session H", 3, 0]);
         // Its ask answered, the letter leaves what stands and is counted no more, and the
         // next opens by itself; a newcomer joins at the pile's end.
         Sessions.wanting = [Sessions.wanting[0], wants("WANTI", "Session I",
             "2026-11-12T06:00:00Z", "Now?")];
         pile.followed();
         same("a letter done with is counted no more and the next opens, a newcomer at the "
-            + "pile's end though older",
-            [place.name, place.standing(), theLauncher.ledOn.length],
-            ["Receipts Filed by Trip", "1 of 5 \u00b7 Super+N next", 4]);
+            + "pile's end though older; it opened by no key of his, so the launcher is told "
+            + "to hold the Return pressed next",
+            [place.name, place.standing(), theLauncher.ledOn.length, theLauncher.unchosenTold],
+            ["Receipts Filed by Trip", "1 of 5 \u00b7 Super+N next", 4, 1]);
         place.beside(1);
         const signIn = place.verbs();
         same("a thing to do with nowhere to go says what it is, held still, over its acts",
@@ -7576,21 +7586,26 @@ ShellRoot {
         Facts.all = [];
         now.lookTexts = {};
         theLauncher.said = [];
-        const before = theLauncher.ledOn.length;
+        // His own Super+N, ]b and [b since told the launcher nothing: he chose those.
+        const before = [theLauncher.ledOn.length, theLauncher.unchosenTold];
         pile.followed();
-        const elsewhere = theLauncher.ledOn.length - before;
+        const elsewhere = [theLauncher.ledOn.length - before[0],
+            theLauncher.unchosenTold - before[1]];
         theLauncher.held = [{ row: place }];
         pile.followed();
         theLauncher.held = [{ row: now.waiting }];
-        same("a letter leaving while he's elsewhere opens nothing; the last one done with, "
-            + "For You opens and the foot says nothing more needs him, where Super+N closes",
+        same("a letter leaving while he's elsewhere opens nothing and holds no Return; the "
+            + "last one done with, For You opens and the foot says nothing more needs him, "
+            + "where Super+N closes, and that opening holds the Return pressed next as the "
+            + "one before did, his own steps between holding none",
             [elsewhere, theLauncher.ledOn.slice(-1), theLauncher.said, pile.goesOn(),
-                pile.shown()],
-            [0, [["forYou", true]], [["nothing more needs you", ""]], false, true]);
+                pile.shown(), before[1], theLauncher.unchosenTold],
+            [[0, 0], [["forYou", true]], [["nothing more needs you", ""]], false, true, 1, 2]);
         [theLauncher.open, theLauncher.held, Facts.all, WaitingOnYou.now,
             Sessions.wanting] = stood;
         theLauncher.said = [];
         theLauncher.ledOn = [];
+        theLauncher.unchosenTold = 0;
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];

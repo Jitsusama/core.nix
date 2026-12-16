@@ -13376,6 +13376,20 @@ Scope {
         if (asked)
             askDone();
     }
+    // Says the place just opened was opened by no key of his, as the next
+    // letter is once the one he stood on leaves (LetterPile's followed).
+    // A landing put from outside is taken as one he chose (into), so a
+    // Return meant for what left would act on what took its place (Joel,
+    // 2026-11-04, of a list that changed under his Return: "it is quite
+    // dangerous how in insert mode i can type in a name of a wifi network
+    // and then hitting enter disconnects from it"). So the Return pressed
+    // next is held once, the foot saying why, as after a step that left
+    // by itself (Held.landedAfter, Held.returnUnder); any other key first
+    // lets it act.
+    function unchosen() {
+        guessed = Held.landedAfter(Held.unguessed(), null, "",
+            { keys: prompt.keysTaken, open, depth: held.length, byKey: false });
+    }
     function landingOn(wanted, normal) {
         if (normal === true)
             prompt.toNormal();

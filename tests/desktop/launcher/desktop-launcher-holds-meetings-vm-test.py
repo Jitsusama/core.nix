@@ -1162,6 +1162,13 @@ def answer_reached(desktop: Desktop, says: Json) -> None:
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
 
 
+def return_held_once(desktop: Desktop, name: str) -> None:
+    """Press Return on a letter that opened by no key of his: it's held, and the letter stays."""
+    desktop.machine.send_key("ret")
+    shown = desktop.launcher_until(lambda shown: shown["returned"].get("act") == "waited")
+    assert shown["held"][-1:] == [name], shown
+
+
 def past_the_last(desktop: Desktop) -> None:
     """Press Super+N past the last letter: For You opens, and pressed again there it closes."""
     machine = desktop.machine
@@ -1216,10 +1223,10 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     A session's ask leads, the cursor on what it is, where Return goes to its session and sends
     no answer; ]b and [b step, to the meeting begun and back, and leave a letter lying; an
     answer he moves to goes by one Return, and as its session stops asking, that letter is
-    counted no more and the meeting's opens in its place; Super+N on a letter opens the one
-    after, the battery about to go, which the machine's own being last is; and past the last
-    it opens For You, where it closes. The chord is the real one and the machine says nothing
-    of what it opens, so this is the default Joel lives with.
+    counted no more and the meeting's opens in its place, its first Return held; Super+N on a
+    letter opens the one after, the battery about to go, which the machine's own being last
+    is; and past the last it opens For You, where it closes. The chord is the real one and the
+    machine says nothing of what it opens, so this is the default Joel lives with.
     """
     first = "1 of 3 \u00b7 Super+N next"
     machine = desktop.machine
@@ -1281,6 +1288,8 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     assert sent.count('"from":"joel"') == 1, sent
     desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     letter_opened(desktop, "Design Review", "1 of 2 \u00b7 Super+N next", "letter-meeting-next")
+    # It opened under him by no key of his, so a Return meant for the ask joins no call.
+    return_held_once(desktop, "Design Review")
     # Super+N on a letter opens the one after: the battery's, the last, with nothing to
     # press, since a machine off its charger saves power already
     # (modules/power-profiles-daemon), so it says what to do instead.
