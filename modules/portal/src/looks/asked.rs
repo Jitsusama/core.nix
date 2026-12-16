@@ -23,6 +23,16 @@
 //! web or lies here (looks.rs, `pointed`). One it takes none of
 //! is still a question here, or it would be listed nowhere.
 //!
+//! A session whose harness draws nothing has no panel of its own
+//! to show what it asks in, and says that panel whole in its want
+//! (`panel`): a title, where it has one, and its body a line each,
+//! unwrapped, with how many lines it left out (`cut`). Those lines
+//! are what is told of the question then, in the place of its
+//! wording, an empty one kept as the break it is and how many
+//! were left out said last, so nothing is picked over a body he
+//! takes for whole. More lines than are read here are cut the
+//! same way and counted with the session's own.
+//!
 //! It is no look and is listed among none: nothing here opens it,
 //! and what it points at is its own cell, which the first row of
 //! its list goes to.
@@ -44,6 +54,10 @@ const MOST: usize = 16;
 /// The most letters of a question's whole wording, as the harness
 /// holds it: a want that says more is none the harness raised.
 const ASKED_MOST: usize = 4_000;
+
+/// The most lines of a panel's body that are told: one that says
+/// more is cut there, and says by how many.
+const BODY_MOST: usize = 2_000;
 
 /// What marks the answer its session recommends, over what follows
 /// it.
@@ -87,6 +101,28 @@ fn choices(ask: &Value) -> Option<Vec<Choice>> {
     read.filter(|_| fits)
 }
 
+/// What a panel's session left out of its body (`cut`), as a count
+/// of lines: none where it says none, or no number of them.
+fn left_out(panel: &Value) -> usize {
+    let cut = panel["cut"].as_u64().unwrap_or(0);
+    usize::try_from(cut).unwrap_or(usize::MAX)
+}
+
+/// The body of the panel a session says whole, a line each as it
+/// was written, less what a terminal would act on and what trails
+/// a line, with how many of its lines aren't here: those past the
+/// most read and those its session cut. None where it says no body
+/// of lines.
+fn body(panel: &Value) -> Option<(Vec<String>, usize)> {
+    let said = panel["body"].as_array()?;
+    let line = |said: &Value| Some(one_line(said.as_str()?).trim_end().to_owned());
+    let lines: Option<Vec<String>> = said.iter().map(line).collect();
+    let mut lines = lines?;
+    let unread = lines.len().saturating_sub(BODY_MOST);
+    lines.truncate(BODY_MOST);
+    Some((lines, unread.saturating_add(left_out(panel))))
+}
+
 /// The question the session `session` asks him, where it is one
 /// answered from here: a want of the kind a session's own question
 /// is, carrying answers to pick from, that the list of looks takes
@@ -101,11 +137,29 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
     }
     let choices = choices(ask)?;
     let names = answer::wanted(wants)?;
-    let title = one_line(wants["said"].as_str()?).trim().to_owned();
+    let panel = &wants["panel"];
+    let titled = panel["title"]
+        .as_str()
+        .map(|title| one_line(title).trim().to_owned());
+    let said = one_line(wants["said"].as_str()?).trim().to_owned();
+    let title = titled.filter(|title| !title.is_empty()).unwrap_or(said);
     let asked = wants["asked"].as_str().unwrap_or("");
     let whole = asked.chars().count() <= ASKED_MOST;
     let lines = asked.lines().filter(|_| whole);
-    let told = lines.map(|said| one_line(said).trim().to_owned());
+    let worded = lines.map(|said| one_line(said).trim().to_owned());
+    let worded = worded.filter(|said| !said.is_empty() && *said != title);
+    let (told, left) = body(panel).unwrap_or_else(|| (worded.collect(), 0));
+    let mut offers = Offers {
+        choices,
+        words: ask["allowOther"] == Value::Bool(true),
+        act: Some(GOES.to_owned()),
+        told,
+        names: Some(names),
+        left,
+    };
+    // Said last under what it tells, so no answer is picked over a
+    // body he takes for whole.
+    offers.told.extend(offers.cut());
     let at = cells::instant(wants["since"].as_str().unwrap_or(""));
     let waited = at.as_deref().and_then(|at| cells::waited(at, now));
     (!title.is_empty()).then(|| Look {
@@ -118,15 +172,7 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
         text: None,
         cut: false,
         asks: true,
-        offers: Box::new(Offers {
-            choices,
-            words: ask["allowOther"] == Value::Bool(true),
-            act: Some(GOES.to_owned()),
-            told: told
-                .filter(|said| !said.is_empty() && *said != title)
-                .collect(),
-            names: Some(names),
-        }),
+        offers: Box::new(offers),
         answer: None,
         ago: waited.unwrap_or_default(),
         at,
@@ -221,6 +267,70 @@ mod tests {
         let goes = look.offers.act.as_deref();
         assert_eq!(goes, Some("go to its cell"), "what its first row does");
         assert_eq!(look.answer, None, "having seen it answers nothing");
+    }
+
+    #[test]
+    fn a_panel_its_session_says_whole_is_told_line_by_line_under_its_title() {
+        let ask = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let mut session = asking(&ask);
+        let coloured = "\u{1b}[31mred";
+        let body = [
+            "The tree is clean.",
+            "",
+            "It takes ten minutes.  ",
+            coloured,
+        ];
+        session["wants"]["panel"] = json!({"title": " Run the build? ", "body": body});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run the build?", "the panel's own title");
+        // Each line as it was written, an empty one kept as the
+        // break it is; nothing a terminal would act on is kept.
+        let told = ["The tree is clean.", "", "It takes ten minutes.", "[31mred"];
+        assert_eq!(look.offers.told, told, "its body, a line each");
+        // One cut short says by how much, after what it kept.
+        session["wants"]["panel"]["cut"] = json!(3);
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        let last = look.offers.told.last().map(String::as_str);
+        assert_eq!(last, Some("3 more lines were cut from this"), "how much");
+        assert_eq!(look.offers.told.len(), 5, "what it kept, and that");
+        // A panel that names no title is titled by what it asks, and
+        // one that says no body of lines is the question as worded.
+        session["wants"]["panel"] = json!({"body": ["The tree is clean."]});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run it now?", "what it asks, no title said");
+        assert_eq!(look.offers.told, ["The tree is clean."], "its one line");
+        for unsaid in [json!({}), json!({"body": "The tree"}), json!({"body": [7]})] {
+            session["wants"]["panel"] = unsaid;
+            let look = of(&session, NOW, cell()).expect("it asks a question");
+            let worded = ["The build is green.", "It takes ten minutes."];
+            assert_eq!(look.offers.told, worded, "the question as worded");
+        }
+    }
+
+    #[test]
+    fn a_panel_cut_by_one_line_says_one_and_a_blank_title_is_what_it_asks() {
+        let mut session = asking(&json!({"choices": [{"value": "yes"}]}));
+        let body = ["The tree is clean."];
+        session["wants"]["panel"] = json!({"title": " \n ", "body": body, "cut": 1});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run it now?", "what it asks, its title blank");
+        let told = ["The tree is clean.", "1 more line was cut from this"];
+        assert_eq!(look.offers.told, told, "one line, said as one");
+    }
+
+    #[test]
+    fn a_panel_s_body_past_what_is_read_is_cut_and_says_so() {
+        let ask = json!({"choices": [{"value": "yes"}]});
+        let mut session = asking(&ask);
+        let lines: Vec<String> = (0..2_040).map(|nth| format!("line {nth}")).collect();
+        session["wants"]["panel"] = json!({"body": lines, "cut": 2});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        let told = &look.offers.told;
+        assert_eq!(told.len(), 2_001, "the most lines, and how many more");
+        assert_eq!(told[1_999], "line 1999", "the last kept");
+        let last = told.last().map(String::as_str);
+        let more = Some("42 more lines were cut from this");
+        assert_eq!(last, more, "both cuts in one");
     }
 
     #[test]
@@ -384,5 +494,39 @@ mod tests {
             read,
             "a field it reads isn't asked for"
         );
+    }
+
+    #[test]
+    fn a_panel_is_read_whole_from_the_fields_the_node_is_asked_for() {
+        let mut whole = asking(&json!({"choices": [{"value": "yes"}]}));
+        let body = ["The tree is clean."];
+        whole["wants"]["panel"] = json!({"title": "Run the build?", "body": body, "cut": 1});
+        let cut = cut_to(&whole, &crate::node::LINES);
+        let read = of(&cut, NOW, cell()).expect("it asks a question");
+        assert_eq!(read.title, "Run the build?", "its title isn't asked for");
+        assert_eq!(
+            read.offers.told.len(),
+            2,
+            "its body and cut aren't asked for"
+        );
+    }
+
+    #[test]
+    fn a_panel_s_look_says_how_many_lines_aren_t_here() {
+        let mut session = asking(&json!({"choices": [{"value": "yes"}]}));
+        session["wants"]["panel"] = json!({"body": ["The tree is clean."]});
+        let left = |session: &Value| {
+            let look = of(session, NOW, cell()).expect("it asks a question");
+            look.offers.left
+        };
+        assert_eq!(left(&session), 0, "told whole");
+        session["wants"]["panel"]["cut"] = json!(3);
+        assert_eq!(left(&session), 3, "what its session left out");
+        let lines: Vec<String> = (0..2_040).map(|nth| format!("line {nth}")).collect();
+        session["wants"]["panel"] = json!({"body": lines, "cut": 2});
+        assert_eq!(left(&session), 42, "with what is past the most read");
+        // A question that says no panel left nothing out.
+        session["wants"]["panel"] = json!(null);
+        assert_eq!(left(&session), 0, "no panel said");
     }
 }

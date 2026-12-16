@@ -48,10 +48,12 @@ use crate::record::Intent;
 use crate::wire::Draft;
 
 mod asked_given;
+mod begun_listed;
 mod carry_named;
 mod emptied;
 mod ended_here;
 mod gifts_moved;
+mod given_kept;
 mod kept_word;
 mod made_here;
 mod passed_by;
@@ -61,6 +63,7 @@ mod spent;
 mod taken_up;
 
 pub use asked_given::AskedGiven;
+pub use begun_listed::BegunListed;
 use carry_named::names_read;
 use gifts_moved::Looks;
 use quest_looked::shares_said;
@@ -329,7 +332,7 @@ impl Places {
     /// so what only a person's gift is sent stays home from each.
     #[must_use]
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         let theirs =
             |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
@@ -1280,18 +1283,12 @@ impl Places {
     /// in the order of their names: those whose marks can be read,
     /// under names a machine may have.
     fn writers_of(&self, id: &str, but: &str) -> Vec<String> {
-        let Ok(workers) = fs::read_dir(self.state.join("given")) else {
-            return Vec::new();
-        };
-        let names = workers.filter_map(|worker| worker.ok()?.file_name().into_string().ok());
         let holds = |name: &String| {
             name != but
                 && may_be_machine(name)
                 && (self.given_to_write(name, id) || self.given_a_session(name, id))
         };
-        let mut writers: Vec<String> = names.filter(holds).collect();
-        writers.sort();
-        writers
+        self.given_machines().into_iter().filter(holds).collect()
     }
 
     /// Whether a gift that stands, to any worker, of a quest shared
@@ -1383,7 +1380,7 @@ impl Places {
     /// ([`Self::given_a_session`]), which writes its record all the same.
     #[must_use]
     pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
-        is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
+        is_quest(id) && self.mark_of(worker, id).is_ok_and(|mark| mark == WRITES)
     }
 
     /// Gives quest `id` to worker `worker` to write, whole, as
@@ -1599,7 +1596,7 @@ impl Places {
     /// outside the gifts' folder.
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
@@ -1640,7 +1637,7 @@ impl Places {
     /// by sharing the quest with it again ([`Self::offer_to`]).
     #[must_use]
     pub fn given_a_session_for_a_carry(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ASKED)
     }
 
@@ -1835,7 +1832,7 @@ impl Places {
     /// the gifts' folder.
     #[must_use]
     pub fn given_attachments(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ATTACHED)
     }
 
@@ -1943,71 +1940,6 @@ impl Places {
             && self.state.join("begun").join(worker).join(id).exists()
     }
 
-    /// Whether any worker began quest `id` ([`Self::began`]). A mark
-    /// that can't be looked at reads as none here, as it always has:
-    /// [`Self::begun_read`] says so instead.
-    #[must_use]
-    pub fn begun(&self, id: &str) -> bool {
-        self.begun_read(id).unwrap_or(false)
-    }
-
-    /// Whether any worker began quest `id`, for a reader that must
-    /// not take a mark it couldn't look at as no mark: one found is
-    /// the answer whatever else failed, and a name that isn't there,
-    /// or that hangs from what is no folder, is no mark.
-    ///
-    /// # Errors
-    ///
-    /// When no mark was found and the workers' marks couldn't be
-    /// listed, or one of them couldn't be looked at: the first such
-    /// fault, saying what couldn't be looked at as it lies under this
-    /// machine's state. That is the marks' folder or one worker's
-    /// where the fault is its own, so it reads the same whichever
-    /// quest was asked of, and a mark's own path only where its
-    /// worker's folder can be looked into.
-    pub fn begun_read(&self, id: &str) -> io::Result<bool> {
-        let at = |path: &Path, error: &io::Error| {
-            let path = path.strip_prefix(&self.state).unwrap_or(path);
-            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
-        };
-        let absent = |error: &io::Error| {
-            matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            )
-        };
-        if !is_quest(id) {
-            return Ok(false);
-        }
-        let begun = self.state.join("begun");
-        let workers = match fs::read_dir(&begun) {
-            Ok(workers) => workers,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(at(&begun, &error)),
-        };
-        let mut unread = None;
-        for worker in workers {
-            let folder = match worker {
-                Ok(worker) => worker.path(),
-                Err(error) => {
-                    unread = unread.or_else(|| Some(at(&begun, &error)));
-                    continue;
-                }
-            };
-            let mark = folder.join(id);
-            match fs::metadata(&mark) {
-                Ok(_) => return Ok(true),
-                Err(error) if absent(&error) => {}
-                Err(error) => {
-                    let looked_into = fs::metadata(folder.join(".")).is_ok();
-                    let unlooked = if looked_into { &mark } else { &folder };
-                    unread = unread.or_else(|| Some(at(unlooked, &error)));
-                }
-            }
-        }
-        unread.map_or(Ok(false), Err)
-    }
-
     /// Whether quest `id` is one this machine knows, so none `worker`
     /// begins by naming it: one shared here, one whose record is here,
     /// one it gave that worker by a person's act, or one that worker
@@ -2071,20 +2003,16 @@ impl Places {
     ///
     /// When the marks are there and can't be listed, each or all.
     pub fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
-        let marks = match fs::read_dir(self.given_to(worker)) {
-            Ok(marks) => marks,
+        let named = match self.marks_named(worker) {
+            Ok(named) => named,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
             Err(error) => return Err(error),
         };
-        let mut named = BTreeSet::new();
-        for mark in marks {
-            if let Ok(id) = mark?.file_name().into_string()
-                && is_quest(&id)
-            {
-                named.insert(id);
-            }
+        if let Some((kind, why)) = &named.unsaid {
+            return Err(io::Error::new(*kind, why.clone()));
         }
-        Ok(named)
+        let quests = named.said().filter(|id| is_quest(id));
+        Ok(quests.map(str::to_owned).collect())
     }
 
     /// The other machines given each of `quests`, `worker` aside, by
@@ -2097,11 +2025,8 @@ impl Places {
         quests: &BTreeSet<String>,
     ) -> BTreeMap<String, BTreeSet<String>> {
         let mut given = BTreeMap::new();
-        let workers = fs::read_dir(self.state.join("given")).into_iter().flatten();
-        let workers = workers
-            .flatten()
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| name != worker && sibling_name(name));
+        let workers = self.given_machines().into_iter();
+        let workers = workers.filter(|name| name != worker && sibling_name(name));
         for name in workers {
             for quest in quests.iter().filter(|quest| self.given(&name, quest)) {
                 let beside: &mut BTreeSet<String> = given.entry(quest.clone()).or_default();
@@ -2118,18 +2043,15 @@ impl Places {
     /// the share reads them, and a machine with none isn't named: a
     /// quest taken back leaves the machine's folder standing.
     fn given_each(&self, worker: &str) -> BTreeMap<String, BTreeSet<String>> {
-        let named = |folder: PathBuf| -> Vec<String> {
-            let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-            entries
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .collect()
-        };
-        let machines = named(self.state.join("given")).into_iter();
+        let machines = self.given_machines().into_iter();
         let machines = machines.filter(|name| name != worker && sibling_name(name));
         machines
             .map(|name| {
-                let quests = named(self.given_to(&name)).into_iter();
-                let quests: BTreeSet<String> = quests.filter(|id| is_quest(id)).collect();
+                let mut quests = BTreeSet::new();
+                if let Ok(named) = self.marks_named(&name) {
+                    let given = named.said().filter(|id| is_quest(id));
+                    quests.extend(given.map(str::to_owned));
+                }
                 (name, quests)
             })
             .filter(|(_, quests)| !quests.is_empty())
@@ -16178,6 +16100,7 @@ mod tests {
     mod emptied_then_written;
     mod ended_unread;
     mod gift_named_next;
+    mod given_read_once;
     mod laid_before;
     mod made_here;
     mod made_here_aside;
@@ -43432,14 +43355,14 @@ mod tests {
         );
     }
 
-    // 6 Dec: home's node took a whole core all day, and a third of its
-    // worker threads' time went to one line: each Holds a worker said
-    // was heard holding the quest's ledger, which copied it whole, and
-    // nearly every one changed nothing, so the copy was dropped. 25
-    // workers said them of 309 quests, whose ledgers ran to 5.4 MB.
+    // Copying the ledger whole for each Holds a worker says took a
+    // third of a busy node's worker threads' time, and nearly every
+    // one changes nothing. Nothing held back falls due here: a look
+    // that writes it copies the ledger, and a slow run looks late.
     #[test]
     fn what_a_worker_says_it_holds_again_copies_no_ledger() {
         const NOTES: &str = "attachments/notes.md";
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
         let key = format!("record/{NOTES}");
         let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
         skiff.write(NOTES, "one\n");

@@ -33,13 +33,14 @@ async fn asked(skiff: &Shared<Memory>, bid: Bid) -> Reply {
 }
 
 /// The bidding `skiff` lists for `change`, where one stands: its
-/// record's fields, the interface's own three taken off.
+/// record's fields, the interface's own three and the machine that
+/// told it taken off.
 fn held(skiff: &Shared<Memory>, change: &str) -> Option<Bidding> {
     let listed = daemon::Holds::records(skiff, "bidding").expect("the node holds the kind");
     listed.into_values().find_map(|record| {
         let mut fields = record.value();
         let said = fields.as_object_mut().expect("a record is a map");
-        said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
+        said.retain(|name, _| !["key", "kind", "heard", "from"].contains(&name.as_str()));
         let bid = serde_json::from_value::<Bidding>(fields)
             .unwrap_or_else(|error| panic!("a record of the kind reads as no bidding: {error}"));
         (bid.change == change).then_some(bid)

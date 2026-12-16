@@ -119,7 +119,7 @@ import {
 	OWN_HOMES,
 	rowsMadeFirst,
 } from "../fence/fence-home.ts";
-import { recordedInShell } from "../fence/fence-log.ts";
+import { loggerBy, recordedInShell } from "../fence/fence-log.ts";
 import { agentsNixDoor, type NixDoorDisk } from "../fence/fence-nix-door.ts";
 import { fenceNpmrc } from "../fence/fence-npmrc.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
@@ -788,7 +788,7 @@ export function sandboxFor(
 	// back, so nothing a reload or a record keeps carries them (fence-stage.ts).
 	const { name, note } = askedSandbox(env, SANDBOX_NAMES, staged);
 	if (!name) return { kind: "none" };
-	const logger = find("logger");
+	const logger = loggerBy(find, platform);
 	const asked = askedFor(
 		name,
 		platform,

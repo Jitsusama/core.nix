@@ -700,7 +700,9 @@ checks among them, are still read by the config home.
 `tidy` and `reclaim` read a quest's claim as before.
 A tree claimed
 over `work:tree-claims:v1` for good, one whose record names nobody,
-and one the broker never cut are left alone; one claimed only until
+and one the broker never cut are left alone by the ended rules (the
+idle rules below judge one whose record names no holder as they
+judge any other); one claimed only until
 spent goes by the rules above once its sessions end, and by the idle
 rules below only as they say. The outside runner alone also
 finishes up to ten removals a run that stopped part way: folders named
@@ -1184,7 +1186,30 @@ tree such a holder joined is kept and counted in neither.
 
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,
-not locked and holding no submodules. Its use is the latest of its
+not locked and holding no submodules. So does one whose record names
+no holder, as records from before the broker stamped them do, and a
+worktree of that kind by the day-long rule further down: such a
+record read as held for good, and on 16 December a Mac's `tidy` said
+of 16 trees that nothing recorded who cut them. The idle rules go by
+a tree's use and by who stands in it, never by who holds it, and the
+line says "its record naming no holder" of each taken so.
+
+Files deleted from a snapshot and not staged are no change to it:
+its commit holds each. A snapshot at its pin whose status names only
+such files (`onlyDeleted`) is judged as a clean one by the idle rule,
+by the ended rules and by `tidy`, and is removed though git would
+refuse. Just before it goes its status is read again, and that its
+HEAD is still that commit and names no branch; `reclaim`, whose
+remove by force lifts git's refusal of a tree holding submodules
+too, also leaves one that holds any to git. Never a tree on a
+branch, where deletions are work begun; never a snapshot with any
+other line; and never one a quest claims, whose session comes back
+to it. The sweep's memory of statuses never serves such an answer,
+so no take begins on one a day old, and a take by this rule says so
+in its `why`, since git itself would have refused. On 16 December
+a Mac kept 30 snapshots of one repository for one line each, a file
+the repository tracks under a folder named `node_modules`, which the
+disk guard had emptied as an install. Its use is the latest of its
 record's own file, which every ask rewrites on any version of this
 code, the record's date, git's HEAD, index and log, and the folder.
 A claimed snapshot, or one a process works in, runs from or holds a
@@ -1205,6 +1230,18 @@ many it left unjudged, those seen busy aside, though judging may
 refuse some of them, and every run that reaches them gives in `idleMs`
 how long they took, its census of processes, its pauses and the dating
 of every live snapshot included.
+
+An idle snapshot pi's git won't run in is kept, and said: it is in
+`kept` with the ended trees kept for that, so the line's `keptFor`
+and `keptForGit` count it and `sweep-kept.json` names it. One git
+ran in and the rule kept is said nowhere, as before. On 16 December
+one cloud machine had kept a clean snapshot 46 hours idle, every git
+refused for two days, on lines that read "took 0 trees, kept 2",
+while another held 264 clean snapshots nothing took: the guard lists
+a tree's index in a shell it found by PATH, and the PATH of the
+unit that sweeps a cloud machine holds none. The listing now starts
+the system's own `sh` (`listingShell`), so a sweep reads its trees
+whatever PATH its runner was given.
 
 A snapshot another provider cut, as World's are, goes from a session
 still open too, once nobody has asked for it for a day: a session that

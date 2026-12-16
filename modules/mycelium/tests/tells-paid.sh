@@ -36,9 +36,9 @@ many=$(jq -cn --arg to "$newest" '{
 	measures: "paid-1", hours: 2, readings: 118,
 	from: "2026-12-15T02:17:03Z", to: $to,
 	mean: { machines: 102, ready: 51, stopped: 51, measured: 51,
-		cores: 4896, cores_busy: 256, holding: 51, sessions: 118 },
+		cores: 4896, cores_busy: 216, holding: 51, sessions: 118 },
 	used: 0.1,
-	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 512 }
+	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 432 }
 }')
 few=$(jq -c '.readings = 59' <<<"$many")
 at_rest=$(jq -c '.mean.ready = 0 | .mean.measured = 0 | .mean.cores = 0' <<<"$many")

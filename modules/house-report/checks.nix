@@ -283,13 +283,14 @@ in
   # again whenever it ends, once the store is there, at a standard
   # priority, writing its log in /var/log, which is made nobody's before
   # launchd starts it; and the address it's told reaches it with the port
-  # the shaper hears on.
+  # the shaper hears on, after a-call-is-on, which a Mac asks by default.
   house-report-runs-as-a-macs-daemon =
     holds "house-report-runs-as-a-macs-daemon"
       (
         "A Mac doesn't run house-report as a daemon, as nobody, from its start and again whenever "
         + "it ends, once the store is there, at a standard priority, logging to "
-        + "/var/log/house-report.log made nobody's before it starts, sending to 192.0.2.3:47110."
+        + "/var/log/house-report.log made nobody's before it starts, asking a-call-is-on, "
+        + "sending to 192.0.2.3:47110."
       )
       (
         job.UserName or null == "nobody"
@@ -300,7 +301,8 @@ in
             "-c"
           ]
         && lib.hasPrefix "/bin/wait4path /nix/store && exec " program
-        && lib.hasSuffix "/bin/house-report 192.0.2.3:47110" program
+        && lib.hasInfix "/bin/house-report --calls /nix/store/" program
+        && lib.hasSuffix "/bin/a-call-is-on 192.0.2.3:47110" program
         && job.RunAtLoad or null == true
         && job.KeepAlive or null == true
         && job.ProcessType or null == "Standard"
@@ -326,7 +328,8 @@ in
           "a Mac's key check misreads: ${lib.concatStringsSep ", " macMisread}"
         else
           "A Mac given /etc/house.key doesn't run house-report --key "
-          + "/var/db/house-report/house.key 192.0.2.3:47110, or its activation copies the key "
+          + "/var/db/house-report/house.key ahead of --calls and 192.0.2.3:47110, or its "
+          + "activation copies the key "
           + "outside the chain that refuses a link, a key not root's alone and a folder "
           + "another account may write or take, reads it by its spelling rather than its "
           + "real folder, or hands a file over otherwise than by one install into a name of "
@@ -336,7 +339,8 @@ in
       )
       (
         macMisread == [ ]
-        && lib.hasSuffix "/bin/house-report --key ${copied} 192.0.2.3:47110" keyedProgram
+        && lib.hasInfix "/bin/house-report --key ${copied} --calls /nix/store/" keyedProgram
+        && lib.hasSuffix "/bin/a-call-is-on 192.0.2.3:47110" keyedProgram
         && lib.hasInfix "houseReportKey=/etc/house.key" keyedPrepared
         && lib.hasInfix chained keyedPrepared
         && walked < placed chained

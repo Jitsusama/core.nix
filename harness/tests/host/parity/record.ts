@@ -17,8 +17,25 @@ import {
 } from "./mock-provider.ts";
 import { type Launch, rpcClient } from "./rpc-client.ts";
 
+/** The two sides a scenario is recorded on. */
+const SIDES = ["pi", "hosted"] as const;
+
 /** Which side a recording is of. */
-export type Side = "pi" | "hosted";
+export type Side = (typeof SIDES)[number];
+
+/** How long the longest side's name is. */
+const SIDE_CHARS = Math.max(...SIDES.map((side) => side.length));
+
+/**
+ * The folder under the root that a side records in: its name, filled
+ * out to the longest side's length. pi counts a system prompt by its
+ * characters and the prompt names the folder a session works in, so
+ * folders of unlike length make the two sides count unlike, and a
+ * figure rounded from that count differs where the host does not.
+ */
+export function sideFolder(side: Side): string {
+	return side.padEnd(SIDE_CHARS, "-");
+}
 
 /** What a recording saw. */
 export interface Recording {
@@ -45,7 +62,7 @@ export async function record(options: {
 	readonly extensions: readonly string[];
 }): Promise<Recording> {
 	const { side, scenario } = options;
-	const dir = join(options.root, side, scenario);
+	const dir = join(options.root, sideFolder(side), scenario);
 	const home = join(dir, "home");
 	const cwd = join(dir, "repo");
 	const tmp = join(dir, "tmp");

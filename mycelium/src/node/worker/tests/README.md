@@ -192,6 +192,13 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
+- `unlike.rs`: what a worker's session is refused that a session on
+  a machine made for the person is given, as the socket counts it.
+  Which difference each refusal of a message is, a hold, a pivot, the
+  end of a hold, a word to the whole machine, to a whole kind or to
+  the receptors' network; that a message refused for its own shape
+  is none; and the count in the node's own folder as a session meets
+  one, by its kind, with when and the address last refused.
 - `waits.rs`: a wait a worker machine's process is refused. The node's
   log says it by the hold the kernel names, and why, once a minute; by
   none, and why none, where it can't tell the process from one that

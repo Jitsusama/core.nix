@@ -123,6 +123,12 @@ pub enum Heard {
     Held,
     /// No session running or parked says a presence under the address.
     Unheard,
+    /// A presence is said under the address, by none of the sessions
+    /// that stood under it as its ask was last made: that session ended
+    /// and another began there, which says the ask again seconds on, if
+    /// at all. Its ask stands as one whose session came back without
+    /// it, from now.
+    Anew,
 }
 
 /// One ask kept.
@@ -198,6 +204,17 @@ pub struct Kept {
     asks: Vec<Stood>,
     /// Whether what the file should hold moved since it was written.
     unwritten: bool,
+}
+
+/// When what a record asks was first asked: where its session asks
+/// the same thing again the record says so (`firstSince`, served only
+/// where it is earlier than its start), else its start. What is
+/// served comes in this order, so an ask he left an hour isn't put
+/// under one made since for being said again.
+fn first_asked(record: &Value) -> Option<&str> {
+    record["firstSince"]
+        .as_str()
+        .or_else(|| record["since"].as_str())
 }
 
 /// The id a record's want is known to its session by, its kind and
@@ -401,7 +418,8 @@ impl Kept {
     /// is unheard; where that session is heard without it, it is let
     /// go at once, he having answered in its window or it having taken
     /// the ask back, unless the session was unheard until then, which
-    /// keeps it for `BACK_FOR_MS`. One whose answer is owed is never
+    /// keeps it for `BACK_FOR_MS`, as does another session having begun
+    /// under its address (`Heard::Anew`). One whose answer is owed is never
     /// let go for being asked no more, but a yes past `YES_STANDS_MS`,
     /// which is said: one to a question is handed its session as words
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
@@ -432,6 +450,10 @@ impl Kept {
                 one.back_at = None;
                 one.taken = false;
                 return true;
+            }
+            if stands == Heard::Anew {
+                one.unheard = true;
+                one.taken = false;
             }
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => false,
@@ -698,7 +720,7 @@ impl Kept {
                 all.push(record);
             }
         }
-        all.sort_by(|a, b| a["since"].as_str().cmp(&b["since"].as_str()));
+        all.sort_by(|a, b| first_asked(a).cmp(&first_asked(b)));
         all
     }
 
@@ -1051,6 +1073,34 @@ mod tests {
         kept
     }
 
+    /// An ask kept of an unheard session keeps when it was first asked
+    /// as its record said it, and what is served comes by that: sorted
+    /// by its new start, an ask he had left fifty minutes stood under
+    /// one made ten minutes before it was said again.
+    #[test]
+    fn an_ask_kept_stands_by_when_it_was_first_asked() {
+        let mut kept = Kept::default();
+        let first = json!("2026-12-15T11:20:00.000Z");
+        let mut again = asks("SKIFF", "2026-12-15T12:10:00.000Z", "aa");
+        again["firstSince"] = first.clone();
+        let _ = served(&mut kept, &[again], Heard::Unheard, NOON);
+        let other = [asks("KELP", AT, "bb")];
+        let stood = served(&mut kept, &other, Heard::Unheard, NOON + 1_000);
+        let said: Vec<_> = stood
+            .iter()
+            .map(|one| (&one["address"], &one["unheard"], &one["firstSince"]))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (&json!("SKIFF"), &json!(true), &first),
+                (&json!("KELP"), &Value::Null, &Value::Null),
+            ],
+            "an ask kept of an unheard session, first asked before another was made, \
+             isn't served ahead of it saying when it was first asked"
+        );
+    }
+
     #[test]
     fn an_ask_stands_while_its_session_is_unheard_and_says_so() {
         let mut kept = Kept::default();
@@ -1111,6 +1161,25 @@ mod tests {
         assert!(
             unheard.is_empty(),
             "an ask let go came back as its session went: {unheard:?}"
+        );
+    }
+
+    #[test]
+    fn an_ask_stands_a_while_once_another_session_begins_under_its_address() {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
+        let anew = served(&mut kept, &[], Heard::Anew, NOON + 1_000);
+        assert_eq!(
+            (anew.len(), &anew[0]["unheard"], kept.wait(NOON + 1_000)),
+            (1, &json!(true), Some(Duration::from_secs(30))),
+            "an ask whose session ended as another began left, or nothing waits to let it go"
+        );
+        let within = served(&mut kept, &[], Heard::Without, NOON + 30_999);
+        let past = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+        assert_eq!(
+            (within.len(), past.len()),
+            (1, 0),
+            "it stands as long as one whose session came back without it, and no longer"
         );
     }
 

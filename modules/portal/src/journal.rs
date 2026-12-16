@@ -27,7 +27,7 @@ mod carried;
 mod hung_up;
 mod outside;
 mod recorded;
-mod sprouted;
+pub mod sprouted;
 mod unsaid;
 pub mod waited;
 

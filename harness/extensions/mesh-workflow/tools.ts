@@ -86,7 +86,7 @@ import {
 	pointingSaid,
 	type ShowPersonParams,
 } from "./tools/look-said.ts";
-import { NEED_GRANTS_NOTHING } from "./tools/need.ts";
+import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
@@ -111,7 +111,12 @@ import {
 } from "./tools/sense.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
-import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
+import {
+	type SproutParams,
+	seatOf,
+	sproutFrom,
+	sproutTool,
+} from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
 import { sayToDos, waitOnPerson } from "./wait.ts";
 
@@ -189,7 +194,7 @@ export function registerTools(
 		// tools and went through codemode; one line names them all.
 		promptSnippet:
 			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack or a main branch's head rather than polling it, and mesh_end lets an orchestrator end a session of its own.",
-		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, an answer to its question or its orchestrator's pivot starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
+		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, an answer to its question or its orchestrator's pivot starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
 				Type.String({
@@ -228,12 +233,7 @@ export function registerTools(
 						"Another realm to send into by address, such as work, as an fyi, finding or question; only realms this node has a flow to, and nothing there can answer back. Leave it out for this realm",
 				}),
 			),
-			about: Type.Optional(
-				Type.String({
-					description:
-						"With need in to: what the need is about, in a few words of the work, such as 'mycelium carry'; matched against what each cell works on. Left out, the text's words are used",
-				}),
-			),
+			...NEED_TAKES,
 		}),
 		execute: using(async (at, params: SendParams) =>
 			unsentIsAnError(
@@ -627,36 +627,7 @@ export function registerTools(
 	});
 
 	pi.registerTool({
-		name: "mesh_sprout",
-		// New: loaded on demand until sessions are seen to call it.
-		exposure: "deferred",
-		label: "Mesh",
-		description:
-			"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
-		parameters: Type.Object({
-			words: Type.String({
-				description:
-					"The work: a link alone, or the person's words for it, which the new session reads first",
-			}),
-			folder: Type.Optional(
-				Type.String({
-					description:
-						"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
-				}),
-			),
-			machine: Type.Optional(
-				Type.String({
-					description:
-						"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here",
-				}),
-			),
-			name: Type.Optional(
-				Type.String({
-					description:
-						"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
-				}),
-			),
-		}),
+		...sproutTool(),
 		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.

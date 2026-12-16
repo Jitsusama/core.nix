@@ -196,7 +196,12 @@ Pieces, so a change to one piece touches that piece's note.
   it once the turn that asked ends (`selfEndTarget`). Loaded on
   demand.
 - `mesh_sprout`: start new work as a cell of its own, in one
-  step, from words or a link (`lib/mesh/sprout.ts`). It runs
+  step, from words or a link (`lib/mesh/sprout.ts`). Its words,
+  and its rule in the index of tools every session reads, tell a
+  session to start a cell by its own judgement for a piece of
+  work with an outcome of its own, asking nobody, unless a live
+  quest already holds it; a strict session is told no such rule.
+  It runs
   `mycelium sprout` from the session's folder, as the launcher's
   Start New Work and a terminal do, rather than asking the node's
   socket itself: the program judges the folder on this disk first,
@@ -297,6 +302,15 @@ the person is shown before ending it carries its words bare.
   `unanswered` lists those still waiting.
 - [Subjects](notes/subjects.md): the subjects a session says it
   works on, which a need is routed by.
+- [A Need Nobody Holds](notes/need-starts.md): a need no live
+  cell works on starts a cell of its own, and what holds that
+  start.
+- [A Need Sent On](notes/need-sent-on.md): the cell a need
+  reached says it is not its work with one word, and the need goes
+  on by itself to the cell that holds it or a cell of its own.
+- [A Cell's Own Overload](notes/strain-need.md): a session put
+  more by address in an hour than a cell can take puts one need
+  about its own work, past itself, with no turn of its model.
 - [Quiet](notes/quiet.md): attention decides what the model
   reads; quiet decides only what the person sees.
 - [Damping](notes/damping.md): what a message is worth is held
