@@ -60,6 +60,10 @@ What `../facts.rs` keeps apart from itself for its length:
   whether it is then the one to act.
 - `talked.rs`: how much a machine's cells talked, as another
   machine's node reads it.
+- `unplaced.rs`: the runs a machine holds for placing on others,
+  sent to no door yet, as the file its placer keeps beside the
+  queue's record says them, when that file says nothing, and how
+  another machine's node reads such a word.
 - `work_disk.rs`: the disk of the data home a machine's node shares
   with another account, said where it is another than its home's;
   how the size of a disk and what is free of it are read, its home's

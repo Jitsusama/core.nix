@@ -2223,6 +2223,38 @@ node hears a count in a shape it doesn't know, under a name no kind
 is counted by, or of more than 64 kinds. A reader takes its absence
 as not counted, never as none refused.
 
+Its `unplaced` is the runs it holds for placing on other machines:
+those it has sent to no door yet that a machine more would take, as
+its placer counts them, so no machine's queue shows them. `said_at`
+is when the placer said it; `runs`, how many; `cores`, their cores,
+each run as the placer counts it at a door, summed; and
+`longest_seconds`, how long the one that has waited longest has
+waited. The node reads them each time it measures its machine, from
+`mycelium/unplaced.json` in its data home, beside the queue's record
+a door keeps there: one JSON object that says `"v": 1`, `at`, the
+second the placer laid it, counted from 1970, `runs`, `cores` and
+`longestSeconds`, each a whole number, with any other key passed
+over. A placer that holds none lays it with `runs` 0. It is the
+worker account's word and no measure of the node's, so a reader
+weighs it as a session's, as it does a queue's record another account
+keeps: no node places, starts or opens anything by it. It is said for
+whatever weighs whether the machines that cost money carry their
+work, and what that may do by it is bounded by the holds of the
+balance's watch: a verdict held over 8 of its last 10 readings, 20
+quiet minutes of one machine before it is stopped, and 10 minutes
+between two starts. A file laid more than 60 minutes behind the
+node's clock, or more than 2 minutes ahead of it, says nothing, so a
+placer that stopped holds no machine up by the file it left; a reader
+takes a `said_at` more than 10 minutes behind its own reading as
+stale: it counts none of its runs, and says no machine can go while
+it stands so. `unplaced` is absent from a machine
+with no such file, from a node built before the word, from a measure
+that looks for no queue's record, where the file is no plain file of
+64 KiB or less in that shape, the node's log told why once for each
+reason in an hour and never what it holds, and where a node hears a
+word in no shape it knows or one whose `said_at` is no instant. A
+reader takes its absence as not said, never as none waiting.
+
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
 whole machine's word, `health`, and `parts`, each part's word by its
@@ -3394,7 +3426,8 @@ its last line, and never a word the machine said. The keys are
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
-`unlike`, `updated` and `work_disk`: each where its word says something and
+`unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
+something and
 is in a shape the node doesn't read or is past reading;
 `accelerators` and `reached` where a part is left out too,
 `declared` where a rule of its `needs_in` or `prefers_in` is, and

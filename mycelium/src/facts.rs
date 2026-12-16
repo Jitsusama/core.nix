@@ -669,7 +669,7 @@ pub struct Machine {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "unplaced::heard"
     )]
-    pub unplaced: Option<Unplaced>,
+    pub unplaced: Option<Box<Unplaced>>,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
