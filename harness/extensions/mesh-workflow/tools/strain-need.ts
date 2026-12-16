@@ -19,7 +19,7 @@
 
 import { homeOf, NEED } from "../../../lib/mesh/group.ts";
 import {
-	isHomeTo,
+	isPutTo,
 	type Message,
 	senderIdentity,
 } from "../../../lib/mesh/message.ts";
@@ -59,6 +59,13 @@ const MOST_TRIES = 3;
 
 /** How far ahead of this machine's clock a message's stamp may be and count. */
 const AHEAD_MS = 5 * 60_000;
+
+/**
+ * The share of the hour's messages that may go unread and the rest
+ * still be judged by: past it the count is partial, and a partial
+ * count would ease a cell that still stands.
+ */
+const MOST_UNREAD_SHARE = 0.05;
 
 /** Where a peer's strain is kept, and what holds a need back. */
 export interface StrainAt {
@@ -119,7 +126,7 @@ export function strainHearer(
 		if (!at) return;
 		const own = at.peer.addresses;
 		for (const message of heard) {
-			if (!isHomeTo(message, own) || own.includes(message.from)) continue;
+			if (!isPutTo(message, own) || own.includes(message.from)) continue;
 			stamps.push(Date.parse(message.at));
 		}
 		weigh(at);
@@ -184,8 +191,10 @@ async function judge(
 /**
  * What this peer was put by address in the hour before `now`, each
  * message once whichever of its addresses it names, and what the
- * median cell was put, read from the messages the mesh still holds at
- * its top.
+ * median of the other cells was put, read from the messages the mesh
+ * still holds at its top. Throws where more of them than
+ * {@link MOST_UNREAD_SHARE} could not be read now, so nothing is
+ * judged by a partial count.
  */
 async function heardInTheHour(
 	at: Local,
@@ -206,13 +215,18 @@ async function heardInTheHour(
 	const messages = read.filter(
 		(one): one is Message => one !== undefined && !isUnread(one),
 	);
+	const unread = read.filter((one) => one !== undefined && isUnread(one));
+	if (unread.length > read.length * MOST_UNREAD_SHARE) {
+		throw new Error(
+			`${unread.length} of the hour's ${read.length} messages could not be read now`,
+		);
+	}
 	const own = at.peer.addresses;
 	const heard = messages.filter(
-		(one) => isHomeTo(one, own) && !own.includes(one.from),
+		(one) => isPutTo(one, own) && !own.includes(one.from),
 	).length;
 	const by = heardBy(messages);
 	for (const address of own) by.delete(address);
-	by.set(at.peer.signature, heard);
 	return { heard, median: medianHeard(by) };
 }
 

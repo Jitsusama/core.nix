@@ -10,18 +10,21 @@ one need, with no turn of its model and nobody's word
 [`lib/mesh/strain.ts`](../../../lib/mesh/strain.ts)).
 
 - **The bar:** 60 messages put to the cell by address in the last
-  hour, and four times what the median cell was put. A message to a
-  group counts for nobody. A cell that stood eases under 30. The
+  hour, and four times what the median of the other cells was put.
+  A message to a group counts for nobody, and nor does one naming
+  more than five cells. A cell that stood eases under 30. The
   count kept as messages arrive only says when to look; the judging
   reads the hour's messages the mesh still holds at its top, so a
-  session that started again judges by the same count.
+  session that started again judges by the same count, and judges
+  nothing while more than a twentieth of them can't be read.
 - **The need:** a finding in fixed words that only the cell's
   address and the two counts fill, about the cell's quest title and
   declared subjects, with the cell itself named among those the
   need passes over. Routing then takes the cell's own hold of a word
   for nothing, so the need goes to another cell that works on some
   of it, found from the cell's own ties, and never comes back as its
-  own. Where no other cell works on a word of it and the session may
+  own. The line kept of the need names only the cells that turned it
+  away, never its asker. Where no other cell works on a word of it and the session may
   start one, a cell is started beside it
   ([A Need Nobody Holds](need-starts.md)). The cell it reached may
   turn it away, and it goes on as any need does

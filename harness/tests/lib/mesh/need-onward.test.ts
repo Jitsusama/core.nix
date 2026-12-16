@@ -206,12 +206,21 @@ describe("a need its asker passes itself over for", () => {
 			reach,
 		);
 
-		expect(found).toMatchObject({
-			fit: "B",
-			path: ["B"],
-			words: ["harness"],
-			notMine: ["A"],
-		});
+		expect(found).toMatchObject({ fit: "B", path: ["B"], words: ["harness"] });
+	});
+
+	it("is kept as turned away by the cells that said so, never by its asker", () => {
+		const own = routeNeed(
+			{ ...asked("A", "harness", "sprout"), passed: ["A"] },
+			reach,
+		);
+		const sentOn = routeNeed(
+			{ ...asked("A", "harness", "sprout"), passed: ["A", "B"] },
+			reach,
+		);
+
+		expect(own.notMine, "no cell has seen it yet").toBeUndefined();
+		expect(sentOn.notMine).toEqual(["B"]);
 	});
 
 	it("keeps no word where only the asker works on any of it", () => {
@@ -230,7 +239,8 @@ describe("a need its asker passes itself over for", () => {
 			reach,
 		);
 
-		expect(found).toMatchObject({ fit: "B", notMine: ["A"] });
+		expect(found).toMatchObject({ fit: "B", path: ["B"] });
+		expect(found.notMine, "under no address of its own").toBeUndefined();
 	});
 });
 

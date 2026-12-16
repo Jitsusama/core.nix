@@ -31,6 +31,13 @@ const AT = Date.UTC(2026, 11, 16, 12, 0, 0);
 const to = (...groups: string[]) => ({ to: groups });
 
 describe("what is counted as put to a cell", () => {
+	it("counts for nobody a message that names more cells than one is put to", () => {
+		const many = ["@AAAAAA", "@BBBBBB", "@CCCCCC", "@DDDDDD", "@EEEEEE"];
+
+		expect([...heardBy([to(...many)]).keys()]).toHaveLength(many.length);
+		expect([...heardBy([to(...many, "@FFFFFF")])]).toEqual([]);
+	});
+
 	it("counts each address a message names once, and no group", () => {
 		const by = heardBy([
 			to("@KESTRL"),
@@ -62,20 +69,28 @@ describe("what is counted as put to a cell", () => {
 
 describe("where a cell stands overloaded", () => {
 	it("stands from the floor up, where that is the bar's times the median", () => {
-		expect(standsOverloaded(OVERLOADED_FROM, 6)).toBe(true);
-		expect(standsOverloaded(OVERLOADED_FROM - 1, 6)).toBe(false);
+		expect(standsOverloaded(OVERLOADED_FROM, 6), "at the floor").toBe(true);
+		expect(standsOverloaded(OVERLOADED_FROM - 1, 6), "one under it").toBe(
+			false,
+		);
 	});
 
 	it("stands for no cell a loud realm's median cell is near", () => {
 		const median = OVERLOADED_FROM / OVERLOADED_TIMES + 1;
 
-		expect(standsOverloaded(OVERLOADED_FROM, median)).toBe(false);
-		expect(standsOverloaded(median * OVERLOADED_TIMES, median)).toBe(true);
+		expect(
+			standsOverloaded(OVERLOADED_FROM, median),
+			"at the floor, under the median's times",
+		).toBe(false);
+		expect(
+			standsOverloaded(median * OVERLOADED_TIMES, median),
+			"at the median's times",
+		).toBe(true);
 	});
 
 	it("eases only under half the floor", () => {
-		expect(easedFrom(OVERLOADED_FROM / 2)).toBe(false);
-		expect(easedFrom(OVERLOADED_FROM / 2 - 1)).toBe(true);
+		expect(easedFrom(OVERLOADED_FROM / 2), "at half the floor").toBe(false);
+		expect(easedFrom(OVERLOADED_FROM / 2 - 1), "one under half").toBe(true);
 	});
 });
 

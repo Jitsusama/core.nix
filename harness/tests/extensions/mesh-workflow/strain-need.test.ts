@@ -139,11 +139,9 @@ describe("a session put more by address in an hour than a cell can take", () => 
 				took: "5HJZ8Z",
 			},
 		]);
-		expect(JSON.parse(keptNeedFile().trim())).toMatchObject({
-			asker: "7M6JKG",
-			fit: "5HJZ8Z",
-			notMine: ["7M6JKG"],
-		});
+		const line = JSON.parse(keptNeedFile().trim());
+		expect(line).toMatchObject({ asker: "7M6JKG", fit: "5HJZ8Z" });
+		expect(line.notMine, "no cell turned it away").toBeUndefined();
 	}, 30_000);
 
 	it("is told nothing of it, and takes no turn for it", async () => {

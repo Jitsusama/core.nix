@@ -32,7 +32,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
-import type { Message } from "./message.ts";
+import { type Message, PUT_TO_MOST } from "./message.ts";
 
 /**
  * Messages put to a cell by address in an hour from which it may stand
@@ -64,18 +64,20 @@ export function overloadedKey(address: string): string {
 /**
  * How many of `messages` were put to each cell by address: a message
  * counts once for each address it names, and a group counts for
- * nobody, since what goes to a group is no one cell's to answer.
+ * nobody, since what goes to a group is no one cell's to answer. Nor
+ * does a message naming more than {@link PUT_TO_MOST} addresses, which
+ * is a broadcast spelled out (message.ts): on 16 December one notice
+ * named 52 cells, and would have added one to each.
  */
 export function heardBy(
 	messages: readonly Pick<Message, "to">[],
 ): Map<string, number> {
 	const by = new Map<string, number>();
 	for (const message of messages) {
+		const homes = message.to.filter((group) => group.startsWith("@"));
+		if (homes.length > PUT_TO_MOST) continue;
 		const named = new Set(
-			message.to
-				.filter((group) => group.startsWith("@"))
-				.map((group) => group.slice(1))
-				.filter(isAddress),
+			homes.map((group) => group.slice(1)).filter(isAddress),
 		);
 		for (const address of named) by.set(address, (by.get(address) ?? 0) + 1);
 	}
@@ -85,7 +87,8 @@ export function heardBy(
 /**
  * What the median cell was put, of the cells put anything: the upper
  * middle one, and one where none was, so the bar's times never
- * multiply nothing.
+ * multiply nothing. A cell is judged against the others, so its own
+ * count is left out of `by` before this is asked.
  */
 export function medianHeard(by: ReadonlyMap<string, number>): number {
 	const counts = [...by.values()].filter((count) => count > 0);

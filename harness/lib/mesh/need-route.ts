@@ -740,6 +740,9 @@ function routeAs(
 	// An asker that passed itself over stands among those that turned
 	// the need away, so a word only it works on is no word to go by.
 	const beyond = tried.some((address) => selves.has(address));
+	// The line kept says who turned the need away, and its asker never
+	// did: a count of needs cells turned away must not count this one.
+	const turned = tried.filter((address) => !selves.has(address));
 	const spent = tried.length >= MOST_NOT_MINE;
 	const passes = (address: string) => spent || tried.includes(address);
 	const takes = (address: string) =>
@@ -835,7 +838,7 @@ function routeAs(
 		cells: reach.foragers.length,
 		...(named.size > 0 ? { ended: [...named] } : {}),
 		...(refusing.size > 0 ? { stopped: [...refusing] } : {}),
-		...(tried.length > 0 ? { notMine: [...tried] } : {}),
+		...(turned.length > 0 ? { notMine: turned } : {}),
 	});
 	const ownWord = (word: string) =>
 		!beyond && [...selves].some((self) => worksOnWord(self, word));
