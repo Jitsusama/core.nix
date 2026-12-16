@@ -1050,29 +1050,29 @@ with them rather than counted and drawn nowhere.
 
 **The puppy says somebody is waiting on his answer.** While an ask in For
 You is waiting on him, what an agent asks, a thing to do that blocks a
-session or sessions to reopen, the puppy comes up from behind the window's edge with a letter in
-its mouth, sets it down and sits beside the first letter, the one Return
+session or sessions to reopen, the puppy that sits by the cat's letters
+sits up and holds that letter out in its jaws, the one Return
 goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
-here. Where no card is drawn as a notice comes, the puppy comes up for
+here. Where no card is drawn as a notice comes, the puppy holds one out for
 a meeting he's in with others too (one he said he'd come to, or might, or
 holds with somebody else asked), from its start until its call opens
 or five minutes on:
 the people in it are waiting on him, and nothing else then says it has
 begun (2026-12-14: "maybe even introducing the puppy more for certain
-things"). A letter with no puppy is something for him that nobody waits
-on, and it lies there until he has read it. How the letters lie and how the
+things"). A letter the puppy doesn't hold out is something for him that
+nobody waits on, and it lies there until he has read it. How the letters lie and how the
 puppy moves are the cat's, below.
 
 What comes, comes at once, whether he's typing or not (Joel, 2026-12-14:
-"I really don't want my typing stopping anything"). A letter, the puppy
-and a thing in the corner each come as soon as they're true, none waits
-for his keys to go, and the margin hears none of them. What still waits
+"I really don't want my typing stopping anything"). A letter, the puppy's
+holding one out and a thing in the corner each begin as soon as they're
+true, none waits for his keys to go, and the margin hears none of them. What still waits
 there waits on something other than his typing: a thing lingers once
 it's gone, a thing or a letter is held back while its program's card is
-up, a letter lies where the cat sits, once she sits, the puppy comes
-once its visit at play ends, and where she's on no screen the corner's
+up, a letter lies where the cat sits, once she sits and the puppy has
+brought it, and where she's on no screen the corner's
 letter stands once she's been gone two seconds. The cat herself still
 hears his keys, for her play.
 
@@ -1279,39 +1279,58 @@ round, her chest up and her tail half lifted, so she never snaps from one
 to the other (Joel, 2026-12-14: "ensure every frame transition looks
 beautiful").
 
-**The letters and the puppy on duty** lie on the cat's ledge (Joel,
-2026-12-14: "I love the idea of integrating the kitty into this, maybe
-even introducing the puppy more for certain things"). Each thing that's
-for Joel and has no picture of its own is a letter, an envelope seen
-flat in shades of the text with its seal in the voice, lying on her
-ground line beside her seat in her own pixels: up to four, each whole
-with a pixel of air before the next, so the row counts at a glance, on
-her right, or on her left where only that side has the room. While
-somebody waits on his answer to one, the puppy stands for it: it comes up
-with a letter in its mouth, bows to set it down nearest her, and sits
-at ease beside that letter, touching none, the rest whole past it,
-until he answers or sends it off, when it bows and goes (Joel,
-2026-12-14, of the puppy up on its hind legs with its forepaws on the
-letter: "it looks weird. i want something cuter and less awkward
-looking"). The ledge has
-one motion: a thing comes up from behind the windows' edge where it lies
-and goes back down behind it, as the corner's things do, in the same
-time. Nothing slides along, fades or blinks, and the puppy never walks in
-or out (Joel, 2026-12-14: "the puppy while walking looks like shit"), so
-where the row must lie differently, as the puppy comes or goes, what
-moves goes down and comes up in its new place. They lie where she sits:
-as she leaves for another window they go down, and they come up beside
-her new seat once she has sat, the puppy sitting already, since it brings
-a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
-want to disable the animals playing"): nothing she plays with lands on a
-letter, and the puppy's visit at play waits while the puppy is on duty,
-since there is one puppy. The margin says both as soon as they're true
-and the ledge waits on her seat, never on his typing, so a letter comes
-up as he types too. On an empty workspace, where she sits on
-the screen's floor, they lie beside her there, up from below the screen's
-own edge, since what needs him needs him with nothing open. Where she's
-gone, in fullscreen, the overview or a shared screen, they're gone with
-her.
+**The letters, and the puppy that brings them,** are on the cat's ledge
+(Joel, 2026-12-14: "I love the idea of integrating the kitty into this,
+maybe even introducing the puppy more for certain things"). Each thing
+that's for Joel and has no picture of its own is a letter, an envelope
+seen flat in shades of the text with its seal in the voice, lying on her
+ground line beside her seat in her own pixels. Up to four lie in one
+fanned pile (Joel, 2026-12-14: "i would like to see the letters
+overlapping when there is more than one, with new ones getting pushed by
+the puppy below other ones"): the top one whole and nearest her, a sliver
+of each under it showing on the side away from her, and every letter its
+full size wherever it is ("the letter should remain the same size"). Past
+the pile lies the puppy's mailbag, its mouth to the pile, and past the bag
+the puppy sits for as long as a letter lies, at ease, wagging or pricking
+its ears every few seconds while she's awake, and sat as it is while she
+sleeps or is kept still (Do Not Disturb, a call, the lock), since the shell
+draws nothing for an empty room. While somebody waits on his answer to a
+letter it sits up and holds that letter out in its jaws, the pile's
+outermost, until he answers or sends it off (Joel, 2026-12-15, of a puppy
+that sat square to him while somebody waited: "he just starees at me").
+
+Nothing on the ledge appears (Joel, 2026-12-14: "I want to make sure that
+things don't ever just pop into view, I want them to be brought in"; and
+2026-12-15, of the puppy rising from behind the windows' edge: "i hate
+how he just appears when the kitty picks a spot"). The puppy trots in
+along her window's top from behind an end of it with the bag on, sets it
+down, takes a letter out in its jaws, lowers it, backs off and nudges it
+with its nose to her side or under the pile's outer edge ("i like the
+puppy nudging the lteters in, i don't want them looking like they will
+topple though"). Of several it lays all but the last out of the bag in
+one go, so once it's in he never waits over seven seconds for a count. A letter
+he's dealt with is gone at once and the puppy closes the pile up; with
+none left it takes its bag and trots out. When she leaves for another
+window it packs the pile into the bag, waits with the bag on until she's
+off its top, and follows by the way she went, to lay it out again where
+she sits next ("he should have like a mailbag and follow after the kitty
+when I move windows"). Every pose changes through a drawing between,
+every drawing holds whole frames, and nothing beside the pile moves over
+two of her pixels from one drawing to the next, nor on its way near it
+over two from one frame to the next ("transitions between
+frames are smooth. we need to this to feel insanely polished and
+joyous"); only far along a wide top does it run, so its way in is never
+over five seconds on his laptop or six across his monitor. Her plays go
+on beside the ledge (Joel, 2026-12-14: "i don't want to disable the
+animals playing"): nothing she plays with lands on a letter, and the
+puppy's visit at play waits while a letter lies and until it has
+trotted out, since there is one puppy. The margin says both as soon as they're true and the ledge waits
+on her seat, never on his typing, so a letter is brought as he types
+too. On an empty workspace, where she sits on the screen's floor, it all
+lies beside her there, the puppy coming from the screen's own edge,
+since what needs him needs him with nothing open. Where she's gone, in
+fullscreen, the overview or a shared screen, it's gone with her, at
+once.
 
 What takes the keys appears on the next frame, a notice slides in from its
 corner, and a prompt's scrim fades in.
@@ -3941,6 +3960,59 @@ What each studio round settled, newest first, with the reason.
   other program's, the want bell and his safe word's knock. Those are
   the page's other rows, and the next changes.
 
+- **The puppy brings the letters in a mailbag, and follows the cat**
+  (2026-12-15, at Joel's word on his own screen: "i want more attention on
+  the dog. i hate how he just appears when the kitty picks a spot, and he
+  just starees at me. i also think he should have like a mailbag and
+  follow after the kitty when I move windows"; and the day before, of the
+  page that showed it: "I want them to be brought in", "new ones getting
+  pushed by the puppy below other ones", "the letter should remain the same
+  size"). For a day everything on the ledge rose from behind the windows'
+  edge, so that no puppy walked; that was the pop he hated, so the rise is
+  gone and the puppy walks after all, in the trot drawn at her size since.
+  The letters lie in one fanned pile, a sliver of five pixels of each
+  under the top one, so four are told apart and a new one has an edge to
+  be pushed under. The bag lies where a full pile ends, however many lie,
+  so nothing on the ledge shifts as a letter comes, and each new letter
+  is set down as far out as lies clear of its mouth, so the nudge has
+  ground to cover. A count come all at once would be half a minute of
+  ceremony before he could read it, so all but the last slide out of the
+  bag together and only the last is carried and nudged: once the puppy
+  is in, a laying stays under seven seconds. The letter held out is the
+  pile's outermost, the one nearest the puppy, so it never reaches over
+  the pile; it's drawn whole, before the bag where the two meet, since
+  it's the one thing on the ledge that asks for him; and while it
+  holds one the pile closes up only once its jaws are free. It never
+  puts that letter down to bring another, since somebody waiting is the
+  one thing that must never be long off the ledge: a letter that comes
+  meanwhile slides out of the bag's mouth and under the pile by itself,
+  the one time a letter moves with no nose on it. Following her, it
+  waits with the bag on until she's off its top, since a puppy
+  that passed her would lead and not follow, goes by the end on the side
+  she left by and comes by the end she came from, so its way reads as
+  hers; where that end is over five seconds off it takes the nearer one.
+  The pile lies on the side whose end is nearer for the same reason.
+  Beside the pile it keeps to two pixels a drawing, the bar the page set,
+  and on its way within 240 pixels of it to two pixels a frame, its
+  trot's drawing turning every three or four frames; far along a wide
+  top that pace would be half a minute, so past 240 pixels it goes at
+  her chase's pace and past 480 at ten pixels a frame, which
+  brings a window across his monitor to six seconds. Its trot's drawings
+  skate at those paces, which is known wrong until it's given the run
+  that's drawn for it. There is
+  one puppy, so its visit at play waits while a letter lies and until it
+  has trotted out after the last. Where the corner's things cut her top
+  short their clear line is no end of it, so the pile lies on her other
+  side and the puppy never comes from behind that line; and on a top too
+  short for the puppy the letter somebody waits on stays on the pile,
+  since held out past the top's end he wouldn't see it. Known wrong: a
+  change of window takes what's for him off the ledge for about ten
+  seconds, the letter held out included, while the puppy packs, goes out,
+  comes in and lays out again; next, where her seat only moves along the
+  same top it walks along it with its bag on, and with somebody waiting
+  it comes in with that letter in its jaws already. Its idles are a wag
+  and pricked ears for now; more are drawn and not played yet.
+
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
   really don't want my typing stopping anything"). For an afternoon the
@@ -4160,9 +4232,9 @@ What each studio round settled, newest first, with the reason.
   pixel of theirs a pixel of its own: the puppy sitting, waiting,
   standing, bowing to play and trotting in eight drawings, the ball of
   yarn a third bigger than it was. Only the two
-  drawings the ledge's puppy bows and carries in keep their 24 square,
-  standing in the middle of a square of 32, until the ledge takes up
-  the carry drawn at its size. The
+  drawings the ledge's puppy bowed and carried in kept their 24 square,
+  standing in the middle of a square of 32, until the ledge took up
+  the carry drawn at its size (2026-12-15), when they went. The
   launcher's empty places show the same cat: sitting by an empty list,
   reading by a find that found nothing and asleep in a tray where nothing
   waits for him, in her 32 square drawings and shades and at her size in
