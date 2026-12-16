@@ -23,9 +23,15 @@ terminal and every held key. A window closing only detaches its viewer;
 when the last viewer to go said its window was closed by hand, the
 terminal tells `closed`, and the host keeps a mark so the next boot's
 restore file leaves that conversation out, until a viewer joins again.
-Each viewer of a conversation that ends is told why: "Conversation
+Each viewer a conversation lets go is told why: "Conversation
 released" when it was released back to plain pi, which its window can
-then start, and "Conversation closed" for any other end. A rebind after
+then start; "Conversation closed" when it ended for good, and only
+then, so a window may read those words as that; and "Conversation
+stopped, not ended" when it only left this host (the host stops or
+restarts, it parks with no screen to keep its viewers on or pi's screen
+won't stop for the park, or another holder takes it), which the engine
+says as it tells `closed`. A screen whose start fails still lets its
+viewers go with "Conversation closed", as the open fails. A rebind after
 pi replaced the session keeps the screen, its runtime and its viewers under
 the new id, and refuses a different runtime.
 

@@ -127,6 +127,8 @@ export interface Laying {
 	readonly now: number;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
+	/** Why it wasn't laid where it isn't there, in its arrival's words. */
+	readonly absent?: string;
 	/**
 	 * What its done file says went beside the archive and wasn't
 	 * laid, as parts it names too (scratch-parts-laid.ts): said with
@@ -409,7 +411,7 @@ function readInto(
 		archive = openSync(laying.archive, READ_AS_FILE);
 	} catch (error) {
 		return errnoOf(error) === "ENOENT"
-			? "the archive isn't here"
+			? (laying.absent ?? "the archive isn't here")
 			: `the archive couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
 	try {
