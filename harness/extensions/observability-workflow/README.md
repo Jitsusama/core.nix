@@ -28,7 +28,10 @@ from real data rather than by re-parsing CLI args.
   (`KEEP_EVERY_MS` in `beside.ts`), the runs recorded
   meanwhile in the one write, and once more as it ends: the
   table is written whole, and a worker's is then taken home
-  whole. A room's own table goes with the room, so until this a
+  whole. A session reloaded or begun again counts its 60 s
+  anew, and one killed inside them leaves the runs that
+  waited out of the table.
+  A room's own table goes with the room, so until this a
   round run on a room was never seen at home, and a room's
   session asked how a round at home did found nothing. Each
   machine writes its own file and reads the others'.

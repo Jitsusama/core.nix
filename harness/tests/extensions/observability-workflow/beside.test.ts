@@ -474,11 +474,11 @@ describe("a session's runs, kept beside its quest's record", () => {
 	});
 
 	it("write what waits once that time has gone by, with nothing asking", async () => {
-		const { room, writes } = counted({ everyMs: 60 });
+		// A clock that stands still: how long a write takes decides nothing.
+		const { room, writes } = counted({ everyMs: 40, now: () => 5_000 });
 
 		await room.keep(run("council-1", "a"), ctx);
 		const second = room.keep(run("council-1", "b"), ctx);
-		await quietFor(10);
 		const third = room.keep(run("council-1", "c"), ctx);
 		await Promise.all([second, third]);
 
@@ -522,6 +522,17 @@ describe("a session's runs, kept beside its quest's record", () => {
 		await room.settle();
 
 		expect([held, writes()]).toEqual(["done", 2]);
+	});
+
+	it("write at once again when the pace has passed", async () => {
+		let at = 0;
+		const { room, writes } = counted({ everyMs: 60_000, now: () => at });
+
+		await room.keep(run("council-1", "a"), ctx);
+		at = 60_000;
+		const next = await doneSoon(room.keep(run("council-1", "b"), ctx));
+
+		expect([next, writes()]).toEqual(["done", 2]);
 	});
 
 	// The same round, A: the quest was asked for as the write came, once

@@ -79,9 +79,9 @@ const TABLES_NAMED = 3;
  * the most, and a worker's node then takes it home whole; a run is
  * recorded at each subagent's end, each reviewer's and each advisor
  * review, so one worker's table, written at every record, was taken
- * home 71 times in ten minutes on 16 December 2026. A run is read
- * from the table long after it ended, so a minute costs its reader
- * nothing.
+ * home 71 times in ten minutes on 16 December 2026. A reader of the
+ * table sees a round's later rows up to this much later than they
+ * ended, and nothing tells it so.
  */
 export const KEEP_EVERY_MS = 60_000;
 
@@ -143,8 +143,9 @@ export interface Beside {
  * a round that ends all at once don't each write over the file the one
  * before read, no more than one write in the pace given, and what
  * went wrong logged once per change. A session killed inside the pace
- * leaves its last rows out of the table; they stay in this machine's
- * own.
+ * leaves the rows that waited out of the table, and nothing says so:
+ * they are in this machine's own store alone, which on a worker goes
+ * when the machine does.
  */
 export function createBeside(deps: BesideDeps = {}): Beside {
 	const record = deps.record ?? questRecordOf;
@@ -179,8 +180,10 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 		readonly at: Promise<QuestRecord | undefined>;
 	}[] = [];
 	let keeping: Promise<void> = Promise.resolve();
-	/** When the last write began; before any time where none has. */
+	/** When the last write was asked for; before any time where none was. */
 	let lastWrite = Number.NEGATIVE_INFINITY;
+	/** Whether a write is asked for that has yet to take what waits. */
+	let queued = false;
 	/** The write the runs that wait are held for, where one is. */
 	let due:
 		| {
@@ -270,6 +273,7 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 
 	/** Writes every run waiting, each quest's in one write of its table. */
 	const keepWaiting = async (): Promise<void> => {
+		queued = false;
 		const quests = new Map<string, { at: QuestRecord; runs: RunRecord[] }>();
 		for (const { run, at } of waiting.splice(0)) {
 			const found = await at;
@@ -286,18 +290,25 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 		const held = due;
 		due = undefined;
 		if (held !== undefined) clearTimeout(held.clock);
-		lastWrite = now();
-		keeping = keeping.then(keepWaiting).catch(() => {
-			// Telemetry: a run that didn't reach the record is still in
-			// this machine's own table, and no run waits on it.
-		});
+		if (!queued) {
+			queued = true;
+			lastWrite = now();
+			keeping = keeping.then(keepWaiting).catch(() => {
+				// Telemetry: a run that didn't reach the record is still in
+				// this machine's own table, and no run waits on it.
+			});
+		}
 		held?.begin(keeping);
 		return keeping;
 	};
 
 	/** The write that takes what waits: now, or once the pace allows. */
 	const paced = (): Promise<void> => {
-		const wait = lastWrite + everyMs - now();
+		// A write that has yet to begin takes whatever waits as it does.
+		if (queued) return keeping;
+		// No longer than the pace, whatever the clock says: a machine's
+		// clock set back would hold a run for as long as it was set back.
+		const wait = Math.min(everyMs, lastWrite + everyMs - now());
 		if (wait <= 0) return writeNow();
 		if (due === undefined) {
 			let begin: (write: Promise<void>) => void = () => {};
