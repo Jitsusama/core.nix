@@ -294,7 +294,11 @@ reader.
   terminal a table under its heads, of the quests that haven't ended,
   the one changed last at its end, the rest counted in a closing line
   and listed with `--all`, when it changed going first at a narrow
-  one, and what a worker machine read elsewhere in a table of its own
+  one, and what a worker machine read elsewhere in a table of its
+  own, each status and priority in the word the hypha tool says for
+  the record's, by the crate's copy of the pairs, which it holds
+  whole, a word the pairs lack as written, and the help saying whose
+  words each reader gets
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut
