@@ -36,7 +36,6 @@ import {
 	BACKGROUND_PARK_AFTER_MS,
 	clearEase,
 	clearOutlivedAwake,
-	clearOutlivedParks,
 	clearParked,
 	EASED_PARK_AFTER_MS,
 	flagsLost,
@@ -117,6 +116,7 @@ import {
 } from "../../lib/mesh/own-hold.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
+import { sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
 import { spokeAtIn, wroteLately } from "./spoke.ts";
@@ -568,16 +568,6 @@ function lastMessageAt(ctx: Parkable): number | undefined {
 		return Number.isNaN(when) ? undefined : when;
 	}
 	return undefined;
-}
-
-/**
- * Clear the awake notes and park markers that outlived what wrote them.
- * The notes go first: their sweep never throws, so a marker sweep that
- * fails still leaves them true.
- */
-function sweepOutlived(folder: string | undefined): void {
-	clearOutlivedAwake(folder);
-	clearOutlivedParks(folder);
 }
 
 /**

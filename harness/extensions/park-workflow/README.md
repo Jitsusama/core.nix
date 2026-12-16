@@ -438,3 +438,13 @@ over the mesh notes no turn has read yet, so a key that woke it is
 not left waiting for the person to type something (on 2026-11-07
 Joel had to type "." into three woken orchestrators). A first prompt
 to come, a run under way or a turn already asked reads them instead.
+
+A marker written before the machine booted is no park: its holder
+went with that boot, so nothing would start its session on a wake.
+Each session's start clears every such marker and says in the host's
+log, by session, which went ([`outlived.ts`](outlived.ts)), since a
+marker's going is not undone; each session still resumes from its
+log. A Mac says when it booted through `sysctl -n kern.boottime`
+(`lib/internal/machine/booted.ts`). Until 16 December 2026 it said
+nothing, a marker there read as this boot's for good, and one Mac
+held 48 of them, 43 of earlier boots.
