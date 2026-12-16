@@ -260,6 +260,7 @@ fn over_links(
     };
     measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
     measures.extend(realm.measures());
+    measures.push(spread.told(cells));
     measures.push(spread.ended());
     Ok(measures)
 }

@@ -160,6 +160,38 @@ impl Spread {
         )))
     }
 
+    /// How many of the realm's `cells` a worker's machine holds a
+    /// presence of, its own sessions' and those its link told it of
+    /// other machines', the fewest of the first [`WORKERS_KEPT`]
+    /// workers read. A link tells a worker no more than
+    /// `stubs::MOST_FROM` of one machine's sessions and
+    /// `stubs::TOLD_MOST` in all, and a session a machine holds
+    /// nothing of is one its harness refuses to write to
+    /// (`src/link/stubs.rs`), so past those a cell reaches only part
+    /// of the realm. It has no bound: the code names none.
+    pub fn told(&self, cells: usize) -> Measure {
+        let read: Vec<usize> = (self.workers.iter().take(WORKERS_KEPT))
+            .filter_map(|(home, _)| {
+                // A worker whose folder can't be listed is left out
+                // of the fewest, and the note says how many were read.
+                let presences = fs::read_dir(home.mesh().join("presence")).ok()?;
+                Some(presences.filter_map(Result::ok).count())
+            })
+            .collect();
+        let fewest = read.iter().min().copied().unwrap_or(0);
+        Measure::said(
+            "workers",
+            "cells of the realm a worker holds a presence of, fewest read",
+            home::to_f64(fewest),
+            "",
+        )
+        .noted(format!(
+            "of {cells}; {} workers read: a link tells a worker 64 of one machine's \
+             sessions and 4096 in all, and a harness writes to none it holds nothing of",
+            read.len()
+        ))
+    }
+
     /// How many links the person's node says ended, and what its log
     /// said just before the first: a link that ends takes its
     /// machine's cells out of reach until another is dialled.
