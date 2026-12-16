@@ -168,18 +168,32 @@ function logsHere(root: string, sinceMs: number): string[] {
 	}
 	return folders
 		.flatMap((folder) => {
+			if (isFile(join(root, folder))) {
+				// A file beside the session folders: a log kept at the root, or none.
+				return folder.endsWith(".jsonl") ? [join(root, folder)] : [];
+			}
 			let names: string[];
 			try {
 				names = readdirSync(join(root, folder));
 			} catch {
-				// A file beside the session folders: a log kept at the root, or none.
-				return folder.endsWith(".jsonl") ? [join(root, folder)] : [];
+				// Removed since it was listed, or not to be read: it holds nothing.
+				return [];
 			}
 			return names
 				.filter((name) => name.endsWith(".jsonl"))
 				.map((name) => join(root, folder, name));
 		})
 		.filter((path) => writtenSince(path, sinceMs));
+}
+
+/** Whether `path` is a plain file, or a link to one. */
+function isFile(path: string): boolean {
+	try {
+		return statSync(path).isFile();
+	} catch {
+		// Removed since it was listed: no file.
+		return false;
+	}
 }
 
 /** Whether a log was written since `sinceMs`, so it can hold anything since. */

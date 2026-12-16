@@ -41,13 +41,13 @@
  * see what that landing left open. It rides the answer and nothing
  * else, so it starts no turn and the strip shows none of it.
  *
- * The answer to a call that says a wait on one cell for something no
- * cell need be asked for ends with the road that is open instead
+ * The answer to a call that newly says a wait on one cell or machine
+ * for a merge ends with when that merge is the session's own to make
  * (`lib/mesh/waits-on-one.ts`): Joel, 14 December, «why is there a merge
  * machine? why can't every cell merge?» One strip had said «the merge
- * is the orchestrator's to give» five times, eighteen hours in all,
- * over a merge the repository's gate decides. The moment a session says such a wait is
- * the moment it can take the road, and the line stays its own to say.
+ * is the orchestrator's to give» five times, eighteen hours in all.
+ * The moment a session says such a wait is the moment it can take the
+ * road, and the line stays its own to say.
  *
  * On a cloud room only the hour counts. Its sessions once went away
  * as they started, since nobody sits at its screen, and one from then
@@ -94,7 +94,7 @@ import { findJobHost, type Job } from "../../lib/jobs/host.ts";
 import { loadedQuest } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
 import type { ReadingLine } from "../../lib/mesh/own-reading.ts";
-import { roadsOf } from "../../lib/mesh/waits-on-one.ts";
+import { roadOf } from "../../lib/mesh/waits-on-one.ts";
 import { type Docked, dock } from "../../lib/ui/dock.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
@@ -699,6 +699,7 @@ export default function standingWidget(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const said = Date.now();
 			const before = standing.now?.text;
+			const waitedOn = standing.waitingOn?.text;
 			standing = standingAfter(standing, saidIn(params), said);
 			// A Now line said, the same words or new, has no work behind it,
 			// and one cleared claims nothing. Words kept as they were after a
@@ -725,9 +726,15 @@ export default function standingWidget(
 			const answer = answerFor(standing, shown, count);
 			// The session's own reading rides the answer to a landing, last.
 			const read = landed ? await readingFor(ctx, said) : undefined;
-			// A wait this call says on one cell, for what no cell need give.
+			// A wait this call newly says, as the line is kept: said again in
+			// the same words it was answered already.
+			const waits = standing.waitingOn?.text;
 			const road =
-				params.waitingOn === undefined ? undefined : roadsOf(params.waitingOn);
+				params.waitingOn === undefined ||
+				waits === undefined ||
+				waits === waitedOn
+					? undefined
+					: roadOf(waits);
 			return {
 				content: [
 					{

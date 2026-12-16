@@ -17,7 +17,7 @@ import {
 	onceEach,
 	onOf,
 	renderWaits,
-	roadsOf,
+	roadOf,
 	type Said,
 	safelyOf,
 	type Wait,
@@ -238,51 +238,51 @@ describe("the waits a session's lines make", () => {
 });
 
 describe("what a session is told as it says what it waits on", () => {
-	const LEFT =
-		" If the words name something else, the line stands as you said it.";
-
-	it("says the gate decides a merge that waits on a cell, naming the words it read", () => {
-		expect(roadsOf("the merge is the orchestrator's to give")).toBe(
-			`"the merge is the orchestrator's to give" reads as a wait on one cell for a merge, or leave to merge. Nothing waits on one cell for that: a merge of your own change is no other cell's to give or to run: the repository's own gate decides it, so run that gate at your head and merge on its yes with review_offer merge.${LEFT}`,
+	it("says when a merge that waits on a cell is the session's own to make, quoting the words it read", () => {
+		expect(roadOf("the merge is the orchestrator's to give")).toBe(
+			`"the merge is the orchestrator's to give" reads as a wait on one cell or machine for a merge, or leave to merge. If the change is your own, no cell gives its merge or runs it for you: the rule on merging a change you put up yourself says when that merge is yours to make, through the repository's own gate with review_offer merge, and what waits for the person instead. If it is another cell's change, a hold or the person's leave that you wait on, the line stands as you said it.`,
 		);
-	});
-
-	it("says a need finds who holds a thing", () => {
-		expect(roadsOf("the hub to say who owns the fence")).toContain(
-			"a need put to the network with mesh_send to need",
-		);
-	});
-
-	it("knows a cell by a token shaped as an address that holds a letter and a digit", () => {
-		expect(roadsOf("CELL0K to merge the fold")).toContain("review_offer merge");
-		expect(roadsOf("MERGED means the merge is in")).toBeUndefined();
-	});
-
-	it("says each act's road once, for the first thing that names it", () => {
-		const said = roadsOf(
-			"the gate seat; the owner's merge; the hub on who owns it; the gate run",
-		);
-		expect(said?.match(/review_offer merge/g)).toHaveLength(1);
-		expect(said).toContain('"the gate seat" reads as');
-		expect(said).toContain('"the hub on who owns it" reads as');
-		expect(said?.endsWith(LEFT)).toBe(true);
 	});
 
 	it.each([
-		[""],
-		["Nothing of yours"],
-		["the merge queue"],
-		["my council's review"],
-		["You: leave to merge"],
-		["the 02:15Z read of the owner's change"],
-		["the disk owner's yes"],
-		["the lead's review of the fold"],
-		["the next laptop update, which carries the merge"],
-		["Thursday's reads from home by the keeper"],
-		["the owner's next head"],
-		["The orchestrator to end this session"],
-	])("says nothing of «%s»", (line) => {
-		expect(roadsOf(line)).toBeUndefined();
+		["the merge machine"],
+		["The gate seat: three peers' changes run before mine"],
+		["Core's keeper to gate and merge the fold"],
+		// Words can't tell whose change it is, so the note says when, not that.
+		["Owners' next heads and merges"],
+	])("says it of «%s»", (line) => {
+		expect(roadOf(line)).toContain("If the change is your own");
+	});
+
+	it("says it once, of the first thing in a line that reads so", () => {
+		const said = roadOf("the gate run; the owner's merge; the gate seat");
+		expect(said?.startsWith('"the owner\'s merge" reads as')).toBe(true);
+		expect(said?.match(/review_offer merge/g)).toHaveLength(1);
+	});
+
+	it.each([
+		["", "nothing said"],
+		["Nothing of yours", "no wait"],
+		["the merge queue", "a program"],
+		["my lane's merge check", "the session's own"],
+		["the 02:15Z read of the owner's merge", "a time"],
+		["You: leave to merge", "the person"],
+		["Joel's leave to merge, asked by the lead", "the person, beside a cell"],
+		["the hub's hold on merges", "a hold"],
+		["the merge, held by the lead until the read", "a hold"],
+		[
+			"CELL0K to merge the fold",
+			"an address alone, which no record here knows",
+		],
+		["SHA256 of the merge by BASE64", "capitals that are no cell"],
+		["the disk owner's yes", "a yes"],
+		["the lead's review of the fold", "a read"],
+		["the hub to say who owns the fence", "who holds a thing"],
+		["the next laptop update, which carries the merge", "a lay"],
+		["the owner's next head", "another cell's work"],
+		["The orchestrator to end this session", "an end"],
+	])("says nothing of «%s»: %s", (line) => {
+		expect(roadOf(line)).toBeUndefined();
 	});
 });
 

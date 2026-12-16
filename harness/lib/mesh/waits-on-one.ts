@@ -39,14 +39,15 @@
  * could be done.
  *
  * Counting is half of it. Where a road is open today that takes an act
- * out of one cell's hands (a gate that decides a merge, a need put to
- * the network), a session that says it waits on a cell for that act is
- * told the road as it says so ({@link roadsOf}), by the same words that
- * count it: on the first read of one machine, cells said 157 such waits
- * for a merge in seven days and stood 74 hours in them. Only an act
- * whose words sort well is given a road: of 22 drawn from the 104
- * things that machine's sessions waited on that read as a cell's read
- * of a change, 13 were reads of something else, so a read has none yet.
+ * out of one cell's hands, a session that says it waits on a cell for
+ * that act is told the road as it says so ({@link roadOf}), by the same
+ * words that count it. Only a merge has one: in the seven days to
+ * 16 December the sessions of one cloud machine said 166 waits on a
+ * cell or machine for a merge and stood 118 hours in them, and the
+ * words for one sort well. A read's do not (of 22 things drawn from
+ * those that read as a cell's read of a change, 13 were reads of
+ * something else), and the road to who holds a thing is the need that
+ * may itself have named the cell.
  */
 
 import { groupNamed } from "./group.ts";
@@ -88,7 +89,9 @@ export interface Act {
 	readonly how: string;
 	/**
 	 * What a cell does in place of waiting, where that road is open
-	 * today: said to a session as it names such a wait.
+	 * today: a sentence said to a session as it names such a wait. It
+	 * says when the road is the session's, never that it is: the words
+	 * can't tell whose change a merge is of.
 	 */
 	readonly road?: string;
 }
@@ -122,7 +125,7 @@ export const ACTS: readonly Act[] = [
 		words: /\bmerg(e|es|ed|ing)\b|\bgate seat\b/i,
 		safely: "itself",
 		how: "the repository's gate decides, and any cell merges on its yes",
-		road: "a merge of your own change is no other cell's to give or to run: the repository's own gate decides it, so run that gate at your head and merge on its yes with review_offer merge",
+		road: "If the change is your own, no cell gives its merge or runs it for you: the rule on merging a change you put up yourself says when that merge is yours to make, through the repository's own gate with review_offer merge, and what waits for the person instead",
 	},
 	{
 		act: "restart",
@@ -168,7 +171,6 @@ export const ACTS: readonly Act[] = [
 		words: /\bwho (owns|holds)\b|\ban owner\b|\bname (of )?an? (owner|cell)\b/i,
 		safely: "itself",
 		how: "a need put to the network finds the cell or starts it",
-		road: "who works on a thing is found by a need put to the network with mesh_send to need, which answers whether or not one cell is awake",
 	},
 	{
 		act: "work",
@@ -252,36 +254,29 @@ export function onOf(item: string, heard: ReadonlySet<string>): On {
 	return "unknown";
 }
 
-/** A token shaped as an address that holds a letter and a digit, as most do and few words do. */
-const LIKE_AN_ADDRESS = /^(?=.*[A-Z])(?=.*\d)/;
+/** A wait that says itself why it stands: a hold, which a cell keeps until it lifts it. */
+const HELD = /\bholds?\b|\bheld\b/i;
 
 /**
- * What a session is told as it says what it waits on: for each thing
- * in `line` that reads as a wait on a cell or a machine for an act with
- * an open road, the road, once an act. Nothing where the line names
- * none. The mesh's record is not read here, so a cell is known by the
- * word for one or by a token shaped as an address that holds both a
- * letter and a digit. The words missort some lines, so what is said
- * names the words it read and leaves the line to the session.
+ * What a session is told as it says what it waits on: for the first
+ * thing in `line` that reads as a wait on a cell or a machine for an
+ * act with an open road, the road. Nothing where the line names none,
+ * and nothing of a thing that names the person or a hold, whose wait
+ * is theirs to end. The mesh's record is not read here, so a cell is
+ * known only by the word for one, never by an address. The words can't
+ * tell whose change a merge is of, so what is said quotes what it read,
+ * says when the road is the session's and leaves the line to it.
  */
-export function roadsOf(line: string): string | undefined {
-	const said: string[] = [];
-	const told = new Set<string>();
+export function roadOf(line: string): string | undefined {
 	for (const item of itemsOf(line)) {
-		const heard = new Set(
-			(item.match(ADDRESS) ?? []).filter((one) => LIKE_AN_ADDRESS.test(one)),
-		);
-		const on = onOf(item, heard);
+		const on = onOf(item, new Set());
 		if (on !== "cell" && on !== "machine") continue;
+		if (PERSON.test(item) || HELD.test(item)) continue;
 		const act = ACTS.find((one) => one.words.test(item));
-		if (act?.road === undefined || told.has(act.act)) continue;
-		told.add(act.act);
-		said.push(
-			`"${item}" reads as a wait on one cell for ${act.what}. Nothing waits on one cell for that: ${act.road}.`,
-		);
+		if (act?.road === undefined) continue;
+		return `"${item}" reads as a wait on one cell or machine for ${act.what}. ${act.road}. If it is another cell's change, a hold or the person's leave that you wait on, the line stands as you said it.`;
 	}
-	if (said.length === 0) return undefined;
-	return `${said.join(" ")} If the words name something else, the line stands as you said it.`;
+	return undefined;
 }
 
 /** The things a «waiting on» line names, each a wait of its own. */

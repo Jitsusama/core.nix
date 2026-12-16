@@ -169,34 +169,65 @@ describe("the standing strip", () => {
 	});
 
 	// 14 December: «why is there a merge machine? why can't every cell merge?»
-	it("answers a wait on one cell for a merge with the gate that decides it, and keeps the line", async () => {
+	it("answers a wait on one cell for a merge with when the merge is its own, as the line is kept", async () => {
 		const session = loaded();
 		await session.start();
 
 		const said = await session.call({
-			waitingOn: "the merge is the orchestrator's to give",
+			waitingOn: "the merge is the\norchestrator's to give",
 		});
 
 		expect(said).toContain(
-			"Waiting on: the merge is the orchestrator's to give\n\"the merge is the orchestrator's to give\" reads as a wait on one cell for a merge, or leave to merge.",
+			"Waiting on: the merge is the orchestrator's to give\n\"the merge is the orchestrator's to give\" reads as a wait on one cell or machine for a merge, or leave to merge. If the change is your own,",
 		);
-		expect(said).toContain("merge on its yes with review_offer merge");
+		expect(said).toContain("through the repository's own gate");
 		expect(session.entries.at(-1)?.data).toMatchObject({
 			waitingOn: { text: "the merge is the orchestrator's to give" },
 		});
 	});
 
-	it("says no road for a wait on a program, nor in a call that says no wait", async () => {
+	it("says it once for a line: not when the same words are said again, and again when they change", async () => {
+		const session = loaded();
+		await session.start();
+		const told = "reads as a wait";
+
+		expect(await session.call({ waitingOn: "the owner's merge" })).toContain(
+			told,
+		);
+		expect(
+			await session.call({ waitingOn: "the owner's merge", now: "the fold" }),
+			"the same words said again",
+		).not.toContain(told);
+		expect(
+			await session.call({ now: "the next change" }),
+			"a call that says no wait",
+		).not.toContain(told);
+		expect(
+			await session.call({ waitingOn: "the merge queue" }),
+			"a wait on a program",
+		).not.toContain(told);
+		expect(
+			await session.call({ waitingOn: "" }),
+			"a wait cleared",
+		).not.toContain(told);
+		expect(await session.call({ waitingOn: "the owner's merge" })).toContain(
+			told,
+		);
+	});
+
+	it("puts it after the standing and before the session's own reading of a landing", async () => {
 		const session = loaded();
 		await session.start();
 
-		expect(await session.call({ waitingOn: "the merge queue" })).not.toContain(
-			"reads as a wait",
-		);
-		await session.call({ waitingOn: "the owner's merge" });
-		expect(await session.call({ now: "the next change" })).not.toContain(
-			"reads as a wait",
-		);
+		const said =
+			(await session.call({
+				landed: "the fold, merged",
+				waitingOn: "the gate seat",
+			})) ?? "";
+
+		const lines = said.split("\n");
+		const at = lines.findIndex((line) => line.includes("reads as a wait"));
+		expect(lines[at - 1]).toBe("Waiting on: the gate seat");
 	});
 
 	// 14 December: a strip read "Waiting on: merge machine" twenty

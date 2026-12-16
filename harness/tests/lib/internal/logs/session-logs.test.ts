@@ -104,12 +104,22 @@ describe("which logs a span holds", () => {
 		writeFileSync(stale, '{"type":"session","id":"s-old"}\n');
 		utimesSync(atRoot, new Date(NOW - DAY_MS), new Date(NOW - DAY_MS));
 		utimesSync(stale, new Date(NOW - 40 * DAY_MS), new Date(NOW - 40 * DAY_MS));
-		writeFileSync(join(sessionsDir, "notes.txt"), "no log");
-		mkdirSync(join(sessionsDir, "a-folder.jsonl"));
+		const notes = join(sessionsDir, "notes.txt");
+		writeFileSync(notes, "no log");
+		const folder = join(sessionsDir, "a-folder.jsonl");
+		mkdirSync(folder);
+		for (const decoy of [notes, folder]) {
+			utimesSync(decoy, new Date(NOW - DAY_MS), new Date(NOW - DAY_MS));
+		}
+		// The index names the root's session too, which is here and so not away.
+		index(
+			{ name: "h/a/s-root.1.age", id: "s-root", ended: "2026-10-27T12:00:00Z" },
+			{ name: "h/a/s-gone.1.age", id: "s-gone", ended: "2026-10-27T12:00:00Z" },
+		);
 
-		expect(
-			sessionLogs(NOW - 7 * DAY_MS, { sessionsDir, indexPath }).here.sort(),
-		).toEqual([here, atRoot].sort());
+		const logs = sessionLogs(NOW - 7 * DAY_MS, { sessionsDir, indexPath });
+		expect(logs.here.sort()).toEqual([here, atRoot].sort());
+		expect(logs.away.map((log) => log.id)).toEqual(["s-gone"]);
 	});
 
 	it("passes over an index line cut short", () => {
