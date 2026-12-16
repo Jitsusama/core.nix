@@ -29,6 +29,7 @@ mod kit;
 mod known_here;
 mod made_by;
 pub(crate) mod misread;
+mod own_node;
 mod reached;
 mod runs_beside;
 mod stopped;
@@ -42,6 +43,7 @@ pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
+pub use own_node::{Bar, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
@@ -638,6 +640,15 @@ pub struct Machine {
         deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
+    /// What its node of the realm itself takes of it ([`OwnNode`]).
+    /// None from a node that keeps no counts of itself or is too old
+    /// to say, and where the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "own_node::heard"
+    )]
+    pub node: Option<Box<OwnNode>>,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
@@ -1042,6 +1053,10 @@ pub enum AcceleratorKind {
 pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
     let mut machine = measure(name, sources);
     machine.declared = machine.declared.map(|said| said.in_realm(realm));
+    let now = jiff::Timestamp::now().as_second();
+    // As with how busy it is: one measured to stand in says none.
+    let counts = sources.busy.then_some(&sources.reached);
+    machine.node = counts.and_then(|beside| own_node::read(beside, realm, now));
     machine
 }
 
@@ -1293,6 +1308,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(&sources.system.harness),
+        // Only a measure for a realm says it, of that realm's node.
+        node: None,
         misread: Vec::new(),
     }
 }

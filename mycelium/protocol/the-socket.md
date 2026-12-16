@@ -1955,6 +1955,35 @@ node built before the word, and where a node hears a word in no shape
 it knows. The kernel counts `at` back from its clock, so a clock set
 moves it by as much and it is no name for a boot; a count is its
 interface's own, so one made again since the boot begins at nought.
+Its `node` is what its node of the realm itself takes of it, as that
+node counts once a minute of its one process, its threads with it
+and no process it started: `since`, the second the node started;
+`seconds`, how many the rates are counted over, 600 at the most;
+`processor`, its share of one core over them, so 0.197 is 19.7% of
+one; `read` and `written`, the bytes a minute it read and wrote that
+reached storage; `read_calls`, the read calls it made a minute, and
+`read_calls_bytes`, the bytes a minute those calls gave back, as the
+kernel counts them, from storage, the page cache, a socket or a pipe
+alike; `memory`, the bytes resident for it as last read; `sent`, the
+bytes its links sent in the last hour, or since it started where
+that is less, by the tally each link keeps, and `received`, the
+bytes they received over the same time, which no node counts yet;
+`disk`, the bytes its state folder takes, sized once an hour;
+`busy_sessions`, the most sessions on the machine whose presence
+said busy at once over the seconds, so 0 is a node at rest; and
+`bar`, the most a node at rest may take over ten minutes, its
+`processor`, `read` and `written` as those are said: 0.05, 10000000
+and 1000000, a ruling of the crate's lead that rides here so that no
+reader keeps a copy. A count not read is absent, never 0: each rate
+while `seconds` is under 60, so a node just started is judged by
+nobody, `read`, `written`, the two of its calls and `memory` on
+macOS, and `disk` until it is first sized, a minute after the node
+starts. What a link another machine dialled takes is its own
+process's and is in none of these but `sent`. `node` itself is
+absent from a measure for no realm, from a node built before the
+word, once that node's newest count is over 180 s old, and where a
+node hears a word in no shape it knows, a `processor` that is no share
+among them; a key in it that a reader doesn't know is passed over.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -3234,7 +3263,8 @@ its link knows it, the machine that reads, and each such key since
 its last line, and never a word the machine said. The keys are
 `accelerators`, `attended`,
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
-`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `reached`,
+`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
+`reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
 `updated` and `work_disk`: each where its word says something and
 is in a shape the node doesn't read or is past reading;
