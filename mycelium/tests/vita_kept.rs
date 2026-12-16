@@ -7,36 +7,17 @@
 use std::io::{BufRead as _, BufReader};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 
 use serde_json::{Value, json};
 
 mod socket_home;
+mod vita_asked;
 mod vita_node;
 
 use socket_home::home;
+use vita_asked::asked as vita;
 use vita_node::{Held, stand_in};
-
-/// `mycelium vita` with `words`, asked of the node at `socket`, its
-/// state kept under `home`.
-fn vita(home: &Path, socket: &Path, words: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    command
-        .args(["--realm", "work", "--socket"])
-        .arg(socket)
-        .arg("vita")
-        .args(words)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home)
-        .env("COLUMNS", "100")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        // No worker socket of the session running the tests, as one on
-        // a worker is told.
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null());
-    command
-}
 
 /// What `mycelium vita` and `words` did, and what it printed.
 fn ran(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {

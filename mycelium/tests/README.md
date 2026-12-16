@@ -840,6 +840,9 @@ reader.
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
   kept, and the numbers never read
+- `vita_asked/`: `mycelium vita` as its own process, asked of a node
+  at a socket with its state under a temporary home, that `vita.rs`
+  and `vita_kept.rs` share
 - `vita_node/`: a stand-in answering as a node does, each kind with
   the records a test gives it, that `vita.rs` and `vita_kept.rs`
   share
