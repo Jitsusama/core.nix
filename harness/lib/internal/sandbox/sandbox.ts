@@ -555,8 +555,6 @@ export type Sandbox =
 			readonly gcloud?: CloudGrantSource;
 			/** Drawn for a language server, with no way to gcloud's settings. */
 			readonly served?: boolean;
-			/** The disk the node's worker socket is judged on, unless the real one. */
-			readonly workerSockets?: SocketDisk;
 			/** The disk the agents' Nix door is judged on, unless the real one. */
 			readonly nixDoors?: NixDoorDisk;
 			/** What reads the machine's grants, unless `machineGrants`. */
@@ -1268,13 +1266,11 @@ export function wrapFor(
 				grants.network === false
 					? { by: "bwrap", bwrap: sandbox.bwrap }
 					: undefined;
-			// A language server runs no one's ask, so it reaches no node;
-			// nor does a command whose network the grants close, since the
-			// node's socket leads to the mesh and every machine on it.
-			const workerSocket =
-				served || closed
-					? undefined
-					: fencedWorkerSocket(place.env, sandbox.workerSockets);
+			// No strict session's command is let through to the node's worker
+			// socket, which leads to the mesh and every machine on it: strict
+			// is the fence for a stranger's text, and a command there that
+			// reads the mesh is a road out of it. The session's own mesh
+			// tools run in pi's process and reach the node as they did.
 			const rules = strictRules({
 				home,
 				env: place.env,
@@ -1282,7 +1278,6 @@ export function wrapFor(
 				cwd: place.cwd,
 				repository: worktreeRepository(place.cwd, home),
 				...(served ? { served } : {}),
-				...(workerSocket ? { workerSocket } : {}),
 				...(nixAgents ? { nixAgents } : {}),
 				grants,
 				// A language server dispatched no fleet, so reads no report.
@@ -1298,7 +1293,6 @@ export function wrapFor(
 			const passed: Record<string, string> = {
 				...(token ? { GH_TOKEN: token } : {}),
 				...(served ? {} : cloudVariables(grant, home, place.env)),
-				...workerSocketPassed(workerSocket),
 			};
 			return (command) =>
 				sandboxedCommand(

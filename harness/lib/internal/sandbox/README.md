@@ -41,9 +41,10 @@ sandbox its hour-long tokens.
   every strict command under it: landrun is told of no network, so
   Landlock refuses TCP, and the command runs in a network namespace
   of its own, bubblewrap's, since a datagram leaves under Landlock
-  alone; with no bubblewrap no command runs. Such a command isn't
-  let through to the node's worker socket either, which leads to the
-  mesh and every machine on it.
+  alone; with no bubblewrap no command runs. pi-fence's strict run
+  under such a file isn't let through to the node's worker socket
+  either, which leads to the mesh and every machine on it; a strict
+  session's own command never is, whatever the file says.
   It is read for the session's own place (its home and its runtime
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),

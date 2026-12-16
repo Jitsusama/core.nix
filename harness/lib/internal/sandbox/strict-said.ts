@@ -34,7 +34,7 @@ const STRICT =
 
 /** What the profile keeps out, but for the credentials. */
 const KEPT_OUT =
-	"no SSH or signing agent, no session or system bus, writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login.";
+	"no SSH or signing agent, no session or system bus, no socket of the mesh's node (the session's own mesh tools reach it, a command doesn't), writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login.";
 
 /** The way on from a refusal. */
 const REFUSAL =
@@ -60,7 +60,7 @@ export function strictGrants(
 
 /** What a session is told where its machine's grants close the network. */
 const NO_NETWORK =
-	" Its commands reach no network: a fetch, a clone or a download there is refused, so what the work needs is laid in its folder before it starts. Nor do they reach the node, so `mycelium` run in one finds none, while the session's own mesh tools still do.";
+	" Its commands reach no network: a fetch, a clone or a download there is refused, so what the work needs is laid in its folder before it starts.";
 
 /**
  * Says the strict sandbox to a session, as `grants` widen it, and as
