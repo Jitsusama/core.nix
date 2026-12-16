@@ -37,7 +37,7 @@ mod stops_and_starts;
 mod talked;
 mod work_disk;
 pub use attended::Attended;
-pub use booted::Booted;
+pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Cpu, Power};
 pub use keeps_unattended::KeepsUnattended;
@@ -855,21 +855,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// This boot's id, where the system mints one at each boot: the id the
-/// harness writes in a session's owner, so the two agree on which parks
-/// this boot made. None where the system names no boot, or hasn't said.
-#[must_use]
-pub fn boot_id() -> Option<String> {
-    said_boot(&here::boot()?)
-}
-
-/// A boot's id as the system said it, its line's end let go; none where
-/// nothing is left.
-fn said_boot(said: &str) -> Option<String> {
-    let id = said.trim();
-    (!id.is_empty()).then(|| id.to_owned())
 }
 
 /// The count processor use is measured from, kept between measures.
@@ -2034,6 +2019,7 @@ mod tests {
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
+        let said_boot = booted::said_boot;
         assert_eq!(
             said_boot("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40\n").as_deref(),
             Some("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40"),
