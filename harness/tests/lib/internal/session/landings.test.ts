@@ -16,6 +16,7 @@ import {
 	standing,
 	withLanding,
 } from "../../../../lib/internal/session/landings.ts";
+import { SAID_NOTICE_KINDS } from "../../../../lib/internal/session/notice-kind.ts";
 
 const noon = Date.parse("2026-11-01T12:00:00.000Z");
 const landing = (ref: string, minutesAgo = 0): Landing => ({
@@ -384,5 +385,70 @@ describe("a session's posts on a change said as a landing", () => {
 			isLanding({ ...landing("world#3101 posts"), posted: said }),
 			`${name} read as a landing`,
 		).toBe(false);
+	});
+});
+
+// Joel, 15 December, of the page that says only what waits on him
+// rings: "let's build it and iterate as we go along". The page: "A
+// session says which kind each of its things is, and your laptop
+// works out the kind of everything else."
+describe("a landing's kind of notice", () => {
+	it("is carried as noticeKind when its session says one", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{
+				ref: "core.nix#12316",
+				what: "Raise no want for a closing question",
+				person: "A reply that only ends on a question no longer rings.",
+				noticeKind: "important",
+			},
+			noon,
+		);
+
+		expect(heard).toEqual([
+			expect.objectContaining({
+				ref: "core.nix#12316",
+				noticeKind: "important",
+			}),
+		]);
+	});
+
+	// Unmarked writes nothing, so its reader works one out by what the
+	// thing is, and a landing kept before landings said one reads the
+	// same as one said today.
+	it("is left out when its session says none", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(events, { ref: "core.nix#1", what: "Tidy a test" }, noon);
+
+		expect(heard).toHaveLength(1);
+		expect(heard[0]).not.toHaveProperty("noticeKind");
+	});
+
+	// A landing is a fact and its mark is not: a record a later harness
+	// wrote with a kind this one doesn't know is still something that
+	// landed, and would otherwise fall out of every count of them.
+	it("is still a landing with a kind this version doesn't know, heard as unmarked", () => {
+		const said = { at: new Date(noon).toISOString(), ref: "a#1", what: "x" };
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		for (const noticeKind of SAID_NOTICE_KINDS)
+			expect(isLanding({ ...said, noticeKind }), noticeKind).toBe(true);
+		expect(isLanding(said), "unmarked").toBe(true);
+		expect(isLanding({ ...said, noticeKind: "urgent" }), "urgent").toBe(true);
+
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "urgent" });
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "needs" });
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "interest" });
+
+		expect(heard).toEqual([said, said, { ...said, noticeKind: "interest" }]);
 	});
 });

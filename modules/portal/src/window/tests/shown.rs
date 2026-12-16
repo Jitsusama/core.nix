@@ -109,11 +109,16 @@ fn a_focus_gained_is_his_look_once_it_has_stood_or_at_a_key_of_his_and_not_as_it
     assert_eq!(wakes, Some(at(7000)), "when it's woken to say his look");
     let (shown, _) = hears(Told::Woke(at(7000)));
     assert_eq!(shown.as_deref(), Some("GATE01"), "a focus that stood");
-    // And a key of his is one at once.
+    // And a key of his is one at once, as he presses it: one let
+    // go reaches a window that took the focus over a key held.
     hears(Told::Terminal(Event::FocusLost, at(8000)));
     hears(Told::Terminal(Event::FocusGained, at(9000)));
-    let key = Event::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
-    let (shown, _) = hears(Told::Terminal(key, at(9100)));
+    let mut key = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+    key.kind = crossterm::event::KeyEventKind::Release;
+    let (shown, _) = hears(Told::Terminal(Event::Key(key), at(9050)));
+    assert_eq!(shown, None, "a key let go was said as his look");
+    key.kind = crossterm::event::KeyEventKind::Press;
+    let (shown, _) = hears(Told::Terminal(Event::Key(key), at(9100)));
     assert_eq!(shown.as_deref(), Some("GATE01"), "a key of his");
 }
 
