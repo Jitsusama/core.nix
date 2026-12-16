@@ -6016,20 +6016,31 @@ while a start is still landing, sixty-four at the most, the oldest
 going first, and is said on the line of the start that lands as
 that hold, as that line is first written; once no start is landing
 each is let go. One that goes first is said nowhere, and its start
-reads as if its hold still stood. A holder outlives its node, so
-a hold may end while no node runs to be told. A node started
-again therefore looks once, at the first judgement of its
-sessions, at each hold on its own machine whose newest start
-wasn't refused, keeps no session and says no end, and where that
-hold's holder kept an outcome that reads, the start says its end
-as one told: `exit` or `signal` as the outcome says them, and
-`after_ms` how long after the hold began it ended, by the
-outcome's own two times, so no end is said where either doesn't
-read. It looks once, by the book's lines alone, and a holder
-keeps an outcome seven days. Known wrong: a start this node
+reads as if its hold still stood. A holder outlives its node, and
+only the node that began a hold is handed its holder's end, so a
+hold may end with no node to be told: while none runs, or once
+the node that began it was started again. A node started again
+therefore names, at the first judgement of its sessions, each
+hold on its own machine whose newest start wasn't refused, keeps
+no session and says no end, and asks of each once, at the first
+judgement that finds its holder no longer runs. For a hold that
+ended while no node ran that is the first judgement; for one
+that still ran it is the judgement made as the hold's record
+goes, which the node watches for, so it waits on the holder and
+on no clock. Where that holder kept an outcome that reads, the
+start says its end as one told: `exit` or `signal` as the outcome
+says them, and `after_ms` how long after the hold began it
+ended, by the outcome's own two times, so no end is said where
+either doesn't read. A holder keeps its outcome before its
+record goes, and keeps it seven days. The holds are named once,
+by the book's lines alone. Known wrong: a start this node
 relayed to another machine's node ends there, and this book is told
-nothing of it; a hold that still runs as the node that began it is
-started again, and ends later, is told to no book; a session
+nothing of it; a holder that ends keeping no outcome, as one the
+machine kills does, has its hold say no end where the node that
+began it was started again; a node that can't watch the folder of
+its holds asks of a hold that still ran only at its next
+judgement after the holder is gone, which waits on a presence
+changing; a session
 that named the hold and
 is gone again between two of the node's judgements is read as none;
 a hold begun again under an id the book holds a start of, and ended
