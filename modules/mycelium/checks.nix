@@ -4175,7 +4175,7 @@ onLinux {
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings, needs and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -4206,6 +4206,11 @@ onLinux {
             file = "${state}/pi/agentic-harness.pi/mesh-workflow/landings.json";
             records = "landings";
             key = "key";
+          };
+          need = {
+            file = "${state}/pi/agentic-harness.pi/mesh-workflow/needs.json";
+            records = "needs";
+            key = "need";
           };
           talk.talks = "${state}/pi/agentic-harness.pi/steer";
           waiting = {
@@ -4269,6 +4274,11 @@ onLinux {
               file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/landings.json";
               records = "landings";
               key = "key";
+            };
+            need = {
+              file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/needs.json";
+              records = "needs";
+              key = "need";
             };
             talk.talks = "${state}/pi/agentic-harness.pi/realms/other/steer";
           }
@@ -16427,10 +16437,10 @@ onLinux {
         # runs went, answered as this machine's node says it. Whoever
         # judges a build good for every room reads each room's own word,
         # from a room beside it as readily as from its maker: so this
-        # machine's end of a link asks its node on either of two grounds,
+        # machine's end of a link asks its node on any of three grounds,
         # whatever the other machine is to this one, and refuses the ask
-        # where neither holds. One is the key the link came in by, which
-        # proves the other machine's name. The other is this node's own
+        # where none holds. One is the key the link came in by, which
+        # proves the other machine's name. Another is this node's own
         # dial, where that dial pins the name of the machine it reaches,
         # goes over no way a provider's program keeps and reaches no
         # machine the node can give back. One dial is so, a line of a
@@ -16438,15 +16448,20 @@ onLinux {
         # and behind that name is no key's proof but the word of the
         # line's writer, with a host key only as far as the options the
         # node dials with hold the far end to one, which it neither sets
-        # nor checks. No module of core passes `--ssh-file`. The dials
-        # core does make are not so. That of an `--ssh` word, one for
-        # each machine `links` names, pins no name. That through a
+        # nor checks. No module of core passes `--ssh-file`. The third
+        # is its dial of an `--ssh` word, one for each machine `links`
+        # names, where the far end says that word as its name: it pins
+        # no name, and behind it is the word of whoever wrote the word,
+        # with a host key only as far as the options the node dials with
+        # hold the far end to one. That through a
         # provider's program does pin a name: of a machine the node made,
         # the one its provider said as it made it, or else, as of a
         # machine a line of the `--vias-file` names, the one its link
         # first says. But it goes over a way the program keeps, to a
-        # machine the node can give back. So on a machine core builds the
-        # ask is answered only over a link that came in by a key, and
+        # machine the node can give back, so it is no ground. So on a
+        # machine core builds the ask is answered over a link that came
+        # in by a key, and over the dial of an `--ssh` word that its far
+        # end says as its name. Otherwise
         # over a link this node dialled it is refused. Whether a room's
         # end so answers its maker rests on how the provider's program
         # brings the link in there, which this list doesn't read. An
@@ -16802,6 +16817,23 @@ onLinux {
         # followed, so who is answered was not
         # read again. The search was not made
         # again.
+        # With the change that brings in the third
+        # ground said above: `stood` of
+        # src/link/stood.rs, by which an end
+        # answers, is the same line for line, and
+        # `proved` of src/link/mod.rs, which it
+        # asks, takes one dial more, a word of the
+        # node's start that its far end says as
+        # its name (`Dialled::Word` of
+        # src/link/dialled.rs, where what a dial
+        # says of its far end now stands). So who
+        # is answered is as it was but for that
+        # dial. `takes_no_word_because` of
+        # src/link/stood.rs changes in one line: this
+        # end asks no such end how its take went,
+        # since the word holds it to no name
+        # before it says one. The search was not
+        # made again.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:

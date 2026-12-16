@@ -146,6 +146,10 @@ pub(super) enum Asked {
     /// own: a page of their index, one's record, or one document of one
     /// ([`hyphae`]).
     Hyphae(hyphae::Asking),
+    /// Which of this node's quests say a need's words, for a process
+    /// in a hold that reads the realm, as the first and only ask of a
+    /// connection of its own ([`hyphae::chemosense`]).
+    Chemosense(crate::wire::Chemosense),
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
@@ -299,6 +303,9 @@ pub(super) enum Said {
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
     Hypha(hyphae::One),
+    /// Which quests say the words asked, each machine with what its
+    /// node said, as the node's own socket says it.
+    Chemosense(crate::wire::Chemosensed),
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.

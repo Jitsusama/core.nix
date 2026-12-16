@@ -65,7 +65,7 @@
   # drawer say what each waits for and how long, and History's how many
   # each source keeps, as modules/quickshell/tests/for-you.qml holds
   # ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
-  # LookForm.js and Looks.js to it in Qt's own engine.
+  # LookForm.js, Looks.js and NotPresenting.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -82,6 +82,7 @@
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/MeshAddress.js} MeshAddress.js
+      cp ${../launcher/NotPresenting.js} NotPresenting.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

@@ -4,12 +4,17 @@
 //! with many sessions builds several kinds a second, and opened
 //! each held file hundreds of times a minute while nothing parked
 //! or woke. A reading is kept only by a node that watches both
-//! folders it is made of.
+//! folders it is made of, and the node's own marks, made and taken
+//! away, have it read again as a marker's move does.
 
+use std::fs;
 use std::path::Path;
 
+use super::connects;
+use super::kept::{rests, said_as};
 use super::unheld::{machine, parked_in_a_hold};
 use crate::node::Shared;
+use crate::node::worker::Holdings;
 use crate::node::{cell, network, team};
 use crate::store::memory::Memory;
 
@@ -83,4 +88,88 @@ async fn a_marker_s_move_has_the_parks_read_again_and_wakes_the_sessions_watches
     assert_eq!(woke, 1, "the sessions' watches are woken once");
     let after = listed_to_build(&shared, folder);
     assert_eq!(after, 1, "the parks are read again, once");
+}
+
+// Where nothing watches the folders the reading is made of, nothing
+// would say a park moved, so nothing is kept and each build reads.
+#[tokio::test]
+async fn nothing_is_kept_where_no_folder_is_watched() {
+    let (_dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    let folder = hold.parent().expect("the folder of holds");
+    shared.read_sessions();
+
+    let each = listed_to_build(&shared, folder);
+    assert_eq!(each, 8, "each of eight builds reads the parks itself");
+}
+
+// The node says which folder it can't watch as it starts, and keeps
+// no reading though it watches the other: a folder under a file is
+// one it can't make, so can't watch.
+#[tokio::test]
+async fn a_folder_the_node_cant_watch_has_each_build_read_the_parks() {
+    let (dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    let folder = hold.parent().expect("the folder of holds");
+    shared.read_sessions();
+    let file = dir.path().join("a-file");
+    fs::write(&file, "").expect("a file where a folder would be");
+
+    let both = shared.watches_both(&shared.held, &file.join("parked"));
+    let watched = both.each_ref().map(|(watcher, _)| watcher.is_some());
+    assert_eq!(watched, [true, false], "a folder under a file is not");
+
+    let each = listed_to_build(&shared, folder);
+    assert_eq!(each, 8, "each of eight builds reads the parks itself");
+}
+
+// The node itself marks the presence it keeps for a parked hold, as
+// that session's connection closes. Its own mark has the parks read
+// again, with no judgement between and no watch's word waited on:
+// the parks are read here once the session has said its park, so
+// nothing but the mark stands between that reading and the next.
+#[tokio::test]
+async fn the_node_s_own_mark_of_a_presence_it_keeps_has_the_parks_read_again() {
+    let (_dir, shared) = machine();
+    let _watching = watching(&shared);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    rests(&hold, false);
+    let parking = connects(&shared, &holdings, Some(500));
+    said_as(&parking, "parked").expect("it is present, parked");
+    let before = shared.parks_here();
+    assert!(
+        !before.contains("05f6"),
+        "no hold of it is parked: {before:?}"
+    );
+
+    rests(&hold, true);
+    parking.leave();
+
+    let after = shared.parks_here();
+    assert!(after.contains("05f6"), "kept, it is parked: {after:?}");
+}
+
+// A node that starts takes away a mark the node before it left for
+// a presence that is gone. The session it named is parked no more,
+// so the parks are read again once the marks are looked through.
+#[tokio::test]
+async fn the_marks_a_node_looks_through_as_it_starts_have_the_parks_read_again() {
+    let (_dir, shared) = machine();
+    let _watching = watching(&shared);
+    let hold = shared.held.join("5e551011.json");
+    rests(&hold, true);
+    let mark = hold.with_extension("kept");
+    fs::write(&mark, "0a0a").expect("a mark is written");
+    let before = shared.parks_here();
+    assert!(before.contains("0a0a"), "parked by its mark: {before:?}");
+
+    Holdings::default().let_go_ended(&shared);
+
+    assert!(!mark.exists(), "a mark that names no presence goes");
+    let after = shared.parks_here();
+    assert!(
+        !after.contains("0a0a"),
+        "so it is parked no more: {after:?}"
+    );
 }

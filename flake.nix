@@ -291,6 +291,7 @@
         programs = ./modules/programs/home.nix;
         prompt = ./modules/prompt/home.nix;
         qt = ./modules/qt/home.nix;
+        quest-backup = ./modules/quest-backup/home.nix;
         quests = ./modules/quests/home.nix;
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
@@ -662,6 +663,30 @@
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
+      # How a repository built on core holds work of its own back while a
+      # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`
+      # is a-call-is-on, built with the pkgs the machine is, which exits 0
+      # while one is on, 1 while none is and 69 when it can't tell
+      # (modules/calls/src/main.rs says what a call is, and what `--here`
+      # leaves out).
+      lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
+
+      # The terminal kit's crate, for a repository built on core whose
+      # commands take their shape from it: its Rust package lays this folder
+      # beside its own crate, whose Cargo.toml names the kit by a path beside
+      # it as core's commands do (docs/commands.md). It's the crate's
+      # manifest and source alone, a folder of its own in the store, so a
+      # package built on it is built again only when the kit changes, not
+      # with every commit of core's, and nothing else of core's source is
+      # read through it.
+      lib.terminalKit = "${nixpkgs.lib.fileset.toSource {
+        root = ./modules/terminal-kit;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./modules/terminal-kit/Cargo.toml
+          ./modules/terminal-kit/src
+        ];
+      }}";
+
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
       # exempt = [ ... ]; }` is a check that fails on a link or a backticked
@@ -833,6 +858,14 @@
       # its own: `extraPythonPackages = core.lib.vmHelpers pkgs;` lets a
       # script import vm_helpers, and core's linters read its types.
       lib.vmHelpers = pkgs: python: [ (pkgs.callPackage ./tests/lib/vm-helpers.nix { } python) ];
+
+      # How a repository built on core writes a VM test as a file of pytest
+      # tests, as core's are: `core.lib.pytestVmTest pkgs { name = ...; tests =
+      # ./tests.py; nodes = { ... }; }` is that test, and
+      # tests/lib/pytest-vm-test.nix says what else it takes. The driver's
+      # own check of the test's types is left off, as for core's, whose
+      # linters hold the tests to them (`treefmtModules`).
+      lib.pytestVmTest = pkgs: import ./tests/lib/pytest-vm-test.nix { inherit pkgs; };
 
       # The least machine of each class, as one module, which core's checks
       # add a module to, for a repository built on core to check its own
