@@ -11,6 +11,11 @@ use agents::said::Said;
 
 use super::*;
 
+/// Cases of words that say they are a page's, and of a page's answer
+/// kept, in a file of their own since this one is near its length.
+#[path = "main_page_tests.rs"]
+mod page;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.
@@ -685,6 +690,7 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
         address: "SKIFF".to_owned(),
         ask,
         record: Value::Null,
+        surface: None,
     };
     let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
     assert_eq!(

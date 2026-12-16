@@ -68,6 +68,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
@@ -279,13 +280,15 @@ pub enum Gave {
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -1428,6 +1431,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()

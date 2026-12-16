@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 
 use crate::acts;
 use crate::address::{asked_by, capitals};
+use crate::by_page;
 use crate::clock;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
@@ -150,7 +151,7 @@ impl Wants {
         drop(held);
         Some(match bid::unkept(bid, node, surface) {
             Some(unkept) => Err(unkept),
-            None => Ok((address, answer)),
+            None => Ok((address, by_page::kept_as(answer, surface))),
         })
     }
 
