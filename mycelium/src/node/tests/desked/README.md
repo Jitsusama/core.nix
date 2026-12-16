@@ -3,6 +3,11 @@
 The tests of `../desked.rs` that its file has no room for, each a
 module of it that shares its helpers:
 
+- `afar.rs`: a desk's cell that runs on another machine of the realm,
+  in reach and listed by its quest's README, is asked as one here is,
+  by the node's own question, which a link carries, at most once in
+  ten minutes; no fyi is said to it, so its start names all that was
+  held; and a desk with a cell running anywhere wakes none parked.
 - `asked.rs`: a desk is fed only what is asked of the person by
   name: a change asked through a team alone reaches no desk, neither
   one naming its author nor the desk for the rest.

@@ -8,13 +8,17 @@ use crate::forage;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
 use crate::link::presence::heard::names;
-use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, millis, now, stubs, usable};
+use crate::link::{End, Frame, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
 use crate::share::exchange::Exchange;
 use crate::store::{Reading, Store};
 use crate::{listed, mesh, store};
 use serde_json::Value;
 use std::io;
+
+/// How many of the groups a worker's presence lists that don't count
+/// a line names ([`End::counted`]).
+const UNCOUNTED_SHOWN: usize = 3;
 
 impl<S: Store> End<S> {
     /// Keeps the presence the other end sent of `session`, with the leases

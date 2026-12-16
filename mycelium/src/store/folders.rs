@@ -51,6 +51,7 @@ mod laid;
 mod leaves;
 pub(super) mod links;
 mod listed;
+mod marked;
 pub(crate) mod plain;
 pub(crate) mod rows;
 
@@ -3018,20 +3019,11 @@ impl Store for Folders {
     }
 
     fn machines(&self) -> Vec<Machine> {
-        // Each mark is laid on what the rows answer, never on what
-        // they keep: a mark let go leaves the row as its file says.
-        let mut machines = self.rows.read(&self.claims);
-        let workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
-        let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-        for machine in &mut machines {
-            machine.worker = workers.contains(&machine.name);
-            let at = left.get(&machine.name).copied();
-            super::held_left(machine, at);
-        }
-        drop(left);
-        drop(workers);
-        machines.sort_by(|a, b| a.name.cmp(&b.name));
-        machines
+        self.marked(|_, _| true)
+    }
+
+    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
+        self.marked(|row, left| row.name != but && !super::left_by(row, left, now))
     }
 
     fn machine_said(&self, machine: &str) -> io::Result<bool> {

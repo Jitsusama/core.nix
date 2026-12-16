@@ -7,6 +7,7 @@ pub(super) mod asking;
 pub(super) mod biddings;
 mod builds;
 pub(super) mod carries;
+pub(super) mod chemosense;
 mod ends;
 pub(super) mod feeding;
 pub(super) mod lends;
