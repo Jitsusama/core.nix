@@ -22,4 +22,6 @@ it, since that file is long and takes no line more.
   and closed their done files and ended presences too.
 - `waits.rs`: no case. What a case waits on as its node fails a
   carry: the word the node leaves for HARBOR's session, which it
-  leaves before it waits on the hold that names that session.
+  leaves before it waits on the hold that names that session; and
+  the judgement that wait began apart, ended before the case judges
+  by its own hand, so the older reading never lands last.
