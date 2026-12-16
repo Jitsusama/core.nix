@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::asker::asked;
+use super::super::presence;
 use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
@@ -595,6 +596,31 @@ async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = unheld(dir.path());
     assert!(marks_its_hold(&machine, &old).await, "before any look");
+}
+
+// A sprout's pi makes its own id, so its hold's command names none,
+// and it names itself again as its first run starts: inside the
+// minute before the node's next look. Held as its hold's own only
+// at a look, it marked the hold it was started for, which was told
+// of no asker from then on, so a harness named a sprout's first pi
+// nothing, and one started again came back on a new record. The
+// node keeps its presence on this socket, in the hold its process
+// runs in, before it can name anything: it is that hold's from then.
+#[tokio::test]
+async fn a_session_present_as_it_begins_is_its_holds_own_before_any_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let its = minted(jiff::Timestamp::now(), 1);
+    let said = json!({"Presence": {"presence": presence(&its, "7WRKR1")}});
+    let (_present, kept) = asked(client_with(&machine, &Holdings::default()), said).await;
+    assert_eq!(kept, json!({"Ok": "Present"}), "its presence is kept");
+    let after = told_once_named(&machine, &its).await;
+    still_told(&machine, &after, "present as it begins, with no look yet");
+    assert_eq!(
+        machine.in_holds.first_of("5e551011").as_deref(),
+        Some(&*its),
+        "and it is the hold's first"
+    );
 }
 
 // The same round (000112 F5 and F11): «at any look» rested on seats
