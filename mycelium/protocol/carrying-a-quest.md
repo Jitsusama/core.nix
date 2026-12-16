@@ -2035,7 +2035,7 @@ since nothing then says by whose word the quest is here; the log
 says so, and the carry is asked all the same. The
 mark made stands while the seat does, and after: a later gift of
 the quest to that machine answers it no gate either, and it counts
-among the 64 of that machine's that stand here. Only the carry
+among the 1,024 of that machine's that stand here. Only the carry
 whose ask made it takes it away, as its mark as asked says: with
 the seat it takes back where it landed nowhere, or where that seat
 couldn't be marked. One that stood before the ask is left, as is

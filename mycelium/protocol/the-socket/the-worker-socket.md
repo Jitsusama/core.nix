@@ -2931,7 +2931,7 @@ a word it doesn't know, reads the sentence in its place, which beside
 any word holds `is shared here` after the quest's id. Of one shared by
 the ask the sentence says
 that the machine that made the worker machine takes it up at its next
-look where it holds no quest of that id and fewer than 64 quests this
+look where it holds no quest of that id and fewer than 1,024 quests this
 worker machine began stand there, which the worker machine can't count,
 and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of
