@@ -35,6 +35,12 @@
  * is never concluded by delivery a second time, whatever cut the
  * turn short between the two.
  *
+ * A session that held the conclude or the retire of such a hypha on
+ * a row for the person's word has ended, so nothing lowers that row,
+ * and its next start would raise one over a hypha that is closed:
+ * the conclude takes both acts out of every session's kept rows
+ * (lib/guardian/kept-rows.ts).
+ *
  * One hypha whose record can't be read or written holds up no
  * other: it is passed over, and held again at a later turn.
  */
@@ -47,6 +53,7 @@ import {
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { createQuestState } from "../../../lib/core/quest/state.ts";
 import { bulkConcludeOrRetire } from "../../../lib/core/quest/verbs/structural.ts";
+import { dropKeptRowsOf } from "../../../lib/guardian/kept-rows.ts";
 import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
@@ -382,6 +389,9 @@ function conclude(
 	} catch {
 		// Concluded with the bulk conclude's line alone.
 	}
+	// The acts the seal holds for the person's word, as it names them
+	// (extensions/quest-workflow/verbs/seal-asked.ts): done or moot now.
+	dropKeptRowsOf([`seal:conclude:${one.quest}`, `seal:retire:${one.quest}`]);
 	return true;
 }
 

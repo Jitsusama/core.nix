@@ -28,7 +28,7 @@
  * written by a pi and by no command a session ran.
  */
 
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -191,6 +191,34 @@ export function takeKeptRows(
 		dir,
 	);
 	writeKeptRows(from, [], dir);
+}
+
+/**
+ * Take the rows of the acts `keys` name out of every session's file,
+ * as what did such an act by another road than its session does:
+ * the act is done, so no start of a session that held a row for it
+ * raises one over it. It is for acts whose sessions have ended; a
+ * session that runs holds its rows in its process, lowers them
+ * itself, and writes its file anew from what it holds.
+ */
+export function dropKeptRowsOf(
+	keys: readonly string[],
+	dir = keptRowsDir(),
+): void {
+	let files: string[];
+	try {
+		files = readdirSync(dir);
+	} catch {
+		// No session kept a row on this machine.
+		return;
+	}
+	for (const name of files) {
+		if (!name.endsWith(".json")) continue;
+		const session = name.slice(0, -".json".length);
+		const rows = readKeptRows(session, dir);
+		const stand = rows.filter(({ key }) => !keys.includes(key));
+		if (stand.length < rows.length) writeKeptRows(session, stand, dir);
+	}
 }
 
 /**

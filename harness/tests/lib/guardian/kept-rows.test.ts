@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	dropKeptRowsOf,
 	type KeptRow,
 	readKeptRows,
 	sweepKeptRows,
@@ -209,6 +210,24 @@ describe("the rows a session takes from the one it carries on from", () => {
 		takeKeptRows("s-2", "s-2", dir);
 
 		expect(readKeptRows("s-2", dir)).toEqual([CLOSE]);
+	});
+});
+
+describe("an act done by another road than its session", () => {
+	it("leaves every session's file without its row, and with the rows of other acts", () => {
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+		writeKeptRows("s-2", [CLOSE], dir);
+		writeKeptRows("s-3", [MERGE], dir);
+
+		dropKeptRowsOf([CLOSE.key, "seal:retire:H1"], dir);
+
+		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
+		expect(readKeptRows("s-2", dir)).toEqual([]);
+		expect(readKeptRows("s-3", dir)).toEqual([MERGE]);
+	});
+
+	it("does nothing where no session kept a row", () => {
+		expect(() => dropKeptRowsOf([CLOSE.key], join(dir, "none"))).not.toThrow();
 	});
 });
 
