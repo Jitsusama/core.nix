@@ -9,7 +9,7 @@
 //! answers played through to the loop; the sources themselves are about
 //! 400 lines, and change together when the loop's inputs do.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, PoisonError};
@@ -424,22 +424,36 @@ impl Inputs {
     /// an action's want is one of its session's items and has no record.
     /// They are made again as the rows are, twice a making, since what
     /// is kept must be written while the inputs are, and each is one
-    /// session's ask weighed, a few at most.
+    /// session's ask weighed, a few at most. An address is said to
+    /// stand quiet, so words may be due it, only where every session
+    /// saying a presence under it runs, in reach, and wants nothing of
+    /// anyone: what a session wants that no record is made of (an
+    /// action, a secret, its orchestrator's) may be a gate all the
+    /// same, and a parked one is not woken by the daemon's word.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
-        let heard: HashSet<String> = live
-            .iter()
-            .filter(|one| one.presence().is_some())
-            .map(|one| capitals(one.address()))
-            .collect();
-        let stands = |address: &str| {
-            if heard.contains(address) {
-                wants::kept::Heard::Without
-            } else {
-                wants::kept::Heard::Unheard
+        let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
+        for one in &live {
+            let Some(presence) = one.presence() else {
+                continue;
+            };
+            let wanting = presence.get("wanting").and_then(Value::as_array);
+            let quiet = one.lives() == session::Lives::Running
+                && one.reachable()
+                && !presence.get("wants").is_some_and(session::is_set)
+                && wanting.is_none_or(Vec::is_empty);
+            let stands = heard
+                .entry(capitals(one.address()))
+                .or_insert(wants::kept::Heard::Without);
+            if !quiet {
+                *stands = wants::kept::Heard::Held;
             }
+        }
+        let stands = |address: &str| {
+            let stands = heard.get(address).copied();
+            stands.unwrap_or(wants::kept::Heard::Unheard)
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
