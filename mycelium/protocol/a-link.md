@@ -5927,10 +5927,42 @@ Three seams shape a link:
   of it, and there, or where a person stopped sharing the quest
   here, or it is kept only as the quest above another, or its
   ledger can't be read, no session of it starts.
+  Where its maker said nothing of that machine and quest, a
+  session's own is let on the asking machine's own word instead,
+  and only of a quest this machine holds nothing of: no ledger of
+  it nor a person's stop of it, no record, no scratch, and no
+  folder of it under `siblings` for any machine, so no word of its
+  maker's or a person's and no carry taken before. A quest it holds
+  any of goes by its maker's word alone, as above. It keeps that it
+  took the quest so, an empty file
+  `siblings/<machine>/<quest>/on-its-word` beside the handover's
+  mark, made before that mark and holding this machine's gifts,
+  where what let the arrival is looked at again. While that file
+  stands, that machine's next session of the quest is let by it and
+  counted no more. A machine holds 32 quests on one machine's word
+  and 64 on the words of all, and a quest past either is refused.
+  Taking the quest back from that machine here (`mycelium unshare
+  <quest> --from <machine>`) takes the file away with the
+  handover's mark, and that machine's own word is taken for that
+  quest no more. Nothing else takes the file away, so a count once
+  full takes no new quest until a person takes one back. The file
+  is read as the maker's word by nothing: no run, no read by a
+  machine beside and no session's own that goes by the maker's
+  word is let by it. An arrival weighed (`Weigh`) is answered as
+  it would be let, and marks and counts nothing. So any session on
+  a worker machine a pinned key proved has a session started here
+  as an agent's, in this machine's agent fence or stricter and
+  inside its counts of starts, with a handover of its choosing,
+  for each quest id this machine holds nothing of, 32 at a time.
+  KNOWN WRONG: what that session writes of the quest here reaches
+  the machine that made this one by no road, which takes nothing
+  of a quest it never gave this machine.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
-  what this machine keeps, its maker's word or its own share of
-  the quest, is told only why no told carry let it, as a worker machine
+  what this machine keeps, its maker's word, its own share of
+  the quest, what it holds of the quest or on machines' own words,
+  or a taking back, is told only why no told carry let it, as a
+  worker machine
   given nothing is, whichever of them failed and whether or not
   it could be read: the rest goes to this machine's log alone, so
   the answer says to no worker machine which quests this machine holds
@@ -6007,7 +6039,9 @@ Three seams shape a link:
   the machine that made two worker machines asleep no new carry of the
   person's between them starts, while one told before it slept
   still arrives within its hour, and a session's own goes by the
-  word its maker last said. Any other start is taken of a sibling only where a pinned
+  word its maker last said, or, of a quest the landing machine
+  holds nothing of, by the asking machine's own. Any other start
+  is taken of a sibling only where a pinned
   key proved it: the key its link came in by, or, where
   this machine dialled it, the host key SSH held the far end to over a
   line of this machine's SSH file, since of two worker machines one

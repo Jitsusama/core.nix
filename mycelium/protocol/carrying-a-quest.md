@@ -2277,7 +2277,11 @@ and where either can't be read the carry is judged. A machine made
 to work runs what the realm's own nodes started there and what was
 judged as it left another, and its store holds a quest's README only
 once its share has crossed, so a judge there would refuse the carries
-that empty it, for a file that is seconds late. And a carry to
+that empty it, for a file that is seconds late. One carry between
+two made machines is asked it all the same, of its quest and not its
+session: a session's own that goes on the leaving machine's own word
+([A Session Carrying Itself](#a-session-carrying-itself)), which no
+other word holds to the realm. And a carry to
 another of the person's own machines passes, whoever asks it, since
 nothing leaves them by it. The machine it goes to is one of theirs
 only by what the node itself holds of it, never by a record alone: a
@@ -2501,6 +2505,39 @@ such a session is asked nothing.
 A made machine's session has no node socket to steer through, so it
 asks the same of its node's worker socket (`"CarryOwn"`, [The
 Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+
+A made machine's session carries itself to a made machine beside it
+over the link the two hold, whatever the machine that made them said
+and whether or not it can be reached. Where that machine said the one
+beside was given the session's quest, the carry goes on that word.
+Where it said nothing of the two, the carry goes on the leaving
+machine's own word, and three things hold it. The machine named is one
+the leaving node hears as a worker machine beside it, never itself or
+the machine that made it: `MACHINE hears no worker machine "TO" beside
+it, so ADDRESS isn't carried there: ask the same carry to one beside
+MACHINE`, TO said back as it was asked, 235 characters where the
+address is 36 and each machine's name 34. The quest the carry is made
+in is shown to be the realm's work: the one judge of what leaves a
+person's machines ([Only a Session Shown to Be Work Is
+Carried](#only-a-session-shown-to-be-work-is-carried)) is asked of
+that quest on the made machine, for this carry alone, so a quest whose
+README there names no realm or another's, keeps its documents home or
+can't be read stays, refused in that judge's one line and kept in its
+record, before the machine beside is asked anything. And the machine
+beside, asked first as below, takes it: on the leaving machine's word
+it lets a session only of a quest it holds nothing of, 32 such quests
+of one machine and 64 of all, and none a person took back from that
+machine there (A Link). Its no reads as any other of its refusals, so
+the leaving machine learns nothing of what it holds. The node's log
+says of a carry so asked `, on MACHINE's own word`. KNOWN WRONG: what
+a session so carried writes of its quest on the machine it landed on
+reaches the machine that made the two by no road, since that machine
+gave the landing machine no such quest and takes nothing of one it
+never gave; the quest's record doesn't cross with the session, only
+its handover; the session can't carry itself back to the machine it
+left, which holds the quest, nor on to a third before the quest's
+README is on the machine it landed on; and a session of a quest the
+machine beside holds any of waits on its maker's word as before.
 
 Before a made machine's node keeps or tells a carry of a session to a
 made machine beside it (the session's own, one a program on its maker

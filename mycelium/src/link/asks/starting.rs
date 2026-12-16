@@ -608,7 +608,7 @@ impl<S: Store> End<S> {
                 // taking back, looked for again as the mark is made;
                 // and the mark is made away from this link's work
                 // ([`Self::hand_on_marked`]).
-                let marking = places.marking(machine, quest, taken_back, own);
+                let marking = self.marking_let(places, quest, taken_back, own);
                 let arrival = format!("the arrival of {session} in {quest}, {word}");
                 Ok((arrival, marking))
             })
@@ -633,8 +633,9 @@ impl<S: Store> End<S> {
     /// its quest ([`Places::sibling_given`]), the word a run for a
     /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
     /// on this machine's disk, and never the asking room's. That word
-    /// names so many rooms a quest and no more, so a room past that
-    /// count is refused as one given nothing. And this machine shares
+    /// names so many machines a quest and no more, so one past that
+    /// count, as one that word never named, is let only on its own
+    /// word ([`Self::let_on_its_word`]). And this machine shares
     /// the quest itself, as a sibling's read of one holds it to
     /// ([`hyphae::reaches_beside`]): that word is kept for a quest
     /// this machine only reaches too, holding none of it, and one a
@@ -674,9 +675,8 @@ impl<S: Store> End<S> {
             ))
         })?;
         if !given {
-            return Err(NotItsOwn::Kept(format!(
-                "{here} keeps no word of the machine that made it that {machine} was given {quest}"
-            )));
+            let on_its_word = self.let_on_its_word(places, quest, cell, taken_back);
+            return on_its_word.map_err(NotItsOwn::Kept);
         }
         let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
             .map_err(|error| NotItsOwn::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
