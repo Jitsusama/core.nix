@@ -10,7 +10,9 @@
 //! said while they span under a minute, so a node just started is
 //! judged by nobody. A count its node couldn't read, or one that went
 //! backwards, is left out, never said as nought. Counts their node
-//! stopped keeping say nothing.
+//! stopped keeping say nothing, and neither do counts dated ahead of
+//! the clock that reads them; counts made before a clock was set back
+//! are passed over, since no span can be made across the setting.
 
 use std::path::{Path, PathBuf};
 
@@ -22,18 +24,20 @@ use serde::{Deserialize, Serialize};
 const SAYS_FOR: i64 = 180;
 
 /// How many seconds of counts the rates are made of, at the most: the
-/// ten minutes the bar is ruled over.
-const RATES_OVER: i64 = 600;
+/// ten minutes the bar is ruled over and half a minute more, so that
+/// ten counts a minute apart are all of them inside it though each
+/// was made a moment late.
+const RATES_OVER: i64 = 630;
 
 /// How few seconds of counts say a rate.
 const RATES_FROM: i64 = 60;
 
 /// How many seconds of counts the bytes of its links are summed over,
-/// at the most.
-const LINKS_OVER: i64 = 3_600;
+/// at the most: an hour, and the same half minute more.
+const LINKS_OVER: i64 = 3_630;
 
-/// The most bytes read of a node's counts: sixty-one of them take
-/// under ten kilobytes.
+/// The most bytes read of a node's counts: the sixty-one a node keeps
+/// take under twenty kilobytes however large each count has grown.
 const MOST_KEPT: u64 = 64 * 1024;
 
 /// What a machine's node of the realm itself takes of it.
@@ -41,19 +45,22 @@ const MOST_KEPT: u64 = 64 * 1024;
 pub struct OwnNode {
     /// The second the node started.
     pub since: i64,
-    /// How many seconds the rates were counted over, 600 at the most;
-    /// under 60 says no rate.
+    /// How many seconds the rates were counted over, ten minutes or a
+    /// little over at the most; under 60 says no rate.
     pub seconds: u64,
-    /// Its share of one core over them: 0.197 is 19.7% of one.
+    /// Its share of one core over them, in whole thousandths: 0.197
+    /// is 19.7% of one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub processor: Option<f64>,
-    /// The bytes a minute it read that reached storage.
+    /// The bytes a minute it read that reached storage: its own, and
+    /// those of each process it started, from when that one ended and
+    /// the node took its ending, as its kernel counts them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read: Option<u64>,
-    /// The bytes a minute it wrote that reached storage.
+    /// The bytes a minute it wrote that reached storage, counted so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written: Option<u64>,
-    /// The read calls it made a minute.
+    /// The read calls it made a minute, counted so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_calls: Option<u64>,
     /// The bytes a minute those calls gave back, from storage, the
@@ -63,7 +70,9 @@ pub struct OwnNode {
     /// The bytes of memory resident for it, as last read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory: Option<u64>,
-    /// The bytes its links sent in the last hour, or since it started.
+    /// The bytes its links sent in the last hour, or since it started,
+    /// at the least: what a link sent in its last minute is lost
+    /// where another with the same machine began inside that minute.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent: Option<u64>,
     /// The bytes its links received over the same time.
@@ -162,16 +171,22 @@ impl Counted {
     }
 
     /// What these counts come to as of `now`, or none where they hold
-    /// no count or their newest is older than [`SAYS_FOR`].
+    /// no count or their newest is further than [`SAYS_FOR`] from
+    /// `now`, behind it or ahead.
     #[must_use]
     pub fn said(&self, now: i64) -> Option<OwnNode> {
         let newest = self.counts.last()?;
-        if now.saturating_sub(newest.at) > SAYS_FOR {
+        if now.saturating_sub(newest.at).saturating_abs() > SAYS_FOR {
             return None;
         }
+        // The counts that lead to the newest, each later than the one
+        // before it: a clock set back begins them again.
+        let set_back = |pair: &[Count]| matches!(pair, [older, newer] if newer.at <= older.at);
+        let rising = (self.counts.windows(2).rposition(set_back)).map_or(0, |at| at + 1);
+        let counts = self.counts.get(rising..).unwrap_or_default();
         let from = |seconds: i64| {
             let oldest = newest.at.saturating_sub(seconds);
-            (self.counts.iter()).find(|count| count.at >= oldest && count.at <= newest.at)
+            counts.iter().find(|count| count.at >= oldest)
         };
         let (rates, links) = (from(RATES_OVER)?, from(LINKS_OVER)?);
         let seconds = newest.at.saturating_sub(rates.at);
@@ -190,13 +205,13 @@ impl Counted {
             u64::try_from(rose * 60 / u128::from(span)).ok()
         };
         let processor = a_minute(|count| count.processor).map(|nanoseconds| {
-            // A minute's nanoseconds over a minute's, to the nearest
-            // thousandth of a core.
-            let thousandths = nanoseconds.saturating_add(30_000_000) / 60_000_000;
-            let thousandths = u32::try_from(thousandths).unwrap_or(u32::MAX);
+            // A minute's nanoseconds over a minute's, in the whole
+            // thousandths of a core it comes to, the part of one left
+            // off: so a share said under the bar is under it.
+            let thousandths = u32::try_from(nanoseconds / 60_000_000).unwrap_or(u32::MAX);
             f64::from(thousandths) / 1000.0
         });
-        let busy = (self.counts.iter())
+        let busy = (counts.iter())
             .filter(|count| count.at >= rates.at)
             .filter_map(|count| count.busy_sessions)
             .max();
