@@ -110,7 +110,8 @@ own, so it is said once
 ([`put-off.ts`](../../../lib/mesh/put-off.ts)). On 16
 December he asked for flow and not scheduling; of the 5,604
 sends one cloud room held from that day before he asked,
-461 named such a day.
+408 named such a day, and 5 of the 618 in the half hour
+after.
 
 A message stating why something happened is never refused
 for how it says it. Until 6 December a classifier judged

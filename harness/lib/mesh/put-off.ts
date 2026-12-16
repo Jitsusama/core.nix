@@ -44,16 +44,16 @@ const MONTH_NAMES = [
 ] as const;
 
 /** A day's name: short only with its capital, since "sat" and "sun" are words. */
-const DAY =
-	"(?:Sun|Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|(?:[Ss]un|[Mm]on|[Tt]ues|[Ww]ednes|[Tt]hurs|[Ff]ri|[Ss]atur)day)";
+const DAY = String.raw`\b(?:Sun|Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|(?:[Ss]un|[Mm]on|[Tt]ues|[Ww]ednes|[Tt]hurs|[Ff]ri|[Ss]atur)day)`;
 
-const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
+/** A month's name, whole: "Marked 12 rows" and "Decision 20" name none. */
+const MONTH = String.raw`\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b`;
 
-/** A day of a month: "17 Dec", "December 17". */
-const DATE = String.raw`(?:(?<![\d:])\d{1,2} ${MONTH}\b|${MONTH} \d{1,2}\b(?!:))`;
+/** A day of a month, with its year where one is said: "17 Dec", "December 17", "20 Dec 2025". */
+const DATE = String.raw`(?:(?<![\d:])\d{1,2} ${MONTH}|(?<!\d )${MONTH} \d{1,2}\b(?!:))(?: \d{4}\b)?`;
 
 /** A time of day: "18:00Z", "20:07:43Z". */
-const CLOCK = String.raw`\d{1,2}:\d\d(?::\d\d)?Z?`;
+const CLOCK = String.raw`(?<![\d:])\d{1,2}:\d\d(?::\d\d)?Z?`;
 
 /** A named day, with the hour said before or after it: "18:00Z Thu 17 Dec", "Thu 18:00Z", "21 Dec". */
 const WHEN = String.raw`(?:(?:(?<before>${CLOCK}),? )?(?:(?<day>${DAY})\b(?:,? (?<date>${DATE}))?|(?<dateAlone>${DATE}))(?:,? (?:at )?(?<after>${CLOCK}))?)`;
@@ -73,29 +73,41 @@ const DAY_AS_WHEN = new RegExp(
 /**
  * A day of a month, wherever it stands: "the seed mend (gate Fri 18
  * Dec)". "About 28 Dec" forecasts, "since" and "from" tell of what
- * began, and "on" and "to" as often tell of a grant's end as of work.
+ * began, and "on", "to" and "ends" as often tell of a grant's end as
+ * of work, with the day's name between or without it. One said as
+ * when ("by", "due") is read as that, with its hour, and not here.
  */
 const DATE_ANYWHERE = new RegExp(
-	String.raw`(?<!\b(?:about|around|since|from|as of|on|to) (?:${CLOCK},? )?)${WHEN}`,
+	String.raw`(?<!\b(?:about|around|since|from|as of|on|to|ends?|by|before|until|till?|due|for|than) (?:${CLOCK},? )?(?:${DAY},? )?)${WHEN}`,
 	"g",
 );
 
-/** An hour named as when, with no day: "raw to its asker by 22:00Z". */
+/**
+ * An hour named as when, with no day: "raw to its asker by 22:00Z".
+ * The hour is read whole, so one with a day after it is never read
+ * short of its Z as one with none.
+ */
 const HOUR_AS_WHEN = new RegExp(
-	`${FORWARD}(?<hour>${CLOCK})(?! (?:${DAY}|${DATE}))`,
+	String.raw`${FORWARD}(?<hour>${CLOCK})(?![Z\d:])(?! (?:${DAY}|${DATE}))`,
 	"g",
 );
 
 /** Work named for the day it is put off to: "Friday's head". */
 const WORK = String.raw`(?:head|push|merge|gate|pass|run|round|change|commit|fix|mend|restart|build)\b`;
 
+/** "Tuesday's merge took the row out" tells of one that was. */
 const A_DAYS_WORK = new RegExp(
-	String.raw`\b(?:(?<day>${DAY})|[Tt]omorrow|[Tt]onight)['\u2019]s\s+${WORK}`,
+	String.raw`\b(?:(?<day>${DAY})|[Tt]omorrow|[Tt]onight)['\u2019]s\s+${WORK}(?!\s+(?:took|was|were|had|did|went|came|left|fell|held|ran|\w+ed)\b)`,
 	"g",
 );
 
-/** A day said without its name, which is never one that has passed. */
-const LATER = /\b(tomorrow|next week|later this week|over the weekend)\b/i;
+/**
+ * A day said without its name, which is never one that has passed.
+ * "Do not put this off to tomorrow" and "did you mean tomorrow?"
+ * promise nothing.
+ */
+const LATER =
+	/(?<!\b(?:not|never|no|n['\u2019]t)\b[^.;:]{0,40})\b(tomorrow|next week|later this week|over the weekend)\b(?![^.;:]*\?)/i;
 
 /**
  * Tonight as a promise: straight after "by", within a few words of what
@@ -106,7 +118,11 @@ const TONIGHT =
 	/\b(?:by|(?:restart|land|merge|push|ship|follow|finish)(?:s|es)?(?:\s+\w+){0,4}|(?:I|we)(?:['\u2019]ll| will)\b[^.;:?]{0,40})\s+tonight\b(?!['\u2019]s)(?![^.;:]*\?)|\btonight\b(?!['\u2019]s)[^.;:?]{0,20}\b(?:I|we)(?:['\u2019]ll| will)\b/i;
 
 /** Words quoted, which are named there and not promised. */
-const QUOTED = /"[^"]*"|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|`[^`]*`/g;
+const QUOTED =
+	/"[^"]{0,4000}"|\u201c[^\u201d]{0,4000}\u201d|\u00ab[^\u00bb]{0,4000}\u00bb|`[^`]{0,4000}`/g;
+
+/** A link, whose letters say no day. */
+const LINK = /https?:\/\/\S+/g;
 
 /** A date the sentence says is the person's own. */
 const HIS =
@@ -117,32 +133,61 @@ const HIS =
  * read as none", "if it isn't merged by then I ask again".
  */
 const BOUNDS_A_WAIT =
-	/\b(?:no|none|nothing|not|n['\u2019]t|without)\b[^,;:]{0,40}\b(?:by|before|until|till)\b|\b(?:if|unless)\b[^.;]{0,80}\b(?:by|until|till|before)\b|\b(?:until|till)\b[^.;]{0,60}\bthen\b|\b(?:then|and) (?:I )?(?:ask|look|read)\b|\bread as\b|\b(?:look|ask|read) again\b|\b(?:sleeps?|holds?|held|parks?|parked)\b[^.;]{0,60}\b(?:by|until|till)\b/i;
+	/\b(?:no|none|nothing|not|n['\u2019]t|without)\b[^,;:]{0,40}\b(?:by|before|until|till)\b|\b(?:if|unless)\b[^.;]{0,80}\b(?:by|until|till|before)\b|\b(?:until|till)\b[^.;]{0,60}\bthen\b|\b(?:then|and) (?:I )?(?:ask|look|read)\b|\bread as\b|\b(?:look|ask|read|check) again\b|\b(?:sleeps?|holds?|held|parks?|parked|waits? on)\b[^.;]{0,60}\b(?:by|until|till)\b/i;
 
 /**
  * A day told of and not promised: one that was kept ("two days ahead
- * of its date", "21 hours inside its day", "is met at 19:25Z"), or when
- * a grant or a key ends.
+ * of its date", "21 hours inside its day", "is met at 19:25Z"), what
+ * was done by one ("it merged by 19:00Z Tue"), or when a grant or a
+ * key ends.
  */
 const TOLD_OF =
-	/\b(?:ahead of|inside|within)\b[^.;]{0,20}\b(?:date|day)\b|\b(?:date|day)\b[^.;]{0,30}\bwas\b|\bmet\b|\b(?:laps|expir)\w+/i;
+	/\b(?:ahead of|inside|within)\b[^.;]{0,20}\b(?:date|day)\b|\b(?:date|day)\b[^.;]{0,30}\bwas\b|\bmet\b|\b(?:laps|expir)\w+|\b(?:was|were|had|merged|landed|passed|went|came|took|ended|finished|shipped)\b[^.;,:]{0,40}\b(?:by|before|until|till)\b/i;
 
 /** How far ahead an hour of today is before it is a put-off, not the bound of what is under way. */
 const AN_HOUR_AHEAD_MS = 60 * 60 * 1000;
 
 const A_DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * How many days ahead a date with no year may be and still be read as
+ * next year's: "4 Jan" said in December. One further off is read as
+ * this year's or last year's, which has passed.
+ */
+const NEXT_YEARS_WITHIN = 62;
+
+/** How many days ahead a date with no year reads as last year's instead. */
+const LAST_YEARS_PAST = 182;
+
 /** How much of a sentence is said back ahead of the words that put off, and after them. */
 const SAID_BEFORE = 100;
 const SAID_AFTER = 40;
 
-/** The sentences of a message, its links left out. */
-function sentences(text: string): string[] {
-	return text
-		.replace(/https?:\/\/\S+/g, "URL")
-		.split(/(?<=[.!?])\s+|\n+/)
-		.map((part) => part.trim())
-		.filter(Boolean);
+/** A sentence as its sender wrote it, and as it is read: letter for letter, but for quoted words and links, which are blank. */
+interface Sentence {
+	readonly written: string;
+	readonly read: string;
+}
+
+/** As many spaces as `words` has letters, so what is read keeps its places. */
+const blank = (words: string) => " ".repeat(words.length);
+
+/**
+ * The sentences of a message. Quoted words are blanked before it is
+ * split, so a quote that runs over a full stop or a line's end stays
+ * one quote.
+ */
+function sentences(text: string): Sentence[] {
+	const read = text.replace(QUOTED, blank).replace(LINK, blank);
+	const cuts = [...read.matchAll(/(?<=[.!?])\s+|\n+/g)];
+	const starts = [0, ...cuts.map((cut) => cut.index + cut[0].length)];
+	const ends = [...cuts.map((cut) => cut.index), read.length];
+	return starts
+		.map((start, nth) => ({
+			written: text.slice(start, ends[nth]),
+			read: read.slice(start, ends[nth]),
+		}))
+		.filter((sentence) => sentence.read.trim() !== "");
 }
 
 /** The start of the day `at` falls in, by the mesh's clock, which is UTC. */
@@ -150,19 +195,28 @@ function dayOf(at: number): number {
 	return Math.floor(at / A_DAY_MS) * A_DAY_MS;
 }
 
-/** How many days ahead of `now` a day of a month is; one long past is next year's. */
+/**
+ * How many days ahead of `now` a day of a month is, in the year it
+ * says. With none said it is this year's, but for one just past the
+ * year's end either way: "4 Jan" said in December is next year's, and
+ * "30 Dec" said in January last year's.
+ */
 function daysToDate(date: string, now: number): number | undefined {
 	const month = MONTH_NAMES.findIndex((name) =>
 		date.toLowerCase().includes(name),
 	);
-	const day = Number(/\d{1,2}/.exec(date)?.[0]);
-	if (month < 0 || !Number.isInteger(day)) return undefined;
-	const year = new Date(now).getUTCFullYear();
+	const day = Number(/(?<!\d)\d{1,2}(?!\d)/.exec(date)?.[0]);
+	if (month < 0 || !(day >= 1 && day <= 31)) return undefined;
 	const today = dayOf(now);
-	const days = (Date.UTC(year, month, day) - today) / A_DAY_MS;
-	return days < -180
-		? (Date.UTC(year + 1, month, day) - today) / A_DAY_MS
-		: days;
+	const daysIn = (year: number) =>
+		(Date.UTC(year, month, day) - today) / A_DAY_MS;
+	const said = /\d{4}/.exec(date)?.[0];
+	if (said !== undefined) return daysIn(Number(said));
+	const year = new Date(now).getUTCFullYear();
+	const days = daysIn(year);
+	if (days > LAST_YEARS_PAST) return daysIn(year - 1);
+	const next = daysIn(year + 1);
+	return days < 0 && next <= NEXT_YEARS_WITHIN ? next : days;
 }
 
 /**
@@ -186,7 +240,12 @@ function clockOn(clock: string, days: number, now: number): number {
 	return dayOf(now) + days * A_DAY_MS + (hours * 60 + minutes) * 60 * 1000;
 }
 
-/** Whether a named day is still to come: a later day, or a later hour of today said as when. */
+/**
+ * Whether a named day is still to come. Said as when with its hour, it
+ * is to come an hour or more on, whatever day that falls in, so "by
+ * 00:10Z Thu" said at 23:50Z bounds what is under way. With no hour, a
+ * later day is to come and today is not.
+ */
 function toCome(
 	groups: Record<string, string | undefined>,
 	now: number,
@@ -197,19 +256,24 @@ function toCome(
 		date !== undefined
 			? daysToDate(date, now)
 			: daysToName(groups.day ?? "", now, saidAsWhen);
-	if (days === undefined) return false;
-	if (days !== 0) return days > 0;
+	if (days === undefined || days < 0) return false;
 	const clock = groups.before ?? groups.after;
-	return (
-		saidAsWhen &&
-		clock !== undefined &&
-		clockOn(clock, 0, now) - now >= AN_HOUR_AHEAD_MS
-	);
+	if (clock === undefined || !saidAsWhen) return days > 0;
+	return clockOn(clock, days, now) - now >= AN_HOUR_AHEAD_MS;
 }
 
-/** Where in a sentence its words put work off, read at `now`. */
-function putsOffAt(sentence: string, now: number): RegExpExecArray | undefined {
-	const said = sentence.replace(QUOTED, (quote) => " ".repeat(quote.length));
+/**
+ * Whether an hour said with no day is still to come today: an hour or
+ * more on, and within half a day, since "it merged by 23:40Z" said
+ * just past midnight tells of the day before.
+ */
+function hourToCome(clock: string, now: number): boolean {
+	const ahead = clockOn(clock, 0, now) - now;
+	return ahead >= AN_HOUR_AHEAD_MS && ahead <= A_DAY_MS / 2;
+}
+
+/** Where in a sentence, as it is read, its words put work off at `now`. */
+function putsOffAt(said: string, now: number): RegExpExecArray | undefined {
 	if (HIS.test(said) || BOUNDS_A_WAIT.test(said) || TOLD_OF.test(said)) {
 		return undefined;
 	}
@@ -228,24 +292,38 @@ function putsOffAt(sentence: string, now: number): RegExpExecArray | undefined {
 			(work) =>
 				work.groups?.day === undefined || toCome(work.groups, now, false),
 		) ??
-		[...said.matchAll(HOUR_AS_WHEN)].find(
-			(when) =>
-				clockOn(when.groups?.hour ?? "", 0, now) - now >= AN_HOUR_AHEAD_MS,
+		[...said.matchAll(HOUR_AS_WHEN)].find((when) =>
+			hourToCome(when.groups?.hour ?? "", now),
 		)
 	);
 }
 
-/** A sentence's words about `found`, whole words, with "..." where it was cut. */
+/** The place at or just after `at` that splits no character of `text` in two. */
+function betweenCharacters(text: string, at: number): number {
+	const code = text.charCodeAt(at);
+	return at > 0 && code >= 0xdc00 && code <= 0xdfff ? at + 1 : at;
+}
+
+/**
+ * A sentence's words about `found`, with "..." where it was cut: at a
+ * space where one stands clear of the words found, which are always
+ * kept whole.
+ */
 function wordsAbout(sentence: string, found: RegExpExecArray): string {
+	const foundEnds = found.index + found[0].length;
 	const from = Math.max(0, found.index - SAID_BEFORE);
-	const to = Math.min(
-		sentence.length,
-		found.index + found[0].length + SAID_AFTER,
+	const to = Math.min(sentence.length, foundEnds + SAID_AFTER);
+	const space = sentence.indexOf(" ", from);
+	const start = betweenCharacters(
+		sentence,
+		from === 0 ? 0 : space === -1 || space >= found.index ? from : space + 1,
 	);
-	const start = from === 0 ? 0 : sentence.indexOf(" ", from) + 1;
 	const cut = sentence.lastIndexOf(" ", to);
-	const end = to === sentence.length || cut <= found.index ? to : cut;
-	return `${start > 0 ? "..." : ""}${sentence.slice(start, end)}${end < sentence.length ? "..." : ""}`;
+	const end = betweenCharacters(
+		sentence,
+		to === sentence.length || cut < foundEnds ? to : cut,
+	);
+	return `${start > 0 ? "..." : ""}${sentence.slice(start, end).trim()}${end < sentence.length ? "..." : ""}`;
 }
 
 /**
@@ -254,8 +332,8 @@ function wordsAbout(sentence: string, found: RegExpExecArray): string {
  */
 export function putOff(text: string, now: number): string | undefined {
 	for (const sentence of sentences(text)) {
-		const found = putsOffAt(sentence, now);
-		if (found !== undefined) return wordsAbout(sentence, found);
+		const found = putsOffAt(sentence.read, now);
+		if (found !== undefined) return wordsAbout(sentence.written, found);
 	}
 	return undefined;
 }

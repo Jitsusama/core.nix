@@ -100,7 +100,10 @@ describe("work put off to a day or an hour", () => {
 			NOW,
 		);
 		expect(faces).toContain("tomorrow");
-		expect(faces?.isWellFormed(), "no half of a character").toBe(true);
+		// A face is two units, and a half of one is neither.
+		expect(faces, "no half of a character").not.toMatch(
+			/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+		);
 	});
 
 	it("is said of a day to come past midnight, but not of an hour under way", () => {
@@ -159,6 +162,8 @@ describe("a time that puts nothing off", () => {
 			"Marked 12 rows done in the ledger.",
 			"Decision 20 is still open with the hub.",
 			"30 Decisions logged.",
+			"They read it at home: on 10 Dec 58 files a worker had cut to nothing came back.",
+			"On 10 Dec 28 files came back.",
 		]);
 	});
 
