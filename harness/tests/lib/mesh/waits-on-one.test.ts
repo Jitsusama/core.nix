@@ -8,10 +8,13 @@ import {
 	ACTS,
 	actOf,
 	actsOf,
+	addressIn,
 	asksOf,
+	type Counted,
 	countOf,
 	dayOf,
 	itemsOf,
+	onceEach,
 	onOf,
 	renderWaits,
 	type Said,
@@ -23,7 +26,7 @@ import {
 const DAY = Date.parse("2026-12-15T00:00:00.000Z");
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-const heard = new Set(["CELL0K", "CELL0P"]);
+const heard = new Set(["CELL0K", "CELL0P", "CELL0K88"]);
 
 function said(hour: number, line: string, session = "kestrel"): Said {
 	return { session, at: DAY + hour * HOUR_MS, line };
@@ -53,7 +56,11 @@ describe("what a wait is on", () => {
 		["Nothing of yours", "nothing"],
 		["the disk owner's yes on the night fold", "cell"],
 		["CELL0K on the boot's sessions", "cell"],
+		["CELL0K88's yes on the fold", "cell"],
 		["Your steward's read of that quest's journal", "cell"],
+		["Your laptop's next update", "machine"],
+		["My lane's gate run", "program"],
+		["then the 02:15Z read of CELL0K's change", "time"],
 		["You: the name for the site", "person"],
 		["Joel to start the release", "person"],
 		["The gate run on the fix, nothing of yours", "program"],
@@ -79,7 +86,14 @@ describe("what a wait is on", () => {
 describe("the act a wait is for", () => {
 	it.each([
 		["the rooms' secret runner", "key"],
+		["a grant to merge", "key"],
 		["the merge is the orchestrator's to give", "merge"],
+		["the disk owner's yes to merge", "merge"],
+		["the update carrying the merge", "lay"],
+		["the laptop's reads after the restart", "restart"],
+		["the name of an owner for the fence", "owner"],
+		["The emerging picture", "other"],
+		["the reader's relay", "other"],
 		["The gate seat: three peers' changes run before mine", "merge"],
 		["Machines taking the new harness", "lay"],
 		["The next laptop update, which brings the third fix", "lay"],
@@ -182,6 +196,55 @@ describe("the waits a session's lines make", () => {
 	it("makes no wait of a line cleared", () => {
 		expect(waitsOf([said(1, "")], DAY + 5 * HOUR_MS, heard)).toEqual([]);
 	});
+
+	it("counts once a wait a rolled log carries under a new session, as the longest it stood", () => {
+		const before = waitsOf(
+			[said(1, "the owner's yes"), said(2, "the gate seat")],
+			DAY + 3 * HOUR_MS,
+			heard,
+		);
+		const after = waitsOf(
+			[
+				said(1, "the owner's yes", "osprey"),
+				said(2, "the gate seat", "osprey"),
+			],
+			DAY + 7 * HOUR_MS,
+			heard,
+		);
+		expect(
+			onceEach([...before, ...after]).map((wait) => [
+				wait.item,
+				wait.session,
+				wait.to,
+			]),
+		).toEqual([
+			["the owner's yes", "kestrel", DAY + 2 * HOUR_MS],
+			["the gate seat", "osprey", DAY + 7 * HOUR_MS],
+		]);
+	});
+
+	it("keeps apart two sessions' waits in the same words said at different moments", () => {
+		const waits = [
+			...waitsOf([said(1, "the owner's yes")], DAY + 3 * HOUR_MS, heard),
+			...waitsOf(
+				[said(2, "the owner's yes", "osprey")],
+				DAY + 3 * HOUR_MS,
+				heard,
+			),
+		];
+		expect(onceEach(waits)).toHaveLength(2);
+	});
+});
+
+describe("an address a message is put to", () => {
+	it("is read only where it is written as the mesh writes one", () => {
+		expect(addressIn("@CELL0K")).toBe("CELL0K");
+		expect(
+			["#harness", "@machine", "@cell0k", "@X |\n\n# Anything", "CELL0K"].map(
+				addressIn,
+			),
+		).toEqual(Array.from({ length: 5 }, () => undefined));
+	});
 });
 
 describe("questions put to one address", () => {
@@ -213,6 +276,65 @@ describe("questions put to one address", () => {
 		expect(asksOf([asked, naming], alone)[0]?.answered).toBe(
 			Date.parse(naming.at),
 		);
+	});
+
+	it("is answered by the asked cell's line on anything said in the question's thread", () => {
+		const asked = message({});
+		const more = message({ intent: "fyi", re: asked.id });
+		const answer = message({
+			from: "BBBBB2",
+			to: ["@AAAAA1"],
+			intent: "fyi",
+			re: more.id,
+		});
+		expect(asksOf([asked, more, answer], alone)[0]?.answered).toBe(
+			Date.parse(answer.at),
+		);
+	});
+
+	it("is answered, with the question asked again in its thread, by an answer to the second", () => {
+		const first = message({});
+		const second = message({ re: first.id });
+		const answer = message({
+			from: "BBBBB2",
+			to: ["@AAAAA1"],
+			intent: "fyi",
+			re: second.id,
+		});
+		expect(
+			asksOf([first, second, answer], alone).map((ask) => ask.answered),
+		).toEqual([Date.parse(answer.at), Date.parse(answer.at)]);
+	});
+
+	it("is not answered by a line that names it but is put to another cell", () => {
+		const asked = message({});
+		const short = asked.id.slice(asked.id.lastIndexOf("-") + 1);
+		const naming = message({
+			from: "BBBBB2",
+			to: ["@CCCCC3"],
+			intent: "fyi",
+			text: `on ${short}: theirs, not mine`,
+		});
+		expect(asksOf([asked, naming], alone)[0]?.answered).toBeUndefined();
+	});
+
+	it("leaves out a question its asker took back with a later message", () => {
+		const asked = message({});
+		const others = message({ from: "CCCCC3", supersedes: asked.id, to: [] });
+		const again = message({ supersedes: asked.id, intent: "fyi" });
+		expect(asksOf([asked, others], alone)).toHaveLength(1);
+		expect(asksOf([asked, again], alone)).toEqual([]);
+	});
+
+	it("leaves out a question nobody can answer or whose time does not read", () => {
+		const messages = [
+			message({ from: "machine" }),
+			message({ from: "mycelium@osprey" }),
+			message({ fromRealm: "skiff" }),
+			message({ at: "no time" }),
+			message({ to: ["@bbbbb2"] }),
+		];
+		expect(asksOf(messages, alone)).toEqual([]);
 	});
 
 	it("is not answered by another cell's word, nor by the asked cell's line on another matter", () => {
@@ -319,6 +441,9 @@ describe("a day's count", () => {
 			to("CELL0A", 8),
 			message({ to: ["@CELL0A"], at: at(9), intent: "fyi" }),
 			message({ to: ["@CELL0A"], at: new Date(DAY - 1).toISOString() }),
+			message({ to: ["@CELL0A"], at: "no time" }),
+			message({ to: ["@CELL0A"], at: at(10), from: "machine" }),
+			message({ to: ["@CELL0A |\n\n# Anything"], at: at(11) }),
 		];
 		const day = dayOf({ waits: [], asks: [], messages }, DAY);
 		expect(day.questions).toBe(8);
@@ -331,7 +456,24 @@ describe("a day's count", () => {
 		expect(day.mostAskedShare).toBeNull();
 	});
 
-	it("says how long cells asked alone took to answer, and how many had not by the day's end", () => {
+	it("counts an answer given after midnight as the day's ask answered, with its minutes", () => {
+		const late = {
+			id: "late",
+			asker: "AAAAA1",
+			asked: "BBBBB2",
+			at: DAY + 1430 * MINUTE_MS,
+			answered: DAY + 1450 * MINUTE_MS,
+		};
+		const records = { waits: [], asks: [late], messages: [] };
+		expect(dayOf(records, DAY)).toMatchObject({
+			asks: 1,
+			unanswered: 0,
+			medianMinutes: 20,
+		});
+		expect(dayOf(records, DAY + 24 * HOUR_MS).asks).toBe(0);
+	});
+
+	it("says how long cells asked alone took to answer, and how many have not", () => {
 		const ask = (minutes: number | undefined, at: number) => ({
 			id: String(at),
 			asker: "AAAAA1",
@@ -395,5 +537,64 @@ describe("the count as a report", () => {
 			"| a merge, or leave to merge | yes: the repository's gate decides",
 		);
 		expect(report).toContain("| anything else | not judged | 0 | 0 | 0 |");
+	});
+
+	it("puts each figure of a day and of an act under its own heading", () => {
+		const counted: Counted = {
+			days: [
+				{
+					day: "2026-12-15",
+					sessions: 1,
+					needless: 2,
+					needlessHours: 3,
+					onOnePlace: 4,
+					onOnePlaceHours: 5,
+					on: {
+						cell: 0,
+						machine: 0,
+						person: 0,
+						program: 0,
+						time: 0,
+						nothing: 0,
+						unknown: 0,
+					},
+					questions: 6,
+					mostAskedShare: 0.7,
+					mostAsked: [
+						["CELL0K", 12],
+						["CELL0P", 13],
+					],
+					asks: 14,
+					unanswered: 8,
+					medianMinutes: 9,
+					slowMinutes: 10,
+					acts: [],
+				},
+			],
+			acts: [
+				{
+					act: "lay",
+					safely: "program",
+					waits: 15,
+					hours: 16,
+					longestHours: 17,
+				},
+			],
+		};
+		const report = renderWaits(counted).split("\n");
+		const day = report.findIndex((line) => line.startsWith("| Day"));
+		expect(report[day]).toBe(
+			"| Day | Sessions | Needless | Hours | One place | Hours | Questions | Share | Unanswered | Median min | Slow tenth min | Most asked |",
+		);
+		expect(report[day + 2]).toBe(
+			"| 2026-12-15 | 1 | 2 | 3 | 4 | 5 | 6 | 0.7 | 8 | 9 | 10 | CELL0K 12, CELL0P 13 |",
+		);
+		const act = report.findIndex((line) => line.startsWith("| Act"));
+		expect(report[act]).toBe(
+			"| Act | Could the cell do it itself | Waits | Hours | Longest |",
+		);
+		expect(report[act + 2]).toBe(
+			"| a build or a harness laid on a machine | through a program: the machine follows main by itself and lays what is green | 15 | 16 | 17 |",
+		);
 	});
 });

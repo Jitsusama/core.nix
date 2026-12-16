@@ -39,7 +39,9 @@
  * could be done.
  */
 
+import { groupNamed } from "./group.ts";
 import type { Message } from "./message.ts";
+import { owesAnswer } from "./owed.ts";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -78,8 +80,9 @@ export interface Act {
 
 /**
  * The acts, the first whose words a wait says being the wait's. The
- * order is from the narrowest words to the widest: a merge that waits
- * on a cell's yes is a merge, and a read at home is a read at home.
+ * order is from the narrowest words to the widest: an update that
+ * carries a merge to a machine is a lay, a merge that waits on a cell's
+ * yes is a merge, and a read at home is a read at home.
  */
 export const ACTS: readonly Act[] = [
 	{
@@ -91,19 +94,19 @@ export const ACTS: readonly Act[] = [
 		how: "a broker hands it out by the person's standing rule",
 	},
 	{
-		act: "merge",
-		what: "a merge, or leave to merge",
-		words: /\bmerg(e|es|ed|ing)\b|\bgate seat\b/i,
-		safely: "itself",
-		how: "the repository's gate decides, and any cell merges on its yes",
-	},
-	{
 		act: "lay",
 		what: "a build or a harness laid on a machine",
 		words:
 			/\b(lay|lays|laid|switch|switches|switched|update|updates|rollout|release|newer build|new harness)\b|\bimage \d+\b|\bgo(es)? live\b/i,
 		safely: "program",
 		how: "the machine follows main by itself and lays what is green",
+	},
+	{
+		act: "merge",
+		what: "a merge, or leave to merge",
+		words: /\bmerg(e|es|ed|ing)\b|\bgate seat\b/i,
+		safely: "itself",
+		how: "the repository's gate decides, and any cell merges on its yes",
 	},
 	{
 		act: "restart",
@@ -198,8 +201,20 @@ const AT_A_TIME =
 	/^(the |next )?\d{1,2}:\d{2}(:\d{2})?z? (wake|read|timer|mark|journal|line)\b/i;
 /** The word a later thing in a line opens with. */
 const THEN = /^then\s+/i;
-/** The shape of a mesh address: six capitals or digits. */
-const ADDRESS = /\b[A-Z0-9]{6}\b/g;
+/** The shape of a mesh address: a quest's six capitals or digits, or a session's eight. */
+const ADDRESS = /\b[A-Z0-9]{6,8}\b/g;
+
+/**
+ * The address a message's group names, or undefined for a named group,
+ * the machine, or anything not written as the mesh writes an address.
+ * A message file is whatever its writer made it, so a `to` is taken
+ * for an address only in that shape: what it holds is printed in the
+ * report.
+ */
+export function addressIn(group: string): string | undefined {
+	if (!group.startsWith("@") || groupNamed(group) !== group) return undefined;
+	return group.slice(1);
+}
 
 /**
  * What one thing a session waits on is: a cell where it names an
@@ -251,9 +266,10 @@ export interface Wait {
 
 /**
  * The waits one session's lines make. `said` is the session's lines in
- * the order they were said; `ended` is the last moment its log holds, at
- * which a line still standing is taken to end, since nothing later says
- * it stood.
+ * the order they were said; `ended` is when a line still standing is
+ * taken to end: the moment of the count for a session still there, and
+ * the last moment its log holds for one that is gone, since nothing
+ * later says it stood.
  */
 export function waitsOf(
 	said: readonly Said[],
@@ -286,6 +302,22 @@ export function waitsOf(
 	return waits;
 }
 
+/**
+ * Each wait once. A session whose log rolled over carries its earlier
+ * standing entries into the new log, under a new session, so a wait
+ * read from both is one wait: those said at the same moment in the same
+ * words, of which the one that stood longest is kept.
+ */
+export function onceEach(waits: readonly Wait[]): Wait[] {
+	const kept = new Map<string, Wait>();
+	for (const wait of waits) {
+		const key = `${wait.from} ${wait.item}`;
+		const seen = kept.get(key);
+		if (seen === undefined || seen.to < wait.to) kept.set(key, wait);
+	}
+	return [...kept.values()];
+}
+
 /** A question put to one address, and when the cell asked first answered. */
 export interface Ask {
 	readonly id: string;
@@ -301,6 +333,8 @@ interface Asked {
 	readonly ask: Ask;
 	/** The last part of its id, which a text names it by. */
 	readonly short: string;
+	/** The first message of the thread it was asked in: itself, asked afresh. */
+	readonly thread: string;
 	/** Every address the cell asked goes by. */
 	readonly theirs: readonly string[];
 }
@@ -310,13 +344,28 @@ function shortOf(id: string): string {
 	return id.slice(id.lastIndexOf("-") + 1);
 }
 
+/** The one address a question that owes an answer is put to, if it is put to one alone. */
+function askedAlone(message: Message): string | undefined {
+	const [only] = message.to;
+	if (!owesAnswer(message) || message.to.length !== 1 || only === undefined) {
+		return undefined;
+	}
+	return addressIn(only);
+}
+
 /**
  * Every question put to exactly one address, by another cell, with the
  * first answer of the cell asked: a message of its own, under any of
- * its addresses, that answers the question or anything in its thread,
- * or that names the question by its short id and is put to the asker.
- * `messages` are in the order they were sent. What a question asks for
- * is not read: its words run to a page and name every act in passing.
+ * its addresses, in the thread the question was asked in, or one that
+ * names the question by its short id and is put to the asker. A
+ * question asked again within a thread stays in that thread, so an
+ * answer to the second closes the first too. Left out, as the mesh's
+ * own list of unanswered questions leaves them: a question a machine's
+ * node signed or one from another realm, which nobody can answer; one
+ * its asker took back with a later message; and one whose time does
+ * not read. `messages` are in the order they were sent. What a question
+ * asks for is not read: its words run to a page and name every act in
+ * passing.
  */
 export function asksOf(
 	messages: readonly Message[],
@@ -326,38 +375,35 @@ export function asksOf(
 	const open = new Map<string, Asked>();
 	const asks: Ask[] = [];
 	for (const message of messages) {
-		const thread = message.re === undefined ? undefined : root.get(message.re);
-		if (thread !== undefined) root.set(message.id, thread);
-		for (const [id, { ask, short, theirs }] of open) {
-			if (!theirs.includes(message.from)) continue;
+		const within = message.re === undefined ? undefined : root.get(message.re);
+		const thread = within ?? message.id;
+		root.set(message.id, thread);
+		for (const [id, one] of open) {
+			if (!one.theirs.includes(message.from)) continue;
 			const named =
-				message.text.includes(short) && message.to.includes(`@${ask.asker}`);
-			if (thread === id || named) {
-				asks.push({ ...ask, answered: Date.parse(message.at) });
+				message.text.includes(one.short) &&
+				message.to.includes(`@${one.ask.asker}`);
+			if (within === one.thread || named) {
+				asks.push({ ...one.ask, answered: Date.parse(message.at) });
 				open.delete(id);
 			}
 		}
-		const [only] = message.to;
-		if (
-			message.intent !== "question" ||
-			message.to.length !== 1 ||
-			only === undefined ||
-			!only.startsWith("@")
-		) {
-			continue;
+		const replaced =
+			message.supersedes === undefined
+				? undefined
+				: open.get(message.supersedes);
+		if (replaced?.ask.asker === message.from && message.supersedes) {
+			open.delete(message.supersedes);
 		}
-		const asked = only.slice(1);
+		const asked = askedAlone(message);
+		const at = Date.parse(message.at);
+		if (asked === undefined || Number.isNaN(at)) continue;
 		const theirs = aliases(asked);
 		if (theirs.includes(message.from)) continue;
-		root.set(message.id, message.id);
 		open.set(message.id, {
-			ask: {
-				id: message.id,
-				asker: message.from,
-				asked,
-				at: Date.parse(message.at),
-			},
+			ask: { id: message.id, asker: message.from, asked, at },
 			short: shortOf(message.id),
+			thread,
 			theirs,
 		});
 	}
@@ -398,7 +444,7 @@ export interface Day {
 	/** The share of them put to the {@link MOST_ASKED} most-asked cells. */
 	readonly mostAskedShare: number | null;
 	readonly mostAsked: readonly (readonly [string, number])[];
-	/** Questions put to one address alone, and those it had not answered by the day's end. */
+	/** Questions put to one address alone in the day, and those it has not answered since. */
 	readonly asks: number;
 	readonly unanswered: number;
 	/** The minutes the answered ones took, in the middle and at the slow tenth. */
@@ -474,7 +520,10 @@ export interface Records {
 	readonly messages: readonly Message[];
 }
 
-/** How many questions were put to each address between `from` and `to`. */
+/**
+ * How many questions that owe an answer were put to each address
+ * between `from` and `to`. One whose time does not read is in no day.
+ */
 function putTo(
 	messages: readonly Message[],
 	from: number,
@@ -483,10 +532,11 @@ function putTo(
 	const put = new Map<string, number>();
 	for (const message of messages) {
 		const sent = Date.parse(message.at);
-		if (message.intent !== "question" || sent < from || sent >= to) continue;
+		if (!owesAnswer(message) || !(sent >= from && sent < to)) continue;
 		for (const group of message.to) {
-			if (!group.startsWith("@")) continue;
-			put.set(group.slice(1), (put.get(group.slice(1)) ?? 0) + 1);
+			const address = addressIn(group);
+			if (address === undefined) continue;
+			put.set(address, (put.get(address) ?? 0) + 1);
 		}
 	}
 	return put;
@@ -517,10 +567,10 @@ export function dayOf(records: Records, from: number): Day {
 	const questions = [...put.values()].reduce((sum, one) => sum + one, 0);
 	const toMost = mostAsked.reduce((sum, [, count]) => sum + count, 0);
 	const asks = records.asks.filter((ask) => ask.at >= from && ask.at < to);
+	// An answer past midnight is still the day's ask answered: cut at the
+	// day's end, the slow tenth could never pass what was left of the day.
 	const answered = asks.flatMap((ask) =>
-		ask.answered !== undefined && ask.answered < to
-			? [(ask.answered - ask.at) / MINUTE_MS]
-			: [],
+		ask.answered === undefined ? [] : [(ask.answered - ask.at) / MINUTE_MS],
 	);
 	return {
 		day: new Date(from).toISOString().slice(0, "YYYY-MM-DD".length),
@@ -580,9 +630,13 @@ export function renderWaits(counted: Counted): string {
 		"",
 		"Known wrong: words sort each wait, not a model, so some are missorted;",
 		"a wait's hours are how long its line stood, not how long nothing else",
-		"could be done, and a line naming three things counts its hours three",
-		"times; a log this machine no longer holds is not read; an answer is the",
-		"asked cell's first line back, which may only promise one.",
+		"could be done; a line naming three things counts its hours three times,",
+		"and a line reworded is a new wait; the line of a session that is gone",
+		"ends where its log ends; a log this machine no longer holds is not",
+		"read; the last day is not over, and an earlier day's unanswered falls",
+		"as answers come; an answer is the asked cell's first line back, which",
+		"may only promise one, and one given under another address is seen only",
+		"while the answering session is still on the mesh.",
 		"",
 		"Needless waits are on a cell or machine for an act any cell could",
 		"safely do behind a check. One-place waits are for an act one place must",

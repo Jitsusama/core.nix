@@ -2,11 +2,23 @@
  * The count of waits on one named cell or machine, read from a
  * machine's own mesh folder and session logs.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { count, messagesIn, saidIn } from "../../scripts/waits-on-one.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	count,
+	eachLine,
+	messagesIn,
+	saidIn,
+	told,
+} from "../../scripts/waits-on-one.ts";
 
 const DAY = Date.parse("2026-12-15T00:00:00.000Z");
 const HOUR_MS = 3_600_000;
@@ -51,15 +63,55 @@ function message(
 	);
 }
 
-/** A machine's records: a mesh folder and one session's log. */
+const roots: string[] = [];
+
+afterEach(() => {
+	for (const root of roots.splice(0)) {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+/** A machine's records: a mesh folder and a folder for its sessions' logs. */
 function machine(): { mesh: string; sessions: string; log: string } {
 	const root = mkdtempSync(join(tmpdir(), "waits-on-one-"));
+	roots.push(root);
 	const mesh = join(root, "mesh");
 	const sessions = join(root, "sessions");
 	mkdirSync(join(sessions, "--work--"), { recursive: true });
 	mkdirSync(join(mesh, "presence"), { recursive: true });
-	const log = join(sessions, "--work--", "2026-12-15T00-00-00-000Z_tern.jsonl");
-	return { mesh, sessions, log };
+	return { mesh, sessions, log: logOf(sessions, "tern") };
+}
+
+function logOf(sessions: string, session: string): string {
+	return join(
+		sessions,
+		"--work--",
+		`2026-12-15T00-00-00-000Z_${session}.jsonl`,
+	);
+}
+
+/** Writes a log last written at `hour` of the day, whatever the clock says. */
+function written(log: string, hour: number, lines: readonly string[]): void {
+	writeFileSync(log, lines.join("\n"));
+	const at = (DAY + hour * HOUR_MS) / 1000;
+	utimesSync(log, at, at);
+}
+
+function present(mesh: string, presence: Record<string, unknown>): void {
+	writeFileSync(
+		join(mesh, "presence", `${String(presence.session)}.json`),
+		JSON.stringify(presence),
+	);
+}
+
+function counted(mesh: string, sessions: string, hour = 6) {
+	return count({
+		mesh,
+		sessions,
+		index: join(mesh, "no-index.jsonl"),
+		now: DAY + hour * HOUR_MS,
+		days: 2,
+	});
 }
 
 describe("a session's log", () => {
@@ -76,6 +128,7 @@ describe("a session's log", () => {
 			].join("\n"),
 		);
 		expect(saidIn(log)).toEqual({
+			session: "tern",
 			said: [
 				{ session: "tern", at: DAY + HOUR_MS, line: "the owner's yes" },
 				{ session: "tern", at: DAY + 3 * HOUR_MS, line: "" },
@@ -84,11 +137,40 @@ describe("a session's log", () => {
 		});
 	});
 
-	it("says nothing of a log that isn't there", () => {
-		expect(saidIn(join(tmpdir(), "no-such-log.jsonl"))).toEqual({
-			said: [],
-			ended: 0,
-		});
+	it("says nothing of a log that isn't there, nor of a folder named as one", () => {
+		const { log } = machine();
+		mkdirSync(log);
+		const nothing = { said: [], ended: 0 };
+		expect(saidIn(join(tmpdir(), "no-such-log.jsonl"))).toMatchObject(nothing);
+		expect(saidIn(log)).toMatchObject(nothing);
+	});
+
+	it("takes an entry's own stamp for when it was written, not one inside what it holds", () => {
+		const { log } = machine();
+		writeFileSync(
+			log,
+			[
+				`{"type":"message","id":"a","timestamp":"${iso(2)}","message":{"content":[{"arguments":{"timestamp":"${iso(900)}"}}]}}`,
+				`{"type":"custom","customType":"budget","data":{"timestamp":"${iso(800)}"},"id":"b","timestamp":"${iso(3)}"}`,
+			].join("\n"),
+		);
+		expect(saidIn(log).ended).toBe(DAY + 3 * HOUR_MS);
+	});
+
+	it("reads the same lines whatever the chunk cuts through: a line or a character", () => {
+		const { log } = machine();
+		const lines = [
+			"«waiting on» é",
+			"",
+			"the owner's yes ✓",
+			"last, with no newline",
+		];
+		writeFileSync(log, lines.join("\n"));
+		for (const bytes of [1, 2, 3, 5, 1 << 10]) {
+			const read: string[] = [];
+			eachLine(log, (line) => read.push(line), bytes);
+			expect(read).toEqual(lines);
+		}
 	});
 });
 
@@ -101,6 +183,13 @@ describe("a mesh folder", () => {
 		expect(messagesIn(mesh).map((one) => one.id.slice(-1))).toEqual(["1", "2"]);
 	});
 
+	it("gives once a message that lies at the top beside its day's copy", () => {
+		const { mesh } = machine();
+		message(join(mesh, "messages"), 1, {});
+		message(join(mesh, "messages", "2026-12-14"), 1, {});
+		expect(messagesIn(mesh)).toHaveLength(1);
+	});
+
 	it("holds nothing where there is no folder", () => {
 		expect(messagesIn(join(tmpdir(), "no-such-mesh"))).toEqual([]);
 	});
@@ -109,14 +198,11 @@ describe("a mesh folder", () => {
 describe("a machine's count", () => {
 	it("counts what its sessions said they waited on and the questions it heard", () => {
 		const { mesh, sessions, log } = machine();
-		writeFileSync(
-			log,
-			[
-				standing(1, "CELL0B's yes; the gate run"),
-				standing(3, "the laptop's update"),
-				JSON.stringify({ type: "message", timestamp: iso(4) }),
-			].join("\n"),
-		);
+		written(log, 4, [
+			standing(1, "CELL0B's yes; the gate run"),
+			standing(3, "the laptop's update"),
+			JSON.stringify({ type: "message", timestamp: iso(4) }),
+		]);
 		message(join(mesh, "messages"), 1, {});
 		message(join(mesh, "messages"), 2, {
 			from: "CELL0C",
@@ -124,19 +210,10 @@ describe("a machine's count", () => {
 			intent: "fyi",
 			re: `${DAY + 1}-CELL0A-1-00000001`,
 		});
-		writeFileSync(
-			join(mesh, "presence", "tern.json"),
-			JSON.stringify({ session: "tern", addresses: ["CELL0B", "CELL0C"] }),
-		);
-		const counted = count({
-			mesh,
-			sessions,
-			index: join(mesh, "no-index.jsonl"),
-			now: DAY + 6 * HOUR_MS,
-			days: 2,
-		});
-		expect(counted).toMatchObject({ logs: 1, messages: 2 });
-		expect(counted.days.at(-1)).toMatchObject({
+		present(mesh, { session: "skiff", addresses: ["CELL0B", "CELL0C"] });
+		const read = counted(mesh, sessions);
+		expect(read).toMatchObject({ logs: 1, logsAway: 0, messages: 2 });
+		expect(read.days.at(-1)).toMatchObject({
 			day: "2026-12-15",
 			sessions: 1,
 			needless: 1,
@@ -149,10 +226,91 @@ describe("a machine's count", () => {
 			unanswered: 0,
 			medianMinutes: 1,
 		});
-		expect(counted.waits.map((wait) => [wait.on, wait.act])).toEqual([
+		expect(read.waits.map((wait) => [wait.on, wait.act])).toEqual([
 			["cell", "say"],
 			["program", undefined],
 			["machine", "lay"],
 		]);
+	});
+
+	const open = [standing(1, "the owner's yes"), standing(2)].slice(0, 1);
+
+	it("has the line of a session still on the mesh stand until the count", () => {
+		const { mesh, sessions, log } = machine();
+		written(log, 1, open);
+		present(mesh, { session: "tern", addresses: ["CELL0B"] });
+		expect(counted(mesh, sessions).waits[0]?.to).toBe(DAY + 6 * HOUR_MS);
+	});
+
+	it("ends the line of a session that is gone, or has ended, where its log ends", () => {
+		const { mesh, sessions, log } = machine();
+		written(log, 1, open);
+		expect(counted(mesh, sessions).waits[0]?.to).toBe(DAY + HOUR_MS);
+		present(mesh, { session: "tern", addresses: ["CELL0B"], ended: iso(1) });
+		expect(counted(mesh, sessions).waits[0]?.to).toBe(DAY + HOUR_MS);
+	});
+
+	it("ends no line after the count, whatever a stamp in its log says", () => {
+		const { mesh, sessions, log } = machine();
+		written(log, 1, [
+			...open,
+			JSON.stringify({ type: "message", timestamp: iso(900) }),
+		]);
+		expect(counted(mesh, sessions).waits[0]?.to).toBe(DAY + 6 * HOUR_MS);
+	});
+
+	it("counts once a wait that a rolled log carries under a new session", () => {
+		const { mesh, sessions, log } = machine();
+		const before = [standing(1, "the owner's yes"), standing(3)];
+		written(log, 3, before);
+		written(logOf(sessions, "osprey"), 5, [
+			...before,
+			JSON.stringify({ type: "message", timestamp: iso(5) }),
+		]);
+		const read = counted(mesh, sessions);
+		expect(read.logs).toBe(2);
+		expect(read.days.at(-1)).toMatchObject({
+			sessions: 1,
+			needless: 1,
+			needlessHours: 2,
+		});
+	});
+
+	it("passes over a log last written before the days it counts", () => {
+		const { mesh, sessions, log } = machine();
+		written(log, -72, open);
+		expect(counted(mesh, sessions).logs).toBe(0);
+	});
+});
+
+describe("what a run is told", () => {
+	it("reads seven days unless told, and takes each option with its value", () => {
+		expect(told([])).toEqual({ days: 7 });
+		expect(
+			told([
+				"--days",
+				"3",
+				"--json",
+				"out.json",
+				"--mesh",
+				"m",
+				"--sessions",
+				"s",
+			]),
+		).toEqual({ days: 3, json: "out.json", mesh: "m", sessions: "s" });
+	});
+
+	it.each([
+		[
+			["--day", "3"],
+			["--day", "3"],
+		],
+		[["--days", "week"], ["--days week"]],
+		[["--days", "0"], ["--days 0"]],
+		[["--days", "1.5"], ["--days 1.5"]],
+		[["--json"], ["--json"]],
+		[["--mesh", "--json", "out.json"], ["--mesh"]],
+	])("refuses %j, naming %j", (args, stray) => {
+		expect(told(args)).toEqual({ stray });
 	});
 });
