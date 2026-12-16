@@ -193,6 +193,7 @@ enum Carried {
     },
     Lend(Lend),
     Hypha(QuestAsk),
+    Chemosense(super::asks::chemosense::Sought),
     Senses {
         source: String,
         units: Vec<String>,
@@ -275,6 +276,7 @@ impl Carried {
                 after,
                 fences,
             },
+            Asked::Chemosense(sought) => Self::Chemosense(sought),
             Asked::Take(take) => Self::Take {
                 take,
                 passed: false,
@@ -322,6 +324,7 @@ impl Carried {
             },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha(asked) => asked.into(),
+            Self::Chemosense(sought) => Asked::Chemosense(sought),
             Self::Senses {
                 source,
                 units,

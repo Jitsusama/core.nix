@@ -1438,7 +1438,7 @@ async fn run_paced<S: Store>(
         filed: filed::Filed::default(),
         lender: lends_to(starting.as_ref(), lent || releases, name_booked),
         hand: hand_of(starting.as_ref()),
-        hyphae: hyphae::Answering::new().reading_views(other.views),
+        hyphae: hyphae::Answering::new().heard(&other),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
             lent || releases,
@@ -4138,6 +4138,7 @@ impl<S: Store> End<S> {
                 reader,
             } => self.hypha_here(ask, (quest, document, by), reader),
             Frame::Senses(asked) => self.senses_here(asked),
+            Frame::Chemosense { ask, sought } => self.chemosense_here(ask, sought),
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
@@ -4380,7 +4381,8 @@ impl<S: Store> End<S> {
             // What a worker asks to be told of an outside source is
             // weighed as it's answered ([`Self::senses_here`]), by
             // its way in.
-            | Frame::Senses(_) => None,
+            | Frame::Senses(_)
+            | Frame::Chemosense { .. } => None,
         }
     }
 
@@ -7999,9 +8001,9 @@ mod tests {
     mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
+    mod chemosense;
     mod entries;
     mod fed_runs;
-    mod chemosense;
     mod guards_again;
     mod have_living;
     mod held_a_minute;

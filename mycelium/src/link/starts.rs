@@ -36,6 +36,7 @@ use crate::wire::{
     Unbegun, View,
 };
 
+pub mod chemosense;
 mod run_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
@@ -287,6 +288,9 @@ pub(super) enum Asked {
         after: u64,
         fences: BTreeMap<String, crate::declared::Kind>,
     },
+    /// Say which of that machine's quests say a need's words, for a
+    /// session that runs where the ask says.
+    Chemosense(super::asks::chemosense::Sought),
 }
 
 impl Asked {
