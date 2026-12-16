@@ -1,6 +1,7 @@
 /**
  * pi-sweep as its timer runs it: node running the script as it stands,
- * in a sealed environment of its own, sweeping once and saying so.
+ * in a sealed environment of its own, sweeping once and saying so, or
+ * listing the folders under the trees where it is asked to.
  */
 
 import { execFile } from "node:child_process";
@@ -8,6 +9,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	utimesSync,
@@ -440,6 +442,110 @@ it(
 			existsSync(join(scratch, done, "clone", ".git")),
 			"the finished quest's scratch still stands",
 		).toBe(true);
+	},
+	CASE_MS,
+);
+
+/**
+ * Run the script in `home` alone with `args`, and give the code it
+ * exited with beside what it wrote to stdout and to its journal.
+ */
+async function askedIn(
+	home: string,
+	args: readonly string[],
+): Promise<{ code: number; stdout: string; journal: string }> {
+	const env = {
+		PATH: process.env.PATH,
+		HOME: home,
+		TMPDIR: home,
+		XDG_STATE_HOME: join(home, "state"),
+		XDG_DATA_HOME: join(home, "data"),
+		XDG_CONFIG_HOME: join(home, "config"),
+	};
+	try {
+		const { stdout, stderr } = await run(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT, ...args],
+			{ env, timeout: 20_000 },
+		);
+		return { code: 0, stdout, journal: stderr };
+	} catch (error) {
+		const failed = error as {
+			code?: unknown;
+			stdout?: unknown;
+			stderr?: unknown;
+		};
+		if (typeof failed.code !== "number") throw error;
+		return {
+			code: failed.code,
+			stdout: String(failed.stdout ?? ""),
+			journal: String(failed.stderr ?? ""),
+		};
+	}
+}
+
+// The listing asks nothing of the machine's processes but who holds a
+// record, so it runs where a sweeper can't.
+everywhere(
+	"given --folders, lists every folder under the trees on stdout, sweeps nothing and leaves no word of a sweeper",
+	async () => {
+		const { home, work } = freshHome();
+		const kept = join(work, "trees", "worktree-kept");
+		const loose = join(work, "trees", "laid-by-hand");
+		mkdirSync(kept, { recursive: true });
+		mkdirSync(loose);
+		writeFileSync(join(loose, "a-file"), "work\n");
+		writeFileSync(
+			join(work, "sweep-kept.json"),
+			JSON.stringify({
+				at: "2026-12-16T16:42:30.806Z",
+				end: "ran",
+				kept: [{ path: kept, why: "it has uncommitted changes" }],
+			}),
+		);
+		const before = readdirSync(work, { recursive: true }).sort();
+
+		const { code, stdout } = await askedIn(home, ["--folders"]);
+
+		expect(code, "the code it exited with").toBe(0);
+		const lines = stdout.trimEnd().split("\n");
+		expect(
+			lines.slice(0, -1).map((line) => line.split("\t").slice(0, 3)),
+			"a line a folder: its path, its holder and a sweep's word",
+		).toEqual([
+			[
+				loose,
+				"nothing",
+				"unjudged: the last sweep named it among no tree it kept",
+			],
+			[kept, "nothing", "stays: it has uncommitted changes"],
+		]);
+		expect(lines.at(-1), "the line it ends on").toBe(
+			`Listed 2 folders under ${join(work, "trees")} and took nothing: 2 sized whole. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". It reached everything it reads.`,
+		);
+		expect(
+			readdirSync(work, { recursive: true }).sort(),
+			"the work folder after: no lock, no log, no word of a sweeper",
+		).toEqual(before);
+	},
+	CASE_MS,
+);
+
+everywhere(
+	"refuses --folders with a time that is none, listing nothing",
+	async () => {
+		const { home } = freshHome();
+
+		const { code, stdout, journal } = await askedIn(home, [
+			"--folders",
+			"--within=soon",
+		]);
+
+		expect(code, "the code it exited with").toBe(2);
+		expect(stdout, "what it listed").toBe("");
+		expect(journal).toContain(
+			"pi-sweep: --within=soon names no time: give the seconds its sizes may take, as --within=300",
+		);
 	},
 	CASE_MS,
 );

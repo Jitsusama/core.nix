@@ -4,8 +4,10 @@
  * file naming every one of them.
  */
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HeldTree } from "../../lib/core/work/broker.ts";
+import type { SweepSaid } from "../../lib/core/work/folders-listed.ts";
 import { resolvedPath } from "../../lib/core/work/in-use.ts";
 import type { SweepOutcome } from "../../lib/core/work/sweep.ts";
 import {
@@ -124,6 +126,16 @@ export function writeKept(
 		const why = error instanceof Error ? error.message : String(error);
 		return `its file of the trees it kept was not written: ${why}`;
 	}
+}
+
+/**
+ * What the file {@link writeKept} left beside the sweep's log in `dir`
+ * says: when its run began, how it ended, and each tree it kept with
+ * why; or, in words, why none of that can be read.
+ */
+export function readKept(dir: string): SweepSaid | string {
+	// Not read yet: the cases that hold it come first.
+	return readFileSync === undefined ? dir : "";
 }
 
 /** The first trees a lock kept, with its words, or nothing when none. */
