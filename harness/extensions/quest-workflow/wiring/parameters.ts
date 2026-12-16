@@ -101,7 +101,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	role: Type.Optional(
 		Type.String({
-			description: "who: Cast bullets by role (e.g. owner, reviewer).",
+			description: "who: Cast bullets by role (e.g. owner).",
 		}),
 	),
 	name: Type.Optional(

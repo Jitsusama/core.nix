@@ -316,6 +316,13 @@ Singleton {
         daemon.ask({ ask: "raise", notice: id });
     }
 
+    // Which of his four kinds the daemon says a notice is (modules/notices'
+    // judged.rs), or "" where it says none of it, for what the shell
+    // says of those a call held (NoticeLine.js's heldSaid).
+    function kindOf(id) {
+        return daemon.held[`notice:${id}`]?.notice?.noticeKind ?? "";
+    }
+
     // One resting comes back to the screen.
     function wake(id) {
         if (id in resting)

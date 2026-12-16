@@ -68,12 +68,19 @@ export const MACH_ALLOWED = [
  * may hold Full Disk Access, which a command it runs inherits, so
  * macOS's own privacy prompts are no guard (ISXEG8, 16 November). pi's
  * own file tools are kept from them too (`../sandbox/sandbox-files.ts`).
+ * Chrome's other channels and Chromium each keep a profile in a folder
+ * beside Chrome's own, which a rule on that one doesn't reach, so each
+ * is named, as Linux's list names them (`fence-hidden.ts`).
  */
 export const MAC_SECRETS = [
 	"Library/Keychains",
 	"Library/Group Containers/2BUA8C4S2C.com.1password",
 	"Library/Application Support/1Password",
 	"Library/Application Support/Google/Chrome",
+	"Library/Application Support/Google/Chrome Beta",
+	"Library/Application Support/Google/Chrome Dev",
+	"Library/Application Support/Google/Chrome Canary",
+	"Library/Application Support/Chromium",
 	"Library/Application Support/Firefox",
 	"Library/Application Support/BraveSoftware",
 	"Library/Safari",
@@ -185,9 +192,11 @@ export interface SeatbeltReach {
 	/**
 	 * Paths outside the home whose rules must hold however the folders
 	 * above them are named: the temporary folder's code caches
-	 * (fence-temp-caches.ts). A Mac's own temporary folder is the
+	 * (fence-temp-caches.ts) and the folders a node serves its sockets in
+	 * (fence-node-folders.ts). A Mac's own temporary folder is the
 	 * person's, so a command could otherwise rename it and leave a link in
-	 * its place, past every rule that names the caches in it.
+	 * its place, past every rule that names the caches in it. Each held
+	 * name is kept from being removed too, though a link stands there.
 	 */
 	readonly heldFromRoot?: readonly string[];
 	/**
@@ -517,9 +526,16 @@ export function seatbeltProfile(
 					...programFolders,
 				]
 					.flatMap((to) => above(to, home))
-					// Nor any folder between the root and a held cache, which a
-					// rename would carry out from under its read-only rule.
-					.concat((reach.heldFromRoot ?? []).flatMap((to) => between("/", to))),
+					// Nor any folder between the root and a held path, which a
+					// rename would carry out from under its read-only rule, nor
+					// the held name itself: its rule names where a link there
+					// leads, so the link could be removed and a folder put there.
+					.concat(
+						(reach.heldFromRoot ?? []).flatMap((to) => [
+							...between("/", to),
+							to,
+						]),
+					),
 			),
 		]
 			// As named too, so a folder that is a link can't be removed and

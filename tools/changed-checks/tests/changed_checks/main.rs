@@ -5,7 +5,7 @@
 //! the tests share are here, but nix-store's and strace's, each in a file
 //! of its own; the tests are beside this, a file to each of building, evaluating, a
 //! base got beside its tree, keeping a base, carrying one past a record,
-//! what each check read alone, and the command.
+//! sharing one between machines, what each check read alone, and the command.
 
 mod aging;
 mod alone;
@@ -26,6 +26,7 @@ mod pinning;
 mod probing;
 mod rooting;
 mod saying;
+mod sharing;
 mod strace;
 mod turning_away;
 
@@ -183,7 +184,8 @@ esac
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
-/// seconds. Once a test writes `collected`, a build removes each file
+/// seconds. Once a test writes `build-holds`, a build it has recorded
+/// waits for `let-build-go`. Once a test writes `collected`, a build removes each file
 /// it lists, as a store that collects beside a build does. Once a test
 /// writes `clean-once-built`, a build leaves the tree its commit, and
 /// that commit on origin, as a tree committed and pushed under a run. A build
@@ -231,6 +233,10 @@ case " $* " in
   *" --option pure-eval true --option accept-flake-config false"*) ;;
   *) echo "not kept pure, or a flake's config taken: $*" >&2; exit 1 ;;
 esac
+awaited() {
+  tries=0
+  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
 case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
   build)
@@ -246,6 +252,7 @@ case "$1" in
     fi
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    [ ! -e "$STAND_IN/build-holds" ] || awaited let-build-go
     if [ -e "$STAND_IN/collected" ]; then
       while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
     fi
@@ -349,10 +356,6 @@ case "$3" in
   *'?rev='*|path:*) side=base ;;
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
-awaited() {
-  tries=0
-  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
-}
 case "$5" in
   builtins.attrNames)
     if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
@@ -638,8 +641,13 @@ impl StandIn {
             // told of a store elsewhere than /nix/store.
             .env("NIX_STORE_DIR", &self.folder)
             // Unset, whatever the run of the tests was itself told, so a
-            // case reads only what changed-checks sets.
+            // case reads only what changed-checks sets, and none writes
+            // its letter on the pipe of a gate these tests run inside.
             .env_remove("NIX_OFFLOAD_WAITS_HERE")
+            .env_remove("CHANGED_CHECKS_EVALUATED")
+            .env_remove("CHANGED_CHECKS_SHARE_TO")
+            .env_remove("CHANGED_CHECKS_COMING_WITHIN")
+            .env_remove("CHANGED_CHECKS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

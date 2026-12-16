@@ -15,10 +15,15 @@
 # only to its own pages. Under one name more, live.localhost, it serves
 # the mounts and the feeds alone, never a document or the home, so a page
 # there shares its origin with nothing a session wrote. Only such a page
-# may ask a feed to act, and only an act the feed names (acts); no feed
-# here names one yet. A browser can't say another page's origin, but any
-# process on this machine that reaches the port can, so an act is as open
-# as the port is.
+# may ask a feed to act, and only an act the feed names (acts); the node's
+# feed names three, for the map. A browser can't say another page's origin,
+# but any process on this machine that reaches the port can, so on Linux
+# the server takes an act only from a browser proven as Joel's: one that
+# holds a word the server keeps in a folder of its own (proof), which the
+# browser is given by a ticket the server's prover lays there and opens in
+# it (opener). The prover runs when a page follows the link sites-prove:,
+# which the desktop hands to it (the entry below). So an act is as closed
+# as that folder and the browser's own store are.
 #
 # The home is built from sites.json, a row per site, which sessions write:
 # home/home.py writes the list, its llms.txt and Markdown twin, and each
@@ -78,17 +83,30 @@ let
   acting = "live.localhost";
   # Loopback, under the names a browser sends there by itself.
   served = pkgs.writeText "local-sites.json" (
-    builtins.toJSON {
-      listen = "127.0.0.1:${toString port}";
-      names = [
-        host
-        "localhost"
-        "127.0.0.1"
-      ];
-      inherit acting documents;
-      inherit (cfg) mounts feeds;
-    }
+    builtins.toJSON (
+      {
+        listen = "127.0.0.1:${toString port}";
+        names = [
+          host
+          "localhost"
+          "127.0.0.1"
+        ];
+        inherit acting documents;
+        inherit (cfg) mounts feeds;
+      }
+      // lib.optionalAttrs proves {
+        # Under the home folder by name, never by the session's own state
+        # folder, so the server and the harness that hides it from a fenced
+        # command agree on where it is.
+        proof = "${config.home.homeDirectory}/.local/state/local-sites-word";
+        opener = lib.getExe opens;
+      }
+    )
   );
+  # A browser is proven where a desktop hands a link on: on Linux.
+  proves = pkgs.stdenv.hostPlatform.isLinux;
+  # What opens an address in his browser, as everything on the machine does.
+  opens = pkgs.callPackage ../open-with/xdg-open.nix { };
   # What the home says of a live site, as a row of sites.json says it.
   row = lib.types.submodule {
     options = {
@@ -228,75 +246,6 @@ let
   # Rows naming a site nothing is mounted at.
   unmounted = lib.attrNames (removeAttrs cfg.rows (lib.attrNames cfg.mounts));
 
-  # The sites' ask row refuses a choice or act posing as one of the
-  # launcher's acts on a look by core's own names for them (kit/ask.ts), so
-  # a machine renaming one would let a page offer what For You refuses.
-  lookActs = import ./look-acts.nix;
-  # Words as the shell's Words.qml reads them: as words.json writes them,
-  # by toJSON, which writes a set with an outPath or __toString as that,
-  # whether it's a thing or its id. A store path's context, which fromJSON
-  # refuses, says nothing of a word, so it goes.
-  asRead = words: builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.toJSON words));
-  coreWords = asRead (import ../quickshell/launcher/words.nix).value;
-  # The file Words.qml reads, as this machine writes it; none where it has
-  # no launcher, whose words are then no one's.
-  wordsFile = config.xdg.configFile."quickshell/launcher/words.json" or null;
-  # Whether the file is made from its text, as the launcher writes it: a
-  # source given in its place wins over the text, which then says words
-  # the launcher never reads. Such a source isn't read, since reading it
-  # would build it while the machine is evaluated, so it's refused below.
-  # Home-manager makes a text's source with writeTextFile, which carries the
-  # text; were it not to, every machine with the launcher's words would be
-  # refused, not let through, which local-sites-refuses-renamed-look-acts
-  # holds.
-  fromText =
-    wordsFile.text or null != null
-    && lib.isAttrs wordsFile.source
-    && (wordsFile.source.text or null) == wordsFile.text;
-  unreadWords = wordsFile != null && !fromText;
-  # The machine's words as the file holds them, even where a machine writes
-  # that text itself.
-  machineWords =
-    if fromText then
-      builtins.fromJSON (builtins.unsafeDiscardStringContext wordsFile.text)
-    else
-      coreWords;
-  # A thing's id as Words.qml keys it, made a string: a list of one id is
-  # that id; no act's id holds a comma or is empty, or reads as an object,
-  # so no other id can be one.
-  keyOf =
-    id:
-    if builtins.isString id then
-      id
-    else if builtins.isList id && builtins.length id == 1 then
-      keyOf (builtins.head id)
-    else
-      null;
-  # A word's name as Words.qml names it: by the last thing of its id, so a
-  # rename appended after core's own still counts, null where that thing
-  # names none.
-  nameIn =
-    words: id:
-    let
-      things = words.things or [ ];
-      thing = lib.findFirst (thing: keyOf (thing.id or null) == id) null (
-        lib.reverseList (if builtins.isList things then things else [ ])
-      );
-    in
-    if thing == null then id else thing.name or null;
-  # A name as the refusal writes it, one that isn't words as JSON writes it.
-  shownIn =
-    words: id:
-    let
-      name = nameIn words id;
-    in
-    if name == null then
-      "no name"
-    else if builtins.isString name then
-      name
-    else
-      builtins.toJSON name;
-  renamedActs = lib.filter (id: nameIn machineWords id != nameIn coreWords id) lookActs;
   # Rows whose path isn't plain steps, which the home's builder refuses
   # (home/faults.py's ours), named here so the switch never gets that far.
   step = "[A-Za-z0-9_~-][A-Za-z0-9._~-]*";
@@ -341,11 +290,13 @@ let
   );
 in
 {
-  # Every site wears the web kit; the disk's and the house's pages have files of their own.
+  # Every site wears the web kit; the disk's and the house's pages have files of their own,
+  # as has the hold on the launcher's words for its acts on a look.
   imports = [
     ../theme/home.nix
     ./disk.nix
     ./house.nix
+    ./look-words.nix
   ];
 
   options.jitsusama.local-sites.address = lib.mkOption {
@@ -574,8 +525,25 @@ in
       # reads (network-feed-passes-only-what-the-map-reads), never its
       # machines, its builders or its counts. No page reads a message, a
       # question waiting or a hold any more, and none of those is passed.
+      #
+      # The map acts too: from a cell it opens, a session can be paused,
+      # resumed and woken, as the launcher's row does each
+      # (modules/mycelium/site/acting.ts). Each is the server's own steer,
+      # from Joel, for the address the page names; only a page on the
+      # acting name in a browser proven as his may ask it, and the server
+      # keeps a line of each asked. A command in a fence can still read
+      # that browser's own store on a machine whose fence doesn't hide it,
+      # so the feed names nothing that ends a session's turn or the
+      # session, nor a park: stop, close and park wait until such a
+      # command is seen to read neither the word nor the browser's copy
+      # of it, and no words can be said to one yet.
       node = {
         socket = "mycelium/${realm}.sock";
+        acts = [
+          "pause"
+          "resume"
+          "wake"
+        ];
         kinds = {
           forage.fields = [
             "cell"
@@ -628,6 +596,20 @@ in
           ];
         };
       };
+      # His look list, as the to-do daemon keeps it
+      # (modules/to-do/src/stream.rs): the map draws, under the cell that
+      # pointed him at each, the looks that still wait
+      # (modules/mycelium/site/looks.ts). The daemon says a look as its
+      # session's file under one field, so the feed passes that file
+      # whole, its target and choices with it; the map reads its title,
+      # what it says happened or why, how it stands, when it lapses and
+      # the quest that asked, writes each as text and follows no target.
+      # A to-do, and the count of what waits, reach no page: only `look`
+      # is named. It names no act: the map opens and settles no look.
+      to-do = {
+        socket = "daemons/to-do.sock";
+        kinds.look.fields = [ "look" ];
+      };
     }
     // lib.optionalAttrs (roots != null) {
       # The repos daemon's reading, repositories, checkouts, trees and
@@ -663,29 +645,22 @@ in
   # what it serves can be read without finding its path in the store.
   config.xdg.configFile."local-sites/local-sites.json".source = served;
 
+  # What the desktop runs when a page follows sites-prove: in his browser:
+  # the server's prover, which lays a ticket beside the word and opens it in
+  # that browser. The one program that says it opens such a link, so the
+  # desktop sends it here without a default naming it. It is no program to
+  # start by hand, so no launcher lists it.
+  config.xdg.desktopEntries = lib.mkIf proves {
+    local-sites-prove = {
+      name = "Prove This Browser to the Sites";
+      comment = "Lets the pages of the local sites act from this browser";
+      exec = "${lib.getExe local-sites} --config ${served} prove %u";
+      noDisplay = true;
+      mimeType = [ "x-scheme-handler/sites-prove" ];
+    };
+  };
+
   config.assertions = [
-    # A machine renaming the launcher's acts on a look (renamedActs above).
-    # A words file local-sites can't read, as a source given in its text's
-    # place, could rename them unseen (fromText above).
-    {
-      assertion = !unreadWords;
-      message = lib.concatStrings [
-        "the launcher's words.json is given as a source, which local-sites can't read "
-        "to hold the launcher's acts on a look to core's names: write it as text"
-      ];
-    }
-    {
-      assertion = renamedActs == [ ];
-      message = lib.concatStrings [
-        "the launcher's words.json, as jitsusama.quickshell.launcher.words or the machine "
-        "writes it, renames the launcher's acts on a look ("
-        (lib.concatMapStringsSep ", " (
-          id: "${id} from ${shownIn coreWords id} to ${shownIn machineWords id}"
-        ) renamedActs)
-        "), which the sites' ask row knows only by core's names, "
-        "so a page would offer a choice For You refuses: keep core's names for them"
-      ];
-    }
     # A row the home lists with nothing mounted at its path would send Joel
     # to a page that isn't there.
     {

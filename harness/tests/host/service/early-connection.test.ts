@@ -13,7 +13,8 @@
  * The moment is held open here by holding the call that makes the
  * socket private, which nothing else can widen.
  */
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { controlRequest } from "../../../host/service/client.ts";
@@ -21,7 +22,6 @@ import type { ControlBackend } from "../../../host/service/dispatch.ts";
 import type { ControlRequest } from "../../../host/service/protocol.ts";
 import { listenControl } from "../../../host/service/server.ts";
 import { quietFor } from "../../support/until.ts";
-import { shortRuntime } from "./support/short-runtime.ts";
 
 // The call that makes a socket private, told when it is asked and held
 // until a case lets it go, or failed where a case says so.
@@ -61,8 +61,9 @@ let dir: string;
 let path: string;
 let listener: Awaited<ReturnType<typeof listenControl>> | undefined;
 beforeEach(async () => {
-	// A socket's address is short, and a session's temp folder may not be.
-	dir = await shortRuntime(KEY);
+	// However long a session's temp folder: the host binds its socket, and
+	// a client reaches it, by a name that fits a Unix address.
+	dir = await mkdtemp(join(tmpdir(), "rt-"));
 	path = join(dir, "host.sock");
 	making.fails = false;
 });

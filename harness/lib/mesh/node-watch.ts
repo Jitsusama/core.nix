@@ -23,6 +23,7 @@
 import { createConnection, type Socket } from "node:net";
 import type { Feed, FeedEvents } from "../internal/files/folder-mirror.ts";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 
 /**
  * The longest line a watch's reader takes: every session's presence at
@@ -61,7 +62,7 @@ export function watchSessions<T>(
 		events.ended();
 	};
 	const hearing = sessionsHeard(files, events, end);
-	const connection: Socket = createConnection(socket);
+	const connection: Socket = createConnection(socketName(socket));
 	// A feed never keeps its process alive, as a mirror's poll doesn't.
 	connection.unref();
 	connection.setEncoding("utf8");

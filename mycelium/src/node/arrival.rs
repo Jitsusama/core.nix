@@ -33,6 +33,7 @@ use crate::carry::through;
 use crate::daemon;
 use crate::forage;
 use crate::record::{Session, State};
+use crate::state::Handed;
 
 /// How long a tie a cell brought is kept from when it was heard, in
 /// milliseconds: a day, as a tie is told of.
@@ -354,7 +355,7 @@ impl Arrivals {
     /// `sessions` as they stand as cells: each that arrived named by the
     /// cell it brought, its own address kept among its presence's, so
     /// the networks name it as before it was carried.
-    pub(super) fn named(&self, sessions: &mut [Session]) {
+    pub(super) fn named(&self, sessions: &mut [impl Handed]) {
         self.named_where(sessions, |_, _| true);
     }
 
@@ -364,7 +365,7 @@ impl Arrivals {
     /// address, so it is seated by that, and not by a name no talk of
     /// its is told under. One going by no address `who` tells nothing
     /// of, and it is seated as its cell, as it stands.
-    pub(super) fn heard_as(&self, sessions: &mut [Session], who: &HashMap<String, String>) {
+    pub(super) fn heard_as(&self, sessions: &mut [impl Handed], who: &HashMap<String, String>) {
         self.named_where(sessions, |session, cell| {
             who.get(&session.address.to_ascii_uppercase())
                 .is_none_or(|named| named.eq_ignore_ascii_case(cell))
@@ -373,18 +374,17 @@ impl Arrivals {
 
     /// `sessions` as [`Self::named`] names them, each only where
     /// `names` says of it and the cell it arrived with.
-    fn named_where(&self, sessions: &mut [Session], names: impl Fn(&Session, &str) -> bool) {
+    fn named_where(&self, sessions: &mut [impl Handed], names: impl Fn(&Session, &str) -> bool) {
         let cells = self.stood();
-        for session in sessions {
+        for handed in sessions {
+            let session = handed.read();
             let Some(cell) = cells.of(session) else {
                 continue;
             };
-            if !names(session, cell) {
+            if !names(session, cell) || session.address.eq_ignore_ascii_case(cell) {
                 continue;
             }
-            if session.address.eq_ignore_ascii_case(cell) {
-                continue;
-            }
+            let session = handed.to_change();
             let address = std::mem::replace(&mut session.address, cell.clone());
             let presence = Arc::make_mut(&mut session.presence);
             if !presence.is_object() {

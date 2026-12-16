@@ -335,9 +335,15 @@ none, nor is one with a condition beside it); it answers only
 what waits as it is typed; and it stands for half an hour, as
 often as the act takes, through a line typed into the run it
 began, until a line of theirs begins other work or says no. A
-merge, a close and a comment are each held by themselves; a yes
-to any other act is a yes to every act on that change that lands
-and posts nothing, as a line naming the change is. A refusal on
+merge and a close are each held by themselves; a yes to any
+other act is a yes to every act on that change that lands and
+posts nothing, as a line naming the change is. It is a yes to
+nothing said on the change. A comment under another's change
+is refused and goes as a review. A thread resolved or reopened
+says in their name that a remark is settled or is not, and
+goes where they are behind the session, as an answer in it
+does. Neither is held for a yes, so what the person is told a
+yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
@@ -1047,6 +1053,32 @@ A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
 quest proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
+
+A change another merges, as a keeper's loop does the second a
+head's gate passes, never reaches its writer's merge, so its line
+would never be given. Its writer calls `review_offer merge` with
+`handed` (`tools/offer-handed.ts`): nothing merges and no merge
+gate runs, and it is refused without `person` as a merge is, and
+of a change already merged or closed. The line, its kind and any
+words for the undoing are written as a quoted block under the
+description's TL;DR, in place of one an earlier handing left, with
+any credential taken out, and noted for the session as a queued
+change's are; a merge the writer then makes itself forgets the
+note. A description that holds more than its four sections is not
+written anew: it keeps every line and takes the block at its end.
+An edit that gives all four sections, or a whole body, writes the
+description without the block, so the change is handed again after
+one. A loop copies the block's lines into the merge commit, their
+quote marks off, directly above the line its message ends on,
+`Merged-By-Loop: KEEPER for WRITER`
+(`lib/internal/session/handed-landing.ts`), so whichever machine
+finds the change merged says the landing with the writer's line
+(`lib/mesh/looks/untold.ts`). The line is taken from a merge commit
+only of a change the account signed in to its host wrote, in a
+repository that account owns, where only the person's sessions and
+their keeper's loop merge; elsewhere, and where the loop found no
+line, the landing is said untold with `byLoop`, counted apart from
+a session that merged and said nothing.
 
 Where the merge fails as its host is asked for it, a fault and not
 a refusal, the session is not left with a finished change and no

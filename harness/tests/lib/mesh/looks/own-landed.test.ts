@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { keepCarried } from "../../../../lib/mesh/looks/carried.ts";
 import {
 	carryProposed,
 	keepProposed,
@@ -286,7 +287,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 		]);
 
 		expect(query).toContain(
-			'p0: repository(owner: "acme", name: "widgets") { defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title mergeCommit { oid message parents { totalCount } } } }',
+			'p0: repository(owner: "acme", name: "widgets") { owner { login } defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }',
 		);
 		expect(query).toContain('p1: repository(owner: "acme", name: "gears")');
 	});
@@ -505,6 +506,33 @@ describe("the count of a quest's changes", () => {
 			unread: 0,
 			unanswered: 0,
 		});
+	});
+
+	it("takes when a carried one's mark says it merged, its host not saying", () => {
+		const weeksAgo = NOON - 21 * 24 * 60 * MINUTE;
+		keepProposed(dir, QUEST, [pull(1)]);
+		keepCarried(change(pull(1)).file, NOON - MINUTE, weeksAgo);
+		keepStands(change(pull(1)), { state: "merged", readAt: NOON });
+
+		expect(change(pull(1)).stands?.mergedAt).toBe(weeksAgo);
+		expect(tallyOf(kept())).toMatchObject({ onMain: 1, last: weeksAgo });
+	});
+
+	it("takes its host's time over its mark's, and no time for one not merged", () => {
+		const hostSays = NOON - 5 * MINUTE;
+		keepProposed(dir, QUEST, [pull(1), pull(2)]);
+		for (const url of [pull(1), pull(2)]) {
+			keepCarried(change(url).file, NOON - MINUTE, NOON - 60 * MINUTE);
+		}
+		keepStands(change(pull(1)), {
+			state: "merged",
+			readAt: NOON,
+			mergedAt: hostSays,
+		});
+		keepStands(change(pull(2)), { state: "open", readAt: NOON });
+
+		expect(change(pull(1)).stands?.mergedAt).toBe(hostSays);
+		expect(change(pull(2)).stands?.mergedAt).toBeUndefined();
 	});
 });
 

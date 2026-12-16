@@ -22,4 +22,5 @@
   "launcher/LookWants.js"
   "launcher/Looks.js"
   "launcher/MeshAddress.js"
+  "launcher/NotPresenting.js"
 ]

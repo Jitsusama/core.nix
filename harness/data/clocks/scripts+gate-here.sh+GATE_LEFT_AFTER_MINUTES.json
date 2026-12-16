@@ -1,0 +1,7 @@
+{
+	"name": "GATE_LEFT_AFTER_MINUTES",
+	"where": "scripts/gate-here.sh",
+	"number": 180,
+	"unit": "min",
+	"why": "How long a gate run's checkout, scratch, lists of changed paths, copies and check log are left before a later run takes them for left behind: twice the 90 minutes a room's gate is given, so nothing a run under way reads is touched."
+}

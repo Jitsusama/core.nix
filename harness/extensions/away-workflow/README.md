@@ -497,6 +497,46 @@ one you stopped with Escape; if you asked it to stop, it is told to rest.
 Anything you type resets it. Saying
 you are away hands over to away mode. `PI_CARRY_ON=off` turns it off.
 
+## Before an Ask Reaches You
+
+A session is to ask you only what is yours: a release to production,
+spending, anything in your name, a step nothing undoes, and taste
+that no rule, skill or earlier word of yours settles. The rules it
+reads say so as it starts, and the ask is written hours later. From
+9 to 16 December 2026 the sessions of one machine put 172 asks to
+their person, and took 18 of them back themselves before he said a
+word.
+
+So a reply's `Needs you:` line, where no question of the session's
+stands yet, is not put to you: the run is sent back once with the
+line, what is yours alone, and where it looks before it asks (its
+records, the skills, the repository's guide, the network). The run
+that answers is never sent back. Where it settled the thing, you
+read what it did and what undoes it; where it ends on a `Needs
+you:` line again, that line reaches you as written, one run later
+than before. Every first ask is sent back, whatever it asks for,
+since reading the line for what kind of decision it is would guess.
+
+A reply that says again an ask already standing is left alone, in
+whatever words, and so are a `Blocked:` line, a run you stopped, a
+session nobody is at, one a move waits for, and every run while you
+are away. Anything you type withdraws a send-back not yet said. Each
+send-back leaves an `away-settle-first` entry in the session's log,
+which the ask sensor counts apart from the asks that reached you
+(`scripts/ask-sensor.ts`). `PI_SETTLE_FIRST=off` turns it off.
+
+A session its node says was started with no person has nobody for a
+`Needs you:` line to reach, and what it wants is said to no one. Its
+run is sent back once all the same, and never with the words above,
+which promise the line a reader: it is told its line, that no person
+is here, and to decide from what it has, end, or send what it can't
+decide to the cell that asked for the work or to the network. The
+run that answers is never sent back, whatever it ends on, and no
+`away-settle-first` entry is left, since no ask was kept from
+anyone. `PI_SETTLE_FIRST=off` leaves it on. It is not said while the
+person's own machine says they are away, when a run is sent back as
+any other is.
+
 ## When an Approval Panel Goes Unanswered
 
 An approval panel waits for you, and the session behind it does

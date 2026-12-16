@@ -1569,16 +1569,33 @@ describe("sending", () => {
 		expect(transport.ids()).toHaveLength(2);
 	});
 
-	it("refuses a pivot from a session that heads no orchestration", async () => {
+	// A pivot was one session changing what others do, on the word of a
+	// mark on its quest. From 15 to 16 December two were sent on this
+	// machine, both carrying the person's own words, which a question by
+	// address or a finding quoting him carries as well. What mesh_send
+	// takes is checked against what it offers before it runs, so an
+	// intent it doesn't offer is sent by no session, marked or not.
+	it("offers no pivot among the intents a session sends, whatever its quest's mark", async () => {
 		onQuest();
-		peer("session-q", ["5GV2AH"], ["#quest/5gv2ah/7m6jkg", "#harness"]);
+		writeFileSync(
+			join(fixture.paths.quests, "QEST-20261021-7M6JKG", "README.md"),
+			"---\nid: QEST-20261021-7M6JKG\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-7M6JKG\n",
+		);
 		const { tools } = await startSession();
-		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
-		const refused = await send(tools, "5GV2AH", "pivot", "Drop it.");
+		const tool: unknown = tools.get("mesh_send");
+		const offered =
+			typeof tool === "object" && tool !== null && "parameters" in tool
+				? JSON.parse(JSON.stringify(tool.parameters))
+				: {};
 
-		expect(refused).toContain("Not sent: only an orchestrator sends a pivot");
-		expect(transport.ids()).toEqual([]);
+		expect(offered.properties.intent.enum).toEqual([
+			"hold",
+			"question",
+			"finding",
+			"fyi",
+		]);
+		expect(JSON.stringify(tool)).not.toMatch(/pivot/i);
 	});
 
 	it("keeps the machine's group for holds and the answers that end them", async () => {

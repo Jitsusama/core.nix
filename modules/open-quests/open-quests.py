@@ -243,7 +243,8 @@ PART = 200 * 1024 - 6
 INDEX = "open-quests.json"
 VERSION = 2
 
-QUEST = re.compile(r"QEST-\d{8}-[0-9A-Z]{6}")
+# A quest's id, under the prefix it was made with or the one a hypha's id takes next.
+QUEST = re.compile(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}")
 DOCUMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md")
 ROOM = re.compile(r"sessions-from-([A-Za-z0-9][A-Za-z0-9._-]{0,120})\.json")
 SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{3,63}")

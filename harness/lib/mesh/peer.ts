@@ -88,6 +88,7 @@ import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
+import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
@@ -97,7 +98,7 @@ import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
 import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
-import { heldTreesOf } from "./scope.ts";
+import { heldTreesOf, sharedRepositories } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
 import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
@@ -338,6 +339,12 @@ export interface Peer {
 	 * Say its footer as it stands, at once (see Presence's `footer`).
 	 */
 	setFooter(footer: SaidFooter): void;
+	/**
+	 * Say its last telling that its work has outgrown one cell, at
+	 * once (see Presence's `outgrown`). One out of shape leaves what
+	 * stood as it was.
+	 */
+	setOutgrown(toldAt: string, signs: readonly string[]): void;
 	/**
 	 * Say what the person said in it of themselves, at once: that they
 	 * left or are back, since when. One out of shape leaves what stood
@@ -773,12 +780,19 @@ export function localPeer(at: Surroundings): Peer {
 		home || (keptUntil !== undefined && !(Date.parse(when) > keptUntil));
 	/**
 	 * A want as the row says it: that it stands, and no word of what.
-	 * The whole of what it asked and the choices it offered are its words
+	 * The whole of what it asked, the parts that make it whole, the
+	 * choices it offered and the panel it would have drawn are its words
 	 * too, so the person answers one kept home in the session's window.
 	 */
 	const asked = (want: Want): Want => {
 		if (!kept(want.since)) return want;
-		const { asked: _whole, ask: _choices, ...standing } = want;
+		const {
+			asked: _whole,
+			ask: _choices,
+			panel: _drawn,
+			parts: _parts,
+			...standing
+		} = want;
 		return {
 			...standing,
 			said: `kept home with ${keptQuest ?? "its quest"}`,
@@ -866,6 +880,9 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever draws the footer says it again as
 	// the session starts (lib/internal/session/footer.ts).
 	let footer: Footer | undefined;
+	// Carried through a start: a session is told again only once it has
+	// compacted since or gained a sign, so nothing would say it anew.
+	let outgrown: Outgrown | undefined = before?.outgrown;
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
@@ -942,6 +959,9 @@ export function localPeer(at: Surroundings): Peer {
 			// gone until it is woken, so none is said for either: what
 			// one held from before would read as how it stands now.
 			...(footer && !ended && !parked ? { footer } : {}),
+			// Said by an ended session too: a cell it started may make its
+			// hypha after, and reads the telling its start came after here.
+			...(outgrown ? { outgrown } : {}),
 			// Said by an ended session too: it is the person's word, not
 			// the session's state.
 			...(person ? { person } : {}),
@@ -1084,6 +1104,7 @@ export function localPeer(at: Surroundings): Peer {
 			addresses,
 			worksOn: work.worksOn,
 			owns: ownsWith(work.owns, kept),
+			shared: sharedRepositories(work.owns, scopes),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
 		// By the address it holds, so one signing as itself for a node's
@@ -1288,6 +1309,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setFooter(next) {
 			footer = footerToSay(next);
+			publish();
+		},
+		setOutgrown(toldAt, signs) {
+			const next = outgrownToSay(toldAt, signs);
+			if (next === undefined) return;
+			outgrown = next;
 			publish();
 		},
 		setPerson(word) {

@@ -43,6 +43,7 @@
  */
 
 import { connect, type Socket } from "node:net";
+import { socketName } from "../internal/socket-name.ts";
 import type { Message } from "./message.ts";
 import { oneLine } from "./one-line.ts";
 import type { Presence } from "./presence.ts";
@@ -434,7 +435,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const openHold = () => {
 		again = undefined;
 		if (closed || held !== undefined || presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		held = socket;
 		let reached = false;
 		socket.setEncoding("utf8");
@@ -549,7 +550,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		watchAgain = undefined;
 		if (closed || !holding || watching !== undefined) return;
 		if (presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		watching = socket;
 		socket.setEncoding("utf8");
 		const since = takeUpFrom(presence.addresses);
