@@ -144,7 +144,10 @@ fn because(error: &io::Error) -> String {
 }
 
 /// The device as a try line names it: by its id, which `views::find_at`
-/// takes first, made a single word for the shell.
+/// takes first, made a single word for the shell. The id alone, without
+/// `views::naming`'s word for a shared one, since an accessory's id is
+/// its hardware address (`mac:`), one to a device; only eero's nodes,
+/// which are never accessories, share an id.
 fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
 }
