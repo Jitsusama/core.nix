@@ -8140,6 +8140,7 @@ mod tests {
     mod watched;
     mod ways_counted;
     mod weighed;
+    mod worker_sprouts;
 
     use std::cell::Cell;
 
