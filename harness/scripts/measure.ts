@@ -167,11 +167,9 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
-	const idle = formatIdleCells(
-		await countHere(
-			new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
-			opts.now,
-		),
+	const idle = await idleSection(
+		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
+		opts.now,
 	);
 	const title =
 		opts.span === "week"
@@ -205,6 +203,24 @@ export async function measure(opts: {
 }
 
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */
+/**
+ * The idle cells' section for `day`. A count that throws says so in
+ * the section's place: the audit above it is already gathered, and a
+ * day's report is worth more than one section of it.
+ */
+export async function idleSection(
+	day: string,
+	now: number,
+	count: typeof countHere = countHere,
+): Promise<string> {
+	try {
+		return formatIdleCells(await count(day, now));
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Idle Cells\n\nNot counted for ${day}: ${why}\n`;
+	}
+}
+
 async function leaseWithin(
 	dir: string,
 	waitMs: number,

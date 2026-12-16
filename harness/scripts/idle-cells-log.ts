@@ -13,10 +13,14 @@
  * Nothing here reads a disk: a caller feeds it lines, so a test feeds
  * it a log written in the test. A session parked while it rested says
  * so as it wakes (`park-woke`), which is how the time it held no
- * process is known.
+ * process is known. Lines of the day after are read as far as its
+ * first call, which is where a rest or a park that crossed midnight
+ * says how it ended.
  */
 
+import { isAutomatedText } from "../lib/internal/automated.ts";
 import { isRecord } from "../lib/internal/record.ts";
+import { OUTBOX_HEADER } from "../lib/jobs/report.ts";
 
 /** A cache older than this is gone where the five-minute cache was asked for. */
 export const CACHE_WINDOW_MS = 5 * 60_000;
@@ -34,6 +38,13 @@ const TOGETHER_MS = 10_000;
 
 /** A stop that asks for tools, so the run goes on. */
 const GOES_ON = "toolUse";
+
+/**
+ * Stops that cut a call short. The harness asks again at once after
+ * most of them (45 of 45 on a worker machine's two days, each within
+ * half a second), so the run goes on unless the session then rests.
+ */
+const CUT_SHORT: ReadonlySet<unknown> = new Set(["aborted", "error"]);
 
 /** What began a wake. */
 export type WakeBy =
@@ -92,6 +103,12 @@ export interface LogDay {
 	readonly cost: number;
 	/** Whether it rested as the count ended. */
 	readonly resting: boolean;
+	/**
+	 * How much of its idle time is a rest nothing in the log ended. A
+	 * session that ended left one too, so only a session still living
+	 * is known to have rested through it.
+	 */
+	readonly unendedMs: number;
 }
 
 /** A message that came in while a session rested. */
@@ -102,6 +119,8 @@ interface Waker {
 	readonly meant: boolean;
 	/** When it reached the log. */
 	readonly at?: number;
+	/** It starts no turn of its own, and waits for whatever begins one. */
+	readonly rides?: boolean;
 }
 
 /** A wake whose run is still going. */
@@ -119,9 +138,11 @@ interface OpenWake {
 	runCost: number;
 }
 
-const AUTOMATED = "[Automated message, no human input: ";
-const JOB_REPORT = `${AUTOMATED}background work is reporting.]`;
-/** A mesh message's first line: its intent, whom it went to, and whether it answers. */
+/**
+ * A mesh message's first line, for a log from before a delivery kept
+ * its messages as data: its intent, whom it went to, and whether it
+ * answers.
+ */
 const MESH_HEAD =
 	/^Mesh message \[[0-9a-f]+\] \((\w+)\) from \S+ to ([^\n]*?) at \d\d:\d\d(, answering)?/;
 /** A mesh message that is context only and starts no turn of its own. */
@@ -130,9 +151,7 @@ const CONTEXT_ONLY = new Set(["fyi", "finding"]);
 const SESSION_HEAD = '{"type":"session"';
 /** A shell command that only waits, then at most says the time: a session's own timer. */
 const ONLY_SLEEPS =
-	/^\s*sleep\s+\d+\s*(?:(?:;|&&)\s*(?:date|echo|true)\b[^;&|]*)?$/;
-/** Tools that change nothing outside the session's own window. */
-const WAITING_TOOLS = new Set(["standing", "jobs"]);
+	/^\s*sleep\s+\d+\s*(?:(?:;|&&)\s*(?:date|echo|true)\b[^;&|<>$`\n]*)?$/;
 
 /**
  * Counts one log's day as its lines are fed, oldest first. Lines of
@@ -147,6 +166,11 @@ export class LogCount {
 	/** When the last call ended, and whether its run ended with it. */
 	private lastEnd: number | undefined;
 	private atRest = true;
+	/** The last call was cut short, so it rests only if nothing follows soon. */
+	private cut = false;
+	/** A call of the day after was met: the day is read. */
+	private past = false;
+	private unendedMs = 0;
 	private began: number | undefined;
 	/** When the session was made, whenever that was: no rest is older. */
 	private born: number | undefined;
@@ -166,12 +190,19 @@ export class LogCount {
 	constructor(day: string, seen: Set<string> = new Set()) {
 		this.from = Date.parse(`${day}T00:00:00.000Z`);
 		this.until = this.from + DAY_MS;
-		this.days = [day, new Date(this.from - DAY_MS).toISOString().slice(0, 10)];
+		this.days = [-DAY_MS, 0, DAY_MS].map((off) =>
+			new Date(this.from + off).toISOString().slice(0, 10),
+		);
 		this.seen = seen;
 	}
 
-	/** Take one line of the log. One that isn't of the day or the day before is skipped unread. */
+	/**
+	 * Take one line of the log. One that isn't of the day, the day
+	 * before or the day after is skipped unread, as is everything once
+	 * the day after's first call was met.
+	 */
 	feed(line: string): void {
+		if (this.past) return;
 		if (this.born === undefined && line.startsWith(SESSION_HEAD)) {
 			const made = Date.parse(String(parsed(line)?.timestamp));
 			if (Number.isFinite(made)) this.born = made;
@@ -182,9 +213,9 @@ export class LogCount {
 		const entry = parsed(line);
 		if (entry === undefined) return;
 		const at = Date.parse(String(entry.timestamp));
-		if (!(at >= this.from - DAY_MS && at < this.until)) return;
+		if (!(at >= this.from - DAY_MS && at < this.until + DAY_MS)) return;
 		if (entry.type === "session") {
-			this.began = at;
+			if (at < this.until) this.began = at;
 			return;
 		}
 		const message = isRecord(entry.message) ? entry.message : undefined;
@@ -201,9 +232,12 @@ export class LogCount {
 	done(now: number): LogDay {
 		this.close();
 		const end = Math.min(now, this.until);
-		if (this.atRest) {
+		const resting = this.atRest || this.cut;
+		if (resting && !this.past) {
 			const since = this.lastEnd ?? this.born ?? this.from;
-			this.idleMs += within(since, end, this.from, this.until);
+			this.unendedMs = within(since, end, this.from, this.until);
+			this.idleMs += this.unendedMs;
+			this.parkedMs += Math.min(this.parkedWaiting, this.unendedMs);
 		}
 		return {
 			wakes: this.wakes,
@@ -211,39 +245,50 @@ export class LogCount {
 			parkedMs: Math.min(this.parkedMs, this.idleMs),
 			calls: this.calls,
 			cost: this.cost,
-			resting: this.atRest,
+			resting,
+			unendedMs: this.unendedMs,
 		};
 	}
 
 	/** A message the harness put in the conversation: a mesh message, or a note. */
 	private note(entry: Readonly<Record<string, unknown>>, at: number): void {
 		const kind = String(entry.customType ?? "");
+		const details = isRecord(entry.details) ? entry.details : {};
 		if (kind === "park-woke") {
-			const details = isRecord(entry.details) ? entry.details : {};
-			const rested = Number(details.restedMs);
-			if (Number.isFinite(rested) && rested > 0) this.parkedWaiting += rested;
+			this.parkedWaiting += this.parkedWithin(details, at);
 			this.came.push({ by: "parked", meant: true, at });
 			return;
 		}
 		if (kind !== "mesh") {
-			this.came.push({ by: "harness", kind, meant: true, at });
+			// One that opens as an automated turn does is a job's report or
+			// the harness asking for a turn; any other note starts none.
+			const text = textOf(entry.content);
+			const asks = isAutomatedText(text);
+			this.came.push(
+				asks && typedOrAutomated(text).by === "job"
+					? { by: "job", meant: true, at }
+					: { by: "harness", kind, meant: true, at, rides: !asks },
+			);
 			return;
 		}
-		const head = MESH_HEAD.exec(textOf(entry.content));
-		const intent = head?.[1];
-		if (head === null || intent === undefined) {
-			this.came.push({ by: "mesh", meant: true, at });
-			return;
-		}
-		const reach = reachOf(head[2] ?? "");
-		const answers = head[3] !== undefined;
+		const said = meshSaid(details) ?? meshHead(textOf(entry.content));
 		this.came.push({
 			by: "mesh",
-			kind: intent,
-			reach,
-			meant: !CONTEXT_ONLY.has(intent) || answers || reach === "alone",
+			...said,
 			at,
+			...(details.turn === false ? { rides: true } : {}),
 		});
+	}
+
+	/** How much of the park a wake's note tells of lies within the day. */
+	private parkedWithin(
+		details: Readonly<Record<string, unknown>>,
+		at: number,
+	): number {
+		const rested = amount(details.restedMs);
+		const woke = Date.parse(String(details.wokeAt));
+		const until = Number.isFinite(woke) ? woke : at;
+		return within(until - rested, until, this.from, this.until);
 	}
 
 	/** One model call: a wake where the session rested, else a step of the run under way. */
@@ -253,10 +298,25 @@ export class LogCount {
 		ended: number,
 	): void {
 		const began = startOf(message, ended);
-		const usage = usageOf(message);
-		const counted = began >= this.from && this.fresh(entry, ended);
+		// A fork copies its history, calls and all: those are the log's it
+		// was copied from, and so are the rests between them.
+		if (!this.fresh(entry, ended)) {
+			this.came = [];
+			return;
+		}
 		const gap = this.lastEnd === undefined ? undefined : began - this.lastEnd;
-		if (this.atRest) {
+		const rested =
+			this.atRest || (this.cut && gap !== undefined && gap >= TOGETHER_MS);
+		if (began >= this.until) {
+			// The day after's first call ends whatever rest the day left open.
+			this.close();
+			if (rested) this.rested(began);
+			this.past = true;
+			return;
+		}
+		const usage = usageOf(message);
+		const counted = began >= this.from;
+		if (rested) {
 			this.close();
 			this.rested(began);
 			if (counted) {
@@ -287,7 +347,8 @@ export class LogCount {
 			this.open.waits += tools.filter(onlyWaits).length;
 		}
 		this.lastEnd = ended;
-		this.atRest = message.stopReason !== GOES_ON;
+		this.cut = CUT_SHORT.has(message.stopReason);
+		this.atRest = !this.cut && message.stopReason !== GOES_ON;
 		this.came = [];
 		if (this.atRest) this.close();
 	}
@@ -295,9 +356,10 @@ export class LogCount {
 	/**
 	 * What woke it: its start where the log began within the count and
 	 * holds no call before this one, else a message that came in as the
-	 * call began. Of several that came in together, one meant for it
-	 * that isn't only word of a park is taken before one that is context,
-	 * which waits for a turn and rides in with whatever begins one.
+	 * call began. Of several that came in together, one that starts a
+	 * turn is taken before a note that waits for one, and of those one
+	 * meant for it before one that is context; word of a park is taken
+	 * only where nothing else came.
 	 */
 	private wokenBy(began: number): Waker {
 		if (this.lastEnd === undefined && this.began !== undefined) {
@@ -308,9 +370,14 @@ export class LogCount {
 		const together = this.came.filter(
 			(one) => (one.at ?? 0) >= began - TOGETHER_MS,
 		);
+		const starts = (some: readonly Waker[]) =>
+			some.filter((one) => one.by !== "parked" && one.rides !== true);
+		const near = starts(together);
 		return (
-			together.find((one) => one.meant && one.by !== "parked") ??
-			together.find((one) => one.meant) ??
+			near.find((one) => one.meant) ??
+			near[0] ??
+			starts(this.came).at(-1) ??
+			this.came.filter((one) => one.by !== "parked").at(-1) ??
 			last
 		);
 	}
@@ -361,10 +428,56 @@ export class LogCount {
 	}
 }
 
-/** Whom a mesh message's list of addresses and groups reaches. */
-function reachOf(to: string): Reach {
-	if (to.includes("#")) return "group";
-	return to.includes(",") ? "several" : "alone";
+/** Whom a mesh message's addresses and groups reach. */
+function reachOf(to: readonly string[]): Reach {
+	if (to.some((one) => one.includes("#"))) return "group";
+	return to.length > 1 ? "several" : "alone";
+}
+
+/** What a mesh message is to the cell it reached. */
+type MeshSaid = Pick<Waker, "kind" | "reach" | "meant">;
+
+/** One mesh message judged: context sent to more than the cell and answering nothing isn't meant for it. */
+function judged(
+	intent: string,
+	to: readonly string[],
+	answers: boolean,
+): MeshSaid {
+	const reach = reachOf(to);
+	return {
+		kind: intent,
+		reach,
+		meant: !CONTEXT_ONLY.has(intent) || answers || reach === "alone",
+	};
+}
+
+/**
+ * What a delivery's messages say, as its entry keeps them: one meant
+ * for the cell where any is, since a delivery hands over every message
+ * that waited and the one meant for it is what began the turn.
+ */
+function meshSaid(
+	details: Readonly<Record<string, unknown>>,
+): MeshSaid | undefined {
+	const messages = Array.isArray(details.messages)
+		? details.messages.filter(isRecord)
+		: [];
+	const each = messages.map((message) =>
+		judged(
+			String(message.intent ?? ""),
+			Array.isArray(message.to) ? message.to.map(String) : [],
+			typeof message.re === "string",
+		),
+	);
+	return each.find((one) => one.meant) ?? each[0];
+}
+
+/** The same from a delivery's first line, where its entry kept no messages. */
+function meshHead(text: string): MeshSaid {
+	const head = MESH_HEAD.exec(text);
+	const intent = head?.[1];
+	if (head === null || intent === undefined) return { meant: true };
+	return judged(intent, (head[2] ?? "").split(", "), head[3] !== undefined);
 }
 
 /** A run that called no tool did nothing; one whose every call only waited, waited. */
@@ -385,11 +498,12 @@ function within(
 
 /** What a user message was: a job's report, another note of the harness's, or a typed line. */
 function typedOrAutomated(text: string): Waker {
-	if (text.startsWith(JOB_REPORT)) return { by: "job", meant: true };
-	if (text.startsWith(AUTOMATED)) {
-		return { by: "harness", kind: "automated", meant: true };
+	if (text.trimStart().startsWith(OUTBOX_HEADER)) {
+		return { by: "job", meant: true };
 	}
-	return { by: "person", meant: true };
+	return isAutomatedText(text)
+		? { by: "harness", kind: "automated", meant: true }
+		: { by: "person", meant: true };
 }
 
 /** When a call began: its own stamp, else its end less how long it took. */
@@ -429,10 +543,11 @@ function toolCalls(content: unknown): Readonly<Record<string, unknown>>[] {
 /** Whether a tool call only waits or says where the session stands. */
 function onlyWaits(call: Readonly<Record<string, unknown>>): boolean {
 	const name = String(call.name ?? "");
-	if (WAITING_TOOLS.has(name)) return true;
-	if (name !== "bash") return false;
 	const asked = isRecord(call.arguments) ? call.arguments : {};
-	return ONLY_SLEEPS.test(String(asked.command ?? ""));
+	if (name === "standing") return true;
+	// Reading or listing its jobs changes nothing; stopping one does.
+	if (name === "jobs") return asked.action !== "stop";
+	return name === "bash" && ONLY_SLEEPS.test(String(asked.command ?? ""));
 }
 
 /** A message's text: a string as it is, or its text parts joined. */

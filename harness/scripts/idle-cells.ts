@@ -44,7 +44,7 @@ const HOUR_MS = 3_600_000;
 const GIB = 2 ** 30;
 
 /** How a session that lives on this machine stands as it is counted. */
-export type Standing = "listening" | "busy" | "paused" | "parked";
+export type Standing = "listening" | "busy" | "waiting" | "paused" | "parked";
 
 /** A session that lives on this machine, as its presence says it. */
 export interface LiveCell {
@@ -52,7 +52,7 @@ export interface LiveCell {
 	readonly address?: string;
 	readonly quest?: string;
 	readonly state: Standing;
-	/** When it came to stand so. */
+	/** When it parked, where it is parked. */
 	readonly since?: number;
 	/** The memory it holds now, in bytes, where that could be read. */
 	readonly memory?: number;
@@ -92,6 +92,8 @@ export interface Sums {
 	readonly gbHours: number;
 	/** Cells whose memory couldn't be read and was taken as the median. */
 	readonly memoryGuessed: number;
+	/** Cells holding a process whose memory nothing could say, counted as none. */
+	readonly memoryUnread: number;
 	/** Cells idle as it is counted, and how many of them hold no process. */
 	readonly idleNow: number;
 	readonly parkedNow: number;
@@ -128,18 +130,24 @@ export interface IdleCells {
 	readonly at: string;
 	readonly cells: readonly CellDay[];
 	readonly sums: Sums;
+	/** Logs written since the day began that couldn't be read. */
+	readonly logsUnread: number;
 	readonly knownWrong: readonly string[];
 }
 
 /** How a cell stands while it rests with its process held. */
-const RESTS_HOLDING: ReadonlySet<Standing> = new Set(["listening", "paused"]);
+const RESTS_HOLDING: ReadonlySet<Standing> = new Set([
+	"listening",
+	"waiting",
+	"paused",
+]);
 
 /** What the count can't say, said with every count. */
 const KNOWN_WRONG = [
 	"Memory is what each cell at rest holds as it is counted, not what it held through the day; a busy cell's is taken as the median of those.",
 	"A wake is taken as begun by a message that reached the log as its call began.",
 	"A run that called no tool is read as coming to nothing, though its words may have been the work.",
-	"A cell that left this machine or ended keeps its wakes and loses its last rest.",
+	"A cell that left this machine or ended keeps its wakes and loses its last rest, which nothing in its log ended.",
 	"A cell parked before a version that says so as it wakes reads as holding its process.",
 ];
 
@@ -150,6 +158,7 @@ export function idleCells(opts: {
 	machine: string;
 	logs: ReadonlyMap<string, LogDay>;
 	live: readonly LiveCell[];
+	logsUnread?: number;
 }): IdleCells {
 	const from = Date.parse(`${opts.day}T00:00:00.000Z`);
 	const end = Math.min(opts.now, from + DAY_MS);
@@ -167,8 +176,13 @@ export function idleCells(opts: {
 	for (const session of sessions) {
 		const cell = live.get(session);
 		const log = opts.logs.get(session);
-		// A cell with no line in the day's logs rested through all of it.
-		const idleMs = log?.idleMs ?? Math.max(0, end - from);
+		// A living cell with no log read rested through all of the day. One
+		// with no presence here left or ended, nobody knows when, so the
+		// rest its log leaves open isn't counted.
+		const idleMs =
+			log === undefined
+				? Math.max(0, end - from)
+				: log.idleMs - (cell === undefined ? log.unendedMs : 0);
 		const parkedMs = Math.min(
 			idleMs,
 			(log?.parkedMs ?? 0) + parkedSince(cell, from, end),
@@ -179,7 +193,9 @@ export function idleCells(opts: {
 			held !== undefined && RESTS_HOLDING.has(held.state)
 				? held.memory
 				: undefined;
-		if (held !== undefined && read === undefined) memoryGuessed += 1;
+		if (held !== undefined && read === undefined && guess !== undefined) {
+			memoryGuessed += 1;
+		}
 		const memory = held === undefined ? null : (read ?? guess ?? null);
 		cells.push({
 			session,
@@ -204,6 +220,7 @@ export function idleCells(opts: {
 		at: new Date(opts.now).toISOString(),
 		cells,
 		sums: sumsOf(cells, memoryGuessed),
+		logsUnread: opts.logsUnread ?? 0,
 		knownWrong: KNOWN_WRONG,
 	};
 }
@@ -248,6 +265,12 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 		parkedHours: sum(cells.map((cell) => cell.parkedMs)) / HOUR_MS,
 		gbHours: sum(cells.map((cell) => cell.gbHours)),
 		memoryGuessed,
+		memoryUnread: cells.filter(
+			(cell) =>
+				cell.state !== "parked" &&
+				cell.state !== "gone" &&
+				cell.memory === null,
+		).length,
 		idleNow: idle.length,
 		parkedNow: idle.filter((cell) => cell.state === "parked").length,
 		calls: sum(cells.map((cell) => cell.calls)),
@@ -328,7 +351,7 @@ export function formatIdleCells(count: IdleCells): string {
 				([by, tally]) => `| ${by} | ${tally.wakes} | ${dollars(tally.cost)} |`,
 			),
 		"",
-		`Not in it: ${count.knownWrong.join(" ")}${s.memoryGuessed > 0 ? ` ${s.memoryGuessed} cells' memory is so taken.` : ""}`,
+		`Not in it: ${count.knownWrong.join(" ")}${s.memoryGuessed > 0 ? ` ${s.memoryGuessed} cells' memory is so taken.` : ""}${s.memoryUnread > 0 ? ` ${s.memoryUnread} cells' memory could be neither read nor taken from others, and is counted as none.` : ""}${count.logsUnread > 0 ? ` ${count.logsUnread} logs couldn't be read and are left out.` : ""}`,
 		"",
 	];
 	return lines.join("\n");
@@ -349,16 +372,23 @@ function logsWritten(dir: string, since: number): string[] {
 		for (const entry of listed(folder)) {
 			const path = join(folder, entry.name);
 			if (entry.isDirectory() && depth < 2) walk(path, depth + 1);
-			else if (
-				entry.name.endsWith(".jsonl") &&
-				statSync(path).mtimeMs >= since
-			) {
+			else if (entry.name.endsWith(".jsonl") && writtenAt(path) >= since) {
 				found.push(path);
 			}
 		}
 	};
 	walk(dir, 0);
 	return found.sort((a, b) => basename(a).localeCompare(basename(b)));
+}
+
+/** When a file was last written, or never where it is gone since its folder was listed. */
+function writtenAt(path: string): number {
+	try {
+		return statSync(path).mtimeMs;
+	} catch {
+		// A log moved or removed between the listing and this look is no log of the day.
+		return Number.NEGATIVE_INFINITY;
+	}
 }
 
 /** What a folder holds, or nothing where it can't be listed. */
@@ -377,51 +407,93 @@ function sessionOf(path: string): string {
 	return name.slice(name.indexOf("_") + 1);
 }
 
-/** Read each log written since the day began, a line at a time. */
+/**
+ * Read each log written since the day began, a line at a time. One
+ * that can't be read to its end is left out and counted, so a log
+ * that goes as the count runs costs the day one cell and not its
+ * report.
+ */
 async function readLogs(
 	dir: string,
 	day: string,
 	now: number,
-): Promise<Map<string, LogDay>> {
+): Promise<{ logs: Map<string, LogDay>; unread: number }> {
 	const from = Date.parse(`${day}T00:00:00.000Z`);
 	const seen = new Set<string>();
 	const logs = new Map<string, LogDay>();
+	let unread = 0;
 	for (const path of logsWritten(dir, from)) {
 		const count = new LogCount(day, seen);
-		const lines = createInterface({
-			input: createReadStream(path),
-			crlfDelay: Number.POSITIVE_INFINITY,
-		});
-		for await (const line of lines) count.feed(line);
+		try {
+			const lines = createInterface({
+				input: createReadStream(path),
+				crlfDelay: Number.POSITIVE_INFINITY,
+			});
+			for await (const line of lines) count.feed(line);
+		} catch {
+			// Gone or unreadable part-way: what it fed is half a day, so none of it is kept.
+			unread += 1;
+			continue;
+		}
 		logs.set(sessionOf(path), count.done(now));
 	}
-	return logs;
+	return { logs, unread };
 }
 
-const STANDINGS: readonly Standing[] = [
+/** Every way a presence says its session stands (`PEER_STATES`, lib/mesh/presence.ts). */
+export const STANDINGS: readonly Standing[] = [
 	"listening",
 	"busy",
+	"waiting",
 	"paused",
 	"parked",
 ];
 
-/** The sessions whose presence says they live on this machine. */
+/**
+ * The sessions whose presence says they live on this machine. A
+ * parked one is parked since its marker says, since its presence says
+ * only when its last run ended. A process several conversations share,
+ * as a pi host's is, is counted once between them.
+ */
 function liveCells(
 	dir: string,
+	parked: string,
 	machine: string,
-	memory: (wake: unknown, pid: unknown) => number | undefined,
+	memory: {
+		ofHold(wake: unknown): number | undefined;
+		ofProcess(pid: unknown): number | undefined;
+	},
 ): LiveCell[] {
+	const here = listed(dir)
+		.filter(({ name }) => name.endsWith(".json"))
+		.map(({ name }) => readJson(join(dir, name)))
+		.filter(
+			(presence) =>
+				presence.machine === undefined || presence.machine === machine,
+		);
+	const ownerOf = (presence: Readonly<Record<string, unknown>>) =>
+		isRecord(presence.owner) ? presence.owner : {};
+	// A pid is one process only with when it started: sessions fenced
+	// apart each count their own pids from one.
+	const processOf = (presence: Readonly<Record<string, unknown>>) =>
+		`${String(ownerOf(presence).pid)} ${String(ownerOf(presence).startTicks)}`;
+	const sharing = new Map<string, number>();
+	for (const presence of here) {
+		const process = processOf(presence);
+		sharing.set(process, (sharing.get(process) ?? 0) + 1);
+	}
 	const cells: LiveCell[] = [];
-	for (const { name } of listed(dir)) {
-		if (!name.endsWith(".json")) continue;
-		const presence = readJson(join(dir, name));
+	for (const presence of here) {
 		const state = STANDINGS.find((standing) => standing === presence.state);
-		const here = presence.machine === undefined || presence.machine === machine;
-		if (state === undefined || !here || typeof presence.session !== "string")
-			continue;
-		const since = Date.parse(String(presence.changed));
-		const owner = isRecord(presence.owner) ? presence.owner : {};
-		const held = memory(presence.wake, owner.pid);
+		if (state === undefined || typeof presence.session !== "string") continue;
+		const marker = readJson(join(parked, `${presence.session}.json`));
+		const since = Date.parse(String(marker.parkedAt ?? presence.changed));
+		const ofProcess = memory.ofProcess(ownerOf(presence).pid);
+		const held =
+			memory.ofHold(presence.wake) ??
+			(ofProcess === undefined
+				? undefined
+				: ofProcess / (sharing.get(processOf(presence)) ?? 1));
 		const address = Array.isArray(presence.addresses)
 			? presence.addresses[0]
 			: undefined;
@@ -443,20 +515,21 @@ function liveCells(
  * where that can be read. Anonymous memory alone, since a file's pages
  * are the machine's to take back.
  */
-function memoryHeld(wake: unknown, pid: unknown): number | undefined {
-	const hold = typeof wake === "string" ? basename(wake, ".wake") : undefined;
-	const beside =
-		hold === undefined
-			? undefined
-			: statOf(
-					join(ownGroupParent(), `mycelium-pi-${hold}.scope`, "memory.stat"),
-					/^anon (\d+)$/m,
-					1,
-				);
-	if (beside !== undefined) return beside;
-	if (typeof pid !== "number") return undefined;
-	return statOf(`/proc/${pid}/status`, /^RssAnon:\s+(\d+) kB$/m, 1024);
-}
+const memoryHeld = {
+	ofHold(wake: unknown): number | undefined {
+		if (typeof wake !== "string") return undefined;
+		const scope = `mycelium-pi-${basename(wake, ".wake")}.scope`;
+		return statOf(
+			join(ownGroupParent(), scope, "memory.stat"),
+			/^anon (\d+)$/m,
+			1,
+		);
+	},
+	ofProcess(pid: unknown): number | undefined {
+		if (typeof pid !== "number") return undefined;
+		return statOf(`/proc/${pid}/status`, /^RssAnon:\s+(\d+) kB$/m, 1024);
+	},
+};
 
 /** The folder that holds this process's control group. */
 function ownGroupParent(): string {
@@ -501,13 +574,16 @@ function readJson(path: string): Readonly<Record<string, unknown>> {
 /** Count this machine's day from its disk. */
 export async function countHere(day: string, now: number): Promise<IdleCells> {
 	const machine = hostname();
+	const { logs, unread } = await readLogs(sessionsDir(), day, now);
 	return idleCells({
 		day,
 		now,
 		machine,
-		logs: await readLogs(sessionsDir(), day, now),
+		logs,
+		logsUnread: unread,
 		live: liveCells(
 			join(stateDir("mesh-workflow"), "presence"),
+			join(stateDir("park-workflow"), "parked"),
 			machine,
 			memoryHeld,
 		),
@@ -519,6 +595,7 @@ const USAGE =
 
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
+	const valued = new Set(["--day", "--out"]);
 	const option = (name: string) => {
 		const index = args.indexOf(name);
 		return index >= 0 ? args[index + 1] : undefined;
@@ -526,7 +603,18 @@ async function main(): Promise<void> {
 	const now = Date.now();
 	const day =
 		option("--day") ?? new Date(now - DAY_MS).toISOString().slice(0, 10);
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || args.includes("--help")) {
+	// A word it doesn't know, an option with no value or a day that is no
+	// date would count something other than what was asked, and say nothing.
+	const known = args.every(
+		(arg, at) =>
+			arg === "--json" ||
+			(valued.has(arg) && args[at + 1] !== undefined) ||
+			valued.has(args[at - 1] ?? ""),
+	);
+	const dated =
+		/^\d{4}-\d{2}-\d{2}$/.test(day) &&
+		Number.isFinite(Date.parse(`${day}T00:00:00.000Z`));
+	if (!(known && dated)) {
 		console.error(USAGE);
 		process.exit(2);
 	}
