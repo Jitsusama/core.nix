@@ -24,6 +24,7 @@ import {
 	needPutIn,
 } from "../../../lib/mesh/need-onward.ts";
 import {
+	HOUR_READ_FROM,
 	keepStrain,
 	OVERLOADED_FROM,
 	overloadedKey,
@@ -275,6 +276,38 @@ describe("a session put more by address in an hour than a cell can take", () => 
 			{ moved: "unneeded", why: "a stop of the person's stands", held: true },
 		]);
 		expect(ownSent()).toEqual([]);
+	}, 30_000);
+});
+
+describe("a session that starts again in the middle of a loud hour", () => {
+	it("counts what it was put before it started, once it is put a quarter of the bar", async () => {
+		onItsQuest();
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		// Heard and read by the session's life before this one: a lay of
+		// a new harness starts a session again several times an hour, and
+		// a count that began at nothing each time would never reach the bar.
+		let read = "";
+		for (let at = 1; at <= OVERLOADED_FROM - HOUR_READ_FROM; at++) {
+			read = fromElsewhere({
+				to: ["@7M6JKG"],
+				from: FIVE[at % FIVE.length] ?? "WCJQSG",
+				text: `word ${at} before it started`,
+			}).id;
+		}
+		folderTransport(join(fixture.paths.mesh, "messages")).markRead(
+			"7M6JKG",
+			read,
+		);
+		await startSession(env);
+
+		await putTo(HOUR_READ_FROM);
+
+		await until("the need is put", () => ownSent().length === 1);
+		expect(ownSent()[0]?.text).toContain(
+			`7M6JKG was sent ${OVERLOADED_FROM} messages by address in the last hour`,
+		);
 	}, 30_000);
 });
 
