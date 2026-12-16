@@ -350,6 +350,11 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
+        // What the choice he picks bids of a post in his name is kept by
+        // the node before his answer goes anywhere (wants/bid.rs).
+        if let Some(unkept) = wants.bid_first(said, node.as_deref(), now, pressed) {
+            return Some(unkept);
+        }
         // His answer to what a session asks while it is unheard is kept
         // for when it says the ask again, never steered at it now.
         if let Some(kept) = wants.kept_answer(said, now) {
@@ -792,3 +797,7 @@ mod sprouts;
 #[cfg(test)]
 #[path = "main_pressed_tests.rs"]
 mod pressed;
+
+#[cfg(test)]
+#[path = "main_bid_tests.rs"]
+mod bid;

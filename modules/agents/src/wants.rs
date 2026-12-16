@@ -37,6 +37,7 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod bid;
 pub mod kept;
 mod summed;
 
@@ -103,6 +104,33 @@ impl Wants {
             (Ok(_), None) => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })
+    }
+
+    /// Has the node at `node` keep what the choice an answer picks bids
+    /// of a post in his name (bid.rs), as pressed on `surface`, before
+    /// that answer goes anywhere: none where `said` is no answer that
+    /// would go, or picks nothing that bids, and where the node says it
+    /// keeps the bidding; else the refusal the answer isn't sent for.
+    /// It is asked for an answer to a session unheard too, whose answer
+    /// is kept here until it's back: what he bid is his say now, and
+    /// the node holds it whoever reads it next.
+    pub fn bid_first(
+        &self,
+        said: &Value,
+        node: Option<&Path>,
+        now_ms: u128,
+        surface: Option<&str>,
+    ) -> Option<Value> {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let steer = answer_of(said, &held.records, now_ms)?.ok()?;
+        let record = held.records.iter().find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == steer["address"].as_str().unwrap_or(""))
+        })?;
+        let bid = bid::picked(offered(record, &said["want"]), &steer["steer"]["value"])?;
+        drop(held);
+        bid.and_then(|bid| bid::kept(node, &bid, surface)).err()
     }
 
     /// His answer to what a session asks while it is unheard, as
@@ -1410,7 +1438,9 @@ fn sum(of: &str) -> u64 {
 /// `<kind>@<since>`, its answers with the one it recommends first and the
 /// rest in its order, each `{ value, label, description, recommended }`,
 /// and whether it takes Joel's own words. A session elsewhere with them is
-/// one Joel can answer from here (`Session::actionable`).
+/// one Joel can answer from here (`Session::actionable`). An answer that
+/// says what picking it bids of a post in his name says so here too
+/// (`bid`, bid.rs's `served`), which his pick is held to (`bid_first`).
 ///
 /// With them the count of its raising, `raised`, where its session names
 /// one (the harness's `ask.raised`): the id is its kind's, kept through
@@ -1433,12 +1463,16 @@ pub(crate) fn answers(wants: &Value) -> Value {
                 .as_str()
                 .filter(|label| !label.is_empty())
                 .unwrap_or(value);
-            Some(json!({
+            let mut choice = json!({
                 "value": value,
                 "label": label,
                 "description": one["description"].as_str().unwrap_or(""),
                 "recommended": !recommended.is_empty() && value == recommended,
-            }))
+            });
+            if let Some(bid) = bid::served(one) {
+                choice["bid"] = bid;
+            }
+            Some(choice)
         })
         .collect();
     if choices.is_empty() {
