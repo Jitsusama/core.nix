@@ -272,7 +272,7 @@ onLinux {
   # writes the record of open work into it once each list is written,
   # which the list's unit starts by its success, and again at forty past
   # by a timer that starts with the account's others and catches up on
-  # no hour slept through; from the list and what the node of each realm
+  # no hour the machine was off; from the list and what the node of each realm
   # it runs says, with its figures and the words kept of quests beside
   # it; with the settings named here and no other, and nothing in its
   # environment, so in the background, under a bound on its memory and
@@ -305,7 +305,7 @@ onLinux {
         && !((home.systemd.user.services.open-quests.Unit or { }) ? OnSuccess);
     in
     holds "open-work-is-recorded-where-a-node-runs"
-      "An account that names a folder for the list of open quests, on a machine that runs a node, doesn't write the record of open work into it after each list and again at forty past, from the list and what the node of each realm it runs says of its cells, with its figures and the words kept of quests beside it, isn't started by the list's success, writes it outside background.slice, with no bound on its memory or its time or with a setting beyond those or a word in its environment, which the node may take for an agent's fence, fails where no list has been written yet, catches up on an hour slept through or has a timer nothing starts; or an account whose machine runs no node, with a folder named or none, lays the unit or its timer, or has its list start one."
+      "An account that names a folder for the list of open quests, on a machine that runs a node, doesn't write the record of open work into it after each list and again at forty past, from the list and what the node of each realm it runs says of its cells, with its figures and the words kept of quests beside it, isn't started by the list's success, writes it outside background.slice, with no bound on its memory or its time or with a setting beyond those or a word in its environment, which the node may take for an agent's fence, fails where no list has been written yet, catches up on an hour the machine was off or has a timer nothing starts; or an account whose machine runs no node, with a folder named or none, lays the unit or its timer, or has its list start one."
       (
         lib.hasInfix "/bin/open-work-record write --list /kept/ledger --into /kept/ledger/open-work.txt --counts /kept/ledger/open-work-counts.json --words /kept/ledger/open-work-words.json --node /nix/store/" line
         && lib.hasSuffix "/bin/mycelium --realm harbour --realm strand" line
