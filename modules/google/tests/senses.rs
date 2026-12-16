@@ -576,6 +576,8 @@ fn it_reads_only_as_its_unit_runs_it() {
         &["read", "work"][..],
         &["read", "work", socket, "more"],
         &["write", "work", socket],
+        &["read-mail", "work"],
+        &["read-mail", "work", socket, "more"],
     ] {
         let output = run(args, &[], &[declared, kept]);
         assert_eq!(

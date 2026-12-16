@@ -531,7 +531,8 @@ onLinux {
       longest = {
         id = lib.concatStrings (lib.genList (_: "A") 32);
         count = 999999999;
-        time = "9999-12-31T23:59:59Z";
+        # As late as the node's clock goes, as the calendar's above.
+        time = "9999-12-30T21:59:59Z";
       };
       # What a level or a field of `kind` holds, from `of`: a word of a
       # list its first.
