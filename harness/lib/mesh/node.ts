@@ -414,6 +414,16 @@ export type Heard =
  * telling a node that took the ask and said nothing within `patience`
  * from none there: what it was asked may still be done. A `signal`
  * that stops ends the wait at once, as silence or as no node reached.
+ *
+ * An answer comes in pieces, each searched for the line's end alone
+ * and all joined once. Joined and searched whole at every piece, a
+ * long answer cost the square of its length. Every session's look asks
+ * the node for its sessions each minute, at home twice, and that
+ * answer was 1.42 MB for 203 sessions, in pieces of about 2 kB: an
+ * idle pi there spent 1.1 s of processor on the second they arrived
+ * in, most minutes, the copies driving a collection of its whole heap.
+ * Read so here, one such answer took 515 ms, where 8 ms reads and
+ * parses it (HUEZT2, 16 December 2026).
  */
 export function hearAt(
 	socket: string | undefined,
@@ -423,7 +433,7 @@ export function hearAt(
 ): Promise<Heard> {
 	if (socket === undefined) return Promise.resolve({ kind: "unreached" });
 	return new Promise((resolve) => {
-		let said = "";
+		const pieces: string[] = [];
 		let settled = false;
 		let sent = false;
 		const asking = connect(socket);
@@ -447,9 +457,14 @@ export function hearAt(
 			sent = true;
 		});
 		asking.on("data", (chunk: string) => {
-			said += chunk;
-			const end = said.indexOf("\n");
-			if (end >= 0) settle({ kind: "answered", line: said.slice(0, end) });
+			if (settled) return;
+			const end = chunk.indexOf("\n");
+			if (end < 0) {
+				pieces.push(chunk);
+				return;
+			}
+			pieces.push(chunk.slice(0, end));
+			settle({ kind: "answered", line: pieces.join("") });
 		});
 		// No node there, or one that went away before it answered: one that
 		// hung up after taking the ask may still have done it.

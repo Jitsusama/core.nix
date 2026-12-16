@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import {
 	FIRST_RECENT,
@@ -105,6 +105,46 @@ describe("a worker's link to its node", () => {
 			session.kept,
 			"kept as hosted, so its pid never makes it this session's",
 		).toEqual([heardAs(message("2-KP0L6A-7-bb"))]);
+	});
+
+	it("searches a long message that comes in many pieces once, not again at each piece", async () => {
+		const long = message(stamped(1000), "y".repeat(100_000));
+		const said = `${JSON.stringify({ Message: { message: long } })}\n`;
+		const PIECE = 2000;
+		await node((asked, on) => {
+			if (!("Watch" in asked)) return agreed()(asked, on);
+			let from = 0;
+			// Each piece once the last has gone, so each is read alone.
+			const next = () => {
+				if (from >= said.length || on.socket.destroyed) return;
+				on.socket.write(said.slice(from, from + PIECE), () =>
+					setTimeout(next, 1),
+				);
+				from += PIECE;
+			};
+			setTimeout(next, 1);
+			return ['{"Ok":"Watching"}'];
+		});
+		const session = linked();
+		const searched = vi.spyOn(String.prototype, "indexOf");
+
+		let characters = 0;
+		try {
+			link?.present(presence());
+			await until("the long message is kept", () => session.kept.length === 1);
+			searched.mock.calls.forEach(([sought], call) => {
+				if (sought !== "\n") return;
+				characters += String(searched.mock.contexts[call]).length;
+			});
+		} finally {
+			searched.mockRestore();
+		}
+
+		expect(session.kept).toEqual([heardAs(long)]);
+		expect(
+			characters,
+			`the characters searched for the end of a ${said.length} character line`,
+		).toBeLessThan(said.length * 2);
 	});
 
 	it("tells the session which send the node refused, and why", async () => {
