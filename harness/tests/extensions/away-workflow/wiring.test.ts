@@ -29,6 +29,7 @@ import {
 	HELD_LOOK_MS,
 } from "../../../extensions/away-workflow/held-back.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
+import { SETTLE_FIRST_ENTRY } from "../../../extensions/away-workflow/settle-first.ts";
 import { automatedText } from "../../../lib/internal/automated.ts";
 import {
 	AT_DESK_FOR_MS,
@@ -336,6 +337,9 @@ function activate({
 beforeEach(async () => {
 	// A room's sessions start away; these sessions are at a desk.
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+	// What follows an ask once it is said is what these read, so the
+	// send-back before it is off but where it is the thing under test.
+	vi.stubEnv("PI_SETTLE_FIRST", "off");
 	desktop.splice(0);
 	silence.on = false;
 	move.waits = false;
@@ -2930,6 +2934,113 @@ describe("carrying on when nobody answers", () => {
 
 // On 18 and 19 November a session ended turns with "Waiting on the eval
 // tests (j27)." while j27 ran on for an hour, telling the person nothing.
+describe("a run that ends on an ask nothing says yet", () => {
+	const ASK = "Two ways on.\n\nNeeds you: say which of the two.";
+	const saidOf = (wants: WantEvent[]) => wants.map((w) => [w.kind, w.said]);
+	beforeEach(() => {
+		vi.stubEnv("PI_SETTLE_FIRST", undefined);
+	});
+
+	it("is sent back once to settle what is its own, and says nothing to them", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(pi.jobs[0]?.summary).toContain('"say which of the two."');
+		expect(pi.jobs[0]?.summary).toContain("mesh_send to need");
+		expect(saidOf(pi.wants), "nothing reached them").toEqual([]);
+		expect(pi.entries).toContainEqual({
+			type: "custom",
+			customType: SETTLE_FIRST_ENTRY,
+			data: { asked: "say which of the two." },
+		});
+	});
+
+	it("says nothing where the run that answers settled it", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds(ASK);
+		await pi.runEnds("I took the first; a revert undoes it.");
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(saidOf(pi.wants)).toEqual([]);
+	});
+
+	it("says the ask the run that answers ends on, as it writes it", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds(ASK);
+		await pi.runEnds("Needs you: it spends money: say which of the two.");
+
+		expect(pi.jobs, "the answer is never sent back").toHaveLength(1);
+		expect(saidOf(pi.wants)).toEqual([
+			["question", "it spends money: say which of the two."],
+		]);
+	});
+
+	it("leaves alone a run that says again an ask that stands, in any words", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		await pi.runEnds(ASK);
+		await pi.runEnds(ASK);
+
+		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+
+		expect(pi.jobs).toHaveLength(1);
+	});
+
+	it("sends back the next ask once they answered the one before", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		await pi.runEnds(ASK);
+		await pi.runEnds(ASK);
+		await pi.fire("input", { text: "the first", source: "interactive" });
+
+		await pi.runEnds("Done that.\n\nNeeds you: may I merge it.");
+
+		expect(pi.jobs).toHaveLength(2);
+	});
+
+	it("judges the next run afresh once they typed before it was said", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		await pi.runEnds(ASK);
+
+		await pi.fire("input", { text: "the first", source: "interactive" });
+		await pi.runEnds("Done that.\n\nNeeds you: may I merge it.");
+
+		expect(pi.jobs[0]).toMatchObject({ withdrawn: true });
+		expect(pi.jobs).toHaveLength(2);
+	});
+
+	it("leaves a Blocked: line, a session nobody is at and an absence alone", async () => {
+		const blocked = activate();
+		await blocked.fire("session_start");
+		await blocked.runEnds("Blocked: the deploy needs their go.");
+		expect(blocked.jobs).toHaveLength(0);
+
+		const nobody = activate({ hasUI: false });
+		await nobody.fire("session_start");
+		await nobody.runEnds(ASK);
+		expect(nobody.jobs).toHaveLength(0);
+	});
+
+	it("is off with PI_SETTLE_FIRST=off", async () => {
+		vi.stubEnv("PI_SETTLE_FIRST", "off");
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(0);
+		expect(saidOf(pi.wants)).toEqual([["question", "say which of the two."]]);
+	});
+});
+
 describe("a run that ends only naming a job that runs", () => {
 	const evalTests = { id: "j27", kind: "shell", label: "the eval tests" };
 
