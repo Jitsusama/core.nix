@@ -561,6 +561,17 @@ pub trait Hands {
     fn arrival_said(&mut self, _to: &str, _one: &Arrived) -> Option<String> {
         None
     }
+    /// Asks the node of `to` to end the hold the arrival of `one`,
+    /// started there, runs in, as the node that relayed that start
+    /// may.
+    ///
+    /// # Errors
+    ///
+    /// When it wasn't ended, with why: always, where nothing here
+    /// can ask that node.
+    fn end_arrival(&mut self, to: &str, _one: &Arrived) -> Result<(), String> {
+        Err(format!("nothing here asks {to}'s node to end an arrival"))
+    }
     /// What of `quest` has yet to reach `to`, as this machine last kept
     /// it, where it can tell: its files `to` hasn't said it holds, and
     /// how far those crossing in pieces were asked for. None where it
@@ -2946,6 +2957,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod arrival_ended;
     mod arrival_runs;
     mod clock_ahead;
     mod clock_back;
@@ -3121,6 +3133,10 @@ mod tests {
         arrival_said: Vec<Option<String>>,
         /// Each start asked after, by its session's id and its hold.
         asked_arrival: Vec<(String, String)>,
+        /// Why no arrival asked to end is ended, where none is.
+        unended: Option<String>,
+        /// Each arrival asked to end, by its session's id and its hold.
+        ended_arrival: Vec<(String, String)>,
         /// The sessions, by id, whose record once started reads on wren
         /// rather than the machine its start needs.
         astray: BTreeSet<String>,
@@ -3659,6 +3675,11 @@ mod tests {
             } else {
                 self.arrival_said.first().cloned().flatten()
             }
+        }
+        fn end_arrival(&mut self, _to: &str, one: &Arrived) -> Result<(), String> {
+            self.ended_arrival
+                .push((one.session.clone(), one.held.clone()));
+            self.unended.clone().map_or(Ok(()), Err)
         }
         fn owed(&mut self, _quest: &str, _to: &str) -> Option<Uncrossed> {
             if self.owed.len() > 1 {
