@@ -27,4 +27,4 @@ each a module of it:
   it runs, on a machine that declares nothing as proving a surface
   and where the kernel names no unit; kept on its start's line
   beside who asked; and dropped of a process that took the asker's
-  number.
+  number, of an agent's process and where nothing names the asker.

@@ -652,6 +652,45 @@ async fn the_word_command_is_dropped_of_a_process_that_took_the_askers_number() 
     );
 }
 
+// A session may run the command too, and its process is an agent's
+// by the node's own marks: the word says the person asked, so it is
+// dropped of it, as any surface's is.
+#[tokio::test]
+async fn the_word_command_said_by_an_agents_process_is_dropped_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Agent(crate::declared::Kind::Fence));
+    typed_at_a_terminal(&dir);
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: its asker is \
+             an agent's process{GOES_ON}"
+        )],
+        "wanted a session's word of the command dropped as an agent's"
+    );
+}
+
+// A connection the kernel names no process at has no asker the word
+// could be proved of.
+#[tokio::test]
+async fn the_word_command_is_dropped_where_nothing_names_the_process_that_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.client = None;
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: nothing \
+             names the process that asks it{GOES_ON}"
+        )],
+        "wanted it said that nothing names its asker"
+    );
+}
+
 // The session the command's sprout begins asks its node who asked
 // its start, and is answered from the book: the word is kept on the
 // start's line beside who asked, as a launcher's is.
