@@ -869,7 +869,7 @@ describe("storeLines", () => {
 
 	const tally = "top a week quiet, 0 a checkout within three folders)";
 	const head = () =>
-		`hyphae' scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
+		`hyphae's scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
 
 	it("gives the engine folders' count, the passes' stamps and then quests' scratch folders' count, under the statuses it is handed", async () => {
 		const lines = await storeLines(

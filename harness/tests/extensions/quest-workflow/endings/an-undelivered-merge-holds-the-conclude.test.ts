@@ -111,7 +111,7 @@ describe("concluding a quest of theirs that merged a change", () => {
 		expect(held).toMatchObject({ ok: false });
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
+			said: "Held for your word: autolysing the hypha Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
 		});
 	});
 

@@ -943,7 +943,7 @@ while it waits its turn leaves without running.
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
   the act is held on a row of the session's own, answered
-  Conclude It (or Retire It) or Keep It Open, and the session
+  Autolyse It (or Regress It) or Keep It Open, and the session
   is told the answer. A conclude with nothing open seals on no
   word of theirs and lowers the row. A session's quest, and
   any quest where nothing shows the session's rows to the

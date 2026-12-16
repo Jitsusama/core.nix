@@ -318,11 +318,11 @@ export function sealHeld(
 		session,
 		key,
 		action === "conclude"
-			? `concluding ${named}, with ${with_("you")}`
-			: `retiring ${named}: ${reason}`,
+			? `autolysing ${named}, with ${with_("you")}`
+			: `regressing ${named}: ${reason}`,
 		Date.now(),
 		{
-			yes: action === "conclude" ? "Conclude It" : "Retire It",
+			yes: action === "conclude" ? "Autolyse It" : "Regress It",
 			leave: KEEP_IT_OPEN,
 			since: "you asked for this hypha",
 			typed: session.hasUI === true,
