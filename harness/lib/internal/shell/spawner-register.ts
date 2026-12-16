@@ -31,7 +31,9 @@
  * once for each reason on the host's error output, as the node logs
  * each refusal. The
  * node keeps the word only while it runs, so spawner.ts says it again
- * every 30 seconds while the spawner runs. Where no node's socket is
+ * every 30 seconds while the spawner runs, and sooner after a first
+ * saying the node didn't take: each saying answers what became of the
+ * word (Told). Where no node's socket is
  * there, nothing is said and the spawner's commands are told no
  * session, as before; a socket a node that ended left behind is said to
  * answer nothing. A node that doesn't know the word refuses it, and
@@ -82,6 +84,14 @@ export interface Spawned {
 	started: number;
 }
 
+/**
+ * What became of one saying of a spawner's session: the node took the
+ * word; it refused it, answered nothing or the spawner was late to its
+ * name, so the word is worth saying again; or nothing was said, since no
+ * node stands to be told or the spawner has gone.
+ */
+export type Told = "taken" | "refused" | "unsaid";
+
 /** Where registration looks and asks; each defaults to the real thing. */
 export interface RegisterOptions {
 	/** The node's socket, or nothing where no realm is named. */
@@ -99,36 +109,50 @@ export interface RegisterOptions {
 /**
  * Tell the node that `spawned`, a pi-spawner this process started,
  * serves `session`. It settles once the node answers, or patience runs
- * out, whatever is said. A refusal, a node listening that never answers
- * or hangs up, or a spawner late to its name, is said once for each
- * reason on the host's error output.
+ * out, whatever is said, answering what became of the word (Told). A
+ * refusal, a node listening that never answers or hangs up, or a
+ * spawner late to its name, is said once for each reason on the host's
+ * error output.
  */
 export async function registerSpawner(
 	spawned: Spawned,
 	session: string,
 	options: RegisterOptions = {},
-): Promise<void> {
+): Promise<Told> {
 	const { pid, started } = spawned;
 	const proc = options.proc ?? "/proc";
 	const patience = options.patience ?? REGISTER_PATIENCE_MS;
 	const namePatience = options.namePatience ?? NAME_PATIENCE_MS;
 	const socket = "socket" in options ? options.socket : nodeSocket();
-	if (socket === undefined) return;
+	if (socket === undefined) return "unsaid";
 	const named = await namedSpawner(pid, proc, performance.now() + namePatience);
-	if (named === "gone") return;
+	if (named === "gone") return "unsaid";
 	// A late name is said only where a node listens to be told it.
-	if (named === "late" && !(await listening(socket))) return;
+	if (named === "late" && !(await listening(socket))) return "unsaid";
 	const why =
 		named === "late"
 			? `pi-spawner didn't go by its own name within ${namePatience} ms`
 			: await refusalOf(socket, { pid, started, session }, patience);
-	if (why === undefined) return;
+	if (why === TAKEN) return "taken";
+	if (why === undefined) return "unsaid";
+	sayOnce(why, session, options.say ?? ((line) => process.stderr.write(line)));
+	return "refused";
+}
+
+/**
+ * Say `why` the node didn't take the word for `session`, where the host
+ * hasn't said that reason before and still says reasons.
+ */
+function sayOnce(
+	why: string,
+	session: string,
+	say: (line: string) => void,
+): void {
 	// A spawner's pid, or the session, makes no reason of its own, and a
 	// reason is kept only as far as it's said.
 	const reason = cut(why.split(session).join("").replace(/\d+/g, ""));
 	if (saidRefusals.has(reason) || saidRefusals.size > REFUSALS_SAID) return;
 	saidRefusals.add(reason);
-	const say = options.say ?? ((line) => process.stderr.write(line));
 	if (saidRefusals.size > REFUSALS_SAID) {
 		say(
 			`pi-spawner's host has said ${REFUSALS_SAID} reasons the mycelium node refused, and says no more until it restarts\n`,
@@ -142,6 +166,9 @@ export async function registerSpawner(
 		`pi-spawner's session isn't named to the mycelium node, so its commands are told no conversation: ${said}\n`,
 	);
 }
+
+/** What refusalOf answers of a node that took the word. */
+const TAKEN = Symbol("taken");
 
 /** How much of a refusal's reason is said, at most, in characters. */
 const REFUSAL_CHARS = 300;
@@ -158,16 +185,17 @@ function cut(text: string): string {
 }
 
 /**
- * Why the node at `socket` didn't take the word, or nothing once it did
- * or no node is there: its refusal; its silence, when patience ran out;
- * or, when it hung up or refused the connection sooner, as a node that
- * ended and left its socket behind does, that nothing answered.
+ * Why the node at `socket` didn't take the word, TAKEN once it did, or
+ * nothing where no node is there: its refusal; its silence, when
+ * patience ran out; or, when it hung up or refused the connection
+ * sooner, as a node that ended and left its socket behind does, that
+ * nothing answered.
  */
 async function refusalOf(
 	socket: string,
 	spawned: Spawned & { session: string },
 	patience: number,
-): Promise<string | undefined> {
+): Promise<string | typeof TAKEN | undefined> {
 	const asked = performance.now();
 	const answer = await askAt(socket, { Spawned: spawned }, patience);
 	if (answer !== undefined) return refusalIn(answer);
@@ -208,11 +236,11 @@ const saidRefusals = processGlobal(
 const REFUSALS_SAID = 32;
 
 /**
- * The node's reason, when its answer refuses the word; nothing, when it
+ * The node's reason, when its answer refuses the word; TAKEN, when it
  * takes it; and that it can't be read, when it answers neither way, as
  * a node speaking another shape would.
  */
-function refusalIn(answer: string): string | undefined {
+function refusalIn(answer: string): string | typeof TAKEN {
 	let reply: unknown;
 	try {
 		reply = JSON.parse(answer);
@@ -220,7 +248,7 @@ function refusalIn(answer: string): string | undefined {
 		return UNREADABLE;
 	}
 	if (typeof reply !== "object" || reply === null) return UNREADABLE;
-	if ("Ok" in reply && reply.Ok === "Spawned") return undefined;
+	if ("Ok" in reply && reply.Ok === "Spawned") return TAKEN;
 	if ("Err" in reply && typeof reply.Err === "string") return reply.Err;
 	return UNREADABLE;
 }

@@ -3563,8 +3563,17 @@ The lines are:
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
-    below) only where its membership proved which machine asked,
-    saying that machine as `from`, `proven`, and `made` only where
+    below) only where the link proved which machine asked: by the
+    key it came in by, by this node's own dial of a line of its SSH
+    file, as a run is taken (frame 15), or by its own program's
+    dial of a machine it held to its name before its hello, the
+    place dialled being that name or a make of this node's having
+    booked it. Of two machines only one dials, so the key alone
+    had the one that dialled say nothing to the other. A way no
+    make booked holds its far end to the first name said over it,
+    and proves nothing so; and a program's dial proves no sibling
+    and no maker, and moves no run. It says that machine as
+    `from`, `proven`, and `made` only where
     its record of the machine that made it names that machine and a
     hand pinned the key, as a run is said `made` (frame 15); its
     node judges whom it answers. An ask that names an `asker` it
@@ -3574,7 +3583,7 @@ The lines are:
     person's own. It hands `looser` on in the `EntriesAs` as it
     came and judges nothing by it: its node weighs the word, and
     reads a session said so a session it keeps on a quest of its
-    realm whose documents it sends, where the link's key proved
+    realm whose documents it sends, where the link proved
     the asking machine (The Socket). Of an ask that
     names no `asker` it hands on nothing of the word. An end from
     before the word passes over the key, and its node reads the
@@ -3588,8 +3597,11 @@ The lines are:
     answering end's machine
     declares itself a worker that end didn't make, `HERE says no
     session's entries for OTHER until it says what it declares`;
-    an end no key proved, `HERE says a session's entries only when
-    asked over a link its key proved, which this one isn't`;
+    an end its link didn't prove, `HERE says a session's entries
+    only over a link that proved who asks: a key pinned to its
+    name, or its own dial of a line of its SSH file or of a machine
+    it booked or placed; ask from a machine linked so`, 229
+    characters where the machine's name is 34;
     any where the answering end was given no socket of its node,
     `HERE says no session's entries over this link`; and an
     `asker` that is no id a session is said by, a `null` among
