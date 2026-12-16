@@ -483,7 +483,7 @@
   }
 }
 
-.ways a {
+.ways :is(a, button) {
   display: inline-flex;
   align-items: center;
   gap: var(--mark);
@@ -499,8 +499,18 @@
   color: var(--muted);
 }
 
-.ways :is(a, i) {
+.ways :is(a, i, button) {
   word-spacing: normal;
+}
+
+/* What he can do to a session where it is follows its ways out on their
+   line, each a press set as a way is: a word and its key, no box. */
+.ways button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* An opened cell's name's line: the name across its outline, and its age

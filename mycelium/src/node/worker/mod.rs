@@ -73,6 +73,8 @@ struct Held {
     /// When it last said each thing a program below a hold can have
     /// it say of a presence past its connection ([`stands::Paces`]).
     stands_said: stands::Paces,
+    /// How often each receptor's source was said ([`receptor_said`]).
+    receptors_said: receptor_said::Paced,
     /// When a finding was last told of each hold ([`unsaid`]).
     told: unsaid::Paces,
     /// What the judge of a hold that presents nothing keeps beside
@@ -275,6 +277,9 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
+        Ok(Asked::Chemosense(asking)) => {
+            hyphae::chemosense::answer(&shared, client, asking, writing).await;
+        }
         Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
@@ -282,6 +287,9 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(asked @ (Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_))) => {
             sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
+        }
+        Ok(Asked::ReceptorSays(says)) => {
+            receptor_said::answer(&shared, &holdings, answers.senses, says, writing).await;
         }
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
@@ -399,12 +407,14 @@ impl<S: Store> Present<'_, S> {
                         Asked::Watch { .. }
                         | Asked::Cells(_)
                         | Asked::Hyphae(_)
+                        | Asked::Chemosense(_)
                         | Asked::Wanted(_)
                         | Asked::Glimpse(_)
                         | Asked::SproutedOwn(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(
                         Asked::Found(_)
+                        | Asked::ReceptorSays(_)
                         | Asked::Sensed(_)
                         | Asked::SensedWithin(_)
                         | Asked::Sense { .. },
@@ -458,9 +468,7 @@ impl<S: Store> Present<'_, S> {
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
         let taken = self
-            .shared
-            .store
-            .presences()
+            .arrived(wake.as_deref(), &holding.session)
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || stands::holds_parked(other, &holding.session))
@@ -673,6 +681,7 @@ mod lend;
 mod own;
 pub(super) mod parks;
 mod reads;
+mod receptor_said;
 mod restarts;
 pub(super) mod rouse;
 mod run;

@@ -18,6 +18,7 @@ use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
 
+mod arriving;
 mod asked;
 mod book_word;
 mod by_node;
@@ -30,6 +31,7 @@ mod kept;
 mod left_unsaid;
 mod let_go_said;
 mod named_here;
+mod node_before;
 mod not_presenting;
 mod outlived;
 mod path_named;

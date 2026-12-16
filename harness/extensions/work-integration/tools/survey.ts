@@ -43,6 +43,7 @@ import {
 	GUARD_WORDS,
 	type KeptTree,
 	plainWords,
+	SET_ASIDE_GOES,
 	type SetAsideTree,
 	type StrandedSigns,
 	type StrandedTree,
@@ -550,8 +551,8 @@ async function surveyRepo(
 							"",
 							"A tree set aside keeps every file it held, and its name is free",
 							"to cut again. Its .git is kept as .git-was, since the git entry",
-							"it named may by then belong to a tree cut at its name, so copy",
-							"out what is wanted and delete it once nothing in it is wanted.",
+							"it named may by then belong to a tree cut at its name. Copy out what",
+							`is wanted: ${SET_ASIDE_GOES}.`,
 							"Run no git in it, nor in any repository inside it: a command in",
 							"the sandbox may have written the settings and hooks git would run.",
 						]
@@ -766,14 +767,13 @@ async function surveyRepo(
 					`For the ${count(orphans.stranded.length, "tree", "trees")} git won't read, work reclaim moves each aside`,
 					`whole, to ${displayPath(strandedDir(treeDir()))}, deleting nothing, so its name can be cut again.`,
 				]),
-		// What reclaim set aside stays until somebody deletes it, so the
-		// folder is named while it holds anything.
+		// Named while it holds a tree: a sweep takes one only past its days.
 		...(earlier === 0
 			? []
 			: [
 					"",
 					`${count(earlier, "tree", "trees")} set aside earlier wait in ${displayPath(strandedDir(treeDir()))}.`,
-					"Delete each once nothing in it is wanted, and run no git in it.",
+					`Run no git in them. Of each: ${SET_ASIDE_GOES}.`,
 				]),
 		...originSaid,
 	].join("\n");

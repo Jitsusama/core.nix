@@ -256,6 +256,13 @@ class Far:
             record.write(json.dumps(said | kept | {"put_to": ["B-CELL"]}) + "\n")
         return kept | {"put_to": 1}
 
+    def summed(self, named: str, held: Mapping[str, object] | bytes) -> Path:
+        """Have the harness here hold a file among its days' sums of idle cells, and give it."""
+        path = self.home / ".local/state/pi/agentic-harness.pi/idle-day" / named
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(held if isinstance(held, bytes) else json.dumps(held).encode())
+        return path
+
     def says(self, what: str, *lines: str, once: bool = False) -> None:
         """Have this machine answer `what` with these lines, whatever it is asked.
 
@@ -1211,6 +1218,57 @@ def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Rea
     assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
 
 
+def a_run_that_answered_is_left_to_end_by_itself(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1)
+    far.closed(1)
+    # A node's command that is a moment ending once its run has answered, as one that
+    # hears of the run's end from another machine is, and keeps each run it saw end.
+    node, ended = realm.root / "node-ends-slowly", realm.root / "ended"
+    keeps = f'[ "$1" != run ] || {{ sleep {PAUSE}; echo "$ended" >> {ended}; }}'
+    lines = [f"#!{shutil.which('sh')}", f'{realm.node} "$@"', "ended=$?", keeps, "exit $ended"]
+    node.write_text("".join(f"{line}\n" for line in lines))
+    node.chmod(0o755)
+    realm.node = str(node)
+    assert realm.became() == {("far-one", session(1)): "wrote"}
+    # Each of its asks ended as its run did, none stopped as it said its last word.
+    assert realm.asked_of("far-one") == ["lists", "about", "reads"]
+    kept = ended.read_text().split() if ended.exists() else []
+    assert kept == ["0", "0", "0"], f"of three runs that answered, {kept} ended by themselves"
+
+
+def an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone(
+    realm: Realm,
+) -> None:
+    realm.machine("far-one").log(1)
+    # A node's command whose run never answers, and starts what holds its answer open in
+    # a session of its own, where stopping the run doesn't reach, for as long as the
+    # case's realm stands.
+    node = realm.root / "node-holds-open"
+    holds = [
+        f"#!{sys.executable}",
+        "import os, sys, time",
+        "if sys.argv[1] != 'run':",
+        f"    os.execv({realm.node!r}, sys.argv)",
+        "if os.fork() == 0:",
+        "    os.setsid()",
+        f"    while os.path.exists({str(realm.root)!r}):",
+        f"        time.sleep({PAUSE})",
+        "    os._exit(0)",
+        f"time.sleep({LONG})",
+    ]
+    node.write_text("".join(f"{line}\n" for line in holds))
+    node.chmod(0o755)
+    realm.node = str(node)
+    # The watch says the machine out of reach for its time, and watches on.
+    with watched(realm, "--json", "--gives-a-machine=4", "--stops-after=30") as watching:
+        [whole] = watching.passed()
+        assert (whole["reached"], whole["why"]) == (False, "it took longer than 5 seconds"), whole
+        with watching.hears({"records": []}):
+            watching.said.line_with("the node is watched")
+        assert watching.process.poll() is None, "the watch ended on an answer held open"
+
+
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
     # One machine out of reach is said as itself, and is no pass that reached none.
     realm.machine("far-one", reached=False)
@@ -1674,6 +1732,71 @@ def a_machine_let_go_owing_a_line_is_said_by_how_it_ends(realm: Realm) -> None:
     assert realm.run(*leaving, "far-new").returncode == 0
 
 
+def a_machines_day_summed_comes_home_whole_and_only_as_one(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1)
+    far.closed(1)
+    now = datetime.now(UTC).date().toordinal()
+    ago = [datetime.fromordinal(now - days).date().isoformat() for days in (-1, *range(1, 20))]
+    still_open, closed, too_long, unnamed, of_another, no_object, *older = ago
+
+    def a_sum(day: str, **more: object) -> dict[str, object]:
+        return {"schema": "idle-day.v1", "day": day, "machine": "another", "cells": 3} | more
+
+    # One of a closed day, as the harness writes it, and each way one isn't a sum to keep:
+    # longer than one may be, naming itself otherwise, of another day than its file's, and
+    # no object. One of a day not yet closed, and a file not named as a day is.
+    kept = far.summed(f"{closed}.json", a_sum(closed))
+    far.summed(f"{too_long}.json", a_sum(too_long, pad="x" * 2048))
+    far.summed(f"{unnamed}.json", a_sum(unnamed) | {"schema": "idle-day.v0"})
+    far.summed(f"{of_another}.json", a_sum(closed))
+    far.summed(f"{no_object}.json", b"[1, 2\n")
+    opened = far.summed(f"{still_open}.json", a_sum(still_open))
+    far.summed("notes.json", a_sum(closed))
+    said = realm.run().stdout.splitlines()
+    days = {line.split("  ")[1]: line for line in said if "summed  " in line}
+    assert (
+        days[closed] == f"summed  {closed}  far-one  its idle-day.v1, {kept.stat().st_size} bytes"
+    )
+    unkept = {day: line.split("  ", 3) for day, line in days.items() if day != closed}
+    assert {day: (line[0], line[2]) for day, line in unkept.items()} == dict.fromkeys(
+        (too_long, unnamed, of_another, no_object), ("unsummed", "far-one")
+    ), said
+    assert "past the 2048 bytes" in unkept[too_long][3], said
+    assert unkept[unnamed][3] == unkept[of_another][3], said
+    assert unkept[no_object][3] == "it isn't one JSON object", said
+    # It is kept whole as written, under the machine the run reached and not the one it
+    # names, beside that machine's lines; and nothing else of the folder is.
+    at_home = days_of(realm.root / "humus/far-one")
+    assert at_home[f"{closed}.idle.json"] == kept.read_text(), at_home
+    assert [name for name in at_home if not name.endswith(".jsonl")] == [f"{closed}.idle.json"]
+    assert realm.asked_of("far-one") == ["lists", "about", "reads", "sums"]
+    # The next pass asks again for those it didn't keep, and never for the one it did; a
+    # machine holding none it lacks is asked for none.
+    realm.gather()
+    assert realm.asked_of("far-one")[4:] == ["lists", "sums"]
+    for day in (too_long, unnamed, of_another, no_object):
+        far.summed(f"{day}.json", a_sum(day)).unlink()
+    realm.gather()
+    assert realm.asked_of("far-one")[6:] == ["lists"]
+    # Of more, the machine names only its newest eight, and a pass asks for the newest seven.
+    kept.unlink()
+    opened.unlink()
+    for day in older:
+        far.summed(f"{day}.json", b"{}")
+    far.summed(f"{older[0]}.json", a_sum(older[0]))
+    one = realm.run("once", "--json")
+    [machine] = json.loads(one.stdout)["machines"]
+    became = {day["day"]: day["did"] for day in machine["sums"]}
+    assert sorted(became) == sorted(older[:7]), became
+    assert sorted(became.values()) == ["summed", *["unsummed"] * 6], became
+    assert became[older[0]] == "summed", became
+    # None that isn't kept holds a machine being let go: only a line owed does.
+    leaving = realm.run("once", "--leaving", "--by=a-tender", "far-one")
+    assert leaving.returncode == 0, leaving.stderr
+    assert "unsummed  " in leaving.stdout, leaving.stdout
+
+
 def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
     helped = realm.run("--help")
     assert helped.returncode == 0, helped.stderr
@@ -1724,6 +1847,8 @@ def main() -> None:
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
         a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
+        a_run_that_answered_is_left_to_end_by_itself,
+        an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone,
         a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,
@@ -1736,6 +1861,7 @@ def main() -> None:
         a_line_taken_after_one_cut_short_starts_on_a_line_of_its_own,
         a_machine_being_let_go_leaves_every_line,
         a_machine_let_go_owing_a_line_is_said_by_how_it_ends,
+        a_machines_day_summed_comes_home_whole_and_only_as_one,
         the_gatherer_answers_as_a_command_does,
     ]
     for case in cases:

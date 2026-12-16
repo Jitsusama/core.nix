@@ -21,6 +21,8 @@ const TICK = 1000 / 60;
 // moves further than this between two drawings.
 const STEP = 2;
 const HOLDS = 4;
+// The frames each of those drawings is held as it hurries after her (near()).
+const BRISK = 2;
 // How many of a trot's eight drawings there are, and the two a stop and a start are
 // counted from: it stops in the stride before the one its stand takes the place of
 // (Puppy.STOOD), so the stand is its next step, and sets off in the stride after it.
@@ -59,7 +61,10 @@ const TURNS = Math.round(Runs.EACH / TICK);
 // pixel and not two, and where it `stops` its last two, a shorter step on the same
 // clock; an odd pixel is one more short step as it sets off. `backing`, it steps away
 // from where it faces, the same strides in the other order. It stops in ARRIVES, or
-// backing in LEAVES; going on, it strides from `first`.
+// backing in LEAVES; going on, it strides from `first`. `brisk`, it hurries after her
+// (Joel, 2026-12-15: "follow after the kitty when I move windows"): the same steps,
+// each drawing held two frames and its first and last three, so it sets off and
+// stops a little slower than it goes, a pixel a frame between.
 function near(from, to, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
@@ -81,7 +86,9 @@ function near(from, to, how) {
     let x = from;
     return sizes.map((size, step) => {
         x += along * size;
-        return { x, stride: wrapped(first + turn * step), frames: HOLDS };
+        const edge = step === 0 || step === sizes.length - 1;
+        return { x, stride: wrapped(first + turn * step),
+            frames: how.brisk ? (edge ? BRISK + 1 : BRISK) : HOLDS };
     });
 }
 
@@ -224,16 +231,17 @@ function between(from, to) {
 }
 
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
-// in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far off
-// the ground line (`y`, none on a ledge) and the way he `faces` (1 out from her, -1
-// toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
+// in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far up
+// off the ground line (`y`, none as he trots) and the way he `faces` (1 out from her,
+// -1 toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
 // `stops` or sets off, or `starts` from a stand and stops at one too (between()), the
 // four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
-// its trot's turn by the clock there), and the theme's `slowdown`. A way that follows
+// its trot's turn by the clock there), the ground its gait is for where this way is
+// part of a longer one (`over`, far()), and the theme's `slowdown`. A way that follows
 // her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
-    const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops);
+    const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops, at.over);
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
@@ -256,9 +264,9 @@ function read(steps, t) {
     for (const step of steps) {
         ends += step.ms;
         if (t < ends) {
-            return { pose: step.pose, x: step.x, y: step.y, facing: step.facing, done: false };
+            return Object.assign({}, step, { done: false });
         }
     }
     const last = steps[steps.length - 1];
-    return { pose: last.pose, x: last.x, y: last.y, facing: last.facing, done: true };
+    return Object.assign({}, last, { done: true });
 }

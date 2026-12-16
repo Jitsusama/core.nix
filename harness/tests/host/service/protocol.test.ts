@@ -194,6 +194,17 @@ describe("wire validation", () => {
 				attended: true,
 				env: { PI_SANDBOX: "fence" },
 			},
+			// A sprout started with no screen of pi's, its seed handed on.
+			{
+				v: 1,
+				id: "o",
+				op: "open",
+				cwd: "/repo",
+				attended: false,
+				first: "mend the harbour",
+				sprout: '{"v":1,"words":"mend the harbour"}',
+				env: { PI_SCREEN: "none" },
+			},
 			// The launcher's Orchestrate, started in a host, told nothing.
 			{
 				v: 1,

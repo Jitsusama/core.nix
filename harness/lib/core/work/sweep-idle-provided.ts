@@ -22,11 +22,13 @@
  * the use it was judged at and passed over while that reads the same,
  * for a week at most, as a kept worktree is (`sweep-idle-kept.ts`):
  * asked again every run, the kept ones would spend each run's time
- * ahead of the ones that could go.
+ * ahead of the ones that could go. One its provider says only waits
+ * its turn to be judged is remembered by nothing (`keep-waits.ts`).
  */
 
 import type { HeldTree, TreeProvider } from "./broker.ts";
 import { resolvedPath as resolved } from "./in-use.ts";
+import { onlyWaits } from "./keep-waits.ts";
 import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
@@ -186,7 +188,7 @@ export async function* eachIdleProvided(
 			continue;
 		}
 		if (why !== undefined) {
-			choice.verdicts?.kept(path, stamp);
+			if (!onlyWaits(provider, why)) choice.verdicts?.kept(path, stamp);
 			choice.kept?.(tree, why);
 			continue;
 		}

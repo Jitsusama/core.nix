@@ -570,10 +570,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let read = node(&["balance", "-o", "json"])
         .and_then(|balance| rooms::machines(&balance))
         .and_then(|machines| node(&["cells", "--all", "--json"]).map(|cells| (machines, cells)));
-    let (machines, cells) = match read {
+    let (machines, mut cells) = match read {
         Ok((machines, cells)) => (machines, led::sessions(&cells)),
         Err(why) => return unread(&asked, &mut state, &kept_at, &mesh, &why),
     };
+    led::with_roles(&mut cells, &mesh.all());
     if cells.is_empty() {
         let why = "the node named no session";
         return unread(&asked, &mut state, &kept_at, &mesh, why);

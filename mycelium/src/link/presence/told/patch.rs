@@ -12,6 +12,12 @@
 //! judged as the presence it stands for, refusals and all. Only fields at
 //! the top of a body are compared, and one that moved goes whole.
 //!
+//! What the sending end's node says a session is stuck on goes beside a
+//! whole presence alone ([`crate::link::presence::told::stuck`]), so the
+//! hearer keeps the word last said with the body, and a patch made whole
+//! bears it: a patch leaves it standing, and a presence that says none
+//! takes it back.
+//!
 //! [`Hello::patches`]: crate::link::membership::Hello::patches
 
 use std::collections::HashMap;
@@ -63,13 +69,26 @@ fn apply(body: &mut Value, moved: Moved) -> bool {
 }
 
 /// The body each session's presence last said over a link, as this end
-/// heard it, so the patches that follow are made whole against it.
+/// heard it, so the patches that follow are made whole against it, and
+/// what the presence that said it last whole said its node holds it
+/// stuck on.
 #[derive(Debug, Default)]
 pub struct Heard {
     bodies: HashMap<String, Value>,
+    /// The word of each session one was said of, whole and unread.
+    stuck: HashMap<String, Value>,
 }
 
 impl Heard {
+    /// What the other end last said its node holds `session` stuck on,
+    /// where the presence it last said whole said so: the word every
+    /// keeping of that session's presence is put with, whenever it is
+    /// put ([`crate::store::Store::put_presence_stuck`]).
+    #[must_use]
+    pub fn stuck_of(&self, session: &str) -> Option<&Value> {
+        self.stuck.get(session)
+    }
+
     /// `frame` made whole where it is a patch, keeping what each presence
     /// now says and letting go of each session ended; a patch of a session
     /// this end holds no body of can't be, and says so.
@@ -98,10 +117,10 @@ impl Heard {
                 }
                 Ok(Frame::Presence {
                     body: body.clone(),
+                    stuck: self.stuck.get(&session).cloned(),
                     session,
                     leases,
                     held,
-                    stuck: None,
                     started_by,
                     held_before,
                     returning,
@@ -109,11 +128,21 @@ impl Heard {
             }
             frame => {
                 match &frame {
-                    Frame::Presence { session, body, .. } => {
+                    Frame::Presence {
+                        session,
+                        body,
+                        stuck,
+                        ..
+                    } => {
                         self.bodies.insert(session.clone(), body.clone());
+                        match stuck {
+                            Some(stuck) => self.stuck.insert(session.clone(), stuck.clone()),
+                            None => self.stuck.remove(session),
+                        };
                     }
                     Frame::Ended { session } => {
                         self.bodies.remove(session);
+                        self.stuck.remove(session);
                     }
                     _ => {}
                 }

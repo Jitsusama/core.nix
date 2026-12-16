@@ -47,6 +47,7 @@ use tokio::time::Instant;
 use super::super::Shared;
 use super::acts::{self, Acting, Ended};
 use super::armed::{self, ARMED, May, Outside};
+use super::starts::{self, Starting};
 use super::{Line, keep_as};
 use crate::balance::{Act, Reading, moves};
 use crate::store::Store;
@@ -404,8 +405,8 @@ async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
         .and_then(|kept| kept.map_err(|error| error.to_string()));
     match kept {
         Ok(true) => {}
-        Ok(false) => said!("how an emptying ended isn't kept: its day's file is full"),
-        Err(error) => said!("how an emptying ended isn't kept: {error}"),
+        Ok(false) => said!("a line of an emptying isn't kept: its day's file is full"),
+        Err(error) => said!("a line of an emptying isn't kept: {error}"),
     }
 }
 
@@ -421,6 +422,8 @@ pub(super) struct Hands {
     pub(super) emptying: Acting,
     /// The machines emptied that it has yet to stop.
     pub(super) emptied: Emptied,
+    /// Its starts of the machines it stopped.
+    pub(super) starting: Starting,
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,
@@ -565,7 +568,9 @@ impl<S: Store> Shared<S> {
 
     /// Empties the machine `asked` names: judged this node's to
     /// stop, cordoned, and its sessions moved by the program, whose
-    /// state is kept under `folder`.
+    /// state is kept under `folder`. As the program is begun a line
+    /// of the day's file there says so, since it may run for hours
+    /// and its end is kept only as it ends.
     async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
         let machine = asked.machine.as_str();
         if let Err(why) = self.how_to_stop(machine, asked.outside.as_ref()).await {
@@ -575,6 +580,16 @@ impl<S: Store> Shared<S> {
             return Moved::NoLanding;
         };
         self.demand.cordon(machine, WHY);
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "empty": machine,
+            "to": to,
+            "began": true,
+        });
+        kept(folder.to_owned(), at, line).await;
         match run(&asked.with, &self.realm, (machine, to), folder).await {
             Ok(()) => Moved::Emptied,
             Err((code, said)) => Moved::Unemptied { code, said },
@@ -624,6 +639,9 @@ impl<S: Store> Shared<S> {
     ) {
         let ended = (self.stop_left_nothing(&machine, outside.as_ref(), &folder)).await;
         acting.end(&machine, Instant::now());
+        if ended == Ended::Stopped {
+            starts::stopped_now(&folder, &machine).await;
+        }
         let waits = matches!(&ended, Ended::Kept(keeps)
             if keeps.iter().all(|one| PASSES.contains(&one.as_str())));
         if !waits {

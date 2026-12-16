@@ -26,7 +26,10 @@
 //! asker is told once at the same bound ([`Holdings::sees_unnamed`]).
 //! A hold older than this run of the node, or one no fence was said
 //! of, as a session's that speaks at no worker socket, is none of
-//! the judge's: what presented in it is not known here.
+//! the judge's: what presented in it is not known here. What is
+//! known of such a hold is the presence the node before this one
+//! left for it, counted from this node's start and taken up where
+//! nothing presents ([`super::before`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -73,7 +76,7 @@ pub(in crate::node::worker) struct Counted {
 
 impl Counted {
     /// A count that begins now.
-    fn now() -> Self {
+    pub(super) fn now() -> Self {
         Self {
             since: Instant::now(),
             at: jiff::Timestamp::now(),
@@ -86,7 +89,7 @@ impl Counted {
     }
 
     /// Whether it has run [`NOT_PRESENTING_AFTER`].
-    fn over(&self) -> bool {
+    pub(super) fn over(&self) -> bool {
         self.since.elapsed() >= NOT_PRESENTING_AFTER
     }
 
@@ -107,6 +110,10 @@ pub(in crate::node::worker) struct Closed {
     /// hold woken after a park; none while the hold is parked.
     counted: Option<Counted>,
     pub(super) told: bool,
+    /// Whether this node never saw it: the presence is one the node
+    /// before left ([`super::before`]), so its judgement alone is
+    /// told, and no time its session hung up at.
+    pub(super) unseen: bool,
     /// Whether its session's record says it is not presenting, as it
     /// does from the judgement until its hold presents, parks or
     /// ends.
@@ -120,7 +127,19 @@ impl Closed {
             at: jiff::Timestamp::now(),
             counted: Some(Counted::now()),
             told: false,
+            unseen: false,
             said: false,
+        }
+    }
+
+    /// The close of a presence the node before this one left, which
+    /// this node never saw: `counted` from its first sight of the
+    /// hold running, and from its waking where it was kept parked.
+    pub(in crate::node::worker) fn unseen(counted: Option<Counted>) -> Self {
+        Self {
+            counted,
+            unseen: true,
+            ..Self::now()
         }
     }
 
@@ -173,6 +192,9 @@ struct Unnamed {
 /// holds nothing presented in.
 #[derive(Default)]
 pub(in crate::node::worker) struct Judge {
+    /// What the node before this one left, waited on until it is
+    /// taken up ([`super::before`]).
+    pub(super) before: super::before::Before,
     /// The look armed for the earliest judgement, and when it comes.
     look: Option<(Instant, tokio::task::AbortHandle)>,
     /// Held by whoever makes a look, for as long as it is made.
@@ -222,7 +244,9 @@ impl Holdings {
             // One already over waits on the looks the node makes:
             // a look armed for it would be made again at once.
             let now = Instant::now();
-            let next = waits.chain(unnamed).map(|count| count.judged_at());
+            let left = held.judge.before.counts();
+            let next = waits.chain(unnamed).chain(left);
+            let next = next.map(|count| count.judged_at());
             (said, next.filter(|at| *at > now).min())
         };
         for session in shared.said_not_presenting() {
@@ -349,13 +373,24 @@ fn began_since(since: &str, began: i64) -> bool {
 /// [`NOT_PRESENTING_AFTER`] by `counted`, this node's own first
 /// sight of it and no asker's clock. Where the book names no asker
 /// the log says so and nobody is told; where the store refuses the
-/// finding the log says that, and it is tried no more.
+/// finding the log says that, and it is tried no more. A carried
+/// session's arrival is told to nobody: it lays its work down
+/// before its program presents, nobody asked for a cell by it, and
+/// its carry reads back how it landed.
 fn tells_asker<S: Store>(shared: &Shared<S>, held: &str, counted: Counted) {
     let of = format!(
         "the hold {held}, started here in a fence, is named by no session {} s after its \
          program was seen running",
         counted.seconds()
     );
+    let start = shared.starts.started(held, &shared.machine);
+    if start.is_some_and(|start| start.moved_here()) {
+        said!(
+            "nobody is told that {of}: it is a carried session's arrival, which its carry \
+             reads back"
+        );
+        return;
+    }
     let starters = shared.starts.starters();
     let Some(asker) = (starters.of(&shared.machine, held)).and_then(super::address) else {
         said!("nobody is told that {of}: the book of starts names no asker of it");

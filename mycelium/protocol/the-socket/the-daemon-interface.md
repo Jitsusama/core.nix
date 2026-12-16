@@ -78,7 +78,9 @@ how it stands, as the carry's own record says it, and it stands
 over `gone`. `not-presenting` waits on no minute's look: it is a
 session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
-presents, said 45 seconds after that program was seen running so,
+presents, or one the node before this one left in such a hold that
+has not come back to this one, said 45 seconds after the node that
+says it first saw that program running so,
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
@@ -98,9 +100,13 @@ session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
 session's presence; what this node itself finds of the session
-stands over it. No field of `Sessions`'s answer carries the key and
-no frame of a link carries it, so another machine's record of the
-session says none; a node from before this word says none of any. A
+stands over it. A link's `Presence` carries the key beside the
+session it is of (A Link), so another machine's record of the
+session says it once a link to that machine, or to a home node that
+relays the session, has said that presence, and says none once one
+says the presence without. No field of `Sessions`'s answer carries
+it, and a node from before this word says none of any, as a link
+says none where the end that would say it is from before it. A
 word of more than 1024 bytes from another machine is not kept: the
 session's presence stands without it, and the log says so once while
 it stays so.
@@ -352,13 +358,15 @@ is lost under another. One that can't be opened, or moved, is left
 as it is and never written, so what forms is kept only while the
 node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
-person as one JSON list's text: the bidding's six fields, heard at
-its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. The `arrangement` kind holds each
+person as one JSON list's text: the bidding's six fields and its
+`showing` where it names one, heard at its `at`. A reader finds a
+change's by its `change` and `person` fields and parses no key. The
+`arrangement` kind holds each
 arrangement kept, ended ones among them
 ([Arrangements](arrangements.md#arrangements)), keyed by its person
 and its host, author and repository in small ASCII letters as one
-JSON list's text: the arrangement's ten fields, heard at its `at`. A
+JSON list's text: the arrangement's ten fields, and `from` where a
+link brought it, heard at its `at`. A
 reader finds an author's by its `host`, `author` and `person` fields
 and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
@@ -2102,14 +2110,19 @@ session is read on its own machine alone. Which it was is kept
 on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
-`road` (`entries` for this one), the `session` by its id and the
+`road` (`entries` for this one, `carry` for a session carried off
+the machine: Carrying a Quest), the `session` by its id and the
 `answer`, `may-leave` or why its words stayed: `no-quest`,
 `no-store`, `not-shown` or `kept-home`. A line is kept, and said
 in the node's log, once a day for each road, session and answer
 by what this run of the node has said, so the sessions kept back
 are counted by their ids, not by the lines; a day's file takes no
 more past 1 MiB, which the log says once, and a day's is let go
-after fourteen. The
+after fourteen. One more `answer` is kept, `persons-word`: a
+session the judge refused that was carried all the same because
+the person's own login asked its carry with the key
+`"though_unshown": true` (Carrying a Quest), a line for every
+such carry and not once a day. The
 word is another node's, so it is weighed only where the ask says
 `proven` and the process that says so is a link's end, judged as
 the process that says `made` of an `EntriesFor` is and held to the

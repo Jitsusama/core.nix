@@ -334,6 +334,12 @@ pub struct Hello {
     /// so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub biddings: bool,
+    /// Whether it takes an arrangement the other end's node keeps
+    /// ([`Frame::Arrangement`](super::Frame::Arrangement)) for its
+    /// own node. An end older than this skips one, as a frame it
+    /// can't read, so none is sent to an end that doesn't say this.
+    #[serde(default)]
+    pub arrangements: bool,
 }
 
 /// Which machines a node links with.
@@ -551,6 +557,7 @@ impl Membership for Realm {
             entries_as: true,
             away: true,
             biddings: true,
+            arrangements: true,
         }
     }
 

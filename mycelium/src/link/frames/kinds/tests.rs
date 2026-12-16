@@ -60,9 +60,10 @@ fn a_presence_that_says_no_stuck_is_written_with_no_such_key() {
     );
 }
 
-// No end keeps what a presence says its session is stuck on, so one
-// that bears it is weighed as one that says its body alone: a
-// worker's word of a session elsewhere stands with it or without.
+// What a presence says its session is stuck on is kept beside it and
+// is no part of what it says of the session, so one that bears it is
+// weighed as one that says its body alone: a worker's word of a
+// session elsewhere stands with it or without.
 #[test]
 fn a_presence_that_says_its_session_stuck_is_weighed_as_one_that_says_none() {
     let alone = json!({"Presence": {"session": "tern01", "body": {"session": "tern01"}}});
@@ -200,4 +201,46 @@ fn a_bidding_whose_body_cant_be_read_is_let_go_where_another_frames_ends_its_lin
         None,
         "a lend handed whose body can't be read still ends its link"
     );
+}
+
+// An arrangement crosses as a bidding does: as the node that keeps it
+// laid it, whatever it holds, with nobody waiting on it, heard ahead
+// of the shares before it, counted under its own name, over no link
+// with the machine that keeps copies, and let go where its body
+// can't be read.
+#[test]
+fn an_arrangement_is_a_frame_that_crosses_as_a_bidding_does() {
+    let told = json!({"Arrangement": {"arrangement": {
+        "person": "wren", "host": "harbour.example", "author": "heron",
+        "repository": "harbour/tide", "paths": [], "mode": "post", "state": "stands",
+        "by": "press", "surface": "launcher", "at": "2026-12-15T12:00:00Z",
+    }}});
+    let later = json!({"Arrangement": {"arrangement": ["a later node's", {"shape": 2}]}});
+    let frame = serde_json::from_value::<Frame>(told.clone());
+    let frame = frame.unwrap_or_else(|error| panic!("an arrangement told is no frame: {error}"));
+
+    assert_eq!(written(&frame), told, "an arrangement written back");
+    assert_eq!(
+        written(&read(&later)),
+        later,
+        "one in a shape this build doesn't know, written back"
+    );
+    assert_eq!(kind(&frame), "Arrangement", "the name it is counted under");
+    assert!(!awaited(&frame), "nobody waits on what comes of it");
+    assert!(heard_ahead(&frame), "heard ahead of shares before it");
+    for side in [Side::Dialled, Side::DialledIn] {
+        for way in [Way::Said, Way::Heard] {
+            assert!(
+                !crosses(&frame, side, way),
+                "it crosses no link with the machine that keeps copies"
+            );
+        }
+    }
+    for line in [r#"{"Arrangement":7}"#, r#"{"Arrangement":{}}"#] {
+        assert_eq!(
+            unread(line),
+            Some(Unread::Body("Arrangement".to_owned())),
+            "what the link makes of {line}"
+        );
+    }
 }

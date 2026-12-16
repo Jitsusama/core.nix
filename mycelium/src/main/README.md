@@ -10,15 +10,24 @@ its path, since the crate's own modules sit beside `../main.rs`.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `balancing.rs`: what `mycelium balance` takes and prints, the
+  realm's balance now, each minute or over the hours kept, and, asked
+  of its providers' programs, what they rent against the node's book.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
-- `helped.rs`: what `mycelium --help` prints, the command's commands
-  set under headings that name what each set holds, and what bare
-  `mycelium` says.
+- `helped.rs`: what `mycelium --help` and each command's own help
+  print, laid in the one order docs/commands.md gives a help, the
+  root's commands set under headings that name what each set holds,
+  and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
+- `hyphae_asked.rs`: what is asked of the quests a node holds by the
+  words after `hyphae`, and how each is read and printed: the list a
+  table at a terminal, of the quests that haven't ended, the one
+  changed last at its end and the rest counted under it, and every
+  row into a pipe, as it always was.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
@@ -32,8 +41,15 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
+- `sending.rs`: what `mycelium send` takes: who says the line, a
+  session by its name or a program that is no session by its label,
+  and what the node is asked to send for either.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
+- `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
+  the command's name where a program reads them and, at a terminal,
+  where it started under the done mark with what opens it under that,
+  the line to type alone.
 - `sprouting.rs`: what `mycelium sprout` takes.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'

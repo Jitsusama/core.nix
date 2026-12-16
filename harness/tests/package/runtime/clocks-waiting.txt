@@ -212,7 +212,6 @@ extensions/standing-widget/count.ts COUNT_EVERY_MS
 extensions/standing-widget/count.ts COUNT_STALE_MS
 extensions/standing-widget/ended.ts ENDED_WORK_MS
 extensions/standing-widget/flow.ts LOOK_EVERY_MS
-extensions/standing-widget/flow.ts SHORTEST_STRETCH_MS
 extensions/standing-widget/flow.ts START_GRACE_MS
 extensions/standing-widget/outgrown.ts MOST_WAIT_MS
 extensions/standing-widget/passed.ts MOST_TURN_MS
@@ -665,11 +664,8 @@ lib/internal/priority/reading-claim.ts READING_CLAIM_MS
 lib/internal/priority/room-darwin.ts BASELINE_MS
 lib/internal/priority/room-darwin.ts SWAPPING_MS
 lib/internal/priority/send.ts DECIDED_MS
-lib/internal/priority/send.ts PLACED_FOR_MS
-lib/internal/priority/send.ts SAME_CALL_MS
 lib/internal/priority/send.ts STATUS_MS
 lib/internal/priority/send.ts TAKES_MS
-lib/internal/priority/send.ts WHERE_MS
 lib/internal/priority/there.ts GIT_MS
 lib/internal/priority/there.ts LEND_POLL_MS
 lib/internal/priority/turned-away.ts AHEAD_AT_MOST_MS
@@ -793,9 +789,6 @@ lib/internal/shell/spawner.ts GIVEN_UP_GRACE_MS
 lib/internal/shell/spawner.ts KEEPS_TIMEOUT_MS
 lib/internal/shell/spawner.ts LISTING_TIMEOUT_MS
 lib/internal/shell/spawner.ts MAX_TIMEOUT_MS
-lib/internal/shell/spawner.ts SOON_FIRST_MS
-lib/internal/shell/spawner.ts SOON_SECOND_MS
-lib/internal/shell/spawner.ts SOON_THIRD_MS
 lib/internal/shell/spawner.ts SPAWNER_DRAIN_MS
 lib/internal/shell/ssh-guard.ts MACHINES_PATIENCE_MS
 lib/internal/shell/ssh-guard.ts SSH_GUARD_EVERY_MS

@@ -74,11 +74,12 @@ enum Past {
 /// What a cell on a person's machine asks its watch for.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Watches {
-    /// Every session with its messages, as each did before a watch
-    /// could ask for less.
+    /// Every session with its messages, as each asked before a watch
+    /// could ask for less: the measure a harness older than that
+    /// leaves a node with.
     Sessions,
-    /// Its messages alone, as a session by itself asks once its
-    /// harness says the word.
+    /// Its messages alone, as a session by itself asks
+    /// (`harness/lib/mesh/node-messages.ts`).
     Messages,
 }
 
@@ -117,6 +118,12 @@ struct Asked {
     /// and every word between two workers crosses that node.
     #[arg(long, default_value_t = 0, requires = "a_machine")]
     beside: usize,
+    /// With `--beside`, how each worker's node is given the workers
+    /// it dials: as lines of a file of SSH links, as a fleet's workers
+    /// are given each other, or as a provider's program, as a maker
+    /// is given its workers and no machine of a fleet another.
+    #[arg(long, value_enum, default_value_t = spread::By::Lines, requires = "a_machine")]
+    beside_by: spread::By,
     /// With `--a-machine`, how many cells come each minute for each
     /// thousand held, each on a worker and gone a minute later, as
     /// sessions start and end. With none no cell comes or goes while
@@ -129,7 +136,7 @@ struct Asked {
     #[arg(long)]
     hosted: bool,
     /// What each cell on the person's machine asks its watch for.
-    #[arg(long, value_enum, default_value_t = Watches::Sessions)]
+    #[arg(long, value_enum, default_value_t = Watches::Messages)]
     watches: Watches,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
@@ -223,7 +230,7 @@ fn measured(
             laying.elapsed().as_secs_f64(),
             "s",
         ));
-        let node = home::Node::started(&home, mycelium, home::MACHINE, &[], cells)?;
+        let node = home::Node::started(&home, mycelium, home::MACHINE, &home.serves()?, cells)?;
         measures.push(node.took_to_answer());
         let person = Person {
             home: &home,
@@ -238,7 +245,7 @@ fn measured(
         asked.folder.as_deref(),
         mycelium,
         cells.div_ceil(each),
-        asked.beside,
+        (asked.beside, asked.beside_by),
     )?;
     measures.extend(started);
     let over = over_links(asked, mycelium, day, &spread, cells);

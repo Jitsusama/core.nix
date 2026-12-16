@@ -30,12 +30,13 @@ use serde_json::{Map, Value, json};
 use super::again::{Again, MOST_RECORDS, RECORD_TAKES, RECORDS_TAKE};
 use super::record::Record;
 use super::source::{MOST_SAID, shown};
-use super::{FILE, Held, Kept, LARGEST, MOST_UNITS};
+use super::{Held, Kept, LARGEST, MOST_UNITS};
 use crate::receptor;
 use crate::sense::{changes, sources};
 
-/// The name the file is written under before it is moved over [`FILE`].
-const STAGED: &str = "sensed.json.new";
+/// What a file's name ends with as it is written, before it is moved
+/// over the file: the tray's own is `sensed.json.new` then.
+const STAGED: &str = ".new";
 
 /// The largest count taken up again: half the most a count read as a
 /// number holds whole, which no node counting its records reaches, so
@@ -143,36 +144,41 @@ fn counted(held: &mut Held, counts: Option<&Map<String, Value>>) {
 
 /// Writes `resting` whole to `file`, for this account alone: beside it
 /// first, made new there and never through what stands at that name,
-/// then moved over it.
+/// then moved over it. The day's feedings are kept by it too
+/// ([`super::tied`]), in a folder of their own.
 pub(super) fn written(file: &Path, resting: &[u8]) -> io::Result<()> {
-    let Some(folder) = file.parent() else {
+    let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
         return Err(io::Error::other("a tray rests in a folder"));
     };
+    let mut staged = name.to_owned();
+    staged.push(STAGED);
+    let (name, staged) = (Path::new(name), Path::new(&staged));
     let opened = receptor::owned(folder)?;
-    match rustix::fs::unlinkat(&opened, STAGED, AtFlags::empty()) {
+    match rustix::fs::unlinkat(&opened, staged, AtFlags::empty()) {
         Err(Errno::NOENT) | Ok(()) => {}
         Err(error) => return Err(error.into()),
     }
     let mut writing = fs::File::from(rustix::fs::openat(
         &opened,
-        STAGED,
+        staged,
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::from_raw_mode(0o600),
     )?);
     writing.write_all(resting)?;
     writing.sync_all()?;
     drop(writing);
-    rustix::fs::renameat(&opened, STAGED, &opened, FILE)?;
+    rustix::fs::renameat(&opened, staged, &opened, name)?;
     Ok(())
 }
 
-/// What stands at [`FILE`] in the folder of `file`, where it is a file
-/// of its own of at most [`LARGEST`]; none where nothing is there.
-fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
+/// What stands at `file`, where it is a file of its own, read to one
+/// byte past `largest` at the most; none where nothing is there.
+pub(super) fn read(file: &Path, largest: u64) -> Result<Option<Vec<u8>>, String> {
     let unread = |error: Errno| format!("can't be read: {}", io::Error::from(error));
-    let Some(folder) = file.parent() else {
+    let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
         return Ok(None);
     };
+    let name = Path::new(name);
     let folder: OwnedFd = match rustix::fs::open(
         folder,
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -182,7 +188,7 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
         Err(Errno::NOENT) => return Ok(None),
         Err(error) => return Err(unread(error)),
     };
-    let stat = match rustix::fs::statat(&folder, FILE, AtFlags::SYMLINK_NOFOLLOW) {
+    let stat = match rustix::fs::statat(&folder, name, AtFlags::SYMLINK_NOFOLLOW) {
         Ok(stat) => stat,
         Err(Errno::NOENT) => return Ok(None),
         Err(error) => return Err(unread(error)),
@@ -195,7 +201,7 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
     // one swapped for a pipe meanwhile holds nothing.
     let opened = rustix::fs::openat(
         &folder,
-        FILE,
+        name,
         OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
         Mode::empty(),
     )
@@ -206,7 +212,7 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
     }
     let mut resting = Vec::new();
     opened
-        .take(LARGEST + 1)
+        .take(largest + 1)
         .read_to_end(&mut resting)
         .map_err(|error| format!("can't be read: {error}"))?;
     Ok(Some(resting))
@@ -231,7 +237,7 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             file.display()
         )
     };
-    let Some(resting) = read(file).map_err(|why| unread(&why))? else {
+    let Some(resting) = read(file, LARGEST).map_err(|why| unread(&why))? else {
         return Ok(None);
     };
     let rested: Option<Value> = (resting.len() as u64 <= LARGEST)
@@ -275,6 +281,7 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             said: at,
             moved: 0,
             lanes_alone: false,
+            here: None,
         };
         Some((said.unit, kept))
     };
