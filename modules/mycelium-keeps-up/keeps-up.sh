@@ -36,10 +36,13 @@
 #
 # The record, <state>/record.jsonl, takes one line of JSON for each
 # start and end of a build, each ask, each wait and each red kept. The
-# lock, <state>/building, holds «PID keeps-up SHA» while a build runs
+# lock, a file named apart, holds «PID keeps-up SHA» while a build runs
 # here, and is the one any other builder on the Mac takes, the same way,
 # for a build of its own: made only where none stands, and taken from a
-# holder whose process is gone.
+# holder whose process is gone. It is named apart since any builder
+# writes it, a fenced one too, while the state is a folder only the
+# account's unfenced programs should write: what is kept there says
+# which green passed, and git runs what a folder it is run in names.
 #
 # It ends 0 whatever it did or waited for, 64 where its words are wrong
 # and 69 where it can't read the green or keep its state, each said why.
@@ -47,8 +50,8 @@
 # pmset, pgrep, ioreg, find, nice, sleep and timeout.
 #
 # usage: keeps-up.sh <remote> <ref> <flake> <check> <input> <state>
-#          <pace s> <free MiB> <memory level> <jobs> <cores> <idle s>
-#          <waits s> [<tell>...]
+#          <lock> <pace s> <free MiB> <memory level> <jobs> <cores>
+#          <idle s> <waits s> [<tell>...]
 set -euo pipefail
 
 # Its help, in the shape every command of ours takes (docs/commands.md),
@@ -64,18 +67,18 @@ mycelium-keeps-up  move this Mac's node to the newest green
   rather than builds while the Mac can't spare it, and
   rather than asks while someone is at it. Its agent runs
   it each quarter of an hour with the machine's settings;
-  typed, it takes the same thirteen words.
+  typed, it takes the same fourteen words.
 
 USAGE
   mycelium-keeps-up REMOTE REF FLAKE CHECK INPUT STATE
-      PACE FREE_MIB MEMORY_LEVEL JOBS CORES IDLE WAITS
-      [TELL...]
+      LOCK PACE FREE_MIB MEMORY_LEVEL JOBS CORES IDLE
+      WAITS [TELL...]
 
 FILES
   STATE/record.jsonl   a line for each build, ask, wait
                        and red kept
-  STATE/building       the lock a build on this Mac holds
   STATE/logs/          each build's and each ask's words
+  LOCK                 the lock a build on this Mac holds
 
 EXIT
   0   it built, asked, waited or had nothing to do
@@ -91,9 +94,9 @@ say() {
   echo "keeps-up: $*" >&2
 }
 
-[ "$#" -ge 13 ] || {
-  say "it takes 13 words or more, given $#: <remote> <ref> <flake> <check> <input> <state>" \
-    "<pace s> <free MiB> <memory level> <jobs> <cores> <idle s> <waits s> [<tell>...]"
+[ "$#" -ge 14 ] || {
+  say "it takes 14 words or more, given $#: <remote> <ref> <flake> <check> <input> <state>" \
+    "<lock> <pace s> <free MiB> <memory level> <jobs> <cores> <idle s> <waits s> [<tell>...]"
   exit 64
 }
 remote=$1
@@ -102,14 +105,15 @@ flake=$3
 check=$4
 input=$5
 state=$6
-pace=$7
-free_floor=$8
-memory_floor=$9
-jobs=${10}
-cores=${11}
-idle_floor=${12}
-waits_for=${13}
-shift 13
+lock=$7
+pace=$8
+free_floor=$9
+memory_floor=${10}
+jobs=${11}
+cores=${12}
+idle_floor=${13}
+waits_for=${14}
+shift 14
 
 # At most 18 digits with no leading zero, as bash's integers hold and
 # never read as octal.
@@ -144,15 +148,19 @@ ask_within=$((2 * 60 * 60))
 reads_every=20
 
 record=${state}/record.jsonl
-lock=${state}/building
 mains=${state}/main.git
 mkdir -p "${state}/logs" || {
   say "it can't make ${state}/logs, so it keeps nothing and builds nothing"
   exit 69
 }
-# Nothing it keeps may be a link: other builders write the lock here,
-# and a link laid in a kept file's place would have this look write over
-# whatever it names.
+# The lock's folder, where it names one; a lock it can't make there is a
+# wait below.
+case "${lock}" in
+*/*) mkdir -p "${lock%/*}" 2>/dev/null || true ;;
+*) ;;
+esac
+# Nothing it keeps may be a link: one laid in a kept file's place would
+# have this look write over whatever it names.
 linked=""
 [ ! -L "${state}" ] || linked=${state}
 # A find that fails names nothing, and the writes below say why.

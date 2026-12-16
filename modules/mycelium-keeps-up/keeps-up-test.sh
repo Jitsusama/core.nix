@@ -27,6 +27,8 @@ keeps_up=$1
 world=${PWD}/world
 bin=${PWD}/bin
 state=${PWD}/state
+# The lock lies apart from what it keeps, in a folder it makes.
+lock=${PWD}/locks/building
 mkdir -p "${bin}" "${world}"
 
 one=1111111111111111111111111111111111111111
@@ -98,7 +100,7 @@ fail() {
 # A Mac that can spare a build, with nobody at it, whose check passes
 # and whose ask goes through, naming a green.
 fresh() {
-  rm -rf "${state}" "${world}/calls" "${world}/told"
+  rm -rf "${state}" "${lock%/*}" "${world}/calls" "${world}/told"
   echo "$1	refs/checks/green" >"${world}/green"
   echo holds >"${world}/main"
   echo 0 >"${world}/nix"
@@ -117,8 +119,8 @@ look() {
   local case=$1 want=$2 says=$3 ended=0
   shift 3
   PATH=${bin}:${PATH} "${BASH}" "${keeps_up}" https://example.com/core refs/checks/green \
-    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" 21600 30720 25 4 4 \
-    120 0 "$@" 2>"${world}/said" || ended=$?
+    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" "${lock}" 21600 \
+    30720 25 4 4 120 0 "$@" 2>"${world}/said" || ended=$?
   if [ -z "${says}" ] && [ -s "${world}/said" ]; then
     fail "${case}: wanted nothing said: $(<"${world}/said")"
   elif [ "${ended}" != "${want}" ] || ! grep -qF -- "${says}" "${world}/said"; then
@@ -171,7 +173,8 @@ recorded "its end is recorded as passed" \
   "\"rc\":0,\"minutes\":0,\"passed\":true,${had},\"failed\":[]}" 1
 recorded "its ask is recorded" \
   "\"sha\":\"${one}\",\"input\":\"node-core\"}" 1
-[ ! -e "${state}/building" ] || fail "a build that ended left its lock"
+[ ! -e "${lock}" ] || fail "a build that ended left its lock"
+[ ! -e "${state}/building" ] || fail "the lock was made among what it keeps"
 read -r kept _ <"${state}/asked"
 holds "it keeps the commit it asked for" "${kept}" "${one}"
 
@@ -215,20 +218,21 @@ echo 25 >"${world}/memory"
 look "a disk and memory at their floors" 0 "asked for node-core at ${one}"
 
 fresh "${one}"
-mkdir -p "${state}"
-echo "$$ another ${three}" >"${state}/building"
-look "a lock a living process holds" 0 "a build holds ${state}/building"
+mkdir -p "${lock%/*}"
+echo "$$ another ${three}" >"${lock}"
+look "a lock a living process holds" 0 "a build holds ${lock}"
 calls "a held lock builds nothing" "nix build" 0
-read -r holder _ <"${state}/building"
+read -r holder _ <"${lock}"
 holds "and is left its holder's" "${holder}" "$$"
 # A process that has ended: this shell's own child, waited for.
 "${BASH}" -c : &
 gone=$!
 wait "${gone}"
-echo "${gone} another ${three}" >"${state}/building"
+mkdir -p "${lock%/*}"
+echo "${gone} another ${three}" >"${lock}"
 look "a lock whose holder is gone" 0 "asked for node-core at ${one}"
 calls "is taken and the check built" "nix build" 1
-[ ! -e "${state}/building" ] || fail "a lock taken from a holder that was gone was left"
+[ ! -e "${lock}" ] || fail "a lock taken from a holder that was gone was left"
 
 # A red: built once more, then kept, told once and left alone.
 fresh "${one}"
@@ -343,15 +347,15 @@ worded() {
   fi
   [ ! -e "${world}/calls" ] || fail "${case}: it asked something: $(<"${world}/calls")"
 }
-worded "a word left out" "it takes 13 words or more, given 12" remote ref flake check input \
-  "${state}" 1 2 3 4 5 6
+worded "a word left out" "it takes 14 words or more, given 13" remote ref flake check input \
+  "${state}" "${lock}" 1 2 3 4 5 6
 worded "a pace that is no number" "soon is no whole number" remote ref flake check input \
-  "${state}" soon 2 3 4 5 6 7
+  "${state}" "${lock}" soon 2 3 4 5 6 7
 worded "a floor with a leading zero" "030 is no whole number" remote ref flake check input \
-  "${state}" 1 030 3 4 5 6 7
+  "${state}" "${lock}" 1 030 3 4 5 6 7
 worded "a check JSON would escape" 'che"ck names no check or input' remote ref flake 'che"ck' \
-  input "${state}" 1 2 3 4 5 6 7
+  input "${state}" "${lock}" 1 2 3 4 5 6 7
 worded "an input JSON would escape" 'in put names no check or input' remote ref flake check \
-  'in put' "${state}" 1 2 3 4 5 6 7
+  'in put' "${state}" "${lock}" 1 2 3 4 5 6 7
 
 [ "${failures}" -eq 0 ] || exit 1

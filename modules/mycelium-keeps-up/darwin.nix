@@ -161,7 +161,13 @@ in
       cfg.flake
       cfg.check
       cfg.input
-      "${home}/.local/state/mycelium-keeps-up"
+      # What it keeps lies under mycelium's own state, which a Mac's
+      # fence hides from a fenced command whole (the harness's
+      # fence-seatbelt.ts), so none can say a green passed that didn't
+      # or lay a file git would run there. The lock lies apart, where
+      # any builder writes it.
+      "${home}/.local/state/mycelium/keeps-up"
+      "${home}/.local/state/mycelium-keeps-up/building"
       (toString cfg.pace)
       (toString cfg.freeMiB)
       (toString cfg.memoryLevel)

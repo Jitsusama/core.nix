@@ -58,7 +58,9 @@ wait, kept in the record.
 
 ## What It Keeps
 
-Under `~/.local/state/mycelium-keeps-up`:
+Under `~/.local/state/mycelium/keeps-up`, within mycelium's own state,
+which a Mac's fence hides whole from a fenced command, so none can say a
+green passed that didn't or lay a file there that git would run:
 
 - `record.jsonl`, one line of JSON for each `start` and `end` of a build
   (the commit, when, how it ended, the minutes, the disk and memory it
@@ -66,17 +68,19 @@ Under `~/.local/state/mycelium-keeps-up`:
   once for a commit and reason, and each `red` kept;
 - `logs/<commit>.log` and `logs/<commit>.ask.log`, the build's words and
   update-to-main's;
-- `building`, the lock, `PID keeps-up COMMIT` while a build runs. Any
-  other builder on the Mac takes the same file the same way for a build
-  of its own, made only where none stands and taken from a holder whose
-  process is gone, so one cargo runs at a time;
 - `asked`, `passed`, `red` and `waits`, a line each, which the next look
   reads;
 - `main.git`, the commits of the remote's main, about 50 MB.
 
-A look that finds a link among them keeps and builds nothing, since
-other builders write the lock there and a link in a kept file's place
-would have the look write over whatever it names.
+A look that finds a link among them keeps and builds nothing, since a
+link in a kept file's place would have the look write over whatever it
+names.
+
+Apart from them, where any builder may write, is the lock,
+`~/.local/state/mycelium-keeps-up/building`: `PID keeps-up COMMIT` while
+a build runs. Any other builder on the Mac takes the same file the same
+way for a build of its own, made only where none stands and taken from a
+holder whose process is gone, so one cargo runs at a time.
 
 What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`.
 

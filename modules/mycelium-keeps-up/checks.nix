@@ -61,7 +61,8 @@ in
   # system's that runs the script this folder tests and names no store
   # path to launchd, so a switch never reloads the agent under its build
   # or its ask, given the remote, the ref, the flake, this Mac's own check of
-  # mycelium, the input, a state folder of the account's, the six hours'
+  # mycelium, the input, a state folder of the account's that a Mac's
+  # fence hides, a lock apart from it, the six hours'
   # pace, the floors of disk and memory, four jobs of four cores, two
   # minutes of nobody at the keys and a wait for them a minute short of
   # the next look, in the order the script reads them; what it tells
@@ -70,7 +71,7 @@ in
   # a person waits on.
   a-mac-keeps-its-mycelium-at-the-green =
     holds "a-mac-keeps-its-mycelium-at-the-green"
-      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, isn't given the remote, ref, flake, its own check, the input, its account's state folder, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds another df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
+      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, isn't given the remote, ref, flake, its own check, the input, its account's state folder under mycelium's own, the lock apart from it, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds another df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
       (
         agent.Label == "org.jitsusama.mycelium-keeps-up"
         && agent.RunAtLoad
@@ -87,7 +88,8 @@ in
             "github:example/core"
             "checks.aarch64-darwin.mycelium"
             "node-core"
-            "/Users/someone/.local/state/mycelium-keeps-up"
+            "/Users/someone/.local/state/mycelium/keeps-up"
+            "/Users/someone/.local/state/mycelium-keeps-up/building"
             "21600"
             "30720"
             "25"
@@ -97,7 +99,7 @@ in
             "840"
           ]
         &&
-          lib.drop 14 told.ProgramArguments == [
+          lib.drop 15 told.ProgramArguments == [
             "/run/current-system/sw/bin/tell"
             "builders"
           ]
