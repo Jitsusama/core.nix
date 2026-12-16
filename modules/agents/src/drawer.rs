@@ -940,6 +940,10 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         (known.needs)(quest)
     };
     let collection = known.spend.filter(|_| !known.sharing);
+    // Its runs are said by its id alone, its own amount by its quest
+    // where the watch's book by quest names that (`cell_spend.rs`).
+    let runs_short = cell_spend::began_today(session, known.today);
+    let short = cell_spend::short_today(known.spend, session, known.today);
     let family = collection
         .and_then(|collection| collection.get("families"))
         .and_then(|families| families.get(quest))
@@ -950,8 +954,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // a day nothing read it says no fact, where the page a step in
         // says so.
         || {
-            let own = cell_spend::amount(known.spend, known.sharing, id);
-            own.map_or_else(String::new, |(said, _)| said.to_owned())
+            let who = cell_spend::Who::of(session);
+            let own = cell_spend::amount(known.spend, known.sharing, who, short);
+            own.map_or_else(String::new, |(said, _)| said.into_owned())
         },
         |family| {
             words
@@ -965,7 +970,7 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     let spent = if spent.is_empty() {
         spent
     } else {
-        joined(&[&spent, &helpers(collection, id)], DOT)
+        joined(&[&spent, &helpers(collection, id, runs_short)], DOT)
     };
     let budget = if known.sharing {
         String::new()
@@ -1041,8 +1046,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 
 /// What of session `id`'s spend today went on its councils and fleets,
 /// each named by what it went on as spend-watch says it ("councils
-/// $4.00"), dotted.
-pub(crate) fn helpers(collection: Option<&Value>, id: &str) -> String {
+/// $4.00"), dotted, each a floor where `short`: the id began today
+/// after an earlier one held its address (`cell_spend.rs`).
+pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool) -> String {
     let said: Vec<String> = collection
         .and_then(|collection| collection.get("helpers"))
         .and_then(|helpers| helpers.get(id))
@@ -1052,7 +1058,8 @@ pub(crate) fn helpers(collection: Option<&Value>, id: &str) -> String {
         .filter_map(|helper| {
             let on = helper.get("on")?.as_str()?;
             let spent = helper.get("spent")?.as_str()?;
-            Some(format!("{on} {spent}"))
+            let floor = if short { "+" } else { "" };
+            Some(format!("{on} {spent}{floor}"))
         })
         .collect();
     said.join(DOT)
