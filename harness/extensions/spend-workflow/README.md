@@ -180,6 +180,12 @@ log here is 1.2 GB, past the ceiling on a JavaScript string, so anything
 reading a file in one piece cannot open it at all. The sizes are saved
 after every log, so a pass cut short keeps what it read.
 
+A pass reads every log in pi's store: each one in a folder named for
+the folder its session worked in, and each plain file lying directly in
+the store, where a host given the store as its session folder keeps
+them. The week's audit lists its logs the same way. A log at the store's
+top behind a link is passed by.
+
 ### Keeping It Current
 
 The `spend` tool indexes before it answers, but readers outside pi (the

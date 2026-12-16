@@ -10,10 +10,10 @@
  * each piece visible by name.
  */
 
-import { createReadStream, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { createReadStream, statSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { repoOf } from "../../lib/ledger/index.ts";
+import { storeLogs } from "./store-logs.ts";
 
 /** One session's always-on context, piece by piece, in characters. */
 export interface StandingPrompt {
@@ -202,34 +202,16 @@ export async function standingOf(
 	}
 }
 
-/** Every session log under `dir` written to since `since`. */
+/** Every session log in pi's store `dir` written to since `since`. */
 export function logsSince(dir: string, since: number): string[] {
-	const found: string[] = [];
-	let folders: string[];
-	try {
-		folders = readdirSync(dir);
-	} catch {
-		return found;
-	}
-	for (const folder of folders) {
-		const inside = join(dir, folder);
-		let names: string[];
+	return storeLogs(dir).flatMap(({ path }) => {
 		try {
-			names = readdirSync(inside);
+			return statSync(path).mtimeMs >= since ? [path] : [];
 		} catch {
-			continue;
+			// A log removed while listing was never there.
+			return [];
 		}
-		for (const name of names) {
-			if (!name.endsWith(".jsonl")) continue;
-			const path = join(inside, name);
-			try {
-				if (statSync(path).mtimeMs >= since) found.push(path);
-			} catch {
-				// A log removed while listing was never there.
-			}
-		}
-	}
-	return found;
+	});
 }
 
 /** The middle value, or 0 for none. */
