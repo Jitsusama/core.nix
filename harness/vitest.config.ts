@@ -90,6 +90,8 @@ const PROCESS_TESTS = [
 	"tests/extensions/subagent-workflow/fleet-orphan-is-stopped.test.ts",
 	"tests/extensions/subagent-workflow/fleet-transcripts-are-kept.test.ts",
 	"tests/lib/internal/reload/load-check.test.ts",
+	"tests/lib/internal/cache/restart-probe.test.ts",
+	"tests/scripts/lay-cost.test.ts",
 	"tests/setup/scripts-as-text-changed.test.ts",
 	"tests/setup/lanes-start-together.test.ts",
 	"tests/setup/asked-twice.test.ts",

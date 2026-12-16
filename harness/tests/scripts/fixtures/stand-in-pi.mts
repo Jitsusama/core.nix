@@ -2,10 +2,13 @@
 //
 // It takes a prompt on stdin, sends the provider its models file names
 // one request, says it settled, and ends as stdin closes. The request
-// is what `request.json` in the tree it was told to load holds, with
-// the prompts the session was given so far, kept in its session folder
-// as pi keeps a session, and what it was started with, so a case reads
-// back what the probe set around a pi.
+// is what `request.json` in the tree it was told to load holds, led by
+// the prompts the session was given so far as its messages, kept in
+// its session folder as pi keeps a session, unless the tree names
+// messages of its own. What it was started with goes in the request's
+// `metadata`, so a case reads back what the probe set around a pi. A
+// tree whose request says `asides` sends that many requests more
+// before its own, as an extension's side call would.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,25 +40,38 @@ process.stdin.on("data", async (chunk: Buffer) => {
 	if (end < 0) return;
 	const asked = JSON.parse(input.slice(0, end));
 	input = "";
-	const answer = await fetch(
-		`${models.providers.anthropic.baseUrl}/v1/messages`,
-		{
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				...JSON.parse(readFileSync(join(root, "request.json"), "utf8")),
-				said: saidWith(asked.message),
-				continued,
-				loads: root,
-				retention: env.PI_CACHE_RETENTION ?? null,
-				session: env.PI_SESSION_ID ?? null,
-				offline: env.PI_OFFLINE,
-				state: env.XDG_STATE_HOME,
-				agent: env.PI_CODING_AGENT_DIR,
-			}),
-		},
+	const { asides = 0, ...request } = JSON.parse(
+		readFileSync(join(root, "request.json"), "utf8"),
 	);
-	await answer.text();
+	const said = saidWith(asked.message);
+	for (let nth = 1; nth <= asides + 1; nth++) {
+		const answer = await fetch(
+			`${models.providers.anthropic.baseUrl}/v1/messages`,
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					messages: said.map((content) => ({ role: "user", content })),
+					...request,
+					metadata: {
+						nth,
+						continued,
+						loads: root,
+						args,
+						cwd: process.cwd(),
+						retention: env.PI_CACHE_RETENTION ?? null,
+						session: env.PI_SESSION_ID ?? null,
+						fleet: env.SUBAGENT_RUN_ID ?? null,
+						offline: env.PI_OFFLINE,
+						state: env.XDG_STATE_HOME,
+						config: env.XDG_CONFIG_HOME,
+						agent: env.PI_CODING_AGENT_DIR,
+					},
+				}),
+			},
+		);
+		await answer.text();
+	}
 	process.stdout.write(`${JSON.stringify({ type: "agent_settled" })}\n`);
 });
 process.stdin.on("end", () => process.exit(0));

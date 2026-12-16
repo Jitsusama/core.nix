@@ -186,7 +186,55 @@ describe("what a lay costs a running session", () => {
 		);
 	});
 
-	it("reads a request that is no record as leading with nothing", () => {
-		expect(layCost(undefined, "nothing").reasons).toEqual([]);
+	it("is its cache where its next request marks nothing to be cached", () => {
+		const unmarked = JSON.parse(
+			JSON.stringify(request(NAMES, next), (key, held) =>
+				key === "cache_control" ? undefined : held,
+			),
+		);
+
+		expect(layCost(request(NAMES, first), unmarked).reasons).toEqual([
+			"it marks nothing to be cached where it marked for 1h, and the provider reads a cache only where a request marks one",
+		]);
 	});
+
+	it("is its cache where it sends a part this doesn't know otherwise", () => {
+		const cost = layCost(request(NAMES, first), {
+			...request(NAMES, next),
+			tool_choice: { type: "any" },
+		});
+
+		expect(cost.reasons).toEqual([
+			"it sends tool_choice otherwise, and nothing here says a cache outlives that",
+		]);
+	});
+
+	it("is nothing where only what no cache is kept under differs", () => {
+		const cost = layCost(
+			{ ...request(NAMES, first), max_tokens: 8000, metadata: { user: "a" } },
+			{ ...request(NAMES, next), max_tokens: 16000, stream: true },
+		);
+
+		expect(cost.reasons).toEqual([]);
+	});
+
+	it.each([
+		["before", undefined, request(NAMES, next)],
+		["before", { tools: [] }, request(NAMES, next)],
+		["before", { messages: [] }, request(NAMES, next)],
+		["after", request(NAMES, first), "nothing"],
+		["after", request(NAMES, first), { messages: "none" }],
+	])(
+		"is not said where what it sent %s the restart is no request",
+		(when, before, after) => {
+			const cost = layCost(before, after);
+
+			expect(cost.unread).toBe(
+				`what it sent ${when} the restart reads as no request a session sends`,
+			);
+			expect(sayLayCost(cost)).toBe(
+				`Nothing says whether laying this keeps a running session's cache: what it sent ${when} the restart reads as no request a session sends.`,
+			);
+		},
+	);
 });

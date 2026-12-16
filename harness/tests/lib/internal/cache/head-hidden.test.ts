@@ -119,4 +119,31 @@ describe("the declarations a session's head leaves out", () => {
 
 		expect(hidden()).toEqual(["errand"]);
 	});
+
+	it("are no earlier session's for one that kept none", async () => {
+		const pi = fakePi();
+		const hidden = hiddenAtHead(pi, "hypha", ["quest"]);
+
+		await start(pi, [pinned("hypha", [])]);
+		await start(pi, []);
+
+		expect(hidden(), "the code's own, not the session's before it").toEqual([
+			"quest",
+		]);
+		expect(pi.recorded.entries).toEqual([
+			{ customType: HIDDEN_ENTRY, data: { owner: "hypha", names: ["quest"] } },
+		]);
+	});
+
+	it("are the code's own where the log takes no entry, and the start goes on", async () => {
+		const pi = fakePi();
+		pi.appendEntry = () => {
+			throw new Error("the log takes no entry");
+		};
+		const hidden = hiddenAtHead(pi, "hypha", ["quest"]);
+
+		await start(pi, []);
+
+		expect(hidden()).toEqual(["quest"]);
+	});
 });

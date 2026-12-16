@@ -41,15 +41,19 @@ async function laid(request: object): Promise<string> {
 	return repo;
 }
 
-/** The check's words and how it ended, run on `root` against `ref`. */
+/**
+ * The check's words and how it ended, run on `root` against `ref` with
+ * the stand-in pi, or with the checkout's own where `pi` says none.
+ */
 async function check(
 	root: string,
 	ref = "HEAD",
+	pi: readonly string[] = ["--pi", STAND_IN],
 ): Promise<{ said: string; code: number }> {
 	try {
 		const { stdout } = await run(
 			process.execPath,
-			[SCRIPT, "--pi", STAND_IN, "--from", ref, root],
+			[SCRIPT, ...pi, "--from", ref, root],
 			{ cwd: root },
 		);
 		return { said: stdout, code: 0 };
@@ -118,6 +122,49 @@ describe("the check of what a lay costs", { timeout: REAL_GIT_MS }, () => {
 		expect((await check(root)).said).toContain(
 			`A session begun on HEAD (${head}) and restarted on ${root} as it stands`,
 		);
+	});
+
+	it("says each time what it never weighs", async () => {
+		const root = await laid({ tools: [] });
+
+		const { said } = await check(root);
+
+		expect(said).toContain(
+			"Not weighed: the tools a session loads after its first turn",
+		);
+		expect(said).not.toContain("pnpm-lock.yaml");
+	});
+
+	it("says a lockfile that differs brings a pi it did not weigh", async () => {
+		const root = await laid({ tools: [] });
+		writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+		await git(root, "add", "pnpm-lock.yaml");
+		await git(root, "commit", "-m", "a lockfile");
+		writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.1'\n");
+
+		expect((await check(root)).said).toContain(
+			"pnpm-lock.yaml differs from HEAD's",
+		);
+	});
+
+	it("decides nothing of what is no request, and says so", async () => {
+		const root = await laid({ messages: [] });
+
+		expect(await check(root)).toEqual({
+			said: expect.stringContaining(
+				"Nothing was weighed: what it sent before the restart reads as no request a session sends",
+			),
+			code: 2,
+		});
+	});
+
+	it("decides nothing where the checkout has no pi installed", async () => {
+		const root = await laid({ tools: [] });
+
+		expect(await check(root, "HEAD", [])).toEqual({
+			said: expect.stringContaining("Nothing was weighed: "),
+			code: 2,
+		});
 	});
 
 	it("decides nothing of a ref it can't read, and says so", async () => {

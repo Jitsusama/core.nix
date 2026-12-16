@@ -29,6 +29,8 @@ export interface LayCost {
 	readonly reasons: readonly string[];
 	/** What its next request leads with as its last did, for a lay that costs nothing. */
 	readonly kept: string;
+	/** Why neither can be said, where one of the two is no request a session sends. */
+	readonly unread?: string;
 }
 
 /** The life a marker asks for where it names none. */
