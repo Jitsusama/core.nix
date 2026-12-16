@@ -129,7 +129,8 @@ feed speaks.
   hour named one. A run with no recorded starter is on none. A run's
   agent billed in an hour it has no turn in is on the quest its own
   log named in its last hour spent, else its run's. Spend on no
-  quest, or an empty id, is no quest's, so the quests' sum can be under the sessions'; it can be over too, by a run no
+  quest, or an empty id, is no quest's, so the quests' sum can be
+  under the sessions', or over, by a run no
   session is recorded as starting whose agent's log names a quest.
   `questsOverNames` says `month`: each quest that spent a cent this
   month in a log this watch reads is named. It vouches for less than
@@ -272,7 +273,8 @@ feed speaks.
   else the one the nearest budget entry among its ancestors names, which
   the harness writes as a session's budget changes; else the default. A
   run's agent whose log names none draws on what its session did at that
-  hour, the default where none started its run. A name nobody declared counts as itself, shown as undeclared, so
+  hour, the default where none started its run. A name nobody declared
+  counts as itself, shown as undeclared, so
   the budgets always sum to the whole. A feed's bill and caps are its
   budget's unless a record names another; a budget no feed bills is
   estimated from the logs; a plan's turns cost nothing but its price,
