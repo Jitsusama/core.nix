@@ -15,7 +15,8 @@ import "MarginCatRounds.js" as Rounds
 import "MarginCatTrots.js" as Trots
 
 QtObject {
-    // Cases.js runs them and keeps each that fails or throws, so qml ends failed on one.
+    // His pace, where he's counted from, his run and his jump, in turn: Cases.js
+    // keeps each that fails or throws, so qml ends failed on one.
     Component.onCompleted: {
         const failures = Cases.failed(expect => {
             hurries(expect);
