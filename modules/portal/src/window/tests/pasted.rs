@@ -117,6 +117,12 @@ fn ctrl_v_through_ssh_is_the_window_s_over_any_cell_and_says_why_nothing_was_pas
     }
     notes(&opened, &["nothing pasted", OVER_SSH[0], OVER_SSH[1]]);
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    // Held on or let go, it says nothing again.
+    opened.window.modes.note = None;
+    ctrl_v(&mut opened, KeyEventKind::Repeat);
+    ctrl_v(&mut opened, KeyEventKind::Release);
+    let note = opened.window.modes.note.take();
+    assert_eq!(note, None, "a key held on or let go said it again");
     opened.type_in("x");
     let (rows, _) = opened.until("170");
     let heard = rows.iter().any(|row| row.trim() == "170");
