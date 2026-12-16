@@ -2979,12 +2979,12 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   him in: where an invitation he hasn't answered starts first, no letter
   names it or joins its call.
 - **What it says, each in its place.** The path names what triggered it,
-  and the mode word's room where it is in the pile and the key that opens
-  the one after, "1 of 4 · Super+N next". Its first row is what it is, its
-  line, and after it the one thing that says how it stands: what it holds
-  up and since when; for a meeting begun, when it began and who is in it;
-  for the machine's own, what he's to do, with what happens otherwise in
-  its drawer. No part names the thing again or says nobody: a part it
+  and the mode word's room where it is among those waiting and the key
+  that opens the one after, "1 of 4 · Super+N next". Its first row is
+  what it is, its line, and after it the one thing that says how it
+  stands: what it holds up and since when; for a meeting begun, when it
+  began and who is in it; for the machine's own, what he's to do, with
+  what happens otherwise in its drawer. No part names the thing again or says nobody: a part it
   doesn't have isn't said.
   Its drawer says what led to it, or plainly that its session left that
   out (Joel, 2026-12-11: "the iteeem tells me nothing about what they are
@@ -3009,11 +3009,11 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   opens the one after and leaves that one lying, so going through them
   is the key that opened them; past the last it opens For You, the foot
   saying that was the last, and there it closes. ]b and [b step to the
-  letter beside, and at either end the foot says so. The pile holds its
-  order while the launcher is open: a newcomer joins at the end, where
+  letter beside, and at either end the foot says so. Super+N's pile holds
+  its order while the launcher is open: a newcomer joins at the end, where
   the last letter's Super+N and ]b find it, and a letter that left is
   counted no more, so the one after an answered "1 of 3" is "1 of 2".
-  Shut, the pile is let go, and the next opening counts from its first.
+  Shut, it is let go, and the next opening counts from its first.
 
 On the desktop, windows sit in a grid: columns side by side, each holding
 windows stacked above and below. Super with the arrows moves focus through
