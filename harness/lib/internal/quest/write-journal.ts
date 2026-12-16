@@ -139,9 +139,12 @@ export function journalIn(folder: string): string {
  * read by the next whole signing, as every write was before it. A
  * journal it can't append to is moved aside, so readers start afresh
  * rather than trust a file that has stopped hearing writes, and the
- * line goes into a fresh one.
+ * line goes into a fresh one. A folder whose path holds a line's end
+ * is not noted, since a reader would take what follows it for other
+ * folders' lines, and a tool's call can name such a path.
  */
 export function noteQuestWrite(file: string, questDir: string): void {
+	if (questDir.includes("\n")) return;
 	const line = Buffer.from(`${questDir}\n`, "utf8");
 	if (appended(file, line) === "moved aside") appended(file, line);
 }

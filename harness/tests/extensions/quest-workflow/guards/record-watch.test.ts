@@ -249,7 +249,7 @@ describe("noteToolWrites", () => {
 			join(questsRoot, QUEST),
 		]);
 		expect([...(questsWrittenSince(since) ?? [])].sort()).toEqual(
-			[OTHER, QUEST].sort(),
+			[join(questsRoot, OTHER), join(questsRoot, QUEST)].sort(),
 		);
 	});
 

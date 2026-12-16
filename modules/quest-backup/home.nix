@@ -176,16 +176,29 @@ let
   keepsMinutes = config.systemd.user.services ? rhythm;
 
   # The command, told its settings, for the account to back up by hand and
-  # to restore. The settings follow the line wherever one of the two words
-  # stands, since the kit takes --json, --format and --color before a
-  # command as after it. Any other line reaches the program as it's given,
-  # which says what to try.
+  # to restore. They are named in the environment, where the program reads
+  # them for a line that names none (src/cli/mod.rs), and never on the
+  # line: a shell can't tell how the kit reads its words, a command cut
+  # short among them, and a --config put after them took the place of one
+  # typed by hand and of a value left off the line's end.
   configured = pkgs.writeShellScriptBin "quest-backup" ''
-    case " $* " in
-      *" back-up "* | *" restore "*) exec ${lib.getExe package} "$@" --config ${settings} ;;
-      *) exec ${lib.getExe package} "$@" ;;
-    esac
+    QUEST_BACKUP_CONFIG=${settings} exec ${lib.getExe package} "$@"
   '';
+
+  # Whether a remote's address carries a credential: a password after a
+  # user's name, or any name before the host of an http address, where a
+  # token is given as the user as often as a user is.
+  carriesCredential =
+    remote:
+    builtins.match "[A-Za-z][A-Za-z0-9+.-]*://[^/@]*:[^/@]*@.*" remote != null
+    || builtins.match "[Hh][Tt][Tt][Pp][Ss]?://[^/@]*@.*" remote != null;
+  address = lib.mkOptionType {
+    name = "address";
+    description = "a git remote's address that carries no credential";
+    descriptionClass = "noun";
+    check = remote: lib.isString remote && remote != "" && !carriesCredential remote;
+    merge = lib.mergeEqualOption;
+  };
 
   # A machine that has just woken runs the hour it slept through before its
   # network is back, and a busy uplink drops a push for minutes at a time,
@@ -231,12 +244,14 @@ in
         The address of the git repository every machine pushes its chain
         to, each on a branch of its own. Null runs nothing. It carries no
         credential, since it is written to the store and handed to git on
-        its command line: the hourly run never asks, so the account's git
-        signs in, by a credential helper or a key. Whoever else can push
+        its command line: no password after a user's name, and no name at
+        all before an http address's host, where a token goes as often as
+        a user. The hourly run never asks, so the account's git signs in,
+        by a credential helper or a key. Whoever else can push
         there can't open or forge a bundle, but can hold a machine's
         branch, which that machine's run then stops at and says.
       '';
-      type = lib.types.nullOr (lib.types.strMatching ".+");
+      type = lib.types.nullOr address;
       default = null;
       example = "https://git.example/someone/quests.git";
     };
@@ -264,9 +279,10 @@ in
         The machine, as its branch is named. Null asks the machine its
         host name at each run. A Mac's can change with the network, and a
         run under a new name sends the whole chain again to a branch of
-        that name, so a Mac has to name itself.
+        that name, so a Mac has to name itself. Letters, digits, `-`, `_`
+        and single dots between them, which git takes in a branch's name.
       '';
-      type = lib.types.nullOr lib.types.str;
+      type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9]([A-Za-z0-9_-]|\\.[A-Za-z0-9_-])*");
       default = null;
     };
     repository = lib.mkOption {
@@ -305,10 +321,6 @@ in
       {
         assertion = isLinux || cfg.machine != null;
         message = "jitsusama.quest-backup names no machine on a Mac, whose host name can change with the network: a run under a new name would send the whole chain again to another branch.";
-      }
-      {
-        assertion = builtins.match "[a-z+]+://[^/@]*:[^/@]*@.*" cfg.remote == null;
-        message = "jitsusama.quest-backup's remote carries a credential, which the store and git's command line would show to every account: name the address alone and let the account's git sign in.";
       }
     ];
     # Without both signs only a call says Joel is there, so a checkpoint
