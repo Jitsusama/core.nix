@@ -1078,7 +1078,7 @@ async fn run_paced<S: Store>(
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let came = Arc::new(AtomicU64::new(0));
     let (mut frames, reader) = read_frames(
-        reading,
+        writing.hears(reading),
         (Arc::clone(&arrived), Arc::clone(&came)),
         Arc::clone(&skipped_shares),
     );
@@ -1565,7 +1565,7 @@ async fn run_paced<S: Store>(
     // keeping again what it took up of what waited, which it hasn't
     // judged and the store no longer keeps.
     if let Err(error) = opened {
-        end.keep_tally(&writing.tally);
+        end.keep_tally(&writing.tallied());
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -1668,7 +1668,7 @@ async fn run_paced<S: Store>(
     // both machines, and this end may hear that before it looks.
     drop(superseded);
     let result = takeover::left_for_a_newer(result, &store, &other_machine, asked_before);
-    end.keep_tally(&writing.tally);
+    end.keep_tally(&writing.tallied());
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
@@ -6189,7 +6189,7 @@ impl<S: Store> End<S> {
             }
         }
         self.hand_over(writing).await?;
-        self.keep_tally(&writing.tally);
+        self.keep_tally(&writing.tallied());
         Ok(())
     }
 
