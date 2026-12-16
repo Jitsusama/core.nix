@@ -757,6 +757,9 @@ and keeps sessions its own way:
 - `PI_COMPACTION_SUMMARY=pi` is shorthand for a chain of `pi` alone,
   which also means nothing is written ahead.
 - `PI_CACHE_RETENTION=long` is what compacting while idle runs under.
+  Where the environment doesn't name it at all, the workflow sets it
+  to `long` as it loads (`lib/internal/cache/retention.ts`); any
+  value the environment gives it, an empty one included, is left.
 - `PI_COMPACTION_KEEP_REQUEST=off` keeps no request on disk across a
   restart.
 - `PI_COMPACTION_SUMMARY_CEILING=off` holds no summary to a ceiling,

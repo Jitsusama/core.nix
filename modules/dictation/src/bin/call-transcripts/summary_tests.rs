@@ -27,6 +27,12 @@ struct Model {
 
 impl Model {
     fn ask(&mut self, prompt: &str) -> String {
+        // No line of these calls says what comes of one, so the
+        // question that asks isn't among those counted; `Deciding`
+        // answers it for the cases of its own.
+        if prompt.contains(COMES_ASKED) {
+            return "NONE".to_owned();
+        }
         self.asked.push(prompt.to_owned());
         if prompt.starts_with("These are numbered lines") {
             self.picks.to_owned()
@@ -46,8 +52,18 @@ fn summed(model: &mut Model) -> String {
     summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, CALL).unwrap()
 }
 
+/// Words only the question of which lines say what comes of a call holds.
+const COMES_ASKED: &str = "is something decided";
+
+/// Words only the question that copies such a line holds.
+const COMES_COPIED: &str = "says what is decided";
+
+fn told(text: &str, answer: &str) -> Option<Quote> {
+    quoted(text, answer, MOST_QUOTE_WORDS_TAKEN)
+}
+
 fn words(text: &str, answer: &str) -> Option<String> {
-    quoted(text, answer).map(|quote| quote.words)
+    quoted(text, answer, MOST_QUOTE_WORDS_TAKEN).map(|quote| quote.words)
 }
 
 #[test]
@@ -478,12 +494,12 @@ fn what_someone_else_said_is_known_from_the_words_before_it() {
         } else {
             "it was nitpicking at this point"
         };
-        assert!(quoted(text, answer).unwrap().reported, "{text}");
+        assert!(told(text, answer).unwrap().reported, "{text}");
     }
     let within = "but your processing speed is average. She's like your 50th percentile";
     let answer = "your processing speed is average. She's like your 50th percentile";
     assert!(
-        quoted(within, answer).unwrap().reported,
+        told(within, answer).unwrap().reported,
         "told words within the copy weren't marked as told"
     );
     let own = [
@@ -493,7 +509,7 @@ fn what_someone_else_said_is_known_from_the_words_before_it() {
         "I do not see this as a correction at all",
     ];
     for text in own {
-        let quote = quoted(text, "I do not see this as a correction").unwrap();
+        let quote = told(text, "I do not see this as a correction").unwrap();
         assert!(!quote.reported, "{text}");
         assert_eq!(quote.words, "I do not see this as a correction");
     }
@@ -589,3 +605,8 @@ fn a_title_with_line_breaks_heads_the_summary_on_one_line_and_plants_nothing() {
 fn a_pick_reads_each_number_it_names() {
     assert_eq!(numbers("L3, L12,L40 and L"), [3, 12, 40]);
 }
+
+/// What a summary says first, of what was decided and who is to do
+/// what, summed up from the call above.
+#[path = "summary_comes_tests.rs"]
+mod comes;

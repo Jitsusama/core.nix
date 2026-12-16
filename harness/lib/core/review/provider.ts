@@ -311,8 +311,13 @@ export interface MergeRequest {
  * is what acceptance meant.
  */
 export type MergeOutcome =
-	/** In the base branch now. The commit when the backend named one. */
-	| { kind: "merged"; commit?: string }
+	/**
+	 * In the base branch now. The commit when the backend named one, and
+	 * how it was put there (a commit of two parents, one commit of the
+	 * whole change, or the change's commits again) when the backend can
+	 * tell: what undoes it differs by which.
+	 */
+	| { kind: "merged"; commit?: string; how?: "merge" | "squash" | "rebase" }
 	/** Accepted by a queue. It lands later, or it fails CI and does not. */
 	| { kind: "enqueued"; detail?: string };
 

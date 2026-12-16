@@ -123,8 +123,11 @@
   and the foot saying it is kept, the daemon's refusal as it said it, or that nothing
   answered, a walk's answer refused in words and asked of nothing, its Put It Off naming
   the ask its record says, none made for one whose session still stands among those
-  wanting him, one that offers no answers holding Put It Off alone, and its row and count
-  gone once it is kept no longer;
+  wanting him, one that offers no answers holding Put It Off alone, one whose answer went
+  with the daemon that held it saying when he gave it and to answer again, at its side
+  and in its drawer beside its session's state, its answers offered still, a mark that is
+  no time saying nothing of an answer, and its row and count gone once it is kept no
+  longer;
   what a session asks beside its first is a row of its own under its
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,

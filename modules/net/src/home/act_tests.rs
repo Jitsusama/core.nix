@@ -8,6 +8,8 @@
 
 use super::*;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use daemon_serve::serve::Shared;
 
 use crate::home::rows::rows;
@@ -344,18 +346,28 @@ fn a_rows_power_asks_the_tv_whatever_the_record_says() {
 
 #[test]
 fn what_the_step_came_to_decides_what_is_served() {
-    // From a TV the record says nothing of and that answered nothing, as
-    // one in standby that doesn't answer in it is read.
-    for (to, sent, heard, now) in [
-        ("on", true, true, (Some("on"), true)),
+    // From a TV the round read as on and answering, and from one it read
+    // as saying nothing and answering nothing, as one in standby that
+    // doesn't answer in it is read.
+    for (round, to, sent, heard, now) in [
+        ((None, false), "on", true, true, (Some("on"), true)),
         // A wake nobody heard leaves the TV as the round read it.
-        ("on", true, false, (None, false)),
+        ((None, false), "on", true, false, (None, false)),
+        ((Some("on"), true), "on", true, false, (Some("on"), true)),
         // Nothing pressed, as the TV's own page said it's in standby.
-        ("standby", false, true, (Some("standby"), true)),
-        // Nothing pressed or heard: it may be out of reach, not standing.
-        ("standby", false, false, (None, false)),
+        (
+            (Some("on"), true),
+            "standby",
+            false,
+            true,
+            (Some("standby"), true),
+        ),
+        // Nothing pressed or heard: it may be out of reach, not standing,
+        // and it didn't answer, whatever the round read.
+        ((None, false), "standby", false, false, (None, false)),
+        ((Some("on"), true), "standby", false, false, (None, false)),
     ] {
-        let served = serving(Some(&powered_as(None, false)));
+        let served = serving(Some(&powered_as(round.0, round.1)));
         let (acting, _) = standing_in(Ok((sent, heard)));
         assert_eq!(
             answered(&served, &acting, &set_power(to)),
@@ -365,7 +377,7 @@ fn what_the_step_came_to_decides_what_is_served() {
         assert_eq!(
             served_power(&served),
             (now.0.map(str::to_owned), now.1),
-            "{to} sent {sent} and heard {heard} was served wrong"
+            "{to} sent {sent} and heard {heard} from {round:?} was served wrong"
         );
     }
 }
@@ -405,7 +417,8 @@ fn a_step_that_fails_is_refused_as_it_said_and_serves_nothing() {
 #[test]
 fn the_steps_own_answer_and_failure_reach_the_row_through_the_kit() {
     // The real step, run as the daemon runs it, on a TV eero gives no
-    // address, where a standby sends nothing and reaches nothing.
+    // address, which a standby refuses as every TV act does, sending
+    // nothing and asking nothing.
     let mut house = powered_as(None, false);
     for device in &mut house.devices {
         if device.id == TELEVISION {
@@ -413,10 +426,13 @@ fn the_steps_own_answer_and_failure_reach_the_row_through_the_kit() {
         }
     }
     let served = serving(Some(&house));
-    assert_eq!(
-        answered(&served, &Acting::default(), &set_power("standby")),
-        json!({"done": true}),
-        "the step's answer wasn't read back through the kit"
+    let answer = answered(&served, &Acting::default(), &set_power("standby"));
+    assert!(
+        answer["error"]["code"] == "unavailable"
+            && answer["error"]["message"]
+                == "eero gives Living Room no address now: a TV switched off at the wall leaves \
+                    the network",
+        "the step's refusal wasn't read back through the kit: {answer}"
     );
     assert_eq!(
         served_power(&served),
@@ -553,8 +569,8 @@ fn a_tv_put_in_standby_shows_no_app() {
         name: "YouTube".to_owned(),
     });
     let mut woken = said.clone();
-    set_to(&mut said, "standby", true);
-    set_to(&mut woken, "on", true);
+    set_to(&mut said, "standby", Heard::As);
+    set_to(&mut woken, "on", Heard::As);
     assert_eq!(
         (said.app.is_some(), woken.app.is_some()),
         (false, true),
@@ -623,16 +639,31 @@ fn a_devices_acts_take_turns_and_another_devices_dont_wait() {
 }
 
 #[test]
-fn a_waiting_act_starts_from_the_house_the_act_before_it_left() {
+fn a_waiting_act_sets_the_tvs_power_only_once_the_act_before_it_lets_go() {
+    // The step asks the TV now and turns it either way, so what a second
+    // standby must not do is ask while the first is still under way.
     let served = serving(Some(&golden()));
-    let (acting, sets) = standing_in(Ok((false, true)));
+    let let_go = Arc::new(AtomicBool::new(false));
+    let ran: Arc<Mutex<Vec<bool>>> = Arc::default();
+    let (seen, kept) = (Arc::clone(&let_go), Arc::clone(&ran));
+    let acting = Acting::powering(Box::new(move |_: &Network, _: &Device, _: &str| {
+        kept.lock()
+            .expect("the steps run")
+            .push(seen.load(Ordering::SeqCst));
+        Ok(Set {
+            sent: true,
+            heard: true,
+            line: String::new(),
+        })
+    }));
     let television = acting.of(TELEVISION);
     let turn = television.lock().expect("the TV's turn");
     std::thread::scope(|scope| {
         let waiting = scope.spawn(|| answered(&served, &acting, &set_power("standby")));
-        // Long enough for the act to start and wait its turn.
+        // Long enough for an act that didn't wait its turn to have run its
+        // step; one slower than that only makes the case pass unproven.
         std::thread::sleep(std::time::Duration::from_millis(200));
-        mended(&served, TELEVISION, |said| set_to(said, "standby", true));
+        let_go.store(true, Ordering::SeqCst);
         drop(turn);
         assert_eq!(
             waiting.join().expect("the waiting act ended"),
@@ -641,13 +672,9 @@ fn a_waiting_act_starts_from_the_house_the_act_before_it_left() {
         );
     });
     assert_eq!(
-        *sets.lock().expect("the sets"),
-        [(
-            TELEVISION.to_owned(),
-            "standby".to_owned(),
-            Some("standby".to_owned())
-        )],
-        "the waiting standby didn't start from the house the act before it left"
+        *ran.lock().expect("the steps run"),
+        [true],
+        "the waiting standby's step ran while the act before it held the TV, or not once"
     );
 }
 
@@ -679,7 +706,7 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
     };
     let power = format!("row:home:{TELEVISION}:power");
     let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
-    mended(&served, TELEVISION, |said| set_to(said, "on", true));
+    mended(&served, TELEVISION, |said| set_to(said, "on", Heard::As));
     let after = rows(&served.house().expect("a round was served"), &words);
     assert_eq!(
         keyed(&after, &power)["side"],
@@ -703,7 +730,9 @@ fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
     let words = Words::launchers();
     for round in [asleep(), golden()] {
         let served = serving(Some(&round));
-        mended(&served, TELEVISION, |said| set_to(said, "on", false));
+        mended(&served, TELEVISION, |said| {
+            set_to(said, "on", Heard::Unheard);
+        });
         assert_eq!(
             rows(&served.house().expect("a round was served"), &words),
             rows(&round, &words),

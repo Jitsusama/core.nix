@@ -388,6 +388,41 @@ describe("a session's posts on a change said as a landing", () => {
 	});
 });
 
+// A session merges what it can undo without asking and tells its
+// person after, so what undoes a merge is kept with its landing.
+describe("what undoes a landing", () => {
+	it("is carried in one line when its merge says it", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{
+				ref: "core.nix#12383",
+				what: "Say a look's kind",
+				undo: "git revert -m 1\n  a7ba8cf6a4d2",
+			},
+			noon,
+		);
+
+		expect(heard).toEqual([
+			expect.objectContaining({ undo: "git revert -m 1 a7ba8cf6a4d2" }),
+		]);
+	});
+
+	it("is left out where none could be told, and is no landing as anything but words", () => {
+		const events = bus();
+		const said = sayLanded(events, { ref: "core.nix#1", what: "x" }, noon);
+
+		expect(said).not.toHaveProperty("undo");
+		expect(isLanding({ ...said, undo: 7 }), "a number for its undo").toBe(
+			false,
+		);
+		expect(isLanding({ ...said, undo: "git revert 1" }), "words").toBe(true);
+	});
+});
+
 // Joel, 15 December, of the page that says only what waits on him
 // rings: "let's build it and iterate as we go along". The page: "A
 // session says which kind each of its things is, and your laptop

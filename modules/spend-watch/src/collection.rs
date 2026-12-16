@@ -210,17 +210,23 @@ pub struct Collection {
     pub sessions_over_names: Option<&'static str>,
     /// What each quest that spent this month, or in the last seven
     /// days, spent over the same four spans, by its whole id: the sum
-    /// of what each session spent while it had that quest loaded,
-    /// whatever the sessions' ids, and none of a quest under it. A
-    /// cell outlives its sessions, so the launcher's Agents reads a
-    /// cell's spend here by its quest, where `sessions_over` gave it
-    /// its newest session's alone. Spend on no quest is no quest's,
-    /// so the quests' sum can be under the sessions'.
+    /// of what each session spent while on that quest, with the runs
+    /// it started then, whatever the sessions' ids or machines, and
+    /// none of a quest under it. A cell outlives its sessions, so a
+    /// reader can take a cell's spend here by its quest, where
+    /// `sessions_over` gives it its newest session's alone; on 16
+    /// December nothing reads it yet. Spend on no quest is no
+    /// quest's, so the quests' sum can be under the sessions', and
+    /// over by a run no session is recorded as starting.
     pub quests_over: BTreeMap<String, report::Spans>,
-    /// How far back `quests_over` names: `month`, read as
-    /// `sessions_over_names` is, of quests whose sessions' logs this
-    /// watch reads. A file without the key says nothing of it: an
-    /// older watch's, or a watch on hold's.
+    /// How far back `quests_over` names: `month`, each quest that
+    /// spent this month in a log this watch reads. It vouches for
+    /// less than `sessions_over_names`: a quest is many sessions, so
+    /// one left out is not thereby one that spent nothing, and a
+    /// named one's figure is whole only where this watch reads each
+    /// session that served it, which the file doesn't say (round
+    /// 000581, F3, F11). A file without the key says nothing of it:
+    /// an older watch's, or a watch on hold's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quests_over_names: Option<&'static str>,
     /// The machines whose logs this watch reads, by the names its

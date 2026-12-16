@@ -45,9 +45,7 @@ pub(super) fn moved(clone: &Path, origin: &str, merge: &str, witness: &str) -> O
 /// tick fetches core's main into the same clone and the two can't then
 /// meet on one lock.
 fn changed_since(clone: &Path, origin: &str, merge: &str, witness: &str) -> io::Result<bool> {
-    // A clone is made beside its place and moved in whole, so one there
-    // is one finished.
-    if !clone.exists() {
+    if !stands(clone) {
         made(clone, origin)?;
     }
     let kept = |name: &str| {
@@ -119,12 +117,24 @@ pub(super) fn forget_the_harnesss(clone: &Path) {
     }
 }
 
+/// Whether a repository stands at `at`: a bare one by its `HEAD`, which
+/// [`made`] moves in last, so a folder holding one is a clone finished,
+/// and one with a work tree by its `.git`. A folder with neither is no
+/// clone: an empty one is what a fence that names the place leaves.
+fn stands(at: &Path) -> bool {
+    at.join("HEAD").exists() || at.join(".git").exists()
+}
+
 /// Where a fetch puts its origin's main in a clone.
 pub(super) const MAIN: &str = "+refs/heads/main:refs/remotes/cadence/main";
 
 /// Clones `origin` bare into `clone`, by way of a folder beside it, so a
 /// clone killed part way leaves nothing that reads as one, and the next
-/// clears it.
+/// clears it. What it made is moved into `clone` a part at a time, over
+/// whatever of that name is there, with `HEAD` last. The folder `clone`
+/// itself is never renamed over or removed: a fence may hold it read-only
+/// for the sessions running, in mounts of their own, and a rename over it
+/// here would take that hold off without a word.
 fn made(clone: &Path, origin: &str) -> io::Result<()> {
     let making = clone.with_extension("making");
     if making.exists() {
@@ -137,7 +147,21 @@ fn made(clone: &Path, origin: &str) -> io::Result<()> {
         "cloning",
         &["clone", "--bare", "--quiet", "--no-tags", origin, &into],
     )?;
-    fs::rename(&making, clone)
+    fs::create_dir_all(clone)?;
+    let mut parts: Vec<_> = fs::read_dir(&making)?
+        .map(|part| part.map(|part| part.file_name()))
+        .collect::<io::Result<_>>()?;
+    parts.sort_by_key(|part| part == "HEAD");
+    for part in &parts {
+        let to = clone.join(part);
+        match fs::symlink_metadata(&to) {
+            Ok(there) if there.is_dir() => fs::remove_dir_all(&to)?,
+            Ok(_) => fs::remove_file(&to)?,
+            Err(_) => {}
+        }
+        fs::rename(making.join(part), &to)?;
+    }
+    fs::remove_dir(&making)
 }
 
 /// Runs git in `dir` with no account or system config, so no setting of
@@ -381,6 +405,57 @@ pub(super) mod tests {
         for (case, (merge, read)) in &cases {
             assert_eq!(moved(dir, url, merge, read), None, "{case}");
         }
+    }
+
+    // A fence that names the clone's place read-only makes it an empty
+    // folder before any clone is: the clone goes into the folder as it
+    // stands. Renamed over, the fence's hold would come off it for every
+    // session running, with no word said.
+    #[test]
+    fn a_clone_is_made_inside_the_folder_that_stands_where_it_goes() {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (dir, url) = &history(root.path());
+        let rebase = || drop(git(dir, &["rebase", "-q", "main"]));
+        let (merge, read) = &merged(dir, "re", ("re", "re"), ("main", "re"), &rebase);
+        let inode = |at: &Path| std::fs::metadata(at).expect("the folder stands").ino();
+        let empty = &root.path().join("empty");
+        std::fs::create_dir(empty).expect("an empty folder");
+        let stood = inode(empty);
+        assert_eq!(
+            moved(empty, url, merge, read),
+            Some(false),
+            "an empty folder where the clone goes was taken for a clone"
+        );
+        assert_eq!(
+            inode(empty),
+            stood,
+            "the clone was moved in over the folder that stood"
+        );
+        assert!(
+            !empty.with_extension("making").exists(),
+            "the folder the clone was made in was left beside it"
+        );
+        // One killed while it was moved in holds some of a clone and no
+        // `HEAD`: made again inside it, over what was left.
+        let part = &root.path().join("part");
+        std::fs::create_dir_all(part.join("objects").join("left")).expect("a part of a clone");
+        std::fs::write(part.join("config"), "left").expect("a part of a clone");
+        let stood = inode(part);
+        assert_eq!(
+            moved(part, url, merge, read),
+            Some(false),
+            "a clone left part moved in was never made whole"
+        );
+        assert_eq!(
+            inode(part),
+            stood,
+            "a clone left part moved in was mended by putting another in its place"
+        );
+        assert!(
+            !part.join("objects").join("left").exists(),
+            "what a clone left part moved in held was kept in the one made"
+        );
     }
 
     #[test]

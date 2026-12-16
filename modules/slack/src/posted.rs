@@ -18,35 +18,65 @@ use serde_json::Value;
 pub const NEAR: f64 = 120.0;
 
 /// How many of a post's first letters and digits are matched against the
-/// notice's, as Slack's notice may cut a long one short.
+/// notice's, as Slack's notice may cut a long one short. A notice with
+/// fewer that doesn't end as a cut one does wasn't cut, so they must be
+/// the whole of a post to be it: a reply "ok" begins a post that opens
+/// "okay", one a line long may open as the post it answers does, and a
+/// notice that names no one sounds where this says it was a post.
 const MATCHED: usize = 40;
 
-/// How few of a notice's letters and digits must be the whole of a post
-/// to be it. So few begin many a post, as a reply "ok" begins one that
-/// opens "okay", and a notice that names no one sounds where this says
-/// it was a post.
+/// The fewest letters and digits a notice that ends as a cut one does
+/// may hold and be matched as a post's opening: one cut short is a line
+/// or more, though signs, an address or emoji may leave it few letters,
+/// and a reply "hmm…" is no opening of a post.
 const FEW: usize = 20;
 
-/// Whether `history`, Slack's `conversations.history` answer for the
-/// channel, holds a top-level post near `at`, in seconds since the epoch,
-/// whose words are the notice's `words`, the text after its sender's name.
-#[must_use]
-pub fn posted(history: &Value, words: &str, at: f64) -> bool {
+/// What Slack ends a notice it cut short with.
+const CUT: char = '…';
+
+/// Each top-level post `history`, Slack's `conversations.history`
+/// answer for the channel, holds near `at`, in seconds since the epoch,
+/// whose words are the notice's `words`, the text after its sender's
+/// name; none, where the notice was a reply in a thread. They may be
+/// several: the words are matched without whom they mention, so two
+/// posts alike but for that are each the notice's, and which it was
+/// can't be told.
+pub fn posts<'a>(history: &'a Value, words: &str, at: f64) -> impl Iterator<Item = &'a Value> {
     let told = letters(&unnamed(&unmarked_notice(words)));
-    let Some(messages) = history
+    let cut = words.trim_end().ends_with(CUT);
+    let messages = history
         .get("messages")
         .and_then(Value::as_array)
-        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true))
-    else {
-        return false;
-    };
-    messages.iter().any(|message| {
+        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true));
+    messages.into_iter().flatten().filter(move |message| {
         let when = field(message, "ts").parse::<f64>();
         let near = when.is_ok_and(|when| (when - at).abs() <= NEAR);
         let reply = field(message, "subtype") == "thread_broadcast";
         let text = letters(&unnamed(&unmarked_post(field(message, "text"))));
-        near && !reply && same(&text, &told)
+        near && !reply && same(&text, &told, cut)
     })
+}
+
+/// Whether a post names Joel in Slack's own markup, which its notice's
+/// words may not show: himself by his id, `me`, as `<@U1>`, or one of
+/// the `groups` he's in by its id, as `<!subteam^S1|@devs>`. The notice
+/// says a group by its handle and him by a name, and Slack hands some
+/// sign-ins no group's handle, so only the post's text tells.
+#[must_use]
+pub fn names(post: &Value, me: &str, groups: &[String]) -> bool {
+    let text = field(post, "text");
+    let marked = |mark: &str| {
+        text.match_indices(mark)
+            .any(|(at, _)| text[at + mark.len()..].starts_with(['>', '|']))
+    };
+    let group = |id: &String| marked(&format!("<!subteam^{id}"));
+    (!me.is_empty() && marked(&format!("<@{me}"))) || groups.iter().any(group)
+}
+
+/// Whether a post mentions any group at all, his or not.
+#[must_use]
+pub fn mentions_a_group(post: &Value) -> bool {
+    field(post, "text").contains("<!subteam^")
 }
 
 /// A message's field as text, or none.
@@ -57,15 +87,17 @@ fn field<'a>(message: &'a Value, name: &str) -> &'a str {
         .unwrap_or_default()
 }
 
-/// Whether a post's letters are the notice's: all of them when there are
-/// fewer than [`FEW`], else its first [`MATCHED`], as the notice may cut
-/// it short. A post with none, as a file's, matches only a notice with
-/// none.
-fn same(post: &str, told: &str) -> bool {
+/// Whether a post's letters are the notice's: all of them when the
+/// notice holds fewer than [`MATCHED`], else its first [`MATCHED`], as
+/// the notice may cut it short. One said `cut`, ending as a cut notice
+/// does, is matched as a post's opening from [`FEW`] on. A post with
+/// none, as a file's, matches only a notice with none.
+fn same(post: &str, told: &str, cut: bool) -> bool {
     if told.is_empty() || post.is_empty() {
         return told.is_empty() && post.is_empty();
     }
-    if told.chars().count() < FEW {
+    let whole = if cut { FEW } else { MATCHED };
+    if told.chars().count() < whole {
         return post == told;
     }
     let first: String = told.chars().take(MATCHED).collect();
@@ -159,6 +191,49 @@ mod tests {
         json!({"ok": true, "messages": messages})
     }
 
+    /// Whether the notice was one of the channel's posts.
+    fn posted(history: &Value, words: &str, at: f64) -> bool {
+        posts(history, words, at).next().is_some()
+    }
+
+    #[test]
+    fn posts_alike_but_for_whom_they_mention_are_each_the_notices() {
+        let both = history(&json!([
+            {"ts": "1794150001.000100", "text": "<!subteam^S2> the build failed"},
+            {"ts": "1794149999.000100", "text": "<!subteam^S1> the build failed"},
+            {"ts": "1794149998.000100", "text": "the build passed"},
+        ]));
+        let alike: Vec<_> = posts(&both, "@devs the build failed", AT).collect();
+        assert_eq!(alike.len(), 2, "{alike:?}");
+        assert!(alike.iter().all(|post| mentions_a_group(post)), "a group");
+        let plain = posts(&both, "the build passed", AT).next().expect("a post");
+        assert!(!mentions_a_group(plain), "no group read as one");
+    }
+
+    #[test]
+    fn a_post_names_him_by_his_id_or_a_group_of_his_in_slacks_markup() {
+        let named = |text: &str| {
+            let groups = ["S1".to_owned(), "S22".to_owned()];
+            names(&json!({"text": text}), "U1", &groups)
+        };
+        assert!(named("<@U1> the deploy is out"), "his id");
+        assert!(named("the deploy is out <@U1|ada>"), "his id with a name");
+        assert!(named("<!subteam^S22|@devs> the deploy is out"), "a group");
+        assert!(named("<!subteam^S1> the deploy is out"), "a group, bare");
+        // Another's id that only begins as his, a group he isn't in,
+        // and his id as plain words name him in nothing.
+        for other in [
+            "<@U12> hi",
+            "<!subteam^S2|@ops> hi",
+            "<!subteam^S222> hi",
+            "U1 S1",
+        ] {
+            assert!(!named(other), "{other:?} read as naming him");
+        }
+        // With nobody known signed in, an empty id matches no mention.
+        assert!(!names(&json!({"text": "<@> <@|x>"}), "", &[]), "nobody");
+    }
+
     #[test]
     fn a_post_with_the_notices_words_near_its_time_is_a_post() {
         let said = history(&json!([{"ts": "1794149998.000100", "text": "lunch at noon?"}]));
@@ -178,8 +253,12 @@ mod tests {
             {"ts": "1794149998.000100", "text": "okay, the deploy is starting"},
             {"ts": "1794149997.000100", "text": "thanks all, closing this out"},
             {"ts": "1794149996.000100", "text": "10 minutes to the freeze"},
+            {"ts": "1794149995.000100",
+             "text": "the freeze is on now, hold your merges until it lifts"},
         ]));
-        for reply in ["ok", "thanks", "+1"] {
+        // The last is a line long, and opens as the post it answers.
+        let long = "the freeze is on now, hold your merges";
+        for reply in ["ok", "thanks", "+1", long] {
             assert!(!posted(&said, reply, AT), "{reply:?} read as a post");
         }
         // The whole of a short post is still that post.
@@ -242,8 +321,15 @@ mod tests {
     fn a_long_post_cut_short_by_the_notice_is_a_post() {
         let text = "the deploy is out to every region and the canary looks clean so far";
         let said = history(&json!([{"ts": "1794149999.000100", "text": text}]));
-        let cut = "the deploy is out to every region and the canary…";
+        let cut = "the deploy is out to every region and the canary looks…";
         assert!(posted(&said, cut, AT), "a cut-short notice was missed");
+        // One cut where it holds fewer letters is still the post's
+        // opening by how it ends; the same words ending as no cut one
+        // does are a reply's, and a few letters cut are no opening.
+        let fewer = "the deploy is out to every region and the canary";
+        assert!(posted(&said, &format!("{fewer}…"), AT), "a shorter cut");
+        assert!(!posted(&said, fewer, AT), "an uncut opening read as a post");
+        assert!(!posted(&said, "the deploy…", AT), "a few letters cut");
     }
 
     #[test]
