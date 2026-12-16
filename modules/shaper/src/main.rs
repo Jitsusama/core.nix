@@ -908,6 +908,13 @@ static CAP_HELD_FOR: AtomicU8 = AtomicU8::new(HeldFor::Unanswered as u8);
 /// `CAP_HELD_FOR` while no call may be on.
 const NO_CALL: u8 = 0;
 
+/// Keeps why `call` asks agents' download cap now, saying whether that
+/// changed since the last step, which brings the look forward.
+fn held_anew(call: &Call) -> bool {
+    let asked = call.holds_for().map_or(NO_CALL, |why| why as u8);
+    CAP_HELD_FOR.swap(asked, Ordering::Relaxed) != asked
+}
+
 /// Why agents' download cap is asked for a call now, or none.
 fn held_for() -> Option<HeldFor> {
     HeldFor::of(CAP_HELD_FOR.load(Ordering::Relaxed))
@@ -1660,6 +1667,26 @@ fn started_live(options: &Options) -> live::Live {
     live
 }
 
+/// The pi sessions as last found. Listing every process costs more than
+/// a step can spend, so they are found every few seconds, and whether
+/// each runs a typed turn is read at every step.
+#[derive(Default)]
+struct Found {
+    at: Option<Instant>,
+    sessions: Vec<classes::Session>,
+}
+
+impl Found {
+    /// The sessions at `now`, found afresh once five seconds have gone.
+    fn now(&mut self, options: &Options, now: Instant) -> &[classes::Session] {
+        if self.at.is_none_or(|at| now - at >= Duration::from_secs(5)) {
+            self.at = Some(now);
+            self.sessions = classes::sessions(&options.proc, &options.users);
+        }
+        &self.sessions
+    }
+}
+
 /// Makes the state and runtime folders, and takes away what earlier
 /// shapers kept there that nothing reads now.
 fn start_afresh(options: &Options) {
@@ -1684,11 +1711,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut first = first::Heed::default();
     let mut reach = classes::Local::default();
     let mut vpns = Vpns::default();
-    // Listing every process costs more than a step can spend, so the pi
-    // sessions are found every few seconds, and whether each runs a typed
-    // turn is read at every step.
-    let mut sessions = Vec::new();
-    let mut last_sessions: Option<Instant> = None;
+    let mut found = Found::default();
     let mut last_resent: Option<(u64, Instant)> = None;
     let mut heard: BTreeMap<String, Heard> = BTreeMap::new();
     let mut up_tins = qdisc::TinRates::default();
@@ -1717,16 +1740,11 @@ fn run(options: &Options) -> Result<(), Failure> {
         }
         let now = Instant::now();
         let t = (now - began).as_secs_f64();
-        if last_sessions.is_none_or(|at| now - at >= Duration::from_secs(5)) {
-            last_sessions = Some(now);
-            sessions = classes::sessions(&options.proc, &options.users);
-        }
         // A slice or unit made a moment ago reaches its set at the next
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
-        let sets = sorted(options, &sessions, &mut call, &mut first, now);
-        let asked = call.holds_for().map_or(NO_CALL, |why| why as u8);
-        if CAP_HELD_FOR.swap(asked, Ordering::Relaxed) != asked {
+        let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
+        if held_anew(&call) {
             last_look = None;
         }
         if last_look.is_none_or(|at| now - at >= Duration::from_secs(1)) {
