@@ -114,8 +114,9 @@ machine.
 - **The run keeps going until it is finished.** A run may end only
   with a last line starting `Done:` (the goal is met), `Blocked:`
   (everything left needs you) or `Waiting:` (everything left waits
-  on a named peer, job or time, and nothing on you). Any other
-  ending, whether a summary,
+  on a named peer, job, merge or machine, and nothing on you; on
+  a time only as the bound of such a wait, or one you passed in).
+  Any other ending, whether a summary,
   a question or an error, is sent back with your goal, the focused
   plan's progress and what is held. A `Done:` with plan items still
   open is sent back once.
@@ -321,7 +322,10 @@ to a pick is not listed as answering you):
     by name is theirs ("the judge's approval"), your own name's
     included ("until Joel's approval"), since the reader can't tell
     it from a reviewer's. Each fails quiet: it rings nothing, and
-    takes back no question that stands. A character nobody sees,
+    takes back no question that stands. Known wrong the other way:
+    a yes named after the word ("the OK from the gate", "approval
+    from the council") is read as yours, and rings for nothing. A
+    character nobody sees,
     as a zero-width space in the mark or in "you", changes nothing
     it reads. A reason no mark sets off
     ("nothing because a peer answered it") takes nothing back, and

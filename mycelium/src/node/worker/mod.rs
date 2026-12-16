@@ -23,7 +23,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::{Processes, Shared, write};
+use super::{Processes, Shared, tends, write};
 use crate::mesh;
 use crate::store::Store;
 use crate::unlike::Kind;
@@ -270,6 +270,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
+        Ok(Asked::Tends(word)) => tends::keep(&shared, Some(client), word, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
@@ -436,6 +437,9 @@ impl<S: Store> Present<'_, S> {
                     ),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
+                    Ok(Asked::Tends(_)) => {
+                        Err("a tender's word is said on a connection of its own".to_owned())
                     }
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())

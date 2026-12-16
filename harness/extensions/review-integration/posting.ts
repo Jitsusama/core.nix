@@ -244,10 +244,24 @@ function heldForYes(
 /** The most of a host's own failure a refusal passes on. */
 const UNSAID_MOST = 200;
 
-/** Who is signed in to the change's host, or why the host didn't say. */
-export async function signedInTo(
-	bound: BoundTarget,
-): Promise<{ id?: string; unsaid?: string }> {
+/**
+ * Who a change's host says is signed in, or why it didn't say; and
+ * where it didn't because asking it `failed`, which its next answer
+ * may mend.
+ */
+export interface SignedIn {
+	readonly id?: string;
+	readonly unsaid?: string;
+	readonly failed?: true;
+}
+
+/**
+ * Who is signed in to the change's host, or why the host didn't say.
+ * A host whose answer fails is asked once more: on 16 December one
+ * answered 503 to a session's edit of a change it had put up itself,
+ * and said who a moment later.
+ */
+export async function signedInTo(bound: BoundTarget): Promise<SignedIn> {
 	// A proposal is bound to no change yet, so it has no conversation of
 	// its own to ask; its host still says who is signed in. Until 8
 	// December only the change's was asked, and a proposal in the
@@ -261,17 +275,32 @@ export async function signedInTo(
 			unsaid: `the ${bound.provider.id} provider has no way to say who is signed in`,
 		};
 	}
-	try {
+	const asked = async (): Promise<SignedIn> => {
 		const id = (await viewer(bound.repo))?.id;
 		return id === undefined ? {} : { id };
+	};
+	try {
+		return await asked().catch(asked);
 	} catch (error) {
 		// A host that won't say is one that can't: the rule then holds as
 		// for a change whose author is nobody the person listed, and its
 		// reason is passed on, so a passing fault isn't read as the rule.
 		const why = messageOf(error).replace(/\s+/g, " ").trim();
-		return why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) };
+		return {
+			failed: true,
+			...(why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) }),
+		};
 	}
 }
+
+/**
+ * What an act is told where its host failed to say who is signed in
+ * and no line of the person's asks for it: nothing is held for their
+ * word. Their yes would answer a fault of the host's, and stand on
+ * their list after the host had mended and the act was done.
+ */
+const HOST_FAILED =
+	"That is the host's failure and no question for the person, so nothing is held for their word: make the same call again in a minute, and say it to them, in a line, only once it has failed this way three times.";
 
 /**
  * Whether `session` may post on what `bound` names. A target nothing
@@ -457,7 +486,7 @@ export type Acting =
 interface ActAsked {
 	readonly session: ExtensionContext;
 	readonly act: Act;
-	readonly who: { id?: string; unsaid?: string };
+	readonly who: SignedIn;
 	readonly loaded: Awaited<ReturnType<typeof loadReviewConfig>>;
 }
 
@@ -546,6 +575,9 @@ function heldOrLet(
 		problem.startsWith("review.posting.own"),
 	);
 	const why = [acting.why, ...unread].join(" ");
+	// A host that failed to say is asked again by the same call, and
+	// holds nothing for their yes.
+	if (who.failed) return { may: false, why: `${why} ${HOST_FAILED}` };
 	// Held from here for their yes, which they are told of; but for
 	// what their own newest line on it says not to do.
 	const held =

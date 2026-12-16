@@ -10249,7 +10249,7 @@ impl<S: Store> Shared<S> {
             untold: Arc::default(),
             acts: Arc::default(),
             unread: Arc::default(),
-            spawners: Arc::default(),
+            spawners: Arc::new(asker::Spawners::on(&hello.machine)),
             tends: Arc::default(),
             hosts,
             orchestrations,
@@ -23881,7 +23881,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
+            (self.run_afar(&machine, (who_asked, session.as_deref()), (asked, input))).await?
         };
         if let Some(lent) = &lent {
             lent.began();
@@ -55494,7 +55494,7 @@ esac
         )
         .await;
         assert!(
-            forged.is_err_and(|why| why.contains("no pi host")),
+            forged.is_err_and(|why| why.contains("no spawner")),
             "a command below the host can't say the spawner for it"
         );
         let overlong = ask(

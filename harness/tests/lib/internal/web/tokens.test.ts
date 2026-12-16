@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
-import { lending, tokenRules } from "../../../../lib/internal/web/tokens.ts";
+import {
+	browserLending,
+	lending,
+	tokenRules,
+} from "../../../../lib/internal/web/tokens.ts";
 
 /** A config whose `web` section is `web`, as its loader answers it. */
 const holding = (web: unknown) => async (): Promise<ConfigLoadResult> => ({
@@ -82,12 +86,14 @@ describe("the token a read is lent", () => {
 		);
 	});
 
-	it("says nothing more of a read whose token was given", async () => {
+	it("says under the read's answer that a token was sent", async () => {
 		const lent = lending(holding(RULES), minting("abc").mint);
 
 		await lent.tokenFor("https://pages.example/a");
 
-		expect(lent.said("the page")).toBe("the page");
+		expect(lent.said("the page")).toBe(
+			"the page\n\nNote: pages.example was sent a token this machine hands out.",
+		);
 	});
 
 	it("reads the config at each read, not once", async () => {
@@ -101,6 +107,49 @@ describe("the token a read is lent", () => {
 		expect(await lent.tokenFor("https://pages.example/a")).toEqual({
 			token: "abc",
 		});
+	});
+});
+
+describe("the token a browser is lent", () => {
+	const OPEN = {
+		tokens: [
+			{ host: "open.example", browser: true, command: ["mint", "open"] },
+			...RULES.tokens,
+		],
+	};
+
+	it("is the command's of a rule that says a browser may be lent it", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = browserLending(holding(OPEN), mint);
+
+		const sent = await lent.tokenFor("https://open.example/a");
+
+		expect(sent).toEqual({ token: "abc" });
+		expect(asked).toEqual([["mint", "open"]]);
+		expect(lent.said("the page")).toBe(
+			"the page\n\nNote: open.example was sent a token this machine hands out.",
+		);
+	});
+
+	it("is none, with no command asked, where the host's rule lends to page reads alone", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = browserLending(holding(OPEN), mint);
+
+		const sent = await lent.tokenFor("https://pages.example/a");
+
+		expect(sent).toBeUndefined();
+		expect(asked).toEqual([]);
+		expect(lent.said("the page")).toBe(
+			"the page\n\nNote: pages.example's token is lent to page reads alone on this machine, since its rule does not say `browser`, so the browser was sent there without one. A sign-in page or a refusal below may be for want of it.",
+		);
+	});
+
+	it("says nothing of a host no rule names", async () => {
+		const lent = browserLending(holding(OPEN), minting("abc").mint);
+
+		await lent.tokenFor("https://elsewhere.example/");
+
+		expect(lent.said("the page")).toBe("the page");
 	});
 });
 
