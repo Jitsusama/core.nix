@@ -615,4 +615,24 @@ describe("asking a node which cell this session's start was counted toward", () 
 	it("reads no cell where nothing listens", async () => {
 		expect(await cellStartedOwn(socket())).toBeUndefined();
 	});
+
+	// A quest's making waits on this, so its own times are pinned: a
+	// node that never answers holds a create no longer than a start
+	// still going is given, and not the ten seconds a person's ask is.
+	it("waits on a silent node no longer than a start still going is asked of", async () => {
+		await node(() => []);
+		const began = performance.now();
+
+		expect(await cellStartedOwn(socket())).toBeUndefined();
+		expect(performance.now() - began).toBeLessThan(4_500);
+	}, 8_000);
+
+	it("reads no cell of a start that never settles, once its time is up", async () => {
+		const heard = await node(() => [JSON.stringify(going)]);
+		const began = performance.now();
+
+		expect(await cellStartedOwn(socket(), 5_000, 20, 200)).toBeUndefined();
+		expect(performance.now() - began).toBeLessThan(2_000);
+		expect(heard.connections.length, "asked again").toBeGreaterThan(1);
+	});
 });

@@ -31,3 +31,9 @@ answer once a sign holds, again only after a compaction or a new
 sign, kept as a line of the machine's record and an entry of the
 session's log, said once on pi's bus for the mesh to hold in its
 presence, and each cell the session starts kept beside it.
+`outgrown-rolled-wiring.test.ts` drives the same through a rollover,
+rolled by the real `rollOver`: the log carries on under a new id and
+the session's own tellings, starts and compactions still count as
+its own, while a fork's log is read as another's. Both stand on
+`outgrown-session.ts`, which lays the machine's records, what the
+mesh answers and a session's log before each test.

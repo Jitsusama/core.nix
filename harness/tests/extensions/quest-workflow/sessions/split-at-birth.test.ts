@@ -150,6 +150,7 @@ describe("a quest made by a session a cell started", () => {
 		const second = await made(state, "Still Water", mine);
 
 		expect(splitFromIn(second)).toBeUndefined();
+		expect(saidIn(second, "split-at"), "one start, said once").toBeUndefined();
 		expect(heard.connections.length, "asked for the first alone").toBe(1);
 	});
 
@@ -298,7 +299,9 @@ describe("a quest made by a session a cell started", () => {
 		await node(() => [countedToward({ cell: "CELL42" })]);
 		const unread = () => Promise.reject(new Error("no such folder"));
 
-		const said = await splitAtBirth(undefined, process.env, unread);
+		const { pi, ctx } = session();
+
+		const said = await splitAtBirth(undefined, pi, ctx, process.env, unread);
 
 		expect(said).toEqual({
 			"split-from": "CELL42",
