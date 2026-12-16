@@ -38,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ureq::Agent;
 
+pub mod bots;
 pub mod daemon;
 pub mod done;
 pub mod gateway;

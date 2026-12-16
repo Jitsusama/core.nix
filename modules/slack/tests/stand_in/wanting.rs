@@ -137,8 +137,9 @@ fn posting(line: &str) -> String {
 /// message, #launcher only mentions, one since deleted, a group's
 /// direct message and a person's every message too; the groups, one of
 /// them his; #random's newest, a post that mentions that group, one
-/// another's and one that names him by his id; and what wants him, as
-/// `wants_joel` does.
+/// another's and one that names him by his id; further back, a post
+/// whose thread was just replied to, and that thread's replies, one
+/// mentioning each group; and what wants him, as `wants_joel` does.
 fn setting(line: &str) -> String {
     if line.contains("users.prefs.get") {
         set_as("mentions_dms", "D2")
@@ -154,14 +155,34 @@ fn setting(line: &str) -> String {
             r#"{"id": "S2", "date_delete": 0, "users": ["U9"]}]}"#
         )
         .into()
-    } else if line.contains("conversations.history") && line.contains("channel=C3") {
+    } else if line.contains("conversations.replies") && line.contains("channel=C3") {
         concat!(
+            r#"{"ok": true, "messages": [{"ts": "1730200000.000100", "user": "U9","#,
+            r#""thread_ts": "1730200000.000100", "text": "can you look?"},"#,
+            r#"{"ts": "1730299995.000100", "user": "U9", "thread_ts": "1730200000.000100","#,
+            r#""text": "<!subteam^S2> can you look too?"},"#,
+            r#"{"ts": "1730300000.500100", "user": "U9", "thread_ts": "1730200000.000100","#,
+            r#""text": "<!subteam^S1> can you look?"}]}"#
+        )
+        .into()
+    } else if line.contains("conversations.history") && line.contains("channel=C3") {
+        // Only a read further back than the newest reaches the thread.
+        let further = concat!(
+            r#", {"ts": "1730200000.000100", "user": "U9", "text": "can you look?","#,
+            r#""thread_ts": "1730200000.000100", "latest_reply": "1730300000.500100"}"#
+        );
+        let newest = concat!(
             r#"{"ok": true, "messages": [{"ts": "1730300000.000100", "user": "U9","#,
             r#""text": "<!subteam^S1> lunch at noon?"}, {"ts": "1730299990.000100","#,
             r#""user": "U9", "text": "<!subteam^S2> standup moved"},"#,
-            r#"{"ts": "1730299980.000100", "user": "U9", "text": "<@U0> the freeze is on"}]}"#
-        )
-        .into()
+            r#"{"ts": "1730299980.000100", "user": "U9", "text": "<@U0> the freeze is on"}"#
+        );
+        let more = if line.contains("limit=100") {
+            further
+        } else {
+            ""
+        };
+        format!("{newest}{more}]}}")
     } else if line.contains("conversations.info?channel=C8") {
         concat!(
             r#"{"ok": true, "channel": {"id": "C8", "is_mpim": true,"#,
@@ -327,6 +348,14 @@ fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
     assert_eq!(others["named"], false, "{others}");
     let own = random_posted(&run, "@Joel the freeze is on");
     assert_eq!(own["named"], true, "{own}");
+    // A thread's reply is no post, and found in the thread last replied
+    // to, names him as a post does: by his group, not by another's.
+    let reply = random_posted(&run, "@devs can you look?");
+    assert_eq!(reply["post"], false, "{reply}");
+    assert_eq!(reply["named"], true, "{reply}");
+    let theirs = random_posted(&run, "@ops can you look too?");
+    assert_eq!(theirs["post"], false, "{theirs}");
+    assert_eq!(theirs["named"], false, "{theirs}");
     let set = asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
     assert_eq!(
         set["names"],

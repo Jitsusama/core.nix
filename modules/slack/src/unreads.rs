@@ -404,32 +404,31 @@ impl Slack {
     }
 
     /// What a conversation is called, a person's direct message by their
-    /// name in Slack.
+    /// name in Slack, and whether it's a bot's direct message.
     ///
     /// # Errors
     ///
     /// Slack's refusal, as the sign-in being refused or Slack being out of
     /// reach.
-    pub fn called(&self, account: &Account, id: &str) -> Result<String, Refused> {
+    pub fn called(&self, account: &Account, id: &str) -> Result<Name, Refused> {
         let said = self.ask(account, "conversations.info", &[("channel", id)])?;
         match called(&said)? {
-            Called::Named(name) => Ok(name),
+            Called::Named(name) => Ok(Name { name, bot: false }),
             Called::Someone(user) => {
                 let said = self.ask(account, "users.info", &[("user", &user)])?;
-                answered(&said)?;
-                let profile = |key: &str| {
-                    said.pointer(&format!("/user/{key}"))
-                        .and_then(Value::as_str)
-                        .filter(|name| !name.is_empty())
-                };
-                Ok(profile("profile/real_name")
-                    .or_else(|| profile("real_name"))
-                    .or_else(|| profile("name"))
-                    .unwrap_or_default()
-                    .to_owned())
+                crate::bots::whose(&said)
             }
         }
     }
+}
+
+/// What a conversation goes by, as Slack's own notices name it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Name {
+    pub name: String,
+    /// Whether it's a direct message with a bot, by which its notices
+    /// are told from a person's (bots.rs).
+    pub bot: bool,
 }
 
 /// What Slack refusing the sign-in asks of Joel, as For You reads it

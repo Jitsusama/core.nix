@@ -22,6 +22,10 @@
 //! (lib's `done`). A few more of the conversations he's
 //! read are named each round too, so each one's read mark is said by its
 //! name and Slack's own notices of it are read once he's read past them.
+//! Each direct message named that is a bot's is learned as one, for the
+//! notices daemon to tell its notices from a person's, and kept in the
+//! file `SLACK_BOTS` names, where the service names one, so a restart
+//! knows them from its first round (lib's `bots`).
 //!
 //! While Slack refuses the sign-in, signing in again waits on Joel in
 //! For You, through WAITING, a file of what waits on him as each
@@ -71,13 +75,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use slack_people::bots::Bots;
 use slack_people::done::DoneFile;
 use slack_people::messages::Messages;
 use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
 use slack_people::sense::{self, Listed, Sense, Went};
 use slack_people::unreads::{
-    self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
+    self, Conversation, Counted, Counts, Kind, Name, Said, State, link, sign_in_waits,
 };
 use slack_people::{Account, Refused, Slack};
 use terminal_kit::{Exit, Failure, Help};
@@ -172,6 +177,8 @@ fn serve(
     let mut names = HashMap::new();
     // Those Slack named nothing, so each is asked once a run.
     let mut nameless = HashSet::new();
+    // The bots among his direct messages, shared with the daemon's asks.
+    let (bots, kept_bots) = known_bots(&daemon);
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
     // What an earlier run said done is held from the start, and what's
@@ -200,15 +207,16 @@ fn serve(
                  read,
                  direct,
              }| {
-                let conversations = named(&slack, &account, &mut names, unread)?;
-                let recent = named(&slack, &account, &mut names, recent)?;
+                let conversations = named(&slack, &account, &mut names, &bots, unread)?;
+                let recent = named(&slack, &account, &mut names, &bots, recent)?;
                 messages.heard(&slack, &account, &conversations, &read, checked)?;
-                name_more(&slack, &account, &mut names, &mut nameless, &read)?;
+                name_more(&slack, &account, &mut names, &bots, &mut nameless, &read)?;
                 let seen = unreads::seen(&read, &names);
                 Ok((conversations, recent, seen, Listed::new(direct)))
             },
         );
         done.keep(&messages.raised());
+        keep_bots(kept_bots.as_deref(), &bots);
         // The messages wanting Joel are kept through Slack refusing or out
         // of reach, since none was seen read (lib's `daemon::records`), but
         // not said whole, since what came meanwhile isn't known.
@@ -401,6 +409,7 @@ fn named(
     slack: &Slack,
     account: &Account,
     names: &mut HashMap<String, String>,
+    bots: &Bots,
     counted: Vec<Counted>,
 ) -> Result<Vec<Conversation>, Refused> {
     let mut unnamed = None;
@@ -411,8 +420,9 @@ fn named(
             _ => match names.get(&counted.id) {
                 Some(name) => Some(name.clone()),
                 None => match slack.called(account, &counted.id) {
-                    Ok(name) if !name.is_empty() => {
-                        names.insert(counted.id.clone(), name.clone());
+                    Ok(called) if !called.name.is_empty() => {
+                        let name = called.name.clone();
+                        take_name(names, bots, account, &counted.id, called);
                         Some(name)
                     }
                     Ok(_) => None,
@@ -453,6 +463,7 @@ fn name_more(
     slack: &Slack,
     account: &Account,
     names: &mut HashMap<String, String>,
+    bots: &Bots,
     nameless: &mut HashSet<String>,
     read: &BTreeMap<String, String>,
 ) -> Result<(), Refused> {
@@ -466,8 +477,8 @@ fn name_more(
     .collect();
     for id in next {
         match slack.called(account, &id) {
-            Ok(name) if !name.is_empty() => {
-                names.insert(id, name);
+            Ok(called) if !called.name.is_empty() => {
+                take_name(names, bots, account, &id, called);
             }
             Ok(_) => {
                 nameless.insert(id);
@@ -480,6 +491,59 @@ fn name_more(
         }
     }
     Ok(())
+}
+
+/// Keeps what Slack called the conversation `id` for the run, and
+/// learns one that is a bot's direct message as that, in the workspace
+/// signed in to.
+fn take_name(
+    names: &mut HashMap<String, String>,
+    bots: &Bots,
+    account: &Account,
+    id: &str,
+    called: Name,
+) {
+    if called.bot {
+        bots.learn(&account.team, &called.name);
+    }
+    names.insert(id.to_owned(), called.name);
+}
+
+/// The bots the daemon's asks say, with those an earlier run kept in
+/// the file `SLACK_BOTS` names, and that file, to keep them in; none
+/// from no file, or one that doesn't read as it's written, which is
+/// said, as a file not yet there isn't: that's a first run.
+fn known_bots(daemon: &slack_people::daemon::Daemon) -> (Bots, Option<PathBuf>) {
+    let bots = daemon.bots();
+    let file = std::env::var_os("SLACK_BOTS").map(PathBuf::from);
+    let kept = file.as_deref().map(std::fs::read_to_string);
+    match kept {
+        None => {}
+        Some(Err(error)) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Some(Err(error)) => eprintln!("<4>couldn't read the bots known: {error}"),
+        // serde says where it stopped reading, never what it read.
+        Some(Ok(text)) => {
+            if let Err(error) = bots.take(&text) {
+                eprintln!("<4>the bots known aren't as they were kept: {error}");
+            }
+        }
+    }
+    (bots, file)
+}
+
+/// Keeps the bots in `file`, written whole, where there's one and a
+/// round learned a bot since they were last kept. A file that can't
+/// be written is said once for each one learned, not at every round.
+fn keep_bots(file: Option<&Path>, bots: &Bots) {
+    let Some(file) = file else { return };
+    let Some(text) = bots.unkept() else { return };
+    let kept = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| whole(file, &text));
+    if let Err(error) = kept {
+        eprintln!("<4>couldn't keep the bots known: {error}");
+    }
 }
 
 /// Asks Joel to sign in again in For You, or stops asking, writing or

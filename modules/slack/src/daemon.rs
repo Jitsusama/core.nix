@@ -7,7 +7,8 @@
 //! `around`, a message a search found with the few around it,
 //! `posted`, whether a channel's notice was one of its posts or a reply
 //! in a thread, and `addressed`, what Joel set in Slack of what's told
-//! him, as the notices daemon asks both (posted.rs, settings.rs), each
+//! him and which direct messages are a bot's, as the notices daemon
+//! asks both (posted.rs, settings.rs, bots.rs), each
 //! asked of Slack on a thread of its own, so one waiting on Slack holds
 //! up no other ask.
 //!
@@ -48,6 +49,7 @@ use daemon_serve::asks::{Domain, error};
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Map, Value, json};
 
+use crate::bots::Bots;
 use crate::messages::People;
 use crate::posted;
 use crate::rows::{self, Words};
@@ -247,6 +249,9 @@ pub struct Daemon {
     held: Arc<Mutex<Held>>,
     /// Who each person is, which its rounds fill and its searches read.
     people: People,
+    /// The bots that write to him, which its rounds learn and
+    /// `addressed` says.
+    bots: Bots,
 }
 
 /// What Slack's own asks are asked with.
@@ -255,6 +260,7 @@ struct Asking {
     credentials: PathBuf,
     origin: String,
     people: People,
+    bots: Bots,
     /// What's held, by which a channel is found by its name.
     held: Arc<Mutex<Held>>,
     /// What's kept of the sign-in between asks.
@@ -340,8 +346,9 @@ impl Groups {
 /// which the journal says by its id and Slack's word for why.
 fn channel_called(slack: &Slack, account: &Account, id: &str) -> Result<Option<String>, Refused> {
     let why = match slack.called(account, id) {
-        Ok(name) => {
-            let name = name.strip_prefix('#').filter(|name| !name.is_empty());
+        Ok(called) => {
+            let name = called.name.strip_prefix('#');
+            let name = name.filter(|name| !name.is_empty());
             return Ok(name.map(str::to_owned));
         }
         Err(why) => why,
@@ -375,11 +382,13 @@ pub fn listen(socket: &Path, credentials: PathBuf, origin: String) -> Daemon {
 impl Daemon {
     fn new(credentials: PathBuf, origin: String) -> Daemon {
         let people = People::default();
+        let bots = Bots::default();
         let held = Arc::new(Mutex::new(Held::default()));
         let asking = Asking {
             credentials,
             origin,
             people: people.clone(),
+            bots: bots.clone(),
             held: Arc::clone(&held),
             ..Asking::default()
         };
@@ -393,7 +402,15 @@ impl Daemon {
             shared,
             held,
             people,
+            bots,
         }
+    }
+
+    /// The bots that write to him, for the rounds to learn as they
+    /// name each direct message.
+    #[must_use]
+    pub fn bots(&self) -> Bots {
+        self.bots.clone()
     }
 
     /// Who each person is, for the rounds to name people in and fill, so
@@ -444,7 +461,9 @@ impl Asking {
     /// nothing for tells him every message too, `everyUnset`, those he
     /// set otherwise are `notEvery`. It's read from Slack at each ask,
     /// so what he changes there holds from the next; only a channel's
-    /// name is asked once and kept. The groups he's in are read with
+    /// name is asked once and kept. With it, `bots`: those whose direct
+    /// messages are a bot's, by the names Slack's notices give them, as
+    /// the rounds have learned them so far. The groups he's in are read with
     /// it, an hour apart, for `posted` to tell a post that mentions one
     /// by.
     fn addressed(&self) -> Value {
@@ -554,6 +573,7 @@ impl Asking {
         self.keep_groups(slack, account);
         Ok(json!({
             "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
+            "bots": self.bots.of(&account.team),
         }))
     }
 
@@ -592,7 +612,9 @@ impl Asking {
     /// and `at`, when it came in milliseconds since the epoch, was one of
     /// the channel's posts, as `{"post": true}`, read from its newest
     /// messages, and whether that post names him in Slack's own markup,
-    /// `named`, which its words may not show. Nobody signed in is said
+    /// `named`, which its words may not show. One that was no post is
+    /// looked for among the replies in its threads, and `named` says
+    /// the same of the reply found. Nobody signed in is said
     /// first, since no round names a
     /// channel then and the notices daemon asks again of one said
     /// unknown, a channel no round has named yet, as it doesn't of any
@@ -617,9 +639,20 @@ impl Asking {
         let query = [("channel", id.as_str()), ("limit", NEWEST)];
         match slack.ask(&account, "conversations.history", &query) {
             Ok(history) => {
-                let posts: Vec<_> = posted::posts(&history, text("words"), at).collect();
-                let named = self.names(&account, &posts);
-                json!({"post": !posts.is_empty(), "named": named})
+                let words = text("words");
+                let posts: Vec<_> = posted::posts(&history, words, at).collect();
+                if !posts.is_empty() {
+                    return json!({"post": true, "named": self.names(&account, &posts)});
+                }
+                let read = |method: &str, query: &[(&str, &str)]| {
+                    let said = slack.ask(&account, method, query);
+                    // By its id, as the history's line below says it.
+                    said.map_err(|why| eprintln!("<4>couldn't ask {method} of {id}: {why:?}"))
+                        .ok()
+                };
+                let replies = posted::found(&history, &id, words, at, read);
+                let named = self.names(&account, &replies.iter().collect::<Vec<_>>());
+                json!({"post": false, "named": named})
             }
             Err(why) => {
                 // By its id: a channel's name is a word of Slack's, which
