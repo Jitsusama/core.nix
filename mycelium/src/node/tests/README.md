@@ -2010,7 +2010,8 @@ areas sharing one would hide one from a reader:
   names it hosted where the word came first; a word naming no plain
   word, one from a process in no hold here and one from a hold
   that runs a session of its own are refused, the machine first
-  and what to do last, and hold nothing.
+  and what to do last, and hold nothing. `tends/worker_socket.rs`
+  holds the same word said at the worker socket.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
