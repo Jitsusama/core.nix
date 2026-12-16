@@ -36,23 +36,23 @@ QtObject {
         const leaves = Posts.shows(waited, away({}), Ledge.pace);
         const all = Ledge.drawn(leaves);
         const bearing = { pose: Mail.DRAWN.bears[Trots.STOOD], x: 46, faces: -1, set: "laden" };
-        const slid = all.filter(on => on.beat === "packs");
-        // The pile goes in only once he's up and going to the bag with the
-        // letter, over his last strides there and inside a third of a
-        // second: gathered up by him, never as he sits still (Joel,
+        const slid = all.filter(on => on.beat === "packs" || on.beat === "sweeps");
+        // The pile goes in only once he's up and at the bag with the
+        // letter, raked in under the lip by his forepaw inside a third of
+        // a second: gathered up by him, never by itself (Joel,
         // 2026-12-16: "natural flow of what it does").
         const whisked = slid.filter(on => on.stands.shut !== null);
-        expect("she leaves as he holds one out: the pile goes in as he reaches the bag with it",
+        expect("she leaves as he holds one out: at the bag he rakes the pile in with a forepaw",
             [Ledge.beats(leaves), slid.every(on => on.stands.held !== null),
                 slid.slice(0, slid.indexOf(whisked[0])).every(on =>
                     on.stands.lie.join() === "14,19"),
-                whisked.every(on => Mail.DRAWN.carries.includes(on.stands.puppy.pose)),
+                Array.from(new Set(Ledge.posed(whisked))),
                 whisked.reduce((ms, on) => ms + on.ms, 0) < 334,
-                whisked[whisked.length - 1].stands.puppy.x, whisked[0].stands.lie,
+                whisked.every(on => on.stands.puppy.x === Mail.OVER), whisked[0].stands.lie,
                 whisked[whisked.length - 1].stands.lie, slid[slid.length - 1].stands.lie,
                 slid[slid.length - 1].stands.shut],
-            [["packs", "loads"], true, true, true, true, Mail.OVER, [14, 19], [47, 47], [],
-                null]);
+            [["packs", "sweeps", "loads"], true, true, Mail.DRAWN.sweeps, true, true, [15, 19],
+                [47, 47], [], null]);
         const loading = all.filter(on => on.beat === "loads");
         expect("he shrugs his bag on with that letter in his jaws, and stands with both",
             [Ledge.posed(loading), loading.every(on => on.stands.held !== null),
@@ -76,7 +76,7 @@ QtObject {
             [Ledge.beats(back), Ledge.drawn(back).every(on => on.stands.held !== null),
                 back.done.lie, back.done.offers, Ledge.plan(leaves.done, 3, false).done.lie,
                 Ledge.plan(leaves.done, 3, false).done.held],
-            [["unloads", "sits", "offers"], true, [14, 19], true, [14, 19, 24], null]);
+            [["unloads", "sweeps", "sits", "offers"], true, [14, 19], true, [14, 19, 24], null]);
         // Her seat moved along his top (Letters.onward): counted from
         // there, the letter is where his mouth is, and goes with him.
         const moved = Mail.relaid(leaves.done, 1, { x: 214, faces: 1 });
@@ -85,7 +85,8 @@ QtObject {
             [moved.held, moved.puppy, Ledge.beats(along),
                 Ledge.drawn(along).every(on => on.stands.held !== null), along.done.offers],
             [Mail.jaws(214, Mail.CARRIED, 1), Object.assign({}, bearing, { x: 214, faces: 1 }),
-                ["turns", "follows", "hails", "unloads", "sits", "offers"], true, true]);
+                ["turns", "follows", "hails", "unloads", "sweeps", "sits", "offers"], true,
+                true]);
         const answered = Posts.shows(leaves.done, Ledge.want(0, false), Ledge.pace);
         expect("answered as he stands with it, it's gone from his jaws and he goes with his bag",
             [Ledge.beats(answered), Ledge.drawn(answered)[0].stands.held,
@@ -154,8 +155,20 @@ QtObject {
                 "looks"], -1, 139, [14, 19, 24], 0, -1],
                 [["comes", "turns", "hails", "unloads", "unpacks", "crouches", "nudges", "sits",
                     "wags", "looks"], 1, -330, [14, 19, 24], 0, -1]]);
-        const out = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
-            .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
+        const tugged = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
+            .filter(on => on.beat === "unpacks");
+        const out = tugged.map(on => on.stands.lie).filter(lie => lie.length > 0);
+        // His head goes right down to the lip and he draws back, and they
+        // come only as he draws (Joel, 2026-12-16: "natural flow of what
+        // it does"): they slid out under a head that didn't move.
+        const [dips] = Mail.DRAWN.tugs;
+        const grips = tugged.map((on, at) => (on.stands.puppy.pose === dips ? at : -1))
+            .filter(at => at >= 0);
+        expect("he tugs them out of his bag, twice for a fan of them, none moving but as he draws",
+            [grips.length, grips[0], Array.from(new Set(Ledge.posed(tugged))),
+                grips.slice(1).every(at =>
+                    tugged[at].stands.lie.join() === tugged[at - 1].stands.lie.join())],
+            [2, 0, Mail.DRAWN.tugs, true]);
         expect("out of the bag one behind another, the one nearest her first",
             [out[0], out[2], out[out.length - 1]], [[47], [43, 48], [21, 26, 31]]);
         const more = Posts.shows(packed, Ledge.want(4, false), Ledge.pace);
@@ -168,7 +181,7 @@ QtObject {
             [Ledge.beats(Ledge.plan(leaves.done, 3, true)),
                 Ledge.plan(leaves.done, 3, true).done.offers,
                 Ledge.plan(leaves.done, 3, true).done.lie],
-            [["unloads", "takes", "sits", "offers"], true, [14, 19]]);
+            [["unloads", "takes", "sweeps", "sits", "offers"], true, [14, 19]]);
         const gone = [held, leaves.done].map(from =>
             Posts.shows(from, away({ gone: true }), Ledge.pace));
         expect("the ground itself gone from under it, all of it is gone at once; he keeps count",
