@@ -12,9 +12,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
-- `helped.rs`: what `mycelium --help` prints, the command's commands
-  set under headings that name what each set holds, and what bare
-  `mycelium` says.
+- `helped.rs`: what `mycelium --help` and each command's own help
+  print, laid in the one order docs/commands.md gives a help, the
+  root's commands set under headings that name what each set holds,
+  and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it

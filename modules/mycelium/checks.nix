@@ -3456,7 +3456,7 @@ onLinux {
     # Kept in Nix because its flags and node come from this evaluation,
     # and a script of its own would only be handed them back as words.
     pkgs.runCommandLocal "mycelium-node-takes-its-flags" { } ''
-      ${mycelium} node --help > help
+      { ${mycelium} node --help && ${mycelium} --help; } > help # the root's lists what every command takes
       for flag in ${lib.escapeShellArgs flags}; do
         # The whole flag, so one dropped beside a longer one, as --ssh
         # beside --ssh-option, isn't taken as there.
