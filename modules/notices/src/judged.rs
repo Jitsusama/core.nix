@@ -10,7 +10,11 @@
 //! keep every sender to a level too (`jitsusama.quickshell.notices.reach`),
 //! as it does where no notice is drawn over Joel's windows: what a notice
 //! sounds is then what it would have sounded were its card shown, so
-//! taking the card away takes no bell with it.
+//! taking the card away takes no bell with it. Each is judged one of
+//! Joel's four kinds too, which For You's menus place it by: what it is,
+//! whatever of it was shown or sounded. Long because nearly two thirds
+//! of it is its cases, a row for each sender, urgency and standing a
+//! notice is judged by, beside the one judging they hold to.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -18,7 +22,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::addressed::{Addressed, Asked, To};
-use crate::notice::{Notice, Urgency};
+use crate::notice::{Kind, Notice, Urgency};
 
 /// From the least reach to the most: kept in the history alone, counted
 /// as waiting but never shown, shown as a card, or shown as a card that
@@ -86,6 +90,16 @@ pub fn reach(level: &str) -> Reach {
 pub struct Senders {
     #[serde(default)]
     pub answering: BTreeSet<String>,
+    /// Those whose critical notice says the machine is about to stop,
+    /// as the battery's and the disk guard's do.
+    #[serde(default)]
+    pub stopping: BTreeSet<String>,
+    /// Those whose notices the daemon can't tell the kind of, so it says
+    /// none and the shell places them as it did: the calendar's, whose
+    /// notice doesn't say whether others are in the meeting or whether
+    /// it has begun.
+    #[serde(default)]
+    pub unsaid: BTreeSet<String>,
 }
 
 /// What every arrival is judged by.
@@ -146,12 +160,56 @@ impl Judge {
     /// saying it failed (a category ending `.error`) waits to be seen even
     /// from a sender that only answers, since that's no answer he expects.
     pub fn judge(&self, notice: &mut Notice, quiet: bool) {
-        let name = notice.app.to_lowercase();
-        let to = self
-            .addressed
-            .get(&name)
-            .map(|addressed| addressed.to(&notice.summary, &notice.body));
+        let to = self.to(notice);
         self.judge_as(notice, quiet, to);
+    }
+
+    /// How a notice stands to Joel by its words, where its sender is one
+    /// the machine says who he is in.
+    fn to(&self, notice: &Notice) -> Option<To> {
+        self.addressed
+            .get(&notice.app.to_lowercase())
+            .map(|addressed| addressed.to(&notice.summary, &notice.body))
+    }
+
+    /// Which of his four kinds a notice is by what it says now, for one
+    /// said again in place, whose judging otherwise stays: a battery
+    /// running low that turns critical is then what needs him.
+    pub fn kind(&self, notice: &Notice) -> Option<Kind> {
+        self.kind_as(notice, self.to(notice))
+    }
+
+    /// Which of his four kinds a notice is, as it stands `to` Joel where
+    /// its sender is one the machine says who he is in: one to him needs
+    /// him, a reply in a thread he follows is important, and one of the
+    /// many might interest him, whether or not Quiet or a level kept it
+    /// from the screen. Any other program's needs him only where it's
+    /// critical and says the machine is about to stop, as the battery's
+    /// and the disk guard's do, or is the safe word's stop, the one
+    /// sound Quiet lets through; any other critical one, and one saying
+    /// it failed, is important, since a program that said critical must
+    /// never lie in History; the rest only happened. Mail's own notice
+    /// comes signed by the browser, so it's one of the rest here, and
+    /// mail's kind is the Google daemon's to say of its own rows. None
+    /// is said for those the shell places itself: its own that For You
+    /// lists as what they ask, and a sender's the daemon can't tell the
+    /// kind of (`unsaid`).
+    fn kind_as(&self, notice: &Notice, to: Option<To>) -> Option<Kind> {
+        let name = notice.app.to_lowercase();
+        if notice.listed() || self.senders.unsaid.contains(&name) {
+            return None;
+        }
+        let critical = notice.urgency == Urgency::Critical;
+        let stops = self.senders.stopping.contains(&name) || notice.category == SAFE_WORD;
+        let failed = notice.category.ends_with(FAILED);
+        Some(match to {
+            Some(To::Him) => Kind::Needs,
+            Some(To::Followed) => Kind::Important,
+            Some(To::Batched) => Kind::Interest,
+            None if critical && stops => Kind::Needs,
+            None if critical || failed => Kind::Important,
+            None => Kind::NoReaction,
+        })
     }
 
     /// How one asked of stands to Joel now its sender's daemon said
@@ -218,6 +276,7 @@ impl Judge {
         notice.held = !reach.shows(quiet);
         notice.chimes = to == Some(To::Him) && shown;
         notice.followed = to == Some(To::Followed) && shown;
+        notice.notice_kind = self.kind_as(notice, to);
         // Someone stopping Joel's agents with his safe word is heard
         // through Quiet and a call, since someone is unhappy with what
         // they did (2026-11-14); one its sender's level keeps from the
@@ -275,11 +334,118 @@ mod tests {
     }
 
     fn judge() -> Judge {
+        // The senders are the ones shipped, so a name or a key misspelt
+        // there, which would read as none given, fails a case here.
         Judge::read(
             r#"{"chatty": "history", "counter": "count", "loud": "card"}"#,
-            r#"{"answering": ["recorder"]}"#,
+            include_str!("../senders.json"),
         )
         .expect("they read")
+    }
+
+    /// The kind a notice from a chat program is judged, said as Slack
+    /// says one, while notices are held or not.
+    fn kind_said(summary: &str, body: &str, quiet: bool) -> Option<Kind> {
+        let chat = r#"{"names": ["ada"], "bots": ["Deploys"], "everyMessage": ["busy"]}"#;
+        let mut one = said(summary, body);
+        let judge = judge()
+            .addressing(&format!(r#"{{"slack": {chat}}}"#))
+            .expect("it reads");
+        judge.judge(&mut one, quiet);
+        one.notice_kind
+    }
+
+    #[test]
+    fn a_chat_programs_notice_is_the_kind_its_standing_to_him_says_held_or_not() {
+        for quiet in [false, true] {
+            let kind = |summary, body| kind_said(summary, body, quiet);
+            let direct = kind("[work] from Grace", "lunch?");
+            assert_eq!(direct, Some(Kind::Needs), "a person's message");
+            let named = kind("[work] in #busy", "Grace: @ada lunch?");
+            assert_eq!(named, Some(Kind::Needs), "a mention");
+            let unknown = kind("Slack", "You have a new message");
+            assert_eq!(unknown, Some(Kind::Needs), "a shape not known");
+            let reply = kind("[work] in #quiet", "Grace: done");
+            assert_eq!(reply, Some(Kind::Important), "a thread's reply");
+            let many = kind("[work] in #busy", "Grace: lunch?");
+            assert_eq!(many, Some(Kind::Interest), "one of the many");
+            let bot = kind("[work] from Deploys", "shipped");
+            assert_eq!(bot, Some(Kind::Interest), "a bot's message");
+        }
+    }
+
+    #[test]
+    fn one_its_daemon_answered_for_is_the_kind_the_answer_makes_it() {
+        let judge = addressing();
+        for quiet in [false, true] {
+            let mut busy = said("[work] in #busy", "Grace: on it");
+            judge.judge(&mut busy, quiet);
+            judge.again(&mut busy, quiet, To::Followed);
+            assert_eq!(busy.notice_kind, Some(Kind::Important), "a reply");
+            let mut post = said("[work] in #quiet", "Grace: the deploy is out");
+            judge.judge(&mut post, quiet);
+            judge.again(&mut post, quiet, To::Him);
+            assert_eq!(post.notice_kind, Some(Kind::Needs), "a post");
+        }
+    }
+
+    /// The kind another program's notice is judged: from `app`, at
+    /// `urgency`, in `category`.
+    fn kind_of(app: &str, urgency: Urgency, category: &str) -> Option<Kind> {
+        let mut one = Notice {
+            category: category.into(),
+            ..from(app, urgency)
+        };
+        addressing().judge(&mut one, false);
+        one.notice_kind
+    }
+
+    #[test]
+    fn another_programs_notice_needs_him_only_where_the_machine_is_about_to_stop() {
+        use Urgency::{Critical, Low, Normal};
+        let needs = Some(Kind::Needs);
+        assert_eq!(kind_of("Battery", Critical, ""), needs);
+        assert_eq!(kind_of("Disk guard", Critical, ""), needs);
+        // The safe word's stop is the one sound Quiet lets through.
+        assert_eq!(kind_of("pineapple", Critical, "pineapple.stop"), needs);
+        let passes = Some(Kind::NoReaction);
+        assert_eq!(kind_of("Battery", Normal, ""), passes, "only low");
+        assert_eq!(kind_of("pineapple", Normal, "pineapple.stop"), passes);
+        assert_eq!(kind_of("mail", Normal, ""), passes, "an ordinary one");
+        assert_eq!(kind_of("mail", Low, ""), passes, "a low one");
+    }
+
+    #[test]
+    fn a_failure_or_any_other_critical_one_is_important() {
+        use Urgency::{Critical, Low, Normal};
+        let important = Some(Kind::Important);
+        assert_eq!(kind_of("mail", Critical, ""), important);
+        assert_eq!(kind_of("recorder", Normal, "device.error"), important);
+        assert_eq!(kind_of("mail", Low, "transfer.error"), important);
+    }
+
+    #[test]
+    fn one_the_shell_places_itself_says_no_kind() {
+        // The shell's own that For You lists as what they ask.
+        assert_eq!(kind_of("pi", Urgency::Critical, ""), None);
+        assert_eq!(kind_of("waiting", Urgency::Normal, ""), None);
+        // A meeting's notice, which can't say who's in it or that it began.
+        assert_eq!(kind_of("Calendar", Urgency::Normal, ""), None);
+        assert_eq!(kind_of("Calendar", Urgency::Critical, ""), None);
+        // A call's, ringing or missed, which says neither which it is.
+        assert_eq!(kind_of("Tuple", Urgency::Normal, ""), None);
+    }
+
+    #[test]
+    fn one_said_again_is_the_kind_its_new_words_say() {
+        let mut low = from("Battery", Urgency::Normal);
+        let judge = addressing();
+        judge.judge(&mut low, false);
+        assert_eq!(judge.kind(&low), Some(Kind::NoReaction));
+        low.urgency = Urgency::Critical;
+        assert_eq!(judge.kind(&low), Some(Kind::Needs), "it turned critical");
+        let named = said("[work] in #busy", "Grace: @ada lunch?");
+        assert_eq!(judge.kind(&named), Some(Kind::Needs), "a mention");
     }
 
     fn from(app: &str, urgency: Urgency) -> Notice {

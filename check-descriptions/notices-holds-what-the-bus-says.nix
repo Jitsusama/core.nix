@@ -13,5 +13,7 @@
   from any other channel is asked of too, unless it holds no word to tell it by, a post there
   being to him and chiming, though not once notices are held; and a
   conversation's next notice stands for one for him it took the place of unread, from when that
-  one came, as it does for one whose answer came after
+  one came, as it does for one whose answer came after; and each says which of Joel's four kinds
+  it is, by how it stands to him or by what its sender says of the machine, held or not, the
+  heaviest of those a conversation's notice took the place of unread
 ''
