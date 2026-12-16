@@ -313,13 +313,18 @@ fn work_asked_stays_said_with_how_long_it_has_been_on_its_way_until_it_is_answer
     // from when it was asked.
     opened.type_in("jk");
     assert_eq!(under(&opened), "sprouting \u{b7} 0 s \u{b7} mend it");
-    // Once the last is answered for nothing is said or counted.
+    // Once the last is answered for, the cell started and not here
+    // is what is counted, from when it started.
     let refused = ["not sprouted", "kestrel is over its room"];
     hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
     notes(&opened, &refused);
     opened.type_in("jk");
-    assert_eq!(under(&opened), "", "the row under the line after");
-    assert_eq!(opened.window.awaited.ticks(), None, "still counted on");
+    let awaited = "sprouted on kestrel \u{b7} its cell isn't here yet \u{b7} ";
+    let after = under(&opened);
+    let counted = after.starts_with(awaited);
+    assert!(counted, "the row under the line: {after}");
+    let ticks = opened.window.awaited.ticks();
+    assert!(ticks.is_some(), "a cell awaited isn't counted on");
 }
 
 #[test]
