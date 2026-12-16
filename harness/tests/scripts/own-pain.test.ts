@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import { countPain, painPut } from "../../lib/internal/pain/sore.ts";
-import { describeDay, main } from "../../scripts/own-pain.ts";
+import { describeDay, main, painsSection } from "../../scripts/own-pain.ts";
 import { BODY_SIGN, pain } from "../lib/internal/pain/support/seeded.ts";
 import { scratchFolder } from "../support/firings-scratch.ts";
 
@@ -101,6 +101,58 @@ describe("own-pain", () => {
 			put: 1,
 			medianMinutes: 243,
 		});
+	});
+
+	it("says the whole days before a morning as rows of the measure", async () => {
+		await soreAndPut();
+
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 2);
+
+		expect(section.split("\n")).toEqual([
+			"## Pains This Machine Read on Itself",
+			"",
+			expect.stringMatching(/^The calls this machine's sessions had refused/u),
+			"",
+			"Of 1 pain that went sore, 1 was put to the network by a session that met it, with nobody watching; the aim is each of them, in minutes.",
+			"",
+			"| Day | Calls | Sessions | Ways | Went sore | Put | Not put | Median minutes to put |",
+			"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+			"| 2026-12-16 | 5 | 2 | 1 | 1 | 1 | 0 | 243 |",
+			"",
+		]);
+	});
+
+	it("leaves the day a measure is made in out of its rows", async () => {
+		await soreAndPut();
+
+		const section = await painsSection(Date.parse("2026-12-16T23:00:00Z"), 1);
+
+		expect(section).toContain("| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | none |");
+		expect(section).not.toContain("| 2026-12-16 |");
+	});
+
+	it("says sore pains nobody put beside the aim", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(painsFolder(), pain(hoursAgo));
+		}
+		await countPain(painsFolder(), pain(0), true);
+
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
+
+		expect(section).toContain(
+			"Of 1 pain that went sore, 0 were put to the network by a session that met them, with nobody watching",
+		);
+		expect(section).toContain("| 2026-12-16 | 5 | 1 | 1 | 1 | 0 | 1 | none |");
+	});
+
+	it("says a machine that kept nothing so, with its days as none", async () => {
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
+
+		expect(section).toContain(
+			"No call was kept as refused or failed in these days: no session here met one, or none ran a harness that reads them.",
+		);
+		expect(section).toContain("| 2026-12-16 | 0 | 0 | 0 | 0 | 0 | 0 | none |");
 	});
 
 	it("refuses a day that names none", async () => {
