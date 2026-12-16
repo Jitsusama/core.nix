@@ -15067,18 +15067,18 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Tells what this machine was handed to lend itself how the
-    /// machine it borrows from is seen, by whether one of this node's
-    /// links reaches it, before anything is lent of it: the first
-    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
-    /// borrowing from none tells it nothing.
+    /// Tells what this machine was handed to lend itself its realm
+    /// and how the machine it borrows from is seen, by whether one of
+    /// this node's links reaches it, before anything is lent of it:
+    /// the first telling stands ([`crate::lend::lender::Lender::sees`]).
+    /// A node borrowing from none tells it its realm alone.
     fn sees_its_lender(&self) {
-        let Some(lender) = self.lends_from.clone() else {
-            return;
-        };
-        let (asks, from) = (self.asks.clone(), lender.clone());
-        self.handed
-            .sees(&lender, move || asks.there(&from).is_some());
+        self.handed.counted_for(&self.realm);
+        if let Some(lender) = self.lends_from.clone() {
+            let (asks, from) = (self.asks.clone(), lender.clone());
+            self.handed
+                .sees(&lender, move || asks.there(&from).is_some());
+        }
     }
 
     /// Whether the client carrying a link's asks may hand this machine a

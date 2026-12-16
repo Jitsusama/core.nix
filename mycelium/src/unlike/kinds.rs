@@ -1,0 +1,235 @@
+//! The differences this build makes between a session on a worker
+//! machine and one on a machine made for the person: each thing the
+//! first is refused that the second is given, with the name it is
+//! counted by. Nothing is counted that isn't on this list, and a
+//! refusal that goes takes its line out with it, so the list is
+//! whole: whoever reads it can say which differences he keeps.
+
+/// A thing a session on a worker machine is refused that a session on
+/// a machine made for the person is given. Each says what is refused,
+/// what the other session gets, and what the refusal is there to
+/// guard, so whoever reads this list can say which he keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// A message that is a hold or a pivot, or any intent but news, a
+    /// question or a finding. A session on a machine made for the
+    /// person says any: its hold parks every session it names. It
+    /// guards against a session on a shared machine stopping or
+    /// turning the work of others.
+    SayIntent,
+    /// A message that ends a hold. A session on a machine made for the
+    /// person ends its own hold, and another's on the person's word.
+    /// It guards the same as [`Self::SayIntent`].
+    EndHold,
+    /// A message to the whole machine's group. A session on a machine
+    /// made for the person says there, as before a restart. A worker's
+    /// session hears that group and may only answer by address.
+    SayToMachine,
+    /// A message to a whole kind of group named alone, as every
+    /// quest's at once. A session on a machine made for the person
+    /// says to it. It guards against one session reaching wider than
+    /// its machine.
+    SayToKind,
+    /// A message to the receptors' network, where what is said is
+    /// weighed as a fact sensed outside. A session on a machine made
+    /// for the person says there too; only a receptor should.
+    SayToReceptors,
+    /// A message that answers what the whole machine heard, or is of a
+    /// shape this node's build doesn't know, either of which every
+    /// session of the machine would hear as steering it. A session on
+    /// a machine made for the person answers there.
+    Steer,
+    /// A run of a command on a machine named that is no worker machine
+    /// beside this one: the machine that made it, one its node keeps
+    /// no record of, one a person works at, or itself. A session on a
+    /// machine made for the person runs a command on any machine of
+    /// its realm.
+    RunThere,
+    /// A session started on a machine named that is no worker machine
+    /// beside this one, as [`Self::RunThere`] says. A session on a
+    /// machine made for the person starts one on any machine.
+    SproutThere,
+    /// A start of a session on the machine asked, over a link, that is
+    /// no gate, lend or arrival it answers a worker. A machine made
+    /// for the person has any machine of its realm start one.
+    LinkStart,
+    /// A steer of a session on the machine asked: the person's words
+    /// carried to it. A machine made for the person steers any session
+    /// of its realm.
+    LinkSteer,
+    /// An update of the machine asked to the build its realm runs. A
+    /// machine made for the person asks it of any.
+    LinkUpdate,
+    /// The mark that stays every start on the machine asked, laid or
+    /// lifted. A machine made for the person lays and lifts it on any.
+    LinkBrake,
+    /// A stop's record kept or dropped on the machine asked. A machine
+    /// made for the person keeps one there.
+    LinkStop,
+    /// The agents' starts of the machine asked stopped, resumed or
+    /// listed. A machine made for the person does each of any.
+    LinkStartsOf,
+    /// The entries of a session on the machine asked: what it said and
+    /// did, read from its log. A machine made for the person reads
+    /// those of any session of its realm.
+    LinkEntries,
+    /// A build handed to the machine asked to take and run as its
+    /// node. A machine made for the person hands one to any.
+    LinkTake,
+    /// A carry of a quest and its sessions to or from the machine
+    /// asked. A machine made for the person carries any quest it
+    /// holds.
+    LinkCarry,
+    /// The end of a session held on the machine asked. A machine made
+    /// for the person ends any session of its realm.
+    LinkEnd,
+    /// A command run on the machine asked for a session waiting on it.
+    /// A machine made for the person runs one on any machine.
+    LinkRun,
+    /// A model call or a push of a machine cut off from the lend
+    /// (`mycelium lend cut`). A machine made for the person holds its
+    /// own keys, so nothing cuts it off. It guards against a made
+    /// machine that spends or pushes what it shouldn't.
+    LendCutOff,
+    /// A call of a machine no lend names, one more than one lend
+    /// names, or one its link named by word alone. A machine made for
+    /// the person asks with its own key and is named by nothing.
+    LendNotNamed,
+    /// A call through a budget that isn't the machine's own, or of a
+    /// model where its lend caps no spend of the machine's or names
+    /// no budget in spend-watch. A machine made for the person spends
+    /// whatever its key reaches.
+    LendBudget,
+    /// A call by a method or to a path its budget doesn't list. A
+    /// machine made for the person asks its upstream anything.
+    LendPath,
+    /// A call of a model the lend holds no price for. A session on a
+    /// machine made for the person chooses any model its key reaches.
+    /// It is there so a made machine's spend can be bounded.
+    LendModel,
+    /// A call whose cost the lend can't bound from its body: no most
+    /// tokens named or more than the model's, a service tier with no
+    /// price, a conversation or prompt its upstream keeps, more than
+    /// one answer, or a body past the lend's most. A session on a
+    /// machine made for the person makes each of those calls.
+    LendCost,
+    /// A call past the machine's requests or dollars of the day, its
+    /// own or what is kept from the workers beside it. A machine made
+    /// for the person has no day's cap of the lend's.
+    LendDay,
+    /// A model call while spend-watch is silent, declares no such
+    /// budget, or says the budget is past an allowance. A session on
+    /// a machine made for the person is held to no word of
+    /// spend-watch's by a lend.
+    LendSpendWatch,
+    /// A call of a worker beside the machine asked that is no model
+    /// call, or that the machine has nothing handed it to lend. A
+    /// machine made for the person is beside nothing.
+    LendBeside,
+}
+
+impl Kind {
+    /// Every kind, in the order the list above gives them.
+    pub const ALL: [Self; 28] = [
+        Self::SayIntent,
+        Self::EndHold,
+        Self::SayToMachine,
+        Self::SayToKind,
+        Self::SayToReceptors,
+        Self::Steer,
+        Self::RunThere,
+        Self::SproutThere,
+        Self::LinkStart,
+        Self::LinkSteer,
+        Self::LinkUpdate,
+        Self::LinkBrake,
+        Self::LinkStop,
+        Self::LinkStartsOf,
+        Self::LinkEntries,
+        Self::LinkTake,
+        Self::LinkCarry,
+        Self::LinkEnd,
+        Self::LinkRun,
+        Self::LendCutOff,
+        Self::LendNotNamed,
+        Self::LendBudget,
+        Self::LendPath,
+        Self::LendModel,
+        Self::LendCost,
+        Self::LendDay,
+        Self::LendSpendWatch,
+        Self::LendBeside,
+    ];
+
+    /// The name the kind is counted by: where it is refused, the
+    /// worker socket, a link's end or the lend, then what, in lower case letters,
+    /// digits and `:._-` alone and 64 bytes at the most, since a need
+    /// is keyed by it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::SayIntent => "socket:say-intent",
+            Self::EndHold => "socket:end-hold",
+            Self::SayToMachine => "socket:say-to-machine",
+            Self::SayToKind => "socket:say-to-kind",
+            Self::SayToReceptors => "socket:say-to-receptors",
+            Self::Steer => "socket:steer",
+            Self::RunThere => "socket:run-there",
+            Self::SproutThere => "socket:sprout-there",
+            Self::LinkStart => "link:start",
+            Self::LinkSteer => "link:steer",
+            Self::LinkUpdate => "link:update",
+            Self::LinkBrake => "link:brake",
+            Self::LinkStop => "link:stop",
+            Self::LinkStartsOf => "link:starts-of",
+            Self::LinkEntries => "link:entries",
+            Self::LinkTake => "link:take",
+            Self::LinkCarry => "link:carry",
+            Self::LinkEnd => "link:end",
+            Self::LinkRun => "link:run",
+            Self::LendCutOff => "lend:cut-off",
+            Self::LendNotNamed => "lend:not-named",
+            Self::LendBudget => "lend:budget",
+            Self::LendPath => "lend:path",
+            Self::LendModel => "lend:model",
+            Self::LendCost => "lend:cost",
+            Self::LendDay => "lend:day",
+            Self::LendSpendWatch => "lend:spend-watch",
+            Self::LendBeside => "lend:beside",
+        }
+    }
+
+    /// What the refused act is of, in eight plain words at the most: a
+    /// need is put about these, so a session of that area takes it.
+    pub const fn about(self) -> &'static [&'static str] {
+        match self {
+            Self::SayIntent => &["message", "intent", "hold", "pivot"],
+            Self::EndHold => &["message", "hold", "end"],
+            Self::SayToMachine => &["message", "machine", "group"],
+            Self::SayToKind => &["message", "group", "kind"],
+            Self::SayToReceptors => &["message", "receptors", "group"],
+            Self::Steer => &["message", "steer", "machine", "answer"],
+            Self::RunThere => &["run", "command", "machine", "named"],
+            Self::SproutThere => &["sprout", "session", "machine", "named"],
+            Self::LinkStart => &["link", "start", "session", "machine"],
+            Self::LinkSteer => &["link", "steer", "session"],
+            Self::LinkUpdate => &["link", "update", "machine", "build"],
+            Self::LinkBrake => &["link", "brake", "starts", "mark"],
+            Self::LinkStop => &["link", "stop", "record"],
+            Self::LinkStartsOf => &["link", "starts", "agents", "list"],
+            Self::LinkEntries => &["link", "entries", "session", "log"],
+            Self::LinkTake => &["link", "take", "build", "node"],
+            Self::LinkCarry => &["link", "carry", "quest", "session"],
+            Self::LinkEnd => &["link", "end", "session"],
+            Self::LinkRun => &["link", "run", "command", "machine"],
+            Self::LendCutOff => &["lend", "cut", "machine", "model"],
+            Self::LendNotNamed => &["lend", "machine", "named", "budget"],
+            Self::LendBudget => &["lend", "budget", "model", "cap"],
+            Self::LendPath => &["lend", "path", "method", "upstream"],
+            Self::LendModel => &["lend", "model", "choice", "price"],
+            Self::LendCost => &["lend", "request", "cost", "tokens"],
+            Self::LendDay => &["lend", "day", "cap", "spend"],
+            Self::LendSpendWatch => &["lend", "spend", "watch", "budget"],
+            Self::LendBeside => &["lend", "worker", "beside", "handed"],
+        }
+    }
+}
