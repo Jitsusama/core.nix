@@ -46,10 +46,11 @@ import {
 	shedLedger,
 	shrinkLedger,
 } from "../../lib/core/observability/ledger/index.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { claimLease, LEDGER_NAME, ledgerBytes } from "./keeper.ts";
 import { DAY_MS, sweepSamples } from "./resources.ts";
-import type { StopsRead } from "./shed-stops.ts";
+import { homeStops, type StopsRead } from "./shed-stops.ts";
 import { freeBeside, SHRINK_HELD_NAME, SHRINK_SPARE_BYTES } from "./shrink.ts";
 
 /** The record of the last shedding, beside the ledger. */
@@ -344,4 +345,26 @@ async function shrinkOnce(
 		truncated,
 		...(stalled === undefined ? {} : { appsStallUs: stalled }),
 	};
+}
+
+/**
+ * Shed the ledger in `dir`, the package's own unless given, pausing as
+ * this machine's stops say. By itself it takes nothing before a first
+ * run by hand has left its record.
+ */
+export async function shedHere(
+	asked: { byHand?: boolean; shrink?: boolean; minutes?: number } = {},
+	dir = stateDir("observability"),
+): Promise<ShedSettled> {
+	const stops = homeStops();
+	return await settleShed(dir, {
+		pause: stops.pause,
+		stops: stops.reads,
+		appsStallUs: stops.stallUs,
+		...(asked.byHand ? { byHand: true } : {}),
+		...(asked.shrink ? { shrink: true } : {}),
+		...(asked.minutes === undefined
+			? {}
+			: { atMostMs: asked.minutes * 60_000 }),
+	});
 }

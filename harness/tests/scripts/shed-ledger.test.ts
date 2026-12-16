@@ -7,10 +7,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SHED_NAME } from "../../extensions/spend-workflow/shed.ts";
+import { SHED_NAME, shedHere } from "../../extensions/spend-workflow/shed.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import { shedAfter } from "../../scripts/measure.ts";
-import { shedArguments, shedHere } from "../../scripts/shed-ledger.ts";
+import { shedArguments } from "../../scripts/shed-ledger.ts";
 import { callAged } from "../core/observability/ledger/aged.ts";
 
 let dir: string;

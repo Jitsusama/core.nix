@@ -84,7 +84,10 @@ import {
 	readStamp,
 	stampedPass,
 } from "../extensions/spend-workflow/keeper.ts";
-import type { ShedSettled } from "../extensions/spend-workflow/shed.ts";
+import {
+	type ShedSettled,
+	shedHere,
+} from "../extensions/spend-workflow/shed.ts";
 import {
 	openLedgerReader,
 	openTurnStore,
@@ -101,7 +104,6 @@ import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsSection } from "./runs-by-pair.ts";
-import { shedHere } from "./shed-ledger.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { waitsSection } from "./waits-on-one.ts";

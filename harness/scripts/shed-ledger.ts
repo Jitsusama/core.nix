@@ -21,12 +21,7 @@
  * (`measure.ts`), five minutes at the most, and never shrinks.
  */
 
-import {
-	type ShedSettled,
-	settleShed,
-} from "../extensions/spend-workflow/shed.ts";
-import { homeStops } from "../extensions/spend-workflow/shed-stops.ts";
-import { stateDir } from "../lib/internal/paths.ts";
+import { shedHere } from "../extensions/spend-workflow/shed.ts";
 
 const USAGE = "Usage: node scripts/shed-ledger.ts [--shrink] [--minutes N]";
 
@@ -47,28 +42,6 @@ export function shedArguments(
 		} else return { stray: String(arg) };
 	}
 	return { shrink, minutes };
-}
-
-/**
- * Shed the ledger in `dir`, the package's own unless given, pausing as
- * this machine's stops say. By itself it takes nothing before a first
- * run by hand has left its record.
- */
-export async function shedHere(
-	asked: { byHand?: boolean; shrink?: boolean; minutes?: number } = {},
-	dir = stateDir("observability"),
-): Promise<ShedSettled> {
-	const stops = homeStops();
-	return await settleShed(dir, {
-		pause: stops.pause,
-		stops: stops.reads,
-		appsStallUs: stops.stallUs,
-		...(asked.byHand ? { byHand: true } : {}),
-		...(asked.shrink ? { shrink: true } : {}),
-		...(asked.minutes === undefined
-			? {}
-			: { atMostMs: asked.minutes * 60_000 }),
-	});
 }
 
 async function main(): Promise<void> {
