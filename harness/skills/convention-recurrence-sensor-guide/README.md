@@ -17,3 +17,9 @@ It also covers the learning sensor,
 which counts the refusals, guard blocks and broken standing rules
 that recur across sessions, so each can become a harness change
 whose effect the next run measures.
+
+And the ask sensor,
+[`scripts/ask-sensor.ts`](../../scripts/ask-sensor.ts), which
+counts the asks that reached the person by what he did with
+each, so the share a session could have settled itself can be
+bent to zero.

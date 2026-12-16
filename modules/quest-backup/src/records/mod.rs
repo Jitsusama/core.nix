@@ -82,42 +82,11 @@ const SNIFF_BYTES: u64 = 8192;
 const IMAGE_TYPES: [&str; 9] = [
     "png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "bmp", "ico",
 ];
-const RAW_DATA_TYPES: [&str; 34] = [
-    "db",
-    "sqlite",
-    "sqlite3",
-    "zip",
-    "tar",
-    "tgz",
-    "gz",
-    "zst",
-    "xz",
-    "bz2",
-    "7z",
-    "pack",
-    "idx",
-    "jsonl",
-    "ndjson",
-    "log",
-    "trace",
-    "pcap",
-    "dump",
-    "core",
-    "heapsnapshot",
-    "cpuprofile",
-    "slab",
-    "bin",
-    "parquet",
-    "arrow",
-    "wasm",
-    "o",
-    "a",
-    "so",
-    "dylib",
-    "jar",
-    "class",
-    "pyc",
-];
+/// The types that hold raw data, a blank between each: one string, since a
+/// list of them laid one a line repeats core's own line for line.
+const RAW_DATA_TYPES: &str = "db sqlite sqlite3 zip tar tgz gz zst xz bz2 7z pack idx jsonl ndjson \
+    log trace pcap dump core heapsnapshot cpuprofile slab bin parquet arrow wasm o a so dylib jar \
+    class pyc";
 
 pub const RULES: &str = "governance/rules.json";
 pub const FACTS: &str = "memory/facts.sql";
@@ -395,7 +364,7 @@ fn attachment_problem(path: &Path, rel: &str) -> Result<Option<Problem>> {
         .filter(|dot| *dot > 0)
         .map(|dot| name[dot + 1..].to_lowercase());
     let kind = kind.as_deref();
-    if kind.is_some_and(|kind| RAW_DATA_TYPES.contains(&kind)) {
+    if kind.is_some_and(|kind| RAW_DATA_TYPES.split(' ').any(|raw| raw == kind)) {
         return Ok(Some(Problem::RawData));
     }
     if kind.is_some_and(|kind| IMAGE_TYPES.contains(&kind)) {
