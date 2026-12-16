@@ -88,6 +88,8 @@ a module of `tests.rs` that shares its helpers:
   what moved after, and one no sense is of is dropped. A place
   asking inside a second of a saying for any reads that one,
   and once it is a second old the next has the lists said again.
+- `kept_moved.rs`: a machine the store says moved is said to the tray
+  of a cell that senses the machines, with no minute passing.
 - `keys.rs`: a cell whose senses come to be kept under another key
   from one gathering to the next, its senses as they were, keeps
   each record whole at its count, a refusal too, so a wait hears no
