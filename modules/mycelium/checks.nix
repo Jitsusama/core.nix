@@ -18228,9 +18228,13 @@ onLinux {
         # not, five passages an ask that say the words it chose, for
         # a session this machine started and not strict: which is
         # the frame's purpose, and more than a quest asked for by its
-        # id reaches. The log says who asked, how many words and how
-        # it went, never a word. It crosses no link with the machine
-        # that keeps copies (`crosses` of src/link/frames/copies.rs).
+        # id reaches. The log says who asked, how many words, how it
+        # went and the ids of the quests an answer named (`naming`
+        # there), never a word, a title or a passage. A machine of an
+        # answer that says both its rows and why it was silent is
+        # refused (`only_said` of src/wire/chemosense.rs). It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Chemosense"
