@@ -178,7 +178,11 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
-        let first = |ask: &Value| ask["steer"]["want"] == record["answers"]["want"];
+        // One moved up since he answered the record's first (kept.rs's
+        // `moved_up`) stood beside that first, whose answer is kept.
+        let first = |ask: &Value| {
+            ask["steer"]["want"] == record["answers"]["want"] && record["movedUp"] != true
+        };
         if steer.as_ref().is_ok_and(|ask| !first(ask)) {
             return Some(Err(format!(
                 "{address} isn't heard now, and only the first thing it asks is answered \
