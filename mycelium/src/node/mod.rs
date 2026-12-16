@@ -213,6 +213,7 @@ pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
 mod start_unread;
+mod starter_ends;
 mod steer_surface;
 use start_unread::start_taken;
 mod start_refused;
@@ -16538,95 +16539,6 @@ impl<S: Store> Shared<S> {
             .but_shared(claims(sessions))
             .of(&self.machine, held)
             .is_some_and(|starter| starter.eq_ignore_ascii_case(address))
-    }
-
-    /// Ends the session held here as `held` for good, as the node of the
-    /// linked machine `from` asks for `cell`, whose start that node's book
-    /// says it is: only from this node's own process or the person's, as
-    /// a link's end is, and only where this node's book let the start go
-    /// ahead as relayed from `from` and landed here: an agent's, or the
-    /// person's over a link its key proved, as [`Self::relayed_start`]
-    /// books it, so no machine ends a start asked here, another
-    /// machine's, or one relayed over a link no key proved (ISXEG8,
-    /// 3305003f). It ends as the person's own end does, what it
-    /// sprouted with it ([`end_with_its_sprouts`]), and each is said,
-    /// with its hold, cell and relaying machine. Where `orphaned` says the
-    /// cell has ended and its orchestrator asks in its place, it ends only
-    /// as [`Self::orphan_barred_here`] lets it, and its quest and the
-    /// orchestrator's word on its tree are said too.
-    async fn end_start(
-        &self,
-        held: &str,
-        from: &str,
-        cell: &str,
-        orphaned: Option<&hold::end::Orphaned>,
-    ) -> Reply {
-        let ((by, ..), unlisted) = self.judged_noting().await?;
-        // Taken from the asker a start is booked relayed from
-        // ([`Self::relayed_start`]): on a machine no person works on that
-        // is any asker, since its sessions ask on the worker socket and
-        // only the node's own account reaches this one, as the link's
-        // end does; where they run as that account they may signal any
-        // hold themselves, so taking their ask gains them nothing. Where a
-        // person works, the node's own process and the person's login are
-        // taken, as a link's end is, and a start one of them relayed is
-        // found below only where a link's key proved the machine it was
-        // booked from.
-        if !(self.processes.is_unattended() || asker::relays(self.client, by)) {
-            said!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
-            return Err(format!(
-                "{} takes a starter's end only where no person works, as from a link's end, \
-                 and a person works here, so this asker, judged {by}, isn't taken{}",
-                self.machine,
-                since_unlisted(unlisted.as_ref())
-            ));
-        }
-        let relayed = self.starts.relayed_from(held, &self.machine);
-        if relayed.as_deref() != Some(from) {
-            said!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
-            return Err(format!(
-                "{} ends {held} for its starter only where it took it as a start \
-                 relayed from {from}, and its book says no such start landed as it",
-                self.machine
-            ));
-        }
-        if let Some(orphaned) = orphaned {
-            // The book here names no starter of a relayed start but
-            // the one a carry's arrival was said to have left with,
-            // since the link's end asked for it, so who started it is
-            // the relaying node's word, as for any end of its start
-            // above; but this node sees its own sessions afresh, so a
-            // starter standing here bars it.
-            if let Err(why) = self.orphan_barred_here(held, orphaned).await {
-                said!(
-                    "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
-                    why.escape_debug()
-                );
-                return Err(why);
-            }
-        }
-        let folder = self.held.clone();
-        let id = held.to_owned();
-        let ending = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id))
-            .await
-            .map_err(|error| format!("its end stopped: {error}"))?
-            .map_err(|error| {
-                said!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
-                format!("{held} didn't end: {error}")
-            })?;
-        match orphaned {
-            Some(orphaned) => {
-                said!("ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed");
-            }
-            None => {
-                said!("ended {held:?}, held here, for {cell:?}, whose start {from:?} relayed");
-            }
-        }
-        Ok(Response::Ended {
-            machine: self.machine.clone(),
-            held: held.to_owned(),
-            ending,
-        })
     }
 
     /// Proves `address`, asking from its session `asking`, orchestrates the
