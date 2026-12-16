@@ -660,9 +660,9 @@ offers `power standby` again, never the bare key or a wake.
   standby, `wake`; no power, its look; this machine's network down,
   said so. One that says some lists them, and says how many ids net
   didn't learn either way of, refused, cut short or not reached in time.
-  Away from home nothing is asked. They're said with the app on screen
-  first, then those running, then the rest by name. An app not in the
-  list isn't found.
+  Away, nothing is asked. They're said with the app on screen first,
+  then those running, then the rest by name. An app not in the list
+  isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
   closes it on a DELETE. Away from home, by the record, nothing is
@@ -801,9 +801,8 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer in the clear that isn't HTTP (a line opening `HTTP/` and a
-version's number, then a status of three digits from 100, spaced by
-spaces or tabs) reads as a broken connection; one inside the session
+An answer in the clear that isn't HTTP (`HTTP/`, a version, then a
+three-digit status from 100, spaced by blanks) reads as broken; one inside the session
 that opened under its key yet won't read as HTTP net holds came from
 the proven accessory, which may have forgotten before answering, so
 it's said as unreadable, naming the accessory, and asked again. A
@@ -817,8 +816,8 @@ screen, are said as what answered at its address says at pair-setup
 and verify, since nothing may have proved itself before M2, and M4,
 which comes after the accessory's proof, travels in the clear; at
 remove-pairing, inside the session, each is said as the error it is,
-since pair's reading of it can't be true of an accessory that has
-just taken this machine's pairing. An advert is unproven mDNS, so
+since pair's reading can't hold for an accessory that just took this
+machine's pairing. An advert is unproven mDNS, so
 what it says of pairing is said as the advert's word. Its `sf` is HAP's
 status flags, a number whose lowest bit says it's paired with nothing,
 so `sf=1` and `sf=5` (a fault found) are open; one whose bit is clear
@@ -839,23 +838,20 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 `humidity`, `running`, `mode`, `target_c`, `heat_below_c`,
 `cool_above_c`, `sensors`) under `--json`.
 
-- An accessory picks a new port at each start, and says it only over
-  mDNS, so each act first asks the accessory's own address on 5353 from
-  a port of net's, with the unicast-answer bit set, rather than asking
-  224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
-  TXT says whether it's open to pairing (`sf`'s lowest bit), and may
-  come in a datagram apart from the SRV, so the two are joined by
-  their instance's name, the instance whose SRV came first being the
-  accessory's, and nothing else being kept once it is. Only pair reads
-  the TXT (`advert`), so only pair waits for it, asking that instance's
-  TXT by its name as written beside every instance at each round
-  after, two rounds at least; verify, and every act after it, ends its
-  ask at the port (`listening`). An ask is four half-second rounds,
-  six where the SRV comes late, each read waiting only what's left of
-  its round. A datagram is the accessory's by its
-  source address alone, so a forger on the link can refuse a pair or
-  miss a read, but never pairs: pair-setup and verify prove the
-  accessory.
+- An accessory picks a new port at each start and says it only over
+  mDNS, so each act asks the accessory's own address on 5353 from a
+  port of net's, unicast-answer bit set, rather than 224.0.0.251, whose
+  answers a firewall may drop (`discover.rs`). Its TXT says whether
+  it's open to pairing (`sf`'s lowest bit) and may come apart from the
+  SRV, so the two are joined by instance name, the first SRV's
+  instance being the accessory's and nothing else kept once it is.
+  Only pair reads the TXT (`advert`) and waits for it, asking it by
+  name at each round after, two rounds at least; verify and every act
+  after it end at the port (`listening`). An ask is four half-second
+  rounds, six where the SRV comes late, each read waiting only what's
+  left of its round. A datagram is the accessory's by its source
+  address alone, so a forger on the link can refuse a pair or miss a
+  read, but never pairs: pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
