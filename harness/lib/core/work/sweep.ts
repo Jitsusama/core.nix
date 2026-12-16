@@ -2540,8 +2540,8 @@ async function removeMarked(
 }
 
 /**
- * Take a snapshot another provider cut that a live session holds and
- * nothing has used since `idle.usedAt`, through its provider, unless a
+ * Take a snapshot another provider cut that a live session or nobody
+ * holds, unused since `idle.usedAt`, through its provider, unless a
  * session asks for it meanwhile. Marked going first, under this run's
  * `lock`, since its provider's removal outlasts what a record's lock may
  * be held for: a session asking for it then waits and cuts it afresh.

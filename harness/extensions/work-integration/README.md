@@ -1324,9 +1324,13 @@ at most, and `idleProvidedStood` says how many. One whose record
 names no holder is judged the same way, as a git snapshot's is, and
 its line says "its record naming no holder": kept for that alone it
 stood for good and no line of any run named it, as a session on a
-Mac read of one hypha's snapshots on 16 December. Should its removal fail with the tree
-standing, its record names the process that tried, so the ended rules
-judge it once that process has gone. They go last, oldest
+Mac read of one hypha's snapshots on 16 December. Where a folder has
+several records the line is read off one that names a holder, if any
+does. Should its removal fail with the tree standing, its record
+names whoever tried: the sweeping process, or in a host the
+conversation the sweep ran in, which then lists the snapshot among its
+own until it closes. The ended rules judge it once that has ended.
+They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

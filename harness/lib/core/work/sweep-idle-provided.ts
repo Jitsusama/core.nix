@@ -1,6 +1,6 @@
 /**
  * Which snapshots another provider cut the sweep takes from the live
- * sessions holding them.
+ * sessions holding them, or from a record naming no holder.
  *
  * The idle rules of `sweep-idle.ts` take a git snapshot a live session
  * left unused four hours, moving it aside. A snapshot another provider
@@ -31,6 +31,7 @@ import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	lastUsed,
+	namesNoHolder,
 } from "./sweep-idle.ts";
 import { pinnedCommit } from "./tree.ts";
 
@@ -73,7 +74,21 @@ export interface ProvidedChoice extends IdleChoice {
 }
 
 /**
- * The snapshots among `held`, which live sessions hold, that a provider
+ * Whether `tree` speaks for its folder over `before`, the record chosen
+ * so far: one pinned at a commit over one that isn't, and among those
+ * one naming a holder over one naming none, so the line that says why
+ * the folder went says whose it was wherever a record of it does. The
+ * last listed of two alike speaks, and a listing's order is the disk's.
+ */
+function speaksOver(tree: HeldTree, before: HeldTree): boolean {
+	if (pinnedCommit(tree.identity) === undefined) return false;
+	if (pinnedCommit(before.identity) === undefined) return true;
+	return !namesNoHolder(tree) || namesNoHolder(before);
+}
+
+/**
+ * The snapshots among `held`, which live sessions hold or whose records
+ * name no holder, that a provider
  * other than git's cut, that nothing has used within
  * {@link IDLE_PROVIDED_MS}, and that their provider says lose nothing by
  * going, at most `choice.most` of them, least recently used first. Each
@@ -113,9 +128,9 @@ export async function* eachIdleProvided(
 		}
 		const usedAt = lastUsed(tree, choice.askedAt(tree.path, tree.identity.key));
 		const before = byPath.get(path);
-		const pinned = pinnedCommit(tree.identity) !== undefined;
+		const speaks = before === undefined || speaksOver(tree, before.tree);
 		byPath.set(path, {
-			tree: before !== undefined && !pinned ? before.tree : tree,
+			tree: before !== undefined && !speaks ? before.tree : tree,
 			usedAt: Math.max(usedAt, before?.usedAt ?? 0),
 			path,
 			provider,

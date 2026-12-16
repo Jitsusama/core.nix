@@ -22,9 +22,11 @@ import {
 	ENDED,
 	elsewhere,
 	exec,
+	listedByKey,
 	machineWithUs,
 	RUNNING,
 	setUp,
+	US_STARTED,
 } from "../support/sweep-live.ts";
 
 afterEach(() => {
@@ -74,6 +76,9 @@ const NAMING_NOBODY = [
 	["an empty list of owners", { owners: [] }],
 	// As records were written before the broker stamped who cut a tree.
 	["no owners at all", { owners: undefined }],
+	// A record is a file anybody may edit: neither is a holder.
+	["owners that are no list", { owners: {} }],
+	["a list holding no owner", { owners: [{ pid: "4002" }] }],
 ] as const;
 
 /**
@@ -334,11 +339,11 @@ describe("a provider's snapshot a live session holds", () => {
 	);
 
 	it.each(NAMING_NOBODY)(
-		"stays, its record naming nobody by %s, for each thing that keeps one a session holds",
+		"stays, its record naming nobody by %s, for a use within the day, a claim, a process in it, and its provider's word, silence or absence",
 		async (_how, how) => {
 			const kept = async (
 				ago: number,
-				provider: TreeProvider,
+				provider: TreeProvider | null,
 				more: (path: string) => Partial<SweepDeps> = () => ({}),
 			) => {
 				const setup = await setUp();
@@ -378,44 +383,105 @@ describe("a provider's snapshot a live session holds", () => {
 				await kept(2 * DAY_MS, mute),
 				"a provider that can't say what it keeps",
 			).toEqual(silent);
+			// What alone keeps a tree a carry filed, which no broker loads.
+			expect(
+				await kept(2 * DAY_MS, null),
+				"a provider that isn't loaded",
+			).toEqual(silent);
 		},
 	);
 
-	// Cleared to name nobody again it could never read as spent, so the
-	// memory names its remover: once that has ended, the ended rules
-	// judge it through every gate.
-	it("is kept, its record naming its remover and its session, when its provider fails saying the tree stands", async () => {
-		const setup = await setUp();
-		const path = unownedSnapshot(setup, "stuck", { owners: [] });
+	// The memory clears no mark to a record naming nobody, which the
+	// ended rules could never read as spent: it names whoever tried,
+	// this process here, so they judge the tree once that has ended.
+	it.each(NAMING_NOBODY)(
+		"is kept, its record naming nobody by %s, when its provider fails saying the tree stands, and names whoever tried, going once that has ended",
+		async (_how, how) => {
+			const setup = await setUp();
+			const path = unownedSnapshot(setup, "stuck", how);
 
-		const outcome = await sweep(
-			setup,
-			elsewhere(undefined, async () => {
-				throw Object.assign(new Error("it stands"), { treeStands: true });
-			}),
-		);
+			const outcome = await sweep(
+				setup,
+				elsewhere(undefined, async () => {
+					throw Object.assign(new Error("it stands"), { treeStands: true });
+				}),
+			);
 
-		expect(outcome.taken).toEqual([]);
-		expect(outcome.kept).toContainEqual({
-			path,
-			why: "its release left it standing: it stands",
-		});
-		const [after] = setup.memory.recall();
-		expect(
-			{
-				marked: after?.going !== undefined,
-				sessions: after?.sessions,
-				owners: after?.owners?.length,
-				stands: existsSync(path),
-			},
-			"its record once the mark is cleared",
-		).toEqual({
-			marked: false,
-			sessions: ["its-session"],
-			owners: 1,
-			stands: true,
-		});
-	});
+			expect(outcome.taken).toEqual([]);
+			expect(outcome.kept).toContainEqual({
+				path,
+				why: "its release left it standing: it stands",
+			});
+			const [after] = setup.memory.recall();
+			expect(
+				{
+					marked: after?.going !== undefined,
+					sessions: after?.sessions,
+					owners: after?.owners,
+					stands: existsSync(path),
+				},
+				"its record once the mark is cleared",
+			).toEqual({
+				marked: false,
+				sessions: ["its-session"],
+				owners: [
+					expect.objectContaining({
+						pid: process.pid,
+						startedAt: US_STARTED,
+					}),
+				],
+				stands: true,
+			});
+
+			// A later run, in a process of this number started since: the
+			// one that tried reads as ended.
+			const later = await sweep(setup, elsewhere(undefined), {
+				facts: {
+					alive: machineWithUs.alive,
+					startedAt: async (pid) =>
+						pid === process.pid ? US_STARTED + 1 : undefined,
+				},
+			});
+
+			expect(later.taken.map((one) => one.path)).toEqual([path]);
+			expect(setup.memory.recall(), "its record is gone").toEqual([]);
+		},
+	);
+
+	// Which record of a folder a listing gives last is the disk's to say,
+	// and the line is read off one of them.
+	it.each([
+		["before", "a-twin"],
+		["after", "z-twin"],
+	])(
+		"says whose it was where a twin listed %s it names nobody",
+		async (_where, twin) => {
+			const setup = await setUp();
+			const path = heldSnapshot(setup, "named");
+			const [first] = setup.memory.recall();
+			if (first === undefined) throw new Error("no record of the snapshot");
+			const { sessions: _, ...unheld } = first;
+			setup.memory.remember({
+				...unheld,
+				identity: { key: keyOf(twin), shareable: true },
+				owners: [],
+			});
+			askedAgo(setup, keyOf(twin), 2 * DAY_MS);
+			listedByKey(setup);
+
+			const outcome = await sweep(setup);
+
+			expect(outcome.taken).toEqual([
+				{
+					path,
+					sessions: ["its-session"],
+					commit: COMMIT,
+					why: "unasked for 48 h while its session stayed open",
+				},
+			]);
+			expect(setup.memory.recall(), "both records are gone").toEqual([]);
+		},
+	);
 
 	it("stays for a process that comes to work in it after the sweep chose it", async () => {
 		const setup = await setUp();
@@ -482,36 +548,45 @@ describe("a provider's snapshot a live session holds", () => {
 
 	// World files one tree under two keys, and each record dates its own
 	// asks.
-	it("is dated by every record of its folder, so one a twin was asked for within the day stays unmarked", async () => {
-		const setup = await setUp();
-		const path = heldSnapshot(setup, "twinned");
-		const [first] = setup.memory.recall();
-		if (first === undefined) throw new Error("no record of the snapshot");
-		// Its twin's own session has ended; only its ask is recent.
-		setup.memory.remember({
-			...first,
-			identity: { key: "world-twin", shareable: true },
-			owners: [ENDED],
-		});
-		let asked = 0;
-		const counting: TreeProvider = {
-			...elsewhere(undefined),
-			whyKept: async () => {
-				asked += 1;
-				return undefined;
-			},
-		};
+	it.each<readonly [string, object]>([
+		["whose session ended", { owners: [ENDED] }],
+		...NAMING_NOBODY.map(
+			([how, owners]) => [`naming nobody by ${how}`, owners] as const,
+		),
+	])(
+		"is dated by every record of its folder, so one a twin %s was asked for within the day stays unmarked",
+		async (_whose, owners) => {
+			const setup = await setUp();
+			const path = heldSnapshot(setup, "twinned");
+			const [first] = setup.memory.recall();
+			if (first === undefined) throw new Error("no record of the snapshot");
+			// Only its twin's ask is recent. Written as a file's text says it,
+			// which no type of ours holds to.
+			const twin = { ...first, ...owners };
+			setup.memory.remember({
+				...JSON.parse(JSON.stringify(twin)),
+				identity: { key: "its-twin", shareable: true },
+			});
+			let asked = 0;
+			const counting: TreeProvider = {
+				...elsewhere(undefined),
+				whyKept: async () => {
+					asked += 1;
+					return undefined;
+				},
+			};
 
-		const recent = await sweep(setup, counting);
-		askedAgo(setup, "world-twin", 3 * DAY_MS);
-		const old = await sweep(setup, counting);
+			const recent = await sweep(setup, counting);
+			askedAgo(setup, "its-twin", 3 * DAY_MS);
+			const old = await sweep(setup, counting);
 
-		expect(recent.taken, "taken while its twin was asked for").toEqual([]);
-		expect(recent.kept, "no attempt was made on it").toEqual([]);
-		expect(asked, "its provider was asked only once both were old").toBe(1);
-		expect(old.taken.map((one) => one.path)).toEqual([path]);
-		expect(setup.memory.recall(), "both records are gone").toEqual([]);
-	});
+			expect(recent.taken, "taken while its twin was asked for").toEqual([]);
+			expect(recent.kept, "no attempt was made on it").toEqual([]);
+			expect(asked, "its provider was asked only once both were old").toBe(1);
+			expect(old.taken.map((one) => one.path)).toEqual([path]);
+			expect(setup.memory.recall(), "both records are gone").toEqual([]);
+		},
+	);
 
 	it("is refused when its provider fails to remove it, its record left saying a removal stopped, and the run takes no more", async () => {
 		const setup = await setUp();
