@@ -32,16 +32,29 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
 ```
 
-With `--beside N` each worker's node also keeps a way of its own to
-the `N` workers named next after it, the last going round to the
-first, as machines made beside each other link. With one fewer than
-there are machines every worker dials every other, and each pair is
-dialled from both ends, as cloud machines given each other's lines
-are. With none the realm is a star: a worker links the person's node
-alone. Two workers that dial each other take each other's link over
-again and again, and a link that began again counts what it sent
-anew, so the workers' bytes read low there. The table counts those
-takeovers from the workers' logs, all summed; a star has none.
+With `--beside N` each worker's node also dials the `N` workers
+named next after it, the last going round to the first, as machines
+made beside each other link. With one fewer than there are machines
+every worker dials every other, and each pair is dialled from both
+ends, as cloud machines given each other's lines are. With none the
+realm is a star: a worker links the person's node alone.
+
+A worker is given those workers as a fleet's are given each other:
+as lines of a file of SSH links (`--ssh-file`), with a stand-in for
+`ssh` first on its search path that runs the far worker's
+`mycelium link` as a login there would. Neither then holds the other
+as a worker of its own, and the later-named of a pair rests on the
+other's dial once one link took the other over. No key is pinned to
+a name here: the stand-in reaches a machine by its name alone.
+
+With `--beside-by program` each is given the others as a maker is
+given the machines it made (`--via`), which no machine of a fleet is
+given another. Each then holds the other as a worker of its own, no
+pair rests, and the two take each other's link over again and again;
+a link that began again counts what it sent anew, so the workers'
+bytes read low there. It is kept to read that case, and its figures
+are of no fleet. The table counts takeovers from the workers' logs,
+all summed; a star has none.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \

@@ -118,6 +118,12 @@ struct Asked {
     /// and every word between two workers crosses that node.
     #[arg(long, default_value_t = 0, requires = "a_machine")]
     beside: usize,
+    /// With `--beside`, how each worker's node is given the workers
+    /// it dials: as lines of a file of SSH links, as a fleet's workers
+    /// are given each other, or as a provider's program, as a maker
+    /// is given its workers and no machine of a fleet another.
+    #[arg(long, value_enum, default_value_t = spread::By::Lines, requires = "a_machine")]
+    beside_by: spread::By,
     /// With `--a-machine`, how many cells come each minute for each
     /// thousand held, each on a worker and gone a minute later, as
     /// sessions start and end. With none no cell comes or goes while
@@ -239,7 +245,7 @@ fn measured(
         asked.folder.as_deref(),
         mycelium,
         cells.div_ceil(each),
-        asked.beside,
+        (asked.beside, asked.beside_by),
     )?;
     measures.extend(started);
     let over = over_links(asked, mycelium, day, &spread, cells);
