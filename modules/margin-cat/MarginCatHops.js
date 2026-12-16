@@ -62,13 +62,13 @@ function hop(from, to, lane, backs) {
 }
 
 // Its way from one of its own column's tops to another, `stack` their
-// tops from where it stands to hers, down or up the column's outer side
-// (the pile's), which has `room` beside it: out to that end, turned to
-// face the window, a hop back off it and in on the next top's end, and
-// so to hers. Null where a hop is too long.
+// tops from where it stands to hers, down or up the column's side on
+// the pile's side of her, which has `room` beside it: out to that end,
+// turned to face the window, a hop back off it and in on the next top's
+// end, and so to hers. Null where a hop is too long.
 function stacked(stack, room) {
     const ends = stack[0].to;
-    const x = ends - Letters.SQUARE;
+    const x = Math.floor(ends - Letters.SQUARE);
     const legs = [{ runs: x, up: stack[0].up, gaps: [], turns: true }];
     for (let nth = 1; nth < stack.length; nth += 1) {
         const one = hop({ x, up: stack[nth - 1].up }, { x, up: stack[nth].up },
@@ -122,11 +122,12 @@ function crossed(hops) {
         if (one.level) {
             gaps.push({ from: one.top.to, to: one.was.from });
         } else {
-            legs.push({ runs: one.was.from, up: one.was.up, gaps });
+            const off = Math.ceil(one.was.from);
+            legs.push({ runs: off, up: one.was.up, gaps });
             gaps = [];
             const lane = beside(one.top.to, one.gap);
-            legs.push(hop({ x: one.was.from, up: one.was.up },
-                { x: one.top.to - Letters.SQUARE, up: one.top.up }, lane, false));
+            legs.push(hop({ x: off, up: one.was.up },
+                { x: Math.floor(one.top.to - Letters.SQUARE), up: one.top.up }, lane, false));
         }
     }
     return { legs, gaps };
@@ -141,11 +142,12 @@ function crossed(hops) {
 // such arc is short enough, or it would come up through the corner of a
 // top beside it.
 function arced(from, to, x) {
-    const lands = Math.min(to.to - Letters.SQUARE, from.to - Letters.SQUARE - ACROSS.least);
+    const lands = Math.floor(Math.min(to.to - Letters.SQUARE,
+        from.to - Letters.SQUARE - ACROSS.least));
     const least = Math.max(to.from, Mail.OVER);
-    const off = Math.max(from.from,
+    const off = Math.round(Math.max(from.from,
         Math.min(from.to - Letters.SQUARE, Math.max(lands + ACROSS.least,
-            Math.min(x, lands + ACROSS.easy))));
+            Math.min(x, lands + ACROSS.easy)))));
     const across = off - lands;
     const rises = Math.max(Follows.LEAPS.rises, across / 6);
     const ms = lasts(from.up, to.up, rises);
@@ -176,23 +178,50 @@ function arced(from, to, x) {
 // seat there without a step, `lifted` as far as its top is over hers;
 // and its `legs` to the bag's place beside her: runs along a top and
 // hops between tops, each as Leaps.goes plays it. Null where no top
-// serves, and it goes after her by the air (Follows.aloft).
+// serves, and it goes after her by the air (Follows.aloft). Down or up
+// its own column it goes by the end that's the shorter way round, and
+// so may come to her other side than the one it stood on.
 function heads(lies, at, puppy, around) {
     if (!lies || !puppy || !at.seat || !at.column || !around.tiles) {
         return null;
     }
+    const told = { lies, at, puppy, around };
+    const stands = Letters.put(lies, puppy.x) + (Letters.SQUARE * lies.pixel) / 2;
+    const side = stands < at.seat.x + at.wide / 2 ? -1 : 1;
+    const near = sided(told, side);
+    const other = near === null || near.stacked ? sided(told, -side) : null;
+    return other !== null && other.stacked && (near === null || other.ran + NEAR < near.ran)
+        ? other : near;
+}
+
+// How far its `legs` run along tops in all, from `x`.
+function ran(legs, x) {
+    let from = x;
+    let all = 0;
+    for (const leg of legs) {
+        all += leg.hops ? 0 : Math.abs(leg.runs - from);
+        from = leg.hops ? leg.to.x : leg.runs;
+    }
+    return all;
+}
+
+// What heads() gives, were the pile to lie on that `side` of her seat
+// to be: with whether it's down or up its own column, `stacked`, and
+// how far it `ran`.
+function sided(told, side) {
+    const { lies, at, puppy, around } = told;
     const wide = Letters.SQUARE * lies.pixel;
     const stands = Letters.put(lies, puppy.x);
-    const side = stands + wide / 2 < at.seat.x + at.wide / 2 ? -1 : 1;
     const next = Letters.laid(Object.assign({}, at, { side }));
     const out = px => (side > 0 ? px - next.middle : next.middle - px) / next.pixel;
     const x = Math.round(out(side > 0 ? stands : stands + wide));
-    const lifted = (next.y - lies.y) / next.pixel + (puppy.lifted ?? 0);
+    const lifted = Math.round((next.y - lies.y) / next.pixel + (puppy.lifted ?? 0));
     const spanned = tile => {
         const ends = [out(tile.left), out(tile.left + tile.width)];
         return { from: Math.max(-next.screen.back - next.back, Math.min(ends[0], ends[1])),
             to: Math.min(next.ends + next.screen.ends, Math.max(ends[0], ends[1])),
-            up: (at.column.top - tile.top) / next.pixel, floats: tile.floats === true };
+            up: Math.round((at.column.top - tile.top) / next.pixel),
+            floats: tile.floats === true };
     };
     const same = (one, other) => Math.abs(one.from - other.from) < 1
         && Math.abs(one.to - other.to) < 1;
@@ -232,6 +261,8 @@ function heads(lies, at, puppy, around) {
     if (legs === null || legs.indexOf(null) >= 0) {
         return null;
     }
+    const whole = legs.concat([{ runs: Mail.OVER, up: 0, gaps }]);
     return { side, puppy: { x, faces: puppy.faces * lies.side * side, past: 1, lifted },
-        legs: legs.concat([{ runs: Mail.OVER, up: 0, gaps }]) };
+        legs: whole, stacked: !mine.floats && !hers.floats && same(mine, hers),
+        ran: ran(whole, x) };
 }
