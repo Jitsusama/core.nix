@@ -2294,6 +2294,37 @@ mod tests {
         }
     }
 
+    /// Words alone are for a line that offers no answers. A question
+    /// that offers some is served unheard offering what its session
+    /// offered, and his own words to it go as its answer, named by
+    /// its want, which the harness takes as one; a talk of them alone
+    /// would leave the want standing.
+    #[test]
+    fn his_words_to_a_question_that_offers_answers_go_as_its_answer() {
+        let mut kept = Kept::default();
+        let made = [asks("SKIFF", AT, "aa")];
+        let _ = served(&mut kept, &made, Heard::Unheard, NOON);
+        let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        assert_eq!(
+            gone[0]["answers"], made[0]["answers"],
+            "an unheard question that offers answers was served offering others"
+        );
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let _ = served(&mut kept, &made, Heard::Without, NOON + 1_000);
+        let give = kept.to_give(NOON + 1_000);
+        let named = json!({"ask": "answer", "address": "SKIFF",
+            "want": format!("question@{AT}"), "other": "the blue key"});
+        assert_eq!(
+            give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
+            vec![&named],
+            "his words to a question that offers answers didn't go as its answer"
+        );
+    }
+
     /// His words answer what he was shown. An entry laid in the file
     /// under the sum of a session's real line may show other words; he
     /// types to those, and handed alone they would read as his answer
