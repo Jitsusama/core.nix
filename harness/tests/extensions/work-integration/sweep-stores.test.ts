@@ -40,6 +40,10 @@ import {
 } from "../../../lib/core/session/engine-pass.ts";
 import { rosterPath } from "../../../lib/core/session/roster.ts";
 import {
+	agedBundlesStamp,
+	ageStoredBundles,
+} from "../../../lib/core/web/aging.ts";
+import {
 	ageCompiledInState,
 	agedCompiledStamp,
 } from "../../../lib/internal/fence/compile-cache-aging.ts";
@@ -109,7 +113,7 @@ function countsSaidFor(what: string): string[] {
 	return (pass?.counts ?? []).map(([key]) => key).sort();
 }
 
-it("names the five stores a bounded pass ages, each by its own stamp", () => {
+it("names the six stores a bounded pass ages, each by its own stamp", () => {
 	expect(storePasses().map(({ what, stamp }) => ({ what, stamp }))).toEqual([
 		{
 			what: "review rounds",
@@ -122,6 +126,10 @@ it("names the five stores a bounded pass ages, each by its own stamp", () => {
 		{
 			what: "tool results",
 			stamp: join(stateDir("tool-results"), ".aged.json"),
+		},
+		{
+			what: "page captures",
+			stamp: join(stateDir("web-bundles"), ".aged.json"),
 		},
 		{
 			what: "compiled code",
@@ -180,6 +188,43 @@ describe("what a real pass stamps, as the sweeper says it", () => {
 		]);
 		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(
 			countsSaidFor("tool results"),
+		);
+	});
+
+	it("says the folders a pass over page captures read and the captures it removed", async () => {
+		const capture = join(root, "one", "r-aaaaaa");
+		mkdirSync(capture, { recursive: true });
+		old(join(capture, "dom.html"));
+		const when = new Date(Date.now() - 30 * DAY);
+		utimesSync(capture, when, when);
+		mkdirSync(join(root, "two"));
+		const stamp = agedBundlesStamp(root);
+
+		// A machine's first pass counts what is past the bound and leaves it.
+		await ageStoredBundles({ root, olderThanMs: 7 * DAY, everyMs: DAY });
+		expect(await tookAsSaid("page captures", stamp)).toEqual([
+			"folders read 2",
+			"captures removed 0",
+			"captures that wouldn't go 0",
+			"captures a first pass counted and left 1",
+			"0.0 MiB",
+		]);
+
+		await ageStoredBundles({
+			root,
+			olderThanMs: 7 * DAY,
+			everyMs: DAY,
+			now: () => Date.now() + 2 * DAY,
+		});
+		expect(await tookAsSaid("page captures", stamp)).toEqual([
+			"folders read 2",
+			"captures removed 1",
+			"captures that wouldn't go 0",
+			"captures a first pass counted and left 0",
+			"0.0 MiB",
+		]);
+		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(
+			countsSaidFor("page captures"),
 		);
 	});
 
