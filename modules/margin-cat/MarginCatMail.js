@@ -47,6 +47,8 @@ const DRAWN = {
     offersWag: "puppyOfferingWag",
     bagNoses: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
     shoulders: ["puppyShoulderingA", "puppyShoulderingB"],
+    bears: strides("puppyBearing"),
+    unslings: ["puppyUnslingingA", "puppyUnslingingB"],
     abouts: "puppyPostingAbout",
     bag: "mailbag"
 };
@@ -174,6 +176,12 @@ function fronts(x) {
     return { x: x + FRONTED.x, y: FRONTED.y, over: true };
 }
 
+// The letter in the jaws of a puppy striding in `pose` at `x`, a row lower
+// in the two strides its trunk dips in.
+function borne(pose, x, faces) {
+    return jaws(x, pose.endsWith("AOn") || pose.endsWith("COn") ? DIPS : CARRIED, faces);
+}
+
 // It steps to `x` beside the pile the way it faces, or backwards where
 // that's behind it, the letter in its jaws going with it; nothing where
 // it's there already.
@@ -183,10 +191,9 @@ function steps(to, x, beat) {
     const gait = carrying ? DRAWN.carries : DRAWN.trots;
     const backing = (x > from ? 1 : -1) !== faces;
     for (const step of Trots.near(from, x, { starts: true, stops: true, backing })) {
-        const dips = STRIDES[step.stride] === "AOn" || STRIDES[step.stride] === "COn";
         show(to, step.frames, beat, {
             puppy: posed(gait[step.stride], step.x, "afoot", faces),
-            held: carrying ? jaws(step.x, dips ? DIPS : CARRIED, faces) : null
+            held: carrying ? borne(gait[step.stride], step.x, faces) : null
         });
     }
 }

@@ -32,6 +32,7 @@ seconds:
 | `MarginCatLetters.js` | where the pile, the bag and the puppy lie, and the corner |
 | `MarginCatMail.js`   | the puppy's gestures with a letter, a drawing at a time  |
 | `MarginCatPosts.js`  | its round: what it does next for what the margin says    |
+| `MarginCatRounds.js` | its ways with the bag on: in, out, and along her top     |
 | `MarginCatTrots.js`  | its trot beside the pile, and its way in and out         |
 | `MarginCatShown.js`  | how its walks reached the screen, the beats they passed  |
 | `MarginCatTiles.js`  | niri's layout read as tiles                              |
@@ -1353,8 +1354,13 @@ never looks like toppling. Of several letters to lay at once it lays all
 but the last out of the bag in one go, each sliding out from under the
 bag's lip after the one before as its nose holds the flap up, and brings
 only the last with the whole ceremony, so once it's in no laying takes
-over seven seconds; with somebody waiting, that last is taken up and held
-out with none. It backs no more than eight pixels: for a longer way it turns about
+over seven seconds. With somebody waiting it comes in with that letter in
+its jaws already, its bag on, shrugs the bag off its shoulder to the ground
+before it with its jaws never letting go, and sits up holding the letter
+out inside two seconds of getting there; the others come out of the bag by
+themselves as it holds it. Where it has no way in by the pile's end, or
+its bag is on beside her already, that letter is the first thing out of
+the bag. It backs no more than eight pixels: for a longer way it turns about
 through its sit and trots forwards. A letter he reads or answers is gone
 at once, the one in the puppy's jaws back into the bag, and one gesture of
 its nose closes the pile up to her side, once its jaws are free. With no
@@ -1371,13 +1377,24 @@ already. Where the end on her side is over five seconds off, it takes the
 pile's. Called away mid-round, it stops at its next rest and packs from
 there, never mid-gesture.
 
+Where her seat only moves along the top it stands on, a window resized or
+moved under her, it goes nowhere: it packs, waits with its bag on until
+she sits, and walks to her along the top, turning about with its bag on
+where she's behind it, never out behind an end and in again. It sets off
+and stops over shorter steps, at her trot between, and lays out again
+where the bag goes; the pile lies next on the side it stands on, where
+that has room for it. A seat that moves again as it walks is followed
+from where the bag goes, its bag on yet. Another window's top, another
+ground line, or a top it stood past the end of, unseen, it leaves and
+comes to by their ends as before.
+
 Its motion is held to a bar. No pose changes without a drawing between,
 every drawing holds a whole number of the display's frames at the theme's
 pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
 pixels from one frame to the next, its trot's drawing turning every three
 or four frames, and a letter moves only in its jaws, by its nose, or as its nose
-holds the bag's flap up, but for one that comes out of the bag while it
+holds the bag's flap up, but for those that come out of the bag while it
 holds another out. Further off than that it goes at her
 chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
 in is over five seconds on his laptop's top, or six across his monitor's.
@@ -1474,12 +1491,30 @@ Whether the trot looks right now, his eye says on his own screen.
   (below).
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
   crosses; it goes and comes by the ends of her tops, behind the one read its way is
-  given through (`MarginCatPosts.js`'s `way`).
-- Owed since 2026-12-15: known wrong, a change of window takes what's for him off the
-  ledge for about ten seconds, the letter held out included, while it packs, goes out,
-  comes in and lays out again. Next: where her seat only moves along the same top it walks
-  along it with its bag on, with no way out and in; and with somebody waiting it comes in
-  with that letter in its jaws already.
+  given through (`MarginCatRounds.js`'s `way`).
+- Held by `margin-cat-letters.qml`: "her seat moved along his top, he stands where he stood,
+  counted from her new seat"
+- Held by `margin-cat-letters.qml`: "he walks to her along it with his bag on, and lays out
+  again what he's seen laid"
+- Held by `margin-cat-letters.qml`: "he never goes out behind an end of her top on his way:
+  only from where he stood"
+- Held by `margin-cat-letters.qml`: "between two stands no stride is skipped, none shown
+  under two frames or over five"
+- Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his
+  jaws already as he comes in"
+- Held by `margin-cat-letters.qml`: "he shrugs the bag off before him where it lies, the
+  letter in his jaws throughout"
+- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside two seconds, however
+  many more are in his bag"
+- Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
+  the ledge while it packs, goes out, comes in and lays out again, some ten seconds, and
+  the letter somebody waits on for as long as the puppy is out of sight with it. Next: it
+  keeps that letter in its jaws as it packs, goes and walks along her top too; the theme
+  has drawn the bag going on with a letter held (`puppyUnslingingB`, then
+  `puppyUnslingingA`), and not yet its turn about with both.
+- Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
+  draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
+  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.

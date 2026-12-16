@@ -111,6 +111,8 @@ Item {
     // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
     readonly property bool about: stands.puppy !== null
+    // Whether the puppy stands at rest with its bag on and the pile in it.
+    readonly property bool packed: showing === null && stands.puppy?.set === "laden"
     // The ledge as it lies on the side it's on, and as it would on
     // either, which it takes only with nothing on it.
     readonly property var lies: laid(side)
@@ -129,16 +131,15 @@ Item {
     signal changed()
 
     function laid(held: int): var {
-        return Letters.laid({
-            seat: drawnAt,
-            wide,
-            pixel,
+        return Letters.laid(Object.assign(laidOn(drawnAt), {
             column: Letters.bears(drawnAt, home, column, drawnOn),
-            across,
-            corner,
-            count: asked,
             side: held
-        });
+        }));
+    }
+
+    // What a ledge at `seat` on her window is laid from (Letters.laid).
+    function laidOn(seat: var): var {
+        return { seat, wide, pixel, column, across, corner, count: asked };
     }
 
     // What her report says of the ledge (Letters.said).
@@ -195,11 +196,25 @@ Item {
                 trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
         }
-        if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
+        // Her seat only moved along the top the puppy stands on: it waits
+        // there with its bag on, the ledge is drawn at her new seat once
+        // she sits and it stands there packed, with no step of its own,
+        // and it walks to her along the top (Rounds.follows).
+        const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
+            packed ? stands.puppy : stands.puppy && { x: Mail.NOSES, faces: -1 }) : null;
+        if (onward !== null && lay.laid !== null && packed) {
+            drawnAt = lay.laid;
+            drawnOn = column;
+            stood(Object.assign(Mail.copied(stands), { side: onward.side, beat: "",
+                puppy: Object.assign({}, stands.puppy, onward.puppy) }));
+            lay.here = true;
+        }
+        if (!lay.here && JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
             drawnAt = lay.drawn;
         if (lay.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
             drawnOn = column;
-        wentBy = lay.here || !up ? null : Letters.went(wentBy, lies, now, { wide, way: trail.way });
+        wentBy = lay.here || !up || onward !== null ? null
+            : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;

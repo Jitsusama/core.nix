@@ -1,8 +1,9 @@
 // The margin's puppy on its round with the mail (Joel, 2026-12-15: "i also
 // think he should have like a mailbag and follow after the kitty when I
 // move windows and shit like that"): which of its gestures (MarginCatMail.js)
-// get the ledge from how it stands to what the margin says, how many
-// letters and whether somebody waits on his answer to one. It trots in
+// and its ways with the bag on (MarginCatRounds.js) get the ledge from how
+// it stands to what the margin says, how many letters and whether somebody
+// waits on his answer to one. It trots in
 // along her window's top with its bag, sets the bag down, and takes each
 // letter out, lays it and nudges it under the pile; it's there whenever a
 // letter lies; it sits up holding out the letter somebody waits on, and is
@@ -14,6 +15,7 @@
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
+.import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
 
 // Where a letter begins as its ink meets the bag's lip, and where it's
@@ -25,105 +27,6 @@ const UNDER = Letters.LIP - Letters.INK.left;
 // seconds, and never so busy it draws his eye from his work. The view
 // plays none while she sleeps or is kept still (MarginCatLedge.qml).
 const RESTS = { least: 4000, most: 8000 };
-// The longest its way in or out by the end on her other side may take, in
-// ms at the theme's pace: any longer, it takes the end on the pile's
-// side, which the ledge is laid to keep near (Letters.laid).
-const LONGEST = 5000;
-
-// Its way between the bag's place and an end of her top, `inward` from
-// the end or out to it: with `along` over none the end on the pile's
-// side, where her top ends short of the bag's place no way at all, since
-// it's past the end and unseen there already; else the end on her other
-// side, its drawing whole past it, where that way is no longer than
-// LONGEST. An end that's `closed`, the corner's clear line and no end of
-// her top (Letters.laid), it never goes by, however long the other way.
-// Facing away from her at the bag's place, it stands short of it by its
-// turn.
-function way(to, along, inward) {
-    const paced = { gait: Mail.DRAWN.posts, stops: inward, slowdown: to.slow };
-    const by = far => {
-        const away = inward ? far < Mail.NOSES : far > Mail.NOSES;
-        const near = away ? Mail.NOSES - Mail.TURNS : Mail.NOSES;
-        return inward ? Trots.way(far, near, paced) : Trots.way(near, far, paced);
-    };
-    const beside = by(Math.max(to.ends, Mail.NOSES));
-    if (to.closed.back || (along >= 0 && !to.closed.ends)) {
-        return beside;
-    }
-    const across = by(-to.back - Letters.SQUARE);
-    return to.closed.ends || Trots.lasts(across) <= LONGEST * to.slow ? across : beside;
-}
-
-// It turns about with its bag on, where it stands: through the one
-// drawing between, the way it faced and then the other.
-function about(to) {
-    const { x, faces } = to.now.puppy;
-    Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.abouts, x + faces, "laden", faces) });
-    Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.abouts, x + (Mail.TURNS - 1) * faces, "laden", -faces) });
-    to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], x + Mail.TURNS * faces, "laden",
-        -faces);
-}
-
-// It sets its bag down before it, where the bag stays: swung off its
-// flank, lowered by the strap in its mouth, and let go, the bag its own
-// drawing only from there.
-function unloads(to) {
-    const [lifted, swung] = Mail.DRAWN.shoulders;
-    Mail.show(to, Mail.HELD.shoulders[1], "unloads", { puppy: Mail.posed(swung, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.shoulders[0], "unloads", { puppy: Mail.posed(lifted, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.stands, "unloads",
-        { puppy: Mail.posed(Mail.DRAWN.stands, Mail.NOSES), bag: Letters.BAG });
-}
-
-// It takes its bag up, the setting down backwards, and stands with it on,
-// where the script may stop: it sets off after her only once she's off
-// its top. Stood so it has `seen` that many letters laid out, said in the
-// drawing it may stop at, since a showing cut there stands as that says.
-function loads(to, seen) {
-    Mail.rises(to, "loads");
-    Mail.walks(to, Mail.NOSES, "loads");
-    const [lifted, swung] = Mail.DRAWN.shoulders;
-    Mail.show(to, Mail.HELD.shoulders[0], "loads",
-        { puppy: Mail.posed(lifted, Mail.NOSES), bag: null });
-    Mail.show(to, Mail.HELD.shoulders[1], "loads", { puppy: Mail.posed(swung, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.stands, "loads",
-        { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden"), seen });
-    to.steps[to.steps.length - 1].rest = true;
-}
-
-// It comes: along her top from behind an end of it (way()) with the bag
-// on, to the bag's place, where it turns to her if it came from her other
-// side, and sets the bag down.
-function comes(to, along) {
-    const steps = way(to, along, true);
-    const faces = steps.length > 0 ? steps[steps.length - 1].facing : -1;
-    to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD],
-        faces > 0 ? Mail.NOSES - Mail.TURNS : Mail.NOSES, "laden", faces);
-    if (steps.length > 0) {
-        to.steps.push({ ms: Trots.lasts(steps), beat: "comes", way: steps,
-            stands: Mail.copied(to.now), rest: false });
-    }
-    if (faces > 0) {
-        about(to);
-    }
-    unloads(to);
-}
-
-// It goes, its bag on: out along her top past an end of it (way()),
-// turned from her first where that end is behind it.
-function goes(to, along) {
-    const steps = way(to, along, false);
-    if (steps.length > 0) {
-        if (steps[0].facing > 0) {
-            about(to);
-        }
-        to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps,
-            stands: Mail.copied(to.now), rest: false });
-    }
-    to.now.puppy = null;
-}
 
 // Letters going into the bag, a drawing at a time: where each of `lie`
 // that's still out begins, the top one first, down to none. The outermost
@@ -179,7 +82,7 @@ function packs(to, seen) {
         Mail.walks(to, Mail.NOSES, "packs");
         slides(to, stows(to.now.lie), "packs");
     }
-    loads(to, seen);
+    Rounds.loads(to, seen);
 }
 
 // It leaves a ledge it's on, as `wanted` (shows()): with nothing left for
@@ -198,9 +101,9 @@ function leaves(to, wanted) {
     }
     if (wanted.laid) {
         now.seen = 0;
-        goes(to, 1);
+        Rounds.goes(to, 1);
     } else if (wanted.leaves !== null) {
-        goes(to, wanted.leaves * now.side);
+        Rounds.goes(to, wanted.leaves * now.side);
     }
 }
 
@@ -251,23 +154,30 @@ function slips(to, more) {
 // ceremony for every letter; and where he has seen them all laid
 // already, at her last seat, none is. Holding one out already, it keeps
 // holding it, and the new ones come out of the bag by themselves
-// (slips()).
+// (slips()); and with somebody waiting the letter it takes from the bag
+// to hold out is the first thing out of it, held out before the rest
+// come, so what he's waited on for is off the ledge no longer than it
+// must be (Joel, 2026-12-14: "i need to have some indication that
+// something needs me").
 function tends(to, letters, waited) {
     const { now } = to;
     clears(to, letters, waited);
     const more = letters - Mail.count(now);
     const holds = waited && now.held !== null;
     const singly = more > 0 && !holds && (waited || now.seen < more) ? 1 : 0;
-    // Said before the drawing it may stop at, as loads() says its own.
+    // Said before the drawing it may stop at, as Rounds.loads says its own.
     now.seen = 0;
     if (holds) {
+        Mail.sits(to);
         slips(to, more);
+    } else if (waited && singly > 0) {
+        Mail.takes(to);
+        Mail.sits(to);
+        slips(to, more - singly);
     } else {
         unpacks(to, more - singly);
-    }
-    if (singly > 0) {
-        Mail.takes(to);
-        if (!waited) {
+        if (singly > 0) {
+            Mail.takes(to);
             Mail.lays(to);
         }
     }
@@ -324,9 +234,10 @@ function shows(from, wanted, at) {
         if (!here) {
             // After her, it comes by the end she came from; with new
             // mail, by the pile's.
-            comes(to, now.seen > 0 ? wanted.enters * now.side : 1);
+            Rounds.comes(to, now.seen > 0 ? wanted.enters * now.side : 1, wanted.waited);
         } else if (now.puppy.set === "laden") {
-            unloads(to);
+            Rounds.follows(to);
+            Rounds.unloads(to);
         }
         tends(to, wanted.count, wanted.waited);
     } else if (here) {
@@ -341,6 +252,18 @@ function shows(from, wanted, at) {
     return { steps: to.steps, ends, done: Mail.copied(now) };
 }
 
+// How the ledge stands as the puppy is `on` its way (Trots.read) in a
+// `step` that has one: the puppy there, and the letter it bears in its
+// jaws with it.
+function strode(step, on) {
+    const stands = Mail.copied(step.stands);
+    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot" };
+    if (step.bears) {
+        stands.held = Mail.borne(on.pose, on.x, on.facing);
+    }
+    return stands;
+}
+
 // How the ledge stands `t` ms into a `showing` (shows()), as Mail.bare()
 // says it, with its gesture's name as `beat` and whether the showing is
 // `done`. On its way in or out the puppy is read from its way a frame at
@@ -349,11 +272,8 @@ function frame(showing, t) {
     let begins = 0;
     for (const step of showing.steps) {
         if (t < begins + step.ms) {
-            const stands = Mail.copied(step.stands);
-            if (step.way) {
-                const on = Trots.read(step.way, t - begins);
-                stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot" };
-            }
+            const stands = step.way ? strode(step, Trots.read(step.way, t - begins))
+                : Mail.copied(step.stands);
             return Object.assign(stands, { beat: step.beat, done: false });
         }
         begins += step.ms;

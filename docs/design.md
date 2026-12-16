@@ -1308,13 +1308,18 @@ down, takes a letter out in its jaws, lowers it, backs off and nudges it
 with its nose to her side or under the pile's outer edge ("i like the
 puppy nudging the lteters in, i don't want them looking like they will
 topple though"). Of several it lays all but the last out of the bag in
-one go, so once it's in he never waits over seven seconds for a count. A letter
+one go, so once it's in he never waits over seven seconds for a count.
+With somebody waiting it comes in with that letter in its jaws already,
+shrugs the bag off its shoulder before it and sits up holding the letter
+out, the others coming out of the bag by themselves as it holds it. A letter
 he's dealt with is gone at once and the puppy closes the pile up; with
 none left it takes its bag and trots out. When she leaves for another
 window it packs the pile into the bag, waits with the bag on until she's
 off its top, and follows by the way she went, to lay it out again where
 she sits next ("he should have like a mailbag and follow after the kitty
-when I move windows"). Every pose changes through a drawing between,
+when I move windows"). Where her seat only moves along the top it stands
+on it never leaves: it packs, waits until she sits, and walks to her
+along the top with its bag on. Every pose changes through a drawing between,
 every drawing holds whole frames, and nothing beside the pile moves over
 two of her pixels from one drawing to the next, nor on its way near it
 over two from one frame to the next ("transitions between
@@ -4178,6 +4183,39 @@ What each studio round settled, newest first, with the reason.
   same top it walks along it with its bag on, and with somebody waiting
   it comes in with that letter in its jaws already. Its idles are a wag
   and pricked ears for now; more are drawn and not played yet.
+
+- **The puppy walks along her top, and comes in holding what's waited
+  on** (2026-12-16, of the same words of Joel's, 2026-12-15: "follow
+  after the kitty when I move windows", and 2026-12-14: "i need to have
+  some indication that something needs me"). The round as it first
+  merged took what's for him off the ledge for some ten seconds at every
+  change of her seat, the letter somebody waits on included, and that
+  letter is the one thing on the ledge that must not be long gone. Two
+  things cut it. Where her seat only moves along the top the puppy stands
+  on, a window resized or moved under her, it goes nowhere: going out
+  behind an end to come straight back in by it read as a puppy that had
+  lost her. It waits with its bag on until she sits, as it does before
+  it follows her anywhere, and walks to her along the top; the ledge is
+  drawn at her new seat in the same turn the puppy is counted from it,
+  so nothing is seen to move but the puppy. The pile lies next on the
+  side it already stands on, where that has room, so it doesn't walk
+  round behind her to keep a side nothing lies on. Its walk sets off as
+  its way out does and stops as its way in does, the two met in the
+  middle with its strides counted back from the stop, so no drawing is
+  skipped and none is shown for a single frame. And with somebody
+  waiting it comes in with that letter in its jaws, its bag on, in
+  strides drawn for that, and shrugs the bag off its shoulder in two
+  drawings with its jaws never letting go, so the letter is in sight
+  from the moment the puppy is and held out inside two seconds of its
+  getting there; the rest of the pile comes out of the bag by itself
+  behind it, as one more letter already did while it held one out. It
+  comes so only by the pile's end, facing her, since nothing draws it
+  turning about with both a bag and a letter; by her other side, or with
+  its bag on beside her already, that letter is the first thing out of
+  the bag. Not done: to another window the pile still goes for the time
+  it packs, goes and comes, and the letter waited on for as long as the
+  puppy is out of sight; next it keeps that letter in its jaws as it
+  packs and goes.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I

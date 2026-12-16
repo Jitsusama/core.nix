@@ -93,12 +93,13 @@ function wrapped(stride) {
 // The steps of its way from `from` to `to`, far along the ledge, as near() gives them:
 // coming to a stop where it `stops`, else setting off from a stand. The far part is a
 // frame a step, a pixel or two each, its drawing the next stride each few pixels it
-// covers, as its visit at play is drawn.
-function far(from, to, stops) {
+// covers, as its visit at play is drawn. Its gait is the one for the ground it trots
+// `over`, this way's unless said: half a way goes at the whole way's.
+function far(from, to, stops, over) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
     const close = Math.min(span, NEAR);
-    const trotted = Math.max(0, Math.min(span, FAR) - NEAR - EASE);
+    const trotted = over ?? Math.max(0, Math.min(span, FAR) - NEAR - EASE);
     const gait = Puppy.trot(trotted / MarginCat.FINE);
     const fast = gait.ms > 0 ? Math.max(1, Math.round((trotted / gait.ms) * TICK)) : 1;
     // Each pace from the pile out: how far from where it stops the pace goes `to`,
@@ -154,15 +155,49 @@ function far(from, to, stops) {
     return beside.concat(steps);
 }
 
+// How many frames the drawing at one end of some `steps` is shown: their first's, or
+// their `last`'s.
+function shown(steps, last) {
+    const run = last ? steps.slice().reverse() : steps;
+    const held = run.findIndex(step => step.stride !== run[0].stride);
+    return run.slice(0, held < 0 ? run.length : held).reduce((sum, step) => sum + step.frames, 0);
+}
+
+// The steps of its way between two places on the ledge with a stand at each, as far()
+// gives one with a stand at one end: it sets off as it does on its way out and comes to
+// a stop as it does on its way in, the two halves met in the middle, where they go at
+// one pace. Its strides are counted back from its stop, as a short trot's are (near()),
+// so none is skipped where the halves meet; the drawing each half is cut short in there
+// is one drawing where the two together are shown no longer than MEETS frames, so none
+// flickers by in a frame. A short way is the trot beside the pile.
+const MEETS = 5;
+function between(from, to) {
+    const along = to > from ? 1 : -1;
+    const span = Math.abs(to - from);
+    if (span <= 2 * NEAR) {
+        return near(from, to, { starts: true, stops: true });
+    }
+    const middle = from + along * Math.floor(span / 2);
+    const over = Math.max(0, Math.min(span, 2 * FAR) - 2 * (NEAR + EASE));
+    const out = far(from, middle, false, over);
+    const back = far(middle, to, true, over);
+    const one = shown(out, true) + shown(back, false) <= MEETS;
+    const turned = back[0].stride - (one ? 0 : 1) - out[out.length - 1].stride;
+    return out.map(step => Object.assign({}, step, { stride: wrapped(step.stride + turned) }))
+        .concat(back);
+}
+
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
 // in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far off
 // the ground line (`y`, none on a ledge) and the way he `faces` (1 out from her, -1
 // toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
-// `stops` or sets off, and the theme's `slowdown`. A way that follows her route has
-// only to give steps of this shape.
+// `stops` or sets off, or `starts` from a stand and stops at one too (between()), and
+// the theme's `slowdown`. A way that follows her route has only to give steps of this
+// shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
-    return far(from, to, at.stops).map(step => ({
+    const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops);
+    return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gait[step.stride],
         x: step.x,
