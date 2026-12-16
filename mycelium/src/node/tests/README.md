@@ -1750,8 +1750,10 @@ areas sharing one would hide one from a reader:
   each in its own words, where no line names it, it is another
   machine's, two lines keep it, it is present, it ended itself and
   took that back in no later line, its hold was ended as asked, the
-  node set out to regrow it three times within the hour, or a
-  strictly fenced session asks.
+  node set out to regrow it three times within the hour, a strictly
+  fenced session asks, a cell asks while the person has stopped
+  agents' starts, or the ask names no session or one past 128
+  bytes.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun

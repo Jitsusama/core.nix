@@ -478,3 +478,64 @@ async fn a_regrow_asked_by_a_strictly_fenced_session_is_refused_and_a_fenced_one
         "asked by a fenced session: {answered}"
     );
 }
+
+// A security reader's row, 16 December 2026: a boot's return of a
+// session that ran in no fence is the node's own and no stop holds
+// it, but a regrow is asked, and a cell that asks one while the
+// person has stopped agents' starts would begin a session at a time
+// of its choosing. So the stop holds every regrow but the person's.
+#[tokio::test]
+async fn the_persons_stop_of_agents_starts_holds_every_regrow_but_the_persons_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = asked_by(dir.path(), By::Agent(Kind::Fence));
+    let its = ("s-open", "OPEN01");
+    left_by_a_boot(&skiff, dir.path(), "h1", its, &json!({"ran": "none"}));
+    skiff.starts.stop().expect("agents' starts are stopped");
+
+    let held = refused(&skiff, dir.path(), "OPEN01").await;
+    assert_eq!(
+        held.as_deref(),
+        Ok(
+            "s-open isn't regrown: a cell asks this regrow, so it is an agent's start, and \
+             the person has stopped agents' starts or whether they did can't be read. It \
+             waits for `mycelium starts resume`, which is the person's"
+        ),
+        "asked by a cell, of a session that ran in no fence"
+    );
+    assert!(line(dir.path(), "h1").is_some(), "and its line stands");
+
+    skiff.vouched = Some(judged_as(By::Person));
+    let (answered, _, _let_go) = regrown(&skiff, dir.path(), "OPEN01", its).await;
+    assert_eq!(
+        answered["Ok"]["Regrew"]["session"],
+        json!("s-open"),
+        "asked by the person, the stop standing: {answered}"
+    );
+}
+
+// The wire's keeper's row, the same day: what an ask names is
+// bounded where its type says, and one past it is refused whole. A
+// session's id is 36 bytes and an address fewer, so a name of none
+// or of more than 128 is looked for in no line.
+#[tokio::test]
+async fn a_regrow_that_names_no_session_or_one_past_128_bytes_is_refused_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    for (named, bytes) in [(String::new(), 0), ("A".repeat(129), 129)] {
+        let long = refused(&skiff, dir.path(), &named).await;
+        assert_eq!(
+            long,
+            Ok(format!(
+                "a regrow names one session, by its id or its address, in 1 to 128 bytes, \
+                 and this one names {bytes}: nothing was looked for"
+            )),
+            "a name of {bytes} bytes"
+        );
+    }
+    let most = refused(&skiff, dir.path(), &"A".repeat(128)).await;
+    assert!(
+        most.as_deref()
+            .is_ok_and(|why| why.starts_with("skiff keeps no line of a hold that held AAAA")),
+        "a name of 128 bytes is looked for: {most:?}"
+    );
+}
