@@ -448,8 +448,9 @@ fn packs(pack: &Pack) -> Option<String> {
 /// What machines say they hold unplaced, as it follows a verdict's
 /// figures: how many runs, of how many cores, and how long the one
 /// held longest has waited, with that it was last said too long ago
-/// to go by where it was. Nothing where none says it, or none is
-/// held and the word is fresh.
+/// to go by where it was, and what their placers' lists are short
+/// of where they say. Nothing where none says it, or none is held
+/// and the word is fresh.
 fn unplaced_of(pack: &Pack) -> String {
     let Some(held) = &pack.unplaced else {
         return String::new();
@@ -461,6 +462,15 @@ fn unplaced_of(pack: &Pack) -> String {
     } else {
         ""
     };
+    let listed = |short: u32| match short {
+        0 => ", their lists short of no machine".to_owned(),
+        1 => ", their lists short of 1 machine".to_owned(),
+        short => format!(", their lists short of {short} machines"),
+    };
+    let stale = format!(
+        "{stale}{}",
+        held.machines_short.map_or_else(String::new, listed)
+    );
     match held.runs {
         0 if held.stale => "; what is held unplaced was last said over ten minutes ago".to_owned(),
         0 => String::new(),
