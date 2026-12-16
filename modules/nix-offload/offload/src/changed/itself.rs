@@ -454,6 +454,7 @@ fn shell(sending: &Sending, gone: Gone) -> io::Result<Shell> {
     for name in GITS {
         command.env_remove(name);
     }
+    untold(&mut command);
     match &sending.bundle {
         Some(bundle) => command.stdin(
             fs::File::open(bundle)
@@ -484,9 +485,12 @@ pub fn ran(sending: &Sending) -> io::Result<i32> {
 /// returns where it says nothing.
 pub fn run(sending: &Sending, turn: Vec<fs::File>) -> io::Result<(i32, String)> {
     let mut shell = shell(sending, Gone::Now)?;
-    let _turn = told(&mut shell.command, &shell.apart.folder, turn);
+    // Held to the end of this, whatever the run says: dropped sooner,
+    // the turn would be back before the shell had evaluated anything.
+    let mut turn = told(&mut shell.command, &shell.apart.folder, turn);
     shell.command.stdout(Stdio::piped());
     let mut running = shell.started()?;
+    turn.began();
     let mut printed = Vec::new();
     if let Some(out) = running.shell.stdout.take() {
         let (mut out, mut here) = (BufReader::new(out), io::stdout());
@@ -507,16 +511,23 @@ pub fn run(sending: &Sending, turn: Vec<fs::File>) -> io::Result<(i32, String)> 
     ))
 }
 
+/// Takes from `command` the pipe this process was told of. No shell
+/// here is told of it, a `--run`'s no more than a gate's: a letter
+/// written there would be read as another run's, and give back a turn
+/// that run still evaluates under. One whose own turn is watched is
+/// told of its own pipe after this ([`told`]).
+fn untold(command: &mut Command) {
+    command.env_remove(back::NAMED);
+}
+
 /// `turn`, watched for the word of the run `command` starts, which is
 /// told where to say it on a pipe made in `folder`. A run with no turn
-/// watched is told of no pipe, whatever this process was told of one:
-/// the letter it wrote there would be read as another run's.
+/// watched is told of no pipe, as its shell was made ([`shell`]).
 fn told(command: &mut Command, folder: &Path, turn: Vec<fs::File>) -> Back {
     let turn = Back::watched(folder, turn);
-    match turn.named() {
-        Some(pipe) => command.env(back::NAMED, pipe),
-        None => command.env_remove(back::NAMED),
-    };
+    if let Some(pipe) = turn.named() {
+        command.env(back::NAMED, pipe);
+    }
     turn
 }
 
@@ -595,15 +606,18 @@ mod tests {
     }
 
     #[test]
-    fn a_run_with_no_turn_is_told_of_no_pipe_whatever_its_starter_was() {
+    fn a_run_with_no_turn_is_told_of_no_pipe() {
+        // That a starter's own pipe never reaches the run is `shell()`'s,
+        // held by `a_run_here_gets_a_builders_shell_rather_than_its_callers`
+        // (tests/there.rs); this holds only that none is named here.
         let folder = tempfile::tempdir().unwrap();
         let mut command = Command::new(SHELL);
         let turn = told(&mut command, folder.path(), Vec::new());
         assert_eq!(turn.named(), None, "a pipe for a turn nobody holds");
-        let taken_off = command
+        let named = command
             .get_envs()
-            .any(|(name, value)| name == back::NAMED && value.is_none());
-        assert!(taken_off, "the variable reaches a run nobody watches");
+            .any(|(name, value)| name == back::NAMED && value.is_some());
+        assert!(!named, "a run nobody watches was told of a pipe");
     }
 
     #[test]

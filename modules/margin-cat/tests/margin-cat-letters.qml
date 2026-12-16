@@ -273,6 +273,14 @@ QtObject {
             [].concat(...Object.values(Mail.DRAWN).map(named => typeof named === "string"
                 || Array.isArray(named) ? named : Object.values(named))).filter(pose =>
                 pose !== "" && Drawings.poses[pose] === undefined), []);
+        // Stood in for by the drawing nearest each until 2026-12-16, when
+        // a turn showed his half-sit and a stop his own stride again.
+        const between = [Mail.DRAWN.squats, Mail.DRAWN.heaves]
+            .concat(Object.values(Mail.DRAWN.veers), Object.values(Mail.DRAWN.halts));
+        const others = [Mail.DRAWN.stands, Mail.DRAWN.settles, Mail.DRAWN.sits]
+            .concat(Mail.DRAWN.carries, Mail.DRAWN.posts, Mail.DRAWN.bears);
+        expect("the nine drawings between are each its own, none played under another's name",
+            [new Set(between).size, between.filter(pose => others.includes(pose))], [9, []]);
     }
 
     // The bar every drawing keeps (Joel, 2026-12-14: "we also need to make
@@ -419,7 +427,8 @@ QtObject {
                 && on.stands.held.y === (dipped(on) ? Mail.DIPS : Mail.CARRIED)),
                 coming.some(dipped), coming[0].stands.puppy.x, coming[coming.length - 1].stands],
             [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(46, Mail.DIPS),
-                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot" } })]);
+                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot", lifted: 0,
+                    past: 0 } })]);
         const shrugs = Ledge.drawn(Ledge.plan(Mail.bare(), 1, true))
             .filter(on => on.beat === "unloads");
         expect("he shrugs the bag off behind him where it lies, the letter in his jaws throughout",
@@ -639,6 +648,25 @@ QtObject {
         expect("her window dragged with her on it, it goes with her at once",
             Letters.lays(up, doing({ home: moved, place: moved })),
             { laid: moved, drawn: moved, here: true });
+        // Her workspace slid off under the row, by a key or held between
+        // two under his fingers (Joel, 2026-12-16: "same with the dog &
+        // mail &etc").
+        const rest = { on: false, moved: false };
+        const slide = [doing({ sliding: true }),
+            doing({ sliding: true, moving: true, sitting: false }), doing({ sliding: true }),
+            doing()];
+        const rode = slide.reduce((all, now) =>
+            all.concat([Letters.rides(all[all.length - 1], now)]), [rest]);
+        expect("the ground sliding under it, the row is held as it lay; a move seen then is kept",
+            rode, [rest, { on: true, moved: false }, { on: true, moved: true },
+                { on: true, moved: true }, rest]);
+        const after = Letters.slid({ on: true, moved: true }, doing());
+        expect("a move's slide done, it's gone at once, though she sits next where she sat last",
+            [Letters.lays(up, after), Letters.grounded(after)],
+            [{ laid: null, drawn: home, here: false }, false]);
+        expect("a swipe let go back where it began is no move: the row goes on as it lay",
+            Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
+            { laid: home, drawn: home, here: true });
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the

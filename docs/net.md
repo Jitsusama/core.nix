@@ -74,6 +74,14 @@ through itself with `run-subtests --there` instead.
 that built what it named passed, from nix-offload's record of what passed
 at each commit.
 
+The harness asks it for a merge itself: `.pi/merge-gate.json`, at the top, names
+`merge-net ready` as this repository's merge gate, with sixty minutes to answer in, and
+`review_offer merge` runs what it names, with the head as its last word, on a machine whose own
+configuration names no other. It reads the file as origin's main holds it, so a change to the
+file takes hold once it has merged. Before that file, only a machine's configuration named the
+gate, and on 16 December eight merges asked on a cloud machine that named none went to GitHub
+unweighed, each refused for the `merge-net/ready` status only a yes writes.
+
 Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
 
@@ -371,7 +379,19 @@ held to a base that main holds, since which main has moved none of the
 paths its list names. With no such run it is
 refused before any pass is read and told to be made again on main. What
 neither run weighs, the tests one side's change reaches through a file the
-other moved, the net runs after the merge. A head that owes both gates
+other moved, the net runs after the merge. A head main has moved past
+need not be made again by its writer for a join git makes with no
+conflict: a kept run told `MAIN_SHA` gates what git makes of that main and
+the head, a commit made by a recipe that names it the same anywhere, and
+leaves `join.txt` beside its pass. `ready` holds that file to git (the
+head asked about, a main on origin's main's line that doesn't hold it, the
+tree git makes of the two, and the same tree landing either way), makes
+the commit again and reads the pass, whose log names that main as its
+base, and any merged run, which is told `MERGED=1` and that main as
+`MAIN_SHA`, as that commit's in the head's place; a refusal there is
+worded for the head and names no command at the commit, which is on no
+branch; all else it asks stays at the head
+(`tools/merge-net/src/ready/harness/join.rs`). A head that owes both gates
 hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry
 at the top named as the folder is but for case and a `node_modules` at the

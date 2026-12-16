@@ -4845,6 +4845,7 @@ ShellRoot {
         const mergeIt = { value: "yes", label: "Merge It" };
         const trayBare = ForYouHolds.count;
         const needsBare = inTray.value;
+        const asksBare = ForYouHolds.asks;
         const roomA = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
@@ -4852,11 +4853,37 @@ ShellRoot {
         Sessions.wanting = roomA;
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const trayAsked = ForYouHolds.count;
-        // It stops no session, so it's a look that waits, and the margin's
-        // tray is lit by none of those (WCJQSG, 2026-12-08).
-        expect("a room's look, which stops no session, lights nothing in the tray",
-            wantLook !== null && inTray.value === needsBare,
-            JSON.stringify([needsBare, inTray.value]));
+        // It offers him two choices, so it is his to answer: it stands among what needs
+        // him now, the margin's tray counts it, the puppy stands for it and its letter is
+        // one to answer, though it stops no session. One with two choices rang and stood
+        // under Might Interest You, counted nowhere (K205V7's read at home, 2026-12-16),
+        // which this case said was right until then.
+        const bandsOf = id => ["now", "due", "look", "read"]
+            .filter(band => now.forYouBands[band].some(item => item.look === id));
+        const askedStands = [inTray.value - needsBare, ForYouHolds.asks - asksBare,
+            bandsOf(wantLook?.id),
+            now.letters.things().find(thing => thing.item?.look === wantLook?.id)?.kind
+                ?? null];
+        expect("a room's look that offers choices stands among what needs him now, counted"
+            + " in the tray and by the puppy, its letter one to answer",
+            JSON.stringify(askedStands) === JSON.stringify([1, 1, ["now"], "answer"]),
+            JSON.stringify(askedStands));
+        // One that only shows him something offers the lone choice that he saw it: it is
+        // to read, and lights nothing.
+        Sessions.wanting = [{ address: "ROOMS1", title: "Room S", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R3",
+            asked: "Open: https://example.com/r3",
+            ask: { choices: [{ value: "seen", label: "Seen" }], raised: 1 } } } }];
+        const shownIs = "want:ROOMS1:"
+            + (now.looks.reading.find(one => one.want !== undefined)?.want.asks ?? "");
+        const shownStands = [inTray.value - needsBare + ForYouHolds.asks - asksBare,
+            bandsOf(shownIs),
+            now.forYouBands.read.find(item => item.look === shownIs)?.thing?.asks ?? null];
+        expect("a room's look that only shows him something is to read, asks him nothing"
+            + " and lights nothing",
+            JSON.stringify(shownStands) === JSON.stringify([0, ["read"], false]),
+            JSON.stringify(shownStands));
+        Sessions.wanting = roomA;
         const answeredFrom = agents.answered.length;
         let refusedKept = null;
         let refusedSaid = null;
@@ -4936,6 +4963,43 @@ ShellRoot {
                 Sessions.putOffAsked.slice(putOffBefore)]));
         Sessions.putOffAsked = Sessions.putOffAsked.slice(0, putOffBefore);
         Sessions.knowns = {};
+        // A choice of a room's ask that bids of a post in his name is on its row in the
+        // launcher's words, the change at its side, whatever its session calls it, and
+        // his pick of it says back the bid the row showed (the daemon's wants/bid.rs
+        // holds the pick to it).
+        const bidLookOn = "https://example.test/pull/11";
+        Sessions.wanting = [{ address: "ROOMD4", title: "Room D", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:35:00.000Z", said: "Look: Bid Row",
+            asked: "It ran.\nOpen: 01a2-its-session",
+            ask: { look: { kind: "terminal", title: "Bid Row", target: "01a2-its-session" },
+                choices: [{ value: "go", label: "Skip It", description: "nothing happens",
+                    bid: { change: bidLookOn, mode: "post" } },
+                { value: "no", label: "Not Yet" }] } } } }];
+        const bidLook = now.looks.waiting.find(one => one.want?.address === "ROOMD4") ?? null;
+        const bidLookRow = bidLook === null ? null : now.lookRow(bidLook, Date.now());
+        const bidLookActs = bidLookRow?.verbs() ?? [];
+        const bidLookFacts = (bidLookRow?.drawer().facts ?? [])
+            .filter(one => one.value.includes(bidLookOn) || one.label === "Not Yet")
+            .map(one => [one.label, one.value]);
+        const bidLookFrom = agents.answered.length;
+        const bidLookKept = now.lookAnswers;
+        const bidLookFoot = theLauncher.said;
+        bidLookActs[0]?.run();
+        const bidLookSaid = JSON.stringify([
+            bidLookActs.slice(0, 2).map(act => [act.name, act.side ?? ""]), bidLookFacts,
+            agents.answered.slice(bidLookFrom)
+                .map(one => [one.address, one.fields.value, one.fields.bid])]);
+        expect("a room's ask names a choice that bids in the launcher's words, on its row with"
+            + " the change at its side and in its drawer, and his pick of it says back the bid"
+            + " its row showed",
+            bidLookSaid === JSON.stringify([
+                [["Post It in Your Name", bidLookOn], ["Not Yet", ""]],
+                [["Post It in Your Name", `posts in your name on ${bidLookOn}`],
+                    ["Not Yet", "it doesn't say what follows"]],
+                [["ROOMD4", "go", { change: bidLookOn, mode: "post" }]]]), bidLookSaid);
+        // The cases after read the answers and the foot as they stood before this look.
+        now.lookAnswers = bidLookKept;
+        theLauncher.said = bidLookFoot;
         // One that only shows him something is a thing to read, gone as he opens it, so its
         // row ends with no Put It Off.
         Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
@@ -5790,6 +5854,46 @@ ShellRoot {
                     === "the blue key kept \u00b7 it's given once its session is heard again",
             JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
         Sessions.unheardAnswered = [];
+        // A choice whose pick bids of a post in his name on a change is said in the
+        // launcher's words alone, the change at its side, and his answer says back the
+        // bid its row showed, which the daemon holds his pick to (wants/bid.rs). Before,
+        // its session's label and description stood on the row, so a row could read as
+        // a no and bid a post.
+        const bidOn = "https://example.test/pull/7";
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: {
+            want: `question@${goneAt}`, own: false, choices: [
+                { value: "a", label: "Leave It", description: "nothing is posted",
+                    bid: { change: bidOn, mode: "post" } },
+                { value: "b", label: "Approve", description: "it is approved",
+                    bid: { change: bidOn, mode: "decline" } },
+                { value: "c", label: "Odd", bid: { change: bidOn, mode: "show" } }] } })];
+        const bidGone = goneRow();
+        const bidActs = bidGone?.verbs() ?? [];
+        const bidRows = bidActs.slice(0, 3).map(act => [act.name, act.side, act.drawer().body]);
+        expect("a choice that bids is named and described in the launcher's words, its "
+            + "change at its side, and one whose bid is unread keeps its session's label",
+            JSON.stringify(bidRows) === JSON.stringify([
+                ["Post It in Your Name", bidOn, `posts in your name on ${bidOn}`],
+                ["Post Nothing", bidOn, `posts nothing in your name on ${bidOn}`],
+                ["Odd", "", "Which way?"]]),
+            JSON.stringify(bidRows));
+        const bidFacts = (bidGone?.drawer().facts ?? []).map(one => one.value)
+            .filter(value => value.includes(bidOn));
+        expect("its row's drawer lists each choice that bids in the launcher's words too",
+            JSON.stringify(bidFacts) === JSON.stringify([
+                `Post It in Your Name \u00b7 posts in your name on ${bidOn}`,
+                `Post Nothing \u00b7 posts nothing in your name on ${bidOn}`]),
+            JSON.stringify(bidGone?.drawer().facts));
+        bidActs[0]?.run();
+        bidActs[2]?.run();
+        expect("his pick of a choice that bids says back the bid its row showed, and of one "
+            + "whose bid is unread says none, which the daemon refuses",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([
+                ["GONEA", { want: `question@${goneAt}`, value: "a",
+                    bid: { change: bidOn, mode: "post" } }],
+                ["GONEA", { want: `question@${goneAt}`, value: "c" }]]),
+            JSON.stringify(Sessions.unheardAnswered));
+        Sessions.unheardAnswered = [];
         Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
@@ -6009,6 +6113,29 @@ ShellRoot {
                 [["WANTB", { want: "want-push", raised: 7, value: "yes" }, "want-push",
                     "{\"raised\":7}", "Push it?"]],
                 ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
+        agents.answered = agents.answered.slice(0, answersFrom);
+        theLauncher.said = answersFoot;
+        // A choice of it that bids of a post in his name is said in the launcher's words
+        // there too, whatever its session calls it, and his answer to a session that is
+        // heard says back the bid its row showed (wants/bid.rs holds his pick to it).
+        const bidHeard = "https://example.test/pull/9";
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { whole: "Bid it?", answers: {
+            want: "want-push", raised: 7, own: false, choices: [{ value: "yes", label: "Hold",
+                description: "nothing goes", bid: { change: bidHeard, mode: "post" } }] } })] };
+        const bidsRow = forYou().find(row => row.key === besideKey);
+        const bidsAct = bidsRow?.verbs().find(act =>
+            act.key.startsWith("verb:on:waiting:answer:0:"));
+        bidsAct?.run();
+        root.same("a heard session's choice that bids is said in the launcher's words, in its "
+            + "row and its drawer, and his answer says back the bid its row showed",
+            [bidsAct?.name, bidsAct?.side,
+                (bidsRow?.drawer().facts ?? []).map(one => one.value)
+                    .filter(value => value.includes(bidHeard)),
+                agents.answered.slice(answersFrom).map(one => one.fields)],
+            ["Post It in Your Name", bidHeard,
+                [`Post It in Your Name \u00b7 posts in your name on ${bidHeard}`],
+                [{ want: "want-push", raised: 7, value: "yes",
+                    bid: { change: bidHeard, mode: "post" } }]]);
         agents.answered = agents.answered.slice(0, answersFrom);
         theLauncher.said = answersFoot;
         // One he reaches by its answers alone, its machine with no window here, has that
@@ -7612,11 +7739,17 @@ ShellRoot {
             [2, true, "Receipts Filed by Trip", "\u00b7 2 of 5"]);
         same("one saying what led to it says so in its head, and each answer what follows: "
             + "a note that stands on its row off the cursor too, and its drawer, which the "
-            + "launcher shows only where the row couldn't say the note whole",
+            + "launcher shows only where the row couldn't say the note whole; its other "
+            + "acts alone may go below the fold of a card too short for them all, which "
+            + "the launcher lays by its head",
             [second[0].name, place.letter().led, place.letter().left,
                 second.slice(1, 3).map(row => [row.name, row.side, row.note, row.noteStands,
                     row.thing, row.drawer()]),
-                second.slice(3).map(row => [row.name, row.noteStands === true])],
+                second.slice(3).map(row => [row.name, row.noteStands === true]),
+                second.map(row => row.below === true),
+                place.letter().lays([{ tall: 48, below: false }, { tall: 48, below: true }],
+                    { lines: 5, more: 1, pad: 24, pitch: 24, least: 3 },
+                    { home: 96, most: 216 })],
             ["Which trip does one count in?",
                 "Eleven of March's receipts name two trips. I stopped at the first.", "",
                 [["The First Trip", "recommended", "it counts in that trip alone", true, true,
@@ -7625,7 +7758,8 @@ ShellRoot {
                     ["Both Trips", "", bothLead, true, true,
                         { title: "Both Trips", body: bothLead, prose: true }]],
                 [["Deal With It", false], ["In Your Own Words", false],
-                    ["Put It Off", false]]]);
+                    ["Put It Off", false]],
+                [false, false, false, true, true, true], { tall: 216, lines: 5, rows: 1 }]);
         // The head says whether it had to cut what led to it, and only then does the
         // row saying what it is hold a drawer, those words whole in their paragraphs.
         const uncut = second[0].drawer();
@@ -7654,10 +7788,11 @@ ShellRoot {
         const served = place.letter().led;
         agents.wants = { WANTG: { parts: listed } };
         same("an ask serving no answers says its options and the one it would choose under "
-            + "what led to it; one serving them says them as its rows alone",
+            + "what led to it, each on a line of its own; one serving them says them as its "
+            + "rows alone",
             [served, place.letter().led],
-            ["Eleven name two trips.", "Eleven name two trips. Options: the first trip; both "
-                + "trips. I'd choose: the first trip."]);
+            ["Eleven name two trips.", "Eleven name two trips.\nI'd choose: the first trip.\n"
+                + "Options:\nThe first trip\nBoth trips"]);
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
@@ -7726,7 +7861,8 @@ ShellRoot {
             + "and what happens otherwise in its head, naming nobody it holds up",
             [place.name, machine.map(row => row.name), machine[0].note, place.letter()],
             ["Battery", ["5% left", "Save Power"], "plug in to keep going",
-                { led: unplugged, left: "", stands: "", when: "" }]);
+                { led: unplugged, left: "", stands: "", when: "", hung: [false],
+                    apart: [false] }]);
         same("Return on it held still, saying what he can do is below",
             [machine[0].still, machine[0].stillWhy],
             [true, "nowhere to go for this \u00b7 what you can do is below"]);
@@ -7825,30 +7961,53 @@ ShellRoot {
         const told = [];
         const says = led => ({ led: led, left: "", stands: "holds up March's receipts",
             when: "11:48 \u00b7 12 min ago", cuts: was => told.push(was) });
-        letterHead.roomFor = 8 * pitch;
         letterHead.says = says(long);
         const shown = letterHead.drawn.led;
         const kept = shown.slice(0, -1);
-        expect("what led to a letter stands in three lines at the most, cut at a whole word "
-            + "with an ellipsis after it, over the line saying how it stands",
+        const whole = letterHead.wholeLines;
+        expect("what led to a letter stands in three lines where its card gives it no "
+            + "more, cut at a whole word with an ellipsis after it, over the line saying "
+            + "how it stands, and says how many lines it takes whole",
             letterHead.drawn.lines === 3 && letterHead.drawn.cut && shown.endsWith("\u2026")
                 && long.startsWith(`${kept} `) && letterHead.tall === 2 * apart + 4 * pitch
-                && letterHead.drawn.stands === "holds up March's receipts",
-            JSON.stringify([letterHead.drawn, letterHead.tall]));
-        letterHead.roomFor = 2 * apart + 2 * pitch;
-        const fewer = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut];
-        letterHead.roomFor = 0;
-        same("where its rows leave less room it gives its lines back, down to one over how "
-            + "it stands, and no further",
-            [fewer, letterHead.drawn.lines, letterHead.tall],
-            [[1, 2 * apart + 2 * pitch, true], 1, 2 * apart + 2 * pitch]);
-        letterHead.roomFor = 8 * pitch;
+                && letterHead.drawn.stands === "holds up March's receipts" && whole > 5,
+            JSON.stringify([letterHead.drawn, letterHead.tall, whole]));
+        same("and what its card is laid by: those lines, the one under them, the room over "
+            + "and under them all, a line's pitch and the three it's never cut under",
+            letterHead.sized,
+            { lines: whole, more: 1, pad: 2 * apart, pitch: pitch, least: 3 });
+        letterHead.most = 5;
+        const more = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut,
+            letterHead.wholeLines];
+        letterHead.most = whole;
+        same("given more lines it fills them, and all it takes it says whole, the lines "
+            + "it takes whole the same whatever it's given",
+            [more, letterHead.drawn.led, letterHead.drawn.lines, letterHead.drawn.cut,
+                letterHead.tall, letterHead.wholeLines],
+            [[5, 2 * apart + 6 * pitch, true, whole], long, whole, false,
+                2 * apart + (whole + 1) * pitch, whole]);
+        letterHead.most = 3;
         letterHead.says = says("Eleven name two trips.");
         same("words that fit are said whole, and the pile is told each time whether they "
             + "were cut",
             [letterHead.drawn.led, letterHead.drawn.cut, letterHead.tall, told.slice(-1),
                 told.includes(true)],
             ["Eleven name two trips.", false, 2 * apart + 2 * pitch, [false], true]);
+        const listed = "Eleven name two trips.\nI'd choose: the first trip.\nOptions:\n"
+            + `${long.slice(0, 150)};`;
+        letterHead.most = 12;
+        letterHead.says = Object.assign(says(listed),
+            { hung: [false, false, false, true], apart: [false, true, true, false] });
+        const lines = letterHead.drawn.lines;
+        const stood = [letterHead.drawn.led, letterHead.drawn.cut, lines > 4, letterHead.tall,
+            letterHead.sized.pad, letterHead.wholeLines];
+        letterHead.most = 1;
+        same("lines its source begins each start a line, those standing apart half a line "
+            + "under the one before; cut above them, it takes no half line",
+            [stood, letterHead.drawn.lines, letterHead.drawn.cut, letterHead.tall],
+            [[listed, false, true, 4 * apart + (lines + 1) * pitch, 4 * apart, lines], 1, true,
+                2 * apart + 2 * pitch]);
+        letterHead.most = 3;
         letterHead.says = null;
         same("and with no letter it takes no room", letterHead.tall, 0);
     }

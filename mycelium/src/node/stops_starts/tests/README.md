@@ -18,3 +18,15 @@ the file says the place and asker of that says this node made it,
 where the machine's own record, said now, and what the node holds
 of it say nothing is there, each doubt leaving the machine up and
 its provider unasked.
+
+`empties.rs` holds the cases of how an armed node empties a
+machine: what root's second file must read to name its program, which
+machine a machine's sessions land on, how the program's file of
+what stayed is counted, how long a machine emptied waits to be
+stopped, that an emptying cordons the machine and runs the program
+with the machine, its landing, the realm and its folders, that a
+program ending badly, a machine not the node's to stop and one with
+no landing leave the machine as it was, that a machine emptied is
+stopped only once nothing is there and takes work again where a
+session stayed, and that a path that stayed and may be needed
+keeps any machine up.

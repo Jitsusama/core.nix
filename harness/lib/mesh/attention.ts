@@ -169,6 +169,17 @@ export interface Heed {
 	 * still a glance.
 	 */
 	readonly put?: boolean;
+	/**
+	 * News or a finding noted in full though nothing shows it bears on
+	 * what this peer holds: it answers nothing of the peer's, was not put
+	 * to it alone or among a few, and neither a classifier nor its words
+	 * tie it to the peer's work or the whole machine. It is noted because
+	 * noting what did not matter costs a little context, which holds only
+	 * while the peer has context to spare: news so marked is the first a
+	 * peer past what its hour takes is spared (damping.ts), and the count
+	 * of it is what the mesh hands over that it need not (load.ts).
+	 */
+	readonly beside?: boolean;
 }
 
 /**
@@ -318,9 +329,19 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 			return { attention: "turn", why, addressed: true };
 		}
 
-		return at.idle && message.intent === "question"
-			? { attention: "turn", why }
-			: { attention: "note", why };
+		if (at.idle && message.intent === "question") {
+			return { attention: "turn", why };
+		}
+		// One of a long list of addresses it was spelled out to is no more
+		// its own than what its group hears: on 15 December one cell sent
+		// the same line to 24 addresses 111 times, each read whole by all.
+		const beside =
+			!at.answers &&
+			!isPutTo(message, at.receiver.addresses) &&
+			isNews(message) &&
+			// Judged another's, it is still noted for being sent here.
+			[undefined, "other"].includes(tied(message, at));
+		return { attention: "note", why, ...(beside ? { beside } : {}) };
 	}
 	// Joel's router, in an orchestration by lineage, would otherwise
 	// carry every other session's landings into each line he says. A hold
@@ -328,8 +349,7 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	const aside = message.intent !== "hold" && !names(message, at.receiver);
 	const passed = aside ? overheard(at.receiver) : undefined;
 	if (passed) return passed;
-	const concern =
-		at.concern ?? (mentions(message, at.receiver) ? "receiver" : undefined);
+	const concern = tied(message, at);
 	// A hold is noted whatever it is judged, since what it holds is
 	// usually heavy work any peer may be about to start, and a hold
 	// missed is the one mistake here that costs someone else.
@@ -346,7 +366,23 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 				: concern === "machine"
 					? "about the whole machine"
 					: "not judged, so noted",
+		...(concern === undefined && isNews(message) ? { beside: true } : {}),
 	};
+}
+
+/**
+ * Whose business the message is, as the classifier judged it or, where
+ * it judged nothing, as its words show: nothing where neither says.
+ */
+function tied(message: Message, at: Standing): Concern | undefined {
+	return (
+		at.concern ?? (mentions(message, at.receiver) ? "receiver" : undefined)
+	);
+}
+
+/** Whether the message asks nothing of whoever reads it and holds nothing. */
+function isNews(message: Pick<Message, "intent">): boolean {
+	return message.intent === "fyi" || message.intent === "finding";
 }
 
 /**

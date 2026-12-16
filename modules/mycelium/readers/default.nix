@@ -26,16 +26,22 @@ let
   cfg = config.jitsusama.mycelium;
   inherit (cfg.readers) changes;
   reader = pkgs.callPackage ../sense-reader/package.nix { };
-  # The units that make a reader's rounds, whatever it reads.
-  rounds = import ./rounds.nix {
-    inherit
-      lib
-      pkgs
-      reader
-      package
-      realms
-      ;
-  };
+  # The units that make a reader's rounds, whatever it reads, for the
+  # nodes of the realms given: every realm's for a source that is the
+  # same whichever realm asks, and one realm's for a source that is that
+  # realm's own (typed.nix).
+  roundsIn =
+    realms:
+    import ./rounds.nix {
+      inherit
+        lib
+        pkgs
+        reader
+        package
+        realms
+        ;
+    };
+  rounds = roundsIn realms;
   github = pkgs.callPackage ../changes-github/package.nix { };
   # Whether the machine opens any unit of `changes` to a cell: while it
   # opens none, no node takes a sense of one, so there is nothing to read
@@ -187,7 +193,7 @@ in
     "github.com".programs = lib.mkBefore [ (lib.getExe github) ];
   };
 
-  inherit sensed rounds;
+  inherit sensed rounds roundsIn;
 
   # The reader's rounds, on a machine whose cells may sense a change.
   units = rounds {

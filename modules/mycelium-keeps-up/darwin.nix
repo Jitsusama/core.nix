@@ -152,10 +152,12 @@ in
         [ "/run/current-system/sw/bin/mycelium" "send" "--from" "keeps-up" "--intent" "finding" "--text" "-" "builders" ]
       '';
       description = ''
-        The command told of a check that failed here twice running, and
-        of an ask that failed twice, its words and then the line on its
-        standard input: the commit, the failed tests' names or how the
-        ask ended, and where the words are kept. It is given a minute,
+        The command told of a check that failed here twice running, of
+        an ask that failed twice or was given up, and of a pass given
+        up because the green was set back behind it, its words and then
+        the line on its standard input: the commit, the failed tests'
+        names or how the ask ended, and where the words are kept. It is
+        given a minute,
         and what it answers is kept with the commit's words; it is
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
@@ -219,7 +221,12 @@ in
   ]
   # What update-to-main must be told for an ask of this to move anything:
   # left out, each green would be built for half an hour and its ask
-  # refused, at every look.
+  # refused, at every look. A machine that doesn't import it at all has
+  # no update-to-main to ask, so it is refused too.
+  ++ lib.optional (!(options.jitsusama ? update-to-main)) {
+    assertion = false;
+    message = "jitsusama.mycelium-keeps-up asks update-to-main for the node: import darwinModules.update-to-main beside it.";
+  }
   ++ lib.optionals (options.jitsusama ? update-to-main) [
     {
       assertion = asks.follows ? ${cfg.input} && asks.follows.${cfg.input}.asked;

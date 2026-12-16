@@ -111,6 +111,38 @@ async fn a_dialled_workers_act_goes_to_the_node_as_its_run_does() {
     );
 }
 
+// WCJQSG (0375fa49), 16 December 2026: what holds a worker's run to
+// machines that say they run Linux is a run's, whose command is its
+// asker's words. An act runs its machine's own words and none of
+// its asker's, so it is held to no system: the machine it names
+// goes on as named, and the log says an act was let, by its name.
+#[tokio::test]
+async fn a_dialled_workers_act_is_held_to_no_system_and_the_log_names_it() {
+    let act = json!({"name": "restarts-file-events", "asker": "4UHC5Q"});
+    let named = crate::placement::Need::Machine("wren".to_owned());
+    let mut placed = asked_saying(json!({"command": [], "act": act}));
+    placed.work.needs.push(named.clone());
+    let asked = vec![placed, asked_saying(json!({"command": [], "act": act}))];
+    let before = crate::lines::said().len();
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, asked).await;
+    assert_eq!(failed, [HANDED, HANDED], "each answered by skiff's node");
+    let here = crate::placement::Need::Machine("skiff".to_owned());
+    let needs: Vec<_> = handed.iter().map(|run| run.work.needs.clone()).collect();
+    assert_eq!(
+        needs,
+        [vec![named], vec![here]],
+        "the machine it names goes on to the node and nothing else of a machine, and one \
+         naming none is pinned to skiff: neither is held to a system"
+    );
+    let said = crate::lines::said();
+    let let_act = "run: let tern, a worker this machine dialled, ask an act as a strictly \
+                   fenced agent's: \"restarts-file-events\"";
+    assert!(
+        said[before..].iter().any(|line| line.contains(let_act)),
+        "the log says an act was let, and its name"
+    );
+}
+
 #[tokio::test]
 async fn a_dialled_workers_run_fed_input_or_naming_a_folder_is_refused_saying_what_works() {
     let fed = "skiff feeds no run that a worker it dialled asks yet, so nothing was started: \

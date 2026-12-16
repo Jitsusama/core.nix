@@ -58,7 +58,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	reason: Type.Optional(
 		Type.String({
-			description: "regress, abort: why it is abandoned.",
+			description: "regress, abort: why. mission: the word.",
 		}),
 	),
 	priority: Type.Optional(
@@ -101,7 +101,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	role: Type.Optional(
 		Type.String({
-			description: "who: Cast bullets by role (e.g. owner, reviewer).",
+			description: "who: Cast bullets by role (e.g. owner).",
 		}),
 	),
 	name: Type.Optional(

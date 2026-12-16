@@ -322,9 +322,13 @@ when a reopen replaced that pi a minute later.
   retry; a reload.
 - **Run again on another machine:** a job whose spec's `carry` has
   `anywhere`, which says its work as any machine takes it up: a wait
-  for word of a sense (see [mesh-workflow](../mesh-workflow/)) and a
+  for word of a sense (see [mesh-workflow](../mesh-workflow/)), a
   bash call that is only a timer (see
-  [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)).
+  [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)),
+  a watch for word of a change or a Slack thread
+  (`lib/mesh/unit-word.ts`), and a watch of a change's checks whose
+  backend finds the change from its name (see
+  [review-integration](../review-integration/#waiting-through-a-move)).
   An ordered carry to another machine leaves each in the
   `job-carried` entry it writes before the log is copied, unhanded,
   since its close stops the job here; the session's start where it
@@ -417,7 +421,7 @@ turn's, takes it up, so the turn comes once; so does an answer a run
 saw through, since a session driven only by mesh and job messages
 never sees a prompt. A kill after that is read from where the log
 stops, not from the old record's time. The turn asks the session
-to tell its orchestrator, once, that it came back and what it carries
+to tell the cell that asked for its work, if one did, once, that it came back and what it carries
 on with. A move back to plain pi that waited 5 minutes on a run ends
 it and leaves the same record
 (`lib/internal/session/cut-off-record.ts`), saying the move stopped it

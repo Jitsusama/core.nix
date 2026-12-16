@@ -57,13 +57,12 @@ const DRAWN = {
     // held out; three quarters round, with nothing, a letter, its bag, or both,
     // before and after the one drawing square on to him; and one of
     // follow-through where it stops, its tail the other way, stood with
-    // nothing, its bag, or its bag and a letter. Until the theme has
-    // those nine, each is played under the drawing nearest it.
-    squats: "puppySettling",
-    heaves: "puppyOffering",
-    veers: { none: "puppySettling", letter: "puppyCarryingB", bag: "puppyPostingB",
-        both: "puppyBearingB" },
-    halts: { none: "puppyStanding", bag: "puppyPostingB", both: "puppyBearingB" },
+    // nothing, its bag, or its bag and a letter.
+    squats: "puppySquatting",
+    heaves: "puppyOfferingRising",
+    veers: { none: "puppyVeering", letter: "puppyCarryingVeering", bag: "puppyPostingVeering",
+        both: "puppyBearingVeering" },
+    halts: { none: "puppyStandingWag", bag: "puppyPostingWag", both: "puppyBearingWag" },
     bag: "mailbag"
 };
 
@@ -188,13 +187,13 @@ function count(stands) {
 // A script begun from how the ledge `stands`, for the gestures to add
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
 // and how far out her top `ends` on the pile's side and how far `back` on
-// her other, and which of those is `closed`, no end to go by
-// (Letters.laid). A step is how the ledge stands for its `ms`,
+// her other, which of those is `closed`, no end to go by, and how far
+// off the `screen`'s edges are (Letters.laid). A step is the ledge for its `ms`,
 // with the gesture's name as its `beat`; one it may stop at, the puppy at
 // rest, says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
-        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false } };
+        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.
