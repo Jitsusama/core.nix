@@ -541,6 +541,23 @@ mod tests {
         gone(&folder);
     }
 
+    #[test]
+    fn work_with_no_need_for_a_cloud_machine_is_asked_of_the_daemon_into_no_place_s_name() {
+        // The daemon takes a place by its name only for work that
+        // starts elsewhere than here, and would refuse this one.
+        let named = request(work(), &into("none"), Cloud::Unasked);
+        let by_name = "agents takes a place by its name only for work that needs a cloud \
+            machine, and none is asked with no such need";
+        assert_eq!(named, Err(by_name.to_owned()), "a name, no such need");
+        let needing = request(work(), &into("none"), Cloud::Needed);
+        let folder = needing.map(|ask| ask["folder"].clone());
+        assert_eq!(folder, Ok(json!("none")), "a name, a cloud machine needed");
+        let whole = request(work(), &into("/home/joel/src/reef"), Cloud::Unasked);
+        let line = json!({"id": 1, "ask": "sprout", "text": "mend the gate's hinge",
+            "folder": "/home/joel/src/reef", "realm": "work"});
+        assert_eq!(whole, Ok(line), "a whole path, no such need");
+    }
+
     /// A command standing in for the node's, which says it started
     /// the work on the kestrel.
     fn kestrel() -> std::process::Command {
