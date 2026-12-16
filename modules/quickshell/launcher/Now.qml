@@ -2478,11 +2478,18 @@ Provider {
     // (lookOffers), so it blocks where its row says it asks and nowhere
     // else; one in its first form that words an ask and offers no choice
     // takes nothing either. One that takes a choice or his words is
-    // weighed as it was, so what lifts it and lights the tray is.
+    // weighed as it was, so what lifts it and lights the tray is; but
+    // one a session raised as its want (LookWants.js) is his to answer
+    // (`asks`) though raising it stops no session, so it stands among
+    // what needs him now and the tray counts it: one with two choices
+    // rang, and stood under Might Interest You counted nowhere
+    // (K205V7's read at home, 2026-12-16). A file's look that takes a
+    // choice rings nothing yet, and stays lifted only by its session.
     function lookThing(one) {
         const waitsOnNone = Looks.asksNothing(one)
             || LookStands.takesNothing(one, lookOffers(one));
-        return ForYou.lookThing(one, waitsOnNone ? [] : wantingHeard);
+        return Object.assign(ForYou.lookThing(one, waitsOnNone ? [] : wantingHeard),
+            { asks: one.want !== undefined && !waitsOnNone });
     }
 
     // A look's drawer: its quest, by its title in the index, and that it's
@@ -4544,13 +4551,16 @@ Provider {
     // what a session asks him, and a thing to do that blocks one, as
     // cellsOf tells an ask, with the sessions to reopen, each waiting on
     // him until he does, read from the sessions themselves as needsNow
-    // reads them and for its reason. The puppy on the ledge stands while
+    // reads them and for its reason; and a look that takes an answer of
+    // his, as the letter pile says one (LetterPile.qml's things), which
+    // stood as a letter to answer with no puppy. The puppy stands while
     // there's any (pieces/ForYou.qml's waited), so a letter with no puppy
     // is something to read with nobody held up.
     readonly property int asksNow: {
         const row = ForYouGone.reopenItem();
         const asks = item => item.kind === "agent"
-            || item.kind === "do" && Number(item.thing?.blocks ?? 0) > 0;
+            || item.kind === "do" && Number(item.thing?.blocks ?? 0) > 0
+            || item.kind === "look" && item.thing?.asks === true;
         return forYouBands.all.filter(item => item.is !== row && asks(item)).length
             + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
     }
