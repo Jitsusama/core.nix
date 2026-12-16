@@ -324,20 +324,22 @@ impl Asking {
     /// Whether the notice asked of, by its `channel`'s name, its `words`
     /// and `at`, when it came in milliseconds since the epoch, was one of
     /// the channel's posts, as `{"post": true}`, read from its newest
-    /// messages. A channel no round has named yet is said unknown, which
-    /// the notices daemon hears as a reply, as it does Slack refusing.
+    /// messages. Nobody signed in is said first, since no round names a
+    /// channel then and the notices daemon asks again of one said
+    /// unknown, a channel no round has named yet, as it doesn't of any
+    /// other error.
     fn posted(&self, said: &Value) -> Value {
         let text = |field: &str| said.get(field).and_then(Value::as_str).unwrap_or_default();
         let name = text("channel").trim_start_matches('#');
+        let Some(account) = Account::read(&self.credentials) else {
+            return error(&Value::Null, "signed-out", "nobody is signed in to Slack");
+        };
         let named = {
             let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
             channel_named(&held.records, name)
         };
         let Some(id) = named else {
             return error(&Value::Null, "unknown", "no channel by that name yet");
-        };
-        let Some(account) = Account::read(&self.credentials) else {
-            return error(&Value::Null, "signed-out", "nobody is signed in to Slack");
         };
         let at = said.get("at").and_then(Value::as_f64).unwrap_or_default() / 1000.0;
         let query = [("channel", id.as_str()), ("limit", NEWEST)];
@@ -399,15 +401,16 @@ impl Asking {
     }
 }
 
-/// The id of the conversation held by this name, as Slack's notices name
+/// The id of the channel held by this name, as Slack's notices name
 /// it, among those unread, read last and read past, which hold a
-/// channel's with its `#`.
+/// channel's with its `#`. A person's direct message is held by their
+/// name with none, so one whose name is a channel's never answers for it.
 fn channel_named(records: &BTreeMap<String, Value>, name: &str) -> Option<String> {
     records.values().find_map(|record| {
         let kind = record.get("kind").and_then(Value::as_str)?;
         let thing = record.get(kind)?;
         let held = thing.get("name").and_then(Value::as_str)?;
-        if held.trim_start_matches('#') != name {
+        if held.strip_prefix('#') != Some(name) {
             return None;
         }
         thing.get("id").and_then(Value::as_str).map(str::to_owned)

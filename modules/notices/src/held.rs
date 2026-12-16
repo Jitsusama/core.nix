@@ -34,7 +34,7 @@ pub enum Closed {
 
 impl Closed {
     /// How the history says it left.
-    fn said(self) -> &'static str {
+    pub(crate) fn said(self) -> &'static str {
         match self {
             Closed::Expired => "expired",
             Closed::Dismissed => "dismissed",
@@ -245,16 +245,33 @@ impl Holding {
     /// One judged again, by `how`, as it turns out to be for Joel, as a
     /// busy channel's notice its sender's daemon said was a reply in a
     /// thread he follows; raised, so the shell hears it told anew. Only
-    /// one still open and unread is.
+    /// one still open and unread is. One judged held stays off the
+    /// screen, as one that arrives held does: its card would else come
+    /// up once notices are let through, as no other from that time does.
     pub fn judged_again(&mut self, id: u32, now: i64, how: impl FnOnce(&mut Notice)) -> bool {
         self.change(
             id,
             |notice| notice.live && !notice.read,
             |notice| {
                 how(notice);
-                notice.resting = cardless(notice);
+                notice.resting = notice.held || cardless(notice);
                 notice.raised_at = Some(now);
             },
+        )
+    }
+
+    /// Has one stand for a notice for Joel that came `at`, whose place it
+    /// took before that one was known to be his: only one still open and
+    /// unread does, and none that stands for a newer already. Answers
+    /// whether it changed.
+    pub fn stand_for(&mut self, id: u32, at: i64) -> bool {
+        self.change(
+            id,
+            |notice| {
+                let newer = notice.stands_for.is_some_and(|stood| stood >= at);
+                notice.live && !notice.read && !newer
+            },
+            |notice| notice.stands_for = Some(at),
         )
     }
 
@@ -613,9 +630,17 @@ mod tests {
         );
         let same = holding.get(1).expect("held");
         assert!(same.resting, "one judged to no card came to the screen");
+        // A card's level while notices are held shows none either.
         let again = |notice: &mut Notice| notice.level = "card".into();
         assert!(
             holding.judged_again(1, 12, again),
+            "one unread is judged again"
+        );
+        let kept = holding.get(1).expect("held");
+        assert!(kept.resting, "one judged held came to the screen");
+        let shown = |notice: &mut Notice| notice.held = false;
+        assert!(
+            holding.judged_again(1, 13, shown),
             "one unread is judged again"
         );
         let judged = holding.get(1).expect("held");

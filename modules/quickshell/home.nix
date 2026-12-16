@@ -1174,7 +1174,8 @@ in
             names, @here, @channel or @everyone. Any other notice from a
             channel not set to tell him every message is a reply in a
             thread he follows: it reaches as far and lies for him the same
-            way, and makes no sound. With no names given a mention can't be
+            way, and makes no sound, unless the program's daemon says it
+            was a post (`posted`). With no names given a mention can't be
             told from such a reply, so both sound. The rest is counted,
             without a card. A program without this is judged by its level
             alone.
@@ -1184,12 +1185,17 @@ in
           type = lib.types.nullOr lib.types.str;
           default = null;
           description = ''
-            The socket of the program's daemon that says whether a notice
-            from a channel Joel reads every message of was a post or a
-            reply in a thread he follows, under the runtime folder where it
-            isn't absolute. Its module gives it; with `addressed`, a reply,
-            or no answer in time, is kept for him as any other thread's
-            reply is, and makes no sound.
+            The socket of the program's daemon that says whether a
+            channel's notice holding none of his names was one of the
+            channel's posts or a reply in a thread he follows, under the
+            runtime folder where it isn't absolute. Its module gives it,
+            and it bears only with `addressed`. From a channel Joel reads
+            every message of, a reply, or no answer in time, is kept for
+            him as any other thread's reply is, and makes no sound. From
+            any other channel a post is one the program told him of for
+            a reason its words don't show, as a mention by a group's
+            handle, so it sounds once the daemon answers; a reply, or no
+            answer in time, stays a reply with no sound.
           '';
         };
       }
