@@ -8,8 +8,11 @@
 import {
 	chmodSync,
 	chownSync,
+	linkSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
+	renameSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -101,6 +104,42 @@ describe("the group's read of a shared record's attachments", () => {
 		expect(giveTheGroupItsRead(attachments)).toBe(0);
 		expect(bits(outside)).toBe(0o600);
 		expect(bits(join(root, "elsewhere"))).toBe(0o700);
+	});
+
+	it("leaves what a folder swapped for a link after its listing leads to, and says so", () => {
+		const bundle = join(attachments, "bundle");
+		lay("bundle/dom.html", 0o640);
+		chmodSync(bundle, SHARED);
+		const key = lay("key", 0o600, join(root, "elsewhere"));
+		const left: string[][] = [];
+		const given = giveTheGroupItsRead(attachments, {
+			list: (dir) => {
+				if (dir === bundle) {
+					renameSync(bundle, join(root, "set-aside"));
+					symlinkSync(join(root, "elsewhere"), bundle);
+				}
+				return readdirSync(dir);
+			},
+			left: (path, why) => left.push([path, why]),
+		});
+		expect(given).toBe(0);
+		expect(bits(key)).toBe(0o600);
+		expect(left).toEqual([
+			[join(bundle, "key"), "it lies outside the attachments"],
+		]);
+	});
+
+	it("leaves a file that has another name, wherever that is, and says so", () => {
+		const key = lay("key", 0o600, join(root, "elsewhere"));
+		const second = join(attachments, "second-name");
+		linkSync(key, second);
+		const left: string[][] = [];
+		const given = giveTheGroupItsRead(attachments, {
+			left: (path, why) => left.push([path, why]),
+		});
+		expect(given).toBe(0);
+		expect(bits(key)).toBe(0o600);
+		expect(left).toEqual([[second, "it has another name"]]);
 	});
 
 	it("leaves alone what a write in flight keeps under a dotted name", () => {
