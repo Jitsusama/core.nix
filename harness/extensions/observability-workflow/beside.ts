@@ -90,6 +90,10 @@ export interface BesideDeps {
 	readonly worker?: () => boolean;
 	/** Where quests' scratch folders are; this machine's unless given. */
 	readonly workspaces?: () => string;
+	/** How long it leaves between two writes; a minute unless given. */
+	readonly everyMs?: number;
+	/** Now, in epoch milliseconds; the clock's unless given. */
+	readonly now?: () => number;
 }
 
 /** A session's keeping and reading of its quest's run tables. */
@@ -100,6 +104,11 @@ export interface Beside {
 	 * fails.
 	 */
 	keep(run: RunRecord, ctx: ExtensionContext | null): Promise<void>;
+	/**
+	 * Writes now the runs that wait for the next write, as a session
+	 * that ends asks; done once they are written. It never fails.
+	 */
+	settle(): Promise<void>;
 	/**
 	 * What the quest's other machines keep of their runs; undefined for
 	 * a session on no quest, or where it couldn't be read.
@@ -256,6 +265,7 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 			});
 			return keeping;
 		},
+		settle: () => keeping,
 		async unkept(ctx) {
 			try {
 				const at = await record(ctx);

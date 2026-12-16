@@ -14,6 +14,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type Beside,
+	type BesideDeps,
 	createBeside,
 	elsewhereSays,
 	foundElsewhere,
@@ -391,9 +392,13 @@ describe("a session's runs, kept beside its quest's record", () => {
 	});
 
 	/** A session's part as room-4 that counts the writes it makes. */
-	function counted(): { room: Beside; writes: () => number } {
+	function counted(more: BesideDeps = {}): {
+		room: Beside;
+		writes: () => number;
+	} {
 		let writes = 0;
 		const room = createBeside({
+			...more,
 			record: async () => ({ quest: QUEST, dir: questDir }),
 			machine: () => "room-4",
 			log: (_dir, line) => logged.push(line),
@@ -444,6 +449,41 @@ describe("a session's runs, kept beside its quest's record", () => {
 		expect(
 			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
 		).toHaveLength(5);
+	});
+
+	// Measured on 16 December 2026: one worker's table of a quest, of
+	// 154,591 bytes, was taken home whole 71 times in ten minutes, once
+	// a record of a fleet.
+	it("write a quest's table once in the time given, the rows that come between in the one write", async () => {
+		const { room, writes } = counted({ everyMs: 60_000, now: () => 5_000 });
+
+		await room.keep(run("council-1", "a"), ctx);
+		const held = ["b", "c"].map((id) => room.keep(run("council-1", id), ctx));
+		await quietFor(30);
+		const before = writes();
+		await room.settle();
+		await Promise.all(held);
+		await room.settle();
+
+		expect([before, writes()]).toEqual([1, 2]);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(3);
+	});
+
+	it("write what waits once that time has gone by, with nothing asking", async () => {
+		const { room, writes } = counted({ everyMs: 60 });
+
+		await room.keep(run("council-1", "a"), ctx);
+		const second = room.keep(run("council-1", "b"), ctx);
+		await quietFor(10);
+		const third = room.keep(run("council-1", "c"), ctx);
+		await Promise.all([second, third]);
+
+		expect(writes()).toBe(2);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(3);
 	});
 
 	// The same round, A: the quest was asked for as the write came, once
