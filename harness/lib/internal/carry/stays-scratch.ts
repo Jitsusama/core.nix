@@ -16,14 +16,16 @@
  *
  * Left out, as a carry leaves them out without a word: the handover,
  * what the harness itself keeps in a scratch, a tree the carry takes
- * that lies there, and in `tmp` the cache jiti compiles into. A
- * scratch that is a link isn't walked.
+ * that lies there, and in `tmp` what the harness itself keeps (the
+ * cache jiti compiles into among it). A scratch that is a link
+ * isn't walked.
  */
 
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { scratchTmpSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
+import { isTmpOwn } from "./scratch-goes.ts";
 import { staysOf } from "./scratch-packed.ts";
 
 /** How many of a scratch's entries are named; the rest are counted. */
@@ -31,9 +33,6 @@ const NAMED = 8;
 
 /** The quest's temporary folder, in its scratch. */
 const TMP = "tmp";
-
-/** The folder in a quest's `tmp` that jiti compiles into, or a link to it. */
-const JITI = "jiti";
 
 /** Why a scratch that is a link has no listing. */
 const A_LINK = "it is a link, which isn't followed";
@@ -107,7 +106,8 @@ export async function scratchIn(
 		const tmp = tmpGoes ? 0 : heldIn(join(folder, TMP));
 		const names = stays
 			.map((one) => one.path)
-			.filter((path) => path !== `${TMP}/` || tmp === undefined)
+			// Counted, its name says nothing more; where it goes, it stayed whole.
+			.filter((path) => path !== `${TMP}/` || tmp === undefined || tmpGoes)
 			.sort();
 		if (names.length === 0 && (tmp ?? 0) === 0) return undefined;
 		return {
@@ -124,14 +124,15 @@ export async function scratchIn(
 }
 
 /**
- * How many entries the temporary folder at `tmp` holds, less the
- * cache jiti compiles into; none where no folder is there, and
- * undefined where it can't be listed.
+ * How many entries the temporary folder at `tmp` holds, less what
+ * the harness itself keeps there; none where no folder is there,
+ * and undefined where it can't be listed.
  */
 function heldIn(tmp: string): number | undefined {
 	try {
 		if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory()) return 0;
-		return readdirSync(tmp).filter((name) => name !== JITI).length;
+		const own = (name: string) => isTmpOwn(`${TMP}/${name}`);
+		return readdirSync(tmp).filter((name) => !own(name)).length;
 	} catch {
 		// Unlisted, it may hold a session's files, so it is named as staying.
 		return undefined;

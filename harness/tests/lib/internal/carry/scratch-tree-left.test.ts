@@ -12,8 +12,8 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { takesSaid } from "../../../../lib/internal/carry/arrival-takes.ts";
+import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import {
 	type Lays,

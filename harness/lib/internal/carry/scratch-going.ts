@@ -30,7 +30,10 @@ export interface Going {
 	readonly apart?: Apart;
 	/** The session's list, as the walk read it: packed as it was read. */
 	readonly list?: Buffer;
-	/** Whether its session's list took it out of a folder left. */
+	/**
+	 * Whether its session's list took it out of a folder left, or
+	 * names it in the quest's temporary folder.
+	 */
 	readonly kept?: boolean;
 }
 
@@ -55,8 +58,8 @@ export function blocksOf(going: Going): number {
 /** The quest's temporary folder, right in a scratch, in whatever case. */
 const IN_TMP = /^tmp(\/|$)/i;
 
-/** Whether `one` is the quest's temporary folder or lies in it. */
-const inTmp = (one: Going): boolean => IN_TMP.test(one.path);
+/** Whether `path` is the quest's temporary folder or lies in it. */
+export const inTmp = (path: string): boolean => IN_TMP.test(path);
 
 /**
  * `going` less its largest files, until what is left fits the
@@ -70,7 +73,7 @@ export function withinBytes(
 	bounds: Bounds,
 ): Going[] {
 	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
-	const first = (one: Going) => inTmp(one) && one.kept !== true;
+	const first = (one: Going) => inTmp(one.path) && one.kept !== true;
 	const largest = going
 		.filter((one) => !one.folder && one.list === undefined)
 		.sort((a, b) => Number(first(b)) - Number(first(a)) || b.size - a.size);
@@ -90,6 +93,6 @@ export function withinBytes(
  * folder, each as the walk met it.
  */
 export function inOrder(within: readonly Going[]): Going[] {
-	const rank = (one: Going) => (inTmp(one) ? 2 : one.kept ? 1 : 0);
+	const rank = (one: Going) => (inTmp(one.path) ? 2 : one.kept ? 1 : 0);
 	return [0, 1, 2].flatMap((at) => within.filter((one) => rank(one) === at));
 }

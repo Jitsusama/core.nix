@@ -38,24 +38,23 @@ import {
 	type FileHandle,
 	lstat,
 	open,
-	readdir,
 	readlink,
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { basename, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
-import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
+import { apartOf, entriesOf, unread, whyNoFolder } from "./scratch-folders.ts";
 import {
 	BOUNDS,
 	type Bounds,
 	isHarnessOwn,
 	isKeptAs,
 	isMadeAgain,
-	isTmpCache,
 	isTmpLeaving,
+	isTmpOwn,
 	type Stayed,
 	type StayedSaid,
 	saidOf,
@@ -66,6 +65,7 @@ import {
 	type Apart,
 	type Going,
 	inOrder,
+	inTmp,
 	saidAt,
 	withinBytes,
 } from "./scratch-going.ts";
@@ -94,6 +94,7 @@ import {
 	headerOf,
 	paddingAfter,
 } from "./scratch-tar.ts";
+import { isIdleTmp, tmpIsNeeded } from "./scratch-tmp.ts";
 
 /** A done file's word of the scratch its carry packed. */
 export interface ScratchPacked extends StayedSaid {
@@ -198,9 +199,8 @@ export function wentThenLeft(
 	return [pathsOf(true), pathsOf(false)];
 }
 
-/** The quest's temporary folder, and the cache the harness keeps in it. */
+/** The quest's temporary folder. */
 const TMP = "tmp";
-const TMP_CACHE = "jiti";
 
 /** How a file is opened: no link followed, no pipe waited on. */
 export const READ_AS_FILE =
@@ -281,24 +281,28 @@ export async function planned(
 	const going: Going[] = [];
 	const all = typeof top === "object" ? top : [];
 	// A list is the plain file of that very name, in whatever case a disk folds.
-	const list = (entry: Dirent) =>
-		[KEEP_NAME, LEAVE_NAME].includes(entry.name) && entry.isFile();
-	const keep = all.some(list) ? await keepIn(packing.scratch) : KEEPS_NONE;
+	const met = (name: string) =>
+		all.some((entry) => entry.name === name && entry.isFile());
+	const lists = { keep: met(KEEP_NAME), leave: met(LEAVE_NAME) };
+	const listed = lists.keep || lists.leave;
+	const keep = listed ? await keepIn(packing.scratch, lists) : KEEPS_NONE;
 	stayed.push(...keep.amiss);
 	if (keep.read) going.push(listGoing(packing.scratch, keep.read));
 	const plan = { going, stayed, bounds, weigh, keep };
 	const last = (entry: Dirent) =>
 		packing.tmpGoes === true && entry.name.toLowerCase() === TMP;
-	const own = all.filter((entry) => !last(entry));
-	await gathered(packing, own, plan);
+	const first = (entries: readonly Dirent[]) =>
+		entries.filter((entry) => !last(entry));
+	await gathered(packing, first(all), plan);
 	const apart = await apartOf(packing);
-	if (Array.isArray(apart)) {
-		stayed.push(...apart);
-	} else {
-		const held = new Set(all.map((entry) => entry.name.toLowerCase()));
-		await gathered(packing, apart.entries, plan, { ...apart, held });
-	}
+	const held = new Set(all.map((entry) => entry.name.toLowerCase()));
+	const beside = Array.isArray(apart) ? undefined : { ...apart, held };
+	if (Array.isArray(apart)) stayed.push(...apart);
+	if (beside) await gathered(packing, first(beside.entries), plan, beside);
 	await gathered(packing, all.filter(last), plan);
+	if (beside) {
+		await gathered(packing, beside.entries.filter(last), plan, beside);
+	}
 	stayed.push(...(await leftIn(packing)));
 	if (top === undefined && going.length === 0 && stayed.length === 0) {
 		return undefined;
@@ -323,10 +327,10 @@ function listGoing(scratch: string, read: NonNullable<Keep["read"]>): Going {
  * stays and is needed: nothing of it went by a bundle, and the carry
  * didn't look whether anything in it was changed. The walk names none
  * of them, since it would name one only where it reached it and found
- * a `.git` there: it stops at a folder that stays by its name, as the
- * quest's temporary folder and build output do, counting that folder
- * as made again, and it packs a folder git reads no tree in. One
- * that is gone stays nowhere; one that can't be looked at is named.
+ * a `.git` there: it stops at a folder that stays by its name, as
+ * build output does and the quest's temporary folder may, and it
+ * packs a folder git reads no tree in. One that is gone stays
+ * nowhere; one that can't be looked at is named.
  */
 async function leftIn(packing: Packing): Promise<Stayed[]> {
 	const within = join(packing.scratch, sep);
@@ -420,75 +424,6 @@ async function gathered(
 	}
 }
 
-/**
- * The quest's folder under the cache's own workspaces, where the
- * scratch lies under another root, and its entries by name; or what
- * stays of it whole: the folder where it is a link to anywhere but
- * the scratch, since no link is followed, is no folder, or can't be
- * read. Nothing stays where it isn't there, holds nothing, or is the
- * scratch by another name.
- */
-async function apartOf(
-	packing: Packing,
-): Promise<(Apart & { readonly entries: readonly Dirent[] }) | Stayed[]> {
-	const { scratch } = packing;
-	const named = packing.apart ?? join(cacheWorkspacesRoot(), basename(scratch));
-	try {
-		const root = await realpath(named);
-		if (root === (await realpath(scratch).catch(() => scratch))) return [];
-		if ((await lstat(named)).isSymbolicLink()) {
-			return [{ path: named, why: WHY.link }];
-		}
-		const entries = await entriesOf(root);
-		if (entries === undefined) return [{ path: named, why: WHY.noFolder }];
-		return { root, named, entries };
-	} catch (error) {
-		if (errnoOf(error) === "ENOENT") return [];
-		return [{ path: `${named}/`, why: unread(error) }];
-	}
-}
-
-/**
- * Whether `entry` right in the scratch is the quest's temporary
- * folder holding nothing but the cache the harness compiles into:
- * every loaded quest has one, so it is named as staying only where a
- * command wrote there.
- */
-async function isIdleTmp(scratch: string, entry: Dirent): Promise<boolean> {
-	if (entry.name !== TMP || !entry.isDirectory()) return false;
-	const held = await readdir(join(scratch, TMP)).catch(() => undefined);
-	return held?.every((name) => name === TMP_CACHE) ?? false;
-}
-
-/** The entries of `folder` by name, or nothing where it is no folder. */
-async function entriesOf(folder: string): Promise<Dirent[] | undefined> {
-	try {
-		const at = await lstat(folder);
-		if (!at.isDirectory()) return undefined;
-		const entries = await readdir(folder, { withFileTypes: true });
-		return entries.sort((a, b) => (a.name < b.name ? -1 : 1));
-	} catch (error) {
-		if (errnoOf(error) === "ENOENT") return undefined;
-		throw error;
-	}
-}
-
-/**
- * Why a scratch that is there and is no folder stays whole, a link
- * to one too, since no link is followed. Nothing where it isn't
- * there. Asked once its entries were asked for and none answered, so
- * a folder met here came since.
- */
-async function whyNoFolder(scratch: string): Promise<string | undefined> {
-	try {
-		const at = await lstat(scratch);
-		if (at.isSymbolicLink()) return WHY.link;
-		return at.isDirectory() ? WHY.moved : WHY.noFolder;
-	} catch (error) {
-		return errnoOf(error) === "ENOENT" ? undefined : unread(error);
-	}
-}
-
 /** `path` as a record names it: a folder's ends `/`. */
 function named(path: string, entry: Entry): string {
 	return entry.isDirectory() ? `${path}/` : path;
@@ -522,8 +457,9 @@ async function walked(
 ): Promise<boolean> {
 	const path = under === "" ? entry.name : `${under}/${entry.name}`;
 	const at = join(packing.scratch, ...path.split("/"));
-	if (packing.taken.includes(at) || packing.left?.includes(at)) return true;
-	if (isTmpCache(path)) return true;
+	const aside = (lies: string) =>
+		packing.taken.includes(lies) || packing.left?.includes(lies) === true;
+	if (aside(at) || isTmpOwn(path)) return true;
 	if (walk.keep.leaves(path)) {
 		walk.stayed.push(await leftAs(entry, { at, path }, walk.weigh));
 		return true;
@@ -546,7 +482,13 @@ async function walked(
 				? await keptUnder(packing, path, walk, bounds)
 				: 0;
 		const name = named(path, entry);
-		const needed = !made && !isTmpLeaving(path, why);
+		const passed = (inner: string) =>
+			walk.keep.holds(`${path}/${inner}`) || aside(join(at, inner));
+		// A leaving its session's list names is no run's: it is needed.
+		const needed =
+			why === WHY.tmp
+				? await tmpIsNeeded(at, passed)
+				: !made && !(isTmpLeaving(path, why) && !kept);
 		// What a kept path already named as needed is counted once.
 		const said = (was: Stayed) => was.path === name && was.needed !== false;
 		if (needed && walk.stayed.some(said)) return true;
@@ -566,11 +508,70 @@ async function walked(
 		walk.stayed.push({ path: named(path, entry), why: inside });
 		return true;
 	}
-	walk.own.push({ path, at, folder: entry.isDirectory(), ...why });
+	const listed = kept && inTmp(path) ? { kept } : {};
+	walk.own.push({ path, at, folder: entry.isDirectory(), ...why, ...listed });
+	if (under === "" && packing.tmpGoes === true && inTmp(path)) {
+		await tmpInside(packing, path, inside ?? [], walk, bounds);
+		return true;
+	}
 	for (const inner of inside ?? []) {
 		if (!(await walked(packing, inner, path, walk, bounds))) return false;
 	}
 	return true;
+}
+
+/**
+ * Walks `entry` of the folder `under` on room of its own: what goes
+ * of it, what stays of it named; or nothing, and nothing named,
+ * where it has more entries than there is room for.
+ */
+async function alone(
+	packing: Packing,
+	entry: Entry,
+	under: string,
+	walk: Walk,
+	bounds: Bounds,
+): Promise<Going[] | undefined> {
+	const own: Going[] = [];
+	const stayed: Stayed[] = [];
+	const room = walk.room - walk.own.length;
+	const inside = { ...walk, own, stayed, room };
+	if (!(await walked(packing, entry, under, inside, bounds))) return undefined;
+	walk.stayed.push(...stayed);
+	return own;
+}
+
+/**
+ * Walks what the quest's temporary folder at `path` holds, where it
+ * goes, each entry right in it on its own: one with more entries
+ * than there is room for stays itself, named and needed, less what
+ * its session's list keeps of it, and the others go. An entry its
+ * session's list names, or names a path in, is walked before the
+ * rest.
+ */
+async function tmpInside(
+	packing: Packing,
+	path: string,
+	inside: readonly Dirent[],
+	walk: Walk,
+	bounds: Bounds,
+): Promise<void> {
+	const listed = (entry: Dirent) => {
+		const inner = `${path}/${entry.name}`;
+		return walk.keep.holds(inner) || walk.keep.under(inner).length > 0;
+	};
+	const rest = inside.filter((entry) => !listed(entry));
+	for (const entry of [...inside.filter(listed), ...rest]) {
+		const own = await alone(packing, entry, path, walk, bounds);
+		if (own !== undefined) {
+			walk.own.push(...own);
+			continue;
+		}
+		const inner = `${path}/${entry.name}`;
+		const why = WHY.pastEntries(bounds);
+		walk.stayed.push({ path: named(inner, entry), why, needed: true });
+		await keptUnder(packing, inner, walk, bounds);
+	}
 }
 
 /**
@@ -598,18 +599,14 @@ async function keptUnder(
 			say(kept ?? { path: line, why: NOT_THERE, needed: false });
 			continue;
 		}
-		const own: Going[] = [];
-		const stayed: Stayed[] = [];
-		const room = walk.room - walk.own.length;
 		const above = line.slice(0, line.lastIndexOf("/"));
-		const inside = { ...walk, own, stayed, room };
-		if (!(await walked(packing, kept, above, inside, bounds))) {
+		const own = await alone(packing, kept, above, walk, bounds);
+		if (own === undefined) {
 			const why = WHY.pastEntries(bounds);
 			say({ path: named(line, kept), why, needed: true });
 			continue;
 		}
 		walk.own.push(...own.map((one) => ({ ...one, kept: true })));
-		walk.stayed.push(...stayed);
 		took += own.reduce((sum, one) => sum + one.size, 0);
 	}
 	return took;
@@ -650,11 +647,6 @@ async function staysAs(
 	} catch (error) {
 		return unread(error);
 	}
-}
-
-/** Why a file or folder that couldn't be read stays. */
-export function unread(error: unknown): string {
-	return `it couldn't be read (${errnoOf(error) ?? messageOf(error)})`;
 }
 
 /**

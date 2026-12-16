@@ -20,7 +20,7 @@ import { LARGEST_UNZIPPED, ZIPPED } from "./log-copy.ts";
 
 /** Where a session is placed, and how far its file may unzip. */
 export interface Placing {
-	/** The quest's scratch folder here, which the handover folder lies in; its tmp/ is never shared. */
+	/** The quest's scratch folder here, which the handover folder lies in. */
 	readonly scratch: string;
 	/** pi's session store. */
 	readonly sessions: string;
@@ -32,8 +32,9 @@ export interface Placing {
  * Places the session `id` carried at `file` for `cwd`, as
  * `placeTakenOver` does, answering where. A file carried gzipped, as
  * a long one is (log-copy.ts), is unzipped first into the
- * scratch's tmp/, which is never shared, under its own name, and that
- * copy is removed once placed. One that unzips past
+ * scratch's tmp/, in a folder of its own that no carry takes
+ * (scratch-goes.ts's `isTmpOwn`), under its own name, and that copy
+ * is removed once placed. One that unzips past
  * `placing.largestUnzipped` is refused, saying so, once it passes it.
  * `before` is handed where the file will be written and the copy
  * that will stand there, staged whole in pi's store, ahead of the

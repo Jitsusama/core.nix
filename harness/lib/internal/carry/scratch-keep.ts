@@ -2,13 +2,16 @@
  * A session's list of what it keeps of the folders a carry leaves as
  * made again: the file `KEEP` right in its hypha's scratch.
  *
- * A carry leaves the hypha's temporary folder, build output and a
- * folder a cache's tag marks (scratch-goes.ts), and the machine they
- * lie on is then turned down. Some of what such a folder holds is
- * made only at a cost: a release binary a measurement ran against, a
- * run's output a command wrote under `tmp`. So a session names those
- * paths in `KEEP`, one to a line, each from the scratch's top, and a
- * path it names goes: a folder with all it holds, or one file.
+ * A carry leaves build output and a folder a cache's tag marks, and
+ * for a machine that doesn't lay it the hypha's temporary folder
+ * (scratch-goes.ts), and the machine they lie on is then turned
+ * down. Some of what such a folder holds is made only at a cost: a
+ * release binary a measurement ran against, a run's output a
+ * command wrote under `tmp`. So a session names those paths in
+ * `KEEP`, one to a line, each from the scratch's top, and a path it
+ * names goes: a folder with all it holds, or one file. In a
+ * temporary folder that goes, what it names is walked first and is
+ * the last of that folder to stay.
  *
  * The list takes a path out of «made again» and out of nothing else.
  * A hidden name, a name for a secret, a link, a checkout and the
@@ -38,12 +41,24 @@
  * says the opposite: a path it names stays where it is, with all it
  * holds, said with its bytes and as not needed ({@link leftAs}),
  * whatever `KEEP` names of it. It is how a session says that a
- * large thing it made is made again, which no name or tag tells. It
- * is read as `KEEP` is and held to the same bounds; a line of it
- * that is no path, and a list past those bounds, leave nothing, so
- * all goes, and nothing is said. The machine a scratch lands on
- * reads none: what a list left is not in the archive. A fenced
- * command can write one, as it can remove what the list names.
+ * large thing it made is made again, which no name or tag tells: a
+ * clone of a repository above all, so it outranks the rules that
+ * count a checkout, a hidden name or a secret's name as needed. A
+ * tree the carry was given and left is said needed whatever it
+ * names. It is read as `KEEP` is and held to the same bounds; a
+ * line of it that is no path leaves nothing, the lines beside it
+ * still do, and a list past those bounds leaves nothing, so all
+ * goes; neither is said. The machine a scratch lands on reads none
+ * as it lays: what a list left is not in the archive. The list
+ * itself goes, so the session's next carry leaves the same paths.
+ *
+ * It is trusted as far as the session's own commands are: a fenced
+ * command can write one, and so mark work as not needed that is
+ * then lost with its machine, as it can remove that work itself.
+ *
+ * Each list is read only where the walk met a plain file of its
+ * very name, so on a disk that folds case a file spelled another
+ * way is no list.
  */
 
 import type { Dirent } from "node:fs";
@@ -236,16 +251,22 @@ export async function leftAs(
 }
 
 /**
- * The lists the scratch at `scratch` holds, with the bytes `KEEP`
- * was read from: nothing kept where its `KEEP` is no plain file,
- * isn't there or can't be read, and nothing left where its `LEAVE`
- * is none, or is longer than a list is read.
+ * The lists the scratch at `scratch` holds, each read only where
+ * `met` says the walk met it by its name, with the bytes `KEEP` was
+ * read from: nothing kept where its `KEEP` is no plain file, isn't
+ * there or can't be read, and nothing left where its `LEAVE` is
+ * none, or is longer than a list is read.
  */
-export async function keepIn(scratch: string): Promise<Keep> {
-	const other = await openingOf(join(scratch, LEAVE_NAME), KEEP_READ);
+export async function keepIn(
+	scratch: string,
+	met: { readonly keep: boolean; readonly leave: boolean },
+): Promise<Keep> {
+	const other = met.leave
+		? await openingOf(join(scratch, LEAVE_NAME), KEEP_READ)
+		: undefined;
 	const leaves = other === undefined ? KEEPS_NONE.leaves : keepOf(other).holds;
 	const file = join(scratch, KEEP_NAME);
-	const held = await openingOf(file, KEEP_READ);
+	const held = met.keep ? await openingOf(file, KEEP_READ) : undefined;
 	if (held === undefined) return { ...KEEPS_NONE, leaves };
 	const keep = { ...keepOf(held), leaves };
 	if (keep.long !== undefined) return keep;

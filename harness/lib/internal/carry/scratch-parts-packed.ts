@@ -29,6 +29,11 @@
  * a part that can't be written) the one archive stands as it was
  * packed and its done file says why under `partsNot`.
  *
+ * The quest's temporary folder is the first to stay here as it is
+ * in one archive: where it would go and the parts can't, they are
+ * asked for once more without it, and where they then go the folder
+ * stays whole, named, and the done file says why under `tmpNot`.
+ *
  * A file is read as one archive reads it, through no link and asked
  * where it lies, but a piece at a time, and its header says the size
  * it had when it was opened: one longer by the time it is read goes
@@ -55,6 +60,7 @@ import { errnoOf } from "../files/errno.ts";
 import { scratchPartsSaid, scratchTmpSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
+import { unread } from "./scratch-folders.ts";
 import {
 	BOUNDS,
 	type Bounds,
@@ -67,12 +73,12 @@ import {
 import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
 import {
 	liesAt,
+	type Packing,
 	packedBeside,
 	planned,
 	READ_AS_FILE,
 	type ScratchPacked,
 	scratchArchiveOf,
-	unread,
 } from "./scratch-packed.ts";
 import {
 	PART_BOUNDS,
@@ -112,6 +118,8 @@ interface InParts extends StayedSaid {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
+	/** Why the quest's temporary folder stayed whole, where it was to go. */
+	readonly tmpNot?: string;
 }
 
 /** A disk as `df` reads it: the bytes in use, and those still to write. */
@@ -228,26 +236,45 @@ export async function packedWhole(
 	if (scratch === undefined || machine === undefined) return one;
 	if (one === undefined || !stayedForSize(one.said, held.one)) return one;
 	const packing = { scratch, into: "", name: "", taken: went, left, tmpGoes };
-	const weigh = { left: WEIGHED_MOST, until: Date.now() + WEIGHED_FOR_MS };
-	const plan = await planned(packing, held.wide, weigh);
-	if (plan === undefined || fitsOne(plan.within, held.one)) return one;
-	const folder = partsFolderOf(scratch, machine);
-	const names = { folder, session, machine };
-	const split = splitOf(plan.within, held.part);
-	let wrote: Wrote | string;
-	try {
-		wrote =
-			(await whyNoParts(scratch, machine, split, held)) ??
-			(await written(names, plan, scratch, held));
-	} catch (error) {
-		await ownTakenOut(names).catch(() => undefined);
-		wrote = `its parts couldn't be written (${messageOf(error)})`;
+	const names = { folder: partsFolderOf(scratch, machine), session, machine };
+	let wrote = await inParts(packing, names, held);
+	if (tmpGoes && typeof wrote === "string") {
+		const less = await inParts({ ...packing, tmpGoes: false }, names, held);
+		if (typeof less === "object") wrote = { ...less, tmpNot: wrote };
 	}
+	if (wrote === undefined) return one;
 	if (typeof wrote === "string") {
 		return { ...one, said: { ...one.said, partsNot: wrote } };
 	}
 	await rm(join(into, scratchArchiveOf(session)), { force: true });
-	return { said: { ...wrote, ...saidOf(plan.stayed) }, placed: [] };
+	return { said: wrote, placed: [] };
+}
+
+/**
+ * Writes the scratch `packing` names as the parts `names` says:
+ * what a done file says of them, or why none was written; nothing
+ * where nothing is there, or what goes fits one archive.
+ */
+async function inParts(
+	packing: Packing & { readonly scratch: string },
+	names: Names,
+	held: Limits,
+): Promise<InParts | string | undefined> {
+	const weigh = { left: WEIGHED_MOST, until: Date.now() + WEIGHED_FOR_MS };
+	const plan = await planned(packing, held.wide, weigh);
+	if (plan === undefined || fitsOne(plan.within, held.one)) return undefined;
+	const split = splitOf(plan.within, held.part);
+	const { scratch } = packing;
+	try {
+		const wrote =
+			(await whyNoParts(scratch, names.machine, split, held)) ??
+			(await written(names, plan, scratch, held));
+		if (typeof wrote === "string") return wrote;
+		return { ...wrote, ...saidOf(plan.stayed) };
+	} catch (error) {
+		await ownTakenOut(names).catch(() => undefined);
+		return `its parts couldn't be written (${messageOf(error)})`;
+	}
 }
 
 /**

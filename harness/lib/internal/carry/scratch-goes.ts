@@ -40,8 +40,9 @@
  * whose harness lays it, and it goes last: where an archive's bytes
  * or entries run out, what stays is the temporary folder's first
  * (scratch-packed.ts). For a machine whose harness is from before
- * this it stays whole, named and needed, less what a list keeps: such
- * a harness ends its laying at the first path under it.
+ * this it stays whole and named, less what a list keeps, and is
+ * needed where a session wrote in it what no list took: such a
+ * harness ends its laying at the first path under it.
  *
  * What the harness keeps in a scratch (its handover, its records of
  * arrivals and of workers' runs, Go's caches, its note of writes
@@ -51,9 +52,9 @@
  * a folder there that holds anything but parts where parts lie is
  * named as staying (scratch-bulk.ts), a session's own folder of
  * that name with it. Whoever takes a carry's parts away there takes
- * files of a part's own name, never the folder whole. The cache the
- * harness compiles into, `tmp/jiti`, is its own on every machine
- * too, whatever a session's list keeps of `tmp`.
+ * files of a part's own name, never the folder whole. What the
+ * harness itself keeps in `tmp` is its own on every machine too,
+ * whatever a session's list keeps of that folder ({@link isTmpOwn}).
  *
  * The machine it lands on judges every name again by these rules: the
  * archive is the leaving session's word, and a fenced command can
@@ -128,9 +129,9 @@ export interface Stayed {
 
 /**
  * One that stayed, as a record names it. It is needed unless it is
- * the quest's temporary folder or build output, and a folder or a
- * link as such a name stands for: those are made again, and anything
- * else is lost with the machine that holds it.
+ * build output or a tagged cache, and a folder or a link as such a
+ * name stands for, or its session's list leaves it: those are made
+ * again, and anything else is lost with the machine that holds it.
  */
 export interface StayedNamed extends Stayed {
 	readonly needed: boolean;
@@ -181,7 +182,6 @@ function sizeSaid(bytes: number): string {
 }
 
 const TMP = "tmp";
-const TMP_CACHE = "jiti";
 const CACHE = "cache";
 /** The harness's folder, right in a scratch, of what the node brings. */
 export const BULK = "bulk";
@@ -220,12 +220,22 @@ export function isHarnessOwn(name: string): boolean {
 }
 
 /**
- * Whether `path` is the cache the harness compiles into, in the
- * quest's temporary folder: the harness's own on every machine, so
- * it neither goes nor is laid, whatever a list keeps of that folder.
+ * What the harness itself keeps right in the quest's temporary
+ * folder: the cache it compiles into and one it set aside to take
+ * away, the folder an arriving session's log is unzipped in
+ * (place-session.ts), and the profile of a fenced session's browser,
+ * which holds what that browser signed in to.
  */
-export function isTmpCache(path: string): boolean {
-	return path.toLowerCase() === `${TMP}/${TMP_CACHE}`;
+const TMP_OWN = /^tmp\/(jiti(\.old-[^/]*)?|arriving-[^/]*|pi-web-chrome)$/i;
+
+/**
+ * Whether `path` is one the harness itself keeps in the quest's
+ * temporary folder: its own on every machine, so it neither goes
+ * nor is laid, and is never named, whatever a list keeps of that
+ * folder.
+ */
+export function isTmpOwn(path: string): boolean {
+	return TMP_OWN.test(path);
 }
 
 const PRIVATE_KEYS = ["id_rsa", "id_ecdsa", "id_ed25519", "id_dsa"];
@@ -263,13 +273,13 @@ export function namesASecret(name: string): boolean {
  * nothing. Its session's list takes a path it names out of the
  * names made again and no others (scratch-keep.ts), which `kept`
  * says of this one. The quest's temporary folder stays by its name
- * only for a machine that doesn't lay it, which `tmpGoes` denies.
+ * unless `tmpGoes` says the machine it goes to lays it.
  */
 export function staysByName(
 	name: string,
 	top: boolean,
 	kept = false,
-	tmpGoes = true,
+	tmpGoes = false,
 ): string | undefined {
 	const lower = name.toLowerCase();
 	if (name.startsWith(".")) return WHY.hidden;
@@ -287,7 +297,7 @@ export function staysByName(
  * to the harness's own, and a path from the root, one that climbs
  * and one with an empty name in it are refused. A path its session's
  * list names, as `kept` says, is held to all but the names made
- * again.
+ * again. The quest's temporary folder is laid as any other.
  */
 export function whyNotLaid(path: string, kept = false): string | undefined {
 	const parts = path.split("/");
@@ -295,8 +305,8 @@ export function whyNotLaid(path: string, kept = false): string | undefined {
 		if (part === "") return "a path from the root, or with an empty name";
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
-		if (at === 1 && isTmpCache(`${parts[0]}/${part}`)) return WHY.kept;
-		const stays = staysByName(part, at === 0, kept);
+		if (at === 1 && isTmpOwn(`${parts[0]}/${part}`)) return WHY.kept;
+		const stays = staysByName(part, at === 0, kept, true);
 		if (stays !== undefined) return stays;
 	}
 	return undefined;

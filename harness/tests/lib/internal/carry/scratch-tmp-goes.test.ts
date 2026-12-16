@@ -260,23 +260,23 @@ describe("the quest's temporary folder, for a machine that lays it", () => {
 		});
 	});
 
-	it.each([
-		true,
-		false,
-	])("names a link in it that a list keeps as needed (lays it: %s)", async (lays) => {
-		const at = places();
-		wrote(at.scratch, "KEEP", "tmp/latest\n");
-		wrote(at.scratch, "tmp/run/out.log");
-		linked(at.scratch, "tmp/latest", "run");
+	it.each([true, false])(
+		"names a link in it that a list keeps as needed (lays it: %s)",
+		async (lays) => {
+			const at = places();
+			wrote(at.scratch, "KEEP", "tmp/latest\n");
+			wrote(at.scratch, "tmp/run/out.log");
+			linked(at.scratch, "tmp/latest", "run");
 
-		const said = await packed(at, undefined, lays);
+			const said = await packed(at, undefined, lays);
 
-		expect(said?.stayed).toContainEqual({
-			path: "tmp/latest",
-			why: "a link",
-			needed: true,
-		});
-	});
+			expect(said?.stayed).toContainEqual({
+				path: "tmp/latest",
+				why: "a link",
+				needed: true,
+			});
+		},
+	);
 
 	it("is said nowhere where it holds the harness's own alone", async () => {
 		const at = places();
@@ -410,18 +410,18 @@ describe("the quest's temporary folder, in the quest's folder apart from its scr
 		wrote(apart, "tmp/two.log");
 		wrote(apart, "zeta.md");
 
-		expect(await packed({ ...at, apart }, { ...WIDE, entries: 4 })).toMatchObject(
-			{
-				files: 3,
-				stayed: [
-					{
-						path: `${apart}/tmp/two.log`,
-						why: "past 4 entries in all",
-						needed: true,
-					},
-				],
-			},
-		);
+		expect(
+			await packed({ ...at, apart }, { ...WIDE, entries: 4 }),
+		).toMatchObject({
+			files: 3,
+			stayed: [
+				{
+					path: `${apart}/tmp/two.log`,
+					why: "past 4 entries in all",
+					needed: true,
+				},
+			],
+		});
 		expect(pathsIn(at)).toEqual(["notes.md", "zeta.md", "tmp", "tmp/one.log"]);
 	});
 });

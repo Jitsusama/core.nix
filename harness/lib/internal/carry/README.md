@@ -20,11 +20,17 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-folders.ts` for the folders that walk reads,
 `scratch-going.ts` for the order what goes is packed in and which
 of it stays where the archive's bytes run out: the quest's
 temporary folder, `tmp`, goes last and stays first, and only for
 a machine whose word says it lays that folder (`scratchTmp` in
-`arrival-takes.ts`); for another it stays whole, named and needed,
+`arrival-takes.ts`); for another it stays whole and named, needed
+where a session wrote in it (`scratch-tmp.ts`). That word reaches
+a carry only in the order that asked it, from the landing room's
+declared line, so a room's line is written again from
+`pi-carry takes` once its harness lays the folder, and a carry
+asked by hand, which holds no such word, never takes it,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
