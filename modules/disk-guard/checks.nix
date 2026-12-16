@@ -107,6 +107,12 @@
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.sources.tmp.path == "/private/tmp"
+        &&
+          system.sources.nix-builds == {
+            kind = "nix-builds";
+            path = "/nix/var/nix/builds";
+          }
+        && !(user.sources ? nix-builds)
         && system.sources.time-machine.leaves_files
         && user.sources.trash.path == "/Users/someone/.Trash"
         && user.sources.derived-data.kind == "cache"
