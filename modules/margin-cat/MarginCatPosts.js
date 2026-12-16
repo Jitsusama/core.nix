@@ -23,17 +23,17 @@
 // seconds, and never so busy it draws his eye from his work. The view
 // plays none while she sleeps or is kept still (MarginCatLedge.qml).
 const RESTS = { least: 4000, most: 8000 };
+// The most frames of sliding letters one sweep of its forepaw covers.
+const SWEEP = 14;
 
 // It packs up: the letter it held out back in the bag, the pile slid in
 // after it, and the bag taken up. It keeps count of what it packed that
 // he has `seen` laid, to lay out again where she sits next. Where it
 // `keeps` the letter it holds out, somebody waiting on it yet as she
 // leaves her seat, that letter stays in its jaws (Joel, 2026-12-14: "i
-// need to have some indication that something needs me"): it gets up and
-// goes to the bag with it, and the pile goes into the bag by itself over
-// its last strides there, the last letter under the lip as it arrives,
-// so the pile is seen gathered up by a puppy that has come for it and
-// never by one sat still; then it takes the bag up with that letter held.
+// need to have some indication that something needs me"): it gets up,
+// goes to the bag with it and sweeps the pile in under the lip with a
+// forepaw (sweeps()), then takes the bag up with that letter held.
 function packs(to, seen, keeps) {
     const held = to.now.held !== null;
     const kept = held && keeps && to.now.puppy.set === "offering";
@@ -42,19 +42,8 @@ function packs(to, seen, keeps) {
     }
     if (to.now.lie.length > 0 && kept) {
         Mail.rises(to, "packs");
-        const risen = to.steps.length;
         Mail.walks(to, Mail.OVER, "packs");
-        const whisked = spills(to.now.lie).slice(0, -1).reverse().concat([[]]);
-        let from = to.steps.length;
-        let frames = 0;
-        for (; from > risen && frames < whisked.length; from -= 1) {
-            frames += Math.round(to.steps[from - 1].ms / (Trots.TICK * to.slow));
-        }
-        // The last goes under the lip on the drawing it arrives on,
-        // never after it has stopped: the pile lies as it lay until then.
-        const lay = Array.from({ length: Math.max(0, frames - whisked.length) },
-            () => to.now.lie.slice());
-        amid(to, from, lay.concat(whisked));
+        sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]));
     } else if (to.now.lie.length > 0) {
         Rounds.slides(to, Rounds.stows(to.now.lie), "packs");
     }
@@ -119,6 +108,59 @@ function amid(to, from, piles) {
     }
 }
 
+// It takes the pile's outermost letter up in its jaws, by the last ink of
+// its top edge: its head down to it, then up with it.
+function lifts(to) {
+    Mail.rises(to, "fetches");
+    const x = to.now.lie[to.now.lie.length - 1] + Mail.JAWS;
+    const [dips, down] = Mail.DRAWN.lowers;
+    Mail.walks(to, x, "fetches");
+    Mail.show(to, Mail.HELD.lowers[0], "lifts", { puppy: Mail.posed(dips, x) });
+    Mail.show(to, Mail.HELD.lowers[1], "lifts", { puppy: Mail.posed(down, x),
+        held: Mail.jaws(x, Mail.LOWERED[1]), lie: to.now.lie.slice(0, -1) });
+    Mail.show(to, Mail.HELD.lowers[0], "lifts",
+        { puppy: Mail.posed(dips, x), held: Mail.jaws(x, Mail.LOWERED[0]) });
+    Mail.show(to, Mail.HELD.stands, "lifts", { held: Mail.jaws(x, Mail.CARRIED),
+        puppy: Mail.posed(Mail.DRAWN.carries[Trots.STOOD], x) });
+}
+
+// The pile closes up to her side once its top letters have gone: one
+// gesture of its nose on the pile's outer edge, the whole pile going with
+// it, the last push only as far as is left.
+function closes(to) {
+    const gap = to.now.lie[0] - Letters.FIRST;
+    if (!(gap > 0)) {
+        return;
+    }
+    Mail.rises(to, "closes");
+    Mail.walks(to, to.now.lie[to.now.lie.length - 1] + Mail.REACHES - Mail.PUSH, "closes");
+    Mail.crouches(to, "closes");
+    Mail.pushes(to, Mail.shoved(gap), 0);
+}
+
+// It sweeps letters with a forepaw, stood at the bag with one in its
+// jaws that it keeps, so the letters that came and went by themselves
+// have a paw on them (Joel, 2026-12-16: "natural flow of what it does").
+// Sweeping the pile in, as it lies in each of `piles`, a frame each, it
+// reaches and draws back, twice for a long way, and they go from the
+// first. With no `piles` it flicks them out: its paw drawn back, then
+// reached, and they come from under the lip as it reaches (slips()).
+function sweeps(to, piles) {
+    const [reaches, draws] = Mail.DRAWN.sweeps;
+    const lead = Mail.HELD.sweeps;
+    const twice = piles && piles.length > SWEEP;
+    const left = piles ? Math.max(2, piles.length - lead - (twice ? lead : 0)) : lead + 2;
+    const first = twice ? Math.ceil(left / 2) : left;
+    const from = to.steps.length;
+    [lead, first].concat(twice ? [lead, left - first] : []).forEach((frames, at) => {
+        const pose = (at % 2 === 0) === !piles ? draws : reaches;
+        Mail.show(to, frames, "sweeps", { puppy: Mail.posed(pose, to.now.puppy.x) });
+    });
+    if (piles) {
+        amid(to, from, piles);
+    }
+}
+
 // `more` letters come out of the bag while it has one in its jaws, which
 // it keeps: somebody waiting is the one thing that's never long off the
 // ledge, so it doesn't put that letter down to bring another. They spill
@@ -128,7 +170,9 @@ function amid(to, from, piles) {
 // has it doing from step `from` on, or a wag where it sits still (Joel,
 // 2026-12-16: "the puppy needs more attention on the quality of its
 // animations and natural flow of what it does"). The pile may not have
-// closed up yet (clears()), so they go under it where it lies.
+// closed up yet (clears()), so they go under it where it lies. Stood at
+// the bag (`from` null) it flicks them out with a forepaw (sweeps()),
+// and they slide on as it goes to sit.
 function slips(to, more, from) {
     if (more <= 0) {
         return;
@@ -136,10 +180,14 @@ function slips(to, more, from) {
     const lain = to.now.lie;
     const first = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
     const places = Array.from({ length: more }, (_, under) => first + under * Letters.FAN);
-    if (to.steps.length === from) {
+    const swept = to.steps.length + 1;
+    if (from === null) {
+        sweeps(to, null);
+        sits(to);
+    } else if (to.steps.length === from) {
         wags(to, 2);
     }
-    amid(to, from, spills(places).map(lie => lain.concat(lie)));
+    amid(to, from ?? swept, spills(places).map(lie => lain.concat(lie)));
     to.steps[to.steps.length - 1].rest = true;
 }
 
@@ -172,23 +220,23 @@ function tends(to, letters, waited) {
     const holds = waited && now.held !== null;
     // Said before the drawing it may stop at, as Rounds.loads says its own.
     now.seen = 0;
-    // Come with it in its jaws, the bag just shrugged off: they spill as
-    // the bag lands, so its landing is seen to send them out.
+    // Come with it in its jaws, the bag just shrugged off, it stands at
+    // the bag yet: it sweeps the rest out before it goes to sit.
     const landed = to.steps.length > 0 && to.steps[to.steps.length - 1].beat === "unloads";
-    const from = to.steps.length - (landed ? 1 : 0);
+    const from = to.steps.length;
     if (holds) {
-        sits(to);
-        slips(to, more, from);
+        if (!landed) {
+            sits(to);
+        }
+        slips(to, more, landed ? null : from);
     } else if (waited && more > 0) {
         Mail.takes(to);
-        const taken = to.steps.length;
-        sits(to);
-        slips(to, more - 1, taken);
+        slips(to, more - 1, null);
     } else if (more > 0) {
         Rounds.brings(to, more);
     }
     if (waited && now.held === null) {
-        Mail.lifts(to);
+        lifts(to);
     }
     sits(to);
 }
@@ -211,7 +259,7 @@ function clears(to, letters, waited) {
         Mail.lays(to);
     }
     if (now.held === null && now.lie.length > 0) {
-        Mail.closes(to);
+        closes(to);
     }
 }
 
@@ -259,13 +307,17 @@ function shows(from, wanted, at) {
 }
 
 // How the ledge stands as the puppy is `on` its way (Trots.read) in a
-// `step` that has one: the puppy there, and the letter it bears in its
-// jaws with it.
+// `step` that has one: the puppy there, how far up off her ground it's
+// `lifted` in the air (Rounds.drops, Rounds.bounds) and which end of her
+// top it's drawn `past`, to the screen's edge, and the letter it bears
+// in its jaws with it, as high in them as that drawing has it.
 function strode(step, on) {
     const stands = Mail.copied(step.stands);
-    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot" };
+    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot", lifted: on.y,
+        past: step.past ?? 0 };
     if (step.bears) {
-        stands.held = Mail.borne(on.pose, on.x, on.facing);
+        const held = Mail.borne(on.pose, on.x, on.facing);
+        stands.held = Object.assign(held, { y: (on.jaws ?? held.y) - on.y });
     }
     return stands;
 }
@@ -396,6 +448,7 @@ function lies(to) {
     Mail.DRAWN.crouches.forEach((pose, down) => {
         Mail.show(to, Mail.HELD.crouches, "lies", { puppy: Mail.posed(pose, Mail.STANDS + down) });
     });
+    Mail.show(to, Mail.HELD.crouches, "lies", { puppy: Mail.posed(Mail.DRAWN.downs, Mail.LIES) });
     Mail.show(to, Mail.HELD.sits, "lies",
         { puppy: Mail.posed(Mail.DRAWN.lies, Mail.LIES, "lying") });
 }

@@ -49,6 +49,8 @@ that day, in the look he took for Code (the web-design skill's
 | `opened.ts`    | what a cell opens to: what it asks, its ways out, the rest  |
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
+| `acting.ts`    | a press on an opened cell's act asked of the node, said back |
+| `acts.ts`      | what he can do to a session: each act's word, key and when  |
 | `address.ts`   | where the address lands, what it says, what it has landed   |
 | `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
 | `footing.ts`   | that line written into the page, its links among its words  |

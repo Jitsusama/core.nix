@@ -72,7 +72,7 @@ const BOUNDS: ReadBounds = {
 const DOCUMENT_FOLDERS = ["plans", "research", "briefs", "reports"];
 
 /** A quest's folder by its name. */
-const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]{6}$/;
+const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]{6}$/;
 
 /** A journey's entry: a list item opening with its day in bold. */
 const JOURNEY_ENTRY = /^[-*]\s+\*\*(\d{4}-\d{2}-\d{2})[^*]*\*\*:?\s*/;

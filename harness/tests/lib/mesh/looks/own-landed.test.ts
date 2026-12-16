@@ -287,7 +287,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 		]);
 
 		expect(query).toContain(
-			'p0: repository(owner: "acme", name: "widgets") { defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title mergeCommit { oid message parents { totalCount } } } }',
+			'p0: repository(owner: "acme", name: "widgets") { owner { login } defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }',
 		);
 		expect(query).toContain('p1: repository(owner: "acme", name: "gears")');
 	});

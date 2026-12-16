@@ -14,6 +14,7 @@ it answers and how a test drives it.
 | `notify-send-stand-in.sh`    | notify-send, keeping each notice and waiting as it waits       |
 | `pi-stand-in.nix`, `.sh`     | pi, as the shell opens it, for the VM tests                    |
 | `spotify-recent-stand-in.sh` | spotify-recent, for Spotify's own check and the desktop        |
+| `stand-in-model.py`          | a model's provider, answering every turn of a pi alike         |
 | `stand-in-notices.py`        | whatever shows notices, on the session bus                     |
 | `tuple-stand-in.sh`          | Tuple's command, as tuple-call runs it, holding camera answers |
 | `warp-cli-stand-in.sh`       | warp-cli, for a check of the shell's and the desktop           |

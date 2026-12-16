@@ -57,6 +57,12 @@ export interface UseSigns {
 	 */
 	sessionFolders?(): Promise<readonly string[]>;
 	/**
+	 * The trees in whose place a sweep made a folder again for a session
+	 * parked there (tree-taken.ts). Each is the sweep's own to take away,
+	 * so the pass that finishes stopped removals leaves it be.
+	 */
+	leftForParks?(): readonly string[];
+	/**
 	 * When this boot began, in milliseconds since the epoch. A tree whose
 	 * record names no session is kept once its git has moved since then,
 	 * since a session that resumed in a new process may be working in it.

@@ -2,6 +2,10 @@
 
 What `../sprout.rs` keeps apart from itself for its length:
 
+- `asker.rs`: a sprout whose asker says a cell asks it, not the
+  person. What holds that word to an address, what it may not be
+  said with, and what its session is then told first, the one
+  sentence a worker socket's lane is told.
 - `asks.rs`: what a sprout asks the node to start, and what its seed
   leaves out.
 - `guards.rs`: the guard a sprout's command stands behind, the
@@ -14,6 +18,7 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `quest.rs`: the quest a sprout names for its session to work. The
   id it is held to and how a word that is none is refused, what its
   session is told in place of the words that have it make a quest,
-  those words where it names none, the clause that names the cell
+  those words where it names none, which of the two a session is
+  told first, the clause that names the cell
   its work comes from, and the shape of the seed that names it.
 - `tests/`: its tests kept out of that file, one file to an area.

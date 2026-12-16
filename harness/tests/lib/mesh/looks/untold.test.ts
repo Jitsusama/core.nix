@@ -350,6 +350,29 @@ describe("what the net does of a change a carry brought into the record", () => 
 		});
 	});
 
+	// A read keeps a loop's line only of the account's own change in its
+	// own repository, so it is no word a done file chose.
+	it("says one a keeper's loop merged after it came with the line its writer left, by its name and never its title", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			byLoop: { person: "Try the count on the home page." },
+		});
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "kept",
+			landing: {
+				what: "widgets#7 merged",
+				person: "Try the count on the home page.",
+			},
+		});
+		expect("landing" in verdict && verdict.landing).not.toHaveProperty(
+			"untold",
+		);
+	});
+
 	it("says one an ended session here noted as queued with the note's line, by its name", () => {
 		const change = carried(MERGED);
 

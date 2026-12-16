@@ -25,6 +25,7 @@ import {
 	rosterFolders,
 	rosterHolds,
 } from "../../internal/session/host-holds.ts";
+import { type Parked, readParked } from "../../internal/session/park.ts";
 import { census } from "../../mesh/liveness.ts";
 import { createPresences, type Presence } from "../../mesh/presence.ts";
 import { resolvedPath } from "./in-use.ts";
@@ -56,24 +57,28 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * The folders live sessions work in, wherever they run: those on the
  * mesh now, those nobody closed or that are parked, and those a host
  * keeps for its resume, whose folder is no process's working folder.
- * A parked session's record counts its folder for
- * {@link PARKED_FOLDER_HOLDS_MS} from its park, and not once its quest
- * is concluded or retired. That bounds the record alone: a park the
- * mesh still shows, by a marker that stands until the next boot, and
- * for good on a machine that won't say when it booted, as a Mac, or
- * one a host's roster keeps, counts its folder through those with no
- * clock. `parked.passed` hears of each the record's rule left out that
- * neither of those shows, which is each whose folder counted for
- * nothing here.
+ * A parked session's folder counts for {@link PARKED_FOLDER_HOLDS_MS}
+ * from its park, and not once its quest is concluded or retired:
+ * through its record, and through the mesh, which shows a park by a
+ * marker that stands until the next boot, and for good on a machine
+ * that won't say when it booted, as a Mac. On 16 December a Mac's mesh
+ * showed 47 sessions parked more than seven days. A park the mesh
+ * shows is timed by its marker, so one whose marker isn't read here,
+ * as another machine's, is never aged. One a host's roster keeps
+ * counts its folder through that with no clock. `parked.passed` hears
+ * of each park left out whose folder then counted through nothing:
+ * no roster, no session the mesh shows awake in it, no open record.
  */
 export async function sessionFolders(
 	onTheMesh: () => Promise<readonly Presence[]>,
 	parked: ParkedAsks = {},
 ): Promise<string[]> {
 	const left = new Map<string, "aged" | "sealed">();
+	const since = Date.now() - PARKED_FOLDER_HOLDS_MS;
+	const sealed = parked.sealed ?? sealedReader();
 	const parks: ParkedFolders = {
-		since: Date.now() - PARKED_FOLDER_HOLDS_MS,
-		sealed: parked.sealed ?? sealedReader(),
+		since,
+		sealed,
 		passed: (session, why) => left.set(session, why),
 	};
 	const rosters = everyRealmsDir("state", "host-rosters");
@@ -89,29 +94,82 @@ export async function sessionFolders(
 			),
 		),
 	]);
-	if (parked.passed !== undefined && left.size > 0) {
-		const shown = new Set([
-			...present.flatMap((one) => (one.cwd === undefined ? [] : [one.session])),
-			...rosters.flatMap((dir) => [...rosterHolds(dir).keys()]),
-		]);
-		for (const [session, why] of left) {
-			if (!shown.has(session)) parked.passed(session, why);
-		}
+	// A park the mesh shows is bounded as its record is, by its marker.
+	const marker = parked.marker ?? ((session: string) => readParked(session));
+	const shown: { session: string; cwd: string }[] = [];
+	const unshown = new Map<string, { why: "aged" | "sealed"; cwd: string }>();
+	for (const { session, cwd, state, quest } of present) {
+		if (cwd === undefined) continue;
+		const why =
+			state === "parked"
+				? parkPast(marker(session), quest, since, sealed)
+				: undefined;
+		if (why === undefined) shown.push({ session, cwd });
+		else unshown.set(session, { why, cwd });
 	}
-	return [
-		...present.flatMap((one) => (one.cwd === undefined ? [] : [one.cwd])),
+	const folders = [
+		...shown.map((one) => one.cwd),
 		...recorded.flat(),
 		...rosters.flatMap((dir) => rosterFolders(dir)),
 	];
+	if (parked.passed !== undefined && left.size + unshown.size > 0) {
+		const held = new Set([
+			...shown.map((one) => one.session),
+			...rosters.flatMap((dir) => [...rosterHolds(dir).keys()]),
+		]);
+		const counted = new Set(folders);
+		for (const [session, why] of left) {
+			// One the mesh shows parked too is said below, with its folder.
+			if (!held.has(session) && !unshown.has(session)) {
+				parked.passed(session, why);
+			}
+		}
+		for (const [session, { why, cwd }] of unshown) {
+			if (!held.has(session) && !counted.has(cwd)) {
+				parked.passed(session, why, cwd);
+			}
+		}
+	}
+	return folders;
+}
+
+/**
+ * Why a park the mesh shows keeps its folder no more, or nothing while
+ * it does: parked before `since` by its `park` marker, or on a quest,
+ * its marker's or else its presence's, that is `sealed`. A date that
+ * won't parse is not aged, as nothing can count from it, and neither
+ * is a park with no marker to read.
+ */
+function parkPast(
+	park: Pick<Parked, "parkedAt" | "quest"> | undefined,
+	shownOn: string | undefined,
+	since: number,
+	sealed: (quest: string) => boolean,
+): "aged" | "sealed" | undefined {
+	const at = Date.parse(park?.parkedAt ?? "");
+	if (Number.isFinite(at) && at < since) return "aged";
+	const quest = park?.quest ?? shownOn;
+	return quest !== undefined && sealed(quest) ? "sealed" : undefined;
 }
 
 /** What {@link sessionFolders} is asked of the parked sessions' folders. */
 export interface ParkedAsks {
 	/**
-	 * Told of each parked session whose folder counted for nothing, and
-	 * by which rule.
+	 * Told of each parked session whose folder counted for nothing, by
+	 * which rule, and, of one the mesh shows parked, the folder it
+	 * stands in, as its presence names it.
 	 */
-	passed?: (sessionId: string, why: "aged" | "sealed") => void;
+	passed?: (
+		sessionId: string,
+		why: "aged" | "sealed",
+		stoodIn?: string,
+	) => void;
+	/**
+	 * What a session's park marker says of when it parked and on which
+	 * quest, or nothing where no marker of this boot reads; `readParked`
+	 * by default.
+	 */
+	marker?: (session: string) => Pick<Parked, "parkedAt" | "quest"> | undefined;
 	/**
 	 * Whether a quest, by its id, is concluded or retired. One reader
 	 * made for this ask by default (`sealedReader`), so each realm's

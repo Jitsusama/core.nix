@@ -234,6 +234,33 @@ pub fn chain(table: &str, pinned: Option<&Pin>) -> String {
     out
 }
 
+/// What the journal says as a round goes toward `end`, so a pin that
+/// never comes can be told from a round never asked.
+pub fn asking(end: End) -> String {
+    format!(
+        "a round toward the VPN's server at {}:{} measures each port's way there, to pin the \
+         quick one",
+        end.to, end.port
+    )
+}
+
+/// What the journal says of a round that heard enough ports to choose
+/// from, `read`, and found no pair, or nothing where it found one or heard
+/// too few, which are said of their own. A pin that stood says it let go
+/// as it goes, so this is for a round where none stood, which would
+/// otherwise end in silence until the next, `APART` on.
+pub fn unchosen(read: &BTreeMap<u16, f64>) -> Option<String> {
+    (read.len() >= HEARD && choose(read).is_none()).then(|| {
+        format!(
+            "a round toward the VPN's server heard {} of {PORTS} ports, and no two adjacent \
+             read the quick way, or every port read alike, so nothing is pinned until the \
+             next round, in {} minutes",
+            read.len(),
+            APART.as_secs() / 60
+        )
+    })
+}
+
 /// What the journal says when the pin moves from `was` to `now`, from
 /// what the round read of each port.
 pub fn said(was: Option<u16>, now: Option<u16>, read: &BTreeMap<u16, f64>) -> String {
@@ -1162,6 +1189,43 @@ mod tests {
             said(Some(30_001), None, &read).contains("no longer 30001 or 30002"),
             "a pin let go doesn't say which it was"
         );
+    }
+
+    #[test]
+    fn a_round_is_said_as_it_goes_and_when_it_pins_nothing() {
+        let end = End {
+            to: Ipv4Addr::new(192, 0, 2, 9),
+            port: 51_820,
+            from_port: 41_000,
+        };
+        assert!(
+            asking(end).contains("192.0.2.9:51820"),
+            "a round going doesn't say toward which server"
+        );
+        let alike: Vec<(u16, f64)> = (0..HEARD).map(|i| (30_000 + port(i), 24.0)).collect();
+        let split: Vec<(u16, f64)> = (0..HEARD)
+            .map(|i| (30_000 + port(i), if i % 2 == 0 { 24.0 } else { 66.0 }))
+            .collect();
+        let paired: Vec<(u16, f64)> = (0..HEARD)
+            .map(|i| (30_000 + port(i), if i < 2 { 24.0 } else { 66.0 }))
+            .collect();
+        for (why, read, said) in [
+            ("every port alike", alike.clone(), true),
+            ("no two adjacent quick", split, true),
+            ("a pair quick", paired, false),
+            ("too few heard", alike[1..].to_vec(), false),
+        ] {
+            assert_eq!(
+                unchosen(&delays(&read)).is_some(),
+                said,
+                "a round with {why} isn't said as pinning nothing only when it pins nothing"
+            );
+        }
+    }
+
+    /// The `i`th port of a round, as a port.
+    fn port(i: usize) -> u16 {
+        u16::try_from(i).expect("a round's ports fit a port")
     }
 
     #[test]

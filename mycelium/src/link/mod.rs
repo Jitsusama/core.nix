@@ -61,6 +61,7 @@ mod build_said;
 pub mod carried;
 mod declared_heard;
 pub mod dial;
+mod dialled;
 pub mod discovery;
 pub(crate) mod entries;
 mod fared;
@@ -74,7 +75,7 @@ mod late;
 mod leaving;
 mod line;
 pub mod membership;
-mod messages;
+pub(crate) mod messages;
 pub mod moved;
 mod node_away;
 mod other_words;
@@ -158,6 +159,7 @@ use before_it_stood::{ClosedUnheard, Unanswered, turned_away, unheard_write};
 pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, taken_over_by};
 use declared_heard::{Here, There};
 use dial::Connection;
+use dialled::{Dialled, dialled_over, named_by_its_line};
 pub use frames::copies;
 pub use frames::kinds::Frame;
 use frames::kinds::says_its_body_alone;
@@ -1136,7 +1138,9 @@ async fn run_paced<S: Store>(
     // fills, or none, held the far end to nothing ahead. A pin that
     // did has held this hello to the name, or turned it away above.
     let name_booked = booked.is_some() && pinned_ahead == booked;
-    let dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
+    // A dial held to a file of keys reaches a worker, whatever its word.
+    let dial = (releases, reached.as_deref().filter(|_| !keeper));
+    let dialled = dialled_over(named.as_deref(), way.as_deref(), dial, &other.machine);
     let fences = fences_of(
         releases,
         name_booked,
@@ -1190,14 +1194,8 @@ async fn run_paced<S: Store>(
     if let Some(passed) = lined.as_ref().and_then(|lined| lined.tells(&other.machine)) {
         said!("{passed}");
     }
-    if dialled == Dialled::Named {
-        // So a room's log tells a line its file names from one it
-        // names nothing for.
-        said!(
-            "{} is reached by a line of this node's SSH file that its file names so: it is \
-             held to that name before its hello",
-            other.machine
-        );
+    if let Some(held) = dialled.says(&other.machine) {
+        said!("{held}");
     }
     let by_a_ways_line = ByAWaysLine::of(membership.proves(), lined.as_ref(), reached.as_deref());
     if worker {
@@ -2189,49 +2187,6 @@ fn pinned(
     Err(refusal(why))
 }
 
-/// What this node's own dial says of the machine at its far end,
-/// beside the key a link came in by ([`End::proven`]).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Dialled {
-    /// Nothing: the other end dialled this one, or this node's dial
-    /// pins no name, or a way this node keeps says otherwise of the
-    /// name it said or the address dialled ([`reached::Unheld`]), for
-    /// as long as one does.
-    Unpinned,
-    /// That a provider's program this node runs reached it, at a
-    /// place that isn't the name it said. Its dial pins a name: the
-    /// one the node booked the machine under where it made it, and
-    /// else the first said over it, which its way keeps from then
-    /// ([`pinned`]). It proves no sibling ([`End::proved`]).
-    Program,
-    /// That a provider's program this node runs reached it at the
-    /// very place it names itself as ([`dial::places`]): whoever
-    /// wrote this node that place, and the provider that carried the
-    /// link there, held it to the name before it said one. It proves
-    /// no sibling either.
-    Placed,
-    /// That it is the machine a line of this node's SSH file reaches:
-    /// the dial pins the first name said over it ([`pinned`]), and SSH
-    /// held the far end to a host key only as the options this node
-    /// dials with say, which it neither sets nor checks: on a room its
-    /// maker's image sets them and tells it the key. Where this node
-    /// keeps a way under that name or at that address, the two are the
-    /// one way's; where it keeps neither, the line is its writer's
-    /// word alone. A line of the file written from the ways this node
-    /// holds has no writer but those ways, and proves no sibling so
-    /// ([`End::proved`]).
-    Line,
-    /// That it is the machine a line of this node's SSH file reaches,
-    /// and the file that line was read from names the machine there
-    /// as it said itself ([`named_by_its_line`]): whoever wrote the
-    /// line held its far end to that name before it said one, as a
-    /// place that is the name does ([`Self::Placed`]), and SSH
-    /// carried the link to the host key told beside it. It is a
-    /// sibling proven as any line's far end is ([`Self::Line`]), and
-    /// held to the ways kept alike.
-    Named,
-}
-
 /// Whether nothing but the place a line of the file written from
 /// the ways this node holds dials speaks for the far end of its own
 /// dial ([`dial::Lined::of_ways`]), read as the link opens: that
@@ -2457,51 +2412,6 @@ fn unkeyed(other: Hello, membership: &impl Membership) -> Hello {
         releases: false,
         ..other
     }
-}
-
-/// What this node's dial says of its far end, which said it is
-/// `said` ([`Dialled`]): a dial that pins a name, over no way a
-/// program keeps, of a machine it doesn't release, is a line of the
-/// SSH file, the one such dial there is; and one that pins a name
-/// over a way that lasts is a provider's program, the one dial that
-/// keeps such a way, told apart by whether the place it dialled is
-/// that name.
-fn dialled_over(
-    named: Option<&OnceLock<String>>,
-    way: Option<&str>,
-    releases: bool,
-    said: &str,
-) -> Dialled {
-    match (named.is_some(), way, releases) {
-        (true, None, false) => Dialled::Line,
-        (true, Some(way), _) if dial::places(way, said) => Dialled::Placed,
-        (true, Some(_), _) => Dialled::Program,
-        _ => Dialled::Unpinned,
-    }
-}
-
-/// What this node's dial of a line of its SSH file says of its far
-/// end, which said it is `said`, where the file that line was read
-/// from names the machine it reaches `lined` ([`Connection::lined`]):
-/// [`Dialled::Named`] where the two are one name, since whoever wrote
-/// the line held the far end to it before it said one. One that says
-/// another name is that file's machine by nobody's word: it is held
-/// to neither name, as the far end of a line its file names nothing
-/// for, which the log says. Any other dial is left as `dialled` has
-/// it.
-fn named_by_its_line(dialled: Dialled, lined: Option<&str>, said: &str) -> Dialled {
-    let Some(lined) = lined.filter(|_| dialled == Dialled::Line) else {
-        return dialled;
-    };
-    if lined == said {
-        return Dialled::Named;
-    }
-    said!(
-        "{said} is reached by a line of this node's SSH file that its file names {lined}: it \
-         is held to neither name before its hello, as the far end of a line its file names \
-         nothing for"
-    );
-    dialled
 }
 
 /// Why the known name `said` is another machine's to a way in that
@@ -5105,10 +5015,11 @@ impl<S: Store> End<S> {
     /// Whether the other end's name is more than its hello's word:
     /// the key its link came in by proved it ([`Self::proven`]), or it
     /// is the machine this node's own dial of a line of its SSH file
-    /// reached ([`Dialled::Line`], [`Dialled::Named`]). A line of the
-    /// file written from the ways this node holds is no such line
-    /// until a way kept bears its name out: its place is the word of
-    /// whichever machine said the way it was written from, and
+    /// reached ([`Dialled::Line`], [`Dialled::Named`]) or of a word of
+    /// its start that is the name it said ([`Dialled::Word`]). A line
+    /// of the file written from the ways this node holds is no such
+    /// line until a way kept bears its name out: its place is the word
+    /// of whichever machine said the way it was written from, and
     /// proves nothing by itself ([`ByAWaysLine::Alone`]). What a
     /// sibling's start is let in by ([`Self::hears_a_proven_sibling`])
     /// and what a machine beside is answered a quest by
@@ -5118,7 +5029,7 @@ impl<S: Store> End<S> {
     const fn proved(&self) -> bool {
         self.proven
             || match self.dialled {
-                Dialled::Named => true,
+                Dialled::Named | Dialled::Word => true,
                 Dialled::Line => matches!(self.by_a_ways_line, ByAWaysLine::No),
                 Dialled::Unpinned | Dialled::Program | Dialled::Placed => false,
             }
@@ -6564,8 +6475,8 @@ impl<S: Store> End<S> {
         self.told_first
             .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
-        let mut stubbed = self.stubs_into(&reading, &mut living);
-        stubbed.extend(self.beside_into(&reading, &mut living));
+        let told = self.stubs_into(&reading, &mut living);
+        let beside = self.beside_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
             .keys()
@@ -6608,7 +6519,7 @@ impl<S: Store> End<S> {
             }
             // A stub is cut to who its session is already, and one a
             // worker is told past those it is told whole is cut to that.
-            let stub = stubbed.contains(&session);
+            let stub = beside.contains(&session) || stubs::tells(told.as_deref(), &session);
             let light = self.light.contains(&session);
             let whole = Arc::clone(&body);
             let started_by = held
@@ -6980,14 +6891,13 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// node is nobody's worker ([`stubs`]), and answers what was told,
+    /// as kept for the link: none where it tells no stubs.
     /// Those left out are counted, each once for as long as the link
     /// stands, for a keep to say in a line of all of them with why
     /// ([`left_out`]).
-    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
-        if self.unstubbed.is_none() {
-            return HashSet::new();
-        }
+    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> Option<Arc<stubs::Told>> {
+        self.unstubbed.as_ref()?;
         let at = tokio::time::Instant::now();
         let held = self.linked.spared.held(at);
         let there = stubs::There {
@@ -7010,7 +6920,7 @@ impl<S: Store> End<S> {
         );
         self.chosen = chosen;
         self.stubs_lapse = told.lapses;
-        self.linked.spared.keep(told.linked, at);
+        self.linked.spared.keep(told.linked.clone(), at);
         if told.lapsed > 0 {
             said!(
                 "{} is told {} sessions ended that live on machines out of reach \
@@ -7019,22 +6929,17 @@ impl<S: Store> End<S> {
                 told.lapsed
             );
         }
-        for (session, why) in told.unsaid {
-            if self
-                .unstubbed
-                .as_mut()
-                .is_some_and(|unstubbed| unstubbed.insert(session))
-            {
-                self.left_out.add(&why);
+        for (session, why) in &told.unsaid {
+            let counted = |unstubbed: &mut HashSet<String>| {
+                !unstubbed.contains(session) && unstubbed.insert(session.clone())
+            };
+            if self.unstubbed.as_mut().is_some_and(counted) {
+                self.left_out.add(why);
             }
         }
-        let stubbed = told.stubs.keys().cloned().collect();
-        living.extend(
-            told.stubs
-                .into_iter()
-                .map(|(session, stub)| (session, (stub, None))),
-        );
-        stubbed
+        let stubs = told.stubs.iter();
+        living.extend(stubs.map(|(session, stub)| (session.clone(), (Arc::clone(stub), None))));
+        Some(told)
     }
 
     /// `session`'s `body` as the other end reads it: a worker, or a
